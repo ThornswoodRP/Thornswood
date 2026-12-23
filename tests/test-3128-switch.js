@@ -20,8 +20,8 @@
 // storage; the joinpass block and the line only take this character's pass;
 // the menu lights the one just left; voice follows the front's profile.
 //
-// THE BUTTON AND THE WORDS. The K panel's button, hidden while creating; the
-// help panel says how it works.
+// THE BUTTON AND THE WORDS. The Character page's button; creation.md says how
+// it works.
 //
 // THE LAUNCHER. The menu's list is written again after each pick and each
 // forget while the game runs, json only; a spare minted by a pick is checked
@@ -38,7 +38,6 @@ const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
 const front = read('game/plugins/thornswood-front.js');
 const voice = read('game/plugins/thornswood-voice.js');
-const skills = read('game/ui/thornswood-skills.js');
 const help = read('game/ui/thornswood-help.js');
 const charsCs = read('launcher/app/Chars.cs');
 const shellChars = read('launcher/app/ShellChars.cs');
@@ -325,15 +324,16 @@ yes('the front tells the other plugins who it is now (Thornswood.profile)', /T\.
 yes('voice asks the front who it is, and the settings file only when the front cannot say',
     /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs \}/.test(voice));
 yes('and tells its page again once the front is somebody else', /if \(currentProfile\(\) !== configuredAs\) \{/.test(voice));
-yes('the K panel\'s message reaches the change character block', /if \(what === 'skills:switch'\) \{ switchAsked = true; return; \}/.test(front));
+yes('the page\'s message reaches the change character block', /if \(what === 'menu:switch'\) \{ switchAsked = true; return; \}/.test(front));
 
 // ================================================== the button and the words
-yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/button>/.test(skills));
-yes('hidden while making a character', /elSwitch\.style\.display = cr \? 'none' : '';/.test(skills));
-yes('which says skills:switch and closes the panel',
-    /elSwitch\.onclick = function \(\) \{[\s\S]{0,80}tell\('switch'\);\s*api\.close\(\);/.test(skills));
-const helpLine = (help.match(/'Change character, at the foot of '[^\]]*?stops it too\.'/) || [''])[0];
-yes('the help panel says where it is and what stops it', helpLine.length > 0 && /ten seconds/.test(helpLine) && clean(helpLine));
+{
+  const m = require('./fixtures/esc-pages')();
+  m.show('identity');
+  yes('the Character page has Change character', !!m.button('Change character'));
+  m.press('Change character');
+  yes('which shuts the menu and then says menu:switch', !m.S.shown && m.told.pop() === 'thornswood-front menu:switch' && m.told.pop() === 'thornswood-front menu:closed');
+}
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));
 
 // =============================================================== the launcher

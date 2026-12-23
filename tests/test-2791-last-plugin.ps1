@@ -78,15 +78,17 @@ $mfg = Src (Join-Path $App 'MadeFromGame.cs')
 Yes 'MadeFromGame counts it out of date only when the game folder holds a recipe' ($mfg -match 'if \(LastPlugin\.HasRecipe\(Paths\.Game\) && !LastPlugin\.IsCurrent\(Paths\.Game\)\) l\.Add\(LastPlugin\.File\);')
 Yes '  and makes it only when it is out of date' ($mfg -match 'if \(rels\.Contains\(LastPlugin\.File\)\) l\.Add\(MakeLast\(\)\);' -and $mfg -match 'foreach \(FromGameFile f in Make\(off\)\)')
 $upkeep = Src (Join-Path $App 'Upkeep.cs')
-Yes 'Scan says to switch Skyrim to English when an English table is missing (#4007, Patrick''s A)' ($upkeep -match 'english = f\.NotEnglish;' -and $upkeep -match 'english \? "Thornswood plays in English: in Steam, right click Skyrim Special Edition, Properties, Language' -and
-    (Src (Join-Path $App 'MadeFromGame.cs')) -match 'catch \(LastPlugin\.CannotMake ex\) \{ f\.Problem = Failure\.Why\("MadeFromGame, the last plugin", ex\); f\.NotEnglish = ex\.NotEnglish; \}')
-Yes 'Scan names it with the collection to put right in Vortex' ($upkeep -match 'MadeFromGame\.Make\(off\)' -and $upkeep -match 'last \? "Install the collection revision Thornswood pins in Vortex and press Deploy there')
 $verify = Src (Join-Path $App 'Verify.cs')
+Yes 'Scan asks who puts right what stopped it, from the exception and not from its words (#10137)' ($upkeep -match 'MadeFromGame\.Make\(off\)' -and
+    $upkeep -match 'stopped != null \? Verify\.LastNeeds\(stopped\)' -and $mfg -match 'catch \(LastPlugin\.CannotMake ex\) \{ [^}]*f\.Stopped = ex; \}')
+Yes '  and says to switch Skyrim to English when an English table is missing (#4007, Patrick''s A)' (
+    $verify -match '(?s)if \(stopped\.NotEnglish\)\s*return new LastNeed \{ WhatWill = "Thornswood plays in English: in Steam, right click Skyrim Special Edition, Properties, Language')
+Yes '  and names the collection to put right in Vortex for a mod''s plugin' ($verify -match 'WhatWill = "Install the collection revision Thornswood pins in Vortex and press Deploy there')
 Yes 'Verify''s Fix never fetches it, from the release or the server (#3386)' (
     $verify -match '!LastPlugin\.Makes\(Paths\.Game, i\.Plugin\) && FetchPlugin\(cfg, i, release, say\)' -and
     $verify -match '!m\.Served \|\| LastPlugin\.Makes\(Paths\.Game, m\.filename\)\) continue;')
 Yes '  and its byte check leaves one that is not made yet to MadeFromGame' ($verify -match 'if \(LastPlugin\.Makes\(Paths\.Game, m\.filename\)\)\s*\{\s*if \(!LastPlugin\.IsCurrent\(Paths\.Game\)\) continue;')
-Yes '  and the order counts it as ours' ($verify -match 'if \(!ServedByServer\(cfg, p\) && !LastPlugin\.Makes\(Paths\.Game, p\)\) notOurs\.Add\(p\);')
+Yes '  and the order counts it as ours' ($verify -match 'static bool OursToAdd\(Config cfg, string p\) \{ return ServedByServer\(cfg, p\) \|\| LastPlugin\.Makes\(Paths\.Game, p\); \}' -and $verify -match 'if \(!OursToAdd\(cfg, p\)\) notOurs\.Add\(p\);')
 $kinds = Src (Join-Path $App 'OwnGameKinds.cs')
 Yes 'the own folder keeps it as Thornswood''s (MadeInGame)' ([regex]::Match($kinds, '(?s)static readonly string\[\] MadeInGame = \{(.*?)\};').Groups[1].Value -match 'LastPlugin\.File,')
 

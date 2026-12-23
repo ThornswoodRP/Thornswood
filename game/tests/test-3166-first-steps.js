@@ -45,6 +45,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
 const SRC = path.resolve(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
@@ -183,20 +184,13 @@ function makeMp() {
     getEspmLoadOrder: function () { return ['Skyrim.esm', 'Update.esm']; },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     getUserByActor: function (a) { return online.indexOf(a); },
-    getActorByUser: function (u) { return online[u] || 0; },
+    getUserActor: function (u) { return online[u] || 0; },
     getUserGuid: function (u) { return 'guid-' + u; },
     setRaceMenuOpen: function () { },
     writeFileWhole: function (f, text) { fs.writeFileSync(f, text); },
     clear: function () { }
   };
-  return new Proxy(base, {
-    get: function (t, k) {
-      if (k in t) { return t[k]; }
-      if (typeof k === 'string' && !/^on/.test(k)) { return function () { return undefined; }; }
-      return undefined;
-    },
-    set: function (t, k, v) { t[k] = v; return true; }
-  });
+  return standInEngine(base);
 }
 
 /* The voice service on loopback: /commands hands over what is waiting, /say is kept. */
@@ -313,9 +307,9 @@ yes('A1 choosing Whiterun ends creation and begins the first steps there (' + JS
     store.get(ME).thornswoodChargen.stage === 'done' && !!r0 && r0.v === 1 && r0.town === 'whiterun' && r0.since > 0 &&
     !r0.took && !r0.board && !r0.work && !r0.done && !r0.hidden);
 yes('A1 and one line says where they are, after the welcome (' + heard(PID).join(' | ') + ')',
-    heard(PID).filter(function (t) { return t === 'Your first steps in Whiterun are on the panel behind K.'; }).length === 1 &&
+    heard(PID).filter(function (t) { return t === 'Your first steps in Whiterun are on First steps in the Esc menu.'; }).length === 1 &&
     heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') >= 0 &&
-    heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') < heard(PID).indexOf('Your first steps in Whiterun are on the panel behind K.'));
+    heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') < heard(PID).indexOf('Your first steps in Whiterun are on First steps in the Esc menu.'));
 const sentAtArrival = store.get(ME).thornswoodCharacter.panel;
 yes('A2 the panel written at the arrival already carries the steps', !!sentAtArrival && !!sentAtArrival.firstSteps && !sentAtArrival.creating);
 const s0 = steps(ME);
@@ -447,77 +441,21 @@ yes('H3 the hidden guide can be shown again with its existing state',
 send(PID2, '/pick firststeps hide');
 
 
-// ------------------------------------------------------ U. the K panel page --
+// ------------------------------------- U. First steps, on the Esc menu --
 {
-  const told = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function (to, m) { told.push(m); } },
-                thornswoodNet: { say: function () { } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  yes('U0 the K panel runs in a stand-in document', ran && !!api);
-  if (api) {
-  const root = docu.body.children[0];
-  const nav = root._q['.nav'], body = root._q['.body'], confirmBtn = root._q['[data-act="confirm"]'];
-  const navNames = function () {
-    return nav.children.filter(function (r) { return /navrow/.test(r.className); }).map(function (r) { return r.children[0].textContent; });
-  };
-  const all = function (n, out) { out = out || []; out.push(n); n.children.forEach(function (c) { all(c, out); }); return out; };
-  const cards = function () { return all(body).filter(function (n) { return /^card\b/.test(n.className) && n.children.length && /name/.test(n.children[0].className); }); };
-
+  const m = require('../../tests/fixtures/esc-pages')();
   // A newcomer half way through: the Whiterun steps as the server sends them.
-  const shown = { profession: 'smith', 'class': null, half: 'platewright', ranks: {}, tree: {}, placed: {}, points: 0,
-                  creating: false, towns: [],
-                  firstSteps: { town: 'Whiterun', steps: s0.map(function (s, i) { return Object.assign({}, s, { done: i === 1 }); }) } };
-  api.open();
-  api.setData(null, { panel: shown });
-  yes('U1 First steps is first in the list (' + navNames().join(', ') + ')', navNames()[0] === 'First steps');
-  yes('U1 and the panel opened on it, with one card a step in the server\'s words (' + body.textContent.slice(0, 120) + '...)',
-      cards().length === 5 && cards()[1].className.indexOf('mine') >= 0 && cards()[0].className.indexOf('mine') < 0 &&
-      body.textContent.indexOf(s0[1].text) >= 0 && /1 of 5 done/.test(nav.textContent));
-  yes('U2 there is no Confirm on it', confirmBtn.style.display === 'none');
-  const away = all(body).filter(function (n) { return /\bact\b/.test(n.className) && n.textContent === 'Put this away'; });
-  away[0] && away[0].onclick({ stopPropagation: function () { } });
-  yes('U3 Put this away sends the pick, and nothing else (' + told.filter(function (m) { return /^skills:pick/.test(m); }).join(' | ') + ')',
-      away.length === 1 && told.filter(function (m) { return /^skills:pick/.test(m); }).join('|') === 'skills:pick firststeps hide');
-  const navRow = function (name) { return nav.children.filter(function (r) { return /navrow/.test(r.className) && r.children[0].textContent === name; })[0]; };
-  navRow('Profession').onclick();
-  api.setData(null, { panel: Object.assign({}, shown, { points: 1 }) });
-  yes('U4 it opens on First steps once, not on every arrival of the panel', body.textContent.indexOf(s0[1].text) < 0);
-  api.setData(null, { panel: Object.assign({}, shown, { creating: true }) });
-  yes('U5 not while creating', navNames().indexOf('First steps') < 0);
-  api.setData(null, { panel: Object.assign({}, shown, { firstSteps: undefined }) });
-  yes('U6 and gone once the server stops sending it', navNames().indexOf('First steps') < 0);
-  }
+  const half = { town: 'Whiterun', steps: s0.map(function (s, i) { return Object.assign({}, s, { done: i === 1 }); }) };
+  const page = m.show('start', { firstSteps: half });
+  yes('U1 First steps is the first tab (' + m.tabs().slice(0, 3).join(', ') + ')', m.tabs()[0] === 'start');
+  yes('U1 with a row for each step in the server\'s words, and how many are done (' + page.slice(0, 120) + ')',
+      /^1 of 5 doneWhiterun/.test(page) && s0.every(function (s) { return page.indexOf(s.name + s.text) >= 0; }) &&
+      page.indexOf(s0[1].text + 'done') >= 0 && page.indexOf(s0[0].text + 'to do') >= 0);
+  const before = m.lines.length;
+  m.press('Put this away');
+  yes('U3 Put this away sends the pick, and nothing else', m.lines.slice(before).join('|') === '/pick firststeps hide');
+  m.show('identity', { firstSteps: undefined });
+  yes('U6 and the tab is gone once the server stops sending the steps', m.tabs().indexOf('start') < 0);
 }
 
 // ------------------------------------------------- W. the words on the page --

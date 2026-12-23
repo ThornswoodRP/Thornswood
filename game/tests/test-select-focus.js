@@ -224,6 +224,8 @@ function rig(opts) {
   const prelude =
     'const chooseAtMenu = true;\n' +
     'let menuPhase = 0;\n' +
+    // Your own name over your head (#9832) follows the claims.
+    'let OWN_NAME = true;\n' +
     // Every move of the phase, and what it tells the client (#4616).
     require('../../tests/fixtures/menu-phase.js') +
     'let menuAt = 0;\n' +
@@ -242,10 +244,10 @@ function rig(opts) {
     'let menuAgain = null;\n' +
     "const UI_URL = '" + PAGE + "';\n" +
     'let PROFILE = ' + (opts.last || 0) + ';\n' +
-    'let menuChosenId = 0, menuChosenAt = 0, menuSaidAt = 0, menuSaidTimes = 0;\n' +
+    'let menuChosenId = 0, menuChosenAt = 0, menuGiveUpTold = false;\n' +
     'let skillsCreating = ' + (opts.skillsCreating ? 'true' : 'false') + ';\n' +
-    // Saying the choice again is test-menu-choice.js's business.
-    'function keepSayingChoice() { }\n' +
+    // Watching the choice is test-menu-choice.js's business.
+    'function watchChoice() { }\n' +
     'function chosenOnDisk() { return false; }\n' +
     "function readText() { return ''; }\n" +
     // The line's background reads (#8344) are test-4765-reads-off-thread.js's.

@@ -376,7 +376,11 @@ namespace Thornswood
         /// on an approval) is passed over without asking its status. GitHub
         /// lists Deployments newest first, and a newer one still running or
         /// failed leaves the server on the one before, so the first success
-        /// is the answer. One read serves every reader for DeployedFresh.
+        /// is the answer. The list is read page by page to that success or to
+        /// its end: until 23 Dec 2026 only the newest twenty were read, and
+        /// once twenty waits on an approval stood in front of the build Main
+        /// runs, main's launchers were told Main runs nothing and took no
+        /// update. One read serves every reader for DeployedFresh.
         /// Throws when GitHub could not be read, or when none of the newest
         /// DeployStatusReads that name a release succeeded.
         /// </summary>
@@ -387,13 +391,14 @@ namespace Thornswood
                 KeyValuePair<DateTime, string> had;
                 if (deployedRead.TryGetValue(environment, out had) && DateTime.UtcNow - had.Key < DeployedFresh) return had.Value;
             }
-            List<GitHubDeployment> list = JsonSerializer.Deserialize(
-                GitHub.Json("/deployments?environment=" + Uri.EscapeDataString(environment) + "&per_page=20"),
-                DeploymentJson.Default.ListGitHubDeployment);
             string found = null;
-            if (list != null)
+            int asked = 0;
+            for (int page = 1; found == null; page++)
             {
-                int asked = 0;
+                List<GitHubDeployment> list = JsonSerializer.Deserialize(
+                    GitHub.Json("/deployments?environment=" + Uri.EscapeDataString(environment) + "&per_page=100&page=" + page.ToString(CultureInfo.InvariantCulture)),
+                    DeploymentJson.Default.ListGitHubDeployment);
+                if (list == null) break;
                 foreach (GitHubDeployment d in list)
                 {
                     string tag = d == null ? null : d.ReleaseTag;
@@ -414,6 +419,7 @@ namespace Thornswood
                         break;
                     }
                 }
+                if (list.Count < 100) break;
             }
             lock (deployLock) deployedRead[environment] = new KeyValuePair<DateTime, string>(DateTime.UtcNow, found);
             return found;

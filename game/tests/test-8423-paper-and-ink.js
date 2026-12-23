@@ -55,11 +55,8 @@ const dump = python(['-I', '-c', [
   '    for t, b in c.subrecords(r.bytes()[24:]): f.setdefault(t.decode(), []).append(b.hex())',
   '    out.append({"tag": r.tag.decode(), "fid": r.fid, "edid": r.editor_id(), "f": f})',
   'keys = [r["tag"] + " " + r["edid"] for r in out]',
-  'own = [w for _, who, w in c.CONTENTS if who == "own" and w]',
-  'theirs = [w for _, who, w in c.CONTENTS if who == "bethesda"]',
-  'widest = c.DESCRIPTION_LEAD + ", ".join(own[:-1]) + ", and " + own[-1] + "." + c.DESCRIPTION_BETHESDA + "; ".join(theirs) + "."',
   'src = open(sys.argv[1], encoding="utf-8").read()',
-  'print(json.dumps({"records": out, "unnamed": c.description_of(keys)[1], "widest": len(widest.encode("ascii")),',
+  'print(json.dumps({"records": out, "unnamed": c.description_of(keys)[1], "widest": len(c.longest_description()),',
   '                  "most": c.DESCRIPTION_MOST, "paper": c.PAPER, "ink": c.INKWELL, "linen": c.LINEN_WRAP,',
   '                  "charcoal": c.SKYRIM_CHARCOAL, "loom": c.LOOM_KEYWORD, "kiln": c.KILN_KEYWORD,',
   '                  "inThePlugin": "out += paper_and_ink_records()" in src,',
@@ -107,7 +104,7 @@ yes('2 both are novice work',
 yes('2 both name Patrick\'s answer', /#8423/.test(po.Why || '') && /#8423/.test(io.Why || ''));
 
 // ----------------------------------------------------- 3. the makers list
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
+const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(path.join(__dirname, '..', '..'));
 yes('3 nothing on the makers waiting list waits on #8423',
     waiting.items.every(function (e) { return e.issue !== '#8423'; }));
 

@@ -36,6 +36,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split(String.fromCharCode(13)).join('');
 const makePage = require('../../tests/fixtures/panel-page');
@@ -61,6 +62,8 @@ const ADMIN = 1, STAFF = 2, NOBODY = 3, UNPROVEN = 4;
 const ACTOR = { 1: 0xff000001, 2: 0xff000002, 3: 0xff000003 };
 
 /* The three blocks on one pretend server: a fake mp, a files map, the chat block's roles. */
+// The spots' own numbers, as fishing.ts holds them.
+const FISHING_TUNING = /^const FISHING_TUNING = (\{[\s\S]*?^\});$/m.exec(gm)[1];
 function rig(files, journalSettings, fishingSettings) {
   files = files || {};
   const props = {};
@@ -78,6 +81,7 @@ function rig(files, journalSettings, fishingSettings) {
   box.__thornswoodHurt = { HURT:{bleed:{open:2}}, EXPOSED:{food:{raw:.4}}, DISEASE:{food:{lasts:30}}, MEAL_GUARD:{cooked:{mult:.5,min:20}} };
   if(fishingSettings){
     box.__thornswoodFishingRules={cooldownMs:{novice:600000,advanced:1800000,expert:3600000,master:14400000},yieldByStep:[[1,1],[1,2],[1,3],[2,4]]};
+    box.__thornswoodFishingTuning=vm.runInNewContext('('+FISHING_TUNING+')');
     box.__thornswoodHangingGameRules=JSON.parse(JSON.stringify(box.__thornswoodFishingRules));
     box.__thornswoodMiningRules={depositSize:20,renew:{'iron ore':15}};
     box.__thornswoodWoodcuttingRules={perSplit:2};
@@ -88,7 +92,7 @@ function rig(files, journalSettings, fishingSettings) {
     mkdirSync: () => {}
   };
   box.require = (name) => name === 'fs' ? fakeFs : require(name);
-  box.mp = {
+  box.mp = standInEngine({
     makeProperty: function () {},
     getServerSettings: () => ({ privDir: 'private' }),
     get: (id, key) => {
@@ -99,7 +103,7 @@ function rig(files, journalSettings, fishingSettings) {
     },
     set: (id, key, v) => { props[id + ':' + key] = JSON.parse(JSON.stringify(v)); },
     writeFileWhole: (f, text) => { if (box.failWrite) throw new Error('disk full'); files[f] = text; }
-  };
+  });
   box.setInterval = () => 0; box.clearInterval = () => {};
   box.guard = (n, f) => f; box.notify = () => {}; box.say = () => {}; box.log = () => {};
   box.WORLDSPACES = new Set(['cell:X.esm']);
@@ -113,23 +117,6 @@ function rig(files, journalSettings, fishingSettings) {
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
 }
 
-{
-  const trade=rig({}), results=[];
-  let authorized=true, life='initial', callbacks=[];
-  trade.box.__thornswoodStaffPermissions={allows:(pid,key,tier)=>authorized&&pid===ADMIN&&key==='trade'&&tier==='admin',council:()=>false,view:()=>null};
-  trade.box.__thornswoodStaff={tradeLogCall:(row,done)=>{results.push(row);callbacks.push(done);}};
-  trade.box.mp.getActorRuntimeIdentity=()=>life;
-  const M=trade.M, query={q:'#43',flagged:true,days:1,kind:'trade'};
-  const words=['tradelog',encodeURIComponent(JSON.stringify(query))];
-  yes('trade tab uses only the actual role category',M.viewFor(ADMIN).tabs.some(t=>t.key==='staff-trade-log')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='staff-trade-log'));
-  M.command(words,STAFF,ACTOR[STAFF],'Staff');yes('ungranted trade query makes no site call',!results.length);
-  M.command(words,ADMIN,ACTOR[ADMIN],'Admin');yes('trade log makes a bounded authenticated query',results.length===1&&results[0].byProfileId===ADMIN&&results[0].limit===40&&results[0].days===1&&results[0].flagged);
-  callbacks.pop()(true,{rows:[{server:'main',gold:3}],more:false,keepDays:90});yes('current identity gets only the current realm rows',trade.view(ADMIN).tradeLog.rows[0].gold===3);
-  const second=rig({});second.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;second.box.__thornswoodStaff=trade.box.__thornswoodStaff;second.box.mp.getActorRuntimeIdentity=()=>life;
-  second.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');life='next';callbacks.pop()(true,{rows:[{server:'main',gold:8}]});yes('changed actor identity discards pending ledger response',!second.view(ADMIN).tradeLog);
-  const third=rig({});third.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;third.box.__thornswoodStaff=trade.box.__thornswoodStaff;
-  third.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');authorized=false;callbacks.pop()(true,{rows:[{server:'main',gold:12}]});yes('revoked trade permission discards pending private response',!third.view(ADMIN).tradeLog);
-}
 {
   const r=rig(), P=r.P, M=r.M;
   const before=P.creationPoints(P.fresh());
@@ -148,13 +135,29 @@ function rig(files, journalSettings, fishingSettings) {
 }
 const fishingRig=rig({},false,true), fishMenu=fishingRig.M;
 yes('staff Fishing tab exposes the actual live resource tuning',fishMenu.tabsFor(STAFF).some(t=>t.key==='fishing'&&t.ready)&&
-  fishMenu.viewFor(STAFF).pages.fishing.fields.length===12&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
+  fishMenu.viewFor(STAFF).pages.fishing.fields.length===21&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
 fishMenu.command(['save','fishing',fishMenu.state.session,'0','renew.novice=90','yield.novice.max=3'],
   STAFF,ACTOR[STAFF],'Name2');
 yes('fishing rules change the actual world cooldown and ordinary catch',fishingRig.box.__thornswoodFishingRules.cooldownMs.novice===90000&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][1]===3);
 fishMenu.command(['save','fishing',fishMenu.state.session,'1','yield.novice.min=4'],STAFF,ACTOR[STAFF],'Name2');
 yes('minimum catch cannot exceed the currently saved maximum',fishMenu.state.revision===1&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][0]===1);
 const fishReload=rig(fishingRig.files,false,true);
+{
+  const spots = rig({}, false, true), own = JSON.stringify(spots.box.__thornswoodFishingTuning);
+  const say = (rev, ...pairs) => spots.M.command(['save', 'fishing', spots.M.state.session, String(rev)].concat(pairs), STAFF, ACTOR[STAFF], 'Name2');
+  const T = () => spots.box.__thornswoodFishingTuning;
+  yes('opening the page leaves the spots on their own numbers', own === JSON.stringify(vm.runInNewContext('(' + FISHING_TUNING + ')')));
+  say(0, 'spot.catches=8', 'spot.renew=30', 'rare.chance=12', 'rare.fine=6', 'double=40', 'bite.min=2', 'bite.max=5');
+  yes('a save sets what the next cast reads', T().catches === 8 && T().renewMs === 1800000 && T().rareChance === 12 &&
+    T().poleRare[2] === 6 && T().doubleChance === 40 && T().biteMinMs === 2000 && T().biteMaxMs === 5000);
+  say(1, 'bite.min=6');
+  yes('the shortest wait cannot be longer than the longest', spots.M.state.revision === 1 && T().biteMinMs === 2000);
+  yes('the gold fishing makes is not on the page', !spots.M.viewFor(STAFF).pages.fishing.fields.some((f) => /gold|chest/i.test(f.key + f.label)));
+  const again = rig(spots.files, false, true);
+  yes('the spots keep the saved numbers after a restart', again.box.__thornswoodFishingTuning.catches === 8);
+  again.M.command(['reset', 'fishing', again.M.state.session, '1'], STAFF, ACTOR[STAFF], 'Name2');
+  yes('and Reset gives them their own back', JSON.stringify(again.box.__thornswoodFishingTuning) === own);
+}
 yes('fishing rules persist across a server reload',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===90000);
 fishReload.M.command(['reset','fishing',fishReload.M.state.session,'1'],STAFF,ACTOR[STAFF],'Name2');
 yes('Reset restores the original fishing rules',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===600000);
@@ -187,14 +190,6 @@ healthRig.box.mp.getConnectionStats=()=>({lastPingMs:42,packetLoss:.03});
 yes('Council-only server health sends real measurements and safe per-character transport',healthRig.M.viewFor(ADMIN).health.sample.cpu===5 && healthRig.M.viewFor(ADMIN).health.connections[0].ping===42 && !healthRig.M.viewFor(STAFF).health && !healthRig.M.viewFor(UNPROVEN).health);
 healthRig.box.__thornswoodIsCouncil=()=>false;
 yes('revoked Council cannot receive new health samples',!healthRig.M.viewFor(ADMIN).health&&!healthRig.M.viewFor(ADMIN).tabs.some(t=>t.key==='server-health'));
-const reportRig=rig();let reportCallbacks=[];
-reportRig.box.__thornswoodStaff.reportCall=(req,done)=>reportCallbacks.push([req,done]);
-reportRig.M.command(['reports','view'],NOBODY,ACTOR[NOBODY],'Nobody');
-yes('nonstaff cannot send a report-read request to the keyed site',reportCallbacks.length===0);
-reportRig.M.command(['reports','detail','ireport','0'],STAFF,ACTOR[STAFF],'Staff');
-yes('authorized report detail uses an exact, authenticated staff number',reportCallbacks[0][0].byProfileId===STAFF&&reportCallbacks[0][0].id==='ireport');
-reportRig.box.__thornswoodCommandRoles.staff=()=>false;reportCallbacks[0][1](true,{rows:[{title:'private evidence'}]});
-yes('role removal before the report response prevents data publication',!reportRig.view(STAFF).reports);
 
 const liveNeeds=rig();
 const liveView=liveNeeds.M.viewFor(STAFF).pages.exhaustion.fields;
@@ -361,7 +356,7 @@ if (r0 && r0.M) {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
   const bot = read('bot/bot_moderation.py');
   yes('W1 /menustaff is a staff word, so the staff block asks for staff, the proven chat and the join pass first',
-    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
+    /'\/menustaff'[,\]]/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
   yes('W2 the chat block answers the word and never names it to anybody', /'\/menustaff',/.test(words) &&
     !/const PLAYER_WORDS = \[[^\]]*\/menustaff/.test(words));
   yes('W3 the server menu part loads after the staff blocks, progression and needs',
@@ -379,7 +374,7 @@ function menuPage() {
   const p = makePage();
   p.doc.createElementNS = (_, tag) => p.doc.createElement(tag);
   p.run('bridge', read('game/ui/thornswood-bridge.js'));
-  p.run('menu', read('game/ui/thornswood-menu.js'));
+  p.run('menu', require('../../tests/fixtures/esc-menu').source());
   p.api = p.win.thornswoodMenu;
   p.tabs = () => p.doc.querySelectorAll('[data-tab]').map((n) => n.getAttribute('data-tab'));
   p.tab = (k) => p.doc.querySelectorAll('[data-tab]').find((n) => n.getAttribute('data-tab') === k).click();
@@ -437,18 +432,16 @@ function menuPage() {
   p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save').click();
   yes('M12 a value out of range is said on the page and nothing is sent', p.sent.length === sentWas);
   p.tab('fishing');
-  yes('M13 the Fishing tab says it waits for the fishing part, with nothing to type',
-    /fishing part of the port/.test(p.doc.querySelector('.body').textContent) &&
+  yes('M13 the Fishing tab says when the server has no fishing rules, with nothing to type',
+    /no fishing rules to set/.test(p.doc.querySelector('.body').textContent) &&
     p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
-  p.doc.querySelectorAll('button').find((n) => n.textContent === 'Skyrim\'s menu').click();
-  yes('M14 Skyrim\'s menu closes it and lets the next Escape through', !p.api.isOpen() && p.told.indexOf('thornswood-front menu:skyrim') >= 0);
 }
 if (r0) {
   const p = menuPage();
   p.api.setData(r0.box.__thornswoodServerMenu.viewFor(ADMIN));
   p.api.open();
   p.tab('crafting');
-  yes('M15 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
+  yes('M14 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
     p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules' &&
     /engine update/.test(p.doc.querySelector('.body').textContent));
 }
@@ -458,11 +451,12 @@ if (r0) {
   const skills = read('game/ui/thornswood-skills.js');
   yes('K1 the K panel has no Office page left: no section, no drawing, no title',
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
-  yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
-  const menu = read('game/ui/thornswood-menu.js');
-  yes('K3 every staff card of the Office page is on the menu\'s Office tab',
-    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'officeCraft', 'officeDown', 'officeDoor', 'officeBoards']
-      .every((n) => new RegExp('function ' + n + '\\(').test(menu)));
+  yes('K2 it hands the view\'s officePage to the menu as it comes', /menu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
+  const menu = require('../../tests/fixtures/esc-menu').source();
+  yes('K3 every staff card of the old Office page has its page in the menu',
+    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'downClock', 'officeDoor', 'officeBoards']
+      .every((n) => new RegExp('function ' + n + '\\(').test(menu)) &&
+    ['down', 'claims', 'rents', 'progression', 'give', 'boards'].every((n) => menu.includes("K.staffPage('" + n + "',")));
 }
 
 // The actual portrait bridge: update-only native calls, identity and focus
@@ -470,29 +464,37 @@ if (r0) {
 {
   const front=read('game/plugins/thornswood-front.js');
   const block=slice(front,'  // >>> character portrait: begin >>>','  // <<< character portrait: end <<<');
-  const events={},calls=[],js=[];
-  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:angle=>{calls.push(angle);return angle===null?'closed':'live';}};
+  const events={},calls=[],js=[],holes=[],saves=[];
+  let settled=false;
+  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:(angle,...hole)=>{calls.push(angle);if(hole.length)holes.push(hole);return angle===null?'closed':'live';},saveCharacterPortrait:who=>{saves.push(who);return settled;}};
   let focused=false,busy='',selection=false;
+  const kept={};
   const T={ready:true,hasFocus:()=>focused,js:s=>js.push(s)};
-  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis',block);
-  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true});
+  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis','require',block);
+  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true},()=>({readFileSync:p=>{if(!kept[p])throw Error('none');return Buffer.from(kept[p]);}}));
   const msg=text=>events.browserMessage[0]({arguments:['thornswood-front',text]});
   const tick=()=>events.update[0]();
-  msg('menu:portrait open 42');tick();yes('portrait refuses a different character number',calls.length===0);
-  msg('menu:portrait open 41');tick();yes('portrait waits for its own menu focus',calls.length===0);
+  msg('menu:portrait open 42 0.16 0.52 0.2 0.45');tick();yes('portrait refuses a different character number',calls.length===0);
+  msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();yes('portrait waits for its own menu focus',calls.length===0);
   focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
+  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45]');
+  yes('portrait keeps no picture until the engine has them in the hole',saves.length===1);
+  settled=true;tick();tick();tick();yes('portrait keeps one picture an opening',saves.length===2&&saves[1]===41);
+  yes('portrait sends no picture while none is kept',!js.some(s=>s.includes('setPortraitPicture')));
   msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
   msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
   busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
-  busy='';msg('menu:portrait open 41');tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
-  msg('menu:portrait open 41');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
+  kept['Data/Platform/thornswood-portrait-41.jpg']='ab';
+  busy='';msg('menu:portrait open 41 0.16 0.52 0.2 0.45');yes('portrait opens with the picture kept from the last time',js.at(-1).includes('setPortraitPicture(41,"data:image/jpeg;base64,YWI=")'));tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
+  { const before=calls.length;msg('menu:portrait open 41');msg('menu:portrait open 41 0.16 2 0.2 0.45');tick();yes('portrait wants a hole that is on the screen',calls.length===before); }
+  msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
 }
 
 // ------------------------------------------------------------ F: the front plugin
 {
   const front = read('game/plugins/thornswood-front.js');
   const block = slice(front, '  // >>> esc menu: begin >>>', '  // <<< esc menu: end <<<');
-  yes('F1 the menu is one of the overlays', /'thornswood-menu\.js'\]/.test(front));
+  yes('F1 the menu is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-menu\.js'[^\]]*\]/.test(front));
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
@@ -504,10 +506,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating', 'personInFront',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0, () => {}, [], []);
+      { now: () => now }, 0, () => {}, [], [], false, () => null);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;

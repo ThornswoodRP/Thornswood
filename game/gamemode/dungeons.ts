@@ -717,13 +717,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!bytes || bytes.length < at + 4) { throw new Error('Missing actor safety metadata'); }
     return ((bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16)) >>> 0) + bytes[at + 3] * 16777216;
   }
-  /* A placed enemy the director may switch off: a plain ACHR, no script, no owner, no enable parent, no essential base. */
+  /* A placed enemy the director may switch off: a plain ACHR, no script, no owner, no enable parent, no essential base.
+     Placed initially disabled (0x800) is no reason against one: Thornswood-Last.esp places every enemy the server
+     makes that way (#8886), and one the server did not make is passed by below as not in the world (#9850). */
   function inspectVanilla(actor) {
     if (actor.protected) { throw new Error('Protected dungeon actor cannot be suppressed'); }
     var id = idOfDesc(actor.id);
     if (!int(id) || id <= 0 || id >= 0xff000000) { throw new Error('Dungeon suppression only takes the world\'s own references'); }
     var r = mp.lookupEspmRecordById(id);
-    if (!r || !r.record || r.record.type !== 'ACHR' || (r.record.flags & (0x20 | 0x200 | 0x400 | 0x800)) ||
+    if (!r || !r.record || r.record.type !== 'ACHR' || (r.record.flags & (0x20 | 0x200 | 0x400)) ||
         ['VMAD', 'XESP', 'XOWN'].some(function (t) { return fieldsOf(r, t).length; })) { throw new Error('Unsafe placed actor'); }
     try { if (mp.get(id, 'type') !== 'MpActor') { return undefined; } } catch (e) { return undefined; }
     return id;
@@ -1244,7 +1246,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
       if(action==='fill'){
-        if(!run){if(entryTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
+        if(!run){if(entryTiers(d).length!==1)throw Error('Let somebody choose the tier of this dungeon first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
         if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
         var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
         try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}

@@ -18,6 +18,10 @@
 //      cannot take is refused. A pattern that names a room prints every
 //      reference in it with a door's teleport, lock, ref types and enable
 //      parent, and the door on the other side (#8854).
+//      A magic effect prints the perk it gives, and a perk its entries
+//      and their conditions (#9672). An NPC prints its stats and its
+//      template chain down to the levelled list it draws from, and a race
+//      its unarmed damage and attacks (#9800).
 //   W  Measure-DwemerWreckage.js finds the scrap from the ingot's recipe,
 //      takes only a Dwemer ruin a door chain reaches, skips scrap that is
 //      gone, switched off or beside a door, takes at most four a cell, the
@@ -76,6 +80,19 @@ function plugin(masters, groups) {
     .concat(...masters.map(m => [sub('MAST', z(m)), sub('DATA', Buffer.alloc(8))])), 0x1);
   return Buffer.concat([head].concat(groups));
 }
+// An NPC's ACBS (its flags, level, template flags and added health) and DNAM
+// (its skills by place, and the health the Creation Kit worked out).
+function acbs(flags, level, template, health) {
+  const d = Buffer.alloc(24);
+  d.writeUInt32LE(flags, 0); d.writeUInt16LE(level, 8); d.writeUInt16LE(100, 14); d.writeUInt16LE(template, 18); d.writeInt16LE(health, 20);
+  return d;
+}
+function dnam(skills, health) {
+  const d = Buffer.alloc(52, 0);
+  for (let i = 0; i < 18; i++) { d[i] = skills[i] || 15; }
+  d.writeUInt16LE(health, 36);
+  return d;
+}
 function vmadOre(ore) {
   const ws = (s) => { const b = Buffer.alloc(2); b.writeUInt16LE(s.length); return Buffer.concat([b, Buffer.from(s, 'latin1')]); };
   const obj = Buffer.alloc(8); obj.writeUInt16LE(0, 0); obj.writeInt16LE(-1, 2); obj.writeUInt32LE(ore, 4);
@@ -117,6 +134,44 @@ function skyrim(moved) {
                      rec('MISC', NOTSCRAP, [sub('EDID', z('OreTest')), sub('DATA', Buffer.concat([u32(40), f32(1)]))]),
                      rec('MISC', INGOT, [sub('EDID', z('IngotDwarven')), sub('DATA', Buffer.concat([u32(30), f32(1)]))])]),
     grup('DOOR', 0, [rec('DOOR', DOOR, [sub('EDID', z('DoorTest'))])]),
+    grup('ARMO', 0, [rec('ARMO', 0x310, [sub('EDID', z('AmuletTest')), sub('EITM', u32(0x311))])]),
+    grup('ENCH', 0, [rec('ENCH', 0x311, [sub('EDID', z('AmuletTestEnch')), sub('EFID', u32(0x312))])]),
+    grup('MGEF', 0, [rec('MGEF', 0x312, [sub('EDID', z('AmuletTestEffect')),
+                                         sub('DATA', Buffer.concat([u32(0), f32(5), Buffer.alloc(56), u32(1, 0xffffffff)]))])]),
+    // #9772: a projectile of each kind #8569 asks about. DATA: flags, type,
+    // gravity, speed, range, then the rest of its 92 bytes.
+    grup('PROJ', 0, [rec('PROJ', 0x950, [sub('EDID', z('SpearProjTestArrow')),
+                       sub('DATA', Buffer.concat([Buffer.from([0x40, 0x01, 0x40, 0x00]), f32(0.25, 3500, 12000), Buffer.alloc(76)]))]),
+                     rec('PROJ', 0x951, [sub('EDID', z('SpearProjTestMissile')),
+                       sub('DATA', Buffer.concat([Buffer.from([0x00, 0x00, 0x01, 0x00]), f32(0, 1800, 6000), Buffer.alloc(76)]))])]),
+    // #9672: a magic effect that gives a perk while it lasts, and the perk,
+    // whose Activate entry opens a lock of level 50 or less.
+    grup('MGEF', 0, [rec('MGEF', 0x960, [sub('EDID', z('UnlockTestEffect')),
+                       sub('DATA', (() => { const d = Buffer.alloc(152); d.writeUInt32LE(16, 64); d.writeInt32LE(-1, 68); d.writeUInt32LE(0x961, 136); return d; })()),
+                       sub('DNAM', z('Opens a lock of Adept or lower.'))])]),
+    grup('PERK', 0, [rec('PERK', 0x961, [sub('EDID', z('UnlockTestPerk')), sub('PRKE', Buffer.from([2, 0, 0])),
+                       sub('DATA', Buffer.from([0x25, 0x03, 0x01])), sub('PRKC', Buffer.from([1])),
+                       sub('CTDA', (() => { const d = Buffer.alloc(32); d[0] = 5 << 5; d.writeFloatLE(50, 4); d.writeUInt16LE(65, 8); return d; })()),
+                       sub('EPFT', Buffer.from([4]))])]),
+    // #4672: a writing chair, whose marker fields say how it is sat in.
+    grup('FURN', 0, [rec('FURN', 0x970, [sub('EDID', z('ChairTestWriting')), sub('MODL', z('Furniture\\Common\\CommonChair01.nif')),
+                       sub('FNAM', Buffer.from([0x00, 0x00])), sub('MNAM', u32(0x1)), sub('WBDT', Buffer.from([0x00, 0xff])),
+                       sub('FNPR', Buffer.from([0x01, 0x00, 0x0d, 0x00]))])]),
+    // #9800: a hagraven that holds a spot takes all but its AI from the plain
+    // one, which stands on its own; a spot's head draws from a list; and the
+    // race they hit with.
+    grup('NPC_', 0, [
+      rec('NPC_', 0x980, [sub('EDID', z('HagTestPlain')), sub('ACBS', acbs(0x10, 20, 0, 150)), sub('SNAM', Buffer.concat([u32(0x985), Buffer.from([1, 0, 0, 0])])),
+        sub('RNAM', u32(0x984)), sub('SPLO', u32(0x311)), sub('DNAM', dnam({ 0: 45, 14: 60 }, 300))]),
+      rec('NPC_', 0x981, [sub('EDID', z('HagTestHoldsSpot')), sub('ACBS', acbs(0, 1, 0x1183, 0)), sub('TPLT', u32(0x980)), sub('RNAM', u32(0x984))]),
+      rec('NPC_', 0x982, [sub('EDID', z('HagTestSpotHead')), sub('ACBS', acbs(0, 1, 0x1, 0)), sub('TPLT', u32(0x983)), sub('RNAM', u32(0x984))]),
+      rec('NPC_', 0x986, [sub('EDID', z('HagTestAmbush')), sub('ACBS', acbs(0, 1, 0x3, 0)), sub('TPLT', u32(0x982)), sub('RNAM', u32(0x984))])]),
+    grup('LVLN', 0, [rec('LVLN', 0x983, [sub('EDID', z('LCharHagTest')), sub('LVLO', Buffer.concat([u32(1, 0x980), u32(1)]))])]),
+    grup('FACT', 0, [rec('FACT', 0x985, [sub('EDID', z('HagTestFaction'))])]),
+    grup('RACE', 0, [rec('RACE', 0x984, [sub('EDID', z('HagTestRace')),
+      sub('DATA', (() => { const d = Buffer.alloc(164); d.writeFloatLE(1.1, 16); d.writeFloatLE(1.05, 20); d.writeFloatLE(50, 36); d.writeFloatLE(20, 96); d.writeFloatLE(110, 100); return d; })()),
+      sub('ATKD', Buffer.concat([f32(1.5, 1), u32(0, 0x4), Buffer.alloc(28)])), sub('ATKE', z('attackPowerStart_Claw')),
+      sub('ATKD', Buffer.concat([f32(1, 0.5), u32(0x311, 0), Buffer.alloc(28)])), sub('ATKE', z('attackStart_Claw'))])]),
     grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
                      rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
     grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
@@ -125,7 +180,9 @@ function skyrim(moved) {
     grup('ACTI', 0, [rec('ACTI', VEIN, [sub('EDID', z('MineOreTest01')), sub('VMAD', vmadOre(NOTSCRAP)),
                                          sub('MODL', z('Landscape\\Mining\\Vein01.nif'))])]),
     grup('COBJ', 0, [rec('COBJ', 0x300, [sub('EDID', z('RecipeIngotDwarvenScrapTest')), sub('COCT', u32(1)),
-                                          sub('CNTO', u32(SCRAP, 2)), sub('CNAM', u32(INGOT)), sub('NAM1', Buffer.from([1, 0]))])]),
+                                          sub('CNTO', u32(SCRAP, 2)),
+                                          sub('CTDA', Buffer.concat([Buffer.from([3 << 5, 0, 0, 0]), f32(2), Buffer.from([47, 0, 0, 0]), u32(SCRAP, 0, 0, 0, 0)])),
+                                          sub('CNAM', u32(INGOT)), sub('NAM1', Buffer.from([1, 0]))])]),
     grup('CELL', 0, [
       rec('CELL', RUIN, [sub('EDID', z('DweRuinTest')), sub('DATA', Buffer.from([1, 0])), sub('XLCN', u32(RUIN_ROOM))]),
       grup(RUIN, 6, [grup(RUIN, 9, ruinKids)]),
@@ -172,7 +229,7 @@ try {
 
   // ---------------------------------------------------------------- R --
   const R = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt,
-                  '--edids', 'dwarvenscrap*,MineOreTest01,RecipeIngot*,Nothing*']);
+                  '--edids', 'dwarvenscrap*,MineOreTest01,RecipeIngot*,Nothing*,AmuletTest*']);
   const out = R.stdout;
   yes('R1 it reads the five masters and the plugins.txt plugins, not Thornswood-Last.esp, and exits 0',
     R.status === 0 && /read 6 plugin\(s\), Skyrim\.esm to Later\.esp/.test(out) && !/Thornswood-Last/.test(out));
@@ -184,6 +241,11 @@ try {
   yes('R4 a recipe\'s inputs, output and count, each record named',
     /CNTO 2 x 200:Skyrim\.esm MISC DwarvenScrapTest/.test(out) && /CNAM db8a2:Skyrim\.esm MISC IngotDwarven/.test(out) &&
     /NAM1 makes 1/.test(out));
+  yes('R4 a recipe\'s condition, its function named and the record it asks about named',
+    /CTDA GetItemCount \(47\) 200:Skyrim\.esm MISC DwarvenScrapTest, 0 >= 2, run on 0/.test(out));
+  yes('R4 an item\'s enchantment is named, and an effect says it is a script',
+    /EITM 311:Skyrim\.esm ENCH AmuletTestEnch/.test(out) && /EFID 312:Skyrim\.esm MGEF AmuletTestEffect/.test(out) &&
+    /DATA archetype 1 \(a script\), actor value -1, base cost 5/.test(out));
   yes('R5 a pattern matches the whole editor id, without case, and one that matches nothing says 0',
     /== dwarvenscrap\*: 1 record\(s\)/.test(out) && /== Nothing\*: 0 record\(s\)/.test(out) && !/IngotDwarven  won/.test(out));
   yes('R6 the subrecords are listed in order with their sizes', /subrecords EDID:\d+ FULL:\d+ MODL:\d+ DATA:8/.test(out));
@@ -202,6 +264,41 @@ try {
     /REFR 727:Skyrim\.esm .* deleted/.test(room) && /REFR 724:Skyrim\.esm .* starts disabled/.test(room));
   const bad = node(['scripts/dev/List-Records.js', '--data', data, '--edids', 'a.b']);
   yes('R7 a pattern of anything but letters, digits, _ and * is refused', bad.status !== 0 && /STOP\./.test(bad.stdout));
+  // #9772: a projectile says its type by name, so whether it sticks like an
+  // arrow can be read through the gate (#8569).
+  const proj = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'SpearProjTest*']).stdout;
+  yes('R9 a projectile prints its type by name, its flags, and its gravity, speed and range',
+    /PROJ 950:Skyrim\.esm SpearProjTestArrow[\s\S]*?  DATA type Arrow \(0x40\), flags 0x140, gravity 0\.25, speed 3500, range 12000/.test(proj) &&
+    /PROJ 951:Skyrim\.esm SpearProjTestMissile[\s\S]*?  DATA type Missile \(0x1\), flags 0x0, gravity 0, speed 1800, range 6000/.test(proj));
+
+  // #9672: the perk an effect gives and its description, and a perk's
+  // entries with their conditions, so a lock spell's reach can be read.
+  const eff = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'UnlockTest*']).stdout;
+  yes('R10 a magic effect prints the perk it gives and its description',
+    /MGEF 960:Skyrim\.esm UnlockTestEffect[\s\S]*?  DATA archetype 16, actor value -1, base cost 0, perk 961:Skyrim\.esm PERK UnlockTestPerk/.test(eff) &&
+    /  DNAM Opens a lock of Adept or lower\./.test(eff));
+  yes('R10 a perk prints its entry, its entry point, each tab and condition, and what its data is',
+    /PERK 961:Skyrim\.esm UnlockTestPerk[\s\S]*?  PRKE type 2, rank 0, priority 0/.test(eff) &&
+    /  DATA entry point 37, function 3, conditions 1/.test(eff) && /  PRKC tab 1/.test(eff) &&
+    /  CTDA GetLockLevel \(65\) 0, 0 <= 50, run on 0/.test(eff) && /  EPFT 4/.test(eff));
+
+  // #4672: a piece of furniture prints its marker fields as the plugin holds them.
+  const chair = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'ChairTest*']).stdout;
+  yes('R11 a piece of furniture prints its flags, markers, workbench and marker entries in hex',
+    /FURN 970:Skyrim\.esm ChairTestWriting[\s\S]*?  FNAM 0000\n  MNAM 01000000\n  WBDT 00ff\n  FNPR 01000d00/.test(chair));
+
+  // #9800: what an NPC is and where it comes from, and what its race hits with.
+  const hag = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'HagTest*']).stdout;
+  yes('R12 an NPC prints its flags, level, added health, race, faction, spell and skills',
+    /NPC_ 980:Skyrim\.esm HagTestPlain[\s\S]*?  ACBS flags 0x10 \(auto-calc stats\), level 20 \(0 to 0\), adds health 150, magicka 0, stamina 0, speed 100, template flags 0x0\n  SNAM rank 1 in 985:Skyrim\.esm FACT HagTestFaction\n  RNAM 984:Skyrim\.esm RACE HagTestRace\n  SPLO 311:Skyrim\.esm ENCH AmuletTestEnch\n  DNAM One-Handed 45, Two-Handed 15,[^\n]*Destruction 60[^\n]*; health 300,/.test(hag));
+  yes('R12 an NPC of its own says so, and one that takes from it names it and what it takes',
+    /NPC_ 980:Skyrim\.esm[\s\S]*?  template chain: none, it is its own\n/.test(hag) &&
+    /NPC_ 981:Skyrim\.esm HagTestHoldsSpot[\s\S]*?  template chain: 980:Skyrim\.esm NPC_ HagTestPlain \(takes Traits, Stats, Base Data, Inventory, Keywords\)\n/.test(hag));
+  yes('R12 a chain that ends in a levelled list says it is drawn, through another NPC too',
+    /NPC_ 986:Skyrim\.esm HagTestAmbush[\s\S]*?  template chain: 982:Skyrim\.esm NPC_ HagTestSpotHead \(takes Traits, Stats\); then 983:Skyrim\.esm LVLN LCharHagTest \(takes Traits\), a levelled list: drawn\n/.test(hag));
+  yes('R12 a race prints its health, unarmed damage and reach, and each attack with its multiplier and flags',
+    /RACE 984:Skyrim\.esm HagTestRace[\s\S]*?  DATA starts with health 50, magicka 0, stamina 0; unarmed damage 20, reach 110; height 1\.1 male, 1\.05 female/.test(hag) &&
+    /  ATKD attackPowerStart_Claw: blow x 1\.5, chance 1 \(power\)\n  ATKD attackStart_Claw: blow x 1, chance 0\.5, casts 311:Skyrim\.esm ENCH AmuletTestEnch\n/.test(hag));
 
   // ---------------------------------------------------------------- W --
   const table = path.join(work, 'wreckage.json');

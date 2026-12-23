@@ -16,7 +16,7 @@
 //      so none of them waits on a second gap.
 //   3. Every record keeps its own form id, and the plugin's description still
 //      names every record it writes, inside its 512 bytes.
-//   4. Check-Makers.waiting.json no longer lists anything under #4648, since
+//   4. No file in scripts/dev/makers-waiting waits on #4648 any more, since
 //      the cook makes it all once the box builds this.
 'use strict';
 const fs = require('fs');
@@ -114,8 +114,8 @@ yes('3 every record keeps its own form id', !!got && got.ids === got.count);
 yes('3 the plugin\'s description names every record and stays inside its bytes (' + (got ? got.description + ' of ' + got.most : '?') + ')',
   !!got && got.unnamed.length === 0 && got.description <= got.most);
 
-const waiting = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Check-Makers.waiting.json'), 'utf8')).items;
-yes('4 nothing in Check-Makers.waiting.json waits on #4648', !waiting.some((r) => r.issue === '#4648'));
+const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT).items;
+yes('4 nothing waits for a maker on #4648', !waiting.some((r) => r.issue === '#4648'));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

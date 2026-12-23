@@ -75,7 +75,7 @@ function make(dir, extra) {
   vm.createContext(box);
   const parseNumber = require('../../tests/fixtures/character-number-source')(src);
   vm.runInContext(parseNumber + '\n' + block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
-  return box.api;
+  return require('../../tests/fixtures/books-driver')(box.api);
 }
 
 function parts(line) { return line.trim().split(/\s+/); }
@@ -229,11 +229,11 @@ if (block) {
   const said = api.command({
     actorId: 1, profileId: 1, parts: parts('/book say ' + bee.id + ' ' + 'where is the gate')
   });
-  yes('a line goes into the book', said === 'Said in The Bee.');
+  yes('a line goes into the book', said === '' && api.books()[0].chat.length === 1);
   const long = api.command({
     actorId: 1, profileId: 1, parts: parts('/book say ' + bee.id + ' ' + 'x'.repeat(301))
   });
-  yes('a long line is cut to 300', /Said in/.test(long));
+  yes('a long line is taken', long === '');
   const storedChat = api.books().filter(function (b) { return b.id === bee.id; })[0].chat;
   yes('the stored line is 300 characters',
       storedChat[storedChat.length - 1].text.length === 300);
@@ -299,7 +299,7 @@ if (block) {
   const unknownNumber = api.command({
     actorId: 9, profileId: 9, parts: parts('/book give ' + bee.id + ' | #404')
   });
-  yes('staff handoff refuses a number absent from the book', /No single member/.test(unknownNumber));
+  yes('staff handoff refuses a number absent from the book', /They are not in that book/.test(unknownNumber));
   const deniedNumber = api.command({
     actorId: 1, profileId: 1, parts: parts('/book give ' + bee.id + ' | #4')
   });
@@ -311,13 +311,19 @@ if (block) {
   const afterHand = api.books().filter(function (b) { return b.id === bee.id; })[0];
   yes('ownership moves to that character\'s account',
       afterHand.owner === 4 && afterHand.account === 'discord-b');
+  const stillIn = api.command({
+    actorId: 1, profileId: 1, parts: parts('/book new business The Second Bee')
+  });
+  yes('somebody still in a business does not found another', stillIn === 'You are in a business already. Leave it first.');
+  yes('the owner before leaves the book they handed on',
+      api.command({ actorId: 1, profileId: 1, parts: parts('/book leave ' + bee.id) }) === 'You left The Bee.');
   const foundedAfter = api.command({
     actorId: 1, profileId: 1, parts: parts('/book new business The Second Bee')
   });
   yes('the old account can found again once the book has moved',
       foundedAfter === 'Founded The Second Bee.');
 
-  for (let n = 10; n < 48; n++) {
+  for (let n = 10; n < 49; n++) {
     api.command({ actorId: 4, profileId: 4, parts: parts('/book invite ' + bee.id + ' ' + n) });
     api.accept(n, 'M' + n);
   }

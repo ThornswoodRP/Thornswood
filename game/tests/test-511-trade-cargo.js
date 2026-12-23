@@ -35,6 +35,7 @@ const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
 const T = require('../../game/trade-cargo.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -309,7 +310,7 @@ try {
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       // The loads' packFirst settles on a timer (#5908); nothing here loads.
       setInterval: function () { return 1; }, clearInterval: function () { },
-      mp: { ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
+      mp: standInEngine({ ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } })
     };
     if (opt.release) { box.__thornswoodRelease = opt.release; }
     box.globalThis = box;

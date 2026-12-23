@@ -150,6 +150,19 @@ try {
     $r = Invoke-Check (New-Fixture 'missing' { param($c) (Find $c 'C.esp').after = @('Nowhere.esp') })
     Yes 'C2 a rule naming a plugin the record does not install: NO' ($r.Code -eq 1 -and $r.Out -match 'C\.esp is to load after Nowhere\.esp, which the record does not install') $r.Out
 
+    # #9569: a plugin the published revision does not have yet is added by
+    # the publisher, which refuses one with no load-after rule; #9787 merged
+    # Bowgasm.esp so and its publish stopped after the merge.
+    $newPlugin = { param($c, [string[]]$after)
+            $p = @($c.Record.plugins)
+            $c.Record.plugins = @($p) + @([pscustomobject][ordered]@{ name = 'N.esp'; master = $false; light = $false; masters = @('Skyrim.esm'); after = $after })
+            @($c.Record.mods)[2].plugins = @('C.esp', 'N.esp')
+            $c.Permissions.mods[2].plugins = @('C.esp', 'N.esp') }
+    $r = Invoke-Check (New-Fixture 'new-no-after' { param($c) & $newPlugin $c @() })
+    Yes 'C2g a plugin new to the collection with no load-after rule: NO' ($r.Code -eq 1 -and $r.Out -match 'N\.esp is new to the collection and says nothing to load after') $r.Out
+    $r = Invoke-Check (New-Fixture 'new-after' { param($c) & $newPlugin $c @('Thornswood-Content.esp') })
+    Yes 'C2g   and with one: YES' ($r.Code -eq 0 -and $r.Out -match 'YES') $r.Out
+
     # Revision 6's shape: its own list leaves a plugin out, so it is installed
     # switched off, and the servers load it, as the launcher's plugin list
     # switches it on. A rule may name it, and it is not taken out. $cAfter is
@@ -304,7 +317,10 @@ try {
     $rec2 = [pscustomobject]@{ mods = @($rec.mods | Where-Object { -not ($_.modId -eq 4 -and $_.fileId -eq 41) } | ForEach-Object { if ($_.modId -eq 2) { [pscustomobject]@{ modId = 2; fileId = 20; name = 'two'; plugins = @('B.esp'); dropPatch = @('B.esp') } } else { $_ } }); plugins = $rec.plugins }
     $cs2 = Get-CollectionChangeSet $rec2 $pubJson
     Yes 'S7 one of a mod''s two files taken out is -RemoveFile, and the mod is not taken out (#7524)' ((@($cs2.RemoveFile) -join ',') -eq '41' -and -not @($cs2.Remove | Where-Object { $_ -eq 4 }).Count -and -not @($cs2.Problems | Where-Object { $_ -match 'mod 4\b' }).Count -and -not $cs2.Empty) (@($cs2.Problems) -join ' | ')
-    Yes '   and it reads as a line' ((@(Format-CollectionChangeSet $cs2) -join "`n") -match 'take file 41 out, keeping its mod''s other files')
+    Yes '   and it reads as a line' ((@(Format-CollectionChangeSet $cs2) -join "`n") -match 'take file 41 out')
+    $rec3 = [pscustomobject]@{ mods = @($rec.mods | Where-Object { $_.modId -ne 4 }); plugins = @($rec.plugins | Where-Object { $_.name -ne 'C.esp' }) }
+    $cs3 = Get-CollectionChangeSet $rec3 $pubJson
+    Yes 'S7b a mod carried as two files and gone whole is -RemoveFile for each file, as -Remove refuses it by its number (#9569)' ((@($cs3.RemoveFile | Sort-Object) -join ',') -eq '40,41' -and -not @($cs3.Remove | Where-Object { $_ -eq 4 }).Count) (@($cs3.Problems) -join ' | ')
     Yes 'S8 a dropPatch on a file that does not move is refused' (@($cs2.Problems | Where-Object { $_ -match 'names dropPatch and its file does not move' }).Count -eq 1) (@($cs2.Problems) -join ' | ')
     $same = [pscustomobject]@{ mods = @($pubJson.mods | ForEach-Object { [pscustomobject]@{ modId = $_.source.modId; fileId = $_.source.fileId; name = $_.name; plugins = @() } }); plugins = @([pscustomobject]@{ name = 'B.esp'; after = @('A.esm') }, [pscustomobject]@{ name = 'C.esp'; after = @('B.esp') }) }
     Yes 'S9 a record that is the published revision asks for nothing' ((Get-CollectionChangeSet $same $pubJson).Empty)

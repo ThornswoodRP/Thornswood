@@ -36,13 +36,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
 const ui = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
-const menuUi = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-menu.js'));
+const menuUi = require('../../tests/fixtures/esc-menu').source();
 const stagesFile = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'war-stages.json')));
 
 let pass = 0, fail = 0;
@@ -155,7 +156,7 @@ const refs = {};
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: p.cell, pos: p.pos.slice(), inventory: { entries: [] } };
 });
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -167,7 +168,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 
 const records = [];
 const redrawn = [];

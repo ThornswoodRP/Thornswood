@@ -23,6 +23,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(process.env.GAMEMODE || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
@@ -49,7 +50,7 @@ const IDS = { 'axe': AXE, 'ore': ORE, 'bowl': BOWL };
 function rig(entries) {
   const store = { inventory: { entries: entries } };
   const g = {
-    mp: { get: function (id, k) { return JSON.parse(JSON.stringify(store[k])); }, set: function (id, k, v) { store[k] = v; } },
+    mp: standInEngine({ get: function (id, k) { return JSON.parse(JSON.stringify(store[k])); }, set: function (id, k, v) { store[k] = v; } }),
     idOf: function (d) { return IDS[d] || 0; },
     log: function () { },
     lootNotice: function () { },

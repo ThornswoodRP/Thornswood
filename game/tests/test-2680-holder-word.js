@@ -37,6 +37,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const front = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
@@ -166,7 +167,7 @@ let lastMp = null;
 function boot() {
   logged = [];
   timers = [];
-  const mp = lastMp = {
+  const mp = lastMp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -187,7 +188,7 @@ function boot() {
       return online.filter(function (a) { return refs[a] && refs[a].worldOrCellDesc === cell; });
     },
     lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'MISC' } } : null; }
-  };
+  });
   function takeItem() { return false; }
   function addItem(actorId, desc, n) { refs[actorId].inventory.entries.push({ baseId: idOf(desc), count: n }); }
   const box = {
@@ -236,7 +237,7 @@ function word(p, w, args) {
 function inv(p) { return refs[p.a].inventory.entries; }
 function give(p, desc, name, n) { const e = { baseId: idOf(desc), count: n || 1 }; if (name) { e.name = name; } inv(p).push(e); }
 function held(b) { return inDir(function () { return W.holderOf(b); }); }
-// The engine opened a lock: (the reference, who, 'key' or 'lockpick'), as onLockOpened hands it.
+// The engine opened a lock: (the reference, who, 'key', 'lockpick' or 'spell'), as onLockOpened hands it.
 function pick(p, door, how) {
   return inDir(function () { return W.picked(idOf(door === undefined ? DOOR : door), p.a, how || 'lockpick'); });
 }
@@ -326,6 +327,8 @@ function refused(what, got, pattern) {
 clock.t += 7 * HOUR;
 refused('X1 a lock opened with a key is no pick', pick(CAROL, DOOR, 'key'), /not a pick/);
 refused('X2 nor a lock that is not a door of a building', pick(EVE, '7777:Skyrim.esm'), /not a door of a building/);
+refused('X15 a lock a spell opened is a pick like a lockpick\'s, and goes on to be asked like one',
+        pick(EVE, '7777:Skyrim.esm', 'spell'), /not a door of a building/);
 refused('X3 nor the inside door, a way out', pick(EVE, DOOR_IN), /way out/);
 refused('X5 nor a building nobody holds', pick(EVE, NOHOLD_DOOR), /held by nobody/);
 refused('X6 nor somebody carrying its key', pick(CAROL), /may turn/);

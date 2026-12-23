@@ -21,6 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -133,7 +134,7 @@ function world(answerer) {
   const packs = { [PERSON]: { entries: [{ baseId: 0x55, count: 1 }] } };
   const bases = { [FLOWER]: 'f1:Skyrim.esm', [CHURN]: 'c1:Skyrim.esm', [DOOR]: 'd1:Skyrim.esm', [CROP]: 'a1:Skyrim.esm' };
   const kinds = { 0xf1: 'FLOR', 0xc1: 'FLOR', 0xd1: 'DOOR', 0xa1: 'FLOR' };
-  const mp = {
+  const mp = standInEngine({
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     get: function (id, key) {
       if (key === 'baseDesc') { return bases[id]; }
@@ -142,7 +143,7 @@ function world(answerer) {
     },
     set: function (id, key, value) { rec.set.push({ id: id, key: key, value: value }); },
     onActivate: function (refrId, casterRefrId) { return answerer(packs, refrId, casterRefrId); }
-  };
+  });
   const g = { __thornswoodSpoils: { kindOf: function (id) { return kinds[id] || ''; } },
     // The farming block sets a crop's look for everybody (#7472).
     __thornswoodFarming: { ownsLook: function (desc) { return desc === 'a1:Skyrim.esm'; } } };

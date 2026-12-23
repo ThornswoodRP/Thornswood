@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -220,11 +221,11 @@ const ids = {}; let next = 0x100;
 function idOf(k) { return ids[k] || 0; }
 function rig() {
   const store = {}, calls = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const hurt = {
     exposed: function () { return false; },
     guarded: function (id, feast, minutes) { calls.push(['guarded', id, feast, minutes]); return true; },

@@ -43,6 +43,8 @@
   (load-order.json), the dropped plugins for
   records\collection-dropped.json (dropped.json), the draft's own
   collection.json for collection-permissions.js update (nexus-collection.json),
+  the same collection.json kept for records\collection-published.json, which
+  the next change's pull request runs on (collection-published.json, #9906),
   last-rebuild.txt, the Last plugin's sources whose bytes the new revision
   changes, and the revision's Wabbajack modlist for
   records\collection-modlist.wabbajack (collection-modlist.wabbajack: names,
@@ -369,6 +371,13 @@ try {
     $da = Receive-NexusRevisionArchive $nx $want.game $draft $na
     & $sz x -y ('-o' + (Join-Path $na 'x')) $da.Path 'collection.json' | Out-Null
     Copy-Item -LiteralPath (Join-Path $na 'x/collection.json') -Destination (Join-Path $Out 'nexus-collection.json')
+    # records\collection-published.json (#9906): the same collection.json,
+    # as Nexus hands it out, under the records' and Nexus's numbers for it
+    # and the record's mods, so a pull request runs its change on it with no
+    # key. New-CollectionPublished.ps1 makes it from this folder, as it makes
+    # one from any run's collection-record artifact (#9922).
+    & (Join-Path $Here 'New-CollectionPublished.ps1') -From $Out -Out (Join-Path $Out 'collection-published.json')
+    if ($LASTEXITCODE -ne 0) { throw 'New-CollectionPublished.ps1 stopped.' }
 } catch { Say ('  the published revision''s collection.json could not be kept for collection-permissions.js update: ' + $_.Exception.Message) 'Yellow' }
 # The Last plugin's sources whose bytes the new revision changes.
 $bytes = @{}

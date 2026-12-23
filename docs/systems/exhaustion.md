@@ -117,7 +117,7 @@ Rest 100. In their own bed, 83, 42 and 100. Logging out on their feet,
 25, 17 and 38. Before 12 Oct every one of these but the two beds came
 back at 0, 0 and 0.
 
-The Body page on K says, under Rest, what logging out where you are
+The Body page in the Esc menu says, under Rest, what logging out where you are
 now would do.
 
 ## A stimulant
@@ -155,7 +155,7 @@ last animation the game sent for the person, which ends the moment they
 stand up, walk or play anything else. The bard is read the same way,
 every 20 seconds: the wheel's lute, flute or drum with that instrument
 in the pack, or Sing. It helps people resting with the bard: in the same
-building or cave, or outdoors near enough to be in their Near you list. The logout fill is
+building or cave, or outdoors near enough to be under their Near me list. The logout fill is
 counted once, the first time the server reads your meters after you
 come back into the world, whatever reads them first. The server
 counts you as up then, not lying in the bed. Coming back from any

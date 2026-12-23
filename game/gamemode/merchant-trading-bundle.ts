@@ -421,6 +421,20 @@ function createSettlement(deps) {
       if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
     }
   }
+  /*
+    THE HOLD'S TAX ON A SALE to a trader (Patrick, U14): the part of the
+    price that goes to the hold's court instead of the person. pending.tax is
+    { hold, gold }, and what the trader pays is always the credit and the tax
+    together. The court is given it as the trade completes, by the trade's
+    own id, before the trade is let go: a stop between the two gives it once.
+  */
+  function taxOf(pending) {
+    var tax=pending.tax;
+    if(tax===undefined) return 0;
+    if(!tax || Object.keys(tax).length!==2 || typeof tax.hold!=='string' || !tax.hold || !Number.isSafeInteger(tax.gold) || tax.gold<1 ||
+        tax.gold>MAX_COUNT || pending.kind!=='sell'&&pending.kind!=='supply') throw new Error('Merchant tax cannot be verified.');
+    return tax.gold;
+  }
   function conservation(pending) {
     bounded(pending,MAX_INTENT_BYTES);
     var credit=nativeRows({entries:pending.credit}), next=pendingSnapshot(pending,pending.next);
@@ -448,7 +462,7 @@ function createSettlement(deps) {
         throw new Error('Merchant sale terms cannot be verified.');
       var held=function(h) {
         return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
-          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit));
+          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit)+taxOf(pending));
       };
       var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
       if(!by) throw new Error('Merchant compact terms cannot be verified.');
@@ -473,7 +487,7 @@ function createSettlement(deps) {
       if(gold<=0||gold>MAX_COUNT||moved.length||credit.length||goldCount(removed)!==gold)throw new Error('Merchant funding does not conserve gold.');
     }else if((pending.kind==='restock'&&(gold!==0||credit.length!==0))||gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
-      removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
+      removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)+taxOf(pending)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,moved);
     if(hasCommissions(pending))commissionTransition(pending,previous,next,moved,gold);
@@ -639,7 +653,10 @@ function createSettlement(deps) {
       if(Array.isArray(next.commissions.cool[keys[0]]))next.commissions.cool[keys[0]][0]=completedAt;
       else next.commissions.cool[keys[0]]=completedAt;
     }
-    return !!save(id, state, next, pending.id) && finished(pending.id, 'done');
+    if(taxOf(pending) && deps.tax.land(pending.tax.hold,pending.tax.gold,pending.id)!==true) return false;
+    if(!save(id, state, next, pending.id)) return false;
+    if(pending.tax) deps.tax.done(pending.id);
+    return finished(pending.id, 'done');
   }
   function reconcile(id, checked) {
     if (!available()) return false;
@@ -753,6 +770,7 @@ function createSettlement(deps) {
         previous:copy(previous),next:copy(offer.next),
         expected:expected,expectedReceipt:receipt,debit:inventory(offer.debit),credit:inventory({entries:offer.credit}).entries,
         sequence:sequence,debitReceipt:receiptAt(human,sequence),finalReceipt:receiptAt(human,sequence+1)};
+      if(offer.tax) pending.tax=copy(offer.tax);
       // Use the same native validator as CAS, including its serialized-byte
       // representation. No separate JS estimate can substitute for that check.
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
@@ -893,12 +911,12 @@ const hash=value=>require('node:crypto').createHash('sha256').update(JSON.string
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
  'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
- 'q-falkreath-tailor-mourning-thread':'8dded80c9b0e56c8a18158136ca200481a444582a41cc98000fe8ad612ec0aef',
+ 'q-falkreath-tailor-mourning-threads':'82e482f5a894a0051905ae7ffea42aa91cc419e2559afe1dde95c070b91f78f3',
  'q-haafingar-cook-dock-supper':'cfd57250d82ce20c23fa8db5c802509e103d6dd8c0e0a55654b1ed4da12c8a11',
  'q-hjaalmarch-alchemist-marsh-poultices':'5b8b08e462680c7249f9359498a84f1e1ccbc7ff30020ed1d15fbdd204703652',
  'q-whiterun-smith-spare-pick':'df7c54b9f75be97be6c525080c59640af7448efa017dc9d3ed0c7d5c649f00b0',
  'q-rift-woodworker-spare-pole':'5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74',
- 'q-falkreath-tailor-trail-boots':'c80cf0cfa03d0d7bbd02dac97a3ba10a92d6b112c6f18a21df6c77404e22acb1',
+ 'q-falkreath-tailor-trail-boot-pair':'2e097c719e056c4c5861430d3a09f8d0189e548a49408c95bc8f4a824d34b3aa',
  'q-haafingar-cook-field-soup':'7f3e208a1bf02b1e44e007a77e18baa712e74a70c12c06efeea716f6af0210ac',
  'q-hjaalmarch-alchemist-cotton-dressings':'7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9',
  'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
@@ -952,9 +970,9 @@ const publication=Object.freeze({
  'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
  'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
  'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
- 'q-riften-tailor-novice-pack':'9a6f05845f4e3505c35e8de8ee6b47e9f0c91e43feb855442488d8ba524a3d4a',
- 'q-riften-tailor-expert-pack':'d4005b5d7ab22790e3d022ffe54ac4e747f08fabad834d4d43d47dcc911f1b5c',
- 'q-riften-tailor-master-pack':'a81ebb7745dce40281a986fa5a69063481f3e1d04f789c335789fca2873e0acb',
+ 'q-riften-tailor-novice-goods':'207c9a06f9c24bbe1c670677c3aa03d9e437c3faff954b0be569667d3e62b568',
+ 'q-riften-tailor-expert-goods':'f93c21a1cf050def9aa50445a88a2a518c6bba30f18ba07a2d1f7d76c5659ff5',
+ 'q-riften-tailor-master-goods':'9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc',
  'q-riften-enchanter-novice-pack':'6b874792636bcedf0e365e94cd1189330dc366637bd03f3cd91f755cb2ec0772',
  'q-riften-enchanter-advanced-pack':'b94f4b366d32f2ff6cb95eeb778af567220860720521cce33f17c17ae681435c',
  'q-riften-enchanter-expert-pack':'55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b',
@@ -1015,18 +1033,18 @@ const publication=Object.freeze({
  'q-windhelm-alchemist-advanced-pack':'f060cb0f8c8fe45991cd042654f95cf8790ed5c7140f8fcc2ea7623d9b2c9199',
  'q-windhelm-alchemist-expert-pack':'35a4b3ecaa18630b3064d4c415d0fad243cfe325f9a10785ca0f9290998d5957',
  'q-windhelm-alchemist-master-pack':'341b12572448730c14ddffeb55c80076c594736ba1c88ff46f4d2021fb9918cd',
- 'q-morthal-smith-novice-pack':'9cadcd9b31c1315d8f74f0d88f439e568832a5c9989c3b9f6bb13ea9c2a01ce0',
- 'q-morthal-smith-advanced-pack':'f962edfdd603eac06224d78061518d37130bbbc9e3f33cbc2dbe2257206493b5',
- 'q-morthal-smith-expert-pack':'1c9198f80ab058a66c5fca7c3b4ccbebff160bde4e332d4342761214ba017c1e',
- 'q-morthal-smith-master-pack':'1c0856eb4ea19e3884909770c96549f842f8037dd6450eee7edc74003a6fd56a',
- 'q-morthal-woodworker-novice-pack':'002475273ee2dd7fa2ddbd447bd5d4f129c7eeecb3ea3c687f0eba19d5d8b048',
- 'q-morthal-woodworker-advanced-charcoal-pack':'f37055f7d2e451bfd0f5445875e4b4363a906a2e6c0757883104f95cef5ea075',
- 'q-morthal-woodworker-expert-pack':'bcedc8c3b5f9bf6834bcebd21754c5552c70bc7ce1e66e134662847ffc813a9f',
- 'q-morthal-woodworker-master-pack':'1bed7eb80f8e4ab9115d0d4f6d8ce99f679a280a11971c671bfb44b40102c732',
- 'q-morthal-tailor-novice-pack':'f2f1259866112ec496b66de578bff4358cb9fb64c77fac8d8c83f4bd62204dca',
- 'q-morthal-tailor-advanced-pack':'376772c77fc5bde3dab0de06dee537d78e474abb009ec7401028808c830024c6',
- 'q-morthal-tailor-expert-pack':'12ce742d53bf80466e584b6e78b02a4758f7bba624e70fb62dc0464ba3174262',
- 'q-morthal-tailor-master-pack':'f05b503ac794d1217ad8ce8483f49857290fab6e28007a5cb4eb604118affc25',
+ 'q-morthal-smith-novice-goods':'bc63c44c71780afc642ed8e4b6b075e6bf5482678c0b9e0e0142a7c02c86200e',
+ 'q-morthal-smith-advanced-goods':'1bc89603c66a9c0dc75ac345f27819f9167ecc17ef4acd15e356655b5eefe99f',
+ 'q-morthal-smith-expert-goods':'c0811094cccca327fc86cbc7d5138890bdb6be0fe36d49ddedfcf0eeb3d926f5',
+ 'q-morthal-smith-master-goods':'5a8c4bcc4c213cbfbbe1fa0059bbde36064fb06242a95fd9747a25d91240f3de',
+ 'q-morthal-woodworker-novice-goods':'9a85840ac4ad2231f01fdbbd306e617431458f445fda86b7a574928ff8693d9f',
+ 'q-morthal-woodworker-advanced-charcoal-goods':'7b378ba3f703263621072b3ed01fb2618f0f30b17dab4f51bc3b82fc28070572',
+ 'q-morthal-woodworker-expert-goods':'48859a90b751e0e7b4f910f1889d75a088034d9dd46e11a3360a602e6add65c3',
+ 'q-morthal-woodworker-master-goods':'5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0',
+ 'q-morthal-tailor-novice-goods':'64151b4041d4a9b3b3a0c7d9a5448edf819353cd59cc8d9f428fd2771c515c61',
+ 'q-morthal-tailor-advanced-goods':'8a0dd65c4edabae19c79ec3078c6b8a87498d12840a32886e87037c441cddf24',
+ 'q-morthal-tailor-expert-goods':'e33040cb25f4381f6eb5b4bded0cc4c490ef8d3db42ca4965775ce02c3e10880',
+ 'q-morthal-tailor-master-goods':'a317d925bbb613b2fe6e3f592daadf5ae71f9fe3011dc722d34ef168343b4492',
  'q-morthal-enchanter-novice-pack':'a9c3f53a515cb275add65cbabe711dbddc367b862dbf5e330a94984a10300182',
  'q-morthal-enchanter-advanced-pack':'8e107cf288967c7374d5a24db5e18321d371cc8f6af01b6abaefe00cf6aa9b30',
  'q-morthal-enchanter-expert-pack':'f1302d398c51cb7609cfde6e1e6d599913dd67fb2d38ec7db67286549e3dc546',
@@ -1042,10 +1060,10 @@ const publication=Object.freeze({
  'q-dawnstar-smith-advanced-pack':'44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617',
  'q-dawnstar-smith-expert-pack':'fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0',
  'q-dawnstar-smith-master-pack':'89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c',
- 'q-dawnstar-woodworker-novice-pack':'7cb0c86c83a78ca2b6235bd5c2e9407e9bc8a3b13833705822482c0cc7dae165',
- 'q-dawnstar-woodworker-advanced-pack':'c8ff7d75c13bde14e106216e324b80a4c78443cd0c88db0809ce491877b61bf9',
- 'q-dawnstar-woodworker-expert-pack':'a38c012177e6400761276275bf657e86673c4c8636c4bf730ea603bba8d91585',
- 'q-dawnstar-woodworker-master-pack':'1ffe235287f7787bf4750ac5eba2d876ae5a2dd230dca67cb6904c8dcc29c1e2',
+ 'q-dawnstar-woodworker-novice-goods':'cf01b460549b32746886b0fc69cad49cbe03f8969903f9e8082a3a6f85476d59',
+ 'q-dawnstar-woodworker-advanced-goods':'85aa55c785f7e0e5c7c7594158b2d320900ffb239f4af2c454ea9af0d0e26caa',
+ 'q-dawnstar-woodworker-expert-goods':'c92ed2e8783c43ce264cd3747ace7a9cf5d7097136cc40a8b738d6b3264de791',
+ 'q-dawnstar-woodworker-master-goods':'f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7',
  'q-dawnstar-tailor-novice-pack':'744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5',
  'q-dawnstar-tailor-advanced-pack':'568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e',
  'q-dawnstar-tailor-expert-pack':'c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56',
@@ -1054,10 +1072,10 @@ const publication=Object.freeze({
  'q-dawnstar-enchanter-advanced-pack':'ca5cbfdfe7a970d95a6a00499c35490dc33c285cdf7fbc36101e58d95b8dde0c',
  'q-dawnstar-enchanter-expert-pack':'8869d552afda4fd0a3f9e44b812f9f139a788bc7969d75fed9fad511e00102a0',
  'q-dawnstar-enchanter-master-pack':'3ae01d86ce51ed193e432e71956fa199b93eb6fc738ae66090c7d65513d8ab9c',
- 'q-dawnstar-cook-novice-pack':'d661ab32ae25c5ff78ad566f6f01dd51ee32dc2df97d44e11d41e33c652850c5',
- 'q-dawnstar-cook-advanced-pack':'cdd6328eade1807f36a0f934ccf459da579334816f566b5e67e23bd743f7b2ad',
- 'q-dawnstar-cook-expert-pack':'2c14ca250da759d216d323295bedd36c237134aab6c5938756f0ac43a310d7e7',
- 'q-dawnstar-cook-master-pack':'12fdac6f7a273f65b3cb2bd9a078798653c0f27c6402a5e0bcd1ff6f0566705a',
+ 'q-dawnstar-cook-novice-goods':'cf72020d27255b7741d10b11e6807d952cbb0615efb586aea2c52bbd93a5007e',
+ 'q-dawnstar-cook-advanced-goods':'20e8d38c08a2cee476864700469bb5dcaf750cbb5cd08032a287a6aa35cf6855',
+ 'q-dawnstar-cook-expert-goods':'ced39016e2b1e7a51d58be990f81c13c584eba3fdf21f93dc8ae4acd0bd67a10',
+ 'q-dawnstar-cook-master-goods':'3991d6f0f8077beba14cc23222fee295b81c00b11903d608354354d5ac757ab6',
  'q-dawnstar-alchemist-novice-pack':'4a146556527d4c033c6220832fb018e7359e7c84d6f428c656f5f336ad8a7d91',
  'q-dawnstar-alchemist-advanced-pack':'2c6583c3dcd57093fadfeb2bb65342941f1f061b1581ae95042671f7a4395b5a',
  'q-dawnstar-alchemist-expert-pack':'3b09872853ab5fd80dec8646d929323bc4e95136a0e3f4b6aa12a3010c4e5b85',
@@ -1066,10 +1084,10 @@ const publication=Object.freeze({
  'q-winterhold-smith-advanced-pack':'cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d',
  'q-winterhold-smith-expert-pack':'51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5',
  'q-winterhold-smith-master-pack':'30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57',
- 'q-winterhold-woodworker-novice-pack':'fd46d0f81ac6e3581c4f62b37b9008d0e116d521ba6a2e4302daff0b2b2019ef',
- 'q-winterhold-woodworker-advanced-charcoal-pack':'5863fa0d898a44f45d3bf119dea9a379a4ed02970b081089532c5d40f04c6086',
- 'q-winterhold-woodworker-expert-pack':'c9a5cd330412f208e95caa3348c7442be764d49bf36ea719524dbded5ea2f3ca',
- 'q-winterhold-woodworker-master-charcoal-pack':'aa830ac73eebc001ade2b77e1e0016039d9abd171a5a50274003a7f2bc73be43',
+ 'q-winterhold-woodworker-novice-goods':'9ad2a9994b0855e887765cac05055f13aed4bb4a272312bba5163bbb32b85665',
+ 'q-winterhold-woodworker-advanced-charcoal-goods':'9de1eb26c4be65fbc84dd1fc2a38a6251653ca629492cf1444a1265ba728839f',
+ 'q-winterhold-woodworker-expert-goods':'529db0b11b9d082611c5669ac4ef03e324b426858a360b3bfa139295278a6ff4',
+ 'q-winterhold-woodworker-master-charcoal-goods':'8c06453cfc2aff8614f0cd0468d31d5de0759caa94ee74cba3ed8451dac88f4f',
  'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
  'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
  'q-winterhold-tailor-expert-pack':'fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096',
@@ -1093,13 +1111,13 @@ const publication=Object.freeze({
  'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
  'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
  'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
- 'q-falkreath-tailor-advanced-pack':'dd2cc788907e20b866eedb2ddb59d8f5ec8e4617d1082192b3e395f3e1f5ea3a',
- 'q-falkreath-tailor-expert-pack':'02cd98c3597bc0b7ecb3f221c6801b564748a4a9390e74fad1b77a3a193032a6',
- 'q-falkreath-tailor-master-pack':'01375b4ecc60908644582fcbf17a2f2dd52cb63a8bfc79984168090ad67d3db2',
- 'q-falkreath-enchanter-novice-pack':'d5030771727492aeb4002559db2eb3611e8c6c0147407d7d5ae0ad13c3a83a01',
- 'q-falkreath-enchanter-advanced-pack':'fc1b182f576086781e725786fb65d51fd5f2401fa67be4b8af821760efa180e2',
- 'q-falkreath-enchanter-expert-pack':'5db3850e949e33eaddb26c193e640cdfdd0fc67d15272cfcb886d18876a75bd0',
- 'q-falkreath-enchanter-master-pack':'b3489a0e5168b18c3313bb7aa7a9c26383d3cf363c604aa1ddb42b7263819428',
+ 'q-falkreath-tailor-advanced-goods':'1fc7c35512af2e33f58946a6a6ea04312ee525b4027d9e610370887c078c698f',
+ 'q-falkreath-tailor-expert-goods':'d1ec3917ebe987c57899813a54c4dfeb5caf3a9b48b92323b338bcc2d469ffdb',
+ 'q-falkreath-tailor-master-goods':'ea989e8a8099db53ba652e59c78678cd10f33f2c09275a06c007787061c1964e',
+ 'q-falkreath-enchanter-novice-goods':'856ccce95371b205af3c11274acbee62b71f00200cad9ac07fb2188cb4074888',
+ 'q-falkreath-enchanter-advanced-goods':'71447f5fd087cd420b29a50d776dcdc3f5f0c4d3247b46252ce90ec99dc3d05d',
+ 'q-falkreath-enchanter-expert-goods':'1aca8ebbbabfa20f923637f1683fbf156bb35d6e02ae029e1103a31075fcb7bb',
+ 'q-falkreath-enchanter-master-goods':'35288d64809ead85f8208dfc297f978bbe0eb39424dece3aa852320b76c3560f',
  'q-falkreath-cook-novice-pack':'e2588576d3f16d6beb3c6974f9597cb89f5bb8e15c97fdf68c7da89e28746c6b',
  'q-falkreath-cook-advanced-pack':'9651fefb1b79d4402a35d98d3b1b6ea472b7a3b9602d7d5ecf98ab6f4b2d18a3',
  'q-falkreath-cook-expert-pack':'afa4d8ed00dc85c8afc0ef1211f0a74731aada4fae49a513a09a98c4a95ca899',
@@ -1184,7 +1202,7 @@ function createCommissions(deps) {
   if(purses.callerGuard!==true||typeof purses.ledgerStates!=='function'||typeof purses.stats!=='function')
    throw Error('Commission ledger admission is unavailable.');
   const stats=purses.stats(),all=purses.ledgerStates(),size=stats.catalogue+(stats.retired||0);
-  if(!Array.isArray(all)||!Number.isInteger(size)||size<1||size>249||all.length!==size||
+  if(!Array.isArray(all)||!Number.isInteger(size)||size<1||all.length!==size||
     new Set(all.map(row=>row.reference)).size!==size)throw Error('The complete commission ledger cannot be verified.');
   return all.filter(row=>row.state!==null).map(row=>{STATE.spendable(row.state);return row.state;});
  }
@@ -1251,6 +1269,7 @@ function createCommissions(deps) {
   if(entry.baseId===baseId)return true;
   return typeof deps.baseDish==='function'&&deps.baseDish(entry.baseId)===baseId;
  }
+ function isOff(id) {return typeof deps.off==='function'&&deps.off(id)===true;}
  function view(actor,merchant) {
   const result=[];
   for(const row of rows.values()) {
@@ -1260,6 +1279,8 @@ function createCommissions(deps) {
      STATE.owner(state.pending.human)===STATE.owner(human)&&state.pending.previous.commissions&&
      state.pending.previous.commissions.held[key];
    const original=held||pending;
+   // Turned off by staff: offered to nobody new (Esc, Staff, Quests).
+   if(!original&&isOff(row.id))continue;
    const quote=original?{goods:original.goods||[{item:original.item,count:original.count,unit:original.unit}],gold:original.gold}:quoted(row);
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
@@ -1275,10 +1296,12 @@ function createCommissions(deps) {
      !gate?(requirement.detail || 'You do not meet this work\'s requirements.'):cooldown?'This work is still resting. Come back in '+(m=>m+(m===1?' minute.':' minutes.'))(Math.ceil((STATE.cooldownWait(last)-(at-STATE.cooldownAt(last)))/60000)):!quote?'Staff have set no reward for this work.':
      !open&&openLimit?'You already hold three commissions.':!open&&!room?'This trader cannot accept more work yet.':'';
    result.push({id:row.id,name:row.tier[0].toUpperCase()+row.tier.slice(1)+': '+row.name,kind:'commission',
-    who:row.who,check:row.text+' '+reason,locations:row.hold+'; return to this '+row.role+'.',exactMerchant:true,
+    who:row.who,check:row.text+' '+reason,text:row.text,reason:reason,locations:row.hold+'; return to this '+row.role+'.',exactMerchant:true,
     state:open?'open':cooldown?'cooldown':!gate?'locked':reason?'unavailable':'available',
     hours:original&&original.hours||row.hours||6,count:row.count,item:quote?quote.goods[0].item.name:row.itemName||'the requested goods',gold:quote?quote.gold:null,
     goods:row.deliveryVersion===2?(row.goods.map((part,i)=>({count:part.count,name:quote?quote.goods[i].item.name:part.itemDesc}))):undefined,
+    have:original?quote.goods.map(good=>inventory.entries.filter(item=>matchesGood(item,good.item.baseId))
+      .reduce((sum,item)=>sum+item.count,0)):undefined,
     quoteToken:row.deliveryVersion===2&&quote&&!original?quote.argument:null,
     quotedUnit:row.deliveryVersion!==2&&quote?quote.goods[0].unit:null,token:original?original.token:null,waiting:waiting,
     waitUntil:cooldown?STATE.cooldownWait(last)+STATE.cooldownAt(last):0,left:STATE.abandonedCooldown(last),
@@ -1318,6 +1341,7 @@ function createCommissions(deps) {
    return (!fresh||count<3)&&guards.current()&&guards.alive();
   }
   if(verb==='take') {
+   if(isOff(id))return {ok:false,why:'retired'};
    const requirement=eligibility(actor,row);
    if(requirement.ok!==true)return requirement;
    const quote=quoted(row);if(!quote||'@'+quote.argument!==argument)return {ok:false,why:'price'};
@@ -1355,7 +1379,7 @@ function createCommissions(deps) {
    previous:state,next,expected,debit,credit:held.gold?[{baseId:15,count:held.gold}]:[],caller:()=>current(false)});
   // A turn-in finishes once the save storage acknowledges it, a later tick (#5419): the trader says it then.
   return {ok:!!moved.done,why:moved.done?'':'waiting',
-   settling:!moved.done&&moved.accepted&&typeof moved.id==='string'?{id:moved.id,gold:held.gold}:undefined};
+   settling:!moved.done&&moved.accepted&&typeof moved.id==='string'?{id:moved.id,gold:held.gold,name:row.name}:undefined};
  }
  return {has:(id,actor,merchant)=>rows.has(id)||actor!==undefined&&!!retiredContext(actor,merchant,id),view,act};
 }
@@ -1644,8 +1668,9 @@ var SPEC=[
   {id:'camp',hold:'Whiterun',place:'Halted Stream Camp',count:3,world:'3c',bounds:[14000,18000,16000,22000],
     refs:{'50533':'b623b','50549':'b6fcd','5054a':'1e79f','5054e':'b623b'}},
   {id:'bear',hold:'the Rift',place:'Pinepeak Cavern',count:1,world:'15230',refs:{'19f3e':'1e7a4'}},
+  // The lowest tier's skeletons (#8854), at the four places the barrow's draugr stood.
   {id:'barrow',hold:'Falkreath',place:'Bleak Falls Temple',count:1,world:'371de',
-    refs:{'1d219':'1e7ad','380b3':'4a59a','380b5':'567c8','380b7':'bf7b3'}},
+    refs:{'1d219':'2d1e0','380b3':'52543','380b5':'524e5','380b7':'524e5'}},
   {id:'giant',hold:'Whiterun',place:'Bleakwind Basin',count:1,world:'3c',bounds:[-500,2500,-1000,3000],
     refs:{'33f9f':'3053f','33fa3':'3053f'}}
 ];
@@ -1663,7 +1688,7 @@ function speciesOf(race) {
   if(lower.indexOf('sabre')>=0)return 'sabre-cat';
   return lower.replace(/race$/,'');
 }
-var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'draugr',giant:'giant'};
+var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'skeleton',giant:'giant'};
 var BANDITS={'50533':'imperial','50549':'imperial','5054a':'breton','5054e':'imperial'};
 var PLAYABLE_SPECIES=new Set(['argonian','breton','darkelf','highelf','imperial','khajiit','nord','orc','redguard','woodelf']);
 // A leveled placement keeps its authored parent for saved work, while the
@@ -1708,19 +1733,21 @@ function createKillContracts(deps) {
       throw new Error('Invalid expanded kill source');
     var first=spec.targets[0],row={id:spec.id,hold:spec.merchant.hold,place:first.locationName,count:spec.count,
       world:first.world||first.cell,refs:[]};
+    // A published job never changes, and it says who to beat and where. How
+    // strong they are, how far they walk and when they come back are the
+    // cast's, read from it here, and change when a place gets a tier (#10092).
     spec.targets.forEach(function(target){
       var matches=deps.population.keep.filter(function(kept){return kept[0]===target.ref;}),kept=matches[0];
       var liveBase=kept && sourceBase(kept,leveledBases,target.base);
       if(typeof target.ref!=='string' || typeof target.species!=='string' || !target.species ||
           own(sources,target.ref) || own(RETIRED_SOURCES,target.ref) || matches.length!==1 || !liveBase || kept[2]!==row.world ||
           (target.world||target.cell)!==row.world || !point(target.pos) ||
-          JSON.stringify(kept[3])!==JSON.stringify(target.pos) || kept[4]!==target.leash || !(target.leash>0) ||
-          kept[5]!==target.returnMinutes || kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
-          kept[7]!==target.habitat || kept[8]!==target.tier || kept[12]!==target.species ||
-          (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
+          JSON.stringify(kept[3])!==JSON.stringify(target.pos) || !Number.isFinite(kept[4]) || kept[4]<=0 ||
+          kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
+          kept[12]!==target.species || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
       sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
-        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
+        pos:kept[3].slice(),leash:kept[4]};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -1840,11 +1867,13 @@ function prepareMerchantRoleStage(population,catalog,stage,native) {
   // No supplied native callback can replace the source being admitted.
   [population,catalog,stage]=JSON.parse(JSON.stringify([population,catalog,stage]));
   if(!object(population) || !object(stage))fail();
-  const retirement=population.merchantRoster!==undefined,count=retirement?60:249;
+  // The history is every identity the guild has: the load order's traders and
+  // the townspeople the roster names (#9569), so its length is the roster's.
+  const retirement=population.merchantRoster!==undefined,count=retirement?60:(stage&&Array.isArray(stage.history)?stage.history.length:-1);
   if(retirement && (!object(population.merchantRoster) || population.merchantRoster.version!==1 ||
       population.merchantRoster.worldMode!=='alpha' || Object.keys(population.merchantRoster).length!==2 ||
       JSON.stringify(population.merchantHistory)!==JSON.stringify(stage.history)))fail();
-  if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length!==249 ||
+  if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length<60 ||
       !Array.isArray(stage.merchants) || stage.merchants.length!==60 || !object(stage.tables) ||
       !object(stage.types) || !object(catalog) || catalog.count!==count || !object(catalog.byRef) ||
       Object.keys(catalog.byRef).length!==count || !object(population) || !Array.isArray(population.keep) ||
@@ -2170,9 +2199,14 @@ function createQuestMammothSources(mp,population) {
   if(id!==parseInt(ref,16)||call('getDescFromId',id)!==ref)fail();
   byId.set(id,row);
  }
+ // Thornswood-Last.esp places every NPC and animal the catalogue keeps
+ // initially disabled (0x800), so no person's own game draws one, and the
+ // server makes them all the same (#8886). So the placement of a kept mammoth
+ // is refused only when it is deleted (0x20); whether its body is on is asked
+ // of the server's copy in read() (#9850).
  function placement(id,row) {
   const lookup=call('lookupEspmRecordById',id),record=lookup&&lookup.record;
-  if(!record||record.type!=='ACHR'||record.id!==id||!Number.isInteger(record.flags)||record.flags<0||record.flags>0xffffffff||record.flags&0x820||
+  if(!record||record.type!=='ACHR'||record.id!==id||!Number.isInteger(record.flags)||record.flags<0||record.flags>0xffffffff||record.flags&0x20||
     typeof lookup.toGlobalRecordId!=='function')return false;
   const fields=record.fields||[],names=fields.filter(f=>f.type==='NAME'),transforms=fields.filter(f=>f.type==='DATA');
   if(names.length!==1||transforms.length!==1||!(names[0].data instanceof Uint8Array)||names[0].data.byteLength!==4||
@@ -2721,7 +2755,7 @@ function createMerchantTrading(deps) {
   */
   var awaiting = new Map(), MAX_AWAITING = 4 * SETTLEMENT.MAX_PENDING;
   function tradeSaid(row, gold, purse) {
-    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.' +
+    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. ' + (row.tax ? 'The hold takes ' + row.tax + ' of it as tax. ' : '') + 'Purse ' + purse + '.' +
       (row.kept ? ' Only plain pieces were taken; your ' + row.kept + ' stayed with you.' : '');
   }
   function countTrade(row) {
@@ -2729,6 +2763,12 @@ function createMerchantTrading(deps) {
     if (typeof deps.traded !== 'function') return;
     try { deps.traded(row); }
     catch (error) { if (typeof deps.log === 'function') deps.log('hold economy count failed: ' + error); }
+  }
+  // One finished trade or paid commission, for the sales record staff read on the trader's window.
+  function sold(sale) {
+    if (typeof deps.sold !== 'function') return;
+    try { deps.sold(sale); }
+    catch (error) { if (typeof deps.log === 'function') deps.log('trader sales record failed: ' + error); }
   }
   function await_(pendingId, entry) {
     awaiting.delete(pendingId);
@@ -2743,14 +2783,18 @@ function createMerchantTrading(deps) {
       awaiting.delete(entry[0]);
       var done = entry[1], state = purses.read(done.merchantId);
       if (how === 'done' && done.counted) countTrade(done.counted);
+      if (how === 'done' && done.sale) sold(done.sale);
       var note = how === 'done' ? done.said(state) : done.released;
       if (sessions.get(done.profileId) === done.session) { done.session.note = note; done.session.view = null; }
     });
   }
-  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
+  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm,tax:deps.tax});
+  // What this hold takes of a sale to its traders, in percent.
+  function taxRate(place) { return deps.tax ? deps.tax.rate(place.bookHold) : 0; }
   var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
     eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now,
+    off:function(id){var quests=typeof deps.quests==='function'&&deps.quests();return !!(quests&&quests.isOff&&quests.isOff(id));},
     leaveSeconds:function(){var quests=typeof deps.quests==='function'&&deps.quests();return quests&&quests.leaveSeconds?quests.leaveSeconds():0;}});
 
   /*
@@ -2784,6 +2828,12 @@ function createMerchantTrading(deps) {
     var shown = words.slice(0, 6);
     if (words.length > shown.length) shown.push(words.length - shown.length + ' more');
     return shown.length < 2 ? shown.join('') : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1];
+  }
+
+  // The fewest days food has left, off the name the spoilage block wrote on it. undefined when it says none.
+  function soonest(days, entry) {
+    var said = entry && /\((\d{1,3}) days? left\)$/.exec(String(entry.name || ''));
+    return !said ? days : days === undefined ? Number(said[1]) : Math.min(days, Number(said[1]));
   }
 
   function placeOf(reference) {
@@ -2927,9 +2977,9 @@ function createMerchantTrading(deps) {
   function viewFor(merchantId, state, place, actorId, profileId, note, owner) {
     var viewSession = owner ? owner.session : sessions.get(profileId);
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
-    var catalog = prices.catalog ? prices.catalog(place.bookHold) : [];
+    var catalog = prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
     var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
-    var counts = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
+    var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
         pack = SETTLEMENT.inventory(transfer.inventory(actorId)).entries;
@@ -2937,6 +2987,7 @@ function createMerchantTrading(deps) {
           if (offShelf(entry)) return;
           var baseId = marketBase(entry.baseId);
           counts[baseId] = (counts[baseId] || 0) + entry.count;
+          packDays[baseId] = soonest(packDays[baseId], entry);
         });
       } catch (error) { packReady = false; pack = []; }
     }
@@ -2955,7 +3006,7 @@ function createMerchantTrading(deps) {
       seen[priceKey] = true;
       // Price books key their submitted labels. The resolved canonical name
       // identifies inventory and shelf goods, not a different price row.
-      var price = prices.quote(place.bookHold, name) || {buy:null,sell:null};
+      var price = prices.quote(place.bookHold, name, state.reference) || {buy:null,sell:null};
       var buy = accepts && Number.isInteger(price.buy) && price.buy >= 0 && price.buy <= MAX_GOLD ? price.buy : null;
       var sell = sells && Number.isInteger(price.sell) && price.sell >= 0 && price.sell <= MAX_GOLD ? price.sell : null;
       var carried = counts[resolved.baseId] || 0;
@@ -2965,13 +3016,16 @@ function createMerchantTrading(deps) {
       }
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
-      var count = 0;
+      var count = 0, shelfDays;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
         if (marketBase(stock[s].baseId) === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
-            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) {
+          count += stock[s].count;
+          shelfDays = soonest(shelfDays, stock[s].entry);
+        }
       }
-      offers.push({
+      offers.push(Object.assign({
         name: name,
         canonicalName: resolved.name || name,
         buy: buy,
@@ -2979,7 +3033,9 @@ function createMerchantTrading(deps) {
         carried: carried,
         maxSell: canTrade && buy !== null ? Math.min(carried, MAX_COUNT, buy === 0 ? MAX_COUNT : Math.floor(availablePurse / buy)) : 0,
         stock: count
-      });
+      }, packDays[resolved.baseId] === undefined ? {} : {packDays: packDays[resolved.baseId]},
+        shelfDays === undefined ? {} : {shelfDays: shelfDays},
+        prices.from ? {from: prices.from(place.bookHold, name, state.reference)} : {}));
       supplyIds.push(resolved.baseId);
     }
     var supply = [];
@@ -3015,13 +3071,17 @@ function createMerchantTrading(deps) {
         'This trader cannot afford the goods you are carrying.',
       // What the pack holds of the goods this trader buys that is not the
       // plain piece, so the panel says which pieces a sale leaves (#4721).
-      keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
+      kept: kept,
       supply: supply,
+      tax: taxRate(place),
       quests: questView(actorId,merchantId),
       // What talk in the shop is of today (#8113, dungeon-rumours.ts).
       rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
+    // The last sales here, for whoever may read the trade log: undefined for everybody else.
+    var sales = typeof deps.sales === 'function' ? deps.sales(profileId, merchantId) : undefined;
+    if (sales) view.sales = sales;
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
     if (viewSession && viewSession.actorId===actorId) view.sessionId=viewSession.id;
@@ -3284,9 +3344,14 @@ function createMerchantTrading(deps) {
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
         short:'You have not drawn enough to turn this work in.',
+        'short-goods':'You do not carry everything this work asks for.',
         'goods-short':'Bring two practice portions to turn in this order.',
         'lesson-progress':'Finish the lesson, then return to your instructor.',
         'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
+        'delve-progress':'Open the end chest this work names, then return.',
+        'delve-before':'Finish the work this one follows first.',
+        'delve-kills':'Defeat as many as this work names in its place, then return.',
+        'claw-had':'This character already carries the Golden Claw.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -3304,6 +3369,7 @@ function createMerchantTrading(deps) {
       if (isCommission && result.settling) {
         var settling=result.settling;
         await_(settling.id, {merchantId:merchantId,counted:null,profileId:profileId,session:originalSession,
+          sale:{merchantId:merchantId,actorId:actorId,verb:'work',count:1,name:settling.name,gold:settling.gold},
           said:function () { return 'The work is turned in. Paid ' + settling.gold + ' gold.'; },
           released:'Your inventory changed before the turn-in. Nothing moved. Turn the work in again.'});
       }
@@ -3362,7 +3428,7 @@ function createMerchantTrading(deps) {
     var direction = verb==='buy' ? 'sell' : verb==='sell' ? 'buy' : 'supply';
     if (!permits(state.reference,direction,resolved.baseId))
       return fail('This trader does not '+(verb==='buy'?'sell':verb==='sell'?'buy':'request')+' that item.');
-    var price = prices.quote(place.bookHold, asked.name) || { buy: null, sell: null };
+    var price = prices.quote(place.bookHold, asked.name, state.reference) || { buy: null, sell: null };
     var unit = verb === 'buy' ? price.sell : price.buy;
     if (unit == null) {
       return fail(verb === 'buy' ? 'No trader sells that.' : 'No trader buys that.');
@@ -3391,7 +3457,7 @@ function createMerchantTrading(deps) {
     }
     var nextPurse = npcBuys ? state.purse - gold : state.purse + gold;
     if (nextPurse < 0 || nextPurse > MAX_GOLD) return fail('That price cannot be verified.');
-    var moved, keptWords = [];
+    var moved, keptWords = [], tax = npcBuys ? Math.floor(gold * taxRate(place) / 100) : 0;
     try {
       if (!ownsSession(actorId,profileId,originalSession)) return fail('The offer changed. Choose the trade again.');
       // Capture every trade's authenticated native character before a save
@@ -3426,7 +3492,7 @@ function createMerchantTrading(deps) {
       var stock = stockCopy(state.stock), credit;
       if (npcBuys) {
         stock = addStock(stock, outgoing.entries, itemName);
-        credit = gold > 0 ? [{baseId:GOLD_BASE,count:gold}] : [];
+        credit = gold > tax ? [{baseId:GOLD_BASE,count:gold - tax}] : [];
       } else {
         var picked = takeStock(stock, resolved.baseId, itemName, asked.count);
         stock = picked.stock; credit = picked.entries;
@@ -3437,6 +3503,7 @@ function createMerchantTrading(deps) {
       moved = settlement.begin({merchantId:merchantId,humanId:actorId,profileId:profileId,
         caller:function(){return ownsSession(actorId,profileId,originalSession);},
         previous:state,expected:expected,debit:outgoing.inventory,credit:credit,kind:verb,
+        tax:tax ? {hold:place.bookHold,gold:tax} : null,
         next:Object.assign({purse:nextPurse,stock:stock,supply:nextSupply},
           state.commissions===undefined?{}:{commissions:JSON.parse(JSON.stringify(state.commissions))})});
     } catch (error) {
@@ -3444,49 +3511,67 @@ function createMerchantTrading(deps) {
       return fail(settlement.available() ? refused : 'Trading is unavailable. The saved transfer is retained.');
     }
     var current = purses.prepare(merchantId);
-    var row = {verb:verb,count:asked.count,name:itemName,kept:keptWords.length ? listed(keptWords) : '',
-      counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count}};
+    var row = {verb:verb,count:asked.count,name:itemName,tax:tax,kept:keptWords.length ? listed(keptWords) : '',
+      counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count},
+      sale:{merchantId:merchantId,actorId:actorId,verb:verb,count:asked.count,name:itemName,gold:gold}};
     if (!moved.done) {
       if (moved.accepted && typeof moved.id === 'string') {
-        await_(moved.id, {merchantId:merchantId,counted:row.counted,profileId:profileId,session:originalSession,
+        await_(moved.id, {merchantId:merchantId,counted:row.counted,sale:row.sale,profileId:profileId,session:originalSession,
           said:function (state) { return tradeSaid(row, gold, state ? state.purse : nextPurse); },
           released:'Your inventory changed before the trade. Nothing moved. Choose the trade again.'});
       }
       return response(moved.reason,current,moved.reason);
     }
-    countTrade(row.counted);
+    countTrade(row.counted); sold(row.sale);
     return response(tradeSaid(row, gold, current.purse),current);
   }
 
-  // Staff contributions are funded from one current character inventory. The
-  // existing durable settlement receipts enforce the same recovery fence as trade.
-  function contribute(actorId,profileId,merchantId,reference,revision,kind,count,item,caller) {
-    if(!active||!settlement.available()||!['fund','restock'].includes(kind)||!Number.isInteger(count)||count<1||count>100000||typeof caller!=='function'||caller()!==true)
-      return {accepted:false,reason:'Contribution authority is unavailable.'};
+  /*
+    WHAT STAFF PUT IN A TRADER OR TAKE OUT OF IT (Patrick, round four, U20:
+    "Made new, in the trade log"). The gold and goods staff add are made new,
+    and what they take is gone; nobody's pack is touched. Everything lands in
+    one save of the trader's ledger, on the revision the page showed, or none
+    of it does.
+      gold    how much goes in the purse, or, under zero, comes out of it
+      counts  [[shelf row, how many it holds now]]; 0 takes the row off
+      add     [{name, count}], goods this trader sells
+    Answers {ok, why, gold, moved}, moved being the goods that changed.
+  */
+  function staffChange(merchantId, reference, revision, change, caller) {
+    function no(why) { return {ok:false,why:why}; }
+    if (!active || typeof caller !== 'function' || caller() !== true) return no('Trading is unavailable.');
     try {
-      var reach=inReach(actorId,merchantId),identity=sessionIdentity(world.actor(actorId));
-      var guard=function(){var human=world.actor(actorId);return active&&caller()===true&&sessionIdentity(human)===identity&&human.isDead===false&&human.isDisabled===false&&inReach(actorId,merchantId).ok;};
-      if(!reach.ok||!identity||reach.human.isDead!==false||reach.human.isDisabled!==false||reach.human.profileId!==profileId||!guard())return {accepted:false,reason:'Stand near the selected trader with your current character.'};
-      var state=purses.read(merchantId);
-      if(!state||state.reference!==reference||state.pending||(state.revision||0)!==revision||!placeOf(reference)||!placeOf(reference).bookHold||typeof deps.isTrader==='function'&&!deps.isTrader(merchantId))
-        return {accepted:false,reason:'The trader ledger changed or is unavailable. Refresh first.'};
-      var expected=SETTLEMENT.inventory(transfer.inventory(actorId)),next={purse:state.purse,stock:stockCopy(state.stock),supply:JSON.parse(JSON.stringify(state.supply||{}))};
-      if(state.commissions!==undefined)next.commissions=JSON.parse(JSON.stringify(state.commissions));
-      var baseId=GOLD_BASE,label='Gold';
-      if(kind==='restock'){
-        var resolved=deps.resolve&&deps.resolve(item);
-        if(!resolved||resolved.error||!resolved.baseId||resolved.baseId===GOLD_BASE||!permits(reference,'sell',resolved.baseId))
-          return {accepted:false,reason:'This trader cannot stock that item.'};
-        baseId=resolved.baseId;label=resolved.name||item;
-        var price=prices.quote(placeOf(reference).bookHold,label);
-        if(!price||!Number.isInteger(price.sell)||price.sell<0||price.sell>MAX_GOLD)return {accepted:false,reason:'That item has no current shelf price.'};
-      }
-      var outgoing=SETTLEMENT.takeEntries(expected,baseId,count,kind==='fund'?minted:offShelf,kind==='restock'?deps.baseDish:undefined);
-      if(kind==='fund'){next.purse+=count;if(next.purse>MAX_GOLD)return {accepted:false,reason:'The trader purse is full.'};}
-      else next.stock=addStock(next.stock,outgoing.entries,label);
-      var moved=settlement.begin({merchantId:merchantId,humanId:actorId,profileId:profileId,caller:guard,previous:state,expected:expected,debit:outgoing.inventory,credit:[],kind:kind,next:next});
-      return Object.assign({label:label,count:count},moved);
-    }catch(error){return {accepted:false,reason:settlement.available()?said(error,'The contribution could not be completed. Refresh the ledger.','staff contribution'): 'The contribution is awaiting saved recovery.'};}
+      var state = purses.prepare(merchantId);
+      if (!state || state.reference !== reference || !placeOf(reference)) return no('That is not a guild trader.');
+      if (state.pending) return no('A trade is finishing at this trader. Try again in a moment.');
+      if ((state.revision || 0) !== revision) return no('This trader changed since you looked. Check it and save again.');
+      var next = JSON.parse(JSON.stringify(state)), gold = change.gold || 0, moved = [], seen = Object.create(null);
+      if (!Number.isSafeInteger(gold)) return no('That is not a whole number of gold.');
+      if (COMMISSION_STATE.spendable(state) + gold < 0) return no('The purse holds only ' + COMMISSION_STATE.spendable(state) + ' gold.');
+      if (state.purse + gold > MAX_GOLD) return no('The purse cannot hold that much.');
+      next.purse = state.purse + gold;
+      (change.counts || []).forEach(function (pair) {
+        var row = next.stock[pair[0]], count = pair[1];
+        if (!row || seen[pair[0]] || !Number.isInteger(count) || count < 0 || count > MAX_COUNT) throw SETTLEMENT.refusal('That count cannot be saved. Nothing changed.');
+        seen[pair[0]] = true;
+        if (count === row.count) return;
+        moved.push({baseId:row.baseId,name:String(row.name || ''),count:count - row.count});
+        row.count = count;
+        if (row.entry) row.entry.count = count;
+      });
+      next.stock = next.stock.filter(function (row) { return row.count > 0; });
+      (change.add || []).forEach(function (ask) {
+        var resolved = deps.resolve ? deps.resolve(ask.name) : null;
+        if (!resolved || resolved.error || !resolved.baseId || resolved.baseId === GOLD_BASE) throw SETTLEMENT.refusal((resolved && resolved.error) || 'That item is not known. Nothing changed.');
+        if (!permits(reference,'sell',resolved.baseId)) throw SETTLEMENT.refusal('This trader does not sell ' + (resolved.name || ask.name) + '. Nothing changed.');
+        if (!Number.isInteger(ask.count) || ask.count < 1 || ask.count > MAX_COUNT) throw SETTLEMENT.refusal('That count cannot be saved. Nothing changed.');
+        next.stock = addStock(next.stock, [{baseId:resolved.baseId,count:ask.count}], resolved.name || ask.name);
+        moved.push({baseId:resolved.baseId,name:resolved.name || ask.name,count:ask.count});
+      });
+      if (!gold && !moved.length) return {ok:true,gold:0,moved:[]};
+      if (!purses.compareAndCommit(merchantId, revision, next, caller)) return no('This trader changed since you looked. Check it and save again.');
+      return {ok:true,gold:gold,moved:moved};
+    } catch (error) { return no(said(error,'The trader could not be saved. Nothing changed.','staff change')); }
   }
 
   function activate(actorId, merchantId) {
@@ -3513,7 +3598,9 @@ function createMerchantTrading(deps) {
       });
     },
     command: command,
-    contribute:contribute,
+    staffChange:staffChange,
+    // Whether this trader's trade lets it 'buy' or 'sell' that item.
+    allows: function (reference,direction,baseId) { return permits(reference,direction,marketBase(baseId)); },
     activate: activate,
     recover: recover,
     start: function () {
@@ -3557,6 +3644,35 @@ function createMerchantTrading(deps) {
   };
 }
 
+/*
+  WHAT EACH TRADER SOLD AND BOUGHT, for the Sales record tab on the trader's
+  window, which whoever may read the trade log sees: the last SALES_KEPT finished trades and paid commissions of
+  each trader, newest first. Kept by the trader's place in the plugin, which
+  outlasts a load order, in private\merchant-sales.json through the engine's
+  whole-file write. A record that cannot be read starts empty and says so in
+  the log; the trade it was about is already settled either way.
+*/
+var SALES_KEPT = 40;
+function createSalesBook(env) {
+  var fs = require('fs'), book = Object.create(null);
+  function keyOf(merchantId) { try { return String(env.mp.getDescFromId(merchantId)); } catch (e) { return ''; } }
+  if (env.file && fs.existsSync(env.file)) {
+    try { Object.assign(book, JSON.parse(fs.readFileSync(env.file, 'utf8'))); }
+    catch (e) { env.log('trader sales record could not be read and starts empty: ' + e); }
+  }
+  return {
+    add: function (sale) {
+      var key = keyOf(sale.merchantId);
+      if (!key) return;
+      var rows = Array.isArray(book[key]) ? book[key] : [];
+      book[key] = [{at: Date.now(), who: String(env.nameOf(sale.actorId) || 'Somebody').slice(0, 80), verb: sale.verb,
+        count: sale.count, name: sale.name, gold: sale.gold}].concat(rows).slice(0, SALES_KEPT);
+      if (env.file && typeof env.mp.writeFileWhole === 'function') env.mp.writeFileWhole(env.file, JSON.stringify(book));
+    },
+    read: function (merchantId) { var rows = book[keyOf(merchantId)]; return Array.isArray(rows) ? rows : []; }
+  };
+}
+
 function installMerchantTrading(env) {
   var mp = env.mp;
   var g = env.g || globalThis;
@@ -3580,6 +3696,10 @@ function installMerchantTrading(env) {
     });
   }
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
+  var salesBook = createSalesBook({
+    file: env.salesFile, mp: mp, log: log,
+    nameOf: function (actorId) { try { var ap = mp.get(actorId, 'appearance'); return ap && ap.name; } catch (e) { return ''; } }
+  });
   var trading = createMerchantTrading({
     purses: env.purses,
     spoilage: function () { return g.__thornswoodSpoilage; },
@@ -3590,16 +3710,27 @@ function installMerchantTrading(env) {
     minted: minted,
     log:log,
     stableForm: env.stableForm,
+    // The hold's tax on what its traders pay people, to its court (docs/systems/offices.md).
+    tax: {
+      rate: function (hold) { return g.__thornswoodCourts ? g.__thornswoodCourts.rate(hold,'guild') : 0; },
+      land: function (hold, gold, id) { return g.__thornswoodProperty.courtTax(hold,gold,'Tax on sales to guild traders','trade:'+id); },
+      done: function (id) { g.__thornswoodProperty.courtTaxDone('trade:'+id); }
+    },
     prices: {
-      quote: function (hold, item) {
+      quote: function (hold, item, trader) {
         var books = g.__thornswoodBooks;
         if (!books || typeof books.guildPrice !== 'function') return { buy: null, sell: null };
-        return books.guildPrice(hold, item);
+        return books.guildPrice(hold, item, trader);
       },
-      catalog: function (hold) {
+      // Whose price it is: staff's on this trader, this hold's lists, or the mean of the others'.
+      from: function (hold, item, trader) {
+        var books = g.__thornswoodBooks;
+        return books && typeof books.priceAt === 'function' ? books.priceAt(hold, item, trader).from : '';
+      },
+      catalog: function (hold, trader) {
         var books = g.__thornswoodBooks;
         if (!books || typeof books.catalog !== 'function') return [];
-        return books.catalog(hold);
+        return books.catalog(hold, trader);
       }
     },
     transfer: createNativeMerchantTransfer(mp),
@@ -3685,6 +3816,11 @@ function installMerchantTrading(env) {
     traded: function (row) {
       var economy = g.__thornswoodEconomy;
       if (economy && typeof economy.traded === 'function') economy.traded(row);
+    },
+    sold: salesBook.add,
+    sales: function (profileId, merchantId) {
+      var staff = g.__thornswoodStaffPermissions;
+      return staff && staff.allows(profileId, 'trade', 'admin') ? salesBook.read(merchantId) : undefined;
     }
   });
   var property = 'thornswoodMerchantView';

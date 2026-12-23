@@ -1,6 +1,6 @@
 // test-1633-help-panel.js
 //
-// The help in the game is a panel on its own key, and nothing tells people
+// The help in the game is a page of the Esc menu, and nothing tells people
 // to type a command (#1633).
 //
 // Patrick, 4 October: "no more commands for things [people] do, only for dev
@@ -8,30 +8,27 @@
 // menu and six topics typed into the chat, each written as commands. His
 // answer on #1633: the suggested one, a help panel with its own key on the
 // launcher's Controls page (on Settings in the game since #3126), and a Help
-// button on the K, P and J panels. And
-// later the same day: /stuck, /helpme and /report stay commands (#1682), and
+// button on the P panel. And later the same day: /stuck, /helpme and /report stay commands (#1682), and
 // so do the ways of saying a line, /me, /do, /w, /s, /y and /ooc, and /roll
 // (#1639). Those are what the help names, and nothing else.
 //
 // What is held here, each half run where it can be:
 //
-//   A. THE KEY. HelpKey, F7 (scan code 65): the plugin's default, the
-//      shipped Thornswood.ini and the row on Settings agree, and nothing else
-//      of ours, the mods' shown on Settings, the client's, RaceMenu's or
-//      Skyrim's answers to it, the way test-mold-key.js checks U.
-//   B. THE PLUGIN. The page is one of the overlays, the cap can close it,
-//      the key opens it only with the keyboard free, and it is handed every
+//   A. NO KEY OF ITS OWN. Help is a tab of the Esc menu (Patrick's round 7
+//      answers, 18 Dec 2026: F7 is unbound, and any tab can be given a key on
+//      Settings, Panel keys), so no HelpKey is left anywhere.
+//   B. THE PLUGIN. The page is one of the overlays, and it is handed every
 //      key name it mentions, as bound.
-//   C. THE PAGE, run in a stand-in document: six topics, Escape and its key
-//      close it, a rebind is what it says, and every slash word it names is
-//      one that stays.
-//   D. HELP ON K, P AND J: each opens the help and puts itself down; K's is
-//      not there while creating.
+//   C. THE PAGE, run in a stand-in document: six topics, the guides and
+//      Report a problem, Escape closes it on its own, a rebind is what it
+//      says, a line whose key is not set is not there, and every slash word it
+//      names is one that stays.
+//   D. HELP ON THE P PANEL: it opens the help and puts itself down.
 //   E. THE SERVER. The list named to everybody is exactly the commands that
 //      stay; /help and a word nobody has say where the panel is; /where
 //      answers dev and testers only.
 //   F. THE PAGES THAT SAY SO: the site's help (the launcher's Help page
-//      until #3146 cut it), the Settings row for /, and
+//      until #3146 cut it), Thornswood.ini, and
 //      docs/systems/commands.md row by row.
 //
 // Read only.
@@ -44,17 +41,11 @@ function read(...bits) { return fs.readFileSync(path.join(REPO_DIR, ...bits), 'u
 const gm = process.env.GM ? fs.readFileSync(process.env.GM, 'utf8').split(CR).join('') : read('game', 'gamemode.js');
 const front = read('game', 'plugins', 'thornswood-front.js');
 const page = read('game', 'ui', 'thornswood-help.js');
+const themed = require('./fixtures/esc-menu.js').themed('thornswood-help.js');
+const makePage = require('./fixtures/panel-page.js');
+const names = require('./fixtures/front-keys.js')(front);
 const party = read('game', 'ui', 'thornswood-party.js');
-const journal = read('game', 'ui', 'thornswood-journal.js');
-const skills = read('game', 'ui', 'thornswood-skills.js');
 const ini = read('launcher', 'Thornswood.ini');
-const settingsPage = read('game', 'ui', 'thornswood-settings.js');
-// The rows on Settings in the game (#3126): { ini, def, group, label, what }.
-function settingsRow(name) {
-  const q = "'((?:[^'\\\\]|\\\\.)*)'";
-  const m = new RegExp("\\{ ini: '" + name + "', def: (\\d+), group: " + q + ', label: ' + q + ',\\s*what: ' + q + ' \\}').exec(settingsPage);
-  return m ? { def: Number(m[1]), group: m[2], label: m[3], what: m[4].replace(/\\'/g, "'") } : null;
-}
 const helpMd = read('site', 'data', 'help.md');
 const commandsMd = read('docs', 'systems', 'commands.md');
 
@@ -92,147 +83,64 @@ const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/
 const PLAYER_WORDS = arrayOf('PLAYER_WORDS') || [];
 const WORDS = arrayOf('WORDS') || [];
 
-// =================================================================== A. the key
-const F7 = 65;
+// ===================================================== A. no key of its own
 attempt('A', function () {
-  const defM = /(?:const|let) HELP_KEY = iniNumber\(ini, 'HelpKey', (\d+)\);/.exec(front);
-  yes('A1 the plugin reads HelpKey out of Thornswood.ini, F7 (scan code 65) by default',
-      !!defM && Number(defM[1]) === F7);
-  yes('A1 the shipped Thornswood.ini carries HelpKey = 65', /^HelpKey = 65$/m.test(ini));
-  const row = settingsRow('HelpKey');
-  yes('A2 Settings in the game has a Help row on HelpKey, 65', !!row && row.def === F7 && row.label === 'Help');
-  yes('A2 and it says what the key opens, and that Help on K, P and J does too',
-      !!row && /help panel/.test(row.what) && /Help on the K, P and J panels/.test(row.what));
-
-  const taken = {};
-  function take(code, who) { (taken[code] = taken[code] || []).push(who); }
-  let m;
-  const rxFront = /iniNumber\(ini, '(\w+)', (\d+)\)/g;
-  while ((m = rxFront.exec(front)) !== null) {
-    if (m[1] !== 'HelpKey' && m[1] !== 'VoicePort') { take(Number(m[2]), 'front ' + m[1]); }
-  }
-  const emotes = read('game', 'plugins', 'thornswood-emotes.js');
-  const rxEm = /key\('(\w+)', (\d+)\)/g;
-  while ((m = rxEm.exec(emotes)) !== null) { take(Number(m[2]), 'emotes ' + m[1]); }
-  const voice = read('game', 'plugins', 'thornswood-voice.js');
-  const rxVo = /^let (\w+_KEY) = (\d+);/gm;
-  while ((m = rxVo.exec(voice)) !== null) { take(Number(m[2]), 'voice ' + m[1]); }
-  const mark = read('game', 'plugins', 'thornswood-mark.js');
-  const rxMk = /^let (\w+Key) = (\d+);/gm;
-  while ((m = rxMk.exec(mark)) !== null) { take(Number(m[2]), 'mark ' + m[1]); }
-  const rxIni = /^\s*(\w+)\s*=\s*(\d+)\s*$/gm;
-  while ((m = rxIni.exec(ini)) !== null) {
-    if (['HelpKey', 'VoicePort', 'Microphone'].indexOf(m[1]) === -1) { take(Number(m[2]), 'ini ' + m[1]); }
-  }
-  // Every row on Settings in the game, ours and the mods' (SkyUI's
-  // favourite groups are F1 to F4 there). The mod settings window has no
-  // key: no key opens it (#9209).
-  let rows = 0;
-  const rxOurs = /\{ ini: '(\w+)', def: (-?\d+),/g;
-  while ((m = rxOurs.exec(settingsPage)) !== null) { rows++; if (m[1] !== 'HelpKey') { take(Number(m[2]), 'Settings ' + m[1]); } }
-  const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
-  const modList = between(front, 'const MOD_KEYS = [', '];') || '';
-  while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus. Skyrim's
-  // controlmap.txt: F5, F9, F12, the console, Tab, Escape and the letters
-  // and numbers it uses. RaceMenu: F5, F9, Tab, Enter, Shift, Alt, Space.
-  // Measured on 24 September; see test-creation-close.js.
-  [59, 60, 64].forEach(function (c) { take(c, 'skymp5-client'); });
-  [63, 67, 88, 1, 15, 41, 17, 30, 31, 32, 18, 19, 16, 44, 33, 20, 50, 23, 46, 45,
-   36, 25, 24, 38, 57, 42, 56, 29, 58, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (c) { take(c, 'Skyrim'); });
-  [63, 67, 15, 28, 42, 56, 57].forEach(function (c) { take(c, 'RaceMenu'); });
-  yes('A3 the other keys were found to compare against (' + Object.keys(taken).length + ' codes, ' +
-      rows + ' Settings rows)', Object.keys(taken).length > 30 && rows >= 30);
-  yes('A3 and nothing else of ours, the mods\', the client\'s, RaceMenu\'s or Skyrim\'s answers to F7' +
-      (taken[F7] ? ' (' + taken[F7].join(', ') + ')' : ''), !taken[F7]);
-
-  const kn = liftFrom(front, 'function keyName(code) {', '  ');
-  const keyName = kn ? new Function(kn + '\nreturn keyName;')() : null;
-  yes('A4 the plugin calls 65 F7, 28 Enter and 53 /, so the help names them',
-      !!keyName && keyName(65) === 'F7' && keyName(28) === 'Enter' && keyName(53) === '/' && keyName(25) === 'P');
-  yes('A4 and the server names the same F7 when it says where the help is',
-      /'Help is a panel: F7 opens it, unless you moved it on Settings in ' \+/.test(gm));
+  yes('A1 no HelpKey is left in the plugin, its table of keys, Thornswood.ini or Settings',
+      !/HelpKey|HELP_KEY|HELP_NAME|helpKeyPressed/.test(front) && names.keys().HelpKey === undefined && !/HelpKey/.test(ini) &&
+      !/HelpKey/.test(read('game', 'ui', 'thornswood-settings.js')));
+  yes('A2 Help is a tab of the Esc menu, for everybody',
+      /if \(window\.thornswoodHelp\) add\('help','Help','Help','Help','help',''\);/.test(read('game', 'ui', 'thornswood-menu-tabs.js')));
+  const keyName = new Function(names.name + '\nreturn keyName;')();
+  yes('A3 the plugin calls 28 Enter, 53 / and 25 P, so the help names them, and a key that is off "not set"',
+      keyName(28) === 'Enter' && keyName(53) === '/' && keyName(25) === 'P' && keyName(0) === 'not set');
 });
 
 // ================================================================ B. the plugin
+/* helpKeys and helpToPage, with every key read out of a Thornswood.ini. */
+function helpRig(iniText) {
+  const pieces = ['function readKeys(text) {', 'function lookKey(id) {', 'function helpKeys() {', 'function helpToPage() {']
+    .map(function (f) { return liftFrom(front, f, '  '); });
+  if (pieces.slice(2).some(function (x) { return !x; }) || !pieces[0]) { return null; }
+  const vars = [];
+  pieces[0].replace(/^\s+([A-Z_]+) = /gm, function (all, v) { if (vars.indexOf(v) < 0) { vars.push(v); } return all; });
+  const w = { js: [] };
+  w.api = new Function('T', 'iniText', "'use strict';\nlet ini = iniText;\nlet " + vars.join(', ') + ';\n' +
+    'function partyMarkersOf() { return true; } function partyStripOf() { return true; } function chatFadeOf() { return 10; } function needsBarsOf() { return true; } function ownNameOf() { return true; } function textSizeOf() { return 100; }\n' +
+    'function deliverName() { return "E"; }\n' +
+    names.read + names.name + names.table + names.second + require('./fixtures/look-actions')(front).bindings +
+    pieces[0] + pieces[2] + pieces[3] + '\nreadKeys(iniText);\nreturn { keys: helpKeys, hand: helpToPage };')(
+    { js: function (s) { w.js.push(s); } }, iniText || '');
+  return w;
+}
 attempt('B', function () {
-  yes('B1 the help page is one of the overlays the plugin fetches',
-      /const OVERLAYS = \[[\s\S]*?'thornswood-help\.js'[\s\S]*?\];/.test(front));
-  yes('B2 the help key goes to helpKeyPressed', /if \(e\.code === HELP_KEY\) \{ helpKeyPressed\(\); return; \}/.test(front));
-  yes('B2 the plugin reads StopKey and VoiceLockKey as the emote and voice plugins do, N and O, and again on a change (#4548)',
-      /let STOP_KEY = iniNumber\(ini, 'StopKey', 49\);/.test(front) &&
-      /let VOICE_LOCK_KEY = iniNumber\(ini, 'VoiceLockKey', 24\);/.test(front) &&
-      /\n    STOP_KEY = iniNumber\(ini, 'StopKey', SETTINGS_KEYS\.StopKey\);/.test(front) &&
-      /\n    VOICE_LOCK_KEY = iniNumber\(ini, 'VoiceLockKey', SETTINGS_KEYS\.VoiceLockKey\);/.test(front));
+  yes('B1 the look and the help page are two of the overlays the plugin fetches, the look first',
+      /const OVERLAYS = \['thornswood-theme\.js',[\s\S]*?'thornswood-help\.js'[\s\S]*?\];/.test(front));
   yes('B2 the page\'s opened and closed move the help claim, and ready hands it the keys',
       /if \(what === 'help:opened'\) \{ T\.claimFocus\('help', true\); return; \}/.test(front) &&
       /if \(what === 'help:closed'\) \{ T\.claimFocus\('help', false\); return; \}/.test(front) &&
       /if \(what === 'help:ready'\) \{ log\('the help panel is in'\); helpToPage\(\); return; \}/.test(front));
 
-  const pieces = ['function iniNumber(text, key, fallback) {', 'function keyName(code) {',
-                  'function helpKeys() {', 'function helpToPage() {', 'function helpKeyPressed() {']
-    .map(function (f) { return liftFrom(front, f, '  '); });
-  yes('B3 the pieces of the help key are in the plugin', pieces.every(Boolean));
-  if (!pieces.every(Boolean)) { return; }
-  function rig(iniText) {
-    const w = { js: [], said: [], claims: {}, busy: '' };
-    const consts =
-      'const ini = ' + JSON.stringify(iniText || '') + ';\n' +
-      'const CHAT_KEY = iniNumber(ini, "ChatKey", 28), COMMAND_KEY = iniNumber(ini, "CommandKey", 53),' +
-      ' SKILLS_KEY = iniNumber(ini, "SkillsKey", 37), JOURNAL_KEY = iniNumber(ini, "JournalKey", 36);\n' +
-      'const HELP_KEY = iniNumber(ini, "HelpKey", 65), TALK_KEY = iniNumber(ini, "PushToTalk", 47),' +
-      ' VOICE_MODE_KEY = iniNumber(ini, "VoiceModeKey", 48), WHEEL_KEY = iniNumber(ini, "WheelKey", 34);\n' +
-      'const HELP_NAME = keyName(HELP_KEY), PARTY_NAME = keyName(iniNumber(ini, "PartyKey", 25)),' +
-      ' FRIEND_NAME = keyName(21), TRADE_NAME = keyName(35), MUTE_NAME = keyName(38), MOLD_NAME = keyName(22),' +
-      ' LOCK_NAME = keyName(45), MANEUVER_NAME = keyName(10);\n' +
-      'const STOP_KEY = iniNumber(ini, "StopKey", 49), VOICE_LOCK_KEY = iniNumber(ini, "VoiceLockKey", 24);\n' +
-      'function deliverName() { return "E"; }\n';
-    const api = new Function('T', 'claims', 'say', 'busyMenuOpen',
-      pieces.join('\n') + consts + require('./fixtures/look-actions')(front).bindings + 'return { press: helpKeyPressed, keys: helpKeys };')(
-      { js: function (s) { w.js.push(s); }, hasFocus: function (who) { return !!w.claims[who]; } }, w.claims,
-      function (t) { w.said.push(String(t)); }, function () { return w.busy; });
-    w.api = api;
-    return w;
-  }
-  {
-    const w = rig(read('launcher', 'Thornswood.ini'));
-    w.api.press();
-    const sent = w.js.join('\n');
-    const kj = /setKeys\((\{[^)]*\})\)/.exec(sent);
-    let k = null;
-    try { k = kj ? JSON.parse(kj[1]) : null; } catch (e) { k = null; }
-    yes('B4 the key hands the page every key name it mentions, then opens it',
-        w.js.length === 2 && !!k && /thornswoodHelp\.open\(\)/.test(w.js[1]));
-    yes('B4 as a fresh install has them: F7, Enter, /, K, P, J, Y, H, L, U, X, 9, V, B, G and E',
-        !!k && k.help === 'F7' && k.chat === 'Enter' && k.command === '/' && k.skills === 'K' &&
-        k.party === 'P' && k.journal === 'J' && k.friend === 'Y' && k.trade === 'H' && k.mute === 'L' &&
-        k.mold === 'U' && k.lock === 'X' && k.maneuver === '9' && k.talk === 'V' && k.voiceMode === 'B' &&
-        k.wheel === 'G' && k.activate === 'E');
-    yes('B4 and the stop key and the voice lock, N and O (#4548)', !!k && k.stop === 'N' && k.voiceLock === 'O');
-  }
-  {
-    const w = rig('HelpKey = 67\nSkillsKey = 16\nStopKey = 44\nVoiceLockKey = 50\n');
-    w.api.press();
-    const k = w.api.keys();
-    yes('B5 a rebind in Thornswood.ini is the name the page is given (F9, Q)', k.help === 'F9' && k.skills === 'Q');
-    yes('B5 the stop key and the voice lock too (Z, M)', k.stop === 'Z' && k.voiceLock === 'M');
-  }
-  {
-    const w = rig('');
-    w.claims.chat = true;
-    w.api.press();
-    yes('B6 not while the chat has the keyboard', w.js.length === 0);
-    w.claims.chat = false;
-    w.busy = 'InventoryMenu';
-    w.api.press();
-    yes('B6 nor over one of the game\'s own menus, and the log says which',
-        w.js.length === 0 && w.said.some(function (s) { return /help key seen, but InventoryMenu is open/.test(s); }));
-    w.busy = '';
-    w.claims.help = true;
-    w.api.press();
-    yes('B7 with the help up and the key reaching the plugin, it closes the help',
-        w.js.length === 1 && /thornswoodHelp\.close\(\)/.test(w.js[0]));
-  }
+  const w = helpRig(ini);
+  yes('B3 the pieces that name the keys are in the plugin', !!w);
+  if (!w) { return; }
+  const k = w.api.keys();
+  const own = /var keys = (\{[\s\S]*?\});/.exec(page);
+  const fresh = own ? new Function('return ' + own[1])() : {};
+  const mentioned = (page.match(/\{(\w+)\}/g) || []).map(function (x) { return x.slice(1, -1); });
+  yes('B4 the page has a name for every key it mentions (' + mentioned.join(', ') + ')',
+      mentioned.length > 15 && mentioned.every(function (n) { return !!fresh[n]; }));
+  const off = Object.keys(fresh).filter(function (n) { return fresh[n] !== k[n]; });
+  yes('B4 and what it says before the plugin has told it is what a fresh install has' +
+      (off.length ? ' (not: ' + off.map(function (n) { return n + ' ' + fresh[n] + ', really ' + k[n]; }).join('; ') + ')' : ''), off.length === 0);
+  yes('B4 as people know them: Enter, /, P, Y, H, L, X, 9, V, B, G, N and O',
+      k.chat === 'Enter' && k.command === '/' && k.invite === 'P' && k.friend === 'Y' && k.trade === 'H' && k.mute === 'L' &&
+      k.lock === 'X' && k.maneuver === '9' && k.talk === 'V' && k.voiceMode === 'B' && k.wheel === 'G' && k.stop === 'N' && k.voiceLock === 'O');
+  const moved = helpRig('WheelKey = 67\nLookActionTrade = 1040\nStopKey = 44\nVoiceLockKey = 0\n');
+  moved.api.hand();
+  const kj = /setKeys\((\{[^)]*\})\)/.exec(moved.js.join('\n'));
+  const told = kj ? JSON.parse(kj[1]) : {};
+  yes('B5 a rebind in Thornswood.ini is the name the page is given (F9, Shift+Q, Z, not set)',
+      told.wheel === 'F9' && told.trade === 'Shift+Q' && told.stop === 'Z' && told.voiceLock === 'not set');
 });
 
 // ------------------------------------------------------ a page to run it in
@@ -332,34 +240,35 @@ yes('the fixture class selector matches whole class names, not prefixes',
 // =================================================================== C. the page
 let allText = '';
 attempt('C', function () {
-  const h = load(page);
+  const h = makePage();
+  h.run('thornswood-theme.js and thornswood-help.js', themed);
   const help = h.win.thornswoodHelp;
   yes('C1 the page loads and says it is ready', !!help && h.told.indexOf('thornswood-front help:ready') !== -1);
-  const root = h.root;
+  const root = h.doc.getElementById('ts-help');
   yes('C1 and is shut until something opens it', !!root && !help.isOpen() && root.className === '');
   help.open();
   yes('C2 opening shows it and tells the plugin, which takes the keyboard for it',
       root.className === 'on' && help.isOpen() && h.told.indexOf('thornswood-front help:opened') !== -1);
   const nav = root.querySelector('#ts-help-nav').querySelectorAll('button[data-topic]');
   const titles = nav.map(function (b) { return b.textContent; });
-  yes('C2 six topics, the ones /help had: ' + titles.join(', '),
-      titles.join('|') === 'Talking|People|Living|Work|Land|Getting help');
+  yes('C2 six topics, the ones /help had, then the guides and Report a problem: ' + titles.join(', '),
+      titles.join('|') === 'Talking|People|Living|Work|Land|Getting help|Profession guides|Report a problem');
   function body() { return root.querySelector('#ts-help-body').querySelectorAll('p').map(function (p) { return p.textContent; }).join(' '); }
-  yes('C2 it opens on Talking, with the keys somebody looks for first above it',
-      /^K is your profession and skills, P your friends and party, J your journals/.test(body()) &&
-      /Enter opens the chat box/.test(body()) && /The server rolls it, so nobody can make a number up\./.test(body()));
+  yes('C2 it opens on Talking', /Hold V to talk/.test(body()) && /Enter opens chat/.test(body()) && /\/roll dice/.test(body()));
   const texts = {};
-  nav.forEach(function (b) { b.onclick.call(b); texts[b.getAttribute('data-topic')] = body(); });
+  nav.forEach(function (b) {
+    b.onclick.call(b);
+    if (['guides', 'report'].indexOf(b.getAttribute('data-topic')) < 0) { texts[b.getAttribute('data-topic')] = body(); }
+  });
   yes('C3 a topic\'s button shows that topic',
-      /Office tab on the Esc menu, which Escape opens/.test(texts.land) && /\/stuck/.test(texts.help) && /maneuvers open on 9/.test(texts.work));
+      /X at a door claims it/.test(texts.land) && /\/stuck frees you/.test(texts.help) && /9 opens a warrior's maneuvers/.test(texts.work));
   allText = Object.keys(texts).map(function (t) { return texts[t]; }).join(' ');
+  nav[5].onclick.call(nav[5]);
   const currentTopic = nav.filter(function (b) { return b.getAttribute('aria-current') === 'page'; });
   yes('C3 and the one shown is marked visually and as current', currentTopic.length === 1 &&
-      currentTopic[0].getAttribute('data-topic') === 'help' && currentTopic[0].className === 'go');
-  yes('C3 Talking names the voice lock as a fresh install has it, O (#4548)',
-      /\bO locks the microphone open\b/.test(texts.talking));
-  yes('C3 Living names the stop key as a fresh install has it, N (#4548)',
-      /\bN stands you up out of an idle\b/.test(texts.living));
+      currentTopic[0].getAttribute('data-topic') === 'help' && currentTopic[0].className === 'on');
+  yes('C3 Talking names the voice lock as a fresh install has it, O (#4548)', /\bO keeps the microphone open\b/.test(texts.talking));
+  yes('C3 Living names the stop key as a fresh install has it, N (#4548)', /\bN stands you up\b/.test(texts.living));
 
   const named = (allText.match(/(^|[\s(])\/[a-z]+\b/g) || []).map(function (w) { return w.trim().replace(/^\(/, ''); })
     .filter(function (w, i, all) { return all.indexOf(w) === i; });
@@ -373,59 +282,48 @@ attempt('C', function () {
   yes('C5 the words: no em dash, and never the word the house rules forbid',
       allText.indexOf(String.fromCharCode(0x2014)) === -1 && !/\bplayers?\b/i.test(page));
 
-  key(h, 'Escape');
+  h.key('Escape');
   yes('C6 Escape closes it and tells the plugin', !help.isOpen() && root.className === '' &&
       h.told.indexOf('thornswood-front help:closed') !== -1);
   help.open('land');
-  yes('C6 open(topic) opens on that topic', /At a door you just opened/.test(body()));
-  key(h, 'k');
-  yes('C6 another key leaves it up', help.isOpen());
-  key(h, 'F7');
-  yes('C6 and its own key closes it', !help.isOpen());
+  yes('C6 open(topic) opens on that topic', /at a door claims it/.test(body()));
+  h.key('k');
+  h.key('F7');
+  yes('C6 another key leaves it up, F7 among them', help.isOpen());
 
-  help.setKeys({ help: 'F9', skills: 'Q', lock: 'Z', nonsense: 'x' });
-  help.open('land');
-  yes('C7 a rebind is what it says: Q for K and Z for X',
-      /Q lists what you hold/.test(body()) && /a line names Z:/.test(body()) && !/ on K\b/.test(body()));
-  yes('C7 and the foot names the help key as bound',
-      root.querySelector('#ts-help-foot').textContent === 'Escape or F9 closes this.');
+  help.setKeys({ lock: 'Z', nonsense: 'x' });
+  yes('C7 a rebind is what it says at once: Z for X', /Z at a door claims it/.test(body()) && !/X at a door/.test(body()));
   help.setKeys({ stop: 'Z', voiceLock: 'M' });
   help.open('talking');
   const talkMoved = body();
   help.open('living');
   const livingMoved = body();
   yes('C7 a moved stop key and voice lock are what Living and Talking say (Z, M)',
-      /\bM locks the microphone open\b/.test(talkMoved) && !/\bO locks\b/.test(talkMoved) &&
-      /\bZ stands you up out of an idle\b/.test(livingMoved) && !/\bN stands\b/.test(livingMoved));
-  help.close();
-  help.open('land');
-  key(h, 'F7');
-  yes('C7 F7 is no longer it', help.isOpen());
-  key(h, 'F9');
-  yes('C7 F9 is', !help.isOpen());
-  help.open();
+      /\bM keeps the microphone open\b/.test(talkMoved) && !/\bO keeps\b/.test(talkMoved) &&
+      /\bZ stands you up\b/.test(livingMoved) && !/\bN stands\b/.test(livingMoved));
+  help.setKeys({ stop: 'not set' });
+  yes('C7 and with no key on it, the line is not there', !/stands you up/.test(body()) && !/not set/.test(body()));
   const close = root.querySelector('#ts-help-close');
   close.onclick.call(close);
   yes('C8 Close closes it', !help.isOpen());
   yes('C8 and it sends the server nothing at all', h.sent.length === 0);
 
-  // The look is the P panel's, value for value where both have the rule.
-  const style = h.doc.head.children[0].textContent;
-  const p = load(party);
-  const pstyle = p.doc.head.children[0].textContent;
-  function rule(css, sel) {
-    const at = css.indexOf(sel + '{');
-    return at < 0 ? '' : css.slice(at + sel.length, css.indexOf('}', at)).replace(/\s+/g, '');
-  }
-  yes('C9 its buttons, its gold button and its foot are the P panel\'s, which are the K panel\'s',
-      ['button', 'button.go', '.foot'].every(function (s) {
-        const mine = rule(style, '#ts-help ' + s);
-        return !!mine && mine === rule(pstyle, '#ts-party ' + s);
-      }));
-  yes('C9 and, like them, no :hover and no transitions', !/:hover|transition/.test(style));
+  // In the menu it is the menu's: one Escape, one Close, one look.
+  const host = h.doc.createElement('div');
+  h.doc.body.appendChild(host);
+  let asked = 0;
+  h.win.thornswoodMenu = { requestClose() { asked++; }, openExisting() { return true; } };
+  help.attachEsc(host, 'work');
+  h.key('Escape');
+  yes('C9 in the Esc menu it opens on the topic asked for, wears the menu\'s look, and leaves Escape to the menu',
+      help.isOpen() && root.className === 'on esc-embedded themed' && /warrior's maneuvers/.test(body()) && asked === 0);
+  help.close();
+  yes('C9 and closing it is closing the menu', asked === 1 && help.isOpen());
+  const css = h.doc.head.querySelectorAll('style').map(function (s) { return s.textContent; }).join('\n');
+  yes('C9 like every panel, no :hover and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
 });
 
-// ================================================== D. Help on K, P and J
+// ================================================== D. Help on the panels
 attempt('D', function () {
   function fakeHelp() {
     const asked = [];
@@ -442,37 +340,6 @@ attempt('D', function () {
     yes('D1 and it opens the help on People and puts the P panel down',
         f.asked.join() === 'people' && !p.win.thornswoodParty.isOpen() &&
         p.told.indexOf('thornswood-front party:closed') !== -1);
-  }
-  {
-    const f = fakeHelp();
-    const j = load(journal, { thornswoodHelp: f.api });
-    j.win.thornswoodJournal.open();
-    const b = j.root.querySelector('#ts-journal-help');
-    yes('D2 the J panel has Help beside Close', !!b && b.textContent === 'Help');
-    if (b) { b.onclick.call(b); }
-    yes('D2 and it opens the help on People, which has journals, and puts J down',
-        f.asked.join() === 'people' && !j.win.thornswoodJournal.isOpen() &&
-        j.told.indexOf('thornswood-front journal:closed') !== -1);
-  }
-  {
-    yes('D3 the K panel has Help and Settings with navigation beside Close',
-        skills.indexOf("'<button type=\"button\" class=\"tsbtn ghost\" data-act=\"help\">Help</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"settings\">Settings</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"back\">Back</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"next\">Next</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"close\">") !== -1);
-    yes('D3 and hides it while creating, where this panel is all there is to do',
-        /elHelp\.style\.display = cr \? 'none' : '';/.test(between(skills, '  function drawFoot() {', '\n  }\n') || ''));
-    const click = between(skills, '  elHelp.onclick = function () {', '\n  };\n');
-    function press(isCreating) {
-      const f = fakeHelp();
-      const api = { closed: 0, close: function () { this.closed++; } };
-      const elHelp = {};
-      new Function('creating', 'api', 'window', 'elHelp', (click || '') + '\n  };')(
-        function () { return isCreating; }, api, { thornswoodHelp: f.api }, elHelp);
-      if (elHelp.onclick) { elHelp.onclick(); }
-      return { asked: f.asked, closed: api.closed };
-    }
-    const inWorld = press(false), making = press(true);
-    yes('D3 pressed, it opens the help on Work and puts K down',
-        !!click && inWorld.asked.join() === 'work' && inWorld.closed === 1);
-    yes('D3 and while creating it does nothing', making.asked.length === 0 && making.closed === 0);
   }
 });
 
@@ -503,8 +370,7 @@ attempt('E', function () {
     return out;
   }
   const plain = say(helpBranch, '/help', false)[0] || '';
-  yes('E2 /help says where the panel is: "' + plain.slice(0, 70) + '..."', /^Help is a panel: F7 opens it/.test(plain) &&
-      /Help on the K, P or J panel/.test(plain));
+  yes('E2 /help says where the panel is: "' + plain.slice(0, 70) + '..."', /^Help is in the Esc menu: press Escape, then Help\./.test(plain));
   const fishes = say(fallback, '/fish', false)[0] || '';
   yes('E2 a word nobody has gets the same, after saying so', fishes === 'No command called /fish. ' + plain);
   const said = (plain.match(/\/[a-z]+/g) || []);
@@ -564,12 +430,9 @@ attempt('F', function () {
   const other = named.filter(function (w) { return STAY.indexOf(w) === -1; });
   yes('F1 the site help\'s keys, talking and staff sections name no command but the ones that stay' +
       (other.length ? ' (not: ' + other.join(', ') + ')' : ''), named.length >= 5 && other.length === 0);
-  yes('F1 and send people to the help panel on F7, not to /help',
-      /\*\*F7\*\* opens the help in the game/.test(chat) && !/\/help\b(?!me)/.test(chat));
-  const slash = settingsRow('CommandKey');
-  yes('F2 the Settings row for / says what is still typed there, and that the rest is staff\'s and dev\'s',
-      !!slash && /staff and dev commands/.test(slash.what) && /\/stuck, \/helpme and \/report/.test(slash.what));
-  yes('F2 and so does Thornswood.ini', /^; \/ooc\), \/roll, \/needs for the needs bars as text, and staff and dev$/m.test(ini) &&
+  yes('F1 and send people to Help in the Esc menu, not to /help',
+      /\*\*Escape\*\*, then Help, is the help in the game/.test(chat) && !/\/help\b(?!me)/.test(chat) && !/\bF7\b/.test(helpMd));
+  yes('F2 Thornswood.ini says what is still typed after /, and that the rest is staff\'s and dev\'s', /^; \/ooc\), \/roll, \/needs for the needs bars as text, and staff and dev$/m.test(ini) &&
       /^; commands\. The game's skill tree/m.test(ini));
 
   // docs/systems/commands.md, row by row: a row says "The list" where

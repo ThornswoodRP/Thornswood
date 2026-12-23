@@ -1,29 +1,20 @@
 'use strict';
 /*
-  The party menu, behind P.
+  Friends, who is online and the party: People on the Esc menu.
 
   Patrick, 22 September: "Friend/Party System & Journals - P for the Party
   menu. This menu would allow people to see who their friends are, if they are
   online, invite them to a party, see their name tag colour, see them on the
   map and compass, and get an experience boost for playing together."
 
-  WHAT IS HERE AND WHAT IS NOT, said plainly rather than left to be discovered.
-  Friends, who is online, inviting, the party, and the experience bonus are all
-  here and all real. THE MAP AND THE COMPASS ARE NOT, and they are the one part
-  of that list this server cannot do from a browser overlay: a compass marker
-  is a Papyrus quest alias or a MapMarker reference, both of which live in the
-  game rather than in a page, and putting a live marker on another person needs
-  a plugin change that is worth doing on its own rather than half doing here.
-  The panel says so where somebody would look for it, instead of quietly
-  leaving it out.
-
   THE CONTRACT with thornswood-front.js, the same shape thornswood-skills.js
   uses and for the same reasons:
 
     window.thornswoodParty = {
- open, close, toggle, isOpen, setData, setKey }
+      open, close, toggle, isOpen, setData, requests, answer, find, choices, choose, view, members, setMembers }
     page -> plugin  'party:ready' | 'party:opened' | 'party:closed'
-    setKey(name)    PartyKey's name, P unless it is bound elsewhere (#1919)
+    choices()       { names, share, see }: whether names over people and voice as words show
+    choose(which, on)  changes one of the three
 
   Everything this panel DOES it does by sending the server the lines its
   commands were, through window.thornswoodNet.say: /friend, /trade, /party,
@@ -40,12 +31,12 @@
   var root = null;
   var askEl = null;
   var shownRequest = '', askHtml = '';
+  // When the shown request ends by the server's clock, and the three seconds that says it did.
+  var shownEnds = 0, goneAt = 0, goneTimer = 0;
   var receivedAt = 0, requestTick = null;
   var requestAnswers = Object.create(null);
   var acceptKey = '', refuseKey = '';
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
-  // PartyKey as bound. P until the front says otherwise.
-  var keyName = 'P';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'party:' + what); }
@@ -96,92 +87,104 @@
 
     The strip under the compass, further down, is not this panel and keeps
     its own look: it is drawn over the world rather than on a panel, and its
-    green and gold are what the note on this panel says they mean.
+    green and gold are the same room and anywhere else.
   */
+  function U(n) { return 'calc(' + n + ' * var(--u))'; }
+  function WORDS(n) { return 'max(12px,calc(' + n + ' * var(--u)))'; }
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
+    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
     '#' + ID + '.on{display:grid;place-items:center}',
     '#' + ID + ' .panel{width:880px;max-width:calc(100vw - 48px);height:620px;',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
+    '  background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));',
+    '  outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
+    '  color:var(--bright,#f6e9c8);border-bottom:1px solid var(--line,rgba(198,170,109,.22));display:flex;align-items:baseline;gap:14px}',
+    '#' + ID + ' h2 .sub{font-size:14px;color:var(--dim,rgba(217,207,180,.7));font-style:italic}',
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;',
     '  align-content:start;font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line,rgba(198,170,109,.22));',
+    '  display:flex;gap:10px;align-items:center;font-size:13.5px;font-style:italic;color:var(--dim,rgba(217,207,180,.7))}',
     '#' + ID + ' h3{margin:0 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
+    '  color:var(--acc,rgba(198,170,109,.85));font-weight:normal;border-bottom:1px solid var(--line,rgba(198,170,109,.22))}',
     '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
+    '  border:1px solid var(--line,rgba(198,170,109,.30));background:var(--panel,rgba(0,0,0,.20));margin-bottom:8px}',
     '#' + ID + ' .row .nm{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}',
     '#' + ID + ' .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 220px;min-width:0}',
     '#' + ID + ' .kicker{display:block;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);margin-bottom:4px}',
+    '  color:var(--acc,rgba(198,170,109,.85));margin-bottom:4px}',
     // online or not, drawn as the K panel draws a pip: a square with a gold
     // hairline, lit green (the K panel's colour for what is yours) when on
-    '#' + ID + ' .dot{width:9px;height:9px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.2);flex:none}',
-    '#' + ID + ' .dot.on{background:#7fb877;border-color:#9fcf92}',
+    '#' + ID + ' .dot{width:9px;height:9px;border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.2));flex:none}',
+    '#' + ID + ' .dot.on{background:var(--ok,#7fb877);border-color:var(--ok,#9fcf92)}',
     '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
+    '  border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
     '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' button[data-confirm]{max-width:100%;white-space:normal;overflow-wrap:anywhere}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .ask{border:1px solid #e9d19b;background:rgba(201,162,75,.16);',
+    '#' + ID + ' button.go{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b);color:var(--acc-ink,#1b1205)}',
+    '#' + ID + ' .talk{margin-left:6px;font-size:12px;color:var(--ok,#9fcf92)}',
+    '#' + ID + ' .none{color:var(--dim,rgba(217,207,180,.7));font-style:italic;padding:6px 2px}',
+    '#' + ID + ' .ask{border:1px solid var(--acc,#e9d19b);background:var(--accsoft,rgba(201,162,75,.16));',
     '  padding:14px 16px;display:flex;gap:12px;align-items:center}',
-    '#ts-ask{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483200;',
-    '  pointer-events:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#ts-ask .card{pointer-events:auto;min-width:420px;max-width:calc(100vw - 48px);',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);padding:22px 26px;display:flex;gap:16px;align-items:center}',
-    '#ts-ask .who{flex:1;font-size:20px;line-height:1.35;color:#f6e9c8}',
-    '#ts-ask .kicker{display:block;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);margin-bottom:6px}',
+    /*
+      The request card and the strip are drawn to the approved prompts screen
+      (the UI redesign): sizes are a 1920 by 1080 screen's pixels, U(n), and
+      words never go under 12.
+    */
+    '#ts-ask,#ts-party-strip{--u:min(calc(100vw / 1920),calc(100vh / 1080))}',
+    '#ts-ask{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:2147483200;',
+    '  pointer-events:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
+    '#ts-ask .card{position:relative;pointer-events:auto;box-sizing:border-box;min-width:' + U(420) + ';',
+    '  background:rgba(11,10,8,.94);border:' + U(1) + ' solid var(--edge,rgba(198,170,109,.42));',
+    '  outline:' + U(1) + ' solid var(--line,rgba(198,170,109,.14));outline-offset:' + U(4) + ';',
+    '  box-shadow:0 24px 80px rgba(0,0,0,.7);padding:' + U(22) + ' ' + U(26) + ';display:flex;gap:' + U(16) + ';align-items:center}',
+    '#ts-ask .who{flex:1;font-size:' + WORDS(20) + ';line-height:1.35;color:#f6e9c8;max-width:' + U(520) + '}',
+    '#ts-ask .kicker{display:flex;gap:' + U(10) + ';font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
+    '  color:var(--acc,rgba(198,170,109,.85));margin-bottom:' + U(6) + '}',
+    '#ts-ask b{font-weight:normal}',
     '#ts-ask button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:8px 18px;font-size:16px;line-height:22px;letter-spacing:.14em;text-transform:uppercase}',
-    '#ts-ask kbd{display:block;font-family:inherit;font-size:12px;line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:4px}',
+    '  border:' + U(1) + ' solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
+    '  padding:' + U(8) + ' ' + U(18) + ';font-size:' + WORDS(16) + ';line-height:1.375;letter-spacing:.14em;',
+    '  text-transform:uppercase;white-space:nowrap}',
+    '#ts-ask kbd{display:block;font-family:inherit;font-size:12px;line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:' + U(4) + '}',
     '#ts-ask button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#ts-ask .request-clock,#' + ID + ' .request-clock{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#d9cfb4}',
-    '#ts-ask progress,#' + ID + ' progress{width:100%;height:5px;accent-color:#c6aa6d}',
+    // The seconds sit in the heading's line and the bar runs along the foot.
+    '#ts-ask .left,#' + ID + ' .ask .left{margin-left:auto;letter-spacing:.08em;color:#e9d19b}',
+    '#ts-ask .bar,#' + ID + ' .ask .bar{position:absolute;left:0;bottom:0;height:max(4px,' + U(6) + ');background:#c6aa6d}',
+    '#ts-ask .last .left,#' + ID + ' .ask .last .left{color:#d9a27a}',
+    '#ts-ask .last .bar,#' + ID + ' .ask .last .bar{background:#d9a27a}',
+    '#ts-ask .gone{font-size:' + WORDS(20) + ';color:#d9a27a;text-shadow:0 2px 4px rgba(0,0,0,.7);white-space:nowrap}',
+    '#' + ID + ' .ask{position:relative;--u:min(calc(100vw / 1920),calc(100vh / 1080))}',
+    '#' + ID + ' .ask .kicker{display:flex;gap:10px}',
     '#' + ID + ' .ask .who{flex:1}',
-    '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:#f6e9c8}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5}',
+    '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:var(--bright,#f6e9c8)}',
+    '#' + ID + ' .note{color:var(--dim,rgba(217,207,180,.7));font-size:12.5px;line-height:1.5}',
     '#' + ID + ' .tag{font-size:12px;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;',
-    '  border:1px solid rgba(198,170,109,.30);padding:1px 6px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .tag.p{border-color:rgba(160,205,150,.85);color:#9fcf92}',
-    '#' + ID + ' .tag.m{border-color:#d9a27a;color:#d9a27a}',
+    '  border:1px solid var(--line,rgba(198,170,109,.30));padding:1px 6px;color:var(--dim,rgba(217,207,180,.7))}',
+    '#' + ID + ' .tag.p{border-color:var(--ok,rgba(160,205,150,.85));color:var(--ok,#9fcf92)}',
+    '#' + ID + ' .tag.m{border-color:var(--bad,#d9a27a);color:var(--bad,#d9a27a)}',
     // The K panel's scrollbars, the same rules scoped to this panel, so it
     // has them whether or not the K panel's page loaded first.
     '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
+    '#' + ID + ' ::-webkit-scrollbar-track{background:var(--panel,rgba(0,0,0,.25))}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb{background:var(--line,rgba(198,170,109,.35));border:2px solid transparent;',
     '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:var(--edge,rgba(233,209,155,.55));background-clip:padding-box}',
     '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
   ].join('\n');
 
   /*
     ------------------------------------------------------ THE PARTY STRIP
 
-    Patrick asked to "see them on the map and compass". The map is the
-    plugin's: one MapMarker per member, moved to wherever the server says they
-    are. The COMPASS is this, and it is deliberately not Skyrim's.
+    Patrick asked to "see them on the map and compass". Both are the plugin's:
+    one MapMarker per member, moved to wherever the server says they are, and
+    a dot per member on Skyrim's own compass (#9816). This strip, under the
+    compass, says what neither can: who it is and how far.
 
-    WHY NOT SKYRIM'S. That compass draws quest targets and map markers and
-    nothing a plugin can add an arrow to. Putting a party on it properly needs
-    a quest with one alias per member inside an esp, which is a Creation Kit
-    change, a plugin rebuild and a new master for everybody. This is a strip of
-    our own, under the game's compass, saying the same thing.
-
-    AND IT IS FRESHER THAN THE SERVER'S OWN PARTY PUSH. Voice already receives
+    IT IS FRESHER THAN THE SERVER'S OWN PARTY PUSH. Voice already receives
     everybody's position five times a second, because proximity voice needs it,
     and thornswood-voice.js hands that table out through who(). The server's
     party list is on a tick and a half. So membership comes from the server,
@@ -195,6 +198,13 @@
     so.
   */
   var where = [];            // the server's party list: who, and their form id
+  var members = {};          // your party by profile, yourself too: { w: the place, h: health in percent }
+  /*
+    Whether you are indoors. A cell out of doors is the whole worldspace, so
+    somebody two holds away shares it with you: they get an arrow and a
+    distance, in gold. Only the same cell indoors is the same room, in green.
+  */
+  var inside = false;
   var stripEl = null;
   var stripTimer = null;
 
@@ -203,10 +213,10 @@
   // page's greys, left behind when the windows were restyled on 24 Sep.
   var STRIP_MUTED = 'rgba(217,207,180,.7)';
   var STRIP_CSS =
-    'position:fixed;left:50%;top:76px;transform:translateX(-50%);' +
-    'z-index:2147483400;pointer-events:none;' +
+    'position:fixed;left:50%;top:' + U(76) + ';transform:translateX(-50%);' +
+    'z-index:2147482900;pointer-events:none;' +
     'font-family:"Palatino Linotype",Palatino,Georgia,serif;' +
-    'font-size:15px;letter-spacing:.03em;color:#d9cfb4;' +
+    'font-size:' + WORDS(15) + ';letter-spacing:.03em;color:var(--text,#d9cfb4);' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95);white-space:nowrap;display:none';
 
   function esc2(s) {
@@ -229,9 +239,13 @@
     return ARROWS[at];
   }
 
+  /* Shown unless Party strip is Hidden in Settings (PartyStrip in
+     Thornswood.ini, handed over on window.THORNSWOOD). */
+  function stripShown() { return !(window.THORNSWOOD && window.THORNSWOOD.partyStrip === false); }
+
   function drawStrip() {
     if (!stripEl) { return; }
-    if (!where.length) { stripEl.style.display = 'none'; return; }
+    if (!where.length || !stripShown()) { stripEl.style.display = 'none'; return; }
 
     var who = null;
     try {
@@ -257,7 +271,7 @@
       var them = byProfile[row.id] || { pos: row.p, cell: row.c };
 
       if (!them || !them.pos || !mine || !mine.pos) {
-        bits.push('<span style="margin:0 14px;color:' + STRIP_MUTED + '">' + name + '</span>');
+        bits.push('<span style="margin:0 ' + U(14) + ';color:' + STRIP_MUTED + '">' + name + '</span>');
         continue;
       }
 
@@ -271,8 +285,8 @@
         in the gold, as somewhere else, with no arrow and no distance.
       */
       if (String(them.cell) !== String(mine.cell)) {
-        bits.push('<span style="margin:0 14px;color:#e9d19b">' + name +
-          ' <span style="color:' + STRIP_MUTED + ';font-size:13px">elsewhere</span></span>');
+        bits.push('<span style="margin:0 ' + U(14) + ';color:#e9d19b">' + name +
+          ' <span style="color:' + STRIP_MUTED + ';font-size:' + WORDS(13) + '">elsewhere</span></span>');
         continue;
       }
 
@@ -291,9 +305,9 @@
       var reads = far ? (Math.round(metres / 100) / 10) + ' km'
                       : Math.round(metres) + ' m';
       bits.push(
-        '<span style="margin:0 14px;color:#9fcf92">' +
-        '<span style="font-size:18px">' + arrowFor(rel) + '</span> ' +
-        name + ' <span style="color:' + STRIP_MUTED + ';font-size:13px">' + reads + ', same room</span>' +
+        '<span style="margin:0 ' + U(14) + ';color:' + (inside ? 'var(--ok,#9fcf92)' : 'var(--acc,#e9d19b)') + '">' +
+        '<span style="font-size:' + WORDS(18) + '">' + arrowFor(rel) + '</span> ' +
+        name + ' <span style="color:' + STRIP_MUTED + ';font-size:' + WORDS(13) + '">' + reads + (inside ? ', same room' : '') + '</span>' +
         '</span>');
     }
 
@@ -376,26 +390,12 @@
     root.querySelector('#' + ID + '-settings').onclick = settings;
 
     /*
-      Escape and P close it, and the page has to handle both itself.
+      Escape closes it, and the page has to handle that itself.
 
       While the browser holds the keyboard no plugin can see a key: focus
       raises DInputHook::ChromeFocus and buttonEvent goes deaf. That is
       written out at length in thornswood-bridge.js and is the reason every
-      panel on this server answers its own Escape. The front's P branch,
-      which toggles this panel, waits for a buttonEvent that does not come
-      while the panel is up, so the footer said "Escape or P closes this"
-      and P did nothing (#1919, the same as J on the journal, #530).
-
-      P is PartyKey as bound, which the front hands over with setKey. A
-      repeat is not a press, and a key with Ctrl, Alt or the Windows key
-      held is not P.
-
-      The tap of P that opens the panel cannot also close it: the fork reads
-      the keyboard for this page in the same call that hands the game P going
-      down, or an earlier one, so by the time the front hears P and the panel
-      takes the keyboard, P is already down there and this page hears at
-      most P coming up (the note over LETTERS in
-      game/plugins/thornswood-emotes.js has the code path, #1852).
+      panel on this server answers its own Escape.
     */
     document.addEventListener('keydown', function (ev) {
       if (!shown || escHost) { return; }
@@ -403,29 +403,12 @@
         ev.preventDefault();
         if (ev.repeat) return;
         if (destructiveArm) resetDestructive(); else close();
-        return;
-      }
-      if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || typing(ev.target)) { return; }
-      if (keyName && String(ev.key || '').toUpperCase() === keyName.toUpperCase()) {
-        ev.preventDefault();
-        close();
       }
     });
     return root;
   }
 
-  // True when a key would go into a text field. The panel has none today; a
-  // box added later keeps its letters.
-  function typing(el) {
-    if (!el || !el.tagName) { return false; }
-    var t = String(el.tagName).toUpperCase();
-    return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || !!el.isContentEditable;
-  }
-
-  // What the footer names, Escape and the key when it is one the page hears.
-  function closesLine() {
-    return keyName ? 'Escape or ' + keyName + ' closes this.' : 'Escape closes this.';
-  }
+  function closesLine() { return 'Escape closes this.'; }
 
   // The double quote too, since a request's key goes in an attribute, which
   // is double quoted (#4475), and a group book's name can hold one.
@@ -440,73 +423,12 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
-  var staffFilter = '';
-  function staffActionAllowed(key) {return data.staffPermissions?!!data.staffPermissions[key]:!(/Admin$/.test(key))||!!data.staffAdmin;}
-  function drawStaffOnline(body) {
-    var rows = Array.isArray(data.staffOnline) ? data.staffOnline : [];
-    var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Character, Discord name or account" value="' + esc(staffFilter) + '">';
-    rows.filter(function (r) {
-      return !staffFilter || (String(r.name)+' #'+r.p+' '+(r.discordName||'')+' '+(r.account||'')).toLowerCase().indexOf(staffFilter.toLowerCase()) >= 0;
-    }).forEach(function (r) {
-      html += '<div class="row"><span class="nm">' + esc(r.name) + ' <small>#' + r.p + '</small>' +
-        (r.admin ? ' <span class="tag">Admin</span>' : (r.staff ? ' <span class="tag">Staff</span>' : '')) +
-        (r.tags||[]).map(function(t){return ' <span class="tag">'+esc(t)+'</span>';}).join('') +
-        (r.account?' <small>Discord: '+esc(r.discordName||'')+' · '+esc(r.account)+'</small>':'')+'</span>';
-      if (!r.me) {
-        html += '<span class="tools">';
-        var actions=[['goto','Go to','movement'],['bring','Bring','movement'],['kick','Kick','kick'],
-          [r.frozen?'unfreeze':'freeze',r.frozen?'Release':'Freeze','movement'],
-          [r.silenced?'unsilence':'silence',r.silenced?'Unsilence':'Silence','reports'],
-          ['warn','Warn','reports'],['ban','Ban','ban']];
-        if(r.down)actions.push(['stand','Stand up','progression']);
-        actions.push(['heal','Heal','progressionAdmin'],['repair','Repair gear','progressionAdmin'],
-          ['pk','PK','banAdmin'],['resettree','Reset tree','progressionAdmin'],
-          ['resetclass','Restore class change','progressionAdmin'],['resetprofession','Restore profession change','progressionAdmin']);
-        actions.forEach(function(a){
-          if(staffActionAllowed(a[2]))html+='<button data-staff="'+a[0]+'" data-pid="'+r.p+'">'+a[1]+'</button>';
-        });
-        html += '</span>';
-      }
-      html += '</div>';
-    });
-    var oldFind = body.querySelector('#' + ID + '-staff-search');
-    var oldCaret = oldFind && document.activeElement === oldFind ? oldFind.selectionStart : null;
-    put(body,html);
-    var find = body.querySelector('#' + ID + '-staff-search');
-    if (find && oldCaret !== null) { find.focus(); find.setSelectionRange(oldCaret,oldCaret); }
-    if (find) find.oninput = function () {
-      var caret = find.selectionStart; staffFilter = find.value; drawStaffOnline(body);
-      var again = body.querySelector('#' + ID + '-staff-search'); again.focus(); again.setSelectionRange(caret,caret);
-    };
-    Array.prototype.forEach.call(body.querySelectorAll('[data-staff]'),function (button) {
-      button.onclick = function () {
-        var pid = Number(button.getAttribute('data-pid')), action = button.getAttribute('data-staff');
-        var row = (data.staffOnline || []).filter(function(r){return r.p===pid && !r.me;})[0];
-        if (!row || !Number.isSafeInteger(pid)) return;
-        if (action === 'goto' || action === 'bring') net('/' + action + ' #' + pid);
-        else if (action === 'heal' || action === 'repair') {
-          if (staffActionAllowed('progressionAdmin')) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
-        } else if (['resettree','resetclass','resetprofession'].indexOf(action)>=0 && staffActionAllowed('progressionAdmin')) {
-          var kind = action.slice(5);
-          window.thornswoodMenu.confirmChoice('Reset ' + kind,'Apply this progression reset to ' + row.name + '?',function () {
-            net('/resetprogression ' + kind + ' #' + pid);
-          });
-        } else if(action==='ban'||action==='silence'){
-          window.thornswoodMenu.durationReason(action==='ban'?'Ban character '+row.name:'Silence '+row.name,action==='ban',function(length,reason){net('/'+action+' #'+pid+' '+length+' '+reason);});
-        } else if(action==='stand'||action==='warn'||action==='freeze'){
-          window.thornswoodMenu.reasonAction((action==='stand'?'Stand up ':action==='warn'?'Warn ':'Freeze ')+row.name,function(reason){net(action==='stand'?'/downstaff up '+pid+' '+reason:'/'+action+' #'+pid+' '+reason);});
-        } else if(action==='unsilence'||action==='unfreeze'){
-          window.thornswoodMenu.confirmChoice('Confirm '+action,'Apply this action to '+row.name+'?',function(){net('/'+action+' #'+pid);});
-        } else if (action === 'kick' || (action === 'pk' && staffActionAllowed('banAdmin'))) {
-          window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
-            net('/' + action + ' #' + pid + ' ' + reason);
-          });
-        }
-      };
-    });
+  /* Lit while that person's voice is reaching you (updateSpeaking). */
+  function talkingMark(pid) {
+    return ' <small class="talk" data-speaking="' + esc(pid) + '" hidden>● talking</small>';
   }
   function updateSpeaking() {
-    if (!shown || !escHost || escSection !== 'online' || !root) return;
+    if (!shown || !root) return;
     var voice = window.thornswoodVoice;
     var who = voice && voice.who ? voice.who() : {};
     Array.prototype.forEach.call(root.querySelectorAll('[data-speaking]'), function (node) {
@@ -530,13 +452,6 @@
 
     var html = '';
 
-    if (escHost && escSection === 'staff-online') {
-      drawStaffOnline(body);
-      sub.textContent = '';
-      foot.textContent = '';
-      return;
-    }
-
     var offers = incomingOffers();
     for (var offerAt = 0; offerAt < offers.length; offerAt++) {
       var offer = offers[offerAt];
@@ -544,8 +459,6 @@
       html += '<div class="ask" data-row-key="offer:' + esc(rowKey) + '">' + requestCard(offer) + '</div>';
     }
 
-    var requestOnly = !!(escHost && escSection === 'inbox');
-    if (requestOnly && !offers.length) html += '<div class="none">No pending requests.</div>';
     var iLead = false;
     if (data.party) {
       for (var leadI = 0; leadI < data.party.length; leadI++) {
@@ -553,16 +466,17 @@
       }
     }
 
-    html += '<div data-esc-part="party"><h3>Your party</h3>';
+    var inParty = data.party && data.party.length;
+    html += '<div data-esc-part="party"><h3>Your party' + (inParty ? ' (' + data.party.length + ')' +
+      (data.together ? ' · +' + data.bonus + '% experience' : '') : '') + '</h3>';
     if (!data.party || !data.party.length) {
-      html += '<div class="none">Not in a party. Look at somebody and press the party key to ' +
-              'ask them, or press Ask to party beside a friend below.</div>';
+      html += '<div class="none">Not in a party.</div>';
     } else {
       for (var i = 0; i < data.party.length; i++) {
         var m = data.party[i];
         var whoId = m.p != null ? m.p : m.name;
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
-                '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + '</span>' +
+                '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + talkingMark(m.p) + '</span>' +
                 (m.leader ? '<span class="tag p">leader</span>' : '') +
                 (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
                   ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
@@ -573,11 +487,7 @@
                 '</div>';
       }
       html += '<div class="row" style="border:none;background:none;padding-left:2px">' +
-              '<span class="nm">' + data.together +
-              (data.together === 1 ? ' of them is here with you' : ' of them are here with you') +
-              '. ' + (data.together ? ('Work counts ' + data.bonus + '% more.')
-                                    : ('Be in the same place for ' + data.bonus + '% more from your work.')) +
-              '</span><span class="tools">' +
+              '<span class="nm">With you: ' + data.together + '</span><span class="tools">' +
               (iLead ? '<button data-do="disband">Disband</button>' : '') +
               '<button data-do="leave">Leave</button></span></div>';
     }
@@ -585,7 +495,7 @@
 
     html += '<div data-esc-part="friends"><h3>Friends</h3>';
     if (!data.friends || !data.friends.length) {
-      html += '<div class="none">Nobody yet. Look at somebody and press the friend key.</div>';
+      html += '<div class="none">Nobody yet.</div>';
     } else {
       /*
         EVERY BUTTON ON A FRIEND'S ROW SENDS THEIR PROFILE ID (#1695), never
@@ -612,7 +522,7 @@
       }
     }
     html += '<div class="row" style="border:none;background:none;padding-left:2px">' +
-            '<span class="nm">' + (data.namesAll ? 'Every name above a head is hidden.' : 'Names above heads are shown.') +
+            '<span class="nm">Names over heads: ' + (data.namesAll ? 'hidden' : 'shown') +
             '</span><button data-do="nameall">' + (data.namesAll ? 'Show names' : 'Hide every name') + '</button></div>';
     html += '</div>';
 
@@ -648,7 +558,9 @@
       html += '<div data-esc-part="online"><h3>Online (' + data.online.length + ')</h3>' +
         '<div class="row"><span class="nm">Sort</span><span class="tools">' +
         '<button data-do="sortname"' + (onlineSort === 'name' ? ' disabled' : '') + '>Name</button>' +
-        '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button></span></div>';
+        '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button>' +
+        '<button data-do="strangers" data-who="' + (data.strangersOff ? 'off' : 'on') + '"' + (data.strangersOff ? ' class="go"' : '') + '>' +
+        (data.strangersOff ? 'Strangers muted' : 'Mute all strangers') + '</button></span></div>';
       var roster = data.online.slice().sort(function (a,b) {
         return Number(b.me) - Number(a.me) ||
           (onlineSort === 'near' ? Number(a.nearest) - Number(b.nearest) : String(a.name).localeCompare(String(b.name))) ||
@@ -657,7 +569,8 @@
       roster.forEach(function (person) {
         var nearby = (data.near || []).filter(function (n) { return n.p === person.p; })[0];
         html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
-          ' <small>#' + esc(person.p) + '</small> <small data-speaking="' + esc(person.p) + '" hidden>Speaking</small></span>' +
+          ' <small>#' + esc(person.p) + '</small>' + talkingMark(person.p) + '</span>' +
+          (person.shift ? '<span class="tag">Guard on shift, ' + esc(person.shift) + '</span>' : '') +
           (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
             (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
             (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
@@ -673,13 +586,15 @@
     if (!escHost || !Array.isArray(data.online)) {
     html += '<div data-esc-part="online"><h3>Near you</h3>';
     if (!data.near || !data.near.length) {
-      html += '<div class="none">Nobody close enough to look at.</div>';
+      html += '<div class="none">Nobody near.</div>';
     } else {
       for (var ni = 0; ni < data.near.length; ni++) {
         var nr = data.near[ni];
         html += '<div class="row"><span class="nm">' + esc(nr.name) + '</span>' +
                 (nr.friend ? '<span class="tag">friend</span>' : '') +
                 (nr.party ? '<span class="tag p">party</span>' : '') +
+                // Their titles and renown from a tier 5 clear (#8111).
+                (nr.fame ? '<span class="tag">' + esc(nr.fame) + '</span>' : '') +
                 '<span class="tools">' +
                 (nr.friend ? '' : '<button data-do="befriend" data-who="' + esc(nr.id) + '">Add friend</button>') +
                 '<button data-do="trade" data-who="' + esc(nr.id) + '">Trade</button>' +
@@ -712,8 +627,7 @@
 
     html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
-      html += '<div class="none">Nobody. Mute stops their voice, Text their lines in the chat, ' +
-              'and Name the name above their head, for you alone.</div>';
+      html += '<div class="none">Nobody.</div>';
     } else {
       for (var hi = 0; hi < data.hidden.length; hi++) {
         var hr = data.hidden[hi];
@@ -724,17 +638,6 @@
     }
     html += '</div>';
 
-    /*
-      The two things that were asked for and are not here. Said on the panel
-      rather than left out, because a missing feature nobody mentions reads as
-      a broken one.
-    */
-    /*
-      THE NOTE THAT USED TO SAY THESE WERE MISSING. They are not any more, and
-      what is left of it is the one honest caveat: the strip is ours and not
-      Skyrim's compass, and it is worth saying so rather than letting somebody
-      wonder why the game's own compass never changed.
-    */
     /*
       VOICE AS WORDS (#7845). Your own voice shown as words above your head
       starts on, other people's start on (decided on #2475 and #4605). Each
@@ -752,16 +655,6 @@
             '</span><span class="tools"><button data-do="capsee" data-who="' + (capSee ? 'off' : 'on') + '">' +
             (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
             '</div>';
-
-    html += '<div data-esc-part="party"><h3>Finding each other</h3><div class="note">' +
-            'Everybody in your party has their name in green above their head, ' +
-            'a marker on your map, and an arrow on the strip under your compass ' +
-            'with how far away they are. Green on the strip means the same room ' +
-            'as you, gold means somewhere else. ' +
-            'The strip is ours rather than Skyrim\'s own compass: that one only ' +
-            'draws quest targets and map markers, and putting people on it needs ' +
-            'a change inside the game files rather than on this server.' +
-            '</div></div>';
 
     put(body, html);
     updateSpeaking();
@@ -797,6 +690,7 @@
             if(data&&data.me===reporter)net('/report #'+pid+' '+reason);
           },'Send a private report to staff with recent nearby text and the reported character’s location if online. Describe what happened.');
         }
+        else if (verb === 'strangers') { net('/mute strangers ' + (who === 'on' ? 'on' : 'off')); }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }
@@ -877,9 +771,9 @@
     if (kind === 'party') { return 'is asking you to join their party.'; }
     if (kind === 'apprentice') { return 'offers to take you on as an apprentice.'; }
     // A hair dye (#2675): nothing is used and nothing written until Accept.
-    if (kind === 'dye') { return 'offers to dye your hair with ' + esc(about || 'a hair dye') + '.'; }
+    if (kind === 'dye') { return 'offers to dye your hair with ' + (about || 'a hair dye') + '.'; }
     // A group book invite, "the business The Bee" (#1591). Accept joins it.
-    if (kind === 'book') { return 'invites you into ' + esc(about || 'a group book') + '.'; }
+    if (kind === 'book') { return 'invites you into ' + (about || 'a group book') + '.'; }
     return 'is offering to trade.';
   }
 
@@ -901,12 +795,14 @@
     var id = offer.id ? ' data-offer="' + esc(offer.id) + '"' : '';
     var accept = hotkeys && acceptKey ? '<kbd>' + esc(acceptKey) + '</kbd>' : '';
     var refuse = hotkeys && refuseKey ? '<kbd>' + esc(refuseKey) + '</kbd>' : '';
-    var additional = more ? ' · ' + more + ' more on ' + esc(keyName || 'Friends and party') : '';
-    return '<span class="who"><span class="kicker">Request' + additional + '</span><b>' + esc(offer.name) + '</b> ' +
-      offerWords(offer.kind, offer.about) + (Number.isFinite(offer.expiresAt) && Number.isFinite(data.at) ?
-        '<span class="request-clock" data-clock="' + esc(offer.id) + '"><progress value="' + Math.max(0, offer.durationMs || 45000) + '" max="' + Math.max(1, offer.durationMs || 45000) + '" aria-label="Time remaining"></progress><span></span></span>' : '') + '</span>' +
+    var additional = more ? ' · ' + more + ' more in your inbox' : '';
+    var timed = Number.isFinite(offer.expiresAt) && Number.isFinite(data.at);
+    return '<span class="who"><span class="kicker"><span>Request' + additional + '</span>' +
+      (timed ? '<span class="left" data-clock="' + esc(offer.id) + '" role="timer" aria-label="Time remaining"></span>' : '') +
+      '</span><b>' + esc(offer.name) + '</b> ' + esc(offerWords(offer.kind, offer.about)) + '</span>' +
       '<button class="go" data-do="yes"' + id + '>Accept' + accept + '</button>' +
-      '<button data-do="no"' + id + '>Refuse' + refuse + '</button>';
+      '<button data-do="no"' + id + '>Refuse' + refuse + '</button>' +
+      (timed ? '<span class="bar" data-bar="' + esc(offer.id) + '" data-of="' + Math.max(1, offer.durationMs || 45000) + '"></span>' : '');
   }
 
   function answerRequest(verb, id) {
@@ -920,14 +816,27 @@
     if (net('/request-answer-v1 ' + verb + ' ' + id)) requestAnswers[id] = true;
   }
 
+  /* True when the request the card showed came to its end unanswered: its
+     time is up, not that somebody answered it or took it back. */
+  function ranOut(id) {
+    return !!data && !requestAnswers[id] && shownEnds > 0 && data.at + (Date.now() - receivedAt) >= shownEnds;
+  }
+
   function drawAsk() {
     if (!askEl) return;
-    var offers = shown ? [] : incomingOffers().filter(function (o) { return requestLeft(o) !== 0; });
+    // With the Esc menu open its inbox has them.
+    var offers = shown || (window.thornswoodMenu && window.thornswoodMenu.isOpen()) ? [] : incomingOffers().filter(function (o) { return requestLeft(o) !== 0; });
     // Keep the prompt stable when another request arrives. The P panel lists
     // every request and can answer them in any order.
     var offer = offers.find(function (o) { return o.id === shownRequest; }) || offers[0];
     var id = (offer && offer.id) || '';
-    var next = offer ? '<div class="card">' + requestCard(offer, !!id, offers.length - 1) + '</div>' : '';
+    if (!offer && shownRequest && !shown && ranOut(shownRequest)) goneAt = Date.now();
+    if (offer || shown) { goneAt = 0; clearTimeout(goneTimer); goneTimer = 0; }
+    var next = offer ? '<div class="card">' + requestCard(offer, !!id, offers.length - 1) + '</div>'
+      : goneAt ? '<div class="gone">Request ran out</div>' : '';
+    if (goneAt && !goneTimer) {
+      goneTimer = setTimeout(function () { goneTimer = 0; goneAt = 0; drawAsk(); }, 3000);
+    }
     if (askHtml !== next) {
       askHtml = next;
       askEl.innerHTML = next;
@@ -939,11 +848,29 @@
         };
       }
     }
+    shownEnds = offer && requestLeft(offer) !== null ? offer.expiresAt : 0;
     if (id === shownRequest) return;
     shownRequest = id;
     // The plugin captures an ID before its asynchronous page call. A stale
     // press therefore cannot answer a prompt that has since replaced it.
     tell('request ' + (id || 'none'));
+  }
+
+  /* One request's seconds, its bar along the foot, and the last ten in the warning colour. */
+  function showLeft(clock, offers) {
+    var id = clock.getAttribute('data-clock');
+    var offer = offers.find(function (o) { return o.id === id; });
+    if (!offer) return;
+    var left = requestLeft(offer);
+    if (left === null) return;
+    var words = left ? Math.ceil(left / 1000) + ' s' : 'Ran out';
+    if (clock.textContent !== words) clock.textContent = words;
+    var card = clock.closest ? clock.closest('.card') || clock.closest('.ask') : null;
+    if (!card) return;
+    var bar = card.querySelector('[data-bar]');
+    if (bar) bar.style.width = Math.min(100, left / Number(bar.getAttribute('data-of')) * 100).toFixed(1) + '%';
+    card.classList.toggle('last', left <= 10000);
+    if (!left) Array.prototype.forEach.call(card.querySelectorAll('button[data-do]'), function (button) { button.disabled = true; });
   }
 
   function tickRequests() {
@@ -953,31 +880,14 @@
       if (requestTick) { clearInterval(requestTick); requestTick = null; }
       return;
     }
-    var clocks = document.querySelectorAll ? document.querySelectorAll('.request-clock') : [];
-    for (var i = 0; i < clocks.length; i++) {
-      var clock = clocks[i];
-      var offer = offers.find(function (o) { return o.id === clock.getAttribute('data-clock'); });
-      if (!offer) continue;
-      var left = requestLeft(offer);
-      var progress = clock.querySelector('progress');
-      var words = clock.querySelector('span');
-      if (progress) progress.value = left;
-      if (words) words.textContent = left ? Math.ceil(left / 1000) + 's' : 'Expired';
-      if (!left && clock.closest) {
-        var card = clock.closest('.ask');
-        if (card) Array.prototype.forEach.call(card.querySelectorAll('button[data-do]'), function (button) { button.disabled = true; });
-      }
-    }
     drawAsk();
+    var clocks = document.querySelectorAll ? document.querySelectorAll('[data-clock]') : [];
+    for (var i = 0; i < clocks.length; i++) { showLeft(clocks[i], offers); }
+    if (window.thornswoodMenu && window.thornswoodMenu.drawInbox) window.thornswoodMenu.drawInbox();
     if (!shown) {
-      var current = offers.find(function (o) { return o.id === shownRequest; });
-      var clock = askEl && askEl.querySelector('.request-clock');
-      if (current && clock) {
-        var progress = clock.querySelector('progress'), words = clock.querySelector('span');
-        var left = requestLeft(current);
-        if (progress) progress.value = left;
-        if (words) words.textContent = Math.ceil(left / 1000) + 's';
-      }
+      // The card over the world is ours to reach without the document's list.
+      var clock = askEl && askEl.querySelector('[data-clock]');
+      if (clock) { showLeft(clock, offers); }
     }
     if (offers.every(function (o) { return requestLeft(o) === 0; }) && requestTick) {
       clearInterval(requestTick); requestTick = null;
@@ -985,7 +895,7 @@
   }
 
   function open() {
-    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('party')) return; }
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('online')) return; }
     build();
     if (shown) { return; }
     shown = true;
@@ -1033,8 +943,35 @@
   }
 
   window.thornswoodParty = {
-    requestCount: function () { return incomingOffers().length; },
-    staffOnline: function () { return !!(data && Array.isArray(data.staffOnline)); },
+    /* For the Esc menu's Online, Party and Friends pages: the social view as the server sent it, and the party's places and health. */
+    view: function () { return data; },
+    members: function () { return members; },
+    setMembers: function (m) {
+      members = m || {};
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
+    },
+    /* For the Esc menu's inbox: what waits for an answer, each with the time left (null when the server gave none). */
+    requests: function () {
+      return incomingOffers().filter(function (o) { return requestLeft(o) !== 0 && !requestAnswers[o.id]; }).map(function (o) {
+        return { id: o.id || '', kind: o.kind, name: o.name, words: offerWords(o.kind, o.about), left: requestLeft(o), lasts: o.durationMs || 45000 };
+      });
+    },
+    answer: answerRequest,
+    /* For the Esc menu's search: the people on, by name or number. */
+    find: function (query) {
+      return ((data && data.online) || []).filter(function (r) {
+        return (r.name + ' ' + r.p).toLowerCase().indexOf(query) >= 0;
+      }).map(function (r) {
+        return { label: r.name, where: String(r.p), go: function () { window.thornswoodMenu.openTab('online'); } };
+      });
+    },
+    /* For staff's Online page (thornswood-menu-staff-online.js): who is on, and what this staff member may do. Null for anybody else. */
+    staffOnline: function () {
+      if (!data || !Array.isArray(data.staffOnline)) return null;
+      var muted = {};
+      (data.online || []).forEach(function (r) { muted[r.p] = !!r.muted; });
+      return { rows: data.staffOnline.map(function (r) { return Object.assign({ muted: !!muted[r.p] }, r); }), may: data.staffPermissions || {} };
+    },
     attachEsc: function (host, key) {
       build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
       escSection = key || 'party'; drawAsk();
@@ -1048,16 +985,15 @@
     open: open,
     close: close,
     toggle: toggle,
-    /*
-      PartyKey's name, handed over by the front when this page says it is
-      ready. A key the front has no name for (#57, say) is not one this page
-      can hear, so nothing but Escape closes it then.
-    */
-    setKey: function (name) {
-      var n = String(name == null ? '' : name);
-      keyName = n.charAt(0) === '#' ? '' : n;
-      drawAsk();
-      if (shown) { draw(); }
+    drawPrompt: drawAsk,
+    /* Names over people and voice as words, for Settings. */
+    choices: function () {
+      var cap = (data && data.captions) || {};
+      return { names: !(data && data.namesAll), share: cap.share === true, see: cap.see !== false };
+    },
+    choose: function (which, on) {
+      if (which === 'names') { if (!!on !== this.choices().names) net('/hidename all'); return; }
+      net('/captions ' + (which === 'share' ? 'share ' : 'see ') + (on ? 'on' : 'off'));
     },
     isOpen: function () { return shown; },
     setRequestKeys: function (accept, refuse) {
@@ -1095,11 +1031,14 @@
       anybody is, so a move redraws the strip and leaves the panel alone
       (#4475), where it used to be drawn again five times a second.
     */
-    setWhere: function (list) {
+    setWhere: function (list, indoors) {
       where = Array.isArray(list) ? list : [];
+      inside = !!indoors;
       ensureStrip();
       drawStrip();
     },
+    /* The front changed whether the strip is shown. */
+    settings: function () { drawStrip(); },
     /* For anybody checking whether the strip is doing anything. */
     strip: function () { return where.length; }
   };

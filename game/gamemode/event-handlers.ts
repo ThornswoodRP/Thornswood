@@ -53,7 +53,9 @@ const WARRIOR_KILL = {
     ['deer', 1, ['DeerRace', 'DLC1DeerGlowRace', 'ElkRace', 'WhiteStagRace']],
     ['wolf', 1, ['WolfRace', 'C06WolfSpiritRace', 'ccBGSSSE036_BoneWolfCompanionRace']],
     ['skeever', 1, ['SkeeverRace', 'SkeeverWhiteRace']],
-    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace']],
+    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace',
+                    'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
+                    'ccBGSSSE001_ViriyaMudcrabPetRace']],
     ['goat', 1, ['GoatRace', 'GoatDomesticsRace', 'EE_GoatAnimalRace01']],
     ['cow', 1, ['CowRace', 'EE_CowAnimalRace01']],
     ['dog', 1, ['DogRace', 'DogCompanionRace', 'MG07DogRace', 'DA03BarbasDogRace', 'DLC1HuskyBareRace',
@@ -63,7 +65,7 @@ const WARRIOR_KILL = {
     ['spider', 2, ['FrostbiteSpiderRace', 'FrostbiteSpiderRaceGiant', 'FrostbiteSpiderRaceLarge',
                    'DLC2ExpSpiderBaseRace', 'DLC2ExpSpiderPackmuleRace']],
     ['horse', 2, ['HorseRace', 'CartHorseRace']],
-    ['horker', 2, ['HorkerRace']],
+    ['horker', 2, ['HorkerRace', 'ccBGSSSE001_HorkerRaceVampire']],
     ['netch calf', 2, ['DLC2NetchCalfRace']],
     ['bear', 4, ['BearBlackRace', 'BearBrownRace', 'BearSnowRace']],
     ['chaurus', 4, ['ChaurusRace', 'ChaurusReaperRace', 'DLC1_BF_ChaurusRace', 'DLC1ChaurusHunterRace']],
@@ -215,6 +217,62 @@ function killPieces(actorId) {
   return warriorPieces(base, raceEdidOf(actorId));
 }
 
+/*
+  WHAT A WARRIOR TAKES OFF A DWEMER MACHINE (#8415).
+
+  Patrick, 7 December, on his page (q-8415-dwemer-scrap, "A and B"): a
+  Warrior who destroys a Dwemer automaton is handed its scrap as the kill's
+  spoils, and a Miner breaks the same scrap off wreckage in the ruins. Until
+  this nothing handed out Large Dwemer Plate Metal, the scrap every Dwarven
+  Metal Ingot is smelted from, so no recipe that asks for an ingot could be
+  made.
+
+  ONE PLATE FOR EVERY TWO PIECES THE KILL IS WORTH on the lines above: a
+  dwarven spider (2) gives 1, a sphere or a ballista (4) gives 2, a centurion
+  or the forgemaster (8) gives 4. It goes into the Warrior's pack when the
+  machine falls, as the kill's work does. Anybody else who brings one down
+  takes nothing off it, and the body keeps what it carried, as every body
+  does.
+
+  scripts/dev/Build-ItemSources.js reads this literal for where the plate
+  comes from, so the makers check (scripts/dev/Check-Makers.js) sees a
+  Warrior gather it.
+*/
+const WARRIOR_SPOILS = {
+  item: 'c8864:Skyrim.esm',
+  name: 'Large Dwemer Plate Metal',
+  byRace: {
+    DwarvenSpiderRace: 1,
+    DwarvenSphereRace: 2,
+    DLC2DwarvenBallistaRace: 2,
+    DwarvenCenturionRace: 4,
+    DLC1LD_ForgemasterRace: 4
+  }
+};
+
+/** How many plates a Warrior takes off a body of this race: 0 for anything
+ *  that is not a Dwemer machine. Pure, so the harness can ask it. */
+function warriorSpoils(raceEdid) {
+  const race = String(raceEdid || '').toLowerCase();
+  for (const k of Object.keys(WARRIOR_SPOILS.byRace)) {
+    if (k.toLowerCase() === race) { return WARRIOR_SPOILS.byRace[k]; }
+  }
+  return 0;
+}
+
+/** Hands the Warrior who brought this body down the plates it gives, and
+ *  answers what to tell them: '' when it gives none. The pack is written
+ *  whole by addItemsAtomic, so a plate is never half given. */
+function warriorSpoilsFor(killerId, actorId) {
+  const plates = warriorSpoils(raceEdidOf(actorId));
+  if (!plates) { return ''; }
+  if (!addItemsAtomic(killerId, [{ item: WARRIOR_SPOILS.item, count: plates }])) {
+    return 'The machine comes apart and there is nothing in this load order to put in your hands. Tell staff with /helpme.';
+  }
+  economyGathered(killerId, WARRIOR_SPOILS.item, plates);
+  return 'You pull ' + plates + ' ' + WARRIOR_SPOILS.name + ' out of the wreck.';
+}
+
 /**
  * ASKED BEFORE A DEATH (#1626). The engine raises onDying when a write is about
  * to take somebody's health to nothing (a blow, a spell, a bleed, or a write of
@@ -332,7 +390,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
         it when that time is up, instead of letting it stand.
       */
       const minutes = !isTemporarySpawn(actorId) && population && population.returnMinutes(actorId);
-      if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
+      // What an effect's script placed lies as long as the effect lasts: a
+      // body somebody exhumed is there to be raised (#9889).
+      const summons = globalThis.__thornswoodSummons;
+      const summoned = summons ? summons.bodySeconds(actorId) : 0;
+      if (summoned > 0) {
+        mp.set(actorId, 'spawnDelay', summoned);
+      } else if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
         mp.set(actorId, 'spawnDelay', minutes * 60);
       } else if (isCarcass(dying)) {
         mp.set(actorId, 'spawnDelay', HUNT_TUNING.bodySeconds);
@@ -348,14 +412,29 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
   if (npcDeath) {
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
-      if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
+      // Nothing is found on a body a spell made (#9889): it can be cast again.
+      var spellMade = globalThis.__thornswoodSummons;
+      if (bodyLoot && bodyLoot.onDeath && !(spellMade && spellMade.isSummon(actorId))) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    try {
+      var dungeonRest = globalThis.__thornswoodDungeonRest;
+      if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
+    } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
+    // The last one standing in a tier 5 place clears it (#8111, legends.ts).
+    try {
+      var legends = globalThis.__thornswoodLegends;
+      if (legends && legends.onDeath) legends.onDeath(actorId);
+    } catch (eLegend) { /* a clear must not block the rest of death */ }
   }
   if (npcDeath && killerId) {
     try {
       var questKill = globalThis.__thornswoodQuests;
       if (questKill && questKill.noteKill) questKill.noteKill(killerId, actorId);
     } catch (eQuestKill) { /* a quest kill must not block death */ }
+    try {
+      var written = globalThis.__thornswoodWrittenQuests;
+      if (written) written.killed(written.near(killerId, actorId), written.victim(actorId));
+    } catch (eWritten) { log('a staff quest kill could not be counted:', String(eWritten)); }
   }
 
   /*
@@ -408,7 +487,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var commanded = null;
       try { commanded = mp.get(actorId, 'thornswoodNpcCommanded'); } catch (e) { commanded = null; }
       var staffSpawned = !!commanded && typeof commanded === 'object' && typeof commanded.run === 'string';
-      if (!deadIsPerson && killerIsPerson) {
+      // A pet or a stray waiting in its den is nobody's kill (#8109): one
+      // that comes back would otherwise be credit on a loop.
+      var deadIsPet = false;
+      try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
+      if (!deadIsPerson && killerIsPerson && !deadIsPet) {
         var ch = globalThis.__thornswoodCharacter;
         var st = (ch && ch.stateOf) ? ch.stateOf(kid) : null;
         if (st && st.prof === 'warrior' && st.half && !staffSpawned) {
@@ -416,9 +499,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
           // handler, #1386): a chicken is 1 and a dragon 16. Whatever the
           // body carried staying in the pack is the hunt, not a piece more.
           var raised = creditWork(kid, st.half, killPieces(actorId));
-          if (raised) {
-            notify(kid, raised);
-            say(kid, raised);
+          // A Dwemer machine's scrap goes to the Warrior with the kill
+          // (warriorSpoilsFor, over this handler, #8415).
+          var took = warriorSpoilsFor(kid, actorId);
+          var saying = [raised, took].filter(function (x) { return !!x; }).join(' ');
+          if (saying) {
+            notify(kid, saying);
+            say(kid, saying);
           }
         }
       }
@@ -461,9 +548,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
-  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
-  const cairn = globalThis.__thornswoodSoulCairn;
-  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
+  // The dead for good wake in the Soul Cairn (#7475) and the banished in their
+  // realm (#9812), wherever they fell.
+  const boundTo = globalThis.__thornswoodBoundTo;
+  const bound = boundTo ? boundTo(pid) : null;
+  const arrival = bound ? bound.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -505,6 +594,16 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     } catch (eGone) { /* the body's loot record goes with the body either way */ }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     log('respawn', actorId, 'refused: a temporary spawn, removed instead');
+    return false;
+  }
+  /*
+    A CLEARED LEGEND STAYS CLEARED (#8112, legends.ts). Nothing that fights
+    stands up again in a cleared tier 5 place: false keeps the body dead,
+    and the engine asks again after a restart, so it stays down then too.
+  */
+  const legendsHold = globalThis.__thornswoodLegends;
+  if (legendsHold && legendsHold.holdsDown && legendsHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: a cleared Legend stays cleared');
     return false;
   }
   const stuck = globalThis.__thornswoodStuck;

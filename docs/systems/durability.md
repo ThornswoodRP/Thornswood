@@ -178,7 +178,9 @@ to 120% for the half that makes that kit (at Master, for the two
 smith kits) and to 100% for anyone else. A piece already at or above that number has no button, and the
 row says why. A piece that is not your trade's work, or whose bench
 you are not standing at, has no button either, and the row says where
-it is mended and by whom. The server finds the bench itself: a bench
+it is mended and by whom. Mend all I can mends every piece your kits and the
+bench allow. The chests of yours in the same room are under the pack, with
+what is in them that wears and how long until the next 5% goes. The server finds the bench itself: a bench
 of that kind within a few steps of you, in the same place (#4578). No
 command does any of this.
 

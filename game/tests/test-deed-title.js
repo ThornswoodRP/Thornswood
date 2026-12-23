@@ -76,7 +76,8 @@ function press(opts) {
     'mine', 'actorId', 'building', 'held', 'claims', 'holdsDeed', 'holderOf',
     'nameOf', 'save', 'pushAll', 'plog', 'notify', 'say', 'mp',
     'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil',
-    block + '\nreturn { moved: false, claims: claims };');
+    // Whether a board hangs in the hall is the Office's (#9838): test-scenario-office.js.
+    'function hallMoved() { }\n' + block + '\nreturn { moved: false, claims: claims };');
 
   const out = fn(
     opts.mine, 0xff000058, HOUSE, opts.held || null, claims,

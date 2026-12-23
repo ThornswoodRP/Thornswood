@@ -3,7 +3,8 @@
 // #1808. game/data/hunts.json carried bodies a hunter never stands over: the
 // guardian spirits, the Companions' wolf spirits, the Spectral Warhound, spell
 // actors (Fire Storm, Odin's Flaming Thrall and familiars, Arvak, a summoned
-// frost troll, YokuWeapons' Jar Bomb), a mod's hidden actors (Odin's Buried
+// frost troll, and until it left the collection (#9569) YokuWeapons' Jar
+// Bomb), a mod's hidden actors (Odin's Buried
 // Storage, FishingInSkyrim's net) and DLC2EncNetchTest, a test netch whose
 // death item is the mammoth's. The table's own rule is a race carrying
 // ActorTypeAnimal, and every one of those has such a race.
@@ -39,7 +40,6 @@ const GONE = {
   "9ce28:Skyrim.esm": "Flaming Thrall",
   "877eb:Skyrim.esm": "Fire Storm",
   "1b829f:Odin - Skyrim Magic Overhaul.esp": "Buried Storage",
-  "863:YokuWeapons.esp": "Jar Bomb",
   "f9060:Skyrim.esm": "Spectral Warhound",
   "58303:Skyrim.esm": "Kodlak's Wolf Spirit",
   "d64:FishingInSkyrim.esp": "FishingInSkyrim's net"
@@ -49,17 +49,26 @@ for (const k of Object.keys(GONE)) {
   yes("hunts.json has no row for " + GONE[k] + " (" + k + ") and lists it under skipped with a reason",
     !hunts.hunts[k] && !hunts.detail[k] && !!sk && sk.why.length > 20);
 }
-yes("hunts.json keeps the arena's animal gladiators, a bear, a wolf and a sabre cat with their own parts",
-  ["c12a", "c12b", "c12c"].every(function (b) { return !!hunts.hunts[b + ":Solitude Arena.esp"]; }) &&
-  hunts.hunts["c12a:Solitude Arena.esp"].gives.some(function (g) { return g.name === "Bear Pelt"; }));
+// The arena's animal gladiators were checked here until Solitude Arena left
+// the collection (#9569); Skyrim's own bear stands for a real animal kept.
+yes("hunts.json keeps a real animal, Skyrim's bear, with its own parts",
+  !!hunts.hunts["23a8a:Skyrim.esm"] &&
+  hunts.hunts["23a8a:Skyrim.esm"].gives.some(function (g) { return g.name === "Bear Pelt"; }));
 yes("no row gives a mammoth's parts but a mammoth's",
   Object.keys(hunts.hunts).every(function (k) {
     const r = hunts.hunts[k];
     return !r.gives.some(function (g) { return /Mammoth/.test(g.name); }) || /Mammoth/.test(r.name);
   }));
-yes("no row gives ectoplasm", Object.keys(hunts.hunts).every(function (k) {
-  return !hunts.hunts[k].gives.some(function (g) { return g.name === "Ectoplasm"; });
-}));
+// Ectoplasm is what a spirit leaves, worked by an expert (#9760): a row that
+// gives it is a spirit's remains and gives nothing else.
+const ecto = Object.keys(hunts.hunts).filter(function (k) {
+  return hunts.hunts[k].gives.some(function (g) { return g.name === "Ectoplasm"; });
+});
+yes("ectoplasm comes only from a spirit's remains, at expert, and they give nothing else (" + ecto.length + " rows)",
+  ecto.length > 0 && ecto.every(function (k) {
+    return hunts.hunts[k].rank === "expert" && hunts.hunts[k].gives.length === 1 &&
+      /a spirit's remains/.test(hunts.detail[k].readFrom);
+  }));
 yes("count matches the rows", hunts.count === Object.keys(hunts.hunts).length);
 const huntTable = require('../../tests/gamemode-tables.js').table('HUNTS_BY_BASE');
 yes("the gamemode's HUNTS_BY_BASE table holds the same " + hunts.count + " rows as hunts.json",
@@ -154,6 +163,7 @@ const D_WOLF = 0x400, D_GHOST = 0x401, D_MAMMOTH = 0x402;
 const GHOST_SPELLS = ["GhostAbility", "GhostAbilityFire", "GhostAbilityFireNoAlpha", "GhostAbilityFrost",
   "GhostAbilityNew", "GhostAbilityStorm", "GhostAbilityViolet"];
 const SUMMONABLE = 0x4000, GHOST = 0x20000000;
+const EXTRA_RACES = ["TrollRace", "TrollFrostRace", "DLC1TrollRaceArmored", "DLC1TrollFrostRaceArmored", "ChickenRace"];
 const USE_TRAITS = 0x1, USE_SPELLS = 0x8, USE_BASE = 0x80, USE_SCRIPT = 0x200;
 
 // [form id, editor id, what the record is, whether it stays in the table]
@@ -198,9 +208,12 @@ try {
       grup("KYWD", [rec("KYWD", K_ANIMAL, [sub("EDID", z("ActorTypeAnimal"))]), rec("KYWD", K_NPC, [sub("EDID", z("ActorTypeNPC"))])]),
       grup("SPEL", spells),
       grup("RACE", [race(R_WOLF, "WolfRace", "Wolf", [K_ANIMAL]), race(R_SPIRIT, "C06WolfSpiritRace", "Wolf", [K_ANIMAL]),
-        race(R_NORD, "NordRace", "Nord", [K_NPC]), race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL])]),
+        race(R_NORD, "NordRace", "Nord", [K_NPC]), race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL])]
+        // the races BODY_EXTRAS names (#9760), which a run stops without
+        .concat(EXTRA_RACES.map(function (r, i) { return race(0x210 + i, r, r, [K_ANIMAL]); }))),
       grup("INGR", [ingr(I_PELT, "WolfPelt", "Wolf Pelt", 10), ingr(I_ECTO, "Ectoplasm", "Ectoplasm", 25),
-        ingr(I_TUSK, "MammothTusk", "Mammoth Tusk", 150)]),
+        ingr(I_TUSK, "MammothTusk", "Mammoth Tusk", 150), ingr(0x310, "HawkFeathers", "Hawk Feathers", 15)]),
+      grup("MISC", [rec("MISC", 0x311, [sub("EDID", z("BoneTrollSkull01")), sub("FULL", z("Troll Skull")), sub("DATA", Buffer.alloc(8))])]),
       grup("LVLI", [lvl("LVLI", D_WOLF, "DeathItemWolf", [I_PELT]), lvl("LVLI", D_GHOST, "DeathItemGhost", [I_ECTO]),
         lvl("LVLI", D_MAMMOTH, "DeathItemMammoth", [I_TUSK])]),
       grup("LVLN", [lvl("LVLN", 0x700, "TestLvlSummoned", [0x501, 0x501]), lvl("LVLN", 0x701, "TestLvlMixed", [0x501, 0x500])]),
