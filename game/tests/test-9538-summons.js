@@ -13,6 +13,11 @@
 // its caster, one a caster, for the effect's duration, and that the sweep
 // sends it away when its time is up, when it falls, or when its caster
 // leaves, and moves it after a caster who went through a door.
+//
+// #9889: and that what an effect's own script placed (Simulacrum's copy,
+// Exhume Wolf's body, the werewolf howl's wolves), which the engine reports
+// through mp.onEffectPlacedActor, is its caster's for the effect's time.
+// #9919: and that a Banish (mp.onEffectBanish) sends either home.
 'use strict';
 
 const fs = require('fs');
@@ -90,6 +95,7 @@ function world() {
       if (prop === 'pos') { return a.pos.slice(); }
       if (prop === 'angle') { return a.angle.slice(); }
       if (prop === 'isDead') { return a.dead; }
+      if (prop === 'isDeleted') { return a.deleted === true; }
       return props.get(id + ':' + prop);
     },
     set(id, prop, value) {
@@ -114,7 +120,14 @@ function world() {
   ctx.__thornswoodNpcRuntime = { enroll: id => enrolled.push(id) };
   vm.createContext(ctx);
   vm.runInContext(require('module').stripTypeScriptTypes ? require('module').stripTypeScriptTypes(source) : source, ctx);
-  return { ctx, mp, props, actors, removed, admitted, enrolled, logs,
+  // The engine: a script placed an actor, already in the world.
+  const scriptPlaced = (casterId, targetId, effectId, seconds) => {
+    const id = next++, at = actors.get(targetId) || { cell: '3c:Skyrim.esm', pos: [500, 500, 0] };
+    actors.set(id, { base: 0x9889, cell: at.cell, pos: at.pos.slice(), angle: [0, 0, 0], dead: false });
+    mp.onEffectPlacedActor(id, casterId, targetId, effectId, seconds);
+    return id;
+  };
+  return { ctx, mp, scriptPlaced, props, actors, removed, admitted, enrolled, logs,
     summons: ctx.__thornswoodSummons, tick: ms => { clock += ms; interval(); },
     leave: id => { online = online.filter(o => o !== id); } };
 }
@@ -181,6 +194,77 @@ const CASTER = 0xff000030;
 
   w.summons.cast(CASTER, ROSE_ENCH);
   yes('a caster who is not online summons nothing', w.summons.byCaster.size === 0);
+}
+
+const TARGET = 0xff000050, SHADOW_LEGION = 0x21a2ea, EXHUME_WOLF = 0x1bf04e;
+{
+  const w = world();
+  w.actors.set(TARGET, { cell: '3c:Skyrim.esm', pos: [1500, 2000, 300], angle: [0, 0, 0], dead: false });
+  w.summons.cast(CASTER, ROSE_ENCH);
+  const dremora = w.summons.byCaster.get(CASTER).id;
+
+  const a = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20), b = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20);
+  yes('what an effect\'s script placed is a temporary commanded spawn marked with its caster, admitted and enrolled',
+    JSON.stringify(w.props.get(a + ':thornswoodNpcCommanded')) === '{"run":"run-now"}' &&
+    JSON.stringify(w.props.get(a + ':thornswoodNpcSummon')) === JSON.stringify({ caster: CASTER }) &&
+    w.admitted.indexOf(a) !== -1 && w.enrolled.indexOf(a) !== -1);
+  yes('it stays where the script put it', JSON.stringify(w.actors.get(a).pos) === '[1500,2000,300]');
+  yes('a script may place several, beside a conjured creature',
+    w.actors.has(a) && w.actors.has(b) && w.actors.has(dremora) && w.summons.placed.size === 2);
+  yes('each is a summon, and nobody else is', w.summons.isSummon(a) && w.summons.isSummon(dremora) && !w.summons.isSummon(TARGET));
+
+  w.actors.get(a).deleted = true;
+  w.tick(1000);
+  yes('one its script deleted is let go of within a second', w.removed.indexOf(a) !== -1 && w.actors.has(b));
+  w.tick(20000);
+  yes('one whose script left it goes when the effect\'s time is up, and the conjured one stays',
+    w.removed.indexOf(b) !== -1 && w.summons.placed.size === 0 && w.actors.has(dremora));
+}
+{
+  const w = world();
+  const body = w.scriptPlaced(CASTER, CASTER, EXHUME_WOLF, 90);
+  w.actors.get(body).dead = true;
+  yes('a body it placed lies for the effect\'s time', w.summons.bodySeconds(body) === 90 && w.summons.bodySeconds(TARGET) === 0);
+  w.tick(60000);
+  yes('and is not taken for being dead', w.actors.has(body) && w.summons.bodySeconds(body) === 30);
+  w.tick(30000);
+  yes('until that time is up', w.removed.indexOf(body) !== -1);
+
+  const wolf = w.scriptPlaced(CASTER, CASTER, EXHUME_WOLF, 0);
+  w.tick(59000);
+  yes('an effect with no duration leaves its creature the usual minute', w.actors.has(wolf));
+  w.leave(CASTER);
+  w.tick(500);
+  yes('it goes when its caster leaves', w.removed.indexOf(wolf) !== -1);
+
+  const nobodys = w.scriptPlaced(0xff000099, TARGET, SHADOW_LEGION, 20);
+  yes('one no person cast is nobody\'s summon, and still goes in its time',
+    !w.props.has(nobodys + ':thornswoodNpcSummon') && (w.tick(1000), w.actors.has(nobodys)) && (w.tick(20000), !w.actors.has(nobodys)));
+
+  w.ctx.__thornswoodNpcPopulation.admit = () => false;
+  const refused = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20);
+  yes('one the NPC population refuses is sent away, with a line in the log',
+    w.removed.indexOf(refused) !== -1 && w.summons.placed.size === 0 && w.logs.some(l => /could not be kept/.test(l)));
+}
+{
+  // #9919: a Banish the engine says landed sends the creature home, whoever's.
+  const w = world();
+  w.summons.cast(CASTER, ROSE_ENCH);
+  const dremora = w.summons.byCaster.get(CASTER).id;
+  const copy = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20);
+  w.mp.onEffectBanish(TARGET, 0xff000077, 0x6d22b);
+  yes('a Banish on what is no summon sends nobody away', w.removed.length === 0 && w.summons.byCaster.size === 1 && w.summons.placed.size === 1);
+  w.mp.onEffectBanish(dremora, 0xff000077, 0x6d22b);
+  yes('a banished creature goes at once, and only that one',
+    w.removed.join() === String(dremora) && w.summons.byCaster.size === 0 && w.actors.has(copy));
+  w.mp.onEffectBanish(copy, 0xff000077, 0x6d22b);
+  yes('and so does one a script placed', w.removed.indexOf(copy) !== -1 && w.summons.placed.size === 0);
+}
+{
+  const events = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'event-handlers.ts'), 'utf8');
+  yes('mp.onDeath gives such a body the effect\'s time and no loot',
+    /const summoned = summons \? summons\.bodySeconds\(actorId\) : 0;\s+if \(summoned > 0\) \{\s+mp\.set\(actorId, 'spawnDelay', summoned\);/.test(events) &&
+    /!\(spellMade && spellMade\.isSummon\(actorId\)\)\) bodyLoot\.onDeath\(actorId\);/.test(events));
 }
 
 console.log((fail ? 'FAIL' : 'PASS') + '  test-9538-summons: ' + pass + ' passed, ' + fail + ' failed');
