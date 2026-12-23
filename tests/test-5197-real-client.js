@@ -37,7 +37,8 @@
 //     card does, Play waits for dev's launcher, and the channel goes back
 //     after, byte for byte (on a config.json in the system's temp folder);
 //   - -Publish puts the run on a draft Release of its own, since a build's
-//     Release is immutable once published, and the Deployment links it;
+//     Release is immutable once published, and writes nothing on the Dev
+//     Deployment, whose statuses only the box writes (#9864);
 //   - the runner reads the results file sharing writing, so the plugin's
 //     append never fails under it, and takes only whole lines (on a file in
 //     the system's temp folder).
@@ -820,11 +821,17 @@ foreach ($scan in @(1,23,36)) {
   }
 
   // -Publish: a draft Release of the run's own, since a build's Release is
-  // immutable once published (GitHub's 422 on 16 Nov), linked from the
-  // Deployment, and older runs past the newest ten taken down.
+  // immutable once published (GitHub's 422 on 16 Nov), and older runs past
+  // the newest ten taken down. Nothing on the Deployment (#9864): on 22 Dec
+  // the run's "Real game run: error" went on build-1.3.268's Dev Deployment
+  // as a success status after the box's, close-shipped.yml started on it,
+  // and Close-ShippedIssues.ps1 refused the build, because the newest status
+  // was no longer the box's. Every reader of a Dev Deployment takes its
+  // newest status as the box's.
   yes('-Publish puts the run on a draft Release of its own, never on the build\'s Release',
       /gh release create \$relTag @files --repo \$Repo --draft --target \$dep\.sha/.test(RUNNER) && !/gh release upload/.test(RUNNER));
-  yes('  and the Deployment\'s line links that draft', /log_url = \$relUrl;/.test(RUNNER));
+  yes('  and writes no status on the Dev Deployment, which only the box writes',
+      !/statuses"? --input/.test(RUNNER) && !/--method POST "repos\/\$Repo\/deployments/.test(RUNNER) && !/Real game run: \$result/.test(RUNNER));
   yes('  and only the runs\' own drafts past the newest ten are taken down',
       /Where-Object \{ \$_\.draft -and \(\[string\]\$_\.tag_name\)\.StartsWith\('real-client-'\) \}[\s\S]*Select-Object -Skip 10/.test(RUNNER));
 

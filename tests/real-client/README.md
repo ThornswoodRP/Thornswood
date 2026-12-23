@@ -55,8 +55,10 @@ screenshot, and under `game\` the game's own logs that the run's game wrote
 logs beside it), which the next game start writes over. `-Root` names another install (the default is
 the install `scripts\release\Where.ps1 Install` finds, with the launcher the
 setup put in `%LOCALAPPDATA%\Thornswood\current`), `-Steps` another list, and `-Publish` puts
-the run on a draft Release of its own, `real-client-<run>`, and a line on the
-newest Dev Deployment that links it. A build's own Release cannot take it,
+the run on a draft Release of its own, `real-client-<run>`, named for the Dev
+build it ran and made at that build's commit. It writes nothing on the Dev
+Deployment, whose statuses only the box writes and every reader takes as the
+box's (#9864). A build's own Release cannot take it,
 because Releases here are immutable once published. A draft makes no tag and
 only the team sees it, and the ten newest runs are kept. It ends 0 only when every step passed.
 
