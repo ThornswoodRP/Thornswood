@@ -27,10 +27,12 @@ namespace Thornswood
     /// game's Settings gets the same stream opened raw, without any of it,
     /// on a microphone that can do that.
     ///
-    /// The same stream would have Windows lower every other sound while
-    /// voice is open (the Communications tab's "reduce other sounds"), the
-    /// game's included. The session opts out of that (SetDuckingPreference):
-    /// the page's browser never ducked the game, and nobody asked for it.
+    /// Windows lowers every other sound for a call (the Communications
+    /// tab's "reduce other sounds") when a program plays through a
+    /// communications stream. Voice doesn't: the microphone's stream lowers
+    /// nothing (measured on Windows 11, 23 Dec 2026, #10194), and what people
+    /// say is played on an ordinary stream. Give the speakers' stream that
+    /// category and Windows turns the game down.
     ///
     /// When a device goes away or the user changes the Windows default,
     /// the worker opens the device for that role. The active stream stays in use until the
@@ -373,7 +375,6 @@ namespace Thornswood
                 Func<int> process;
                 if (capture)
                 {
-                    NoDucking(client);
                     result = client.GetService(VoiceCom.IID_IAudioCaptureClient, out nint pointer);
                     if (result != 0) return null;
                     var packets = VoiceCom.Wrap<VoiceCom.IAudioCaptureClient>(pointer);
@@ -472,20 +473,6 @@ namespace Thornswood
             nint p;
             hr = dev.Activate(VoiceCom.IID_IAudioClient2, VoiceCom.CLSCTX_ALL, 0, out p);
             return hr == 0 ? VoiceCom.Wrap<VoiceCom.IAudioClient2>(p) : null;
-        }
-
-        void NoDucking(VoiceCom.IAudioClient2 client)
-        {
-            int hr = client.GetService(VoiceCom.IID_IAudioSessionControl2, out nint p);
-            if (hr != 0) { OnEvent("log", "could not ask Windows not to lower other sounds (0x" + hr.ToString("X8") + ")"); return; }
-            VoiceCom.IAudioSessionControl2 session = VoiceCom.Wrap<VoiceCom.IAudioSessionControl2>(p);
-            if (session == null) return;
-            try
-            {
-                hr = session.SetDuckingPreference(1);
-                if (hr != 0) OnEvent("log", "could not ask Windows not to lower other sounds (0x" + hr.ToString("X8") + ")");
-            }
-            finally { VoiceCom.Release(session); }
         }
     }
 }
