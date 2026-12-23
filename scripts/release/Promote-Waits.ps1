@@ -37,6 +37,13 @@
   it is opened again from the branch it was opened from, and when that
   branch is gone too the job fails and says so.
 
+  WHAT THE ISSUE SAYS (23 Dec 2026, #10191). Its text, and not only its newest
+  comment, is what waits now: the build, the link to approve it, and what
+  each build since the one Main runs changed, in the words of its own
+  Release. So one address, the issue's, always opens the approval that is
+  still to give, with no Claude running and nothing to keep up by hand. The
+  run's own page says the same. When nothing waits the issue says that.
+
   One issue, never two: it is found by its label, the oldest is kept and any
   other open one is closed as a duplicate. The label is made the first time.
   The token is the workflow's own GITHUB_TOKEN (issues: write, pull-requests:
@@ -62,6 +69,7 @@ $script:WaitsTitle = 'Main approval waits for Patrick'
 # merges, and the label that keeps it off the nightly stray check.
 $script:WaitsBranch = 'claude/project-thread-x4o1e1-notice-main-approval'
 $script:HeldLabel = 'held'
+$script:WaitsAbout = "Open while a promotion to main waits for Patrick's approval, and always about the newest one: promote-main.yml writes it when a run starts waiting in the Main environment and closes it when the wait is over. Each wait is a comment with its run."
 
 # One call to the GitHub API. The tests replace this with a stand-in.
 function Invoke-WaitsApi {
@@ -133,9 +141,36 @@ function Get-WaitsPull {
     return @{ number = [int]$p.number; said = @("opened the pull request #$($p.number) from $script:WaitsBranch") }
 }
 
+# What putting $Tag on Main changes, for somebody who has not followed the
+# builds: each published build after the one Main runs, newest first, as one
+# line that opens, in the words of its Release. A hotfix changes only what its own Release says, and
+# an older build than Main's takes something out, which no Release words.
+function Get-WaitsChanges {
+    param([object[]]$Releases, [string]$Main, [string]$Tag, [string]$HotfixOf = '')
+    $number = { param($t) if ([string]$t -cmatch '^build-1\.3\.(\d{1,9})$') { [int]$Matches[1] } else { -1 } }
+    $to = & $number $Tag
+    $from = & $number $Main
+    if ($to -lt $from) { return "Main runs **$Main** now, so this puts Main back to an older build." }
+    $builds = @($Releases | Where-Object { -not $_.draft } | Where-Object {
+        $n = & $number $_.tag_name
+        if ($HotfixOf) { $n -eq $to } else { $n -gt $from -and $n -le $to -and [string]$_.name -cnotmatch '^Hotfix ' }
+    } | Sort-Object { & $number $_.tag_name } -Descending)
+    $out = "Main runs **$Main** now. What changes:"
+    for ($i = 0; $i -lt $builds.Count; $i++) {
+        $text = @(([string]$builds[$i].body).Trim() -split "\r?\n")
+        $title = "$([Net.WebUtility]::HtmlEncode($text[0].Trim())) ($($builds[$i].tag_name))"
+        $rest = @($text | Select-Object -Skip 1 | Where-Object { $_.Trim() })
+        $one = if ($rest.Count) { "`n`n<details><summary>$title</summary>`n`n$($rest -join "`n")`n`n</details>" } else { "`n`n$title" }
+        # GitHub takes 65,536 characters in an issue.
+        if ($out.Length + $one.Length -gt 60000) { return "$out`n`nAnd $($builds.Count - $i) older builds, each on its own Release: https://github.com/$env:REPO/releases" }
+        $out += $one
+    }
+    return $out
+}
+
 # What the job does. Returns one line saying what it did.
 function Update-WaitsIssue {
-    param([ValidateSet('waiting', 'decided')][string]$State, [string]$Run, [string]$Tag, [string]$Outcome = '', [string]$HotfixOf = '')
+    param([ValidateSet('waiting', 'decided')][string]$State, [string]$Run, [string]$Tag, [string]$Outcome = '', [string]$HotfixOf = '', [string]$Changes = '')
     $said = @()
     if ($State -eq 'waiting' -and (Confirm-WaitsLabel)) { $said += "made the label $script:WaitsLabel" }
     $labelled = @(Get-WaitsLabelled)
@@ -152,13 +187,13 @@ function Update-WaitsIssue {
         # Said here because this comment is what his report page is written from.
         $what = $(if ($HotfixOf) { "`n`nIt is a hotfix: **$HotfixOf**, which Main runs now, plus the fix and nothing else. It passed on a copy of the live server; Dev does not run it." } else { '' })
         $line = "**$Tag** waits for Patrick's approval to go on main: $Run$what`n`nOn the run: Review deployments, tick Main, then Approve and deploy."
+        $body = "$line$(if ($Changes) { "`n`n$Changes" })`n`n$script:WaitsAbout`n`nDone when: the run is approved, rejected or replaced by a newer build's promotion, which closes this by itself."
         if ($null -eq $keep) {
-            $body = "Open while a promotion to main waits for Patrick's approval; promote-main.yml opens it when a run starts waiting in the Main environment and closes it when the wait is over. Each wait is a comment with its run.`n`n$line`n`nDone when: the run is approved, rejected or replaced by a newer build's promotion, which closes this by itself."
             $i = Invoke-WaitsApi 'POST' 'issues' @{ title = $script:WaitsTitle; body = $body; labels = @($script:WaitsLabel) }
             $said += "opened #$($i.number) for $Tag"
         } else {
+            [void](Invoke-WaitsApi 'PATCH' "issues/$($keep.number)" @{ state = 'open'; body = $body })
             if ([string]$keep.state -ne 'open') {
-                [void](Invoke-WaitsApi 'PATCH' "issues/$($keep.number)" @{ state = 'open' })
                 $said += "reopened #$($keep.number)"
             }
             [void](Invoke-WaitsApi 'POST' "issues/$($keep.number)/comments" @{ body = $line })
@@ -174,7 +209,7 @@ function Update-WaitsIssue {
         if ($null -ne $keep -and [string]$keep.state -eq 'open') {
             [void](Invoke-WaitsApi 'POST' "issues/$($keep.number)/comments" @{ body = $how })
             $reason = $(if ($Outcome -eq 'success') { 'completed' } else { 'not_planned' })
-            [void](Invoke-WaitsApi 'PATCH' "issues/$($keep.number)" @{ state = 'closed'; state_reason = $reason })
+            [void](Invoke-WaitsApi 'PATCH' "issues/$($keep.number)" @{ state = 'closed'; state_reason = $reason; body = "Nothing waits for Patrick's approval now.`n`n$how`n`n$script:WaitsAbout" })
             $said += "closed #$($keep.number), $Tag $(if ($Outcome -eq 'success') { 'approved' } else { 'no longer waits' })"
         } else {
             # The wait was said over already, on both.
@@ -194,5 +229,18 @@ if ($State) {
         if (-not [Environment]::GetEnvironmentVariable($n)) { throw "$n is not set. promote-main.yml sets it." }
     }
     if (-not $Tag) { throw 'TAG is not set. promote-main.yml sets it.' }
-    Write-Host (Update-WaitsIssue -State $State -Run $env:RUN -Tag $Tag -Outcome $Outcome -HotfixOf $HotfixOf)
+    # Read before anything is said, and said without it when it cannot be
+    # read: that a build waits matters more. The job is red then all the same.
+    $changes = ''
+    $unread = ''
+    if ($State -eq 'waiting') {
+        try {
+            . (Join-Path $PSScriptRoot 'HotfixPromotion.ps1')
+            $main = (Get-EngineMainRuns $script:HotfixPromotionApi).Release
+            $changes = Get-WaitsChanges -Releases (Get-MergeReleaseList -Repo $env:REPO) -Main $main -Tag $Tag -HotfixOf $HotfixOf
+        } catch { $unread = $_.Exception.Message }
+        if ($env:GITHUB_STEP_SUMMARY -and $changes) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $changes }
+    }
+    Write-Host (Update-WaitsIssue -State $State -Run $env:RUN -Tag $Tag -Outcome $Outcome -HotfixOf $HotfixOf -Changes $changes)
+    if ($unread) { throw "It is said that $Tag waits, but not what it changes: $unread" }
 }

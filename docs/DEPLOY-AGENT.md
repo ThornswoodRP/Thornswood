@@ -688,7 +688,10 @@ byte for byte, held to the same signature.
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it
    to **Dev** that ended in success (for a hotfix, one to **Hotfix**, below),
-   then waits in the **Main** environment.
+   then waits in the **Main** environment. One waits at a time: a newer
+   build's promotion cancels the older one unless Patrick has answered it.
+   The issue labelled `notice: main approval` always says which one waits,
+   what it changes and where to approve it.
 3. Patrick approves it on the run ("Review deployments"). A rejection ends
    it and nothing reaches main.
 4. The approved job first puts out main's launcher package, when the
@@ -699,10 +702,11 @@ byte for byte, held to the same signature.
    (the header of promote-main.yml, "MAIN'S LAUNCHER"). Then it makes a
    Deployment to **Main** naming the Release and its run. The agent holds it to that run before anything is touched: the
    Deployment was made by GitHub Actions; the run is `promote-main.yml` on
-   main, started by hand; its wait on Main was approved and not rejected; it
+   main, started by hand, for that same Release; its wait on Main was approved and not rejected; it
    made no Main Deployment before (`state\main-runs.txt`); and dev applied
    that Release. A Deployment made any other way says why it was not
-   applied.
+   applied. GitHub also makes one of its own for the run that waits; it names
+   no Release and no run, and the agent writes nothing on it.
 5. The agent then puts the Release on `C:\Thornswood-Server` the way it does
    on dev: a reload when the live server runs the server build the Release
    records, otherwise a stop, swap and start under a hold. It refuses a
