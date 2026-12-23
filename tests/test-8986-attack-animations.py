@@ -44,7 +44,10 @@ in the layouts read off the box's dumps on 22 Dec 2026:
   A14 a project's behaviour files are every file it lists but its character
       files, whatever their folder is called;
   A15 the attacks the engine swings: left ones unarmed and not with a weapon
-      in the right hand, rotating ones always, never a power attack.
+      in the right hand, rotating ones always, never a power attack;
+  A16 a weapon held in both hands is in the left one too, as the game sets
+      its graph, so an archer's bash is the bow's and not the shorter
+      one-handed one (#10192).
 
 Read only, apart from its own temporary folder.
 """
@@ -119,9 +122,12 @@ def one_handed():
     sword's machine), the sword's attack machine has its right swing (a
     standing and a walking form of the same timing, at the weapon's speed,
     over an arm layer with no blow) and, entered from it by attackStart, the
-    combo's left swing."""
+    combo's left swing. Its bash plays a selector driven by iLeftHandType:
+    the one-handed bash with nothing there, the bow's with a bow, and none
+    here for a crossbow."""
     p = H.Pack()
-    H.string_data(p, ['attackStop', 'attackStart'], ['iRightHandType', 'weaponSpeedMult', 'iIsPlayer'])
+    H.string_data(p, ['attackStop', 'attackStart', 'bashStart'],
+                  ['iRightHandType', 'weaponSpeedMult', 'iIsPlayer', 'iLeftHandType'])
     root = H.machine(p, '1HM_Behavior')
     H.graph(p, root)
     hand = p.add('hkbManualSelectorGenerator', 96)
@@ -140,9 +146,15 @@ def one_handed():
     combo = H.transitions(p, [(1, 1, None, 0)])
     H.state(p, sword, 0, 'AttackRight_State', 0, right, combo)
     H.state(p, sword, 1, 'AttackLeft_State', 1, H.clip(p, '1HM_AttackLeft'))
-    out = H.transitions(p, [(1, 1, None, 0)])
+    bash = p.add('hkbManualSelectorGenerator', 128)
+    p.string(bash, 56, 'BashMSG')
+    p.pointer(bash, 16, H.bindings(p, [('selectedGeneratorIndex', 3)]))
+    for k in range(8):
+        p.pointer(bash, 64 + 8 * k, H.clip(p, 'Bow_BlockBash' if k == 7 else '1HM_BlockBash'))
+    out = H.transitions(p, [(1, 1, None, 0), (2, 2, None, 0)])
     H.state(p, root, 0, 'Idle1HM', 0, H.clip(p, 'Idle1HM'), out)
     H.state(p, root, 1, 'AttackState', 1, hand)
+    H.state(p, root, 2, 'BashState', 2, bash)
     return p.build()
 
 
@@ -155,7 +167,7 @@ ADS = '\r\n'.join([
     # its motion data: each animation's length
     '10', '0', '1.166667', '0', '0', '', '1', '1.5', '0', '0', '',
     # DefaultMale.txt
-    '65', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
+    '83', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
     '1HM_AttackA', '0', '1', '0', '0', '1', 'HitFrame:0.5', '',
     '1HM_AttackB', '1', '1', '0', '0', '2', 'HitFrame:0.4', 'HitFrame:0.8', '',
     'H2H_Hook', '2', '1', '0', '0', '2', 'HitFrame:0.533333', 'attackStop:1.033333', '',
@@ -163,8 +175,11 @@ ADS = '\r\n'.join([
     '1HM_WalkAttackRight', '4', '1', '0', '0', '2', 'HitFrame:0.366667', 'attackStop:1.3', '',
     'ArmLayer', '5', '1', '0', '0', '0', '',
     '1HM_AttackLeft', '6', '1', '0', '0', '1', 'HitFrame:0.2', '',
-    '35', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '', '2', '1.133333', '0', '0', '',
+    '1HM_BlockBash', '7', '1', '0', '0', '2', 'HitFrame:0.099', 'bashExit:0.266667', '',
+    'Bow_BlockBash', '8', '1', '0', '0', '2', 'HitFrame:0.267', 'bashExit:0.833333', '',
+    '45', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '', '2', '1.133333', '0', '0', '',
     '3', '1.3', '0', '0', '', '4', '1.3', '0', '0', '', '5', '2', '0', '0', '', '6', '1', '0', '0', '',
+    '7', '0.266667', '0', '0', '', '8', '0.833333', '0', '0', '',
     # BucketProject.txt: no data
     '4', '1', '1', 'Behaviors\\Bucket.hkx', '0',
     ''])
@@ -237,6 +252,11 @@ with tempfile.TemporaryDirectory() as tmp:
     yes('A7 a hand the selector has no generator for plays nothing, and the hands alike are one line',
         'UNTIMED DefaultMale.txt attackStart dagger,waraxe,mace,greatsword,battleaxe,bow,staff,crossbow '
         'no clip with a blow among nothing' in out)
+    yes('A16 a bash with a bow is the bow\'s own, which the graph picks by the left hand',
+        'SWING DefaultMale.txt bashStart bow length 0.8333 hits 0.267 speed clip clips Bow_BlockBash' in out)
+    yes('A16 a bash with nothing in the left hand is the one-handed one, a staff\'s with it',
+        'SWING DefaultMale.txt bashStart fists,sword,dagger,waraxe,mace,greatsword,battleaxe,staff length 0.2667 hits 0.099 speed clip '
+        'clips 1HM_BlockBash' in out)
     yes('A7 the whole dumps are gone', not any(l.startswith(('HKX ', 'HEX ')) for l in out))
     empty = os.path.join(tmp, 'Empty')
     os.makedirs(empty)
@@ -324,9 +344,9 @@ with tempfile.TemporaryDirectory() as tmp:
         {'graph': 'actors\\character\\defaultmale.hkx', 'hand': 'dagger', 'event': 'attackStart',
          'why': 'no swing of attackStart with dagger'} in nord and
         not any(g['hand'] in ('fists', 'sword') and g['graph'].endswith('defaultmale.hkx') for g in nord))
-    yes('A11 with a bow the engine swings the race\'s bash, not a power bash nor attackStart',
-        any(g['hand'] == 'bow' and g['event'] == 'bashStart' for g in nord) and
-        not any(g['hand'] == 'bow' and g['event'] != 'bashStart' for g in nord))
+    yes('A11 with a crossbow the engine swings the race\'s bash, not a power bash nor attackStart',
+        any(g['hand'] == 'crossbow' and g['event'] == 'bashStart' for g in nord) and
+        not any(g['hand'] == 'crossbow' and g['event'] != 'bashStart' for g in nord))
     yes('A11 a graph the animation data has no project for is said so; the skeleton before NAM3 is no graph',
         any(g['graph'] == 'actors\\character\\defaultfemale.hkx' and g['why'].startswith('no project') for g in nord)
         and not any('skeleton' in g['graph'] for g in nord))
