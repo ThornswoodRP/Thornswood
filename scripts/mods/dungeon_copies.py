@@ -75,7 +75,9 @@ ambush base where the kind has one. The actor Skyrim marks as its room's boss
 a place whose named boss is cut has a stand-in of the boss's kind this way,
 and the switched off actor that stood in for it in Skyrim stays off. In a
 room with a boss chest whose every boss starts switched off (a quest's
-boss), the first is switched on to stand as the tier's boss. A place whose
+boss), by its own flag or by an enable parent that starts off (Dead Men's
+Respite, whose boss waits with fifteen draugr for a quest), the first is
+switched on to stand as the tier's boss, both taken off. A place whose
 boss Skyrim does not mark (Kilkreath's Malkoran) names it as bossRef, and in
 each tier with a boss that actor is marked as the room's boss and takes the
 tier's boss as any marked actor does. Every chest marked as its room's boss
@@ -569,9 +571,7 @@ class Cast(object):
             return pairs, flags
         if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
             pairs = marked(pairs, BOSS_TYPE)
-            if self.boss_up:
-                pairs = [p for p in pairs if p[0] != b'XESP']
-                switch_on = True
+            switch_on = switch_on or self.boss_up
         if tag == b'REFR' and self.boss and fid is not None and fid == self.chest_ref:
             pairs = [(t, struct.pack('<I', self.chest_base) if t == b'NAME' else b) for t, b in pairs]
             pairs = marked(pairs, BOSS_CHEST_TYPE)
@@ -595,6 +595,7 @@ class Cast(object):
         boss = BOSS_TYPE in types and self.boss
         if boss and switch_on:
             flags &= ~INITIALLY_DISABLED
+            pairs = [p for p in pairs if p[0] != b'XESP']
         if boss and not flags & INITIALLY_DISABLED:
             to = self.boss_ambush if ambush else self.boss_base
         elif self.kinds_here is None:
@@ -652,6 +653,25 @@ def types_of(pairs):
     return out
 
 
+def starts_off(w, f, depth=0):
+    """Whether a placed thing starts switched off: its own flag says so, or its
+    enable parent does, whose state it follows or does the opposite of (XESP).
+    A parent outside what was walked is taken as on. The catalogue's own rule,
+    Cast.off in scripts/dev/Build-CastTable.py."""
+    if f not in w.refs or depth > 32:
+        return False
+    src, e, _, _ = w.refs[f]
+    if e.flags & INITIALLY_DISABLED:
+        return True
+    parent = dict(w.pairs(src, e)).get(b'XESP')
+    if parent is None:
+        return False
+    above, how = struct.unpack('<II', parent)
+    if above not in w.refs:
+        return False
+    return starts_off(w, above, depth + 1) != bool(how & 1)
+
+
 def standing_in(w, cells):
     """The boss-marked actor to switch on in each room of cells whose boss
     chest has no boss standing: a room where every actor Skyrim marks as its
@@ -668,9 +688,9 @@ def standing_in(w, cells):
             if e.tag == b'REFR' and BOSS_CHEST_TYPE in kinds:
                 chest = True
             if e.tag == b'ACHR' and BOSS_TYPE in kinds:
-                bosses.append((f, e.flags))
-        if chest and bosses and all(fl & INITIALLY_DISABLED for _, fl in bosses):
-            out.add(bosses[0][0])
+                bosses.append(f)
+        if chest and bosses and all(starts_off(w, f) for f in bosses):
+            out.add(bosses[0])
     return out
 
 
