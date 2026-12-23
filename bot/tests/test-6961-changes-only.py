@@ -498,7 +498,7 @@ try:
     out = run(g, before, check=True)
     yes('6f -Check says it would remove the old one, and removes nothing',
         'would remove' in out and OLD_SEAT in out and extra in g.roles and role_calls(g) == [])
-    out = run(g, before)
+    run(g, before)
     yes('6f the old one goes, and it is all that is asked of the roles',
         role_calls(g) == [('role.delete', OLD_SEAT)] and seat in g.roles and os.path.exists(RECORD))
     g, before, seat, extra = seat_renamed(True)
