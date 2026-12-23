@@ -429,7 +429,7 @@ def as_typed(v, n=1000):
 
 
 # ------------------------------------------------------------------ site --
-def push(kind, title, detail, by, discord_id, rules=None):
+def push(kind, title, detail, by, discord_id, rules=None, thread=None):
     """Send a ticket to the site. Runs off the event loop.
 
        True means the site confirmed a save. False means the request was not
@@ -442,7 +442,11 @@ def push(kind, title, detail, by, discord_id, rules=None):
        {'said': their words, 'yes': whether it read as a yes}, or None on a
        ticket that does not ask it. The site keeps the latest one against the
        Discord id (#428), because the inbox is trimmed and the record of who
-       accepted the rules should not be."""
+       accepted the rules should not be.
+
+       thread is the id of the ticket's thread as text, '' when it has none.
+       The inbox row keeps it, so the row is done when the ticket closes
+       (bot_inbox.py)."""
     if not KEY:
         # Silent for as long as this has existed, which means a bot with no key
         # set looked exactly like a working one: the thread appeared, the site
@@ -456,6 +460,8 @@ def push(kind, title, detail, by, discord_id, rules=None):
     }
     if rules is not None:
         sent['rules'] = rules
+    if thread is not None:
+        sent['thread'] = thread
     body = json.dumps(sent).encode()
     # The key in the header lets the site turn a request away before it reads
     # the body (#7921); the body's key is for a site from before.

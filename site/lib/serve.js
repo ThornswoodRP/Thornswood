@@ -48,6 +48,51 @@ function reportInboxFor(rows, discordId) {
   });
 }
 
+/* DONE IN THE INBOX (Patrick, 23 Dec 2026). A row is new, taken (somebody in
+   the game has it) or closed, which the hub shows on its Done tab. closed is
+   set by staff, on the hub or in the game, or by what the row follows. */
+function closeRow(row, by, how) {
+  row.state = 'closed';
+  row.closedAt = Date.now();
+  if (by) row.closedBy = by; else delete row.closedBy;
+  if (how) row.closedHow = how; else delete row.closedHow;
+}
+function openRow(row) {
+  row.state = 'new';
+  for (const k of ['closedAt', 'closedBy', 'closedHow', 'claimedById', 'claimedBy']) delete row[k];
+}
+/* What a row follows: a Discord ticket's thread or a problem's issue on the
+   board, as the bot last read it (bot/bot_inbox.py). A row used to say
+   nothing about where it came from, so closing the ticket or the issue could
+   not reach it and it read new until it aged out. The row moves only when
+   what it follows does: followOpen is what the bot said last, so a row staff
+   put back, or marked done themselves, is left alone until the ticket or the
+   issue changes again. Answers how many rows it changed. */
+const RECORD_ONLY = 'a record, nothing to do';
+const THREAD_ID = /^[0-9]{15,20}$/;
+function followRows(list, changes) {
+  let changed = 0;
+  for (const c of changes) {
+    if (!c || typeof c.open !== 'boolean') continue;
+    const id = typeof c.id === 'string' ? c.id : '';
+    const thread = typeof c.thread === 'string' && THREAD_ID.test(c.thread) ? c.thread : '';
+    const issue = Number.isSafeInteger(c.issue) && c.issue > 0 ? c.issue : 0;
+    const row = list.find((x) => x && (id ? x.id === id : !!thread && x.thread === thread));
+    if (!row) continue;
+    const was = JSON.stringify(row);
+    if (row.kind === 'ticket' && typeof c.thread === 'string') row.thread = thread;
+    if (row.kind === 'problem' && issue) row.issue = issue;
+    const before = row.followOpen !== false;
+    row.followOpen = c.open;
+    if (before && !c.open && row.state !== 'closed') {
+      closeRow(row, '', row.kind === 'problem' ? 'its issue on the board closed'
+        : row.ticket === 'member' ? RECORD_ONLY : 'its ticket closed in Discord');
+    } else if (!before && c.open && row.state === 'closed') openRow(row);
+    if (JSON.stringify(row) !== was) changed++;
+  }
+  return changed;
+}
+
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
 const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_HOLD_DAYS,
@@ -1341,14 +1386,14 @@ async function handle(req, res) {
     if(act!=='view'&&act!=='detail') {
       const row=list.find(r=>r.id===id&&visible(r));
       if(!row)return sendJson(res,404,{error:'report unavailable'});
-      if(row.state==='not doing this'||row.state==='closed')return sendJson(res,409,{error:'report closed'});
+      if(row.state==='closed')return sendJson(res,409,{error:'report closed'});
       if(row.claimedById&&row.claimedById!==staffId&&!permission.admin)return sendJson(res,409,{error:'another staff member has this report'});
       const currentRevision=Number(row.revision)||0;
       if(Number(o.revision)!==currentRevision)return sendJson(res,409,{error:'report changed; refresh'});
       const text=reportLine(o.text,300);
       if(act==='reply'&&!text)return sendJson(res,400,{error:'reply is required'});
       if(act==='claim'){row.claimedById=staffId;row.claimedBy=permission.name||'Staff';row.state='taken';}
-      if(act==='close'){row.state='closed';row.closedBy=permission.name||'Staff';}
+      if(act==='close')closeRow(row,permission.name||'Staff');
       if(act==='reply') {
         row.replies=(Array.isArray(row.replies)?row.replies:[]).concat([{by:permission.name||'Staff',text,at:Date.now()}]).slice(-20);
         reply={profile:Number(row.profileId),text,report:row.id};
@@ -1489,7 +1534,10 @@ async function handle(req, res) {
     const title = String(o.title || '').trim().slice(0, 200);
     if (!title) return sendJson(res, 400, { error: 'no title' });
     const list = jsonFile(INBOX, []);
-    list.unshift({
+    // Member given or taken by the rules reaction is a record: nobody has
+    // anything to do about it, so it never waits as new.
+    const record = o.kind === 'member';
+    list.unshift(Object.assign({
       id: 'i' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
       kind: 'ticket',
       ticket: String(o.kind || '').slice(0, 20),
@@ -1498,9 +1546,11 @@ async function handle(req, res) {
       by: String(o.by || '').slice(0, 60),
       discordId: String(o.discordId || '').replace(/[^0-9]/g, '').slice(0, 20),
       at: Date.now(),
-      state: 'new',
+      state: record ? 'closed' : 'new',
       from: 'the Discord bot'
-    });
+    }, record ? { closedHow: RECORD_ONLY } : {},
+    // The ticket's thread, which the row follows; '' when it has none.
+    typeof o.thread === 'string' ? { thread: THREAD_ID.test(o.thread) ? o.thread : '' } : {}));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1512,6 +1562,24 @@ async function handle(req, res) {
                     String(o.discordId || '').replace(/[^0-9]/g, '').slice(0, 20));
     }
     return sendJson(res, 200, { ok: true });
+  }
+
+  // The bot says which tickets and issues opened or closed (followRows above).
+  if (route === '/api/inbox/follow' && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o;
+    try { o = await bodyObject(req, 200000); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    if (!o || !Array.isArray(o.changes) || o.changes.length > 500) {
+      return sendJson(res, 400, { error: 'changes is a list of up to 500' });
+    }
+    const list = trimInbox(jsonFile(INBOX, []), Date.now());
+    const changed = followRows(list, o.changes);
+    if (changed && !putJson(INBOX, list)) return sendJson(res, 500, { error: 'could not save' });
+    return sendJson(res, 200, { ok: true, changed });
   }
 
   if (route === '/api/releases' && req.method === 'GET') {
@@ -4537,8 +4605,8 @@ async function handle(req, res) {
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const id = o && typeof o.id === 'string' ? o.id : '';
       const act = o && o.act;
-      if (!id || ['dismiss', 'reopen', 'delete'].indexOf(act) < 0) {
-        return sendJson(res, 400, { error: 'an inbox change names a row and dismiss, reopen or delete' });
+      if (!id || ['done', 'reopen', 'delete'].indexOf(act) < 0) {
+        return sendJson(res, 400, { error: 'an inbox change names a row and done, reopen or delete' });
       }
       // Through the same keeping time as every other write (#2353), so a row
       // past it is not written back.
@@ -4548,11 +4616,13 @@ async function handle(req, res) {
         return sendJson(res, 404, { error: 'gone', inbox: reportInboxFor(list,w.id),
           message: 'That one is no longer in the inbox. It was deleted, aged out, or taken out by a deletion request.' });
       }
-      const priorState = list[at].state;
+      // Done on a done row, or Put it back on an open one, changes nothing.
+      const moves = act === 'delete' || (act === 'done') !== (list[at].state === 'closed');
       if (act === 'delete') list.splice(at, 1);
-      else list[at].state = act === 'dismiss' ? 'not doing this' : 'new';
+      else if (moves && act === 'done') closeRow(list[at], w.name || w.id);
+      else if (moves) openRow(list[at]);
       if (!putJson(INBOX, trimInbox(list, Date.now()))) return sendJson(res, 500, { error: 'could not save' });
-      if (act === 'delete' || priorState !== list[at].state) {
+      if (moves) {
         modLog({ did: 'inbox' + act, byId: w.id, byName: w.name || w.id, whoName: id });
       }
       return sendJson(res, 200, { ok: true, inbox: reportInboxFor(trimInbox(list, Date.now()),w.id) });

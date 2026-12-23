@@ -586,7 +586,7 @@ function countFor(k) {
   if (k === 'economy') return 'per hold, ' + EFIND.span + ' days';
   if (k === 'linked')  return number(S.linked.length) + ' linked';
   if (k === 'inbox') {
-    var open = S.inbox.filter(function (i) { return i.state === 'new'; }).length;
+    var open = S.inbox.filter(inboxOpen).length;
     return open ? open + ' waiting' : 'nothing waiting';
   }
   if (k === 'sessions') return number(sessionTotals(S.sessions)) + ' in the last seven days';
@@ -2322,6 +2322,15 @@ var REPLY_MAX = 1500;
 function inboxName(n) {
   return (n.about ? 'about ' + n.about + ', ' : '') + (n.title || 'a report with no title');
 }
+/* A row waits until somebody marks it done, here or in the game, or the
+   ticket or issue it follows closes. One somebody in the game has taken
+   still waits. */
+function inboxOpen(n) { return n.state !== 'closed'; }
+/* Why a row is on the Done tab: who marked it, or what it follows closing. */
+function inboxDone(n) {
+  var how = n.closedHow || (n.closedBy ? 'by ' + n.closedBy : '');
+  return 'Done' + (how ? ', ' + how : '') + (n.closedAt ? ', ' + ago(n.closedAt) : '');
+}
 function inboxRow(id) { return S.inbox.filter(function (x) { return x.id === id; })[0]; }
 /* What a report is: one about a person and a call for help from the game
    (#414) say so, rather than reading as a bug. */
@@ -2342,7 +2351,7 @@ function inboxAct(id, act) {
   var name = was ? inboxName(was) : 'that report';
   return send('/api/inbox', { id: id, act: act }, 'PUT').then(function (j) {
     if (Array.isArray(j.inbox)) S.inbox = j.inbox;
-    return { dismiss: 'Marked not doing this', reopen: 'Put back as new', delete: 'Deleted' }[act] + ': ' + name + '.';
+    return { done: 'Marked done', reopen: 'Put back as new', delete: 'Deleted' }[act] + ': ' + name + '.';
   }, function (e) {
     // The site's reason, signed out or admins only among them (#4187).
     if (e.answer && Array.isArray(e.answer.inbox)) S.inbox = e.answer.inbox;
@@ -2363,7 +2372,7 @@ function inboxFocus(id, at) {
   var bs = Array.prototype.slice.call(page.querySelectorAll('button'));
   var on = function (want) {
     return bs.filter(function (b) {
-      return b.getAttribute('data-dismiss') === want || b.getAttribute('data-reopen') === want ||
+      return b.getAttribute('data-done') === want || b.getAttribute('data-reopen') === want ||
              b.getAttribute('data-forget') === want;
     })[0];
   };
@@ -2375,18 +2384,18 @@ function inboxFocus(id, at) {
 /* The open tab's rows, in the order they are drawn. */
 function inboxShown() {
   return dateOrder(S.inbox, 'inbox', function (n) { return n.at; })
-    .filter(function (n) { return (n.state === 'new') === (INBOXAT.tab === 'new'); });
+    .filter(function (n) { return inboxOpen(n) === (INBOXAT.tab === 'new'); });
 }
 function drawInbox() {
   el('page').innerHTML = head() + '<div class="row"><div class="tabs grow" role="tablist" aria-label="Inbox">' +
-    ['new', 'closed'].map(function (t) {
+    ['new', 'done'].map(function (t) {
       return '<button type="button" role="tab" id="inboxtab-' + t + '" data-inboxtab="' + t + '" aria-controls="inboxlist"></button>';
     }).join('') + '</div>' + orderControl('inbox') + '</div><div id="inboxlist" role="tabpanel"></div>';
   each(el('page'), '[data-inboxtab]', function (b) {
     b.onclick = function () { INBOXAT.tab = b.dataset.inboxtab; fillInbox(); };
     b.onkeydown = function (e) {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      INBOXAT.tab = INBOXAT.tab === 'new' ? 'closed' : 'new';
+      INBOXAT.tab = INBOXAT.tab === 'new' ? 'done' : 'new';
       fillInbox();
       el('inboxtab-' + INBOXAT.tab).focus();
     };
@@ -2395,7 +2404,7 @@ function drawInbox() {
   fillInbox();
 }
 function inboxHtml(n) {
-  var name = esc(inboxName(n)), open = n.state === 'new', kind = inboxKind(n);
+  var name = esc(inboxName(n)), open = inboxOpen(n), kind = inboxKind(n);
   var button = function (key, words, bad) {
     return '<button class="btn small' + (bad ? ' bad' : '') + '" data-' + key + '="' + esc(n.id) + '" aria-label="' + esc(words) + ': ' + name + '">' + esc(words) + '</button>';
   };
@@ -2405,10 +2414,13 @@ function inboxHtml(n) {
       // A problem's issue on the public board names this row by its id
       // rather than who sent it or where (#5505), so the row shows it.
       (n.kind === 'problem' ? ' · report ' + esc(n.id) : '') +
-      (n.ticket === 'launcher-support' ? ' · support ticket ' + esc(n.id) : '') + '</span>' +
+      (n.ticket === 'launcher-support' ? ' · support ticket ' + esc(n.id) : '') +
+      (n.issue ? ' · <a href="https://github.com/ThornswoodRP/Thornswood/issues/' + esc(n.issue) + '">issue ' + esc(n.issue) + '</a>' : '') +
+      (!open ? ' · ' + esc(inboxDone(n)) : n.state === 'taken' ? ' · taken by ' + esc(n.claimedBy || 'staff') : '') + '</span>' +
     '<span class="acts">' + (!open ? '' : /^\d{15,25}$/.test(String(n.discordId || ''))
       ? button('reply', (n.replies || []).length ? 'Reply again' : 'Reply') : '<span class="pill">no Discord</span>') +
-      (open ? button('dismiss', 'Not doing this') : button('reopen', 'Put it back')) + button('forget', 'Delete', true) + '</span></div>' +
+      (open ? button('done', 'Done') + button('forget', 'Not doing', true)
+        : button('reopen', 'Put it back') + button('forget', 'Delete', true)) + '</span></div>' +
     (n.detail ? '<div class="det">' + esc(n.detail) + '</div>' : '') +
     (n.kind === 'report' && n.targetPlace ? '<div class="dim">Reported character: ' + esc(n.targetPlace.cell) + ' · ' + esc((n.targetPlace.pos || []).join(', ')) + '</div>' : '') +
     (n.kind === 'report' && Array.isArray(n.nearbyChat) && n.nearbyChat.length ? '<details><summary>Nearby chat <span class="tag">' + n.nearbyChat.length + '</span></summary><pre class="logs" tabindex="0">' +
@@ -2420,10 +2432,10 @@ function inboxHtml(n) {
 }
 function fillInbox() {
   if (S.at !== 'inbox' || !el('inboxlist')) return;
-  var fresh = S.inbox.filter(function (n) { return n.state === 'new'; }).length;
+  var fresh = S.inbox.filter(inboxOpen).length;
   each(el('page'), '[data-inboxtab]', function (b) {
     var t = b.dataset.inboxtab, on = t === INBOXAT.tab;
-    b.textContent = t === 'new' ? 'New ' + fresh : 'Not doing ' + (S.inbox.length - fresh);
+    b.textContent = t === 'new' ? 'New ' + fresh : 'Done ' + (S.inbox.length - fresh);
     b.className = on ? 'on' : '';
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
@@ -2434,13 +2446,16 @@ function fillInbox() {
      all say Delete tells a screen reader nothing about which. */
   var box = el('inboxlist');
   each(box, '[data-reply]', function (b) { b.onclick = function () { inboxReply(b.dataset.reply); }; });
-  each(box, '[data-dismiss]', function (b) { b.onclick = function () { inboxPress(b.dataset.dismiss, 'dismiss'); }; });
+  each(box, '[data-done]', function (b) { b.onclick = function () { inboxPress(b.dataset.done, 'done'); }; });
   each(box, '[data-reopen]', function (b) { b.onclick = function () { inboxPress(b.dataset.reopen, 'reopen'); }; });
   each(box, '[data-forget]', function (b) {
     b.onclick = function () {
       var n = inboxRow(b.dataset.forget), focus;
       ask({
-        title: 'Delete "' + (n ? inboxName(n) : 'this report') + '"?', sub: 'It cannot be undone.', go: 'Delete', bad: true,
+        // Not doing it is deleting it (Patrick, 23 Dec 2026).
+        title: (n && inboxOpen(n) ? 'Not doing "' : 'Delete "') + (n ? inboxName(n) : 'this report') + '"?',
+        sub: 'It is deleted from the inbox, and that cannot be undone.' + (n && n.issue ? ' Its issue on the board stays.' : ''),
+        go: n && inboxOpen(n) ? 'Not doing' : 'Delete', bad: true,
         send: function () { return inboxAct(b.dataset.forget, 'delete').then(function (r) { focus = r.focus; return r.words; }); },
         done: function () { focus(); }
       });

@@ -511,6 +511,20 @@ if ($h) {
     $bind  = if ($h.PSObject.Properties['bind'])  { $h.bind }  else { '?' }
     $auth  = if ($h.PSObject.Properties['auth'])  { $h.auth }  else { '?' }
     Say ("  {0,-12} build {1}, asked on the box at 127.0.0.1:{2}, bound to {3}, auth {4}" -f 'health.json', $build, $Port, $bind, $auth) 'Gray'
+    # Printed, not only in the file: a run through the gate hands back what
+    # this prints and the names of its files, not what is in them.
+    if ($h.PSObject.Properties['voiceForward'] -and $h.voiceForward) {
+        $forward = $h.voiceForward
+        $counts = @(foreach ($name in 'in', 'out', 'nobody', 'silenced', 'tooFast', 'bad', 'backed') {
+            $count = $forward.PSObject.Properties[$name]
+            if ($count) { '{0} {1}' -f $name, $count.Value } else { "$name ?" }
+        }) -join ', '
+        $state = $forward.PSObject.Properties['on']
+        $state = if (-not $state) { '?' } elseif ($state.Value -eq $true) { 'on' } else { 'off' }
+        Say ("  {0,-12} voice forwarding {1}: {2}" -f '', $state, $counts) 'Gray'
+    } else {
+        Say ("  {0,-12} voice forwarding: not in the answer" -f '') 'Gray'
+    }
 } else {
     ("the voice service did not answer on the box at 127.0.0.1:{0}: {1}" -f $Port, $why) | Set-Content -LiteralPath $dest -Encoding UTF8
     Say ("  {0,-12} NO ANSWER on the box at 127.0.0.1:{1}: {2}" -f 'health.json', $Port, $why) 'Red'

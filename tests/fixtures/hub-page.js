@@ -7,7 +7,7 @@
         path: '/inbox', data: { inbox: [...] }, answer: (path, opts) => ({ status: 200, body: {} })
       });
       await hub.ready();
-      hub.press('[data-dismiss="i1"]');
+      hub.press('[data-done="i1"]');
       await hub.settle();
       hub.spoken();
 

@@ -616,6 +616,10 @@ link, and the old line goes.
 
 ## The site
 
+- **An inbox item is done by itself when its ticket or issue closes, staff
+  have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
+  Patrick in the project chat,
+  [#10140](https://github.com/ThornswoodRP/Thornswood/issues/10140).
 - **Phones get the home page's still picture only;** the video plays on
   wider screens. 22 Oct 2026,
   [#2777](https://github.com/EvilPatrick06/Thornswood/issues/2777#issuecomment-6335267427).

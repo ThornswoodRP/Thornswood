@@ -67,7 +67,7 @@ playtest application is approved, opens everything else that is not staff.
 The bot posts its message in `#rules` and reacts to it itself, so there is
 something to press. Adding the reaction gives Member and taking it off takes
 Member off; each goes to the site's record of who accepted the rules against
-the Discord id, with a line in the staff inbox. A reaction added or taken off
+the Discord id, with a line on the staff inbox's Done tab. A reaction added or taken off
 while the bot was down reaches no event, so every start reads who has
 reacted and sets Member to match: given to everybody who reacted, taken from
 everybody else who holds it, apart from Playtesters and staff, whose own
@@ -435,6 +435,16 @@ into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
 `tests\test-3155-report-problem.js` the game's and the site's, and
 `bot\tests\test-5505-report-issue-private.py` that nothing of who or where
 reaches the issue.
+
+**The hub's inbox follows the ticket or the issue** (Patrick, 23 Dec,
+#10140). A ticket's row holds its thread and a problem's row its issue.
+`watch_inbox` (`bot_inbox.py`) looks at the threads every minute and at the
+issues every `KNOWN_ISSUES_EVERY` seconds, and tells the site which opened or
+closed, so closing either marks its row done and opening it again puts the
+row back. A ticket Discord put away by itself after a quiet week was not
+closed by anybody, so its row stays new.
+`bot\tests\test-10140-inbox-done.py` holds the bot's half and
+`site\tests\test-10140-inbox-done.js` the site's.
 
 **Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
 nothing read these two forums: every suggestion and finding posted there
