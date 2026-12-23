@@ -515,8 +515,8 @@ KINDS = (
 # people the plugin places by a name of Thornswood's. DUNGEON is the dungeon
 # tier copies (#8100), named once for all of them.
 # A dungeon's worldspace room (#9541) also carries its land, and a room its
-# placed grenades and hazards, which the dungeons' word says too.
-PLACED = (('ACHR', 'coach drivers'), ('REFR', None), ('NAVM', None), ('LAND', None), ('PGRE', None), ('PHZD', None),
+# placed hazards, which the dungeons' word says too.
+PLACED = (('ACHR', 'coach drivers'), ('REFR', None), ('NAVM', None), ('LAND', None), ('PHZD', None),
           ('DUNGEON', 'dungeons'))
 # Bethesda's own cells and worlds are copied in only for what stands in them,
 # and a tier copy keeps its room's editor id, so neither is a change to name.

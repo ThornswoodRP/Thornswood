@@ -2,7 +2,7 @@
   "builtFrom": "game/data/recipes.json",
   "note": "References held out of the open craft book. recipes.json is not edited by the script that writes this file.",
   "counts": {
-    "cut": 2821,
+    "cut": 2823,
     "embassy": 19,
     "thalmor": 10,
     "kept": 1147
@@ -464,6 +464,30 @@
       "fires": true,
       "disposition": "cut",
       "why": "Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "2731b:Immersive Weapons.esp",
+      "name": "Gold Ore",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks a weapon that stays craftable down into Gold Ore, which any Platewright could do at novice. Gold Ore comes from a gold seam (Patrick, 22 December 2026). Not made."
+    },
+    {
+      "id": "42d58:Immersive Weapons.esp",
+      "name": "Gold Ore",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks a weapon that stays craftable down into Gold Ore, which any Platewright could do at novice. Gold Ore comes from a gold seam (Patrick, 22 December 2026). Not made."
     },
     {
       "id": "46dfb:Immersive Weapons.esp",

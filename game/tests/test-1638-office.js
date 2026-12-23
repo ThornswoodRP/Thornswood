@@ -82,7 +82,7 @@ function line(re) {
   return m ? m[0] : null;
 }
 
-const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'officeDoes',
+const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'seatTitle', 'officeDoes',
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
@@ -328,6 +328,15 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     yes('A3 the Jarl of Whiterun, by the role, gets the page with Whiterun, and nothing to take or pick',
         !!v && v.jarls.length === 1 && v.jarls[0].hold === 'whiterun' && v.jarls[0].where === 'Whiterun' &&
         !('offices' in v) && !('offices' in v.jarls[0]) && !('may' in v) && !('holds' in v) && !('giveUp' in v));
+    yes('A3 their seat is called Jarl', v.jarls[0].seat === 'Jarl');
+    // Raven Rock is led by a councilor (23 Dec 2026).
+    srv.give(P_NOBODY, 'jarl', 'ravenrock');
+    const rr = srv.view(NOBODY);
+    yes('A3 whoever holds Raven Rock\'s seat has the page, and it calls the seat Councilor',
+        !!rr && rr.jarls.length === 1 && rr.jarls[0].hold === 'ravenrock' && rr.jarls[0].seat === 'Councilor' && rr.steward === true);
+    const no = srv.say(JARL, '/office steward ravenrock ' + P_ALICE);
+    yes('A3 and only the Councilor of Raven Rock or staff give its offices',
+        no.told === 'Only the Councilor of Raven Rock or staff give its offices.' && srv.site.asked.length === 0);
     // Who is named is on the court's own pages (test-scenario-courts.js); who holds each office is read here.
     yes('A4 nobody holds the Court, the Steward or the Guards yet',
         ['court', 'steward', 'guard'].every(function (k) { return srv.holders(k).length === 0; }));
@@ -927,6 +936,11 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     yes('H16 a Jarl whose role another account holds sees why they do not act, and nothing to press',
         !!jrow && /neither\s+of you acts as Jarl until staff/.test(body.textContent) &&
         all(body).every(function (n) { return n.className !== 'stop'; }));
+
+    srv.clash[P_JARL] = ['ravenrock'];
+    show(srv.view(JARL));
+    goOffice();
+    yes('H17 for Raven Rock it says Councilor', /neither\s+of you acts as Councilor until staff/.test(body.textContent));
 
     // Staff hold no office: any claim is theirs on Staff, People, Claims and Doors and rent (test-staff-people-browser.js).
     srv.atDoor(ADMIN);

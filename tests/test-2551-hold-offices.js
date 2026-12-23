@@ -5,7 +5,8 @@
       node tests/test-2551-hold-offices.js
 
   #2551. Patrick, 15 October: the hold offices are Discord roles.
-    - A Jarl's hold comes from their "Jarl of <Hold>" role.
+    - A Jarl's hold comes from their "Jarl of <Hold>" role. Raven Rock is
+      led by a councilor, so its role is "Councilor of Raven Rock".
     - If two accounts hold the same Jarl role, neither acts as Jarl until staff
       fix it, and staff are told which accounts clash.
     - Each hold has "<Hold> Court", "Steward of <Hold>" and "Guard of <Hold>"
@@ -198,6 +199,10 @@ function siteWith(opts) {
                           'Jarl of Whiterun\'s dog', 'guard of riften', 'Citizen of Whiterun']);
     yes('S2 the roles a person holds are read by exact name into their offices, and nothing else is',
         same(o, { jarl: ['whiterun'], court: ['whiterun'], steward: ['markarth'], guard: ['riften'] }));
+    yes('S2 Raven Rock\'s seat is read from "Councilor of Raven Rock", and the old "Jarl of Raven Rock" is no office',
+        S.OFFICE_ROLE('jarl', 'ravenrock') === 'Councilor of Raven Rock' &&
+        same(S.officesOf(['Councilor of Raven Rock']).jarl, ['ravenrock']) &&
+        same(S.officesOf(['Jarl of Raven Rock', 'Councilor of Whiterun']).jarl, []));
     yes('S3 nobody with none of them holds an office', !S.holdsAnOffice(S.officesOf(['Playtester', 'Owner'])) &&
         !S.holdsAnOffice(S.officesOf(null)));
   }
@@ -695,6 +700,13 @@ function siteWith(opts) {
     yes('T4 Raven Rock\'s Jarl and offices are made, and the game reads them for its board and its drop box',
         /OFFICE_HOLDS = list\(HOLDS\)/.test(builder) && ten.indexOf('Raven Rock') !== -1 && /for _h in OFFICE_HOLDS:/.test(builder) &&
         /ravenrock: 'Raven Rock'/.test(holdTown) && /'ravenrock'/.test(ledger) && /ravenrock: 'Raven Rock'/.test(siteTowns ? siteTowns[1] : ''));
+    // One seat title in four places: the builder, the bot, the site and the game (23 Dec 2026).
+    const titles = function (src) { return (/SEAT_TITLES = \{ ?([^}]*?) ?\}/.exec(src) || [])[1] || ''; };
+    const holdsSrc = fs.readFileSync(path.join(REPO_DIR, 'bot', 'bot_holds.py'), 'utf8');
+    yes('T5 the builder, the bot, the site and the game call Raven Rock\'s seat Councilor and every other one Jarl',
+        titles(builder) === "'Raven Rock': 'Councilor'" && titles(holdsSrc) === titles(builder) &&
+        titles(site) === "ravenrock: 'Councilor'" &&
+        /function seatTitle\(hold\) \{ return hold === 'ravenrock' \? 'Councilor' : 'Jarl'; \}/.test(gm));
     yes('T3 and the game names them the same way to people',
         /return town \+ ' Court';/.test(gm) && /return 'Steward of ' \+ town;/.test(gm) && /return 'Guard of ' \+ town;/.test(gm));
   }

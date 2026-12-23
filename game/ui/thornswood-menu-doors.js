@@ -36,7 +36,7 @@
         'You act as staff here: what you press goes in the staff log with your name.'));
     } else if (!d.ours) {
       card.appendChild(el('div', 'desc', d.where
-        ? 'It answers to ' + String(d.where) + '. Only the Steward of ' + String(d.where) + ' or its Jarl ends a claim or sets rent here.'
+        ? 'It answers to ' + String(d.where) + '. Only the Steward of ' + String(d.where) + ' or its ' + d.seat + ' ends a claim or sets rent here.'
         : 'It answers to no hold the server knows, so no steward ends a claim or sets rent here.'));
       return card;
     }

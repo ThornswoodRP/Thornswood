@@ -25,9 +25,12 @@
       again (#9787 recorded revision 7 before its publish, and every Release
       after it packed a list without the 36 plugins the servers still
       loaded)
-    - on this checkout's own records, the list is the record's order
-      filtered the same way, Thornswood-Last.esp last, and it is the
-      servers' order less the masters, the storefront and Creation files
+    - a Creation Club plugin the servers load (records\creation-plugins.json)
+      is enabled too, first, and loadorder.txt has it after the game's own
+      masters: the launcher copies it from the person's Steam copy only when
+      this list names it (#10133)
+    - on this checkout's own records, the list is the servers' whole order
+      less the five masters and _ResourcePack.esl, Thornswood-Last.esp last
     - Build-SetupFiles.ps1 makes its profile\ lists this way
 #>
 $ErrorActionPreference = 'Stop'
@@ -86,6 +89,17 @@ try {
   Yes '  and goes once collection-dropped.json lets the servers stop loading it' (($d -join '|') -eq 'A.esm|Thornswood-Content.esp|Thornswood-Last.esp')
   Remove-Item -LiteralPath (Join-Path $scratch 'records/collection-dropped.json')
 
+  # The servers load Fish.esm, which is Skyrim's own: in no collection record.
+  Put 'records/load-order.json' '{"version":1,"collection":"x","revision":8,"loadOrder":["Skyrim.esm","Update.esm","Dawnguard.esm","HearthFires.esm","Dragonborn.esm","ccBGSSSE001-Fish.esm","_ResourcePack.esl","A.esm","Thornswood-Content.esp","Thornswood-Last.esp"]}'
+  Put 'records/creation-plugins.json' ('{"version":1,"plugins":[{"name":"ccBGSSSE001-Fish.esm","size":1,"sha256":"' + ('0' * 64) + '","sha1":"' + ('0' * 40) + '"}]}')
+  Published @('Skyrim.esm','_ResourcePack.esl','A.esm')
+  $f = Join-Path $scratch 'p4'
+  Lists $f "*A.esm`r`n*Thornswood-Content.esp`r`n*Thornswood-Last.esp`r`n" "Skyrim.esm`r`nUpdate.esm`r`nDawnguard.esm`r`nHearthFires.esm`r`nDragonborn.esm`r`nA.esm`r`nThornswood-Content.esp`r`nThornswood-Last.esp`r`n" $false
+  $added = @(Set-ThornswoodReferenceList $f $scratch)
+  Yes 'a Creation Club plugin the servers load is enabled, where the servers have it' ([IO.File]::ReadAllText((Join-Path $f 'plugins.txt')) -ceq "*ccBGSSSE001-Fish.esm`r`n*A.esm`r`n*Thornswood-Content.esp`r`n*Thornswood-Last.esp`r`n" -and ($added -join '|') -eq 'ccBGSSSE001-Fish.esm')
+  Yes '  and loadorder.txt has it straight after the game''s own masters' ([IO.File]::ReadAllText((Join-Path $f 'loadorder.txt')) -ceq "Skyrim.esm`r`nUpdate.esm`r`nDawnguard.esm`r`nHearthFires.esm`r`nDragonborn.esm`r`nccBGSSSE001-Fish.esm`r`nA.esm`r`nThornswood-Content.esp`r`nThornswood-Last.esp`r`n")
+  Remove-Item -LiteralPath (Join-Path $scratch 'records/creation-plugins.json')
+
   Put 'records/load-order.json' '{"version":1,"collection":"x","revision":8,"loadOrder":["Skyrim.esm","A.esm","Thornswood-Content.esp"]}'
   $r = Join-Path $scratch 'p3'
   Lists $r "*A.esm`r`n" "A.esm`r`n" $false
@@ -96,13 +110,13 @@ try {
 # ---- this checkout's own records ------------------------------------------
 $names = @(Get-ThornswoodReferencePlugins $Repo)
 $order = @((Get-ThornswoodContentOrder -Repo $Repo).Names)
-$cj = Get-Content -Raw (Join-Path $Repo 'records/collection.json') | ConvertFrom-Json
-$coll = @(@($cj.plugins) + @($cj.dropped) | Where-Object { $_ } | ForEach-Object { $_.name })
-$want = @($order | Where-Object { $coll -icontains $_ -or $_ -in 'Thornswood-Content.esp', 'Thornswood-Last.esp' })
-Yes ("this checkout's list is the servers' order of the collection's plugins and ours ({0})" -f $names.Count) ((($names -join '|') -eq ($want -join '|')) -and $names.Count -gt 2 -and $names[-1] -eq 'Thornswood-Last.esp')
-$left = @($order | Where-Object { $names -notcontains $_ -and $_ -notin 'Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', '_ResourcePack.esl' -and $_ -notmatch '^(?i)cc[a-z]{3}sse\d{3}' })
-Yes ("  and every plugin the servers load is in it but the masters, the storefront and Creation files ({0} left out)" -f $left.Count) ($left.Count -eq 0)
-Yes '  without the five masters' (@($names | Where-Object { $_ -in 'Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm' }).Count -eq 0)
+# What the servers load and this list leaves out can stop everybody at LOAD
+# ORDER ERROR, so nothing is left out by a rule on names: only what the game
+# loads by itself on every machine.
+$byItself = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', '_ResourcePack.esl')
+$want = @($order | Where-Object { $byItself -notcontains $_ })
+$left = @($want | Where-Object { $names -notcontains $_ })
+Yes ("this checkout's list is the servers' whole order, less the masters and _ResourcePack.esl ({0} plugins; left out: {1})" -f $names.Count, $(if ($left.Count) { $left -join ', ' } else { 'none' })) ((($names -join '|') -eq ($want -join '|')) -and $names.Count -gt 2 -and $names[-1] -eq 'Thornswood-Last.esp')
 
 # ---- the release's package ------------------------------------------------
 $bs = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/Build-SetupFiles.ps1'))

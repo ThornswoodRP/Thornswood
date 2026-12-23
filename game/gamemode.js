@@ -33247,6 +33247,9 @@ module.exports = {
     windhelm: 'Windhelm', falkreath: 'Falkreath', morthal: 'Morthal', dawnstar: 'Dawnstar',
     winterhold: 'Winterhold', ravenrock: 'Raven Rock'
   };
+  /* What a hold's seat is called. Raven Rock is Dunmer and led by a councilor (The Infamous Storyteller, 23 Dec 2026);
+     the same in bot/bot_holds.py and site/lib/members.js, which read the role by this name. */
+  function seatTitle(hold) { return hold === 'ravenrock' ? 'Councilor' : 'Jarl'; }
 
   /* The holds whose Jarl role this profile's account holds with another account (#2551). */
   function jarlClashOf(profileId, onRecord) {
@@ -33881,7 +33884,7 @@ module.exports = {
     }
     if (isStewardOf(profileId, hold)) { return null; }
     var town = HOLD_TOWN[hold] || hold;
-    return nameOf(building) + ' answers to ' + town + '. Only the Steward of ' + town + ' or its Jarl ends a claim ' +
+    return nameOf(building) + ' answers to ' + town + '. Only the Steward of ' + town + ' or its ' + seatTitle(hold) + ' ends a claim ' +
       'or sets rent there.';
   }
 
@@ -39665,7 +39668,7 @@ module.exports = {
     }
     if (!isStewardOf(profileId, hold) && !staff) {
       toProfile(profileId, 'That is ' + ((boards[hold] && boards[hold].where) || hold) +
-                '\'s board. Its Steward or its Jarl moves it.');
+                '\'s board. Its Steward or its ' + seatTitle(hold) + ' moves it.');
       return true;
     }
     if(staff){
@@ -41377,7 +41380,7 @@ module.exports = {
       if (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId)) {
         return guardTakedown(hold, at, n, actorId, profileId, toProfile);
       }
-      toProfile(profileId, 'Only a guard of ' + hold + ' or its Jarl takes a wanted poster down.');
+      toProfile(profileId, 'Only a guard of ' + hold + ' or its ' + seatTitle(hold) + ' takes a wanted poster down.');
       return true;
     }
     /*
@@ -41460,7 +41463,7 @@ module.exports = {
   */
   function guardTakedown(hold, at, n, actorId, profileId, toProfile) {
     var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId, hold) ? 'jarl' : isStewardOf(profileId, hold) ? 'steward' : isCourtOf(profileId, hold) ? 'court' : 'staff';
-    var byWhom = { guard: 'a guard', jarl: 'the Jarl', steward: 'a Steward', court: 'the court', staff: 'staff' }[how];
+    var byWhom = { guard: 'a guard', jarl: 'the ' + seatTitle(hold), steward: 'a Steward', court: 'the court', staff: 'staff' }[how];
     if (n.haul) {
       return cancelHaul(hold, at, n, how, actorId, profileId, toProfile);
     }
@@ -42782,7 +42785,7 @@ module.exports = {
     takedown(hold, at, profileId);
     var later = owed ? ' when they are next in the world' : '';
     var fee = 'The fee is not refunded.';
-    var office = how === 'guard' ? 'a guard' : (how === 'jarl' ? 'the Jarl' : 'a steward');
+    var office = how === 'guard' ? 'a guard' : (how === 'jarl' ? 'the ' + seatTitle(hold) : 'a steward');
     plog(how === 'drop' ? (n.takenName || 'the hauler') + ' dropped' : (how === 'own' ? n.name : office) + ' took down',
          'a haul to', n.dest, 'in', hold, 'and', pay, owed ? 'is held for' : 'went back to', n.name);
     if (how === 'own') {
@@ -43004,7 +43007,7 @@ module.exports = {
   */
   function officeRole(office, hold) {
     var town = HOLD_TOWN[hold] || hold;
-    if (office === 'jarl') { return 'Jarl of ' + town; }
+    if (office === 'jarl') { return seatTitle(hold) + ' of ' + town; }
     if (office === 'court') { return town + ' Court'; }
     if (office === 'steward') { return 'Steward of ' + town; }
     return 'Guard of ' + town;
@@ -43050,7 +43053,7 @@ module.exports = {
     var role = officeRole(office, hold);
     if (rolesOfProfile(profileId)[office].indexOf(hold) === -1) {
       toProfile(profileId, office === 'jarl' && jarlClashOf(profileId).indexOf(hold) !== -1
-        ? 'Two Discord accounts hold the ' + role + ' role, so neither acts as Jarl until staff fix it. Staff have been told.'
+        ? 'Two Discord accounts hold the ' + role + ' role, so neither acts as ' + seatTitle(hold) + ' until staff fix it. Staff have been told.'
         : 'Your account does not hold the ' + role + ' role in Discord.');
       return true;
     }
@@ -43091,12 +43094,13 @@ module.exports = {
     var town = HOLD_TOWN[hold];
     // Staff name them in any hold (Patrick, R239), as they did on the Discord panel this took the place of.
     var asStaff = !isJarlOf(profileId, hold) && isStaffHere(profileId);
-    var giver = asStaff ? 'Staff' : 'The Jarl of ' + town;
+    var seat = officeRole('jarl', hold);
+    var giver = asStaff ? 'Staff' : 'The ' + seat;
     if (!asStaff && !isJarlOf(profileId, hold)) {
       toProfile(profileId, jarlClashOf(profileId).indexOf(hold) !== -1
-        ? 'Two Discord accounts hold the Jarl of ' + town + ' role, so neither acts as Jarl until staff fix it. ' +
+        ? 'Two Discord accounts hold the ' + seat + ' role, so neither acts as ' + seatTitle(hold) + ' until staff fix it. ' +
           'Staff have been told.'
-        : 'Only the Jarl of ' + town + ' or staff give its offices.');
+        : 'Only the ' + seat + ' or staff give its offices.');
       return true;
     }
     var take = arg.charAt(0) === '-';
@@ -44294,11 +44298,11 @@ module.exports = {
     var byName = function (a, b) {
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : a.pid - b.pid);
     };
-    var where = function (h) { return { hold: h, where: HOLD_TOWN[h] }; };
+    var where = function (h) { return { hold: h, where: HOLD_TOWN[h], seat: seatTitle(h) }; };
 
     var view = { jarls: o.jarl.map(where), clash: clash.map(where), courtOf: o.court.map(where),
                  stewardOf: o.steward.map(where),
-                 guardOf: o.guard.map(function (h) { return { hold: h, where: HOLD_TOWN[h], jail: JAIL_NAME[h] || null }; }),
+                 guardOf: o.guard.map(function (h) { return { hold: h, where: HOLD_TOWN[h], seat: seatTitle(h), jail: JAIL_NAME[h] || null }; }),
                  // The offices this character's account holds that another of
                  // its characters, or none yet, holds (#2551): Hold it here.
                  toHold: toHold.map(function (t) {
@@ -44353,7 +44357,7 @@ module.exports = {
       var ours = !!bhold && keeps.indexOf(bhold) !== -1;
       var doorMemory=mp.get(actorId,DOOR_PROPERTY)||{};
       view.door = { id:building,openedAt:Number(doorMemory.at)||0,openedAge:Math.max(0,Date.now()-Number(doorMemory.at)),name: nameOf(building), by: held ? held.name : null,
-                    hold: bhold, where: bhold ? (HOLD_TOWN[bhold] || bhold) : null,
+                    hold: bhold, where: bhold ? (HOLD_TOWN[bhold] || bhold) : null, seat: seatTitle(bhold),
                     ours: ours, staff: staff && !ours,
                     rent: ((ours || staff) && held && held.rent) ? { amount: Number(held.rent.amount) || 0,
                                                   every: Number(held.rent.everyDays) || 7,
@@ -44620,7 +44624,7 @@ module.exports = {
     DOOR_PROPERTY: DOOR_PROPERTY,
     claims: function () { return claims; },
     // The hold offices (#2551), every one a Discord role: officeOf is the one place.
-    officeOf: officeOf, officeView: officeView, officeCmd: officeCmd, HOLD_TOWN: HOLD_TOWN,
+    officeOf: officeOf, officeView: officeView, officeCmd: officeCmd, HOLD_TOWN: HOLD_TOWN, seatTitle: seatTitle,
     isJarl: isJarl, isJarlOf: isJarlOf, jarlHoldsOf: jarlHoldsOf, isCourtOf: isCourtOf,
     rolesRead: rolesRead, held: function () { return JSON.parse(JSON.stringify(law.held)); },
     isSteward: isSteward, isStewardOf: isStewardOf, stewardHoldsOf: stewardHoldsOf,
@@ -60263,7 +60267,7 @@ return module.exports;
       if (desk) {
         view.officePage = desk;
         var offices=[];
-        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
+        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push([row.seat,'Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
         view.identity.offices=offices;
       }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
@@ -69729,6 +69733,7 @@ function thornswoodCourts(env) {
   function W() { return env.property(); }
   function holdOf(key) { return String(key).split(':')[1]; }
   function town(hold) { return W().HOLD_TOWN[hold]; }
+  function lord(hold) { return W().seatTitle(hold); }
 
   // ------------------------------------------------------------ the store --
   function person(p) { return !!p && whole(p.pid, 2147483647) && p.pid > 0 && typeof p.name === 'string' && whole(p.at, 8.64e15); }
@@ -69821,7 +69826,7 @@ function thornswoodCourts(env) {
   }
   function seatsOf(hold, online) {
     var court = holders('court', hold, online), titles = titled(hold, court);
-    var out = [{ seat: 'jarl', label: 'Jarl', held: holders('jarl', hold, online) },
+    var out = [{ seat: 'jarl', label: lord(hold), held: holders('jarl', hold, online) },
                { seat: 'steward', label: 'Steward', held: holders('steward', hold, online), give: true }];
     Object.keys(TITLES).forEach(function (t) {
       out.push({ seat: t, label: TITLES[t], held: court.filter(function (c) { return titles[t] === c.pid; }), give: true });
@@ -69855,7 +69860,7 @@ function thornswoodCourts(env) {
   function noted(line) { if (line) { env.log('courts: ' + line); } }
 
   function seat(hold, what, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the court.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the court.'; }
     var online = here();
     if (!own(online, pid)) { return 'They are not in the world.'; }
     var name = online[pid];
@@ -69888,7 +69893,7 @@ function thornswoodCourts(env) {
     });
   }
   function unseat(hold, what, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the court.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the court.'; }
     if (what === 'thane') {
       var held = rowOf(hold).thanes.filter(function (t) { return t.pid === pid; })[0];
       if (!held) { return 'They are not a Thane.'; }
@@ -69908,14 +69913,14 @@ function thornswoodCourts(env) {
 
   // -------------------------------------------------------------- guards --
   function guard(hold, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the guards.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the guards.'; }
     if (!own(here(), pid)) { return 'They are not in the world.'; }
     return office('guard', hold, pid, false, who, function () {
       noted(edit(function (next) { var ranks = rowOf(hold, next).ranks; if (!ranks[pid]) { ranks[pid] = 'Recruit'; } }));
     });
   }
   function unguard(hold, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the guards.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the guards.'; }
     return office('guard', hold, pid, true, who, function () {
       noted(edit(function (next) {
         delete rowOf(hold, next).ranks[pid];
@@ -69924,7 +69929,7 @@ function thornswoodCourts(env) {
     });
   }
   function rank(hold, pid, what, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff set a guard\'s rank.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff set a guard\'s rank.'; }
     if (RANKS.indexOf(what) < 0 || ids(holders('guard', hold, here())).indexOf(pid) < 0) { return 'That is not a guard of this hold.'; }
     return edit(function (next) { rowOf(hold, next).ranks[pid] = what; });
   }
@@ -70007,18 +70012,18 @@ function thornswoodCourts(env) {
     return '';
   }
   function setTaxes(hold, want, pid) {
-    if (!W().isJarlOf(pid, hold)) { return 'Only the Jarl sets the taxes.'; }
+    if (!W().isJarlOf(pid, hold)) { return 'Only the ' + lord(hold) + ' sets the taxes.'; }
     var kinds = Object.keys(TAXES);
     if (!want || typeof want !== 'object' || !kinds.every(function (k) {
       return Number.isSafeInteger(want[k]) && want[k] >= limitsOf(k)[0] && want[k] <= limitsOf(k)[1];
     })) { return 'A tax is a whole number inside the limits staff set.'; }
     var no = setRates(function (next) { kinds.forEach(function (k) { rowOf(hold, next).taxes[k] = want[k]; }); });
     if (no) { return no; }
-    env.log('courts: the Jarl of ' + town(hold) + ' (profile ' + pid + ') sets the taxes: ' + JSON.stringify(rowOf(hold).taxes));
+    env.log('courts: the ' + lord(hold) + ' of ' + town(hold) + ' (profile ' + pid + ') sets the taxes: ' + JSON.stringify(rowOf(hold).taxes));
     return 'The taxes are set.';
   }
   function setFares(hold, want, pid) {
-    if (!W().isStewardOf(pid, hold)) { return 'Only the Jarl and the Steward set the fares.'; }
+    if (!W().isStewardOf(pid, hold)) { return 'Only the ' + lord(hold) + ' and the Steward set the fares.'; }
     if (!Array.isArray(want) || want.length !== 3 || !want.every(function (n) { return whole(n, MAX_GOLD) && n > 0; })) { return 'A fare is a whole number of gold, 1 or more.'; }
     if (!env.carriages().setHoldFares(hold, want)) { return 'The fares could not be saved.'; }
     return 'The fares are set.';
@@ -70068,7 +70073,7 @@ function thornswoodCourts(env) {
   var CARDINAL = ['jarlOf', 'stewardOf', 'courtOf', 'guardOf'];
   function rolesIn(hold, pid) {
     var w = W(), out = [];
-    if (w.isJarlOf(pid, hold)) { out.push('Jarl'); } else if (w.isStewardOf(pid, hold)) { out.push('Steward'); }
+    if (w.isJarlOf(pid, hold)) { out.push(lord(hold)); } else if (w.isStewardOf(pid, hold)) { out.push('Steward'); }
     if (w.isCourtOf(pid, hold)) {
       var t = Object.keys(TITLES).filter(function (k) { var who = rowOf(hold).titles[k]; return who && who.pid === pid; })[0];
       out.push(t ? TITLES[t] : 'Court member');
@@ -70101,7 +70106,7 @@ function thornswoodCourts(env) {
     chest: function (key, actorId) { return W().courtChestFor(actorId, holdOf(key)); },
     income: function (key) {
       var m = W().courtMoney(holdOf(key));
-      return { rows: m.rows, waiting: m.waiting, opens: 'Jarl, Steward',
+      return { rows: m.rows, waiting: m.waiting, opens: lord(holdOf(key)) + ', Steward',
         tiles: [['Fares, 7 days', m.week.fare], ['Board fees, 7 days', m.week.fee], ['Taxes, 7 days', m.week.tax]] };
     },
     keys: function (pid) {
@@ -90686,7 +90691,7 @@ module.exports = {
           var roleNames=info&&info.roles||[], tags=[];
           ['Owner','Co-Owner','Dev','Gamemaster','Admin','Business Owner'].forEach(function(role){if(roleNames.some(function(r){return String(r).toLowerCase().indexOf(role.toLowerCase())>=0;}))tags.push(role);});
           if(roleNames.some(function(r){return / Leader$/.test(r);}))tags.push('Faction Leader');
-          if(roleNames.some(function(r){return /^Jarl of /.test(r);}))tags.push('Jarl');
+          ['Jarl','Councilor'].forEach(function(seat){if(roleNames.some(function(r){return String(r).indexOf(seat+' of ')===0;}))tags.push(seat);});
           if(roleNames.some(function(r){return /^Steward of /.test(r);}))tags.push('Steward');
           if(roleNames.some(function(r){return / Court$/.test(r);}))tags.push('Court');
           if(roleNames.some(function(r){return /^Guard of /.test(r);}))tags.push('Guard');
