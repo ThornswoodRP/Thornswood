@@ -201,7 +201,9 @@ No NPC lives where nobody can go (#7474). A place keeps its NPCs only when
 a door people can use leads into it, from Tamriel or from a world a ride
 stops in (Solstheim's ferry), or onward from one of those. A door the game
 starts hidden, by its own flag or by the switch it follows, leads nowhere,
-since no quest here opens it. So the realms quests take you to (Apocrypha,
+since no quest here opens it. A dungeon's harder tiers have no door of their
+own: the place's own door opens into them, when that tier is picked at it, so
+they keep their enemies as the place does. So the realms quests take you to (Apocrypha,
 Skuldafn) and rooms only a quest reaches stand empty. The Soul Cairn and
 its Boneyard hold no NPC whatever door leads in: Patrick said on 28 Nov 2026
 that no NPC should ever be in a place people will not be, such as the Soul
