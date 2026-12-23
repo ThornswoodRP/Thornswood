@@ -516,7 +516,9 @@ const STAFF_DATA = {
       "location": "192c4:Skyrim.esm",
       "tiers": [
         1,
-        2
+        2,
+        3,
+        4
       ],
       "cells": [
         "151fa:Skyrim.esm"
@@ -555,6 +557,18 @@ const STAFF_DATA = {
           "cells": {
             "151fa:Skyrim.esm": "214000:Thornswood-Content.esp"
           }
+        },
+        "3": {
+          "first": "320000",
+          "cells": {
+            "151fa:Skyrim.esm": "320000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "324000",
+          "cells": {
+            "151fa:Skyrim.esm": "324000:Thornswood-Content.esp"
+          }
         }
       },
       "enemies": {
@@ -564,14 +578,31 @@ const STAFF_DATA = {
         "2": [
           "forsworn",
           "skeever"
+        ],
+        "3": [
+          "ghost",
+          "warlock"
+        ],
+        "4": [
+          "warlock",
+          "ghost"
         ]
       },
       "bosses": {
         "2": {
           "word": "a hagraven",
           "base": "23ab0:Skyrim.esm"
+        },
+        "3": {
+          "word": "a hagraven",
+          "base": "23ab0:Skyrim.esm"
+        },
+        "4": {
+          "word": "a hagraven",
+          "base": "23ab0:Skyrim.esm"
         }
-      }
+      },
+      "design": "The designer's hold list, #9582"
     },
     {
       "name": "Haemar's Shame",
