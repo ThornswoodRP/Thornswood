@@ -2,9 +2,9 @@
 List-SalvagedRecords.py
 
 Writes scripts\\mods\\content-salvaged.json: every record Thornswood-Content.esp
-carried that Thornswood's own tools did not add, what each one is used by, what
-became of it (#2553), and the sha256 of every version of it the repository has
-held. Add-ContentRecords.py reads the list to take out what goes, and
+carried that Thornswood's own tools did not add, what became of it (#2553), and
+the sha256 of every version of it the repository has held.
+Add-ContentRecords.py reads the list to take out what goes, and
 game\\tests\\test-2553-salvaged-gone.js reads it to prove nothing salvaged is left.
 
 WHY (#2553)
@@ -52,8 +52,9 @@ worldspace. Read only apart from the list.
 NOTHING HERE CHANGES WITH THE WORLD (#4354, #10086)
 
 Everything in the list is fixed at SALVAGED_THROUGH: which records were
-salvaged, every version's hash, what each override did, what was remade and
-what names it. A salvaged cell or worldspace is Skyrim's own, and the plugin
+salvaged, every version's hash, what each override did and what was remade. It
+names no file that uses a record, because files move: git grep says that at any
+time. A salvaged cell or worldspace is Skyrim's own, and the plugin
 carries it while Thornswood has something in it: a station, a coach driver, a
 dungeon's tier. The list used to say which of them that was, a copy of three
 tables that had to be written again, on a PC with the game, whenever one of
@@ -226,17 +227,6 @@ def versions():
     return out
 
 
-def users(fid, names):
-    """Tracked files outside docs/archive that name this record's descriptor."""
-    d = desc(fid, names)
-    # Not a hex digit in front, so 593b is not found inside 1593b.
-    pattern = '(^|[^0-9a-fA-F])' + d.replace('.', '\\.')
-    p = subprocess.run(['git', '-C', ROOT, 'grep', '-l', '-i', '-E', pattern, SALVAGED_THROUGH, '--',
-                        '.', ':!docs/archive', ':!game/content', ':!scripts/mods/content-salvaged.json'],
-                       capture_output=True)
-    return sorted({line.split(':', 1)[1] for line in p.stdout.decode('utf-8').splitlines() if ':' in line})
-
-
 def bethesda_placements(masters_dir, names, fids):
     """{fid: (flags, {tag: bytes})} for each of Skyrim's own placements in
     fids, the winning one among the plugin's masters, read with
@@ -359,11 +349,9 @@ def build(masters_dir):
             row['why'] = REMADE[f]
             if f in SAME_BY_DESIGN:
                 row['sameByDesign'] = SAME_BY_DESIGN[f]
-            row['usedBy'] = users(f, names)
         else:
             row['disposition'] = 'dropped'
             row['why'] = 'nothing in the repository names it'
-            row['usedBy'] = users(f, names)
         row['dataSha256'] = hashes[f]
         rows.append(row)
 
