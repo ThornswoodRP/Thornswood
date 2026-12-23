@@ -104,8 +104,11 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-combat.js` | Combat, Whole server |
 | `thornswood-menu-fees.js` | Fares and fees |
 | `thornswood-menu-engine.js` | Recipes, Weapon damage and Spell damage |
-| `thornswood-menu-world.js` | Time and weather, Economy, Spawns, Patrols, World NPCs, Announcements |
-| `thornswood-menu-server.js` | Server health and the restart |
+| `thornswood-menu-world.js` | Economy, Patrols and World NPCs, the banner, and what the three World pages below share |
+| `thornswood-menu-world-time.js` | World, Time and weather |
+| `thornswood-menu-world-spawns.js` | World, Spawns |
+| `thornswood-menu-world-announce.js` | World, Announcements, and the restart |
+| `thornswood-menu-server.js` | Server health |
 | `thornswood-menu-roles.js` | Roles |
 
 A new page is a new `thornswood-menu-<page>.js`, its tab in
