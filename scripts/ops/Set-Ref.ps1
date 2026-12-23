@@ -348,7 +348,8 @@ if ($OnGitHub) {
         $env:GIT_CONFIG_KEY_0 = 'http.extraheader'
         $env:GIT_CONFIG_VALUE_0 = "AUTHORIZATION: basic $basic"
         $env:GIT_TERMINAL_PROMPT = '0'
-        $dir = Join-Path ([IO.Path]::GetTempPath()) ('set-ref-' + [Guid]::NewGuid().ToString('N'))
+        if (-not $env:RUNNER_TEMP) { Die 'RUNNER_TEMP is not set, so this is not a workflow run and there is nowhere to push from.' }
+        $dir = Join-Path $env:RUNNER_TEMP ('set-ref-' + [Guid]::NewGuid().ToString('N'))
         try {
             $said = @(& git init -q --bare $dir 2>&1 | ForEach-Object { "$_" })
             if ($LASTEXITCODE) { Die ('git would not make a repository to push from (' + ($said -join ' ') + '). Nothing was changed.') }

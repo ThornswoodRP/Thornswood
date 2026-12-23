@@ -200,7 +200,7 @@ function OnGitHub([hashtable]$envs, [hashtable]$state) {
     foreach ($k in $state.Keys) { $base[$k] = $state[$k] }
     $global:TSgh = $base
     $global:TScalls = @()
-    $all = @{ GITHUB_ACTIONS = 'true'; GH_TOKEN = 'run-token'; GITHUB_REPOSITORY = 'owner/repo'; GITHUB_API_URL = 'https://api.test'
+    $all = @{ GITHUB_ACTIONS = 'true'; GH_TOKEN = 'run-token'; GITHUB_REPOSITORY = 'owner/repo'; GITHUB_API_URL = 'https://api.test'; RUNNER_TEMP = [IO.Path]::GetTempPath()
               REF_TAG = ''; REF_DELETE_BRANCH = ''; REF_DELETE_BRANCHES = ''; REF_DELETE_TAG = ''; REF_DELETE_DRAFT = ''; REF_PUBLISH_LAUNCHER = ''; REF_RETAG_LAUNCHER = ''
               REF_COMMIT = $main; REF_MESSAGE = ''; REF_DEFAULT_BRANCH = 'main' }
     foreach ($k in $envs.Keys) { $all[$k] = $envs[$k] }
