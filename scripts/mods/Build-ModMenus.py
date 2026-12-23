@@ -134,8 +134,9 @@ interface\\racesex_menu.swf (RaceMenu.bsa) and the collection's scripts:
   - Sculpt and the paints are NiOverride too, and the same is true of them.
 The slider page opens on RACE and rebuilds the list whenever the game sends
 its categories. The game's own categories stay in order. Height is the
-only Papyrus slider, in BODY beside Weight. Native color sliders each go
-under COLORS and native warpaint goes under PAINTS (#8018). NiOverride
+only Papyrus slider, in BODY beside Weight. Each native color slider is
+listed once (#8018): skin tone in BODY and hair color in HAIR (#9531), war
+paint under PAINTS, the face's other tints under COLORS. NiOverride
 overlay slots are not part of the multiplayer appearance record.
 insert_actions recalculates the branches and function lengths affected by
 new actions and every edited tag is checked again.
@@ -144,12 +145,17 @@ Usage, with the collection's archives in a Data folder (read, never written):
     python scripts/mods/Build-ModMenus.py --data <Data>           write the recipe
     python scripts/mods/Build-ModMenus.py --data <Data> --check   say whether it is what this writes
     --recipe <file>   where the recipe goes (default launcher\\app\\FromGameModMenus.cs)
+With no copy of the collection, one menu at a time from its file on Nexus
+Mods (#9531). It runs main's copy of this script, so an edit is merged first:
+    pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 19080 -FileId 743640 -Movie RaceMenu.bsa/interface/racesex_menu.swf -Functions RaceMenu.SetSliders -Made'
+    python scripts/mods/Build-ModMenus.py --take <what it printed, in a file>
 Exit 1 when a check fails or a file cannot be read. Plain Python: RaceMenu.bsa
 is LZ4 packed, and scripts\\dev\\bsa.py reads that without any module.
 """
 
 import argparse
 import hashlib
+import json
 import os
 import struct
 import sys
@@ -740,24 +746,47 @@ OVERLAY_START = bytes.fromhex('960400040308ef4e96020008044e960300091f014e9603000
 OVERLAY_LENGTH = 790
 STACK_NOOP = b'\x4c\x17'  # duplicate the existing top and pop the duplicate
 
-# SetSliders first used the original FACE or HAIR flag plus COLOR. Give
-# each tint only COLOR, then move the native War Paint slider to PAINTS
-# after RaceMenu refines its tint type using the actual slider.
+# SetSliders first gave each color slider the game's category plus COLOR, so it
+# was listed twice. Each is listed once (#8018), where people look for it
+# (#9531): skin tone under BODY beside Sex and Weight, hair color under HAIR
+# beside the hair, war paint under PAINTS, and the face's other tints under
+# COLORS. COLOR_FILTER gives every one COLOR alone; place_color_slider moves
+# the three, after RaceMenu has refined the tint type from the slider itself.
+# With skin tone and hair color under COLORS too, the ninth tab of ten, a
+# tester reported both as missing.
 COLOR_FILTER_BEFORE = bytes.fromhex(
     '960300093e011c9605000895093e011c96020008954e960200080c1c960300091c014e474f')
 COLOR_FILTER = bytes.fromhex(
     '960300093e011c960700089507002000004f')  # entryObject.filterFlag = CATEGORY_COLOR
 SLIDER_READY = bytes.fromhex('960300093e011c960300095e019b0e00000100726163654d656e75000500960100023e4f')
-PAINT_FILTER = bytes.fromhex(
-    '960300093e011c96020008954e96050007002000004912'  # if (entryObject.filterFlag != COLOR)
-    '9d02000000'
-    '960300093e011c9603000950014e96050007070000004912'  # or if (entryObject.tintType != 7)
-    '9d02000000'                                     # insert_actions sets the branch length
-    '960300093e011c960700089507004000004f')           # entryObject.filterFlag = CATEGORY_WARPAINT
+CATEGORY_BODY, CATEGORY_HAIR, CATEGORY_COLOR, CATEGORY_WARPAINT = 4, 256, 8192, 16384
+# RaceMenuDefines.TINT_TYPE_SKINTONE, TINT_TYPE_HAIR and TINT_TYPE_WARPAINT.
+COLOR_PLACES = ((6, CATEGORY_BODY), (128, CATEGORY_HAIR), (7, CATEGORY_WARPAINT))
+
+
+def place_color_slider():
+    """if (entryObject.filterFlag == COLOR), the category its tint type has in
+    COLOR_PLACES; any other tint stays under COLOR."""
+    def field(name):
+        return (('push', 'entryObject'), 'get-var', ('push', name), 'member')
+
+    code = [*field('filterFlag'), ('push', CATEGORY_COLOR), 'equal', 'not', ('if', 'done')]
+    for tint, category in COLOR_PLACES:
+        code += [*field('tintType'), ('push', tint), 'equal', 'not', ('if', 'after-%d' % tint),
+                 ('push', 'entryObject'), 'get-var', ('push', 'filterFlag'), ('push', category), 'set',
+                 'after-%d:' % tint]
+    return _menu_actions(*code, 'done:')
+
+
+# onChangeColor sends a color picked for one of the game's own sliders by the
+# slider, and one picked for a paint by its tint index. It told them apart by
+# the COLOR category. The category now only says where a row is listed, so ask
+# what the row is: r3.type (c146) == ENTRY_TYPE_SLIDER.
+ENTRY_TYPE_SLIDER = 2
 COLOR_CALLBACK_BEFORE = bytes.fromhex('960400040308954e960200080c1c960300091c014e60')
-COLOR_CALLBACK_MASK = (
-    bytes.fromhex('960400040308954e9605000700600000')   # filterFlag, COLOR | WARPAINT
-    + bytes.fromhex('960100031760'))                  # push undefined, pop, bitwise AND
+COLOR_CALLBACK = (
+    bytes.fromhex('960400040308924e960500') + b'\x07' + struct.pack('<i', ENTRY_TYPE_SLIDER)
+    + bytes.fromhex('960100031749'))                  # push undefined, pop, Equals2
 
 # The first category is pressed once the list is made, which ALL's press did
 # before. Put in just before the list's last requestInvalidate, after the
@@ -834,15 +863,12 @@ def edit_racemenu(plain):
     assert left >= 5 and (left - 5) % 2 == 0
     edits += edit_once(plain, COLOR_FILTER_BEFORE, COLOR_FILTER + jump(left - 5) + STACK_NOOP * ((left - 5) // 2),
                        what + ', the original overlapping filters')
-    edits += edit_once(plain, COLOR_CALLBACK_BEFORE, COLOR_CALLBACK_MASK, what + ', the slider callback mask')
-    branch = b'\x9d\x02\x00'
-    paint_branches = [(offset + 3, slider)
-                      for offset in (PAINT_FILTER.index(branch), PAINT_FILTER.rindex(branch))]
+    edits += edit_once(plain, COLOR_CALLBACK_BEFORE, COLOR_CALLBACK, what + ', what a picked color is sent for')
     edits += insert_actions(plain, [(end, remember + press, [(len(remember) + k, end)]),
                                     (watch_at, _watch_race_categories(), []),
                                     (at, keep, [(len(KEEP_HEIGHT_HEAD) + 3, step)]),
                                     (label, PAINT_LABEL, []),
-                                    (slider, PAINT_FILTER, paint_branches)], what)
+                                    (slider, place_color_slider(), [])], what)
     edits.sort()
     for (a, n, _), (b, _, _) in zip(edits, edits[1:]):
         if a + n > b:
@@ -1040,11 +1066,16 @@ def apply(a, edits):
 
 
 def make(data, menu):
-    name, mod, archive, source, path, edit, kind = menu
+    archive, source = menu[2], menu[3]
     where = os.path.join(data, archive)
     if not os.path.isfile(where):
         raise SystemExit('STOP. %s is not in %s. Give --data the Data folder the collection is in.' % (archive, data))
-    src = read_archive(where, source)
+    return make_from(read_archive(where, source), menu)
+
+
+def make_from(src, menu):
+    """The menu made from the mod's own file, src, and the edits that make it."""
+    name, mod, archive, source, path, edit, kind = menu
     plain = unpack(src, source) if kind == 'movie' else src
     edits, said = edit(plain)
     edits.sort()
@@ -1062,8 +1093,28 @@ def cs(s):
     return s.replace('\\', '\\\\')
 
 
-def recipe(made):
+def block(m):
+    """One menu's recipe, as it stands in the launcher's file."""
     i2, i3, i4 = ' ' * 8, ' ' * 12, ' ' * 16
+    return [i2 + 'public static readonly MenuRecipe %s = new MenuRecipe' % m['name'],
+            i2 + '{',
+            i3 + 'Mod = "%s",' % m['mod'],
+            i3 + 'Archive = "%s",' % m['archive'],
+            i3 + 'Source = "%s",' % cs(m['source']),
+            i3 + 'SourceSize = %d,' % len(m['src']),
+            i3 + 'SourceSha256 = "%s",' % hashlib.sha256(m['src']).hexdigest(),
+            i3 + 'Path = "%s",' % cs(m['path']),
+            i3 + 'Size = %d,' % len(m['made']),
+            i3 + 'Sha256 = "%s",' % hashlib.sha256(m['made']).hexdigest(),
+            i3 + 'Edits = new[]',
+            i3 + '{',
+            *(i4 + 'new MenuEdit(%d, %d, "%s"),' % e for e in m['edits']),
+            i3 + '},',
+            i2 + '};']
+
+
+def recipe(made):
+    i2 = ' ' * 8
     L = ['// Written by scripts\\mods\\Build-ModMenus.py from the collection\'s SkyUI, SkyHUD,',
          '// moreHUD and RaceMenu archives. Run it again rather than editing this; an edit',
          '// here fails the launcher\'s byte for byte check (#3113).',
@@ -1072,26 +1123,35 @@ def recipe(made):
          '    public sealed partial class MenuRecipe',
          '    {']
     for m in made:
-        L += [i2 + 'public static readonly MenuRecipe %s = new MenuRecipe' % m['name'],
-              i2 + '{',
-              i3 + 'Mod = "%s",' % m['mod'],
-              i3 + 'Archive = "%s",' % m['archive'],
-              i3 + 'Source = "%s",' % cs(m['source']),
-              i3 + 'SourceSize = %d,' % len(m['src']),
-              i3 + 'SourceSha256 = "%s",' % hashlib.sha256(m['src']).hexdigest(),
-              i3 + 'Path = "%s",' % cs(m['path']),
-              i3 + 'Size = %d,' % len(m['made']),
-              i3 + 'Sha256 = "%s",' % hashlib.sha256(m['made']).hexdigest(),
-              i3 + 'Edits = new[]',
-              i3 + '{']
-        L += [i4 + 'new MenuEdit(%d, %d, "%s"),' % e for e in m['edits']]
-        L += [i3 + '},',
-              i2 + '};',
-              '']
+        L += block(m) + ['']
     L += [i2 + '/// <summary>Every mod menu FromGame makes, in this order.</summary>',
           i2 + 'public static readonly MenuRecipe[] Mods = { %s };' % ', '.join(m['name'] for m in made),
           '    }', '}', '']
     return '\n'.join(L)
+
+
+def take(said, path):
+    """Puts the recipe of one menu that List-MovieActions.py --made printed
+    into the launcher's file, in place of the one that is there."""
+    rows = [json.loads(line) for line in said.splitlines() if line.startswith('{"wants"')]
+    if len(rows) != 1:
+        raise SystemExit('STOP. That output holds %d recipes and this takes one. The reader prints one when the '
+                         'launcher\'s file does not have it yet.' % len(rows))
+    lines = rows[0]['wants']
+    with open(path, encoding='utf-8', newline='') as f:
+        text = f.read()
+    end = '\r\n' if '\r\n' in text else '\n'
+    have = text.split(end)
+    if have.count(lines[0]) != 1:
+        raise SystemExit('STOP. %s has no recipe that starts "%s".' % (path, lines[0].strip()))
+    at = have.index(lines[0])
+    to = have.index(lines[-1], at) + 1
+    pinned = [line for line in lines if 'SourceSha256' in line]
+    if not pinned or pinned != [line for line in have[at:to] if 'SourceSha256' in line]:
+        raise SystemExit('STOP. That recipe was made from another version of the mod\'s file than the one in %s.' % path)
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(end.join(have[:at] + lines + have[to:]))
+    return lines[0].split()[4]
 
 
 def main(argv=None, menus=None):
@@ -1102,7 +1162,12 @@ def main(argv=None, menus=None):
     ap.add_argument('--data', default=DATA)
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--recipe', default=RECIPE)
+    ap.add_argument('--take', default='')
     args = ap.parse_args(argv)
+    if args.take:
+        with open(args.take, encoding='utf-8-sig') as f:
+            print('wrote %s in %s' % (take(f.read(), args.recipe), args.recipe))
+        return 0
     made = [make(args.data, m) for m in (MENUS if menus is None else menus)]
     for m in made:
         print('%-42s %s: %s bytes from %s bytes (sha256 %s), %d edits' % (
