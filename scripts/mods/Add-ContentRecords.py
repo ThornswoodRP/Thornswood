@@ -3059,9 +3059,7 @@ def village_drivers():
 def tier_copies_end():
     """The first object id past the dungeon tier copies (dungeon_copies.plan)."""
     import dungeon_copies
-    doc = dungeon_copies.load()
-    copies = sum(len(place['tiers']) - 1 for place in doc['places'])
-    return int(doc['copyIds']['first'], 16) + copies * int(doc['copyIds']['step'], 16)
+    return dungeon_copies.end(dungeon_copies.load())
 
 
 def claimed_ids():

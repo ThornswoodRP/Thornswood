@@ -304,14 +304,32 @@ let sealedView = null;
 // ===================================================================== the real line
 {
   const tiers = JSON.parse(read('game/data/dungeon-tiers.json'));
-  const line = tiers.places.filter(p => (p.tiers || [])[0] === 5).map(p => p.name);
+  // A Legend is every place with a tier 5, in the table's order, as the
+  // legends block reads them: the place as it stands when tier 5 is all it
+  // offers, or its own tier 5 copy when it offers lower tiers too
+  // (Labyrinthian, Dead Men's Respite and Dimhollow Crypt: the designer's
+  // tiers, #9587).
+  const legendRooms = function (p) {
+    if ((p.tiers || [])[0] === 5) return p.cells;
+    const copy = (p.copies || {})['5'];
+    return copy ? Object.keys(copy.cells).map(k => copy.cells[k]) : [];
+  };
+  const line = tiers.places.filter(p => legendRooms(p).length).map(p => p.name);
   yes('the real line: thirteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line)',
     JSON.stringify(line) === JSON.stringify(['Labyrinthian', "Ysgramor's Tomb", 'Snow Veil Sanctum', 'Raldbthar', 'Mzinchaleft',
       "Dead Men's Respite", 'Dimhollow Crypt', 'Nightcaller Temple', 'Volkihar Ruins', "Dustman's Cairn",
       'Morvunskar', "Hob's Fall Cave", 'Korvanjund']));
-  yes('the real line: each Legend is tier 5 only, with no copies, and shares no room with another place',
-    tiers.places.filter(p => (p.tiers || [])[0] === 5).every(p => JSON.stringify(p.tiers) === '[5]' && !Object.keys(p.copies || {}).length) &&
-    (function () { const all = []; tiers.places.forEach(p => p.cells.forEach(c => all.push(c.toLowerCase()))); return new Set(all).size === all.length; })());
+  yes('the real line: a Legend is its tier 5 rooms alone, tier 5 is its last tier, and no room is two places\' or two tiers\'',
+    tiers.places.filter(p => legendRooms(p).length).every(p => p.tiers[p.tiers.length - 1] === 5 &&
+      ((p.tiers.length === 1 && !Object.keys(p.copies || {}).length) || legendRooms(p).every(c => p.cells.indexOf(c) < 0))) &&
+    (function () {
+      const all = [];
+      tiers.places.forEach(p => {
+        p.cells.forEach(c => all.push(c.toLowerCase()));
+        Object.keys(p.copies || {}).forEach(t => Object.keys(p.copies[t].cells).forEach(k => all.push(p.copies[t].cells[k].toLowerCase())));
+      });
+      return new Set(all).size === all.length;
+    })());
 }
 
 // ===================================================================== C. where it is asked

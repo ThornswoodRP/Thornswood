@@ -179,7 +179,10 @@ if (block) {
   yes('and each copy of its rooms is the copy\'s tier',
     api.tierOf('224000:Thornswood-Content.esp') === 2 && api.tierOf('228000:Thornswood-Content.esp') === 3 &&
     api.tierOf('234000:thornswood-content.esp') === 4);
-  yes('a tier 5 place with no copies is tier 5', api.tierOf('83559:Skyrim.esm') === 5 && api.tierOf('15254:Skyrim.esm') === 5);
+  yes('a tier 5 place with no copies is tier 5 (Ysgramor\'s Tomb)', api.tierOf('15254:Skyrim.esm') === 5);
+  // #9587: Labyrinthian offers tiers 1 to 5 (Patrick's answer C, 20 Dec 2026).
+  yes('Labyrinthian as Skyrim has it is tier 1 and its last copy is its Legend tier 5',
+    api.tierOf('83559:Skyrim.esm') === 1 && api.tierOf('2f8000:Thornswood-Content.esp') === 5);
   yes('every room of every place and copy has its tier', TIERS.places.every(function (p) {
     return p.cells.every(function (c) { return api.tierOf(c) === p.tiers[0]; }) &&
       Object.keys(p.copies || {}).every(function (t) {
