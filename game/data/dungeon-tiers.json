@@ -798,9 +798,8 @@
       "copies": {},
       "bosses": {
         "4": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm"
         }
       }
     }

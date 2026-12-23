@@ -574,7 +574,8 @@ class APlaceOfAnotherMasters(unittest.TestCase):
         # #9928: its named dragon priest, whom Skyrim marks as the boss, is cut.
         row = [p for p in DC.load()['places'] if p['name'] == 'Kolbjorn Barrow'][0]
         self.assertEqual((row['tiers'], row['cells'], row['copies']), ([4], ['142ee:Dragonborn.esm'], {}))
-        self.assertEqual(row['bosses']['4']['base'], 'b7988:Skyrim.esm')
+        # One creature, not a list to draw from: the door's words name it.
+        self.assertEqual(row['bosses']['4'], {'word': 'a dragon priest', 'base': '2025c:Skyrim.esm'})
 
 
 class TheCast(unittest.TestCase):

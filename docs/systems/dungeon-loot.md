@@ -119,11 +119,10 @@ a quest stay as they are.
 The boss of the end chest's room is the tier's own: a draugr lord at
 tier 2 in a barrow, and a bandit leader at tiers 3 and 4. Where Skyrim's
 named boss is not in the game (Sigdis in Geirmund's Hall, Mikrul in
-Folgunthur, the warlock of Harmugstahl), a boss of the same kind stands
-in its place, and Ysgramor's Tomb, whose boss only a quest switched on,
-and Kolbjorn Barrow, whose named dragon priest is not in the game, each
-have a draugr lord. Malkoran, whom Skyrim never marks as Kilkreath's boss,
-is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
+Folgunthur, the warlock of Harmugstahl, the dragon priest of Kolbjorn
+Barrow), a boss of the same kind stands in its place, and Ysgramor's Tomb,
+whose boss only a quest switched on, has a draugr lord. Malkoran, whom
+Skyrim never marks as Kilkreath's boss, is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
 lock that rises with the tier: Novice at tier 2, Apprentice at tier 3, Adept
 at tier 4 and Expert at tier 5, so bring a lockpick. At tier 1 the end chest
 opens with no lockpick, as the template has it. The door's panel says all
