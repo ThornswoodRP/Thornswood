@@ -138,9 +138,6 @@ link, and the old line goes.
 - **The company's haul fee and the notice board's job fee are separate.** 22
   Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
-- **The lore names two or three Nord and Dunmer shipping houses** as story
-  prep, open for people to take over. 22 Oct 2026,
-  [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
 - **Only a Guard of a hold pins a wanted poster on its board, in the hold's
   name.** (q-ui-wanted-poster) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
@@ -157,6 +154,9 @@ link, and the old line goes.
 - **The two people in a trade are not told when staff watch it; every watch is
   on the staff record.** (q-ui-trade-watch) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **The lore names two or three Nord and Dunmer shipping houses** as story
+  prep, open for people to take over. 22 Oct 2026,
+  [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
 
 ## Items and coin
 

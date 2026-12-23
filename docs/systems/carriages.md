@@ -89,8 +89,9 @@ that driver's stops and fares (`game/ui/thornswood-ride.js`, #1635). The
 normal server activation and the compatibility NPC press resolve the same
 server driver. Its confirmed reference is mapped to the current local actor
 so the fare panel replaces only that driver's vanilla dialogue.
-Ride takes the fare, puts the two courts' shares toward their coffers
-(#9846), and moves you,
+Ride takes the fare into the departure hold's drop box, as real gold
+(#2298), on a server from before #9846. Now it takes the fare, puts the two
+courts' shares toward their coffers, and moves you,
 once. A short pack is refused and keeps its gold, and the panel stays
 open with the reason. Walking out of reach of the driver closes it.
 The fares are the table above.

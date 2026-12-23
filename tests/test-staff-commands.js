@@ -615,7 +615,7 @@ function join(pid, name, tok) {
     let welcomed = false;
     const heard = [];
     const hush = [];
-    const who = new Map();
+    const who = new Map(); // their rows by profile id, as text
     sockets.push(ws);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', profileId: pid, name: name }));
     ws.onmessage = (ev) => {
@@ -628,11 +628,11 @@ function join(pid, name, tok) {
       if (m.t === 'hush') { hush.push(m); }
       if (m.t === 'pos') {
         who.clear();
-        for (const [id, row] of Object.entries(m.who || {})) { who.set(id, row); }
+        for (const [id, row] of Object.entries(m.who || {})) who.set(id, row);
       }
       if (m.t === 'moved') {
-        for (const [id, row] of Object.entries(m.who || {})) { who.set(id, row); }
-        for (const id of (m.gone || [])) { who.delete(String(id)); }
+        for (const [id, row] of Object.entries(m.who || {})) who.set(id, row);
+        for (const id of (m.gone || [])) who.delete(String(id));
       }
     };
     // Refused at the handshake (#1303, #1337): no socket, so nothing to say on.
@@ -640,6 +640,8 @@ function join(pid, name, tok) {
     ws.onclose = () => { if (!welcomed) { done({ refused: true }); } };
   });
 }
+/* The row one person was told about another, empty when there is none. */
+function rowOf(told, pid) { return told.who.get(String(pid)) || {}; }
 async function commands() {
   const r = await fetch(base + '/commands');
   try { return (await r.json()).commands || []; } catch (e) { return []; }
@@ -693,8 +695,8 @@ function python(args) {
       { profileId: SERA, pos: [100, 0, 0], angleZ: 0, cell: 'Whiterun', name: 'Sera', actor: 2 }
     ] }) });
   yes('a silenced row carries hush and the speaking mark is closed',
-      await until(() => { const row = sera.who.get(String(BJORN)); return row && row.hush === 1 && row.talk === 0; }, 3000));
-  yes('and somebody who is not silenced has no hush on their row', !sera.who.has(String(SERA)) || sera.who.get(String(SERA)).hush !== 1);
+      await until(() => rowOf(sera, BJORN).hush === 1 && rowOf(sera, BJORN).talk === 0, 3000));
+  yes('and somebody who is not silenced has no hush on their row', !sera.who.has(String(SERA)) || rowOf(sera, SERA).hush !== 1);
   const seraBefore = sera.heard.length;
   bjorn.say('hello everybody');
   yes('a line from somebody silenced is answered to them alone',
@@ -718,7 +720,7 @@ function python(args) {
       bjorn.hush.some((m) => m.profileId === BJORN && m.on === false) &&
       sera.hush.some((m) => m.profileId === BJORN && m.on === false));
   yes('and the next row drops hush',
-      await until(() => sera.who.has(String(BJORN)) && sera.who.get(String(BJORN)).hush !== 1, 3000));
+      await until(() => sera.who.has(String(BJORN)) && rowOf(sera, BJORN).hush !== 1, 3000));
 
   // ---------------------------------------------------------------- C --
   console.log('\nthe bot:');
