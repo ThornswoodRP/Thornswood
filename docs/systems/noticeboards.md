@@ -68,15 +68,25 @@ board. You use it standing at the board, within 400 of it. The server
 stands the box beside its board and turns it with the board, and what is
 in it is the server's own record, never a chest's contents.
 
+The box opens like a chest: what is in it for you on one side and your
+pack on the other, with the kinds of thing along the top and a box to
+find one by name. Pick a line and take it or put it in, or press Take
+all shown for every line the list is showing.
+
 What goes in:
 
 - Gold. Gold you put in pays what you owe on your rent first, rent you
   still owe on a place you no longer hold before the rest (#3893).
-- Something left for somebody who was not there to take it, a Free
-  Skyrim Trading Company drop off: you pick it from your pack and name who
-  it is for, and the hold's steward hands it out.
+- Something left for somebody who was not there to take it. You pick it
+  from your pack and write who it is for. It costs 20 gold, and the
+  person collects it here.
+- What a parcel, a market stall or a ship was still holding when its
+  time was up, for whoever it belongs to.
 - What you owe the hold in weekly tax: gold you put in pays that after your
   rent, and it goes on to the court's coffer (#9846).
+
+A sealed letter for you that no courier has taken is on the box's list too,
+to collect there yourself; the courier's pay goes back to whoever wrote it.
 
 Fares and board fees never go in. The court's share of each goes into the
 court's coffer ([Offices](offices.md#a-court-on-the-office-pages)), and the
@@ -84,16 +94,21 @@ rest leaves the world.
 
 Who sees and takes what:
 
-- Anybody sees only what they put in themselves, gold included: only the
-  gold they added, never the box's total. They may take back what they
-  put in, rent included, and then that rent is owed again.
-- That hold's officers, its Court, its Guards, its Jarl and its
-  Steward, each by the hold's Discord role (#2551), see
-  everything in it and may take anything. Only they get Records: every
-  deposit and every take, by character name, what, how much, and when,
-  newest first. An officer taking gold somebody paid rent with leaves the
-  rent paid. Rent a steward was handed in person and marked paid on the
-  Office tab is in the same record (#3895).
+- Anybody sees what they put in themselves, gold included, and what is
+  there for them: only the gold they added, never the box's total. They
+  may take back what they put in, rent included, and then that rent is
+  owed again. Rent gold is never shown to anybody outside the court.
+- The hold's Guards are anybody here (Patrick, 21 Dec): what they put in
+  and what is left for them, and nothing else.
+- The hold's Court sees and takes rent gold, a market stall's rent and the
+  court's share of the fees, besides its own.
+- The Steward and the Jarl, each by the hold's Discord role (#2551), see
+  everything in it and may take anything, fares included. An officer
+  taking gold somebody paid rent with leaves the rent paid.
+- Records are the Jarl's and the Steward's: every deposit and every take,
+  by character name, what, how much, and when, newest first, with the
+  fares under one line a driver that opens. Rent a steward was handed in
+  person and marked paid on the Office tab is in the same record (#3895).
 
 Paying rent through the box never moves the rent clock, and neither does
 taking the gold back (#3891): the next rent falls due when it would have.
@@ -103,9 +118,9 @@ nobody is told to type (Patrick, 4 Oct).
 
 ## A notice and a job
 
-Every post has a title and a body (Patrick, 15 Oct, #2554). Make a post
-is a button in the foot of the board's panel, apart from the list, so
-the posts above it scroll. It asks for a title, up to 60 characters,
+Every post has a title and a body (Patrick, 15 Oct, #2554). The board is
+a wall of papers, each pinned up as what it is, with its buttons beside
+it. Pin a note is the first of them. It asks for a title, up to 60 characters,
 the body, up to 600, and Job or Notice. Both the title and the body are
 needed. The server checks both lengths as well as the page, and refuses
 an empty or too long one with a plain line before any gold is taken.
@@ -115,19 +130,26 @@ backslashes, line breaks, repeated spaces and indentation. A refused
 post leaves that draft in the form. If you reach another hold's board
 before the post arrives, nothing is posted and no gold is taken.
 
-A notice defaults to 20 gold. Stewards set notice and job fees at their own board. It is read only. There is nothing to take.
+A notice defaults to 20 gold. It is read only. There is nothing to take.
+A Steward sets all five fees at their own board, with Board fees: notice,
+job, letter, parcel and haul. Board takings shows the Steward what was
+posted in the last 7 days, the fees it paid and what of that went to the
+court.
 
 A job defaults to 30 gold and its reward, a whole number of gold above nothing,
 taken together. The fee is the board's. The reward is held on the
 hold's ledger, the way a haul's pay is held, until the person who posted
-the job says it is done with Pay the reward on it, at that board. Then
+the job says it is done with Say it is done, under Posted in My jobs, at that board. Then
 the whole reward goes to whoever took it. The server does not judge
 whether a job was done; its poster says so.
 
-A wanted poster names a person, what they are wanted for, and a written bounty.
+A wanted poster names a person, what they are wanted for, a written bounty
+and whether they are wanted alive. Only a Guard of the hold pins one, at
+that hold's board, and it goes up in the hold's name (Patrick, 21 Dec).
 Pinning one costs the board's job fee. The bounty is agreed and settled in
-character. A guard, Steward or staff member can mark it Settled when it has
-been taken. That removes the paper and transfers no gold. Existing posters
+character. Whoever goes after it takes it like a job. Under Taken bounties a
+guard, Steward or staff member marks it Settled, which removes the paper and
+transfers no gold, or puts it back up for somebody else. Existing posters
 whose rewards were held before this change retain their original payout.
 The game does not detect crimes or use Skyrim's own bounty system.
 
@@ -141,14 +163,22 @@ dev, and in alpha nothing is carried over.
 The fees are the same for everybody. The [Merchant's Guild](merchants-guild.md)
 is the NPC traders; people cannot join it for a discount.
 
-A haul is a job with a pay and a destination. The posting fee is still
-this fee. The pay is extra. See
+A proclamation is the hold's own paper. Its Court or its Jarl posts it,
+under the hold's name and at no fee, until it is taken down or for 7 or 30
+days, whichever they pick. A Guard cannot take one down.
+
+Somebody with a business can post for it: a job, a haul or its price list,
+each in the business's name. There is one price list a business, and
+pinning it again puts up the new one. Every price on it can be changed as
+it is pinned.
+
+A haul is a job with a pay and a destination, and a posting fee of its own.
+The pay is extra. See
 [Free Skyrim Trading Company](trading-company.md).
 
 A letter is a job with one character at the other end. You post it
 from the board's panel: Write a letter, with who it is for and the
-words. The words are the letter, up to 300 characters, the same cap
-as `/ooc`.
+words. The words are the letter, up to 600 characters.
 
 Who it is for is picked, not typed (Patrick, 30 Nov, #4834): the list
 is your friends, the characters whose names you know (#7476), and two
@@ -157,7 +187,7 @@ one character, by its profile, so somebody else who carries the same
 name is not it. A friend who is not in the world can be written to.
 With no friends yet, the panel says so and offers no letter.
 
-It costs 35 gold up front. 20 is the default board fee. Fees are split between the court's coffer and gold removed from circulation. The default split is 50/50, configurable for each hold and post type.
+It costs 35 gold up front. 20 is the default letter fee. Fees are split between the court's coffer and gold removed from circulation. The default split is 50/50, configurable for each hold and post type.
 15 is the courier's pay, and it is held
 the way a haul's pay is held. If the gold is not there, nothing is
 posted.
@@ -174,7 +204,11 @@ does not judge what the letter says. It checks the character. A
 letter for a character that ends is for nobody, since the profile
 comes back as a new character: its sender takes it down for the 15.
 
-Put it back puts the letter back on the board. Take down, by the
+A letter handed to you stays with you. The words are kept so you can read
+them again, a parcel's letter too, until you delete them (Patrick, 21 Dec),
+also when whoever wrote it is gone.
+
+Hand it back puts the letter back on the board. Take down, by the
 sender, before it is delivered, returns the 15 and keeps the board fee. A
 letter somebody has taken stays up until they hand it back or deliver
 it. There is no cooldown. The sender's gold is the limit.
@@ -213,30 +247,29 @@ Clicking the board shows the one you are standing at. The Esc menu's Boards show
 town's, from anywhere: under Boards, pick the town. That one is read
 only, and Your jobs is under it.
 
-The newest 10 that are still up are the wall. Each keeps the number of
-its real place in the list. A notice taken down leaves a gap in the
-numbers rather than sliding the newer ones down.
+The newest 40 that are still up are on it, and every proclamation still in
+force however old it is. Older ones stay in the book. Find on every paper
+narrows the board to the papers with those words. A bounty somebody has
+taken comes off the wall and is under Taken bounties.
 
-Older ones stay in the book. They are not on the wall. The line under
-the ten says how many are older. The buttons use the numbers on the
-wall.
-
-A notice or a job shows its title, Job or Notice, a job's reward, who
-posted it and when. Regular readers see Taken; guards, Stewards and staff can see the taker's name. Read opens it:
-its body, and Take on a job. The Esc menu's Boards shows the title and the body together.
-A letter line says it is a letter, and names who it is for.
+A paper shows its title, the first lines of its body, a job's reward, who
+posted it and when. Regular readers see Taken; guards, Stewards and staff can see the taker's name.
+Clicking a paper opens it:
+its whole body, and Take on a job. The Esc menu's Boards shows the title and the body together.
+A letter says it is a letter, and names who it is for.
 
 ## Taking, handing back, taking down
 
 Take, beside a job at the board, puts it on your list. A notice cannot
-be taken. A job already taken cannot be taken again. Your jobs is your
-list, every job you have taken in every town: on the board's panel,
-and under Boards in the Esc menu.
+be taken. A job already taken cannot be taken again. My jobs is your
+list: under Taken, every job you have taken in every town, and under
+Posted, the ones you put up here and who took them. The taken ones are
+under Boards in the Esc menu too.
 
-Put it back, at the board you took it from, hands it back, and it is
-open on the board again, its reward still held. The server records who
-took it and when. It does not decide whether a job was done. Pay the
-reward, on the poster's own job once somebody has taken it, pays the
+Hand it back, at the board you took it from, puts it
+on the board again, its reward still held. The server records who
+took it and when. It does not decide whether a job was done. Say it is
+done, on the poster's own job once somebody has taken it, pays the
 taker the whole reward out of the ledger and takes the job down; a taker
 who is away is paid when they are next in the world. A letter's 15 is
 paid when it is delivered to the named person, from gold the sender
@@ -253,7 +286,9 @@ reward comes back to the poster. A job somebody has taken stays up until
 they hand it back.
 
 A guard of the hold takes down any post on its board, taken or not
-(#502), and so does the hold's Jarl (#2551). The fee is not refunded. Gold the post was holding goes back
+(#502), except a proclamation, and so do its Steward, its Jarl (#2551) and
+staff, who take down a proclamation as well: Take down a paper, then the
+paper. The fee is not refunded. Gold the post was holding goes back
 to whoever posted it: a job's reward, a letter's 15, a haul's pay. When they are away it
 is held for them and handed over when they are back. Whoever had taken
 it is told it is off their list. At another hold's board a guard or a
@@ -265,13 +300,14 @@ held reward to their poster. New written bounties do not have escrow.
 
 ## Where this is
 
-The board is a panel. Stand at the message board and click it. Make a
-post, notices and jobs with Read, taking one, Pay the reward, taking
-your own down, handing a job back, Your jobs with
-Put it back on this board's, the line that counts the older ones, and
-leaving a price list are on that panel. Walking away closes it. A
-steward of the hold moves its board from the Office tab of the Esc
-menu. See
+The board is a panel, `game/ui/thornswood-board.js`. Stand at the message
+board and click it. Every button above is on it, the ones that belong to
+an office only for whoever holds it, and the server asks again on every
+press. Walking away closes it, and what was being written is still there
+the next time. The box is `game/ui/thornswood-box.js`. Both are the
+property block's in `game/gamemode/property.ts`. A
+steward of the hold moves its board from the panel or from the Office tab
+of the Esc menu. See
 [Offices](offices.md).
 
 The Esc menu has a Boards tab (#1627): the ten towns, the board of the one you
@@ -282,16 +318,13 @@ Nothing on a board is typed (Patrick, 4 Oct: nothing people do is a
 chat command). The panel and the menu send the server lines nobody is told to
 type, and no help text names them.
 
-Fees of 20 and 30, a post's title of up to 60 and body of up to 600, a
-job's reward held and Pay the reward, the reach of 400, the newest 10,
-the gaps, the older count, Take, Put it back, Take down, Your jobs, and
-a steward moving a board are in the server. The court share goes into the court's coffer and the remainder leaves circulation.
+The court share goes into the court's coffer and the remainder leaves circulation.
 A steward moves one of the ten boards; any other name is refused.
 
 Letters are in the server and on the panels (#1595): Write a letter
-on the board's panel, the 35, the 300 characters, the sealed line on
-the wall and the panels, Take, Put it back, the 15 back on Take
-down, and Hand over a letter on the look prompt, which pays the
+on the board's panel, the 35, the 600 characters, the sealed letter on
+the wall and the panels, Take, Hand it back, the 15 back on Take
+down, and Hand over the letter on the look prompt, which pays the
 courier the 15 out of the ledger it was held on. A letter is for one
 character, picked from the sender's friends and kept by profile
 (#4834). The prompt's row comes from the server's list of who is near
@@ -306,15 +339,20 @@ for one.
 
 Parcels are in the server and on the panel (#4560): Send a parcel on the
 board's panel with the pack's stacks from the server, the 20 and a pay of
-15 or more, the stack held on the parcel, Take, Put it back, Hand over
+15 or more, the stack held on the parcel, Take, Hand it back, Hand over
 on the look prompt into the recipient's pack, the courier paid once that
 pack is saved, and a take down sending the stack to the drop box for its
 sender. Each move of the stack is one pack written with a receipt and the
 register written only once that pack is saved (#4901). Nothing is typed.
 
-Hauls are in the server, on the panel: Send a haul, the 30 fee and
+A letter that was handed over keeps its words on its board's own list in the
+register, and deleting it takes them out; `lettersView` in the property block is the reader's own
+list, which the server sends with everything else about them. The Esc menu's
+inbox does not show it yet.
+
+Hauls are in the server, on the panel: Ask for a haul, the 30 fee and
 the pay on the ledger, the pay and the destination on the wall, and
-Confirm under Hauls that came here at the destination. A haul handed
+Delivered under On the road at the destination. A haul handed
 back is not open again: it comes down, and its pay goes back to the
 poster. A steward sees Take down on every haul. There is no command
 for any of it. See [Free Skyrim Trading Company](trading-company.md).

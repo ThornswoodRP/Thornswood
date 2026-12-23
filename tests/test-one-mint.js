@@ -524,7 +524,8 @@ for (const at of Object.keys(WRITERS)) {
   yes('packFirst\'s cuts only take: goldCut lowers one stack of gold, cutOne one furniture item, and the drop box\'s stack refuses gold',
     /e\.count -= amount;/.test(goldCut) && !/\+=|\+ amount/.test(goldCut) &&
     /e\.count = Number\(e\.count\) - 1;/.test(cutOne) && !/\+=|\+ 1/.test(cutOne) &&
-    /Number\(it\.baseId\) === GOLD_ID[^\n]*\n\s*return 'Your pack changed\. Nothing was put in the box\.'/.test(code));
+    /\nfunction stackAt\(entries, mark, count\) \{(?:(?!\n\})[\s\S])*Number\(it\.baseId\) === 0xF \|\|[^\n]*\{ continue; \}/.test(code) &&
+    /var at = stackAt\(list, mark, n\);\s*\n\s*if \(at < 0\) \{ return 'Your pack changed\. Nothing was put in the box\.'; \}/.test(bodyOf('property/boxLeave') || ''));
   /*
     And three cuts give. The first (#4258): giveCut, which payOwed hands packFirst, adds
     to a pack exactly the rows the register owes that profile, and nothing
@@ -672,8 +673,8 @@ for (const at of Object.keys(WRITERS)) {
   const leave = bodyOf('property/boxLeave') || '';
   const landLeft = bodyOf('property/landBoxLeft') || '';
   yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold item fee, and a fare',
-      cuts.slice().sort().join(',') === '20,cost,cost,cost,cost,n,n' &&
-      /goldCut\(20,/.test(leave) && /fee:\s*20/.test(leave) &&
+      cuts.slice().sort().join(',') === 'BOX_LEAVE_FEE,cost,cost,cost,cost,n,n' && /\bvar BOX_LEAVE_FEE = 20;/.test(code) &&
+      /goldCut\(BOX_LEAVE_FEE,/.test(leave) && /fee: BOX_LEAVE_FEE/.test(leave) &&
       /if \(row\.data\.fee\) funds\[hold\] = \(Number\(funds\[hold\]\) \|\| 0\) \+ row\.data\.fee;/.test(landLeft) &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&

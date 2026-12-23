@@ -236,7 +236,7 @@ function pick(base, cond, name) { return { baseId: base, cond: cond, name: name 
   w.api.panel(ME, []);
   const away = w.shown[0].rows[0];
   yes('A8 away from a forge the panel row has no button and says where to go',
-      away && away.can === false && /mended at a forge/.test(away.where || ''), JSON.stringify(away));
+      away && away.can === false && /^Only at a forge$/.test(away.where || ''), JSON.stringify(away));
   w.at[ME] = [FORGE];
   w.api.panel(ME, []);
   const here = w.shown[1].rows[0];

@@ -32,7 +32,7 @@ for(const [name,word,data]of cases){
    (dialog.getAttribute('aria-labelledby')||'').split(/\s+/).filter(Boolean).some(id=>{const title=p.doc.getElementById(id);return title&&title.textContent.trim();}));
   const labelId=dialog&&dialog.getAttribute('aria-labelledby');
   yes(name+' label points to one mounted title',!!labelId&&p.doc.querySelectorAll('[id="'+labelId+'"]').length===1);
-  yes(name+' keeps its existing modal policy',!!dialog&&dialog.hasAttribute('aria-modal')===(name==='merchant'||name==='ship'));
+  yes(name+' declares no modal of its own',!!dialog&&!dialog.hasAttribute('aria-modal'));
   yes(name+' moves initial focus to a mounted control inside its dialog',!!dialog&&!!p.doc.activeElement&&p.doc.activeElement!==sentinel&&dialog.contains(p.doc.activeElement)&&/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(p.doc.activeElement.tagName));
   const inside=p.doc.activeElement;
   feed();api.open();

@@ -476,9 +476,9 @@ function countsOf(state) {
 
     /stall open <id>                            the lock key at a stall
     /stall claim                                Claim this stall
-    /stall lay <base> <nth> <count> gold <n>    Lay it out, at n gold a piece
-    /stall lay <base> <nth> <count> goods <base> <n>   at n of those a piece
-    /stall price <line> gold <n> | goods <base> <n>
+    /stall lay <base> <mark> <count> gold <n>    Lay it out, at n gold a piece
+    /stall lay <base> <mark> <count> goods <base> <n>   at n of those a piece
+    /stall price <line,line,...> gold <n> | goods <base> <n>
     /stall back <line> <count>                  Take back
     /stall buy <line> <count>                   Buy
     /stall find <words ...>                     what a goods price can name
@@ -515,14 +515,14 @@ function parse(parts) {
     return ID_RE.test(String(p[2] || '')) ? { verb: 'open', id: p[2] } : { why: 'Which stall?' };
   }
   if (verb === 'lay') {
-    var l = { verb: 'lay', base: h(p[2]), nth: n(p[3]), count: n(p[4]), price: price(5) };
-    if (!whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count)) { return { why: 'That cannot be read.' }; }
+    var l = { verb: 'lay', base: h(p[2]), mark: String(p[3]), count: n(p[4]), price: price(5) };
+    if (!whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count)) { return { why: 'That cannot be read.' }; }
     if (!priced(l.price)) { return { why: 'Say a price: a number of gold, or a number of something.' }; }
     return l;
   }
   if (verb === 'price') {
-    var r = { verb: 'price', line: n(p[2]), price: price(3) };
-    if (!whole(r.line)) { return { why: 'That cannot be read.' }; }
+    var r = { verb: 'price', lines: String(p[2] || '').split(',').map(n), price: price(3) };
+    if (r.lines.length > MAX_LINES || !r.lines.every(whole)) { return { why: 'That cannot be read.' }; }
     if (!priced(r.price)) { return { why: 'Say a price: a number of gold, or a number of something.' }; }
     return r;
   }
@@ -540,8 +540,9 @@ function parse(parts) {
 /*
   What the panel shows this person at this stall. Worked out here, never in
   the page: the keeper's own controls only to the keeper, End this claim
-  only to an officer, and the wares to everybody. The keeper is never named:
-  whoever stands at the stall is who sells there.
+  only to an officer, and the wares to everybody. The keeper is named to an
+  officer of the hold and nobody else: whoever stands at the stall is who
+  sells there.
 
     input: { stall, state, viewer, keeperHere, officer, pack, packGold,
              itemName, found, said }
@@ -562,15 +563,17 @@ function stallView(input) {
     });
   }
   if (mineToo) {
-    v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), nth: x.nth, count: x.count, what: x.name }; });
+    v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), mark: x.mark, count: x.count, what: x.name }; });
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
     v.activity = (r.activity || []).map(function (a) {
-      return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text };
+      return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text, sale: a.text !== 'Visited' };
     });
   }
   if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
-  if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
+  if (r && keeper && (mineToo || v.officer)) { v.last = r.last; v.until = r.last + LAPSE_DAYS * DAY; }
+  if (v.officer && input.nameOf) { v.keeper = String(input.nameOf(keeper.actor) || ''); }
+  if (keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }
 

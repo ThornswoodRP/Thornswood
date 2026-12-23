@@ -356,7 +356,7 @@ game\gamemode\merchant-trading-bundle.ts 7
 game\gamemode\mod-settings.ts 4
 game\gamemode\needs.ts 19
 game\gamemode\npc-server-runtime.ts 1
-game\gamemode\property.ts 34
+game\gamemode\property.ts 33
 game\gamemode\scripted-activators.ts 7
 game\gamemode\season.ts 5
 game\gamemode\server-manifest.ts 1

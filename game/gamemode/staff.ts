@@ -102,7 +102,7 @@
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
-                     '/menustaff', '/staffpage'];
+                     '/menustaff', '/watchtrade', '/staffpage'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -553,6 +553,8 @@
         rows.push({ at: row.at, by: String(row.byName || '').slice(0, 80), byProfile: Number(row.by) || 0,
           did: String(row.did).slice(0, 60), who: String(row.whoName || '').slice(0, 80), whoProfile: Number(row.who) || 0,
           why: String(row.why || '').slice(0, 300), minutes: Math.max(0, Number(row.minutes) || 0) });
+        // How many pieces a repair for testing touched, on the rows that say it.
+        if (Number.isSafeInteger(row.items) && row.items > 0) rows[rows.length - 1].items = row.items;
       }
       return { days: days, rows: rows, limited: start > 0, skipped: skipped };
     } catch (e) {
@@ -1923,6 +1925,21 @@
     if (word === '/freeze') {
       if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
       freezePerson(them, reason, pid, me, undefined, pid);
+      return true;
+    }
+    /*
+      /WATCHTRADE: the trade somebody is in, as it happens. It shows what the
+      trade log shows, so it is held by the same permission. The two are not
+      told, and every watch is on the staff record (Patrick, 21 Dec).
+    */
+    if (word === '/watchtrade') {
+      if (!policy || !policy.allows(pid, 'trade', 'admin')) { tell(pid, REFUSED); return true; }
+      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
+      var trading = g.__thornswoodTrade;
+      if (!actorId || !trading) { tell(pid, 'Trading is not running on this server.'); return true; }
+      var seen = trading.watch(actorId, them.actorId);
+      if (seen.why) { tell(pid, seen.why); return true; }
+      record('watchtrade', pid, me, them.pid, them.name, 'with ' + nameOf(seen.a === them.actorId ? seen.b : seen.a), 0);
       return true;
     }
     if (word === '/bring' || word === '/goto') {

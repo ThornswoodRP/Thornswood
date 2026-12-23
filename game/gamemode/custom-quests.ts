@@ -1170,7 +1170,7 @@
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
           check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : ''),
-          gold:payFor(row,open),count:row.count,exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
+          gold:payFor(row,open),count:row.count,foe:row.match||'',exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
           who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
           waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
           recovery:canLeave && (recovered || !kills.verified(held,row.id)),

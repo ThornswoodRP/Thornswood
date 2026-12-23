@@ -201,7 +201,7 @@
   // staff and admin too), before it ever asks for a character.
   var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
     '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk',
-    '/banish', '/unbanish'];
+    '/banish', '/unbanish', '/watchtrade'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
   function passHeld(profileId) {
@@ -1375,7 +1375,7 @@
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      // Its length is the kind's (a letter 6, a haul 7, a parcel 10), and
+      // Its length is the kind's (a letter 6, a haul 8, a parcel 9), and
       // submitBoard checks it, so it is read here whatever its length: a
       // count here as well left out the parcel, which no board could send
       // (#9818).
@@ -1392,7 +1392,9 @@
       if (!needCharacter()) return;
       var postPayload = savedTextPayload(cmd.text, word, 8200, 5) || savedTextPayload(cmd.text, word, 8200, 6);
       var propertyPosts = g.__thornswoodProperty;
-      if (!postPayload || (postPayload[0] !== 'proclamation' && postPayload.length !== 5) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
+      if (!postPayload || (postPayload[0] === 'notice' && postPayload.length !== 5) ||
+          (postPayload[0] === 'wanted' && typeof postPayload[5] !== 'boolean') ||
+          (postPayload[0] === 'job' && postPayload.length === 6 && !/^[A-Za-z0-9_-]{1,80}$/.test(String(postPayload[5]))) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
           !Number.isSafeInteger(postPayload[1]) || postPayload[1] < 0 ||
           ((postPayload[0] === 'notice' || postPayload[0] === 'proclamation') && postPayload[1] !== 0) ||
           (postPayload[0] === 'proclamation' && [0,7,30].indexOf(postPayload[5]) < 0) ||
@@ -2085,6 +2087,8 @@
           }
           return true;
         }
+        // Close on the window of a trade staff are watching.
+        if (verb === 'unwatch') { tr2.unwatch(actorId); return true; }
         var live = tr2.tradeOf(actorId);
         if (live || verb === 'cancel' || verb === 'agree' || verb === 'add' ||
             verb === 'remove' || verb === 'gold' || verb === 'pack' || verb === 'sale') {

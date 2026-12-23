@@ -159,7 +159,7 @@ function makeBlock() {
   box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 let W = makeBlock();
@@ -274,13 +274,13 @@ yes('  after which Alice sees nothing of hers left', r.view.rows.length === 0 &&
 
 // ------------------------------------------- a drop off for somebody who was away
 r = box(CAROL, ['open']);
-const swordSlot = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
-yes('D7 Carol\'s pack offers her two swords by name', !!swordSlot && swordSlot.count === 2);
-r = box(CAROL, ['leave', String(swordSlot.slot), '1', 'Dagny']);
+const swordRow = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
+yes('D7 Carol\'s pack offers her two swords by name', !!swordRow && swordRow.count === 2);
+r = box(CAROL, ['leave', String(swordRow.mark), '1', 'Dagny']);
 yes('  she leaves one for Dagny, who is not here', swords(CAROL) === 1 && gold(CAROL) === 80 && /You left Iron Sword in the box for Dagny/.test(r.view.said));
 const left = rowOf(r.view, function (x) { return x.forName === 'Dagny'; });
 yes('  and her view shows it, for Dagny', !!left && left.what === 'Iron Sword' && left.count === 1);
-r = box(CAROL, ['leave', String(swordSlot.slot), '1', '']);
+r = box(CAROL, ['leave', String(swordRow.mark), '1', '']);
 yes('  without a name it is refused', /Say who it is for/.test(r.view.said) && swords(CAROL) === 1);
 r = box(BOB, ['take', String(left.n)]);
 yes('  Bob may not take it', /not yours to take/.test(r.view.said) && swords(BOB) === 0);
@@ -311,35 +311,19 @@ yes('D9 after a restart the box holds what it held, and its records',
 
 // --------------------------------------------------- the panel draws what was sent
 function drawn(view) {
-  function el() {
-    return { innerHTML: '', className: '', style: {}, children: [], value: '',
-             appendChild: function (c) { this.children.push(c); return c; },
-             addEventListener: function () { },
-             querySelector: function (q) {
-               if (!this._q) { this._q = {}; }
-               if (!this._q[q]) { this._q[q] = el(); }
-               return this._q[q];
-             },
-             querySelectorAll: function () { return []; },
-             getAttribute: function () { return null; } };
-  }
-  const doc = { head: el(), body: el(), createElement: function () { return el(); },
-                getElementById: function () { return null; }, addEventListener: function () { } };
-  const sent = [];
-  const win = { skyrimPlatform: { sendMessage: function () { } }, thornswoodNet: { say: function (l) { sent.push(l); } } };
-  vm.runInNewContext(page, { window: win, document: doc, console: console, isFinite: isFinite, JSON: JSON, Date: Date });
-  win.thornswoodBox.setData(view);
-  return { html: doc.body.children[0] ? doc.body.children[0].querySelector('.body').innerHTML : '',
-           title: doc.body.children[0] ? doc.body.children[0].querySelector('h2').innerHTML : '', win: win };
+  const p = require('../../tests/fixtures/panel-page.js')();
+  p.run('thornswood-box.js', page);
+  p.win.thornswoodBox.setData(view);
+  return { html: p.doc.getElementById('ts-box').innerHTML, win: p.win, page: p };
 }
 box(ALICE, ['gold', '7']);
 const pa = drawn(box(ALICE, ['open']).view);
-yes('D10 the panel shows Alice her own gold and a Take back, and no Records',
-    /Take back/.test(pa.html) && /Your gold in the box: 7/.test(pa.html) && !/data-do="records"/.test(pa.html) &&
-    !/gold in it/.test(pa.title));
+yes('D10 the panel shows Alice her own gold, what she put in as hers, and no Records',
+    /Your gold in it <b>7<\/b>/.test(pa.html) && /class="who">You /.test(pa.html) && !/data-do="records"/.test(pa.html) &&
+    !/Gold you can see/.test(pa.html));
 const pg = drawn(box(STEWARD, ['open']).view);
-yes('  and Whiterun\'s guard everything, with the total and a Records button',
-    /put in by Alice/.test(pg.html) && /data-do="records"/.test(pg.html) && /gold in it/.test(pg.title));
+yes('  and Whiterun\'s Steward everything, with the total and a Records button',
+    /class="who">Alice /.test(pg.html) && /data-do="records"/.test(pg.html) && /Gold you can see <b>7<\/b>/.test(pg.html));
 const pb = drawn(box(BOB, ['open']).view);
 yes('  and Bob nothing of anybody else\'s', /Nothing of yours/.test(pb.html) && !/Alice/.test(pb.html));
 yes('  the panel closes on open false', (function () { pa.win.thornswoodBox.setData({ open: false }); return !pa.win.thornswoodBox.isOpen(); })());

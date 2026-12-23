@@ -660,7 +660,7 @@
     for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, key: list[i].key, hold: HOLD_NAMES[list[i].hold], driver:list[i].driver || '', fare: fare(from, list[i]), minutes:RIDE_LINES[from.line].kind==='ferry'?ferryMinutes(from,list[i]):0 }); }
     return {
       open: true, driver: from.driver, what: RIDE_LINES[from.line].what, from: from.name,
-      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
+      ledger: HOLD_NAMES[from.hold] || from.hold, hold: HOLD_NAMES[from.hold], gold: actorId ? goldOn(actorId) : null, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
     };
   }
 
@@ -678,6 +678,15 @@
     try { mp.set(actorId, PANEL_PROPERTY, payload); } catch (e) {
       plog('could not send the ride panel to', Number(actorId).toString(16) + ':', e);
     }
+  }
+
+  /* The coin this person carries, as the panel shows it. */
+  function goldOn(actorId) {
+    try {
+      return ((mp.get(actorId, 'inventory') || {}).entries || []).reduce(function (n, e) {
+        return n + (e && e.baseId === 0x0000000F ? Number(e.count) || 0 : 0);
+      }, 0);
+    } catch (e) { return null; }
   }
 
   /* Whether the pack can pay, by the same test the fare's goldCut makes: one

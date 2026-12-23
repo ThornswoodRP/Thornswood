@@ -11,9 +11,10 @@ ride does not reload.
 ## The fare
 
 You stand within 400 of the driver, the same reach as a notice board,
-and press E on them. A panel names every stop that driver goes to and
-its fare, with a Ride button beside each. Ride takes the fare and moves
-you. Walking away closes the panel. Nothing is typed in the chat.
+and press E on them. A panel names every stop that driver goes to, its
+hold and its fare, with a Ride button beside each, and the gold you carry.
+Ride takes the fare and moves you, and is lit on the stops you can pay
+for. Walking away closes the panel. Nothing is typed in the chat.
 
 | Trip | Gold |
 | --- | --- |

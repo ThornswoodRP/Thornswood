@@ -141,6 +141,22 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **Only a Guard of a hold pins a wanted poster on its board, in the hold's
+  name.** (q-ui-wanted-poster) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **Anybody can ask for a haul at a board; the Trading Company carries it.**
+  (q-ui-haul-who) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **At a hold's drop box a Guard sees only what they put in and what is left
+  for them; rent gold is for the Court, the Steward and the Jarl.**
+  (q-ui-box-guard) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **A letter handed to somebody stays in their inbox until they delete it.**
+  (q-ui-letter-copy) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **The two people in a trade are not told when staff watch it; every watch is
+  on the staff record.** (q-ui-trade-watch) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
 
 ## Items and coin
 

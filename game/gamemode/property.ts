@@ -379,6 +379,7 @@
   }
 
   function save(durable) {
+    keptLetters = null;
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
@@ -3778,6 +3779,8 @@
     // Old durable debits carried the whole fee to the court.
     if(!Number.isSafeInteger(deleted)||deleted<0||deleted>fee)return row.data.cost;
     var court=fee-deleted,hold=row.data.hold;
+    // What the Steward's Board takings adds up (boardTakings).
+    if(row.data.made){row.data.made.fee=fee;row.data.made.court=court;}
     if(court>0)courtCredit(hold,court,'fee',boardFeeWhat(row)+' on the '+HOLD_TOWN[hold]+' board');
     return row.data.cost-fee;
   }
@@ -3826,7 +3829,9 @@
   */
   var LETTER_FEE = 20;
   var LETTER_PAY = 15;
-  var LETTER_CHARS = 300;
+  var LETTER_CHARS = 600;
+  // The newest papers a board shows, beside every proclamation; the rest are counted as older.
+  var WALL_ROWS = 40;
   /*
     A PARCEL, #4560 (Patrick, 12 Nov): the board's LETTER_FEE and a courier
     pay the sender names, never less than PARCEL_PAY_MIN, held on the ledger
@@ -3993,6 +3998,7 @@
   var BOX_LOG_KEEP = 500;
   var BOX_RECORDS_SHOWN = 150;
   var BOX_FOR_CHARS = 60;
+  var BOX_LEAVE_FEE = 20;
   var BOX_VIEW_PROPERTY = 'thornswoodBoxView';
   var boxViewScript = [
     '(function(){',
@@ -4003,6 +4009,9 @@
     '    if (!st) { return; }',
     '    if (st.thornswoodBoxAt === v.at) { return; }',
     '    st.thornswoodBoxAt = v.at;',
+    // The most somebody can carry is theirs to read: the game adds up what a race, a perk and a potion give.
+    '    var pc = ctx.sp.Game.getPlayer();',
+    '    if (pc) { v = Object.assign({}, v, { carryMax: pc.getActorValue("CarryWeight") }); }',
     '    var body = JSON.stringify(v);',
     '    var src = "(function(){try{" +',
     '      "var d=" + body + ";window.thornswoodBoxView=d;" +',
@@ -4082,6 +4091,42 @@
   }
 
   /*
+    What a chest's window says beside a name: the kind a thing is filed under
+    and what one of it weighs, read once a record out of its DATA. The weight
+    is a float at a place of its own in each type; a potion and a dish are one
+    type, told apart by bit 2 of ENIT's second word. A brew made at a lab has
+    no record, and says nothing.
+  */
+  var PIECE_KINDS = {
+    WEAP: ['weapon', 4], AMMO: ['weapon', 16], ARMO: ['apparel', 4], ALCH: ['potion', 0], INGR: ['ingredient', 4],
+    BOOK: ['book', 12], SCRL: ['scroll', 4], KEYM: ['key', 4], MISC: ['misc', 4], SLGM: ['misc', 4], LIGH: ['misc', 44]
+  };
+  var pieceFactsSeen = {};
+  function pieceFacts(baseId) {
+    var id = Number(baseId) || 0;
+    if (id === GOLD_ID) { return { cat: 'gold', w: 0 }; }
+    if (Object.prototype.hasOwnProperty.call(pieceFactsSeen, id)) { return pieceFactsSeen[id]; }
+    var out = { cat: 'misc', w: null };
+    var res = null;
+    try { res = mp.lookupEspmRecordById(id) || null; } catch (e) { res = null; }
+    var rec = res && res.record;
+    var kind = rec && PIECE_KINDS[String(rec.type || '')];
+    if (!kind) { return out; }
+    out.cat = kind[0];
+    (rec.fields || []).forEach(function (f) {
+      if (!f || !f.data) { return; }
+      var b = Uint8Array.from(f.data);
+      var type = String(f.type);
+      if (type === 'DATA' && b.length >= kind[1] + 4) {
+        var w = new DataView(b.buffer).getFloat32(kind[1], true);
+        if (isFinite(w) && w >= 0) { out.w = Math.round(w * 100) / 100; }
+      } else if (type === 'ENIT' && kind[0] === 'potion' && b.length >= 8 && (b[4] & 2)) { out.cat = 'food'; }
+    });
+    pieceFactsSeen[id] = out;
+    return out;
+  }
+
+  /*
     May this person take anything out of this hold's box: its officers.
     Patrick, 15 October (#2298, #2551): that hold's Court, Guards, Jarl and
     Steward, each by their Discord role, and only at that hold's box. A
@@ -4134,6 +4179,23 @@
     box.fareTotals[key].total += amount;
   }
 
+  // What this person owes in rent now, and when more of it falls due; null for somebody who neither rents nor owes.
+  function rentStanding(profileId) {
+    var owed = rentOwedBy(profileId).reduce(function (sum, row) {
+      var debt = row.before ? arrearsRow(row.building, profileId) : claims[row.building].rent;
+      return sum + (Number(debt.owed) || 0);
+    }, 0);
+    var next = 0;
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var c = claims[b];
+      if (!c || c.by !== profileId || !c.rent || !(Number(c.rent.amount) > 0)) { continue; }
+      var at = (Number(c.rent.since) || Number(c.at) || 0) + (Number(c.rent.everyDays) || 7) * 86400000;
+      if (!next || at < next) { next = at; }
+    }
+    return owed || next ? { owed: owed, nextMs: next ? Math.max(0, next - Date.now()) : 0 } : null;
+  }
+
   /*
     What the box's panel shows this person. Filtered here, never in the page:
     somebody who is not an officer is sent their own rows and nothing else,
@@ -4172,21 +4234,29 @@
         countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       }
       if (gold) allGold += countVisible;
+      var facts = pieceFacts(typeof it.baseId === 'string' ? (it.baseId === 'made' ? 0 : idOf(it.baseId)) : it.baseId);
+      // Which place its rent went to, one name each.
+      var paidFor = (it.kind === 'stall-rent' ? ['a market stall'] : (it.rent || []).map(function (r) { return nameOf(r.building); }))
+        .filter(function (name, at, all) { return all.indexOf(name) === at; });
       rows.push({ n: it.n, who: it.name || 'somebody', what: it.what || 'something',
                   count: countVisible, at: Number(it.at) || 0, forName: it.forName || '',
-                  kind: it.kind || '', mine: mine, forYou: boxRecipient(it, actorId, profileId), gold: !!gold, rent: Array.isArray(it.rent) && it.rent.length > 0 });
+                  kind: it.kind || '', mine: mine, forYou: boxRecipient(it, actorId, profileId), gold: !!gold, rent: paidFor.length > 0,
+                  rentFor: paidFor.join(', '), cat: gold ? 'gold' : facts.cat, w: gold ? null : facts.w });
     }
     var pack = [];
     var packGold = 0;
+    var carried = 0;
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { inv = null; }
     var entries = (inv && inv.entries) || [];
     for (var p = 0; p < entries.length; p++) {
       var e = entries[p];
       if (!e) { continue; }
+      var held = pieceFacts(e.baseId);
+      carried += (held.w || 0) * (Number(e.count) || 0);
       if (Number(e.baseId) === GOLD_ID) { packGold += Number(e.count) || 0; continue; }
       if (e.worn || e.wornLeft) { continue; }
-      pack.push({ slot: p, what: itemName(e), count: Number(e.count) || 0 });
+      pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0, cat: held.cat, w: held.w });
     }
     var letters = (notices[hold] || []).map(function (n, index) { return { n: n, index: index }; }).filter(function (x) {
       return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
@@ -4194,20 +4264,24 @@
     var view = {
       open: true, hold: hold, where: (boards[hold] && boards[hold].where) || HOLD_TOWN[hold] || hold,
       officer: officer, steward: steward, rows: rows, letters: letters, mineGold: mineGold, packGold: packGold, pack: pack,
+      name: characterName(actorId), carried: Math.round(carried * 10) / 10, fee: BOX_LEAVE_FEE, rent: rentStanding(profileId),
       said: said || ''
     };
     view.taxOwed = taxOwedBy(profileId, hold);
+    if (steward) { view.fareGroups = fareGroups(d); }
     if (officer) {
       view.allGold = allGold;
       if (withRecords && steward) {
         var recs = [];
         for (var r = d.log.length - 1; r >= 0 && recs.length < BOX_RECORDS_SHOWN; r--) {
           var l = d.log[r];
+          var fare = l.byName === 'Carriage and ferry fares';
           recs.push({ at: l.at, act: l.act, who: l.whoName || 'somebody', by: l.byName || '',
+                      kind: fare ? 'fare' : l.act === 'rent' || l.act === 'tax' || /rent/i.test(l.note || '') ? 'rent' : 'item',
+                      driver: fare && l.fareDriver ? l.fareDriver.driver : '', route: fare && l.fareDriver ? l.fareDriver.route : '',
                       what: l.what || '', count: l.count, forName: l.forName || '', note: l.note || '' });
         }
         view.records = recs;
-        view.fareGroups = fareGroups(d);
       }
     }
     return view;
@@ -4301,19 +4375,18 @@
     was not there when it came. Only with a name on it, so the steward who
     hands it out knows whose it is. Worn things are not offered.
   */
-  function boxLeave(hold, actorId, profileId, slot, count, forName) {
+  function boxLeave(hold, actorId, profileId, mark, count, forName) {
     var to = String(forName || '').trim().replace(/\s+/g, ' ');
     if (!to) { return 'Say who it is for.'; }
     if (to.length > BOX_FOR_CHARS) { return 'That name is too long.'; }
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return 'Your pack could not be read.'; }
     var entries = (inv && inv.entries) || [];
-    var at = Math.floor(Number(slot));
-    var e = (at >= 0 && at < entries.length) ? entries[at] : null;
-    if (!e || Number(e.baseId) === GOLD_ID) { return 'That is not in your pack.'; }
-    if (e.worn || e.wornLeft) { return 'Take it off first.'; }
     var n = Math.floor(Number(count));
-    if (!(n > 0) || n > (Number(e.count) || 0)) { return 'You do not have that many.'; }
+    if (!(n > 0)) { return 'You do not have that many.'; }
+    if (stackAt(entries, mark, n) < 0) {
+      return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was put in the box.' : 'You do not have that many.';
+    }
     var toPid = 0;
     var social = g.__thornswoodSocial;
     if (social && social.findPerson) {
@@ -4324,19 +4397,18 @@
     }
     // Into the register only once the pack's take is saved (#4901): landBoxLeft.
     var r = packs.begin(actorId, function (list) {
+      var at = stackAt(list, mark, n);
+      if (at < 0) { return 'Your pack changed. Nothing was put in the box.'; }
       var it = list[at];
-      if (!it || Number(it.baseId) === GOLD_ID || it.worn || it.wornLeft || n > (Number(it.count) || 0)) {
-        return 'Your pack changed. Nothing was put in the box.';
-      }
       var kept = JSON.parse(JSON.stringify(it));
       delete kept.worn; delete kept.wornLeft;
       kept.count = n;
       it.count = (Number(it.count) || 0) - n;
       if (it.count <= 0) { list.splice(at, 1); }
-      var fee = goldCut(20, 'Leaving something costs 20 gold.')(list);
+      var fee = goldCut(BOX_LEAVE_FEE, 'Leaving something costs ' + BOX_LEAVE_FEE + ' gold.')(list);
       if (typeof fee === 'string') { return fee; }
       return { entries: fee.entries, taken: [kept].concat(fee.taken) };
-    }, 'box-left', { hold: hold, to: to, toPid: toPid, fee: 20, who: characterName(actorId) });
+    }, 'box-left', { hold: hold, to: to, toPid: toPid, fee: BOX_LEAVE_FEE, who: characterName(actorId) });
     if (r.why) { return r.why; }
     return r.line || 'It goes in the box for ' + to + ' once your pack is saved, in a moment.';
   }
@@ -4501,6 +4573,18 @@
     return 'You took ' + (n > 1 ? n + ' ' : '') + (it.what || 'it') + ' out of the box.' +
            (back ? ' ' + back + ' gold of rent is owed again.' : '') +
            ' It goes into your pack once your pack is saved, in a moment.';
+  }
+
+  /* Take all shown: each row by itself, by the same rules as one, stopping at the first the box refuses. */
+  function boxTakeAll(hold, actorId, profileId, list) {
+    var rows = String(list || '').split(',').filter(function (n, at, all) { return /^\d+$/.test(n) && all.indexOf(n) === at; });
+    if (!rows.length) { return 'Nothing was taken.'; }
+    for (var i = 0; i < rows.length; i++) {
+      var line = boxTake(hold, actorId, profileId, rows[i]);
+      if (!/^You took /.test(line)) { return (i ? 'You took ' + i + ' of ' + rows.length + '. ' : '') + line; }
+      if (rows.length === 1) { return line; }
+    }
+    return 'You took ' + rows.length + ' things out of the box. They go into your pack once your pack is saved, in a moment.';
   }
 
   /*
@@ -4902,8 +4986,9 @@
   /*
     /dropbox open                         what E on the box sends
     /dropbox gold <amount>                Put in
-    /dropbox leave <slot> <count> <name>  Leave it for somebody
+    /dropbox leave <mark> <count> <name>  Leave it for somebody
     /dropbox take <n> [count]             Take out
+    /dropbox all <n,n,n>                  Take all shown, the rows the page was showing
     /dropbox records                      an officer's Records
     Every one answers by drawing the panel again, with what happened in it.
   */
@@ -4929,6 +5014,8 @@
       said = boxLeave(hold, actorId, profileId, parts[2], parts[3], (parts.slice(4) || []).join(' '));
     } else if (sub === 'take') {
       said = boxTake(hold, actorId, profileId, parts[2], parts[3]);
+    } else if (sub === 'all') {
+      said = boxTakeAll(hold, actorId, profileId, parts[2]);
     } else if (sub === 'letter') {
       var letterAt = Number(parts[2]) - 1;
       var letter = (notices[hold] || [])[letterAt];
@@ -6615,7 +6702,7 @@
   }
 
   /*
-    THE NEWEST TEN, NUMBERED BY WHERE THEY REALLY ARE. What a board shows, on
+    THE NEWEST FORTY, NUMBERED BY WHERE THEY REALLY ARE. What a board shows, on
     its own panel and under Boards in the Esc menu (#1627).
 
     The typed reader this replaced had two faults in one loop. It showed the
@@ -6628,17 +6715,59 @@
     A notice somebody took down stays in the list marked down, so it is
     skipped here and leaves a gap in the numbers rather than moving every
     newer one. See unpin below. `older` counts what is still up and not among
-    the ten: noticeboards.md, "The line under the ten says how many are older."
+    the forty. A proclamation is always among them: the court chose how long it
+    stays, and forty newer notes must not push it off.
   */
+  function boardPlace(hold) { return (boards[hold] && boards[hold].where) || hold; }
+
+  /*
+    BOARD TAKINGS, a Steward's own: this week's papers by kind, the fees paid
+    for them and the court's share of it, off the papers themselves, taken
+    down ones included. The rest of a fee leaves the world (settledBoardCost).
+  */
+  function boardTakings(hold) {
+    var since = Date.now() - 7 * 86400000, by = {};
+    (notices[hold] || []).forEach(function (n) {
+      if (!n || !(Number(n.at) >= since) || !Number.isSafeInteger(n.fee)) { return; }
+      var kind = n.haul ? 'haul' : n.parcel ? 'parcel' : n.letter ? 'letter' : n.wanted ? 'wanted' : n.job ? 'job' : 'notice';
+      var row = by[kind] || (by[kind] = { kind: kind, count: 0, fees: 0, court: 0 });
+      row.count++; row.fees += n.fee; row.court += Number(n.court) || 0;
+    });
+    return ['notice', 'job', 'wanted', 'letter', 'parcel', 'haul'].filter(function (k) { return by[k]; }).map(function (k) { return by[k]; });
+  }
+
+  /* What somebody has up for somebody else to do, on one board: My jobs, Posted. */
+  function postedOf(hold, profileId) {
+    var seesWho = isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId);
+    return (notices[hold] || []).map(function (n, i) {
+      if (!n || n.down || !n.job || n.wanted || Number(n.by) !== Number(profileId)) { return null; }
+      return { n: i + 1, title: n.letter ? (n.parcel ? 'Parcel for ' : 'Letter for ') + (n.to || 'somebody') : n.haul ? 'Haul to ' + boardPlace(n.dest) + ': ' + (n.text || '') : String(n.title || ''),
+               reward: Math.floor(Number(n.pay)) || 0, taken: n.taken ? (seesWho ? (n.takenName || 'somebody') : 'Taken') : '', haul: !!n.haul, letter: !!n.letter };
+    }).filter(Boolean).reverse();
+  }
+
+  /* Every haul somebody of the company is carrying, for the company: On the road. */
+  function haulsOnRoad() {
+    var out = [];
+    LEDGER_HOLDS.forEach(function (from) {
+      (notices[from] || []).forEach(function (n, i) {
+        if (!n || !n.haul || n.down || !n.taken) { return; }
+        out.push({ from: from, n: i + 1, goods: String(n.text || ''), where: boardPlace(from), dest: boardPlace(n.dest), driver: n.takenName || 'somebody', at: Number(n.takenAt) || 0 });
+      });
+    });
+    return out.sort(function (a, b) { return b.at - a.at; });
+  }
   function wallOf(hold, profileId) {
     var list = notices[hold] || [];
     var rows = [];
     var up = 0;
+    var seesWho = isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId);
     for (var i = list.length - 1; i >= 0; i--) {
       var n = list[i];
       if (n.down || (n.office && Number(n.expiresAt) > 0 && Number(n.expiresAt) <= Date.now())) { continue; }
       up++;
-      if (rows.length >= 10) { continue; }
+      // The court's own papers stay in sight until they come down or run out.
+      if (rows.length >= WALL_ROWS && !n.office) { continue; }
       /*
         A notice or a job (#2554) has a title, which is what the list shows,
         and its body in text, which the panel shows when it is opened. A
@@ -6655,11 +6784,16 @@
         reward: (plain && n.job) ? (Math.floor(Number(n.wanted && n.bounty != null ? n.bounty : n.pay)) || 0) : 0,
         at: Number(n.at) || 0,
         text: n.letter ? sealed(n) : (n.haul ? haulText(n) : (n.text || '')),
-        taken: n.taken ? (isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId) ? (n.takenName || 'somebody') : 'Taken') : '',
+        taken: n.taken ? (seesWho ? (n.takenName || 'somebody') : 'Taken') : '',
         office: !!n.office, expiresAt: Number(n.expiresAt) || 0,
         mine: Number(n.by) === Number(profileId),
         held: !!(n.job && Number(n.taken) === Number(profileId)),
         haul: !!n.haul,
+        // A haul's own parts, which its paper shows apart.
+        goods: n.haul ? String(n.text || '') : '',
+        dest: n.haul ? boardPlace(n.dest) : '',
+        pay: n.haul ? Math.floor(Number(n.pay)) || 0 : 0,
+        alive: !!(n.wanted && n.alive),
         parcel: !!n.parcel,
         // A wanted poster (#4565): a job whose reward a guard of the hold pays out.
         wanted: !!(n.wanted && n.job && plain),
@@ -6725,7 +6859,7 @@
       mine = jobsOf(profileId);
     }
     /*
-      THE HAUL'S TWO BUTTONS (#1393). Send a haul needs the towns it can go
+      THE HAUL'S TWO BUTTONS (#1393). Ask for a haul needs the towns it can go
       to, every board but this one. Confirm needs the hauls that came here:
       taken, not down, and for the person who posted it or a steward, the
       two confirmHaul lets through. A steward also takes a haul down from
@@ -6756,7 +6890,7 @@
           if (Number(hl.by) !== Number(profileId) && !steward) { continue; }
           if (Number(hl.taken) === Number(profileId)) { continue; }
           var hp = Math.floor(Number(hl.pay)) || 0;
-          arrivals.push({ from: from, where: (boards[from] && boards[from].where) || from,
+          arrivals.push({ from: from, at: Number(hl.takenAt) || 0, dest: boardPlace(hold), where: (boards[from] && boards[from].where) || from,
                           n: a + 1, name: hl.name || 'somebody', text: hl.text || '',
                           hauler: hl.takenName || 'somebody', pay: hp, kept: haulTenth(hp, hl) || 0 });
         }
@@ -6764,10 +6898,11 @@
     }
     var submit = [];
     var pack = [];
+    var company = here && typeof g.__thornswoodIsCompany === 'function' && !!g.__thornswoodIsCompany(profileId);
     if (here) {
       // What Send a parcel offers (#4560): the pack's stacks, not gold and not
       // worn, the way the drop box's Leave it offers them. postParcel checks
-      // the slot and its base again when the parcel arrives.
+      // the stack is still there when the parcel arrives.
       var inv = null;
       try { inv = mp.get(actorId, 'inventory'); }
       catch (e3) { plog('could not read the pack for the board panel of', Number(actorId).toString(16) + ':', e3); }
@@ -6775,17 +6910,9 @@
       for (var p = 0; p < entries.length; p++) {
         var e = entries[p];
         if (!e || Number(e.baseId) === GOLD_ID || e.worn || e.wornLeft) { continue; }
-        // The item by its plugin, as one word the page hands back (#6245).
-        pack.push({ slot: p, baseId: descWord(e.baseId), what: itemName(e), count: Number(e.count) || 0 });
+        pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0 });
       }
-      try {
-        var books = g.__thornswoodBooks;
-        var view = books && books.view ? books.view(profileId, {}) : null;
-        var rows2 = (view && view.books) || [];
-        for (var s = 0; s < rows2.length; s++) {
-          if (rows2[s].canPrices) { submit.push({ id: rows2[s].id, name: rows2[s].name }); }
-        }
-      } catch (e2) { }
+      if (g.__thornswoodBooks) { submit = g.__thornswoodBooks.priceLists(profileId); }
     }
     return {
       hold: hold,
@@ -6804,7 +6931,12 @@
       steward: steward,
       guard: guard,
       staff: here && isStaffHere(profileId),
-      company: here && typeof g.__thornswoodIsCompany === 'function' && !!g.__thornswoodIsCompany(profileId),
+      company: company,
+      road: company ? haulsOnRoad() : [],
+      posted: here ? postedOf(hold, profileId) : [],
+      takings: steward ? boardTakings(hold) : null,
+      // The company's share of a hundred gold of pay, by its terms now.
+      haulCut: haulTenth(100) || 0,
       court: here && (isCourtOf(profileId, hold) || isJarlOf(profileId, hold)),
       bountyGuard: bountyGuard,
       dests: dests,
@@ -6838,6 +6970,65 @@
     walked has none, and keeps its town's from BOARD_SITES, the facing its
     object had before (0 where neither has one).
   */
+  /*
+    THE LETTERS SOMEBODY WAS HANDED, to read again (U25, Patrick, 16 Dec: a
+    letter you are handed "also lands in the inbox to read again", and 21 Dec:
+    it stays until they delete it). Nothing is copied. A letter that has come
+    off a board keeps its words in the register with who it went to, so those
+    are the letters, however they came: from a courier, with a parcel, or out
+    of the drop box. Deleting one takes its words out of the register.
+
+    The social view carries letters: { list, open }. list is every one, newest
+    first: { id, from, by, at, parcel }, by being the courier's name, or ''
+    for one collected at a drop box, and parcel what came with it, or ''. open
+    is the one being read, { id, text }, so no words are sent until they are
+    asked for. /board letter <id> opens one, with no id it closes, and
+    /board forget <id> deletes one. Nobody types either.
+
+    keptLetters is every character's, in one pass over the boards, thrown away
+    by every save and read again when it is next wanted.
+  */
+  var keptLetters = null;
+  var letterReads = {};
+  function lettersOf(profileId) {
+    if (!keptLetters) {
+      keptLetters = {};
+      Object.keys(notices).forEach(function (hold) {
+        (notices[hold] || []).forEach(function (n, i) {
+          if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
+          (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '', at: n.delivered,
+            parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
+        });
+      });
+      Object.keys(keptLetters).forEach(function (pid) { keptLetters[pid].sort(function (a, b) { return b.at - a.at; }); });
+    }
+    return keptLetters[profileId] || [];
+  }
+  /* The paper a letter's id names, only while it is still that character's. */
+  function letterKept(profileId, id) {
+    if (!lettersOf(profileId).some(function (l) { return l.id === id; })) { return null; }
+    var at = String(id).split(':');
+    return notices[at[0]][Number(at[1]) - 1];
+  }
+  function lettersView(profileId) {
+    var id = letterReads[profileId], n = id ? letterKept(profileId, id) : null;
+    return { list: lettersOf(profileId), open: n ? { id: id, text: n.text } : null };
+  }
+  function letterCmd(verb, id, actorId, profileId, toProfile) {
+    var n = id ? letterKept(profileId, id) : null;
+    if (id && !n) { toProfile(profileId, 'You do not have that letter.'); }
+    delete letterReads[profileId];
+    if (n && verb === 'letter') { letterReads[profileId] = id; }
+    if (n && verb === 'forget') {
+      var text = n.text;
+      delete n.text;
+      if (!save(true)) { n.text = text; keptLetters = null; toProfile(profileId, 'Could not save that. The letter is still there.'); }
+    }
+    refreshPanel(actorId);
+    return true;
+  }
+
   function boardsView(profileId) {
     var list = [];
     for (var i = 0; i < LEDGER_HOLDS.length; i++) {
@@ -7834,7 +8025,7 @@
   }
 
   /*
-    THE LINE A POST ARRIVES ON (#2554). The board panel's Make a post sends
+    THE LINE A POST ARRIVES ON (#2554). The board panel's Pin a note sends
 
         /notice <title> :: <body>
         /job <reward> <title> :: <body>
@@ -7871,7 +8062,16 @@
     };
   }
 
-  function postExact(kind, reward, title, body, expectedHold, actorId, profileId, toProfile, days) {
+  /* A business somebody may post for: the ones whose price list they keep. */
+  function postsFor(profileId, id) {
+    if (!id || !g.__thornswoodBooks) { return null; }
+    return g.__thornswoodBooks.priceLists(profileId).filter(function (b) { return b.id === id; })[0] || null;
+  }
+
+  // extra: how many days a proclamation lasts, whether a bounty is for them
+  // alive, or the business a job is posted for.
+  function postExact(kind, reward, title, body, expectedHold, actorId, profileId, toProfile, extra) {
+    var days = extra;
     if (kind === 'proclamation') {
       var hold = boardHere(actorId);
       if (hold !== expectedHold || !(isCourtOf(profileId, hold) || isJarlOf(profileId, hold)) || [0, 7, 30].indexOf(days) < 0) {
@@ -7889,7 +8089,8 @@
     // Only the legacy command boundary unescapes or normalizes text. A wanted
     // poster (#4565) is a job: the same fee and a reward held the same way.
     return post([kind === 'notice' ? '/notice' : '/job', String(reward)], actorId, profileId, toProfile,
-                kind !== 'notice', {title:title,body:body,hold:expectedHold,wanted:kind === 'wanted'});
+                kind !== 'notice', {title:title,body:body,hold:expectedHold,wanted:kind === 'wanted',alive:kind === 'wanted' && extra === true,
+                                    business:kind === 'job' && extra ? String(extra) : ''});
   }
 
   function post(parts, actorId, profileId, toProfile, isJob, exactWords) {
@@ -7950,6 +8151,19 @@
                 words.body.length + '. Nothing was taken.');
       return true;
     }
+    // A job in a business's name is still paid by the person at the board: a
+    // group's coffer opens only at its own chest (Patrick, 21 Dec).
+    var business = exactWords && exactWords.business ? postsFor(profileId, exactWords.business) : null;
+    if (exactWords && exactWords.business && !business) {
+      toProfile(profileId, 'You cannot post for that business. Nothing was taken.');
+      return true;
+    }
+    // A wanted poster is the law's word, so only a Guard pins one, in the
+    // hold's name (Patrick, 21 Dec, #9817).
+    if (wanted && !isGuard(profileId, hold)) {
+      toProfile(profileId, 'Only a Guard of ' + boardPlace(hold) + ' posts a bounty. Nothing was taken.');
+      return true;
+    }
     var fee = isJob ? boardFee(hold, 'job', JOB_FEE) : boardFee(hold, 'notice', NOTICE_FEE);
     var cost = fee + (wanted ? 0 : reward);
     var short = wanted ? 'That costs ' + fee + ' gold to pin; the bounty is settled in play.' : isJob
@@ -7978,7 +8192,8 @@
       when a guard of this hold confirms it was earned (jobDone). Only the
       hold's guards and its Jarl take one down (unpin).
     */
-    if (wanted) { made.wanted = true; }
+    if (wanted) { made.wanted = true; made.alive = !!exactWords.alive; made.name = boardPlace(hold) + ' Guard'; }
+    if (business) { made.name = business.name; }
     // On the board only once the pack's take is saved (#4901): landPost.
     var r = packs.begin(actorId, goldCut(cost, short),
       'post', { hold: hold, made: made, cost: cost, fee: fee, reward: reward, deletedFee:boardFeeDeleted(hold,isJob?'job':'notice',fee) });
@@ -8002,7 +8217,7 @@
     if (!notices[hold]) { notices[hold] = []; }
     notices[hold].push(made);
     funds[hold] = (Number(funds[hold]) || 0) + settledBoardCost(row,fee);
-    plog(made.name, 'posted a ' + kind + ' in', hold, 'for', cost, 'gold:', made.title);
+    plog(made.name, '(profile ' + made.by + ') posted a ' + kind + ' in', hold, 'for', cost, 'gold:', made.title);
     if (made.wanted) {
       return 'Your wanted poster is on the board in ' + hold + '. That cost ' + cost + ' gold for the board. Settle its written bounty in play.';
     }
@@ -8079,18 +8294,20 @@
     var standing = boardHere(actorId);
 
     if (arg === 'fees') {
-      var feeHold = String(parts[2] || '').toLowerCase(), type = String(parts[3] || '');
-      var amount = /^\d+$/.test(String(parts[4] || '')) ? Number(parts[4]) : -1;
-      if (!standing || standing !== feeHold || !isStewardOf(profileId, standing) ||
-          ['notice','job','letter','parcel','haul'].indexOf(type) < 0 || !Number.isSafeInteger(amount) || amount < 0 || amount > 1000000) {
-        toProfile(profileId, 'A Steward sets a whole non-negative fee at their own board.'); return true;
+      // Every fee on the Board fees page, in BOARD_FEE_KINDS' order.
+      var feeHold = String(parts[2] || '').toLowerCase(), amounts = String(parts[3] || '').split(',');
+      if (!standing || standing !== feeHold || !isStewardOf(profileId, standing) || amounts.length !== BOARD_FEE_KINDS.length ||
+          !amounts.every(function (word) { return /^\d{1,7}$/.test(word) && Number(word) <= 1000000; })) {
+        toProfile(profileId, 'A Steward sets whole fees, up to 1,000,000 gold, at their own board.'); return true;
       }
       if (!boardFees[standing]) boardFees[standing] = {};
       var oldFees = Object.assign({}, boardFees[standing]);
-      boardFees[standing][type] = amount;
-      if (!save(true)) { boardFees[standing] = oldFees; toProfile(profileId, 'Could not save the fee.'); return true; }
-      toProfile(profileId, 'Board fee set.'); refreshPanel(actorId); return true;
+      BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[standing][type] = Number(amounts[i]); });
+      if (!save(true)) { boardFees[standing] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
+      toProfile(profileId, 'Board fees set.'); refreshPanel(actorId); return true;
     }
+    if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
+    if (arg === 'reopen') { return reopenBounty(standing, parts, actorId, profileId, toProfile); }
     // /board here moves it, and only a steward may.
     if (arg === 'here') {
       if (!standing) {
@@ -8156,7 +8373,7 @@
     be a server refereeing roleplay, which is the one thing Patrick has been
     clear it should not do. Since #2554 a job carries a reward, held on the
     ledger from the moment it is posted, and the poster says it is done with
-    Pay the reward (jobDone, below), the way the poster of a haul confirms
+    Say it is done (jobDone, below), the way the poster of a haul confirms
     it. Then the reward goes to the taker.
 
     A taker can hand it back with /drop, because somebody who takes a job and
@@ -8238,9 +8455,9 @@
   /*
     A JOB DONE, AND ITS REWARD PAID (#2554).
 
-        /job done 4      Pay the reward, on the poster's own taken job, at its board
+        /job done 4      Say it is done, on the poster's own taken job, at its board
 
-    NOBODY TYPES THIS. The board panel's Pay the reward sends it, on a job
+    NOBODY TYPES THIS. The board panel's Say it is done sends it, on a job
     of yours that somebody has taken, at the board it is on. Patrick, 15
     Oct: the reward "is held for whoever does the job, as today's job pay
     is", which is a haul's pay, and a haul is confirmed by the person who
@@ -8392,6 +8609,32 @@
     return out;
   }
 
+  /*
+    PUT A TAKEN BOUNTY BACK UP. A bounty is settled in play (Patrick, 18 Dec),
+    so when whoever took it did not bring anybody in, the people who may call
+    it settled may also say it is open again: /board reopen <hold> <number>
+    <when it was pinned>, which the Taken bounties page sends.
+  */
+  function reopenBounty(hold, parts, actorId, profileId, toProfile) {
+    var n = hold && hold === String(parts[2] || '') ? (notices[hold] || [])[Number(parts[3]) - 1] : null;
+    if (!n || n.down || !n.wanted || !n.taken || String(n.at) !== String(parts[4] || '')) {
+      toProfile(profileId, 'That bounty is not one that is taken on this board.'); refreshPanel(actorId); return true;
+    }
+    if (!(isGuard(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId))) {
+      toProfile(profileId, 'A guard or the Steward of this hold puts a bounty back up.'); return true;
+    }
+    var had = { taken: n.taken, takenName: n.takenName };
+    n.taken = 0; n.takenName = null;
+    if (save() === false) { Object.assign(n, had); toProfile(profileId, 'Could not save that. The bounty is still taken.'); return true; }
+    plog('law:', personName(actorId), 'put a bounty in', hold, 'back up:', n.title, 'that', had.takenName, 'had');
+    toProfile(profileId, 'The bounty is back up: ' + n.title + '.');
+    if (Number(had.taken) !== Number(profileId) && onlineActorOf(Number(had.taken))) {
+      toProfile(had.taken, 'The bounty you took in ' + boardPlace(hold) + ' is back on the board: ' + n.title + '.');
+    }
+    refreshPanel(actorId);
+    return true;
+  }
+
   /** Hand one back, so it does not sit dead on the board. */
   function dropJob(parts, actorId, profileId, toProfile) {
     var hold = boardHere(actorId);
@@ -8528,6 +8771,15 @@
       posted on. The pay goes back to the poster and the fee stays, the same
       as the poster's own /unpin before anybody has taken it.
     */
+    // The court's own paper comes down by the court, the Steward or staff. A
+    // Guard takes down everybody else's (Patrick, 18 Dec, as drawn).
+    if (n.office) {
+      if (isCourtOf(profileId, hold) || isStewardOf(profileId, hold) || isStaffHere(profileId)) {
+        return guardTakedown(hold, at, n, actorId, profileId, toProfile);
+      }
+      toProfile(profileId, 'Only the court of ' + hold + ', its Steward or staff takes a proclamation down.');
+      return true;
+    }
     // A steward of this board's hold (#2551).
     var stewardHaul = !!n.haul && isStewardOf(profileId, hold);
     // That hold's Guard or Jarl takes down any post on its board (#502,
@@ -8593,8 +8845,8 @@
     away. Whoever had taken it is told it is off their list.
   */
   function guardTakedown(hold, at, n, actorId, profileId, toProfile) {
-    var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId, hold) ? 'jarl' : isStewardOf(profileId, hold) ? 'steward' : 'staff';
-    var byWhom = how === 'guard' ? 'a guard' : how === 'jarl' ? 'the Jarl' : how === 'steward' ? 'a Steward' : 'staff';
+    var how = isGuard(profileId, hold) ? 'guard' : isJarlOf(profileId, hold) ? 'jarl' : isStewardOf(profileId, hold) ? 'steward' : isCourtOf(profileId, hold) ? 'court' : 'staff';
+    var byWhom = { guard: 'a guard', jarl: 'the Jarl', steward: 'a Steward', court: 'the court', staff: 'staff' }[how];
     if (n.haul) {
       return cancelHaul(hold, at, n, how, actorId, profileId, toProfile);
     }
@@ -8623,7 +8875,7 @@
     var fee = (boxed ? 'What was in it is in this hold\'s drop box for its sender. ' : '') + 'The fee is not refunded.';
     var held = n.letter ? 'gold for the courier' : 'gold reward';
     // A letter's words are sealed, and the log does not record them either.
-    plog('law:', how === 'guard' ? 'a guard of' : 'the Jarl of', hold, '(' + personName(actorId) + ', profile ' + profileId + ') took down',
+    plog('law:', byWhom, 'of', hold, '(' + personName(actorId) + ', profile ' + profileId + ') took down',
          (n.name || 'somebody') + '\'s', kind, at + 1, 'in',
          hold + (n.letter ? '' : ': ' + (n.title || '') + ': ' + (n.text || '')));
     toProfile(profileId, 'You take ' + (n.name || 'somebody') + '\'s ' + kind + ' down.' +
@@ -8696,7 +8948,7 @@
   function submitBoard(payload, actorId, profileId, toProfile) {
     var kind = payload && payload[0];
     if (!Array.isArray(payload) || (kind !== 'letter' && kind !== 'haul' && kind !== 'parcel') ||
-        payload.length !== (kind === 'letter' ? 6 : kind === 'parcel' ? 10 : 7) ||
+        payload.length !== (kind === 'letter' ? 6 : kind === 'parcel' ? 9 : 8) ||
         typeof payload[1] !== 'string' || !/^[0-9a-f]{32}$/.test(payload[1]) ||
         typeof payload[2] !== 'string' || LEDGER_HOLDS.indexOf(payload[2]) < 0 ||
         payload.slice(4).some(function (field) { return typeof field !== 'string'; }) ||
@@ -8717,11 +8969,11 @@
     if (kind === 'letter') return postLetter(actorId, profileId, toProfile,
       { to: letterToPid(payload[4]), words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     if (kind === 'parcel') return postParcel(actorId, profileId, toProfile,
-      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
+      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], mark: payload[7], count: payload[8],
         hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     // Match the old /haul word boundary, including its whitespace joining.
     var parts = ['/haul', payload[4], payload[5]].concat(payload[6].trim().split(/\s+/));
-    return postHaul(parts, actorId, profileId, toProfile, { hold: payload[2], submission: meta, expectedOwner: expectedOwner });
+    return postHaul(parts, actorId, profileId, toProfile, { hold: payload[2], submission: meta, expectedOwner: expectedOwner, business: payload[7] });
   }
 
   function postLetter(actorId, profileId, toProfile, written) {
@@ -8834,12 +9086,8 @@
                 ' or more. Nothing was taken.');
       return true;
     }
-    var slot = /^\d+$/.test(written.slot) ? Number(written.slot) : -1;
-    // The word the board's view gave the page, back as this load order's id (#6245).
-    var base = idOfWord(written.baseId);
     var count = /^\d+$/.test(written.count) ? Number(written.count) : 0;
-    if (!Number.isSafeInteger(slot) || slot < 0 || !Number.isSafeInteger(base) || !(base > 0) || base === GOLD_ID ||
-        !Number.isSafeInteger(count) || count < 1) {
+    if (!written.mark || !Number.isSafeInteger(count) || count < 1) {
       toProfile(profileId, 'Pick what goes in the parcel from your pack. Nothing was taken.');
       return true;
     }
@@ -8857,10 +9105,9 @@
     var payFor = goldCut(cost, short);
     // On the board only once the pack's take is saved (#4901): landParcel.
     var r = packs.begin(actorId, boardSubmissionCut(actorId, profileId, written, function (entries) {
+      var slot = stackAt(entries, written.mark, count);
+      if (slot < 0) { return 'Your pack changed. Nothing was taken.'; }
       var it = entries[slot];
-      if (!it || (Number(it.baseId) >>> 0) !== base || it.worn || it.wornLeft || count > (Number(it.count) || 0)) {
-        return 'Your pack changed. Nothing was taken.';
-      }
       var kept = JSON.parse(JSON.stringify(it));
       delete kept.worn; delete kept.wornLeft;
       kept.count = count;
@@ -9174,7 +9421,7 @@
     do, only buttons and GUI. The board panel (game/ui/thornswood-board.js)
     sends them, the way it sends /job and /take:
 
-        /haul 80 riften a crate of iron ingots    Send a haul, at the board it leaves from
+        /haul 80 riften a crate of iron ingots    Ask for a haul, at the board it leaves from
         /haul done whiterun 4                     Confirm, at the board it went to
 
     so /haul is in WORDS and kept out of PLAYER_WORDS, and nothing a person
@@ -9234,7 +9481,7 @@
   }
 
   /* What a person is told when the panel's line is short of something. */
-  var HAUL_HOW = 'A haul is sent from the notice board: click the board, and fill in Send a haul. ' +
+  var HAUL_HOW = 'A haul is sent from the notice board: click the board, and fill in Ask for a haul. ' +
                  'It is confirmed on the board of the hold it went to.';
 
   function haulCmd(parts, actorId, profileId, toProfile) {
@@ -9278,6 +9525,11 @@
       toProfile(profileId, 'Say what it carries. ' + HAUL_HOW);
       return true;
     }
+    var business = submission && submission.business ? postsFor(profileId, submission.business) : null;
+    if (submission && submission.business && !business) {
+      toProfile(profileId, 'You cannot post for that business. Nothing was taken.');
+      return true;
+    }
     // The haul fee and the cut are the company's terms (#512, #2695), apart from the board's job fee.
     var co = g.__thornswoodCompany;
     if (!co || typeof co.haulFee !== 'function' || typeof co.stampHaul !== 'function') {
@@ -9298,7 +9550,7 @@
       if (ap && ap.name) { who = String(ap.name); }
     } catch (e) { }
     // The haul carries the cut it was posted under, so a change of terms never re-prices it.
-    var made = co.stampHaul({ by: profileId, name: who, text: text, at: Date.now(),
+    var made = co.stampHaul({ by: profileId, name: business ? business.name : who, text: text, at: Date.now(),
                               job: true, haul: true, dest: dest, pay: pay, taken: 0 });
     if (submission) made.boardSubmission = submission.submission;
     // On the board only once the pack's take is saved (#4901): landHaul.
@@ -9356,7 +9608,7 @@
     }
     if (!n.haul) {
       toProfile(profileId, 'That is not a haul. A job\'s reward is paid by whoever posted it, ' +
-                'with Pay the reward on the job at its own board.');
+                'with Say it is done, under Posted in My jobs at its own board.');
       return true;
     }
     if (n.down) {
@@ -10084,7 +10336,7 @@
     if (word === '/giveup') { return giveUpCmd(parts, actorId, profileId, toProfile); }
     if (word === '/notice') { return post(parts, actorId, profileId, toProfile, false); }
     if (word === '/job') {
-      // Pay the reward sends /job done <n> (#2554); a reward is a number, so the two never meet.
+      // Say it is done sends /job done <n> (#2554); a reward is a number, so the two never meet.
       if (String((parts && parts[1]) || '').toLowerCase() === 'done') {
         return jobDone(parts, actorId, profileId, toProfile);
       }
@@ -10157,8 +10409,8 @@
       return 'You end claims and set rent at a door, move ' + town + '\'s notice board, and take anything out of ' +
              'its drop box.';
     }
-    return 'The cells of ' + (JAIL_NAME[hold] || 'the hold\'s jail') + ' are yours to lock, you take down posts on ' +
-           town + '\'s notice board, and you take anything out of its drop box.';
+    return 'The cells of ' + (JAIL_NAME[hold] || 'the hold\'s jail') + ' are yours to lock, and you take down papers and pin wanted ' +
+           'posters on ' + town + '\'s notice board.';
   }
 
   /* This character holds this office for its account, and no other character of the account does. */
@@ -11618,8 +11870,9 @@
           var going = !!n.parcel && !n.down && parcelBusy(h, i, n);
           if (!n.down && !going) { n.down = at; n.downBy = 0; c.posts++; }
           n.by = 0;
-          n.name = 'somebody';
-          delete n.title; delete n.text; delete n.to;
+          // A letter somebody else already has is theirs to keep, name and words.
+          if (!(n.letter && n.delivered && n.deliveredTo && !mine(n.deliveredTo))) { n.name = 'somebody'; delete n.text; }
+          delete n.title; delete n.to;
           delete n.boardSubmission;
           // What a parcel of theirs held goes into the box with no name on it, for the
           // hold's officers, as what they put in the box does (#4560).
@@ -11638,7 +11891,7 @@
           n.owedTo = 0;
           touched = true;
         }
-        if (mine(n.deliveredTo)) { n.deliveredTo = 0; touched = true; }
+        if (mine(n.deliveredTo)) { n.deliveredTo = 0; if (n.letter) { delete n.text; } touched = true; }
         if (n.signed && mine(n.signed.pid)) { delete n.signed; touched = true; }
         // A letter for this character is for nobody now: the profile comes back as a new character (#4834).
         if (mine(n.toPid)) { n.toPid = 0; touched = true; }
@@ -11810,7 +12063,7 @@
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
     STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
     standStation: standStation,
-    boardsView: boardsView, lettersCarried: lettersCarried,
+    boardsView: boardsView, lettersView: lettersView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName
   };

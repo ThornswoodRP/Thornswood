@@ -87,7 +87,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'noticeHolds', 'heldOn', 'mayWithdraw', 'withdraw',
                'haulTenth', 'haulText', 'haulCmd', 'postHaul', 'confirmHaul', 'handHaul', 'haulTick', 'cancelHaul',
                'saleCuts', 'inCompany',
@@ -750,9 +750,9 @@ attempt('the board panel', function () {
 
   const page = read('game/ui/thornswood-board.js');
   yes('B8 the panel sends the haul and the confirm, and draws both lists',
-      page.indexOf("sendSubmission('haul', [pay, dest, what])") !== -1 &&
-      page.indexOf("net('/haul done ' + from + ' ' + n)") !== -1 &&
-      /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Send a haul/.test(page) && /Confirm/.test(page) &&
+      page.indexOf("sendSubmission('haul', [pay, dest, what, field(ID + '-h-for')") !== -1 &&
+      page.indexOf("net('/haul done ' + this.getAttribute('data-from') + ' ' + n)") !== -1 &&
+      /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Ask for a haul/.test(page) && /Delivered/.test(page) &&
       /b\.steward/.test(page));
 });
 
@@ -891,7 +891,7 @@ attempt('a company sale', function () {
   const trade = read('game/ui/thornswood-trade.js');
   yes('S19 the trade panel has the button for a worker, sends the line, and shows the split to both',
       trade.indexOf("net('/trade sale')") !== -1 && /data\.canBuy/.test(trade) && /Buy for the company/.test(trade) &&
-      /saleLine\(data\.sale\)/.test(trade) && /leaves the world/.test(trade));
+      /saleHtml\(data\.sale\)/.test(trade) && /Leaves Skyrim/.test(trade));
   const branch = slice(gm, "      if (word === '/trade') {", "      if (!found.actorId) { toProfile(profileId, found.why); return true; }");
   yes('S20 the chat block hands the panel\'s line to the trade block',
       !!branch && /verb === 'sale'\) \{ out = tr2\.sale\(actorId\); \}/.test(branch) && /verb === 'pack' \|\| verb === 'sale'/.test(branch));
@@ -962,7 +962,7 @@ attempt('the pages', function () {
   const page = read('docs/systems/trading-company.md');
   const where = page.slice(page.indexOf('## Where this is'));
   yes('D1 the trading company page no longer says the company is not built, and names the buttons, not a command',
-      !/^Not built\./m.test(where) && /Send a haul/.test(page) && /Buy for the company/.test(page) &&
+      !/^Not built\./m.test(where) && /Ask for a haul/.test(page) && /Buy for the company/.test(page) &&
       !/`\/haul|`\/company/.test(page));
   const property = read('docs/systems/property.md');
   yes('D2 the property page no longer says the payout is not built',

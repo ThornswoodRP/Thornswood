@@ -469,17 +469,13 @@ w.refuseWrites = false;
 
 /* -------------------------------------------------------- the own panel */
 {
-  const docu = { head: { appendChild: function () { } }, body: { appendChild: function () { } },
-                 addEventListener: function () { },
-                 createElement: function () { return { style: {}, setAttribute: function () { }, appendChild: function () { } }; } };
-  const win = { skyrimPlatform: { sendMessage: function () { } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; },
-                clearInterval: function () { }, Date: Date, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(treatUi, box, { filename: 'thornswood-treat.js' }); } catch (e) { ran = false; }
-  yes('T0 the treatment panel reads a held clock', ran && /downHeld/.test(treatUi) &&
-      /Staff' \+ by \+ ' are holding the clock at '/.test(treatUi));
+  const p = require('../../tests/fixtures/panel-page')();
+  p.run('thornswood-treat.js', treatUi);
+  p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
+    down: { left: 125000, held: true, heldBy: 'Hulda' } });
+  const clock = p.doc.querySelector('.down');
+  yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
+      /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

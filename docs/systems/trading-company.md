@@ -17,9 +17,11 @@ somebody drives; see [Trade carts](carts.md).
 ## Posting a haul
 
 At the board of the hold you are sending from, click the board and
-fill in Send a haul: the pay, the town it goes to, and what it
-carries. The town is one of the ten, and not this one. What it
-carries is what the job says.
+fill in Ask for a haul: what it carries, the pay and the town it goes to.
+The town is one of the ten, and not this one. What it
+carries is what the job says. Anybody can ask for one (Patrick, 21 Dec).
+Somebody with a business picks whether it is for the business, and then
+the paper carries the business's name.
 
 Decided by Patrick on 4 Oct: nothing a person does in the world is a
 chat command. A haul is the board's buttons, the same as a notice
@@ -27,7 +29,7 @@ or a job.
 
 The server takes two sums before the job goes up:
 
-- the job fee, 30 gold
+- the haul fee, 30 gold unless the Steward of that board changed it
 - the pay, in full, which is never halved
 
 Both go onto this hold's ledger. If the pack cannot cover both,
@@ -38,8 +40,12 @@ in the line.
 
 ## Taking it
 
-Take, on that board, the same as any job. One taker. Hand it back,
+Only the company takes a haul: anybody it has taken on, with Take on the
+paper or Accept under Haul requests at that board. One taker. Hand it back,
 on the board, hands it back, and the haul comes down.
+
+On the road lists every haul the company is carrying, with its driver, and
+anybody in the company sees it at any board.
 
 On a hand back, or on the poster's Take down before anybody has
 taken it, the pay returns to the poster's pack and the ledger goes down by that
@@ -55,7 +61,7 @@ crate.
 ## Confirming it
 
 At the destination hold's board, the poster or a steward presses
-Confirm on the haul, under Hauls that came here. A haul shows there
+Delivered on the haul, under On the road. The button is there
 only at the board of the town it named, once somebody has taken it.
 At the posting board there is nothing to confirm. The person who took
 it does not confirm their own haul.
@@ -159,20 +165,20 @@ the hold's ledger makes no sense."
 
 A sale across a counter in the same town is a trade. Rent is rent. A
 notice is a notice. A carriage fare is a fare. None of those pay the
-tenth, and none of them are sent with Send a haul.
+tenth, and none of them are sent with Ask for a haul.
 
 ## Where this is
 
-Hauls are in the server, on the board's panel: Send a haul takes the
-30 fee and the pay, and both go onto that hold's ledger. The wall
+Hauls are in the server, on the board's panel: Ask for a haul takes the
+fee and the pay, and both go onto that hold's ledger. The wall
 shows a haul with its pay and its town. Take, Hand it back and Take
 down are the board's buttons, the same as for any job, and a steward
-sees Take down on every haul at that board. Confirm, under Hauls that
-came here at the destination's board, pays the hauler out of the
+can take down every haul at that board. Delivered, under On the road
+at the destination's board, pays the hauler out of the
 ledger and keeps the tenth. A confirm answers only a haul, never an
 ordinary job. An ordinary job's reward is held on the same ledger and
-paid out of it to whoever took the job when its poster presses Pay the
-reward, or back to the poster when the job comes down
+paid out of it to whoever took the job when its poster presses Say it is
+done, or back to the poster when the job comes down
 ([Notice boards](noticeboards.md)). Gold for somebody who is away waits
 on the ledger, held for them.
 

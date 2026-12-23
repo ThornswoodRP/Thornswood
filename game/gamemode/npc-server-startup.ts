@@ -108,6 +108,7 @@ try {
         commissions: roleStage.commissions,
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
+        salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
         log: function (line) { log(line); }
       });
     function ready() {

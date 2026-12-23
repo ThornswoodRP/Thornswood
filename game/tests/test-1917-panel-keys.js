@@ -128,7 +128,7 @@ const OPEN = {
   // A market stall (#3160), the keeper's view, which has the boxes: the server's view, with open, opens it.
   'thornswood-stall.js': { name: 'thornswoodStall', open(p) {
     p.win.thornswoodStall.setData({ open: true, id: 'whiterun-6b0b6', place: 'Whiterun', free: false, mine: true, keeperHere: true,
-      officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', nth: 0, count: 2, what: 'Iron Sword' }], found: [], lapseDays: 14 });
+      officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', mark: 'aa', count: 2, what: 'Iron Sword' }], found: [], lapseDays: 14 });
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },

@@ -64,7 +64,7 @@ Gold pays, when the system that asks for it exists:
 | A letter | 15, from the sender, plus a board fee of 20 | The 15 to the courier on delivery. The fee is split between the court's coffer and gold removed from circulation |
 | A notice | 20 | The court's coffer and gold removed from circulation |
 | A job, including a haul's posting fee | 30 | The court's coffer and gold removed from circulation |
-| A job's reward | Whatever was posted | The hold's ledger, then out to whoever took it on Pay the reward, or back to the poster when it comes down |
+| A job's reward | Whatever was posted | The hold's ledger, then out to whoever took it on Say it is done, or back to the poster when it comes down |
 | A haul's pay | Whatever was posted | The hold's ledger, then out to the hauler minus the company's tenth |
 | Rent | Whatever the steward set, every 7 real days | The steward, or the hold's drop box, as gold |
 | Guild work | Each good's count times its reward price | The person who turned it in. Created. Not the trader's purse |

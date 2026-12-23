@@ -251,6 +251,12 @@ function createMerchantTrading(deps) {
     try { deps.traded(row); }
     catch (error) { if (typeof deps.log === 'function') deps.log('hold economy count failed: ' + error); }
   }
+  // One finished trade or paid commission, for the sales record staff read on the trader's window.
+  function sold(sale) {
+    if (typeof deps.sold !== 'function') return;
+    try { deps.sold(sale); }
+    catch (error) { if (typeof deps.log === 'function') deps.log('trader sales record failed: ' + error); }
+  }
   function await_(pendingId, entry) {
     awaiting.delete(pendingId);
     awaiting.set(pendingId, entry);
@@ -264,6 +270,7 @@ function createMerchantTrading(deps) {
       awaiting.delete(entry[0]);
       var done = entry[1], state = purses.read(done.merchantId);
       if (how === 'done' && done.counted) countTrade(done.counted);
+      if (how === 'done' && done.sale) sold(done.sale);
       var note = how === 'done' ? done.said(state) : done.released;
       if (sessions.get(done.profileId) === done.session) { done.session.note = note; done.session.view = null; }
     });
@@ -307,6 +314,12 @@ function createMerchantTrading(deps) {
     var shown = words.slice(0, 6);
     if (words.length > shown.length) shown.push(words.length - shown.length + ' more');
     return shown.length < 2 ? shown.join('') : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1];
+  }
+
+  // The fewest days food has left, off the name the spoilage block wrote on it. undefined when it says none.
+  function soonest(days, entry) {
+    var said = entry && /\((\d{1,3}) days? left\)$/.exec(String(entry.name || ''));
+    return !said ? days : days === undefined ? Number(said[1]) : Math.min(days, Number(said[1]));
   }
 
   function placeOf(reference) {
@@ -452,7 +465,7 @@ function createMerchantTrading(deps) {
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
     var catalog = prices.catalog ? prices.catalog(place.bookHold) : [];
     var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
-    var counts = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
+    var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
         pack = SETTLEMENT.inventory(transfer.inventory(actorId)).entries;
@@ -460,6 +473,7 @@ function createMerchantTrading(deps) {
           if (offShelf(entry)) return;
           var baseId = marketBase(entry.baseId);
           counts[baseId] = (counts[baseId] || 0) + entry.count;
+          packDays[baseId] = soonest(packDays[baseId], entry);
         });
       } catch (error) { packReady = false; pack = []; }
     }
@@ -488,13 +502,16 @@ function createMerchantTrading(deps) {
       }
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
-      var count = 0;
+      var count = 0, shelfDays;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
         if (marketBase(stock[s].baseId) === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
-            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) {
+          count += stock[s].count;
+          shelfDays = soonest(shelfDays, stock[s].entry);
+        }
       }
-      offers.push({
+      offers.push(Object.assign({
         name: name,
         canonicalName: resolved.name || name,
         buy: buy,
@@ -502,7 +519,9 @@ function createMerchantTrading(deps) {
         carried: carried,
         maxSell: canTrade && buy !== null ? Math.min(carried, MAX_COUNT, buy === 0 ? MAX_COUNT : Math.floor(availablePurse / buy)) : 0,
         stock: count
-      });
+      }, packDays[resolved.baseId] === undefined ? {} : {packDays: packDays[resolved.baseId]},
+        shelfDays === undefined ? {} : {shelfDays: shelfDays},
+        prices.from ? {from: prices.from(place.bookHold, name)} : {}));
       supplyIds.push(resolved.baseId);
     }
     var supply = [];
@@ -538,7 +557,7 @@ function createMerchantTrading(deps) {
         'This trader cannot afford the goods you are carrying.',
       // What the pack holds of the goods this trader buys that is not the
       // plain piece, so the panel says which pieces a sale leaves (#4721).
-      keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
+      kept: kept,
       supply: supply,
       tax: taxRate(place),
       quests: questView(actorId,merchantId),
@@ -546,6 +565,9 @@ function createMerchantTrading(deps) {
       rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
+    // The last sales here, for whoever may read the trade log: undefined for everybody else.
+    var sales = typeof deps.sales === 'function' ? deps.sales(profileId, merchantId) : undefined;
+    if (sales) view.sales = sales;
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
     if (viewSession && viewSession.actorId===actorId) view.sessionId=viewSession.id;
@@ -828,6 +850,7 @@ function createMerchantTrading(deps) {
       if (isCommission && result.settling) {
         var settling=result.settling;
         await_(settling.id, {merchantId:merchantId,counted:null,profileId:profileId,session:originalSession,
+          sale:{merchantId:merchantId,actorId:actorId,verb:'work',count:1,name:settling.name,gold:settling.gold},
           said:function () { return 'The work is turned in. Paid ' + settling.gold + ' gold.'; },
           released:'Your inventory changed before the turn-in. Nothing moved. Turn the work in again.'});
       }
@@ -970,16 +993,17 @@ function createMerchantTrading(deps) {
     }
     var current = purses.prepare(merchantId);
     var row = {verb:verb,count:asked.count,name:itemName,tax:tax,kept:keptWords.length ? listed(keptWords) : '',
-      counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count}};
+      counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count},
+      sale:{merchantId:merchantId,actorId:actorId,verb:verb,count:asked.count,name:itemName,gold:gold}};
     if (!moved.done) {
       if (moved.accepted && typeof moved.id === 'string') {
-        await_(moved.id, {merchantId:merchantId,counted:row.counted,profileId:profileId,session:originalSession,
+        await_(moved.id, {merchantId:merchantId,counted:row.counted,sale:row.sale,profileId:profileId,session:originalSession,
           said:function (state) { return tradeSaid(row, gold, state ? state.purse : nextPurse); },
           released:'Your inventory changed before the trade. Nothing moved. Choose the trade again.'});
       }
       return response(moved.reason,current,moved.reason);
     }
-    countTrade(row.counted);
+    countTrade(row.counted); sold(row.sale);
     return response(tradeSaid(row, gold, current.purse),current);
   }
 
@@ -1082,6 +1106,35 @@ function createMerchantTrading(deps) {
   };
 }
 
+/*
+  WHAT EACH TRADER SOLD AND BOUGHT, for the Sales record tab on the trader's
+  window, which whoever may read the trade log sees: the last SALES_KEPT finished trades and paid commissions of
+  each trader, newest first. Kept by the trader's place in the plugin, which
+  outlasts a load order, in private\merchant-sales.json through the engine's
+  whole-file write. A record that cannot be read starts empty and says so in
+  the log; the trade it was about is already settled either way.
+*/
+var SALES_KEPT = 40;
+function createSalesBook(env) {
+  var fs = require('fs'), book = Object.create(null);
+  function keyOf(merchantId) { try { return String(env.mp.getDescFromId(merchantId)); } catch (e) { return ''; } }
+  if (env.file && fs.existsSync(env.file)) {
+    try { Object.assign(book, JSON.parse(fs.readFileSync(env.file, 'utf8'))); }
+    catch (e) { env.log('trader sales record could not be read and starts empty: ' + e); }
+  }
+  return {
+    add: function (sale) {
+      var key = keyOf(sale.merchantId);
+      if (!key) return;
+      var rows = Array.isArray(book[key]) ? book[key] : [];
+      book[key] = [{at: Date.now(), who: String(env.nameOf(sale.actorId) || 'Somebody').slice(0, 80), verb: sale.verb,
+        count: sale.count, name: sale.name, gold: sale.gold}].concat(rows).slice(0, SALES_KEPT);
+      if (env.file && typeof env.mp.writeFileWhole === 'function') env.mp.writeFileWhole(env.file, JSON.stringify(book));
+    },
+    read: function (merchantId) { var rows = book[keyOf(merchantId)]; return Array.isArray(rows) ? rows : []; }
+  };
+}
+
 function installMerchantTrading(env) {
   var mp = env.mp;
   var g = env.g || globalThis;
@@ -1105,6 +1158,10 @@ function installMerchantTrading(env) {
     });
   }
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
+  var salesBook = createSalesBook({
+    file: env.salesFile, mp: mp, log: log,
+    nameOf: function (actorId) { try { var ap = mp.get(actorId, 'appearance'); return ap && ap.name; } catch (e) { return ''; } }
+  });
   var trading = createMerchantTrading({
     purses: env.purses,
     spoilage: function () { return g.__thornswoodSpoilage; },
@@ -1126,6 +1183,11 @@ function installMerchantTrading(env) {
         var books = g.__thornswoodBooks;
         if (!books || typeof books.guildPrice !== 'function') return { buy: null, sell: null };
         return books.guildPrice(hold, item);
+      },
+      // Whose list the price is off: this hold's own, or the mean of the others'.
+      from: function (hold, item) {
+        var books = g.__thornswoodBooks;
+        return books && typeof books.priceFrom === 'function' ? books.priceFrom(hold, item) : '';
       },
       catalog: function (hold) {
         var books = g.__thornswoodBooks;
@@ -1216,6 +1278,11 @@ function installMerchantTrading(env) {
     traded: function (row) {
       var economy = g.__thornswoodEconomy;
       if (economy && typeof economy.traded === 'function') economy.traded(row);
+    },
+    sold: salesBook.add,
+    sales: function (profileId, merchantId) {
+      var staff = g.__thornswoodStaffPermissions;
+      return staff && staff.allows(profileId, 'trade', 'admin') ? salesBook.read(merchantId) : undefined;
     }
   });
   var property = 'thornswoodMerchantView';
