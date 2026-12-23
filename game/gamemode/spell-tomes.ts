@@ -252,7 +252,7 @@
     var fresh = !!staffDesc && !!P.knowsStaff && !P.knowsStaff(s, staffDesc);
     var outsider = fresh && !!P.staffTaught && P.staffTaught(s);
     var enchNote = (fresh && P.isEnchanter && P.isEnchanter(s))
-      ? ' Staves need no tome for an Enchanter: press K and unlock ' + spell.name + ' under Staff spells.'
+      ? ' Staves need no tome for an Enchanter: unlock ' + spell.name + ' on Staff spells in the Esc menu.'
       : '';
 
     // Already in their book: nothing to spend, and the engine keeps a tome

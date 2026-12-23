@@ -21,7 +21,10 @@
     held = {},
     camToken = '',
     previewRevision = 0,
-    previewReady = false;
+    previewReady = false,
+    ask = null,
+    placedQuery = '',
+    layout = '';
   var ID = 'ts-furniture';
   function esc(s) {
     return String(s == null ? '' : s)
@@ -66,14 +69,32 @@
   function previewRow() {
     return moving ? piece() : row();
   }
-  function group(r) {
-    return r.type === 'CONT'
-      ? 'Storage'
-      : r.type === 'STAT'
-        ? 'Tables and shelves'
-        : /bed/i.test(r.name)
-          ? 'Beds'
-          : 'Seating';
+  // Each category's own mark, beside the piece in every list.
+  var MARKS = {
+    Seating: '▥',
+    'Tables and desks': '▱',
+    'Shelves and cupboards': '▤',
+    Beds: '▰',
+    'Chests and containers': '▣',
+    'Small odds and ends': '◇',
+    Rugs: '▦',
+    'Curtains and banners': '⚑',
+    Bedrolls: '▬',
+    Lights: '✶',
+    'Metal pieces': '◎',
+    'Stone and pillars': '▮',
+    'Statues and shrines': '♜',
+    'Large odds and ends': '◆',
+    'Crafting stations': '⚒',
+  };
+  function mark(cat) {
+    return '<span class="sy" aria-hidden="true">' + (MARKS[cat] || '◇') + '</span>';
+  }
+  function holding(n) {
+    return n + (n === 1 ? ' item' : ' items');
+  }
+  function day(at) {
+    return at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · ' : '';
   }
   function disabled(condition) {
     return condition ? ' disabled' : '';
@@ -87,7 +108,13 @@
 #ts-furniture .side{overflow:auto;padding:13px;min-width:0}#ts-furniture .foot{margin-bottom:14px;font-size:14px;min-height:30px;color:#cdbd9d;flex-wrap:wrap}#ts-furniture .world{position:relative;pointer-events:auto;overflow:hidden;min-height:100px;touch-action:none;cursor:crosshair}
 #ts-furniture .world .cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:29px;color:#ecd39e;text-shadow:0 1px 4px #000;pointer-events:none}#ts-furniture .hint{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;background:#120e0bdb;padding:7px 12px;text-align:center;color:#f0dfb3;border:1px solid #99754b;pointer-events:none}
 #ts-furniture button,#ts-furniture input,#ts-furniture select{font:inherit;color:#e4d5b4;background:#1e1914;border:1px solid #806540;padding:7px 10px;border-radius:3px;box-sizing:border-box}#ts-furniture button{cursor:pointer}#ts-furniture button:hover:not(:disabled),#ts-furniture button.on{background:#705431;color:#fff1cb}#ts-furniture button.main{background:#bd9c5b;color:#1b130b;font-weight:bold}#ts-furniture button.bad{color:#e0a494}#ts-furniture button:disabled{opacity:.45;cursor:default}#ts-furniture input,#ts-furniture select{width:100%;margin:5px 0;min-width:0}#ts-furniture .row{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid #745c394f}#ts-furniture .row .nm{flex:1;min-width:0}#ts-furniture .cat{display:flex;width:100%;text-align:left;align-items:center;gap:7px;margin-bottom:5px}#ts-furniture small,#ts-furniture .dim{color:#b7aa92;font-size:13px}#ts-furniture .cat .nm{flex:1}#ts-furniture .tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px}#ts-furniture .tabs button{font-size:12px;padding:5px 7px}#ts-furniture .xyz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#ts-furniture .xyz input{padding:6px 4px;font-size:14px}#ts-furniture .wide{display:block;width:100%;margin-top:9px}#ts-furniture .meter{width:65px;height:6px;display:inline-block;border:1px solid #83643f;margin-right:6px}#ts-furniture .meter i{display:block;height:100%;background:#d1ad69}#ts-furniture .near{color:#ecbe70}#ts-furniture .badge{color:#e5c990;border:1px solid #735a32;padding:6px 9px}#ts-furniture .clock{display:block;font-size:13px;color:#c4ac80}#ts-furniture .marker{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;background:#1b130ddc;font-size:13px;max-width:140px;white-space:nowrap}
-#ts-furniture.camera .work{grid-template-columns:1fr}#ts-furniture.camera .side{display:none}#ts-furniture.camera .world{grid-column:1}#ts-furniture.camera .tools{display:none}#ts-furniture .roadworld{pointer-events:none}#ts-furniture .note{color:#e0bd79}`;
+#ts-furniture.camera .work{grid-template-columns:1fr}#ts-furniture.camera .side{display:none}#ts-furniture.camera .world{grid-column:1}#ts-furniture.camera .tools{display:none}#ts-furniture .roadworld{pointer-events:none}#ts-furniture .note{color:#e0bd79}
+#ts-furniture .sy{font:22px 'Segoe UI Symbol','Segoe UI',sans-serif;color:#d8b878;width:28px;text-align:center;flex-shrink:0}#ts-furniture .row .sy{font-size:17px;width:22px}#ts-furniture .marker .sy{font-size:14px;width:auto;margin-right:5px}
+#ts-furniture .cat{min-height:52px}#ts-furniture .cat small,#ts-furniture .row small{display:block}#ts-furniture .row.on{background:#d8b8781f}#ts-furniture .row .nm button{all:unset;cursor:pointer;display:block;width:100%}#ts-furniture .row .nm button:focus-visible{outline:2px solid #ecd39e}
+#ts-furniture .full{color:#e0a494}#ts-furniture .div{width:1px;height:22px;background:#806540}#ts-furniture kbd{border:1px solid #806540;border-radius:3px;padding:0 4px;font:600 12px 'Segoe UI',sans-serif;color:#f1e3c0}
+#ts-furniture .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-bottom:12px}#ts-furniture .set{display:flex;gap:6px;align-items:center}
+#ts-furniture .ask{position:fixed;inset:0;display:grid;place-items:center;background:#0009;pointer-events:auto}#ts-furniture .ask>div{width:min(460px,92vw);max-height:80vh;overflow:auto;padding:18px 20px}#ts-furniture .ask h2{font-size:19px;letter-spacing:0;text-transform:none;color:#f1e3c0}#ts-furniture .ask .end{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#ts-furniture .lay{display:flex;justify-content:space-between;width:100%;text-align:left;margin-top:6px}`;
   function build() {
     if (root) return;
     var style = document.createElement('style');
@@ -111,13 +138,14 @@
       p = piece(),
       r = previewRow(),
       full = !road && data.here >= data.cap,
+      left = data.cap - data.here,
       inactive = !!data.why || data.busy,
       tabs = [
         ['selection', 'Selection'],
         ['placed', road ? 'Nearby' : 'Placed'],
       ];
     if (!road) tabs.push(['removed', 'Removed']);
-    if (data.owner) tabs.push(['who', 'Who may place'], ['layouts', 'Saved layouts']);
+    if (data.owner) tabs.push(['who', 'Who may place']);
     if (data.staff) tabs.push(['staff', 'Building']);
     if (
       !tabs.some(function (t) {
@@ -131,11 +159,17 @@
       total = rows.reduce(function (n, r) {
         return n + r.carried;
       }, 0),
-      cats = Array.from(new Set(rows.map(group)));
+      cats = Array.from(
+        new Set(
+          rows.map(function (r) {
+            return r.cat;
+          }),
+        ),
+      );
     var cat = rows
       .filter(function (r) {
         return (
-          (!category || group(r) === category) &&
+          (!category || r.cat === category) &&
           (!query || r.name.toLowerCase().includes(query.toLowerCase()))
         );
       })
@@ -146,11 +180,13 @@
           '" data-act="choose" data-id="' +
           esc(r.key) +
           '"' +
-          disabled(inactive || full) +
-          '><span class="nm">' +
+          disabled(inactive || full || (road && !r.road)) +
+          '>' +
+          mark(r.cat) +
+          '<span class="nm">' +
           esc(r.name) +
-          '<small style="display:block">' +
-          esc(group(r)) +
+          '<small>' +
+          esc(r.cat + ' · ' + (road && !r.road ? 'Indoors only' : r.deco ? 'Decoration only' : r.kind)) +
           '</small></span><b>×' +
           r.carried +
           '</b></button>'
@@ -163,7 +199,7 @@
         '<h2>' +
         esc(r ? r.name : p ? p.name : 'Nothing chosen') +
         '</h2>' +
-        (p && !p.empty ? '<p class="dim">Contains items. Empty it before picking it up.</p>' : '') +
+        (p && !r && p.holds ? '<p class="dim">Holds ' + holding(p.holds) + '</p>' : '') +
         '<div class="xyz">' +
         ['X', 'Y', 'Z']
           .map(function (k, i) {
@@ -213,68 +249,83 @@
             '>Move</button><button class="wide bad" data-act="pick" data-id="' +
             esc(p.id) +
             '"' +
-            disabled(inactive || !p.empty) +
+            disabled(inactive || !(p.empty || p.mayEmpty)) +
             '>Pick up</button>'
           : '');
     } else if (tab === 'placed') {
       inspector =
         '<h2>' +
-        (road ? 'Nearby bedrolls' : 'Placed pieces') +
-        '</h2>' +
-        all()
+        (road ? 'Bedrolls nearby' : 'Placed') +
+        ' <small>' +
+        (road ? all().length : data.here + ' of ' + data.cap) +
+        '</small></h2><input data-placed-search aria-label="Find a placed piece" placeholder="Find a piece" value="' +
+        esc(placedQuery) +
+        '">' +
+        (all()
+          .filter(function (p) {
+            return !placedQuery || p.name.toLowerCase().includes(placedQuery.toLowerCase());
+          })
           .map(function (p) {
             return (
-              '<div class="row"><button class="nm" data-act="select" data-id="' +
+              '<div class="row' +
+              (selected === p.id ? ' on' : '') +
+              '">' +
+              mark(p.cat) +
+              '<span class="nm"><button data-act="select" data-id="' +
               esc(p.id) +
               '">' +
               esc(p.name) +
-              (p.expires ? '<span class="clock" data-until="' + p.expires + '"></span>' : '') +
-              '</button><button data-act="move" data-id="' +
+              '<small>' +
+              (p.expires
+                ? (p.mine ? 'Yours · ' : '') + '<span data-until="' + p.expires + '"></span>'
+                : p.holds
+                  ? 'Holds ' + holding(p.holds)
+                  : '') +
+              '</small></button></span><button data-act="move" data-id="' +
               esc(p.id) +
               '"' +
               disabled(inactive || !p.move || (road && !p.near)) +
               '>Move</button><button class="bad" data-act="pick" data-id="' +
               esc(p.id) +
               '"' +
-              disabled(inactive || !p.empty || (road && !p.near)) +
+              disabled(inactive || !(p.empty || p.mayEmpty) || (road && !p.near)) +
               '>Pick up</button></div>'
             );
           })
-          .join('');
+          .join('') || '<p class="dim">' + (all().length ? 'Nothing matches.' : 'Nothing set down.') + '</p>');
     } else if (tab === 'removed') {
       inspector =
-        '<h2>Removed decorations</h2>' +
-        (data.removed || [])
+        '<h2>Removed</h2>' +
+        ((data.removed || [])
           .map(function (p) {
             return (
               '<div class="row"><span class="nm">' +
               esc(p.name) +
-              '</span><button data-act="restoreoriginal" data-id="' +
+              '<small>Built into the house</small></span><button data-act="restoreoriginal" data-id="' +
               esc(p.desc) +
               '">Restore</button></div>'
             );
           })
-          .join('') +
-        '<p class="dim">Aim at a built-in table or shelf and click Select. Only listed, unlinked decoration can be removed.</p>' +
+          .join('') || '<p class="dim">Nothing removed.</p>') +
         (originalTarget
           ? '<button class="wide bad" data-act="removeoriginal" data-id="' +
             esc(originalTarget) +
-            '">Remove selected decoration</button>'
+            '">Remove the one you chose</button>'
           : '');
     } else if (tab === 'who') {
       inspector =
         '<h2>Who may place</h2>' +
-        Object.keys(data.grants || {})
+        (Object.keys(data.grants || {})
           .map(function (id) {
             return (
               '<div class="row"><span class="nm">' +
               esc(data.grants[id]) +
-              '</span><button data-act="revoke" data-id="' +
+              '</span><button class="bad" data-act="revoke" data-id="' +
               esc(id) +
               '">Remove</button></div>'
             );
           })
-          .join('') +
+          .join('') || '<p class="dim">Only you.</p>') +
         '<p class="dim">Cleared when the deed changes hands.</p><label>Nearby<select data-grant>' +
         (data.nearby || [])
           .map(function (p) {
@@ -284,42 +335,38 @@
         '</select></label><button class="wide main" data-act="grant"' +
         disabled(!(data.nearby || []).length || inactive) +
         '>Add</button>';
-    } else if (tab === 'layouts') {
-      inspector =
-        '<h2>Saved layouts</h2>' +
-        (data.layouts || [])
-          .map(function (l) {
-            return (
-              '<div class="row"><span class="nm">' +
-              esc(l.name) +
-              '<small style="display:block">' +
-              l.count +
-              ' pieces</small></span><button data-act="load" data-id="' +
-              esc(l.id) +
-              '"' +
-              disabled(inactive) +
-              '>Load</button><button class="bad" data-act="forget" data-id="' +
-              esc(l.id) +
-              '">Delete</button></div>'
-            );
-          })
-          .join('') +
-        '<label>Layout name<input data-layout-name maxlength="40" placeholder="Name your layout"></label><button data-act="save" class="wide main"' +
-        disabled(inactive) +
-        '>Save layout</button>';
     } else {
       inspector =
-        '<h2>Building</h2><p>Owner: ' +
-        esc(data.holder || 'Nobody') +
-        '</p>' +
+        '<h2>Building</h2>' +
         (!road
-          ? '<label>Building piece cap<input data-cap type="number" min="1" max="200" value="' +
+          ? '<div class="kv"><b>Owner</b><span>' +
+            esc(data.holder || 'Nobody') +
+            '</span><b>Placed</b><span>' +
+            data.here +
+            '</span></div><label>Pieces allowed here<span class="set"><input data-cap aria-label="Pieces allowed here" type="number" min="1" max="300" value="' +
             data.cap +
-            '"></label><button data-act="cap">Set cap</button>'
+            '"><button data-act="cap">Set</button></span></label>'
           : '') +
-        '<label>Bedrolls last (hours)<input data-hours type="number" min="1" max="168" value="' +
+        '<label>Bedrolls last (hours)<span class="set"><input data-hours aria-label="Bedrolls last, in hours" type="number" min="1" max="720" value="' +
         data.bedrollHours +
-        '"></label><button data-act="hours">Set hours</button>';
+        '"><button data-act="hours">Set</button></span></label><h2>Bedrolls on the road</h2>' +
+        ((data.rolls || [])
+          .map(function (b) {
+            return (
+              '<div class="row">' +
+              mark('Bedrolls') +
+              '<span class="nm">' +
+              esc(b.who) +
+              '<small>' +
+              esc(b.where) +
+              ' · <span data-until="' +
+              b.expires +
+              '"></span></small></span><button class="bad" data-act="roll" data-id="' +
+              esc(b.ref) +
+              '">Pick up</button></div>'
+            );
+          })
+          .join('') || '<p class="dim">None.</p>');
     }
     var markup =
       '<header class="wood top"><div><div class="sub">Arrange furniture</div><h1 id="ts-furniture-dialog-title">' +
@@ -330,25 +377,25 @@
           ? 'Bedrolls last ' + data.bedrollHours + ' hours'
           : data.owner
             ? 'Your home'
-            : data.holder
-              ? 'Held by ' + data.holder
-              : '',
+            : data.asStaff
+              ? 'Staff'
+              : 'On ' + data.holder + '\'s list',
       ) +
       '</span>' +
       (!road
         ? '<span class="' +
-          (data.cap - data.here <= 5 ? 'near' : '') +
+          (full ? 'full' : left <= 5 ? 'near' : '') +
           '"><span class="meter"><i style="width:' +
           Math.min(100, (data.here / Math.max(1, data.cap)) * 100) +
           '%"></i></span>' +
           data.here +
           ' of ' +
           data.cap +
-          (data.cap - data.here <= 5 ? ' · ' + Math.max(0, data.cap - data.here) + ' left' : '') +
+          (!full && left <= 5 ? ' · ' + left + ' left' : '') +
           '</span>'
         : '') +
       '<span class="note">' +
-      esc(data.busy ? 'Saving pack…' : data.note || data.why || 'Changes saved') +
+      esc(data.busy ? 'Saving pack…' : data.note || data.why || 'All changes saved') +
       '</span><button data-act="close">Finish editing</button></header><nav class="wood tools"><button data-act="mode" data-id="select" class="' +
       (mode === 'select' ? 'on' : '') +
       '">Select</button><button data-act="mode" data-id="pick" class="' +
@@ -359,13 +406,18 @@
       disabled(!p || !p.move || inactive) +
       '>Move</button>' +
       (!road
-        ? '<button data-act="undo"' +
+        ? '<span class="div"></span><button data-act="undo"' +
           disabled(inactive || !data.undo) +
-          '>Undo</button><button data-act="redo"' +
-          disabled(inactive || !data.redo) +
-          '>Redo</button>'
+          '>↶ Undo</button>' +
+          (data.owner || data.asStaff
+            ? '<button data-act="redo"' + disabled(inactive || !data.redo) + '>↷ Redo</button>'
+            : '')
         : '') +
-      (data.owner ? '<button data-act="tab" data-id="layouts">Saved layouts</button>' : '') +
+      (data.owner
+        ? '<span class="div"></span><button data-act="saving"' +
+          disabled(inactive) +
+          '>Save layout</button><button data-act="layouts">Saved layouts</button>'
+        : '') +
       '<span class="sp"></span><button data-act="refresh">Refresh</button></nav><main class="work"><aside class="wood side"><h2>In your pack · ' +
       total +
       '</h2><input data-search aria-label="Find a piece" placeholder="Find a piece" value="' +
@@ -378,17 +430,23 @@
         .join('') +
       '</select>' +
       (cat ||
-        '<p class="dim">' + (rows.length ? 'No matching pieces.' : 'You carry no furniture.') + '</p>') +
+        '<p class="dim">' + (rows.length ? 'Nothing matches.' : 'You carry no furniture.') + '</p>') +
       '</aside><section class="world ' +
       (road ? 'roadworld' : '') +
       '"><div class="cross">+</div><div class="hint">' +
       esc(
         status ||
-          (road
-            ? 'Place your bedroll in front of you.'
-            : r
-              ? 'Aim at the floor to preview · Click to select position'
-              : 'Choose a piece or click a placed marker'),
+          (full && r && !moving
+            ? 'This building is full.'
+            : mode === 'pick'
+              ? 'Look at a piece and click to pick it up'
+              : road
+                ? 'Choose a bedroll, or look at one'
+                : moving
+                  ? 'Set it in its new place'
+                  : r
+                    ? 'Click the floor, or Place'
+                    : 'Choose a piece, or look at one in the room'),
       ) +
       '</div></section><aside class="wood side"><div class="tabs">' +
       tabs
@@ -408,19 +466,75 @@
       inspector +
       '</aside></main><footer class="wood foot">' +
       (!road
-        ? 'F7 Camera · U Move · X Pick up · R/F Turn · Q/E Height · Ctrl+Z Undo · WASD Move camera · Drag to look'
-        : 'U Move · X Pick up') +
+        ? '<span><kbd>F7</kbd> ' +
+          (camera ? 'Back to the catalogue' : 'Camera') +
+          ' · <kbd>U</kbd> Move · <kbd>X</kbd> Pick up · <kbd>R</kbd>/<kbd>F</kbd> Turn 15° · <kbd>Shift</kbd> 1° · <kbd>Q</kbd>/<kbd>E</kbd> Up/down · <kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo · <kbd>WASD</kbd> Look around</span>'
+        : '<span><kbd>U</kbd> Move · <kbd>X</kbd> Pick up</span>') +
       '<span class="sp"></span>' +
       (!road
         ? '<button data-act="camera">' + (camera ? 'Open catalogue' : 'Switch to camera') + '</button>'
         : '') +
-      '</footer>';
+      '</footer>' +
+      question();
     var focusBefore=window.thornswoodDialog && document.activeElement;
     var focusOutside=focusBefore && !root.contains(focusBefore);
     if (window.thornswoodDialog) window.thornswoodDialog.patch(root, markup, data.generation || 'road');
     else root.innerHTML=markup;
     if(focusOutside && document.activeElement!==focusBefore && typeof focusBefore.focus==='function')focusBefore.focus();
     countdown();
+  }
+  // The one dialog over the panel: a yes or no, a layout's name, or the saved layouts.
+  function question() {
+    if (!ask) return '';
+    var body = '',
+      yes = ask.yes,
+      off = false;
+    if (ask.kind === 'save') {
+      body = '<input data-layout-name aria-label="Layout name" maxlength="64" placeholder="Name">';
+      yes = 'Save';
+    } else if (ask.kind === 'layouts') {
+      body =
+        (data.layouts || [])
+          .map(function (l) {
+            return (
+              '<div class="row"><button class="lay' +
+              (layout === l.id ? ' on' : '') +
+              '" data-act="layout" data-id="' +
+              esc(l.id) +
+              '"><b>' +
+              esc(l.name) +
+              '</b><small>' +
+              esc(day(l.at)) +
+              l.count +
+              (l.count === 1 ? ' piece' : ' pieces') +
+              '</small></button><button class="bad" data-act="forget" data-id="' +
+              esc(l.id) +
+              '">Delete</button></div>'
+            );
+          })
+          .join('') || '<p class="dim">None saved.</p>';
+      yes = 'Load this layout';
+      off = !layout || data.busy;
+    } else body = '<p>' + esc(ask.text) + '</p>';
+    return (
+      '<div class="ask" role="dialog" aria-modal="true" aria-label="' +
+      esc(ask.title) +
+      '"><div class="wood"><h2>' +
+      esc(ask.title) +
+      '</h2>' +
+      body +
+      '<div class="end"><button data-act="no">Back</button><button class="main" data-act="yes"' +
+      disabled(off) +
+      '>' +
+      esc(yes) +
+      '</button></div></div></div>'
+    );
+  }
+  function put(q) {
+    ask = q;
+    draw();
+    var first = root.querySelector('.ask input') || root.querySelector('.ask [data-act=yes]:not(:disabled)') || root.querySelector('.ask [data-act=no]');
+    if (first) first.focus();
   }
   function schedulePreview(action, point) {
     var r = previewRow();
@@ -492,14 +606,21 @@
     var p = all().find(function (p) {
       return p.id === id;
     });
-    if (!p || !p.empty) return;
-    if (data.road) {
-      net('pick ' + p.ref);
-      close();
-      return;
-    }
-    edit('pick', id);
-    cancel();
+    if (!p || !(p.empty || p.mayEmpty)) return;
+    put({
+      title: p.empty ? 'Pick up the ' + p.name + '?' : 'Empty it into my pack?',
+      text: p.empty ? 'It goes back in your pack.' : p.name + ' holds ' + holding(p.holds) + '.',
+      yes: 'Pick up',
+      go: function () {
+        if (data.road) {
+          net('pick ' + p.ref);
+          close();
+          return;
+        }
+        edit('pick', id + (p.empty ? '' : ' empty'));
+        cancel();
+      },
+    });
   }
   function apply() {
     var r = previewRow();
@@ -522,6 +643,34 @@
     switch (a) {
       case 'close':
         close();
+        return;
+      case 'no':
+        put(null);
+        return;
+      case 'yes': {
+        var q = ask;
+        if (q.kind === 'save') {
+          var name = root.querySelector('[data-layout-name]').value.trim();
+          if (name.length < 2) return;
+          edit('save', name);
+        } else if (q.kind === 'layouts') edit('load', layout);
+        ask = null;
+        if (q.go) q.go();
+        if (opened) draw();
+        return;
+      }
+      case 'saving':
+        put({ kind: 'save', title: 'Save layout' });
+        return;
+      case 'layouts':
+        layout = '';
+        put({ kind: 'layouts', title: 'Saved layouts' });
+        return;
+      case 'layout':
+        layout = id;
+        break;
+      case 'roll':
+        net('roll ' + id);
         return;
       case 'choose':
         choose(id);
@@ -566,14 +715,25 @@
         edit(a, root.querySelector('[data-grant]').value);
         return;
       case 'revoke':
-      case 'load':
+        put({
+          title: 'Remove ' + data.grants[id] + '?',
+          text: 'They can no longer place or pick up furniture here.',
+          yes: 'Remove',
+          go: function () {
+            edit('revoke', id);
+          },
+        });
+        return;
       case 'forget':
-      case 'removeoriginal':
-      case 'restoreoriginal':
+        if (layout === id) layout = '';
         edit(a, id);
         return;
-      case 'save':
-        edit(a, root.querySelector('[data-layout-name]').value.trim());
+      case 'removeoriginal':
+        originalTarget = '';
+        edit(a, id);
+        return;
+      case 'restoreoriginal':
+        edit(a, id);
         return;
       case 'hours':
       case 'cap':
@@ -590,6 +750,12 @@
       var n = root.querySelector('[data-search]');
       n.focus();
       n.setSelectionRange(query.length, query.length);
+    } else if (t.hasAttribute('data-placed-search')) {
+      placedQuery = t.value;
+      draw();
+      var f = root.querySelector('[data-placed-search]');
+      f.focus();
+      f.setSelectionRange(placedQuery.length, placedQuery.length);
     } else if (t.hasAttribute('data-category')) {
       category = t.value;
       draw();
@@ -637,7 +803,7 @@
     root.querySelectorAll('[data-until]').forEach(function (el) {
       var s = Math.max(0, Math.ceil((Number(el.dataset.until) - Date.now()) / 1000));
       el.textContent =
-        'Gone in ' + Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm ' + (s % 60) + 's';
+        'Gone in ' + Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min ' + (s % 60) + ' s';
     });
   }
   function open() {
@@ -674,6 +840,8 @@
     target = null;
     camera = false;
     status = '';
+    ask = null;
+    placedQuery = '';
   }
   document.addEventListener('contextmenu', function (e) {
     if (opened && e.target.closest('.world')) e.preventDefault();
@@ -681,7 +849,14 @@
   document.addEventListener('keydown', function (e) {
     if (!opened) return;
     if (e.key === 'Escape') {
-      close();
+      if (ask) put(null);
+      else if (previewRow()) cancel();
+      else close();
+      return;
+    }
+    if (ask) {
+      if (e.key === 'Enter' && e.target && e.target.hasAttribute && e.target.hasAttribute('data-layout-name'))
+        root.querySelector('.ask [data-act=yes]').click();
       return;
     }
     if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) return;
@@ -733,7 +908,9 @@
       if (!opened || result.token !== camToken || (result.revision && result.revision !== previewRevision)) return;
       status =
         result.status === 'preview'
-          ? 'Preview ready · Click Place or Apply move'
+          ? moving
+            ? 'Set it in its new place'
+            : 'Click the floor, or Place'
           : result.status === 'no-hit'
             ? 'Aim at a visible surface'
             : result.status === 'model-unavailable'
@@ -787,7 +964,7 @@
         b.className = 'marker' + (selected === p.id ? ' on' : '');
         b.style.left = x + 'px';
         b.style.top = y + 'px';
-        b.textContent = p.name;
+        b.innerHTML = mark(p.cat) + esc(p.name);
         b.dataset.act = mode === 'pick' ? 'pick' : 'select';
         b.dataset.id = p.id;
         world.appendChild(b);

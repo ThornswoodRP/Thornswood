@@ -174,9 +174,10 @@ if (a < 0 || b < 0) { done(); } else {
   const d0 = FRONT.indexOf('  function drawPrompt(row) {');
   const d1 = FRONT.indexOf("\n  }\n", d0);
   let html = '';
+  const LABELS = require('./fixtures/look-actions.js')(FRONT).labels;
   const draw = new Function('T', 'lookingSig', 'escapeHtml', 'deliverName', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME',
     'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'HAIR_DYE_NAME', 'CONTRACT_NAME', 'TREAT_NAME', 'LOOK_CSS', 'lookActionShown', 'lookKey',
-    'let s = lookingSig;\n' + FRONT.slice(d0, d1 + 4).replace(/lookingSig/g, 's') + '\nreturn drawPrompt;')(
+    LABELS + 'let s = lookingSig;\n' + FRONT.slice(d0, d1 + 4).replace(/lookingSig/g, 's') + '\nreturn drawPrompt;')(
     { js(src) { html = src; } }, '', (t) => String(t), () => 'E', 'G', 'H', 'B', 'P', 'U', 'K', 'K', 'K', 'T', '', ()=>true, id=>({Letter:'E',Rob:'Shift+E'})[id]||id);
   draw({ n: 'Ann', rb: 1 });
   yes('D1 the panel draws Rob on Shift+E while it is offered', /E<\\\/span>|E<\/span>/.test(html) && /Rob/.test(html));
@@ -187,6 +188,6 @@ if (a < 0 || b < 0) { done(); } else {
   yes('N6 on a person who is down the key reads Open their pack, not Rob', />Open their pack</.test(downHtml) && !/>Rob</.test(downHtml));
   draw({ n: 'Ann', rb: 1, d: 1 });
   const clean = html.replace(/\\"/g, '"').replace(/\\\//g, '/');
-  yes('D3 a letter for them keeps E, and Rob remains independently shown', />Hand over the letter</.test(clean) && />Rob</.test(clean));
+  yes('D3 a letter for them keeps E, and Rob remains independently shown', />Hand over a letter</.test(clean) && />Rob</.test(clean));
   done();
 }

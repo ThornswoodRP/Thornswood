@@ -75,10 +75,29 @@ function staffAnnouncement(srv,w,ask,now) {
   rows.push(row);
   return putJson(REQUESTS,rows)?{code:200,body:{ok:true,...shown(row)}}:{code:503,error:'Could not save announcement.'};
 }
+/*
+  What a game server says about its events (events-register.ts): the day
+  before and ten minutes before, into the same Discord queue. The server hands
+  one over on every turn while it is due, and its id lets it in once.
+*/
+function eventReminders(srv,due,now) {
+  if(!Array.isArray(due)||!due.length)return true;
+  const source=read(REQUESTS,o=>Array.isArray(o)&&o.every(safeRow));
+  if(!source)return false;
+  const rows=sweep(source,now), before=rows.length;
+  for(const r of due.slice(0,20)) {
+    const text=r&&typeof r.text==='string'?reportLine(r.text,300):'';
+    if(!text||typeof r.id!=='string'||!/^[a-f0-9]{32}$/.test(r.id)||!Number.isSafeInteger(r.when)||r.when>now||now>r.when+SEND_WINDOW)continue;
+    const id='event-'+r.id;
+    if(rows.length>=STORE_MAX||rows.some(x=>x.realm===srv&&x.id===id))continue;
+    rows.push({id,realm:srv,byId:'events',byProfileId:0,name:reportLine(String(r.name||''),60),text,when:r.when,requestedWhen:r.when,createdAt:now,state:'queued'});
+  }
+  return rows.length===before||putJson(REQUESTS,rows);
+}
 function sweepAnnouncements(now) {
   const rows=read(REQUESTS,o=>Array.isArray(o)&&o.every(safeRow));
   if(!rows)return 0;
   const kept=sweep(rows,now);
   return kept.length!==rows.length && putJson(REQUESTS,kept) ? rows.length-kept.length : 0;
 }
-module.exports={staffAnnouncement,sweepAnnouncements};
+module.exports={staffAnnouncement,eventReminders,sweepAnnouncements};

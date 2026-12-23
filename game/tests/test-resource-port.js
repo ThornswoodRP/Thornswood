@@ -23,7 +23,7 @@
 // the server the game is on.
 //
 // So this runs the real code, lifted out of thornswood-front.js: the client
-// settings read, the probe, the bases ask, the line's client, the watch and
+// settings read, the probe, the line's client, the watch and
 // the quit in the update tick, against a stand-in HttpClient that answers by
 // address and an engine whose connection is to the server in the settings.
 // Live is up and dev is down, the way it was that evening.
@@ -66,18 +66,16 @@ function lift(first) {
 const settings = between('  const client = (function () {', '\n  /*\n    The token that says which profile');
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
-const probeAndBases = between('  let probe = null;', '  /*\n    The last connection event of the engine');
 const server = between('  /*\n    The last connection event of the engine', "  sp.on('browserMessage'");
 const tick = between('    checkServer(now);', '\n    // The name is a guess');
 const lineClient = between('  let lineHttp = null;', '  let lineAsk = null;');
 
 yes('the client settings read is in the plugin', settings !== null);
 yes('say() and note() are in the plugin', sayFn !== null && noteFn !== null);
-yes('the probe and the bases ask are in the plugin', probeAndBases !== null);
 yes('checkServer and its state are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 yes("the line's client is in the plugin", lineClient !== null);
-if (!(settings && sayFn && noteFn && probeAndBases && server && tick && lineClient)) { done(); } else {
+if (!(settings && sayFn && noteFn && server && tick && lineClient)) { done(); } else {
 
 const LIVE = 'http://server.invalid:3000';
 const DEV = 'http://server.invalid:7788';
@@ -127,10 +125,9 @@ function harness(port, up) {
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'globalThis', 'Date', 'readText', 'CLIENT_SETTINGS',
-    'let serverBasesAsked = 0; const serverBases = {};\n' +
-    settings + '\n' + sayFn + '\n' + noteFn + '\n' + probeAndBases + '\n' + server + '\n' + lineClient +
+    settings + '\n' + sayFn + '\n' + noteFn + '\n' + server + '\n' + lineClient +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, down: 6000, every: 1000, bases: askServerBases, line: lineClient,' +
+    'return { frame: frame, down: 6000, every: 1000, line: lineClient,' +
     ' url: typeof RESOURCE_URL === "undefined" ? null : RESOURCE_URL };');
   const api = fn(sp, log, guard, world, clockDate, readText, 'settings');
   return {
@@ -165,8 +162,7 @@ function harness(port, up) {
   const up = {}; up[LIVE] = true; up[DEV] = false;
   const h = harness(7787, up);
   h.run(h.api.down + h.api.every * 2 + 7000);
-  yes('D1 on the dev server the probe asks the dev server (' + (h.asked[0] || 'nothing') + ')',
-      h.asked.length > 0 && h.asked.every(function (a) { return a.indexOf(DEV + '/') === 0; }));
+  yes('D1 on the dev server the resource address is the dev server\'s (' + h.api.url + ')', h.api.url === DEV);
   yes('D1 it never asks the live server', !h.asked.some(function (a) { return a.indexOf(LIVE) === 0; }));
   yes('D1 THE BUG: with the dev server down, the game is taken back to the main menu', h.quits.length === 1);
   yes('D1 and the person is told the connection to the server was lost',
@@ -187,8 +183,7 @@ function harness(port, up) {
   const up = {}; up[LIVE] = false; up[DEV] = true;
   const h = harness(7777, up);
   h.run(h.api.down + h.api.every * 2 + 7000);
-  yes('M1 on the main server the probe asks port 3000', h.asked.length > 0 &&
-      h.asked.every(function (a) { return a.indexOf(LIVE + '/') === 0; }));
+  yes('M1 on the main server the resource address is port 3000 (' + h.api.url + ')', h.api.url === LIVE);
   yes('M1 and the main server down takes the game back to the menu', h.quits.length === 1);
 }
 {
@@ -201,22 +196,23 @@ function harness(port, up) {
   const up = {}; up[LIVE] = true;
   const h = harness('7777', up);
   h.run(1000);
-  yes('M3 a port written as text reads the same as a number', h.asked.length > 0 && h.asked[0].indexOf(LIVE + '/') === 0);
+  yes('M3 a port written as text reads the same as a number', h.api.url === LIVE);
 }
 {
   const h = harness(null, {});
   h.run(1000);
-  yes('M4 no server address in the settings: no probe at all, nothing asked', h.made.length === 0 && h.asked.length === 0);
+  yes('M4 no server address in the settings: no client made, nothing asked', h.made.length === 0 && h.asked.length === 0);
 }
 
-// B1: the server handled bases come from the server the game is on.
+// B1: no list of server answered bases is asked for: the client presses
+//     nothing a second time now that the server runs the game's scripts
+//     (#8189, #9022).
 {
   const up = {}; up[LIVE] = true; up[DEV] = true;
   const h = harness(7787, up);
-  h.api.bases(5000000);
-  const b = h.asked.filter(function (a) { return /server-bases\.json$/.test(a); });
-  yes('B1 on dev the server handled bases are asked of the dev server (' + (b[0] || 'nothing') + ')',
-      b.length === 1 && b[0] === DEV + '/server-bases.json');
+  h.run(20000);
+  yes('B1 nothing asks a server for server-bases.json',
+      !h.asked.some(function (a) { return /server-bases\.json$/.test(a); }));
 }
 
 // L1: the line's client is on the same address.
@@ -233,7 +229,7 @@ function harness(port, up) {
 {
   const makers = src.match(/new sp\.HttpClient\(([^)]*)\)/g) || [];
   yes('S1 every HttpClient the plugin makes is on RESOURCE_URL (' + makers.length + ' of them)',
-      makers.length >= 2 && makers.every(function (m) { return m === 'new sp.HttpClient(RESOURCE_URL)'; }));
+      makers.length >= 1 && makers.every(function (m) { return m === 'new sp.HttpClient(RESOURCE_URL)'; }));
   yes("S1 no address in the plugin names port 3000 by itself", !/['"]:3000['"]/.test(src));
 }
 

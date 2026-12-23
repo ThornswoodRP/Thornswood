@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const root = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
@@ -105,7 +106,7 @@ function server(t) {
   const timers = [];
   const said = [];
   const nativeValues = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(clients).map(Number); }
@@ -128,7 +129,7 @@ function server(t) {
       if (fn === 'GetRace') { return { type: 'espm', desc: RACE }; }
       return undefined;
     }
-  };
+  });
   const FakeDate = function () { return new Date(clock); };
   FakeDate.now = function () { return clock; };
   const ctx = {

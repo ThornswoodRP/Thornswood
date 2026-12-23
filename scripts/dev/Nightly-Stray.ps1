@@ -47,9 +47,11 @@ $ForkRepo = 'ThornswoodRP/skymp'
 
 # The branches of a repository that live on with no pull request: the ones
 # records\github-repo-settings.json protects by a ruleset. Thornswood's is its
-# default branch, main. The fork's are thornswood/engine-changes, where its
-# pull requests go, and main.
+# default branch, main, and release-build, which merge-release.yml keeps on the
+# merge it released last (its header, WHICH MERGE IS TAGGED). The fork's are
+# thornswood/engine-changes, where its pull requests go, and main.
 $LongLived = @{
+    'ThornswoodRP/Thornswood' = @('main', 'release-build')
     $ForkRepo = @('main', 'thornswood/engine-changes')
 }
 function Get-StrayLongLived {

@@ -143,10 +143,10 @@ yes('it says the command line is clicked', /clicks the console's command line/.t
 yes('it says there are three lines, one at a time', /three lines/.test(words) && /one at a time/.test(words));
 yes('it tells the person not to type or click meanwhile', /Do not type or click/.test(words));
 yes('it says the download is under their own account', /under your own account/.test(words));
-const cardGb = (XAML.match(/About (\d+) GB, and Steam has to be signed in/) || [])[1];
-const askGb = (words.match(/about (\d+) GB/) || [])[1];
+const cardGb = (SHELL.match(/ \+ " \\u00b7 about (\d+) GB"/) || [])[1];
+const askGb = (words.match(/about (\d+) GB/i) || [])[1];
 yes('the size it names matches the card above the button', cardGb && askGb && cardGb === askGb);
-yes('the title is Thornswood, like every other question here', /"Thornswood", Ask\.Icon\.Question, yes: "Downgrade", no: "Not now"\);$/.test(ask));
+yes('the title is the question', /"Downgrade Skyrim to 1\.6\.1170\?", Ask\.Icon\.Question, yes: "Downgrade", no: "Not now"\);$/.test(ask));
 yes('no "player" in the words', !/player/i.test(words));
 yes('no em or en dash in the words', !/[–—]/.test(words));
 const noLine = (afterAsk.match(/Log\("([^"]+)"\)/) || [])[1] || '';

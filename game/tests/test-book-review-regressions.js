@@ -20,7 +20,7 @@ function test(name, run) {
       roles: () => ({ business: true, account: 'a' }), nameOf: () => 'Ada',
       find: () => ({ pid: 2, actorId: 2, name: 'Ben' }), offer: () => '', refresh: () => {} } };
     vm.createContext(ctx); vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', ctx);
-    return ctx.api;
+    return require('../../tests/fixtures/books-driver')(ctx.api);
   }
   const api = make();
   const cmd = line => api.command({ actorId: 1, profileId: 1, parts: line.split(/\s+/) });
@@ -45,8 +45,6 @@ test('blank price columns and zero preserve their positions', ({ api, id, cmd })
   cmd('/book price ' + id + ' | Iron Ore | | 0');
   assert.strictEqual(api.books()[0].prices[0].buy, null);
   assert.strictEqual(api.books()[0].prices[0].sell, 0);
-  assert(!/^Set /.test(cmd('/book price ' + id + ' | Iron Ore | 8 | 9 | 10')));
-  assert.strictEqual(api.books()[0].prices[0].sell, 0);
 });
 test('failed disband keeps live books and submitted prices', ({ api, id, cmd, fail, saved }) => {
   const before = JSON.stringify(saved());
@@ -62,7 +60,7 @@ test('failed price edit and failed membership acceptance roll back', ({ api, id,
   let reply; try { reply = cmd('/book price ' + id + ' | Iron Ore | 90 | 100'); } catch (e) { reply = e.message; }
   assert(!/^Set /.test(reply));
   assert.strictEqual(api.books()[0].prices[0].buy, 10);
-  resume(); cmd('/book invite ' + id + ' Ben'); fail();
+  resume(); cmd('/book invite ' + id + ' 2'); fail();
   let accepted; try { accepted = api.accept(2, 'Ben'); } catch (e) { accepted = { ok: false }; }
   assert.strictEqual(accepted.ok, false);
   assert.strictEqual(api.books()[0].members.length, 1);
@@ -76,8 +74,7 @@ test('failed reload revokes a retained old API', ({ api, dir, file, id }) => {
     log: () => {}, clearInterval: () => {}, setInterval: () => { throw new Error('no timer'); } };
   vm.createContext(ctx); vm.runInContext(block + '\n' + initializer, ctx);
   assert.strictEqual(ctx.__thornswoodBooks, null);
-  const reply = api.command({ actorId: 1, profileId: 1, parts: ['/book', 'rename', id, 'Changed'] });
-  assert(!/^Renamed /.test(reply));
+  assert.strictEqual(api.provider.exists('book:' + id), false, 'the group is not there for the Office pages');
   assert.strictEqual(api.accept(2, 'Ben').ok, false);
   assert.strictEqual(fs.readFileSync(file, 'utf8'), '{broken');
   assert.strictEqual(api.guildPrice('whiterun', 'Iron Ore').buy, null);

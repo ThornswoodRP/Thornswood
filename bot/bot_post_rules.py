@@ -373,39 +373,38 @@ async def refuse_off_loop(state, channel, num, problems, say=None):
     return bool(problems), True
 
 
-def latest_main_release(get):
-    """The tag of the newest published main Release, or None when there is
-       none. Main has gone out through promote-main.yml since 3 Nov 2026,
-       which publishes main's files on a Release named main-<build> (Put
-       main's launcher package out); the release/main/<id> tags a main Ship
-       made stopped at release/main/20261102-121621. Read from the tags
-       alone, every Main test task for a fix merged after 2 Nov was refused
-       as "not in the latest main release": the 24 issues build-1.3.55 closed
-       on 15 Nov 2026 each got that refusal instead of a post. GitHub lists
-       Releases newest first, and a draft is not out."""
-    for page in range(1, 11):
-        rels = get('%s/repos/%s/releases?per_page=100&page=%d'
-                   % (GITHUB_API, KNOWN_REPO, page)) or []
-        for r in rels:
-            if not isinstance(r, dict) or r.get('draft'):
-                continue
-            tag = str(r.get('tag_name') or '')
-            if tag.startswith('main-') or tag.startswith('release/main/'):
-                return tag
-        if len(rels) < 100:
-            return None
+def main_runs(folder=None):
+    """The build the live server runs, as the box's deploy agent leaves it
+       for the bot when a Deployment to Main goes in (tools/DeployAgent/News.cs,
+       news-main.json), or None when it is not known. Until 22 Dec 2026 it
+       was read from the newest Release named main-<build>, which
+       promote-main.yml publishes only with a new launcher package, so after
+       a build with none, a server fix alone for one, every Main test task for
+       it was refused as not on main (#9810)."""
+    from bot_news import news_channel_of, news_docs
+    for doc in news_docs(folder) or []:
+        tag = str(doc.get('tag') or '').strip()
+        if news_channel_of(doc.get('environment')) == 'main' and tag.startswith('build-'):
+            return tag
     return None
+
+
+# The last lines of a hotfix's commit name the merge on main its change is
+# from (scripts/release/HotfixCommit.ps1).
+HOTFIX_FIX = re.compile(r'^Hotfix-Fix: ([0-9a-f]{40})\nHotfix-Base: [0-9a-f]{40} \d+\s*\Z', re.M)
 
 
 def fix_in_main(prs, commits, get=None, tag=None):
     """True when a fix commit of the issue (a merged pull request's merge
-       commit, or a commit naming it) is in the newest main Release
-       (latest_main_release), False when none is, None when that cannot be
-       read. tag is that Release when the caller has read it already, so
-       what it remembers a refusal against is the Release this checked."""
+       commit, or a commit naming it) is in the build the live server runs
+       (main_runs), False when none is, None when that cannot be read. tag is
+       that build when the caller has read it already, so what it remembers a
+       refusal against is the build this checked. A hotfix has the fix's
+       change and not its commit, so its own commits are asked which merges
+       they are."""
     get = get or _github_get
     try:
-        tag = tag or latest_main_release(get)
+        tag = tag or main_runs()
         if not tag:
             return None
         shas = list(commits or [])
@@ -416,8 +415,15 @@ def fix_in_main(prs, commits, get=None, tag=None):
                     shas.append(got['merge_commit_sha'])
         for sha in shas:
             cmp = get('%s/repos/%s/compare/%s...%s' % (GITHUB_API, KNOWN_REPO, tag, sha))
-            if str((cmp or {}).get('status')) in ('identical', 'behind'):
+            status = str((cmp or {}).get('status'))
+            if status in ('identical', 'behind'):
                 return True
+            if status == 'diverged':
+                over = get('%s/repos/%s/compare/%s...%s' % (GITHUB_API, KNOWN_REPO, sha, tag))
+                for c in (over or {}).get('commits') or []:
+                    m = HOTFIX_FIX.search(str((c.get('commit') or {}).get('message') or ''))
+                    if m and m.group(1) == sha:
+                        return True
         return False
     except Exception:
         return None

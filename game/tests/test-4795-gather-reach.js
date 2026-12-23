@@ -22,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split('\r').join('');
@@ -69,13 +70,13 @@ const ME = 0x14;
 const CELL = '3c:Skyrim.esm';
 const OTHER = '16bdf:Skyrim.esm';
 const values = new Map();
-const mp = {
+const mp = standInEngine({
   get(id, name) { return values.has(id + ':' + name) ? JSON.parse(JSON.stringify(values.get(id + ':' + name))) : undefined; },
   set(id, name, v) {
     values.set(id + ':' + name, v);
     if (name === 'blessing') blessed++;
   }
-};
+});
 const THING = [1000, 2000, -300];
 function standAt(dx, cell) {
   values.set(ME + ':locationalData', { pos: [THING[0] + dx, THING[1], THING[2]], rot: [0, 0, 0], cellOrWorldDesc: cell });

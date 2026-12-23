@@ -26,6 +26,15 @@ namespace Thornswood
                 Interlocked.Increment(ref capture);
         }
 
+        // The person chose another microphone, or turned its filter on or
+        // off: the worker selects again exactly as for a new Windows default.
+        public void Chosen(int flow)
+        {
+            if (Volatile.Read(ref stopped) != 0) return;
+            if (flow == VoiceCom.eRender) Interlocked.Increment(ref render);
+            else Interlocked.Increment(ref capture);
+        }
+
         // A true result is only a proposal. After opening the replacement,
         // the worker acknowledges it by setting observed to generation. A
         // failed open leaves the original event pending without another
@@ -67,17 +76,25 @@ namespace Thornswood
     internal sealed partial class VoiceEndpointNotifications : IVoiceEndpointNotifications
     {
         readonly DefaultEndpointChanges changes;
-        public VoiceEndpointNotifications(DefaultEndpointChanges changes) { this.changes = changes; }
+        readonly Action devices;
+        // devices is told that there is another device, one less, or another
+        // default. It runs inside Windows' callback, so it may only signal.
+        public VoiceEndpointNotifications(DefaultEndpointChanges changes, Action devices)
+        {
+            this.changes = changes;
+            this.devices = devices;
+        }
         public int OnDefaultDeviceChanged(int flow, int role, string deviceId)
         {
             // Microsoft requires nonblocking callbacks: no locks, waits, COM
             // calls, unregister/release, or worker/user callbacks here.
             changes.DefaultChanged(flow, role);
+            devices?.Invoke();
             return 0;
         }
-        public int OnDeviceStateChanged(string deviceId, uint state) { return 0; }
-        public int OnDeviceAdded(string deviceId) { return 0; }
-        public int OnDeviceRemoved(string deviceId) { return 0; }
+        public int OnDeviceStateChanged(string deviceId, uint state) { devices?.Invoke(); return 0; }
+        public int OnDeviceAdded(string deviceId) { devices?.Invoke(); return 0; }
+        public int OnDeviceRemoved(string deviceId) { devices?.Invoke(); return 0; }
         public int OnPropertyValueChanged(string deviceId, VoiceCom.PROPERTYKEY key) { return 0; }
     }
 
@@ -86,20 +103,22 @@ namespace Thornswood
     // this pointer; our marshaller reference must span the registration.
     sealed unsafe class VoiceDefaultDevices : IDisposable
     {
-        public readonly DefaultEndpointChanges Changes = new DefaultEndpointChanges();
+        public readonly DefaultEndpointChanges Changes;
         readonly VoiceEndpointNotifications callback;
         readonly Func<nint, int> unregister;
         nint pointer;
 
-        public VoiceDefaultDevices(VoiceCom.IMMDeviceEnumerator enumerator)
-            : this(enumerator.RegisterEndpointNotificationCallback, enumerator.UnregisterEndpointNotificationCallback) { }
+        public VoiceDefaultDevices(VoiceCom.IMMDeviceEnumerator enumerator, DefaultEndpointChanges changes = null, Action devices = null)
+            : this(enumerator.RegisterEndpointNotificationCallback, enumerator.UnregisterEndpointNotificationCallback, changes, devices) { }
 
-        internal VoiceDefaultDevices(Func<nint, int> register, Func<nint, int> unregister)
+        internal VoiceDefaultDevices(Func<nint, int> register, Func<nint, int> unregister,
+            DefaultEndpointChanges changes = null, Action devices = null)
         {
+            Changes = changes ?? new DefaultEndpointChanges();
             ArgumentNullException.ThrowIfNull(register);
             ArgumentNullException.ThrowIfNull(unregister);
             this.unregister = unregister;
-            callback = new VoiceEndpointNotifications(Changes);
+            callback = new VoiceEndpointNotifications(Changes, devices);
             pointer = (nint)ComInterfaceMarshaller<IVoiceEndpointNotifications>.ConvertToUnmanaged(callback);
             int hr;
             try { hr = register(pointer); }

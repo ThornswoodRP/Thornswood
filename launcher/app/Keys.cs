@@ -8,7 +8,7 @@ namespace Thornswood
 {
     /// <summary>
     /// The few Thornswood keys the launcher names: six on the Play page's
-    /// card for somebody who has played, and push to talk on the voice line.
+    /// card for somebody who has played, the menu's among them, and push to talk on the voice line.
     /// Read out of Data\SKSE\Plugins\Thornswood.ini at the moment they are
     /// shown, so each says the key it is really bound to.
     ///
@@ -81,8 +81,12 @@ namespace Thornswood
         public static string DikName(int code)
         {
             if (code <= 0) return "not bound";   // no key has code 0 or below (#8518)
+            // A key of the look prompt can have Shift, Ctrl or Alt held with
+            // it, on the bits thornswood-settings.js puts them on.
+            int bare = code < 8192 ? code % 1024 : code;
+            string held = bare == code ? "" : ((code & 2048) != 0 ? "Ctrl+" : "") + ((code & 4096) != 0 ? "Alt+" : "") + ((code & 1024) != 0 ? "Shift+" : "");
             string n;
-            return DikByCode.TryGetValue(code, out n) ? n : ("code " + code);
+            return DikByCode.TryGetValue(bare, out n) ? held + n : ("code " + code);
         }
 
         /// <summary>
@@ -138,8 +142,8 @@ namespace Thornswood
 
         /// <summary>
         /// The keys named on the launcher, as set. The defaults are the
-        /// template's (launcher\Thornswood.ini), the same as the KEYS rows in
-        /// thornswood-settings.js, and a harness in tests holds them together
+        /// front's, SETTINGS_KEYS and LOOK_ACTIONS in thornswood-front.js,
+        /// and a harness in tests holds them together
         /// (test-thornswood-keys). Nothing when there is no Thornswood.ini yet: no key is
         /// pressed in a game that has not been installed.
         /// </summary>
@@ -147,12 +151,12 @@ namespace Thornswood
         {
             var l = new List<Binding>();
             try { if (!File.Exists(ThornIni)) return l; } catch (Exception ex) { Swallow.Note("Keys.All, checking Thornswood.ini", ex); return l; }
+            // Escape is the menu's and is not in the file: nothing moves it.
+            l.Add(new Binding { Id = "menu", Key = "", Value = DikName(1) });
             l.Add(Dx("emotewheel", "WheelKey", 34));
-            l.Add(Dx("tradewith", "TradeWithKey", 35));
-            l.Add(Dx("party", "PartyKey", 25));
-            l.Add(Dx("friendkey", "FriendKey", 21));
-            l.Add(Dx("journal", "JournalKey", 36));
-            l.Add(Dx("skills", "SkillsKey", 37));
+            l.Add(Dx("tradewith", "LookActionTrade", 35));
+            l.Add(Dx("party", "LookActionInvite", 25));
+            l.Add(Dx("friendkey", "LookActionFriend", 21));
             l.Add(Dx("ptt", "PushToTalk", 47));
             return l;
         }

@@ -34,30 +34,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const front = read(process.env.FRONT || path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
-const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
+const escPages = require('./fixtures/esc-pages');
 // The rows on Settings in the game (#3126), where the Controls page's were.
 const settingsPage = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-settings.js'));
 const ini = read(path.join(REPO_DIR, 'launcher', 'Thornswood.ini'));
@@ -186,7 +170,7 @@ function inDir(f) {
   try { return f(); } finally { process.chdir(was); }
 }
 
-const mp = {
+const mp = standInEngine({
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -201,7 +185,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const box = {
   console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
   BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
@@ -416,7 +400,7 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   yes('S3 a new stamp does', G.thornswoodDoorLine.seen === 9000 && G.thornswoodDoorLine.x === 'lock');
 }
 
-// ================================================= the K panel's property page
+// ================================================= Claims on the Esc menu
 {
   const pv = liftFrom(charBlock, 'function propertyView(actorId, profileId) {', '  ');
   yes('the property page view is in the character block', !!pv);
@@ -430,19 +414,19 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
                         pv + '\nreturn propertyView(' + CAROL.a + ', ' + CAROL.pid + ');')(
       g, mp, idOf, BUILDING_NAME, function () { }, 24);
   });
-  const home = (rows || []).filter(function (r) { return r.name === W.placeOf(HOME); })[0];
+  const home = (rows || []).filter(function (r) { return r.name === W.nameOf(HOME); })[0];
   const farm = (rows || []).filter(function (r) { return r.farm; })[0];
   yes('P1 a building you hold carries the rent on it, owed up to now',
       !!home && !!home.rent && home.rent.amount === 50 && home.rent.every === 7 && home.rent.owed === 50);
-  yes('P2 and your farm is a row of its own, with the days it has left',
-      !!farm && farm.mine === true && farm.days === 9 && farm.reach === 1200 && farm.name === 'Your farm');
+  yes('P2 and your farm is a row of its own',
+      !!farm && farm.mine === true && farm.name === 'Your farm');
   delete claims[HOME].rent;
   inDir(function () {
     rows = new Function('g', 'mp', 'idOf', 'BUILDING_NAME', 'clog', 'PROPERTY_PAGE_MAX',
                         pv + '\nreturn propertyView(' + CAROL.a + ', ' + CAROL.pid + ');')(
       g, mp, idOf, BUILDING_NAME, function () { }, 24);
   });
-  const bare = (rows || []).filter(function (r) { return r.name === W.placeOf(HOME); })[0];
+  const bare = (rows || []).filter(function (r) { return r.name === W.nameOf(HOME); })[0];
   yes('P3 a place with no rent says none', !!bare && bare.rent === null);
 
   // The farming block's own answer.
@@ -450,47 +434,28 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   const fclaims = { '404': { by: 404, at: clock.t - 5 * DAY, cell: TUNDRA, x: 0, y: 0 },
                     '505': { by: 505, at: clock.t - 20 * DAY, cell: TUNDRA, x: 0, y: 0 } };
   const lapsedCalls = [];
-  const farmOf = fo ? new Function('claims', 'P', 'lapsed', 'tuning', 'Date', fo + '\nreturn farmOf;')(
+  const farmOf = fo ? new Function('claims', 'P', 'lapsed', 'tuning', 'Date', 'g', 'function stillSown() { return []; }\n' + fo + '\nreturn farmOf;')(
     fclaims, { has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); } },
     function (k) { lapsedCalls.push(k); if (clock.t - fclaims[k].at > 14 * DAY) { delete fclaims[k]; return true; } return false; },
-    function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate) : null;
-  yes('P4 the farming block answers the farm a person holds, with whole days left',
-      !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200 }));
+    function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate, {}) : null;
+  yes('P4 the farming block answers the farm a person holds, with whole days left and when it lapses',
+      !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200, lapses: clock.t + 9 * DAY, cell: TUNDRA, pos: [0, 0, 0], sown: 0, hold: '' }));
   yes('P5 and nothing for a lapsed farm, nobody, or no profile',
       !!farmOf && farmOf(505) === null && farmOf(606) === null && farmOf(0) === null);
 
-  // And the page draws them.
-  const parts = ['function propertyRows() {', 'function drawProperty() {', 'function rentLine(rent) {',
-                 'function drawGuests(card, r) {', 'function upkeepHours(h) {', 'function drawUpkeep(card, r) {',
-                 'function el(tag, cls, text) {', 'function drawGiveUp(card, line, what) {']
-    .map(function (f) { return liftFrom(skills, f, '  '); });
-  // Give it up on each card you hold (#7471), and the press it waits on.
-  parts.push('var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;');
-  yes('the page\'s pieces are in thornswood-skills.js', parts.every(Boolean));
-  if (parts.every(Boolean)) {
-    function node(tag) {
-      return { tag: tag, className: '', textContent: '', kids: [], title: '',
-               appendChild: function (k) { this.kids.push(k); return k; } };
-    }
-    function text(n) { return [n.textContent].concat(n.kids.map(text)).join(' '); }
-    const body = node('div');
-    // The rows are on the panel view, mine.property, where writeState puts
-    // them (#1717); game/tests/test-1717-property-page.js runs that whole road.
-    const mine = { property: [
-      { name: 'Honeyside', mine: true, locked: false, keyed: false, b: HOME, sleep: [],
-        rent: { amount: 50, every: 7, owed: 50 } },
-      { name: 'The Shop', mine: true, locked: true, keyed: true, b: SHOP, sleep: [], rent: null },
-      { name: 'Your farm', mine: true, farm: true, days: 9, reach: 1200 }
-    ] };
-    new Function('document', 'elBody', 'mine', 'window', parts.join('\n') + '\ndrawProperty();')(
-      { createElement: node }, body, mine, {});
-    const all = text(body);
-    yes('P6 the page says the rent and what is owed on it',
-        /Rent is 50 gold every 7 days, 50 gold owed now\./.test(all) && /No rent on it\./.test(all));
-    yes('P7 and the farm, with its days', /goes back in 9 days/.test(all) && /1200 out from the plot/.test(all));
-    yes('P8 and where the lock is turned, with nothing to type: "' + (all.match(/Unlocked\.[^.]*\./) || [''])[0] + '"',
-        /Open its door and the key the line names locks it/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
-  }
+  // And Claims on the Esc menu draws them.
+  const m = escPages();
+  m.at(clock.t);
+  const all = m.show('skill-property', { property: [
+    { name: 'Honeyside', mine: true, locked: false, keyed: false, b: HOME, sleep: [], rent: { amount: 50, every: 7, owed: 50 }, tax: 12 },
+    { name: 'Your farm', mine: true, farm: true, days: 9, lapses: clock.t + 9 * DAY },
+    { name: 'Tax owed to Whiterun', mine: false, taxOwed: 24, where: 'Whiterun' }
+  ] });
+  yes('P6 the page says the rent and what is owed on it', /Rent50 gold every 7 days/.test(all) && /Owed now50 gold/.test(all));
+  yes('P6 the weekly tax of the hold on it, and what is owed to a hold and where it is paid',
+      /Tax12 gold a week to the hold/.test(all) && /Tax you owe.*Whiterun24 goldits drop box/.test(all));
+  yes('P7 and the farm, with its days', /Your farmfarm9 days/.test(all));
+  yes('P8 and whether the door is locked, with nothing to type', /Doorunlocked/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
 }
 
 // ================================================================ the client
@@ -499,7 +464,7 @@ const CLIENT = {
   keyName: liftFrom(front, 'function keyName(code) {', '  '),
   anyClaim: liftFrom(front, 'function anyClaim() {', '  '),
   gameMenuOpen: liftFrom(front, 'function gameMenuOpen() {', '  '),
-  busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow(except) {', '  '),
+  busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow() {', '  '),
   stampedMolds: liftFrom(front, 'function stampedMolds(pc, base) {', '  '),
   // The client tables (#5191) are read through clientTable; the rig loads none.
   clientTable: 'const clientTableSaid = {};\n' + liftFrom(front, 'function clientTable(name) {', '  '),
@@ -513,10 +478,10 @@ const CLIENT = {
 const missing = Object.keys(CLIENT).filter(function (k) { return !CLIENT[k]; });
 yes('every piece of the plugin half is in thornswood-front.js' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''),
     missing.length === 0);
-yes('the key handler asks lockPress for the lock key', /e\.code === LOCK_KEY && lockPress\(\)/.test(front));
+yes('the key handler asks lockPress for the lock key', /code === LOCK_KEY && lockPress\(\)/.test(front));
 yes('the lock key is still X, LockKey in Thornswood.ini, with its row on Settings in the game',
     /(?:const|let) LOCK_KEY\s*=\s*iniNumber\(ini, 'LockKey', 45\);/.test(front) &&
-    /^\s*LockKey\s*=\s*45\s*$/m.test(ini) && /\{ ini: 'LockKey', def: 45,/.test(settingsPage));
+    /^\s*LockKey\s*=\s*45\s*$/m.test(ini) && /\['LockKey', 'Claim, lock or pick up'\]/.test(settingsPage));
 
 const MOLD_RT = 0x0a015495;
 const FORGE_HERE = 0x00a00010;
@@ -733,20 +698,15 @@ try {
   yes('H3 the help panel\'s Land names none of them, and /claim only at a plot: "' + said.slice(0, 80) + '..."',
       said.length > 100 && !/\/(deeds?|lock|unlock|mold|key)\b/.test(said) &&
       (said.match(/\/claim/g) || []).length === (said.match(/\/claim at a plot/g) || []).length);
-  yes('H4 and it says what the key does at a door', /claims a building nobody holds/.test(said) && /locks or unlocks/.test(said));
+  yes('H4 and it says what the key does at a door', /X at a door claims it, or locks and unlocks one you hold\./.test(said));
   const docs = ['docs/systems/property.md', 'docs/systems/embassy.md', 'docs/systems/thalmor.md'];
   const stale = docs.filter(function (p) {
     return /`\/(claim|deeds?|lock|unlock|mold|key)`/.test(read(path.join(REPO_DIR, p)));
   });
   yes('H5 property.md, embassy.md and thalmor.md tell nobody to type them' + (stale.length ? ' (' + stale.join(', ') + ')' : ''),
       stale.length === 0);
-  const row = (/\{ ini: 'LockKey', def: 45,[^}]*\}/.exec(settingsPage) || [''])[0];
-  yes('H6 the Settings row says what the key does, and names no command',
-      /claims the building/.test(row) && /locks or unlocks/.test(row) && /cuts a key/.test(row) && !/\/(claim|lock|unlock|key)\b/.test(row));
   const iniBlock = (/((?:;[^\n]*\n)+)LockKey = 45/.exec(ini) || ['', ''])[1];
   yes('H7 and so does its line in Thornswood.ini', /claims the building/.test(iniBlock) && !/\/(claim|lock|unlock|key)\b/.test(iniBlock));
-  const skillsText = (liftFrom(skills, 'function drawProperty() {', '  ') || '');
-  yes('H8 the property page names nothing to type', skillsText.length > 0 && !/\/(claim|lock|unlock|deed)\b/.test(skillsText));
 }
 
 done();

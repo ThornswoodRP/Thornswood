@@ -446,6 +446,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  What is marked on the panel and not confirmed, so somebody who closes the
+  game in the cellar finds it there next time (Patrick, 17 Dec 2026: "Keep the
+  choices for next time"). The skill points need nothing here: each is the
+  server's the moment it is placed.
+*/
+function savePicks(actorId, picks) {
+  const state = chargenOf(actorId);
+  if (!state || state.stage !== 'choosing') return false;
+  state.picks = picks;
+  setChargen(actorId, state);
+  return true;
+}
+function picksOf(actorId) {
+  const state = chargenOf(actorId);
+  return (state && state.stage === 'choosing' && state.picks) || undefined;
+}
+
 /** The hold of the door this person last opened in the cellar, or ''. */
 function doorTownOf(actorId) {
   const state = chargenOf(actorId);
@@ -734,7 +752,7 @@ function beginChoosing(actorId, state, why) {
       'of the hold you want to start in.'
     : 'You have been given plain clothes. The starting panel did not open by ' +
       'itself. Open the door of the hold you want to start in. Your class and ' +
-      'profession can be chosen on K, here or later in the world.');
+      'profession can be chosen when you press Escape, here or later in the world.');
   log('chargen', actorId.toString(16), '-> choosing (' + why + ')' +
       (opened ? ', panel opened' : ', panel NOT opened'));
 }
@@ -805,6 +823,7 @@ function arriveAt(actorId, townKey) {
   delete state.doorWalkSession;
   delete state.doorTown;
   delete state.doorChoice;
+  delete state.picks;
   state.destination = entry.key;
   state.at = Date.now();
   setChargen(actorId, state);
@@ -846,7 +865,7 @@ function arriveAt(actorId, townKey) {
   if (steps && steps.begin) {
     try {
       if (steps.begin(actorId, entry.key)) {
-        say(actorId, 'Your first steps in ' + entry.town + ' are on the panel behind K.');
+        say(actorId, 'Your first steps in ' + entry.town + ' are on First steps in the Esc menu.');
       }
     } catch (e) {
       log('chargen', actorId.toString(16), 'the first steps could not begin:', e);
@@ -979,6 +998,8 @@ globalThis.__thornswoodChargen = {
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
+  savePicks: savePicks,
+  picksOf: picksOf,
   setHallDoorWalk: setHallDoorWalk,
   activateInHall: activateInHall,
   doorTownOf: doorTownOf,
@@ -1488,11 +1509,13 @@ function chargenTick() {
             pos: mp.get(actorId, 'pos'),
             cameIn: cameInOf(actorId),
           };
-          // The dead for good wake in the Soul Cairn (#7475).
-          const cairn = globalThis.__thornswoodSoulCairn;
+          // The dead for good wake in the Soul Cairn (#7475), the banished in
+          // their realm (#9812).
           let pidBack = 0;
           try { pidBack = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidBack = 0; }
-          const back = (cairn && cairn.holds(pidBack)) ? cairn.wake() : resolveArrival(where);
+          const boundTo = globalThis.__thornswoodBoundTo;
+          const bound = boundTo ? boundTo(pidBack) : null;
+          const back = bound ? bound.wake() : resolveArrival(where);
           if (back) {
             mp.set(actorId, 'spawnPoint', {
               cellOrWorldDesc: back.desc, pos: back.pos, rot: back.rot,

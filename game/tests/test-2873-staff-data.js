@@ -5,7 +5,7 @@
 // gamemode artifact is that one file, so nothing under game/data is beside
 // it there. Measured on dev, 19 Oct: thalmor-patrols.json, property-word.json
 // and furniture.json all "would not read ... ENOENT ... Temp\skymp5-server...".
-// scripts/dev/Build-StaffData.js now carries the three inside gamemode.js as
+// scripts/dev/Build-StaffData.js now carries them inside gamemode.js as
 // STAFF_DATA, and each reader takes its file from there. merchant-traders.json
 // joined them for first steps' Cook (#5137).
 //
@@ -14,6 +14,7 @@
 // game/data without looking at STAFF_DATA first, and when the gamemode starts
 // reading another game/data file at run time that nothing carries.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const cp = require('node:child_process');
@@ -49,29 +50,39 @@ const box = {};
 vm.createContext(box);
 vm.runInContext(lines[0] ? lines[0].replace(/^const /, 'globalThis.') : 'globalThis.STAFF_DATA = null;', box);
 
-// One line for each file (#8494). With every file on one line of about 30 KB,
-// a change to any of them rewrote that line, GitHub sent no patch for the
-// pets pull request's gamemode.js diff, and CodeQL counted the whole file as
-// changed. So each file is a line of its own, and a change to one file
-// changes that line and no other.
-const inner = lines[0] ? lines[0].split('\n').slice(1, -1) : [];
-yes('S2 each carried file is a line of its own, in the order of the list',
-    inner.length === BUILD.FILES.length && inner.every((l, i) => l.startsWith(JSON.stringify(BUILD.FILES[i]) + ':')),
-    inner.map(l => l.slice(0, 40)).join(' | '));
-{
-  const one = BUILD.FILES[0];
+// Line for line as game/data has it (#9899). With each file on one line, two
+// pull requests that changed different rows of a file, or of two files beside
+// each other, conflicted here and in gamemode.js though game/data merged
+// cleanly. So each of these makes the two changes apart, merges the two blocks
+// with git as the merge queue does, and asks for the block both changes build.
+function blockWith(changes) {
   const real = fs.readFileSync;
-  let other = null;
-  fs.readFileSync = function (p, enc) {
+  fs.readFileSync = function (p) {
     const text = real.apply(fs, arguments);
-    return path.basename(String(p)) === one ? JSON.stringify(Object.assign({ changedByHarness: true }, JSON.parse(String(text).replace(/^\uFEFF/, '')))) : text;
+    const change = changes[path.basename(String(p))];
+    return change ? change(String(text)) : text;
   };
-  try { other = BUILD.block().split('\n'); } finally { fs.readFileSync = real; }
-  const now = BUILD.block().split('\n');
-  const differ = now.map((l, i) => (l === other[i] ? -1 : i)).filter(i => i >= 0);
-  yes('S2 a change to ' + one + ' changes only its own line of the block',
-      other.length === now.length && differ.length === 1 && now[differ[0]].startsWith(JSON.stringify(one) + ':'),
-      'lines that differ: ' + differ.join(', '));
+  try { return BUILD.block(); } finally { fs.readFileSync = real; }
+}
+// A change of a file's first or last number, as staff would make it.
+function firstNumber(t) { return t.replace(/: \d+(?=[,\n])/, ': 987654'); }
+function lastNumber(t) { return t.replace(/^([\s\S]*: )[\d.]+(?=[,\n])/, '$1987654'); }
+function merges(name, mine, theirs, both) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-2873-'));
+  try {
+    const at = (n, text) => { fs.writeFileSync(path.join(dir, n), text + '\n'); return path.join(dir, n); };
+    const got = cp.spawnSync('git', ['merge-file', '-p', at('mine', blockWith(mine)), at('base', BUILD.block()), at('theirs', blockWith(theirs))],
+      { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const want = blockWith(both) + '\n';
+    yes(name, got.status === 0 && got.stdout === want && want !== BUILD.block() + '\n', 'git merge-file exit ' + got.status);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+merges('S2 two changes to different rows of furniture.json merge, into what the build writes',
+  { 'furniture.json': firstNumber }, { 'furniture.json': lastNumber }, { 'furniture.json': t => lastNumber(firstNumber(t)) });
+for (let i = 1; i < BUILD.FILES.length; i++) {
+  const one = BUILD.FILES[i - 1], next = BUILD.FILES[i];
+  merges('S2 a change to ' + one + ' merges with one to ' + next + ', the file after it',
+    { [one]: lastNumber }, { [next]: firstNumber }, { [one]: lastNumber, [next]: firstNumber });
 }
 const SD = box.STAFF_DATA;
 yes('S2 it carries exactly ' + BUILD.FILES.join(', '),

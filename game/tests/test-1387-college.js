@@ -35,11 +35,12 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
-const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8').split(CR).join('');
+const ui = require('../../tests/fixtures/esc-menu').source();
 function doc(p) { return fs.readFileSync(path.join(REPO, 'docs', 'systems', p), 'utf8').split(CR).join(''); }
 const doors = JSON.parse(fs.readFileSync(path.join(REPO, 'game', 'data', 'doors.json'), 'utf8'));
 
@@ -143,7 +144,7 @@ function server(store, opts) {
   const made = {};
   let clock = opts.clock || 1800000000000;
   const learned = opts.learned || {};   // actor id -> [spell desc] the engine holds
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, how) { made[name] = how; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -167,7 +168,7 @@ function server(store, opts) {
       if (fn === 'AddSpell') { if (list.indexOf(args[0].desc) === -1) { list.push(args[0].desc); } learned[who] = list; return true; }
       return undefined;
     }
-  };
+  });
   const FakeDate = function () { return new Date(clock); };
   FakeDate.now = function () { return clock; };
   const ctx = {
@@ -697,7 +698,7 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   yes('G: and no page tells anybody to type /study', !/`\/study`/.test(page.magic + page.appr));
 }
 
-// ------------------------------------------------- H. the K panel's College --
+// ------------------------------- H. the College, on Spells and recipes --
 {
   srv = server(store);
   const MAGE2 = 0xff000111, SMITH2 = 0xff000112, OUT2 = 0xff000113;
@@ -709,75 +710,25 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
     const t = P.teach(s, m, 'illusion').state;
     Object.keys(t).forEach(function (k) { s[k] = t[k]; });
   });
-  const sent = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
+  const m = require('../../tests/fixtures/esc-pages')();
+  const show = function (id) {
+    m.feed(srv.C.forPanel(srv.C.stateOf(id), false, id));
+    if (m.tabs().indexOf('skill-spells') < 0) { return false; }
+    m.open('skill-spells');
+    m.press('College');   // with nothing else on the page the College is all of it, and has no button
+    return /Semesters taken/.test(m.text());
   };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  yes('H: the K panel runs in a stand-in document', ran && !!api);
-  if (api) {
-    const root = docu.body.children[0];
-    const nav = root._q['.nav'], body = root._q['.body'], confirmBtn = root._q['[data-act="confirm"]'];
-    const status = root._q['.status'];
-    const navNames = function () {
-      return nav.children.filter(function (r) { return /navrow/.test(r.className); }).map(function (r) { return r.children[0].textContent; });
-    };
-    const panelOf = function (id) { return srv.C.forPanel(srv.C.stateOf(id), false, id); };
-    api.open();
-    api.setData(null, { panel: panelOf(SMITH2) });
-    yes('H1: somebody magic is not open to has no College page (' + navNames().join(', ') + ')', navNames().indexOf('College') === -1);
-    api.setData(null, { panel: panelOf(OUT2) });
-    yes('H1: somebody a Master mage taught has one, after Profession (' + navNames().join(', ') + ')', navNames()[1] === 'College');
-    api.setData(null, { panel: panelOf(MAGE2) });
-    yes('H1: a mage has one right after the spell book (' + navNames().join(', ') + ')',
-        navNames().indexOf('College') === navNames().indexOf('Spell book') + 1);
-    const row = nav.children.filter(function (r) { return /navrow/.test(r.className) && r.children[0].textContent === 'College'; })[0];
-    yes('H1: and it says a semester is open', /a semester is open/.test(row.textContent));
-    row.onclick();
-    yes('H2: the page says what a semester hands this mage, where, and that one is open (' + body.textContent + ')',
-        /A semester is 24 hours\. Each one hands you 2 spell points, for the spell book\./.test(body.textContent) &&
-        /A study desk stands in the Hall of the Elements, the Hall of Countenance, the Hall of Attainment and the Arcanaeum\. Press E at one to study\./.test(body.textContent) &&
-        /A semester is open to you now\./.test(body.textContent));
-    yes('H2: the page has no button, and its line says to press E at a desk (' + status.textContent + ')',
-        confirmBtn.style.display === 'none' &&
-        status.textContent === 'Press E at a study desk in one of the College\'s halls. The College answers in the chat.');
-    sent.length = 0;
-    srv.desk(MAGE2, deskId('attainment'));
-    api.setData(null, { panel: panelOf(MAGE2) });
-    const row2 = nav.children.filter(function (r) { return /navrow/.test(r.className) && r.children[0].textContent === 'College'; })[0];
-    yes('H3: after a desk, the page says when the next semester opens, and nothing was sent (' + body.textContent + ')',
-        /Your next semester opens (today|tomorrow|\d+ [A-Z][a-z]+) at \d\d:\d\d\./.test(body.textContent) &&
-        !/A semester is open to you now/.test(body.textContent) && !!row2 && /next /.test(row2.textContent) && sent.length === 0);
-  }
+  yes('H1: somebody magic is not open to has no College page', !show(SMITH2));
+  yes('H1: somebody a Master mage taught has one', show(OUT2));
+  yes('H1: and so has a mage', show(MAGE2));
+  yes('H2: the page says a semester is open, what it hands this mage and where the desks are (' + m.text() + ')',
+      /Next opensnow/.test(m.text()) && /Gives2 spell points/.test(m.text()) &&
+      ['the Hall of the Elements', 'the Hall of Countenance', 'the Hall of Attainment', 'the Arcanaeum'].every(function (h) { return m.text().indexOf(h.replace(/^the /, '')) >= 0; }));
+  const before = m.lines.length;
+  srv.desk(MAGE2, deskId('attainment'));
+  show(MAGE2);
+  yes('H3: after a desk, the page counts to the next semester, and nothing was sent (' + m.text() + ')',
+      /\d+:\d\d:\d\d/.test(m.text()) && !/Next opensnow/.test(m.text()) && m.lines.length === before);
 }
 
 // ------------------------------- I. the Raven Rock shrine blessings (#8580) --

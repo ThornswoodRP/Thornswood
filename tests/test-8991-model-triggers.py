@@ -15,6 +15,12 @@ it. This runs the lister over a made-up data folder:
       trigger, and its model prints nothing;
   T4  a phantom hung on a node that is turned and moved is placed with that
       node's turn and move, and says it is turned;
+      A phantom's own transform is its node's place again, as Skyrim's
+      models have it, and is not added to the node's (#9933: the gas traps'
+      boxes were listed twice as far out as they are);
+  T8  a bhkRigidBodyT is placed by its own move and turn under its node, a
+      plain bhkRigidBody is not, and a phantom that is not where its node is
+      says so;
   T5  a convex phantom gives its points' bounds and its planes in the model;
   T6  a model in no archive and not loose is named missing;
   T7  the last line counts activators, models and those with a trigger;
@@ -83,19 +89,26 @@ def box(nif, half):
                    struct.pack('<4f', h(half[0]), h(half[1]), h(half[2]), 0))
 
 
+def rigid(nif, kind, shape, move, quat):
+    """A rigid body on the trigger layer: its move and its turn (x, y, z, w)."""
+    return nif.add(kind, struct.pack('<iBBH', shape, 12, 0, 0) + bytes(44) +
+                   struct.pack('<8f', h(move[0]), h(move[1]), h(move[2]), 0.0, *quat) + bytes(166))
+
+
 def moved(nif, shape, move):
     return nif.add('bhkTransformShape', struct.pack('<i', shape) + bytes(16) + matrix(move=move))
 
 
-def plate_nif(name, node_t=(0.0, 0.0, 0.0), node_rot=IDENT):
+def plate_nif(name, node_t=(0.0, 0.0, 0.0), node_rot=IDENT, body=None):
     nif = FX.Nif()
     root = nif.add('BSFadeNode')
     holder = nif.add('NiNode')
     nif.node(root, 'BSFadeNode', name, 0, (0.0, 0.0, 0.0), IDENT, 1.0, [holder])
     nif.node(holder, 'NiNode', name + 'Trigger', 0, node_t, node_rot, 1.0, [])
     b = box(nif, (40, 30, 7))
-    t = moved(nif, b, (0, 0, 7))
-    ph = phantom(nif, t)
+    t = moved(nif, b, (5, 0, 7))
+    rows = [node_rot[3 * k:3 * k + 3] for k in range(3)] if len(node_rot) == 9 else node_rot
+    ph = body(nif, t) if body else phantom(nif, t, turn=rows, move=node_t)
     nif.add('bhkSPCollisionObject', struct.pack('<iHi', holder, 129, ph))
     return nif.bytes()
 
@@ -161,6 +174,11 @@ def write(folder):
     # on Linux case counts.
     for name, b in (('Plate.nif', plate_nif('Plate')),
                     ('TurnedPlate.nif', plate_nif('Turned', (100.0, 0.0, 0.0), FX.turn(0, 0, 90))),
+                    ('Banner.nif', plate_nif('Banner', (1.0, 2.0, 3.0), FX.turn(180, 0, 0), lambda n, s: rigid(
+                        n, 'bhkRigidBodyT', s, (0, 0, 100), (0.0, 0.0, 0.5 ** 0.5, 0.5 ** 0.5)))),
+                    ('Plain.nif', plate_nif('Plain', (1.0, 2.0, 3.0), IDENT, lambda n, s: rigid(
+                        n, 'bhkRigidBody', s, (0, 0, 100), (0.0, 0.0, 0.5 ** 0.5, 0.5 ** 0.5)))),
+                    ('Apart.nif', plate_nif('Apart', (1.0, 2.0, 3.0), IDENT, phantom)),
                     ('Blade.nif', blade_nif()), ('Wall.nif', wall_nif())):
         with open(os.path.join(traps, name), 'wb') as fh:
             fh.write(b)
@@ -173,6 +191,9 @@ def write(folder):
         acti(0x105, 'Wall', 'Traps\\Wall.nif'),
         acti(0x106, 'Gone', 'Traps\\Gone.nif'),
         acti(0x107, 'NoModel'),
+        acti(0x108, 'Banner', 'Traps\\Banner.nif'),
+        acti(0x109, 'Plain', 'Traps\\Plain.nif'),
+        acti(0x10A, 'Apart', 'Traps\\Apart.nif'),
     ])
     plugin(os.path.join(data, 'Mod.esp'), ['Skyrim.esm'], [
         acti(0x102, 'WasBlade', 'Traps\\Plate.nif'),
@@ -202,17 +223,27 @@ try:
     for r in rows:
         by.setdefault(r['model'].lower(), []).append(r)
     plate = (by.get('traps\\plate.nif') or [{}])[0]
-    yes('T1 the plate is a box on L_TRIGGER, 7 up, 40 by 30 by 7, not turned (%s)' % json.dumps(plate),
+    yes('T1 the plate is a box on L_TRIGGER, 5 along and 7 up, 40 by 30 by 7, not turned (%s)' % json.dumps(plate),
         plate.get('shape') == 'box' and plate.get('layer') == 12 and plate.get('body') == 'bhkSimpleShapePhantom'
-        and near(plate.get('center'), [0, 0, 7]) and near(plate.get('halfExtents'), [40, 30, 7])
+        and near(plate.get('center'), [5, 0, 7]) and near(plate.get('halfExtents'), [40, 30, 7])
         and plate.get('turned') is False)
     yes('T2 the plate counts the activators whose winning record has its model (%s)' % plate.get('edids'),
         plate.get('activators') == 2 and plate.get('edids') == ['PlateA', 'WasBlade'])
     yes('T3 the blade, on ANIMSTATIC, is no trigger', 'traps\\blade.nif' not in by)
     turned = (by.get('traps\\turnedplate.nif') or [{}])[0]
     yes('T4 a turned, moved node places the box (%s)' % json.dumps(turned),
-        near(turned.get('center'), [100, 0, 7]) and near(turned.get('halfExtents'), [40, 30, 7])
+        near(turned.get('center'), [100, 5, 7]) and near(turned.get('halfExtents'), [40, 30, 7])
         and turned.get('turned') is True)
+    yes('T4 it is turned the way the node is, a quarter to the left (#9933: %s)' % turned.get('turn'),
+        turned.get('turn') == [[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    banner, plain, apart = [(by.get('traps\\%s.nif' % n) or [{}])[0] for n in ('banner', 'plain', 'apart')]
+    yes('T8 a bhkRigidBodyT is placed by its own move and turn under its node (%s, %s)' % (banner.get('center'), banner.get('turn')),
+        near(banner.get('center'), [1, -3, -104]) and near(sum(banner.get('turn', []), []), [0, -1, 0, -1, 0, 0, 0, 0, -1]))
+    yes('T8 a plain bhkRigidBody is not (%s)' % plain.get('center'),
+        near(plain.get('center'), [6, 2, 10]) and plain.get('turned') is False)
+    yes('T8 a phantom goes where its node is, and says so when its own place differs (%s, %s)' % (apart.get('center'), apart.get('bodyApart')),
+        near(apart.get('center'), [6, 2, 10]) and apart.get('bodyApart', {}).get('move') == [0, 0, 0]
+        and not any('bodyApart' in r for r in (plate, turned, banner)))
     wall = (by.get('traps\\wall.nif') or [{}])[0]
     planes = wall.get('planes') or []
     yes('T5 a convex phantom gives its bounds and planes (%s)' % json.dumps(wall),
@@ -222,7 +253,7 @@ try:
     yes('T6 a model nowhere is named missing', gone.get('missing') is True and gone.get('edids') == ['Gone'])
     last = [l for l in out.splitlines() if l.endswith('unreadable')]
     yes('T7 the last line counts them (%s)' % (last[-1] if last else out),
-        code == 0 and bool(last) and last[-1].startswith('8 activator(s), 5 model(s), 3 with a trigger, 0 unreadable'))
+        code == 0 and bool(last) and last[-1].startswith('11 activator(s), 8 model(s), 6 with a trigger, 0 unreadable'))
 
     p = subprocess.run([sys.executable, NODES, '--data', os.path.join(work, 'Data'), '--models', 'Traps\\TurnedPlate.nif'],
                        capture_output=True, text=True, timeout=60, cwd=ROOT)
@@ -232,8 +263,8 @@ try:
     tr = [r for r in nrows if r.get('type') == 'bhkTransformShape']
     yes('N1 the nodes lister gives a node\'s turn and scale, and the transforms',
         bool(node) and 'turnInModel' in node[0] and node[0].get('scaleInModel') == 1.0
-        and bool(ph) and ph[0].get('transform', {}).get('move') == [0, 0, 0]
-        and bool(tr) and near(tr[0].get('transform', {}).get('move'), [0, 0, 7]))
+        and bool(ph) and near(ph[0].get('transform', {}).get('move'), [100, 0, 0])
+        and bool(tr) and near(tr[0].get('transform', {}).get('move'), [5, 0, 7]))
 finally:
     shutil.rmtree(work, ignore_errors=True)
 

@@ -20,11 +20,9 @@
        (the text's own height is taken generously, at 1.35 times the font
        size, so a pass does not lean on a small guess);
     B. hub.js still draws the button with the class those rules are for;
-    C. wherever the tab row scrolls with its scrollbar hidden, its own
-       background shows an edge where there is more to scroll to: a cover in
-       the nav's colour that scrolls with the tabs (attachment local) over a
-       shade that stays at each edge (attachment scroll), so the shade shows
-       only on a side with tabs past it.
+    C. no tab is ever past an edge: beside the page the tabs are a column, and
+       at phone width the row wraps, never scrolling sideways, with every tab
+       and sign out 44 pixels tall to press (#9206).
 
   It reads CSS rules, it does not draw them. No browser runs here, so what
   a screen shows is for a person to see.
@@ -140,7 +138,7 @@ function sides(v, fontSize) {
 const WIDTHS = [2400, 1600, 1280, 1000, 901, 900, 768, 561, 560, 414, 375, 320];
 const LABEL = 'sign out';
 function outBox(width) {
-  const d = declsFor('nav .out', width);
+  const d = declsFor('.out', width);
   const fs_ = px(d['font-size'], 16) || 13.33;
   const lh = d['line-height'] && /^[\d.]+$/.test(d['line-height']) ? parseFloat(d['line-height']) * fs_
     : (px(d['line-height'], fs_) || 1.35 * fs_);
@@ -159,12 +157,12 @@ yes('A1 the sign out button is 24 by 24 pixels or more at every width' +
 const phone = outBox(375);
 yes('A2 and at phone width, 375 pixels, it is ' + phone.w.toFixed(1) + ' by ' + phone.h.toFixed(1),
   phone.w >= 24 && phone.h >= 24);
-const nothing = WIDTHS.filter((w) => Object.keys(declsFor('nav .out', w)).length === 0);
+const nothing = WIDTHS.filter((w) => Object.keys(declsFor('.out', w)).length === 0);
 yes('A3 the measure read a rule for the button at every width' + (nothing.length ? ' (none at ' + nothing.join(', ') + ')' : ''),
   nothing.length === 0);
 // A display that makes min-height do nothing would make A1 a reading of
 // the sheet, not of the page.
-const inline = WIDTHS.filter((w) => /^inline$/.test(declsFor('nav .out', w).display || ''));
+const inline = WIDTHS.filter((w) => /^inline$/.test(declsFor('.out', w).display || ''));
 yes('A4 and the button is never set display:inline, where a minimum height does nothing', inline.length === 0);
 
 /* --------------------------------------------------- B. the markup -- */
@@ -172,31 +170,14 @@ const buttons = HUB_JS.match(/<button class="out" id="out">sign out<\/button>/g)
 yes('B1 hub.js draws sign out as button.out, the rules A measured (' + buttons.length + ' places)', buttons.length >= 1);
 
 /* ------------------------------------------------- C. the tab row -- */
-const cueGone = [];
-const scrolls = [];
-for (const w of WIDTHS) {
-  const d = declsFor('#tabs', w);
-  if (!/^(auto|scroll)$/.test(d['overflow-x'] || '')) continue;
-  scrolls.push(w);
-  const bar = declsFor('#tabs::-webkit-scrollbar', w);
-  const hidden = d['scrollbar-width'] === 'none' || bar.display === 'none';
-  if (!hidden) continue;
-  const bg = d.background || d['background-image'] || '';
-  const attach = d.background ? bg : (d['background-attachment'] || '');
-  const gradients = (bg.match(/linear-gradient|radial-gradient/g) || []).length;
-  const local = (attach.match(/\blocal\b/g) || []).length;
-  const fixedToEdge = (attach.match(/\bscroll\b/g) || []).length;
-  const cover = /linear-gradient\(\s*to right\s*,\s*var\(--panel\)/.test(bg) && /linear-gradient\(\s*to left\s*,\s*var\(--panel\)/.test(bg);
-  if (gradients < 4 || local < 2 || fixedToEdge < 2 || !cover) {
-    cueGone.push(w + 'px (' + gradients + ' gradients, ' + local + ' local, ' + fixedToEdge + ' at the edge, ' +
-      (cover ? 'covered' : 'no cover in the nav\'s colour') + ')');
-  }
-}
-yes('C1 the tab row scrolls sideways at phone width (' + scrolls.length + ' widths)', scrolls.indexOf(375) >= 0);
-yes('C2 and wherever its scrollbar is hidden, it shows an edge where there is more to scroll to' +
-  (cueGone.length ? ' (not at ' + cueGone.join('; ') + ')' : ''), cueGone.length === 0);
-const navGround = declsFor('nav', 375).background || '';
-yes('C3 the cover is the colour of the nav it sits on (' + navGround + ')', /var\(--panel\)/.test(navGround));
+const tabRow = (w) => declsFor('#tabs', w);
+const slides = WIDTHS.filter((w) => /auto|scroll|hidden/.test((tabRow(w)['overflow-x'] || '') + (tabRow(w).overflow || '')));
+yes('C1 the tabs never scroll sideways or are cut off' + (slides.length ? ' (at ' + slides.join(', ') + ')' : ''), slides.length === 0);
+const loose = WIDTHS.filter((w) => !(tabRow(w).display === 'flex' && (tabRow(w)['flex-direction'] === 'column' || tabRow(w)['flex-wrap'] === 'wrap')));
+yes('C2 they are a column, or a row that wraps, at every width' + (loose.length ? ' (not at ' + loose.join(', ') + ')' : ''), loose.length === 0);
+yes('C3 and at phone width it is the row', tabRow(375)['flex-direction'] === 'row' && tabRow(1280)['flex-direction'] === 'column');
+const short = WIDTHS.filter((w) => w <= 900 && ['.tab', '.out'].some((c) => (px(declsFor(c, w)['min-height'], 16) || 0) < 44));
+yes('C4 with every tab and sign out 44 pixels tall there' + (short.length ? ' (not at ' + short.join(', ') + ')' : ''), short.length === 0);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

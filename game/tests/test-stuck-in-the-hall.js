@@ -27,6 +27,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 // Beside this file, not a path off one machine. The harness this was modelled
 // on shipped pointing at /mnt/user-data/outputs, a sandbox that exists nowhere,
 // and would not run for anybody who checked it out.
@@ -81,14 +82,14 @@ function tick(opts) {
   const firstSeen = new Map([[actorId, opts.state.seenAt || 1]]);
   const appearance = opts.appearance || null;
   const state = opts.state;
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (key === 'pos') { return opts.pos || [0, 0, 0]; }
       if (key === 'angle') { return opts.angle || [0, 0, 0]; }
       return null;
     },
     setRaceMenuOpen() { out.asks++; }
-  };
+  });
   const log = (...a) => out.log.push(a.join(' '));
   const setChargen = (id, s) => { out.state = s; };
   const faceMark = (ap) => (ap && ap.mark) ? String(ap.mark) : '';
@@ -431,10 +432,10 @@ function tickAs(state, now, cameOn) {
   const out = { chose: null, asks: 0, said: [], log: [], state: state };
   const actorId = 0xff000056;
   const firstSeen = new Map([[actorId, cameOn]]);
-  const mp = {
+  const mp = standInEngine({
     get(id, key) { return key === 'pos' || key === 'angle' ? [0, 0, 0] : null; },
     setRaceMenuOpen() { out.asks++; }
-  };
+  });
   const fn = new Function(
     'actorId', 'now', 'firstSeen', 'appearance', 'state', 'mp', 'log',
     'setChargen', 'faceMark', 'beginChoosing', 'hasStoredAppearance', 'tellOnce',

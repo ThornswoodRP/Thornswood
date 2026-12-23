@@ -117,11 +117,23 @@ function noteOf(body, published) {
 // The notes of the build Releases at or before on, newest first, at most
 // NEWS_KEEP, as ReleaseNews.cs NewsOf picks them: published, a build tag, and
 // the title merge-release.yml gives a Release with notes, "Release " and its
-// tag.
+// tag. A hotfix (#9810) is the build main ran plus one fix, titled "Hotfix
+// <tag> on <that build>": while main is on one, its note is first, then the
+// notes of the build it stands on and before, never those of the builds
+// numbered between, which main does not run.
+const NEWS_HOTFIX = /^Hotfix (build-1\.3\.\d{1,5}) on (build-1\.3\.\d{1,5})$/;
 function newsOf(releases, on) {
-  const top = newsKey(on);
+  let top = newsKey(on);
   if (!Array.isArray(releases) || top < 0n) return [];
   const picked = [], seen = new Set();
+  for (let tag = on; ;) {
+    const r = releases.find((x) => x && !x.draft && x.tag === tag);
+    const m = r && NEWS_HOTFIX.exec(String(r.name || ''));
+    if (!m || m[1] !== tag || newsKey(m[2]) >= top) break;
+    picked.push({ k: top, note: noteOf(r.body, r.published_at) });
+    tag = m[2];
+    top = newsKey(tag);
+  }
   for (const r of releases) {
     if (!r || r.draft) continue;
     const k = newsKey(r.tag);

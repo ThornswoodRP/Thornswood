@@ -141,17 +141,15 @@ namespace Thornswood
 
         /// <summary>
         /// The first question, before anything is sent to the game: what is
-        /// open, and that Yes asks it to close the way its own close button
+        /// open, and that it is asked to close the way its own close button
         /// does.
         /// </summary>
         public static string CloseRequestQuestion(List<string> names)
         {
-            return "Skyrim is open (" + string.Join(", ", names) + ").\n\n" +
-                   "It holds the game files open, and the install cannot carry on while it is there.\n\n" +
-                   "Ask it to close now?\n\n" +
-                   "Yes closes it the way its own close button does, and anything not saved in the game is lost.\n" +
-                   "No stops the install and changes nothing, so you can save and quit " +
-                   "yourself, then run this again.";
+            return "Close Skyrim? It is open (" + string.Join(", ", names) + "), and it holds the game files the install needs. " +
+                   "Anything not saved in the game is lost.\n\n" +
+                   "It is closed the way its own close button does it. " +
+                   "Not now stops the install and changes nothing.";
         }
 
         /// <summary>
@@ -173,30 +171,26 @@ namespace Thornswood
         /// The question: what is still running, why the install cannot carry
         /// on, and what each answer does. <paramref name="closed"/> is what a
         /// close request already closed, or null when none was sent; after a
-        /// request, No no longer changes nothing, so it is not said to (#5555).
+        /// request, Not now no longer changes nothing, so it is not said to (#5555).
         /// </summary>
         public static string CloseQuestion(List<string> names, List<string> closed = null)
         {
-            string head = "Skyrim is still running (" + string.Join(", ", names) + ").";
-            string no = "No stops the install and changes nothing, so you can save and quit " +
-                        "yourself, then run this again.";
+            string open = string.Join(", ", names);
+            string head = "It is still running (" + open + ").";
+            string no = "Not now stops the install and changes nothing.";
             if (closed != null && closed.Count > 0)
             {
-                head = string.Join(", ", closed) + " closed when asked, but Skyrim is still running (" + string.Join(", ", names) + ").";
-                no = "No stops the install and leaves " + string.Join(", ", names) + " running. What already closed stays closed.";
+                head = string.Join(", ", closed) + " closed when asked, but Skyrim is still running (" + open + ").";
+                no = "Not now stops the install and leaves " + open + " running. What already closed stays closed.";
             }
             else if (closed != null)
             {
-                head = "Skyrim was asked to close but is still running (" + string.Join(", ", names) + ").";
-                no = "No stops the install and leaves it running, so you can save and quit " +
-                     "yourself, then run this again.";
+                head = "It was asked to close but is still running (" + open + ").";
+                no = "Not now stops the install and leaves it running.";
             }
-            return head + "\n\n" +
+            return "End Skyrim? " + head + " Anything not saved in the game is lost.\n\n" +
                    "It may be the game itself, or a helper of it left behind by a crash, with " +
-                   "no window of its own. It holds the game files open, and the " +
-                   "install cannot carry on while it is there.\n\n" +
-                   "Close it now?\n\n" +
-                   "Yes ends it, and anything not saved in the game is lost.\n" + no;
+                   "no window of its own. It holds the game files the install needs.\n\n" + no;
         }
     }
 }

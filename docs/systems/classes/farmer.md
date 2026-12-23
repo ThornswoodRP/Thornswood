@@ -228,4 +228,4 @@ in the pack, whose ground it is, one farm a person, and that the plot
 is within 400 of the person. Pressing a plot draws its line again. The
 lines the client sends are in [Chat commands](../commands.md), and no
 help names them. Your farm, with the days it has left, is on the
-property page of the K panel.
+property page of the Esc menu.

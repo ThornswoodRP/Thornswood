@@ -36,3 +36,14 @@ machine that sees the body puts it back down. The person's character
 is not touched. A body the world placed is the spell working as
 written. The yes on [Death](../../death.md) has no record in the
 server, so the server cannot see one, and refuses every time.
+
+A summoned creature is the server's, so everybody near sees it and
+its blows count. A spell, scroll or staff that summons (the Sanguine
+Rose's dremora, the atronachs, a familiar) has the server set the
+creature down in front of its caster for the spell's time. One
+stands for each caster: a second summon sends the first away. It
+walks after its caster, goes through a door with them, and fights
+whoever fights them, never its caster and never a person who has not
+struck it. It goes when its time is up, when it falls, and when its
+caster falls or leaves. No game makes a creature of its own for the
+spell.

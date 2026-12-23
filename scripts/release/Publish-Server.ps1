@@ -799,14 +799,17 @@ elseif (-not $SkipBuild) {
     Head 'Packing the payload'
     $export = Join-Path $Here 'Export-ServerPayload.ps1'
     if (-not (Test-Path -LiteralPath $export)) { Die "not found: $export" }
-    # The same pwsh that is running this (#5356), not whichever one is on
-    # PATH.
-    $ps = [Environment]::ProcessPath
-    # The staging folder beside the zip (out\_payload beside
-    # out\thornswood-server.zip, the same as its default).
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $export -Dist $Dist -Zip $Zip -VpsRoot $VpsRoot `
-        -OutDir (Join-Path (Split-Path -Parent $Zip) '_payload') -Channel $Channel -Record $Record -Stamp $stampPath
-    if ($LASTEXITCODE -ne 0) { Die "Export-ServerPayload.ps1 exited with $LASTEXITCODE. The lines above say why." }
+    # In this pwsh, the one #5356 asks for, not a second one started for it:
+    # a second one costs a start and loads every file this one has loaded
+    # again, which on a busy runner put test-publish-server-channel past its
+    # clock (#9635). A script run with & has a script scope of its own, so
+    # nothing it loads or sets reaches this one, and what it throws stops
+    # here with its reason. The staging folder beside the zip (out\_payload
+    # beside out\thornswood-server.zip, the same as its default).
+    try {
+        & $export -Dist $Dist -Zip $Zip -VpsRoot $VpsRoot `
+            -OutDir (Join-Path (Split-Path -Parent $Zip) '_payload') -Channel $Channel -Record $Record -Stamp $stampPath | Out-Host
+    } catch { Die ('Export-ServerPayload.ps1 stopped: ' + $_.Exception.Message) }
 }
 if (-not (Test-Path -LiteralPath $Zip)) { Die "not found: $Zip. Run without -SkipBuild." }
 Say ("payload {0:N1} MB" -f ((Get-Item -LiteralPath $Zip).Length / 1MB)) 'Green'

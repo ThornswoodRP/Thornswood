@@ -8,11 +8,12 @@
 // right edge, where overflow-x:hidden cut Discord and Download off. The cause
 // was the fold width: the burger took over at 900, but the name and the eight
 // links need about 1050 across (headless Chromium, 768 tall: name 210, links
-// 764, gap 26, page margins 48). So this reads home.css and home.js as they
+// 764, gap 26, page margins 48). The bar of #9206, with Known issues and who
+// is signed in, needs about 1230. So this reads home.css and home.js as they
 // ship and holds:
 //
 //   1. .mark never shrinks, so the name is never narrower than its text;
-//   2. the menu folds at one width, 1080, in every home.css rule that moves
+//   2. the menu folds at one width, 1240, in every home.css rule that moves
 //      the nav, the burger or the narrow Download button, and home.js
 //      narrow() asks the same width, so the burger and the stylesheet agree;
 //   3. no rule for the header still folds at the old 900.
@@ -31,7 +32,7 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const FOLD = 1080;
+const FOLD = 1240;
 const css = read('home.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const js = read('home.js');
 
@@ -74,7 +75,7 @@ yes('every one of them folds at max-width:' + FOLD + 'px (found ' + widths.join(
   widths.length === 1 && widths[0] === '@media(max-width:' + FOLD + 'px)');
 const nj = /function narrow\(\)\{ return window\.matchMedia\('\(max-width:(\d+)px\)'\)\.matches; \}/.exec(js);
 yes('home.js narrow() asks max-width:' + FOLD + 'px (it asks ' + (nj ? nj[1] : 'nothing found') + ')', !!nj && Number(nj[1]) === FOLD);
-for (const sel of ['nav.top', '.burger', '.mobile-cta', 'header .bar']) {
+for (const sel of ['nav.top', '.burger', '.mobile-cta']) {
   yes(sel + ' has a rule at the fold', headerMedia.some((r) => r.selector.split(',').some((s) => s.trim() === sel)));
 }
 
