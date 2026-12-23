@@ -34,8 +34,7 @@ at novice and no other.
 
 ## What you are handed
 
-The half places 1 in Ward. The profession already placed 1 in Ward,
-so a Wardweaver starts at 2: +10 magic resistance.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 You earn staff spell points as every Enchanter does: 2 when the
 profession is picked, one more with each Bladebinder rank, and 2 at

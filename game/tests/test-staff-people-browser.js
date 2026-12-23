@@ -132,7 +132,7 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   type('Vitality', '4'); type('Work, Gatherer', '200'); answer(); yes('what was typed stays when the page is drawn again', field('Vitality').value === '4');
   press('Save'); yes('Save sends what changed and nothing else', same(lastAsk(), {do: 'progress', pid: 1876, changes: [{what: 'work', key: 'gatherer', n: 200}, {what: 'skill', key: 'vitality', n: 4}]}));
   answer({ok: true, text: 'Done.'}); yes('and the fields say what the server has', field('Vitality').value === '2');
-  type('Vitality', '9'); var before = lines.length; press('Save'); yes('more than fills a skill is refused here', lines.length === before && root.querySelector('.menu-status').textContent.indexOf('1 to 5') >= 0); answer({ok: true, text: ''});
+  type('Vitality', '9'); var before = lines.length; press('Save'); yes('more than fills a skill is refused here', lines.length === before && root.querySelector('.menu-status').textContent.indexOf('0 to 5') >= 0); answer({ok: true, text: ''});
   press('Rank up'); yes('Rank up', sent('/craftstaff raise 1876 gatherer'));
   row('Blightbrewer').click(); press('Rank down'); yes('Rank down, on the row picked', same(lastAsk(), {changes: [{what: 'lower', key: 'blightbrewer'}]}));
   press('Grant'); yes('a perk is its skill filled', same(lastAsk(), {changes: [{what: 'skill', key: 'vitality', n: 5}]}));

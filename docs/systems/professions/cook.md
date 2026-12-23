@@ -32,8 +32,8 @@ and what each one does are on the [Food](../food.md) page.
 
 ## What you are handed
 
-1 in Fortitude (+10% health recovery) and 1 in Endurance (+10
-stamina). The half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Food, once it is made
 

@@ -185,6 +185,13 @@
       ' textarea{width:100%;min-height:90px;padding:8px;resize:vertical}',
       ' input[type=range], input[type=checkbox], input[type=color]{min-height:0;padding:0;border:0;background:none;accent-color:var(--acc)}',
       ' ::placeholder{color:var(--faint)}',
+      // The game's browser draws a bright white scrollbar unless one is drawn
+      // here, so every scrolled part of a themed page gets the theme's own.
+      ' ::-webkit-scrollbar{width:10px;height:10px}',
+      ' ::-webkit-scrollbar-track{background:var(--panel)}',
+      ' ::-webkit-scrollbar-thumb{background:var(--line);border:2px solid transparent;background-clip:padding-box;border-radius:6px}',
+      ' ::-webkit-scrollbar-thumb:active{background:var(--edge);background-clip:padding-box}',
+      ' ::-webkit-scrollbar-corner{background:transparent}',
       ' h3, h4{margin:0;padding:2px 0 7px;border-bottom:1px solid var(--line2);color:var(--acc);font:400 ' + size(1) + ' var(--head);letter-spacing:.03em;text-transform:none}',
       ' table{width:100%;margin:0;border-collapse:separate;border-spacing:0}',
       ' th{padding:0 10px 7px;border-bottom:1px solid var(--line);color:var(--faint);font:600 ' + size(-1) + ' var(--font);letter-spacing:.08em;text-transform:uppercase;text-align:left}',
