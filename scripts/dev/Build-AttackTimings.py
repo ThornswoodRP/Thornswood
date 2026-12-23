@@ -36,10 +36,10 @@ WHAT IT WRITES.
     own.
   game/data/attack-timings.json, the same with each row's clips, each event
     and hand with no swing and why, and for each race of the load order the
-    attacks the engine would swing (as ActionListener's
+    attacks the engine could pick (as ActionListener's
     PickServerNpcAttackEvent picks them) that have no row, with why. The
-    engine does not swing those: a swing nobody can see is the fault this
-    fixes.
+    engine passes those over and picks among the timed ones (#10007): an
+    attack the graph strikes no blow with is one the game never shows.
 
 STOP, writing nothing, when no archive in --data holds the animation data
 or a project's behaviour graphs: an empty table stops every server NPC. And
@@ -342,8 +342,8 @@ def main():
         'readFrom': own_plugins.load_order_name(order),
         'what': 'Each attack event of each behaviour project, as a server NPC swings it with each weapon: '
                 'its length and its blows in seconds (at speed 1 when speed is weapon), the clips it plays, '
-                'the hands with no swing and why, and the attacks of each race the engine would swing with '
-                'no timing, which it does not swing.',
+                'the hands with no swing and why, and the attacks of each race with no timing, which the '
+                'engine passes over for its timed ones.',
         'table': gamemode_tables.table_file(TABLE, args.tables),
         'projects': detail,
         'notRead': problems,
