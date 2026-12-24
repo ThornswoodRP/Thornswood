@@ -34,6 +34,11 @@
 # through the API, and the pictures its note names are looked for in the
 # checked out tree, so the note never names one the site will not have.
 #
+# A MERGE THAT WOULD START NOTHING (#10242). The same job fails a pull request
+# whose title or commits hold one of GitHub's skip instructions, and in the
+# queue one whose merge commit does: main's push workflows, the release first,
+# would not start for it. scripts/dev/Skip-Words.js says why and reads them.
+#
 # A PULL REQUEST THE WORKFLOW TOKEN OPENED (plan part 8). engine-pin.yml opens
 # and updates engine-pin/next's pull request with the run's own token, which
 # starts no pull_request run, so it starts this one by name on the branch
@@ -66,7 +71,17 @@ jobs:
           sparse-checkout: |
             /tools/ReleaseNotes/
             /site/public/news-*
+            /scripts/dev/Skip-Words.js
           sparse-checkout-cone-mode: false
+      - name: Check that the merge starts its workflows
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.ref_name }}
+          QUEUED: ${{ github.event_name == 'merge_group' }}
+          QUEUE_MESSAGE: ${{ github.event.merge_group.head_commit.message }}
+        run: node scripts/dev/Skip-Words.js
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
