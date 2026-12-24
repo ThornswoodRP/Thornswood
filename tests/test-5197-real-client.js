@@ -947,21 +947,20 @@ foreach ($scan in @(1,23,36)) {
         /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
         /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
         /Watch-RealClient\.ps1 -Now \[-Steps <file>\] asks it/.test(RUNNER));
-    const fnAt = WATCH_TEXT.indexOf('if ($Now) {\n    . (Join-Path $PSScriptRoot');
-    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n}\n', fnAt)) : '';
+    const fnAt = WATCH_TEXT.indexOf('    if ($container) {\n');
+    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n    }\n', fnAt)) : '';
     yes('-Now inside a container writes the request and starts the task, making no run itself',
-        /\$container = Get-AppContainerStore/.test(hand) && /WriteAllText\(\$nowFile/.test(hand) &&
-        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*\}/.test(hand) &&
+        /if \(\$Now\) \{[^}]*\$container = Get-AppContainerStore/.test(WATCH_TEXT) && /WriteAllText\(\$nowFile/.test(hand) &&
+        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*$/.test(hand) &&
         hand.indexOf('WriteAllText($nowFile') < hand.indexOf('Start-ScheduledTask'));
-    yes('a task that is missing or turned off is said so, with the line that fixes it, and no request is left',
-        /if \(-not \$task\) \{ throw [^\n]*-Install makes it/.test(hand) &&
-        /if \(\$task\.State -eq 'Disabled'\) \{ throw [^\n]*Enable-ScheduledTask -TaskName/.test(hand) &&
-        hand.indexOf("State -eq 'Disabled'") < hand.indexOf('WriteAllText($nowFile'));
-    const lockAt = WATCH_TEXT.indexOf('[IO.File]::WriteAllText($lockFile, [string]$PID)');
-    const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
-    yes('the task takes the request off only once its run starts, so one that finds the game open waits',
-        lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
-        /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    yes('the task has no times of its own, so nothing looks between runs (#10248)',
+        /Register-ScheduledTask -TaskName \$taskName -Action \$action -Principal/.test(hand) && !/New-ScheduledTaskTrigger|RepetitionInterval|-Trigger/.test(WATCH_TEXT));
+    const asks = WATCH_TEXT.indexOf("if ($verdict -ne 'run') { throw");
+    yes('a run that cannot start now is said so to whoever asked, before any task is made',
+        asks > 0 && asks < fnAt && /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    const last = WATCH_TEXT.slice(WATCH_TEXT.lastIndexOf('} finally {'));
+    yes('the task\'s run takes the request and the task off however it ends, and a -Now made by hand takes off neither',
+        /if \(-not \$Now\) \{\s*Remove-Item -LiteralPath \$nowFile -Force[^\n]*\n\s*Unregister-ScheduledTask -TaskName \$taskName -Confirm:\$false\s*\}/.test(last));
     yes('the steps asked for are the Deployment worktree\'s own file',
         /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
     const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
@@ -2495,20 +2494,19 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const stopAt = WATCH.indexOf('if (-not $asked) { return }');
   yes('a look nobody asked for stops before it reads GitHub, writes a line or starts anything',
       stopAt > 0 && stopAt > WATCH.indexOf('} elseif (Test-Path -LiteralPath $nowFile) {') &&
-      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('Note ("Deployment') &&
+      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('    Note ("') &&
       stopAt < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
   yes('  and nothing is left of the run it used to start by itself after a dev release: no idle wait, no list of Deployments it ran',
       !/IdleMinutes|LastInputInfo|watch-started|startedFile/.test(WATCH));
-  yes('the task runs the watcher from its own worktree, moved to origin/main before every look',
+  yes('the task runs the watcher from its own worktree, moved to origin/main before every run',
       /\$watcher = Join-Path \$repoRoot 'worktrees\\real-client-watcher'/.test(WATCH) &&
-      /\$look = "git -C '\$watcher' fetch -q origin main; git -C '\$watcher' checkout -q --detach origin\/main; & '" \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH) &&
-      /-Command "' \+ \$look/.test(WATCH));
+      /git -C \$watcher checkout -q --detach origin\/main \} else \{ git -C \$repoRoot worktree add -q --detach \$watcher origin\/main \}/.test(WATCH) &&
+      /-File "' \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH));
   yes('its worktrees and temp hang off the clone, found through git\'s shared directory',
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
   yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
       /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
-  yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");
