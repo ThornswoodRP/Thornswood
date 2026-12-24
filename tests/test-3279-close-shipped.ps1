@@ -71,6 +71,10 @@
        Deployment to Main a success (closing) or to Dev (-Dev, its Release as
        -Build), from a checkout with main's whole history, with issues and
        actions write for the closes and the board read, and on nothing else.
+   18. a later merge done-on-merge says needs no test task does not take
+       away the test task an earlier merge left: the issue closes with it
+       once both merges are in the release, and a Dev one is written on a dev
+       release; a person's own no-task line still stands alone;
    17. the comments and labels of all the issues are read 25 issues to a call,
        so a release that carries hundreds of fixes closes them all within the
        hour's calls; an issue GitHub does not hand back is a stop that names
@@ -372,6 +376,39 @@ try {
         @($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" }).Count -eq 1)
     $r = Run @() $answers @('POST graphql')
     Yes '17 a read GitHub refuses is a stop that closes nothing' ($r.Code -eq 1 -and $r.Writes.Count -eq 0 -and $r.Out -match "the issues' comments could not be read, so nothing was closed")
+
+    # ---- 18: a later merge that needs no test task keeps the one before it -----
+    function NoTask([string]$sha, [int]$pr) {
+        return [ordered]@{ user = @{ login = 'github-actions[bot]' }; body = ('Fixed by {0} (pull request #{1}).' -f $sha.Substring(0, 12), $pr) + "`n`nNo test task: nobody would notice this fix.`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"; created_at = '2026-10-22T14:00:00Z' }
+    }
+    $keepBoard = $script:boardFile
+    $script:boardFile = Join-Path $work 'board-18.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-10-22T13:41:52Z'; items = @(51..57 | ForEach-Object { Card $_ 'Merged' }) } | ConvertTo-Json -Depth 6))
+    $later = @{
+        (Page 51) = @((Robot $mergeA 3351), (NoTask $mergeA 3352), (NoTask $mergeA 3353))
+        (Page 52) = @((Robot $mergeA 3354), (NoTask $mergeB 3355))
+        (Page 53) = @((NoTask $mergeA 3356), (NoTask $mergeA 3357))
+        (Page 54) = @((Robot $mergeA 3358), (Hand $mergeA 3359 'No test task: nobody would notice this fix.'))
+        (Page 55) = @((Robot $mergeA 3360), (Person "Known issue: It broke again`nServer: Main"), (NoTask $mergeA 3361))
+        (Page 56) = @((Robot $mergeA 3362 'github-actions[bot]' $devBlock), (NoTask $mergeA 3363))
+        (Page 57) = @((Hand $mergeA 3364), (NoTask $mergeA 3365))
+    }
+    $r = Run @() $later
+    $wrote = { param($n) @($r.Writes | Where-Object { $_ -like "POST repos/$Slug/issues/$n/comments *" } | ForEach-Object { ($_.Substring($_.IndexOf('{')) | ConvertFrom-Json).body }) }
+    $shut = { param($n) @($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/$n *" -and $_ -match '"state":"closed"' }).Count -eq 1 }
+    $c = @(& $wrote 51)
+    Yes '18 a merge with a test task and two later ones with none: closed with the test task' ($r.Code -eq 0 -and $c.Count -eq 1 -and $c[0] -ceq $task -and (& $shut 51))
+    Yes '18 the later merge is not in the release: stays open, said' (@($r.Writes | Where-Object { $_ -match '/issues/52[ /]' }).Count -eq 0 -and $r.Out -match "#52: stays open, pull request #3355's merge")
+    Yes '18 only merges with no test task: closed with no comment' (@(& $wrote 53).Count -eq 0 -and (& $shut 53))
+    Yes '18 a person''s own no-task line after the test task stands: closed with no comment' (@(& $wrote 54).Count -eq 0 -and (& $shut 54))
+    $c = @(& $wrote 55)
+    Yes '18 a problem said again before the last merge does not keep it open' ($c.Count -eq 1 -and $c[0] -ceq $task -and (& $shut 55))
+    $c = @(& $wrote 57)
+    Yes '18 a person''s Fixed by line with a test task stands the same way' ($c.Count -eq 1 -and $c[0] -ceq $handTask -and (& $shut 57))
+    $r = Run @('-Dev', '-Build', '20261022-150000-dev') $later
+    $c = @(& $wrote 56)
+    Yes '18 on a dev release the Dev test task is written though a later merge has none' ($r.Code -eq 0 -and $r.Writes.Count -eq 1 -and $c.Count -eq 1 -and $c[0] -match '^Test task: Measure the anvil' -and $c[0] -match 'Build: dev release 20261022-150000-dev')
+    $script:boardFile = $keepBoard
 
     # ---- 9: a Fixed by line with neither a block nor the no-task line ----------
     $keepBoard = $script:boardFile

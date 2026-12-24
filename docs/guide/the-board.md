@@ -160,6 +160,8 @@ How to use it:
   `No test task: nobody would notice this fix.` The Ship reads that line as
   it reads done-on-merge's comment, from anybody, the newer of the two
   winning, and closes the issue when the release carries that merge (#3411).
+  A no-task line done-on-merge wrote for a later pull request leaves the
+  test task of an earlier one standing: the issue closes with that.
   It finds the line by searching the open issues' comments, so the issue
   closes whether or not the board had put its card in Merged. A line with neither a test task nor the no-task line keeps the issue open,
   and the Ship names it as trouble. To see what a main Ship
