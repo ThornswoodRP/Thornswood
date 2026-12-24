@@ -140,8 +140,10 @@ Two rows have no times:
   that log showed each step and the ready, and it was never run on Windows
   before the study closed.
 
-Neither is the pick, so these two rows wait for whenever One next runs the
-script (#4073); they change nothing in the decision.
+Neither is the pick, and the launcher runs on the one that is, so on 23 Dec
+2026 Patrick closed the measuring
+([#4832](https://github.com/ThornswoodRP/Thornswood/issues/4832)): these two
+rows were never measured on Windows and stay empty.
 
 What the run says, for the people who play:
 - Every stack that draws its window in WebView2 (today's launcher, Tauri,
