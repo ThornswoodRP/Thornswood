@@ -67,12 +67,14 @@ yes('remember uses localStorage and a cookie, both with a day and a policy (#219
 for (const [where, gate] of [['the site', siteGate]]) {
   /* The gate is the approved drawing's (#9206): what this place is, one
      button that is the statement in the visitor's own words, and a way out.
-     What the statement is kept as, and what the content is, are in the rules
-     and the terms it links, held below. */
+     What the content is, is said here too (Patrick, 23 Dec 2026, #10181).
+     What the statement is kept as is in the rules and the terms it links,
+     held below. */
   yes(where + ': the button is the statement, in the visitor\'s words, and claims no verification',
       />I am eighteen or older<\/button>/.test(gate) && !/verif(?:y|ies|ied|ication)/i.test(gate));
   yes(where + ': gate says it is an adult server, and links the rules and the terms that say what that is',
-      /Thornswood is an adult roleplay server\./.test(gate) && /href="\/rules"/.test(gate) && /href="\/terms"/.test(gate));
+      /Thornswood is an adult roleplay server\./.test(gate) &&
+      /It contains sexual content between adult characters, '?\s*\+?\s*'?violence, and language that is not written for children\./.test(gate) && /href="\/rules"/.test(gate) && /href="\/terms"/.test(gate));
   yes(where + ': and has a way out', /href="\/">Leave</.test(gate));
   yes(where + ': no em dash in the gate copy', !/[\u2014\u2013]/.test(gate));
 }

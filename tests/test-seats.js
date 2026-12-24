@@ -694,16 +694,16 @@ async function join(standing, status, channel) {
   if (hblock) {
     const say = function (status) {
       const els = {};
-      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true }; });
-      const document = { getElementById: function (id) { return els[id] || null; } };
+      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull', 'figEmpty'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true, appendChild: function (n) { this.textContent += n.textContent; } }; });
+      const document = { getElementById: function (id) { return els[id] || null; }, createElement: function () { return {}; } };
       vm.runInNewContext(hblock + '\npaintStatus(d);', { document: document, d: { status: status }, String: String, Math: Math });
       return els;
     };
     let e = say({ up: true, online: 3, max: 25 });
-    yes('three of 25: 3 in the world, and not full', e.figOnline.textContent === '3' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
+    yes('three of 25: said so, and not full', e.figOnline.textContent === '3 of 25' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
     e = say({ up: true, online: 25, max: 30, line: 1, full: true });
     yes("full for people at 25 of 30, one waiting (got '" + e.figFull.textContent + "')",
-        e.figFull.hidden === false && e.figFull.textContent === 'Full, 1 waiting' && e.figOnline.textContent === '25');
+        e.figFull.hidden === false && e.figFull.textContent === 'Full, 5 seats kept for staff, 1 waiting' && e.figOnline.textContent === '25 of 30');
     e = say({ up: true, online: 25, max: 30 });
     yes('25 of 30 that the server does not call full is not said to be', e.figFull.hidden === true);
     e = say({ up: true, online: 27, max: 25, line: 2, full: true });

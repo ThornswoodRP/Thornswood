@@ -623,6 +623,10 @@ link, and the old line goes.
 
 ## The site
 
+- **In the staff hub, staff who are not admins have Gallery and Live, and
+  admins have every page.** Linked accounts with its bans and notes, Hold
+  economy, and Gold and trades are admins only. 23 Dec 2026,
+  (q-web-staff-pages) [#10181](https://github.com/ThornswoodRP/Thornswood/issues/10181).
 - **An inbox item is done by itself when its ticket or issue closes, staff
   have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
   Patrick in the project chat,

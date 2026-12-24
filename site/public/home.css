@@ -193,10 +193,15 @@ nav.top .nav-account a:hover{border-color:var(--gold);color:var(--bright)}
   display:grid;place-items:center;font:400 var(--t-ui)/1 var(--carve);color:var(--bright);
   background:linear-gradient(135deg,#6a7a4a,#1d2a1a)}
 .nav-name{max-width:14ch;overflow:hidden;text-overflow:ellipsis}
-/* Just above the fold there is room for the face and Sign out but not for the
-   name too, so the name is only read out there. */
-@media(max-width:96em) and (min-width:85.01em){
-  .nav-name{position:absolute;width:1px;height:1px;clip:rect(0 0 0 0)}
+/* Just above the fold the ten links, Download, the face and Sign out need the
+   room the names take (#10181): the account's name is only read out there, and
+   below 95em the word beside the badge is too. */
+@media(max-width:108em) and (min-width:85.01em){
+  nav.top > a:not(.enter){letter-spacing:.01em}
+  .nav-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+@media(max-width:95em) and (min-width:85.01em){
+  .mark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 }
 .nav-sign-out{background:none;border:0;padding:.5rem 0;color:var(--gold-hot);cursor:pointer;
   text-decoration:underline;text-underline-offset:3px}
@@ -523,6 +528,7 @@ details.q > summary::marker{color:var(--gold)}
 .gal-chosen .thumb{display:flex;align-items:center;gap:.875rem;font-size:var(--t-note);color:var(--dim)}
 .gal-chosen .thumb img{width:4.25rem;height:2.75rem;object-fit:cover;border:1px solid var(--line2);flex-shrink:0}
 .gal-chosen .thumb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gal-chosen .thumb small{margin-left:auto;font-size:inherit;color:var(--faint);white-space:nowrap}
 @media(max-width:48em){ .gal-chosen li{grid-template-columns:minmax(0,1fr) auto} .gal-chosen .thumb{grid-column:1 / -1} }
 
 /* Home gallery slideshow of approved public shots. */

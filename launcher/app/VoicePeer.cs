@@ -7,8 +7,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Concentus;
-using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Tls;
+using TransportCertificate = SharpDTLS.TransportCertificate;
 using SharpSRTP.DTLS;
 using SharpSRTP.DTLSSRTP;
 using SharpSRTP.SRTP;
@@ -26,31 +26,34 @@ namespace Thornswood
     static class VoiceCert
     {
         static readonly object gate = new object();
-        static Certificate cert;
-        static AsymmetricKeyParameter key;
+        static TransportCertificate cert;
         static string fingerprint;
 
-        public static void Get(out Certificate c, out AsymmetricKeyParameter k, out string fp)
+        public static void Get(out TransportCertificate c, out string fp)
         {
             lock (gate)
             {
                 if (cert == null)
                 {
                     // ECDSA P-256, what browsers use for WebRTC.
-                    var made = DtlsCertificateUtils.GenerateCertificate("WebRTC", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(30), false);
-                    cert = made.Certificate;
-                    key = made.PrivateKey;
-                    fingerprint = Fingerprint(cert);
+                    cert = DtlsCertificateUtils.GenerateCertificate("WebRTC", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(30), false);
+                    fingerprint = Fingerprint(cert.Certificate.RawData);
                 }
-                c = cert; k = key; fp = fingerprint;
+                c = cert; fp = fingerprint;
             }
         }
 
-        /// <summary>SHA-256 of the first certificate, as "AB:CD:..." the way SDP writes it.</summary>
+        /// <summary>SHA-256 of the first certificate the other side showed, as "AB:CD:..." the way SDP writes it.</summary>
         public static string Fingerprint(Certificate c)
         {
             if (c == null || c.IsEmpty) return "";
-            byte[] h = SHA256.HashData(c.GetCertificateAt(0).GetEncoded());
+            return Fingerprint(c.GetCertificateAt(0).GetEncoded());
+        }
+
+        /// <summary>SHA-256 of a certificate's DER bytes, as "AB:CD:..." the way SDP writes it.</summary>
+        static string Fingerprint(byte[] der)
+        {
+            byte[] h = SHA256.HashData(der);
             var b = new StringBuilder(h.Length * 3);
             for (int i = 0; i < h.Length; i++)
             {
@@ -82,8 +85,7 @@ namespace Thornswood
         public readonly bool Offerer;
         readonly VoiceIce ice;
         readonly VoiceMix mix;
-        readonly Certificate cert;
-        readonly AsymmetricKeyParameter key;
+        readonly TransportCertificate cert;
         readonly string fingerprint;
         readonly uint ssrc;
         readonly uint tsBase;
@@ -126,7 +128,7 @@ namespace Thornswood
             Id = id;
             Offerer = offerer;
             this.mix = mix;
-            VoiceCert.Get(out cert, out key, out fingerprint);
+            VoiceCert.Get(out cert, out fingerprint);
             Span<byte> r = stackalloc byte[12];
             RandomNumberGenerator.Fill(r);
             ssrc = BinaryPrimitives.ReadUInt32BigEndian(r);
@@ -252,13 +254,13 @@ namespace Thornswood
             {
                 if (server)
                 {
-                    var s = new CheckedServer(cert, key, FingerprintOk);
+                    var s = new CheckedServer(cert, FingerprintOk);
                     s.OnSessionStarted += delegate (object o, DtlsSessionStartedEventArgs e) { got = e.Context; };
                     tr = s.DoHandshake(out error, io);
                 }
                 else
                 {
-                    var c = new CheckedClient(cert, key, FingerprintOk);
+                    var c = new CheckedClient(cert, FingerprintOk);
                     c.OnSessionStarted += delegate (object o, DtlsSessionStartedEventArgs e) { got = e.Context; };
                     tr = c.DoHandshake(out error, io);
                 }
@@ -377,8 +379,8 @@ namespace Thornswood
         sealed class CheckedClient : BcDtlsSrtpClient
         {
             readonly Func<Certificate, bool> check;
-            public CheckedClient(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
-                : base(c, k, SignatureAlgorithm.ecdsa, Org.BouncyCastle.Tls.HashAlgorithm.sha256) { this.check = check; }
+            public CheckedClient(TransportCertificate c, Func<Certificate, bool> check)
+                : base(c, null) { this.check = check; }
             public override TlsAuthentication GetAuthentication() { return new Checked(base.GetAuthentication(), check); }
         }
 
@@ -398,8 +400,8 @@ namespace Thornswood
         sealed class CheckedServer : BcDtlsSrtpServer
         {
             readonly Func<Certificate, bool> check;
-            public CheckedServer(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
-                : base(c, k, SignatureAlgorithm.ecdsa, Org.BouncyCastle.Tls.HashAlgorithm.sha256) { this.check = check; }
+            public CheckedServer(TransportCertificate c, Func<Certificate, bool> check)
+                : base(c) { this.check = check; }
             public override void NotifyClientCertificate(Certificate clientCertificate)
             {
                 base.NotifyClientCertificate(clientCertificate);

@@ -19,6 +19,8 @@
     Update-EnginePinText    writes those blocks, or with -Check names the ones
                             that differ, so a hand edit inside one is caught
     Get-EnginePinStep       what engine-pin.yml does next, from GitHub's answers
+    Get-EnginePinCure       whether a merge to main can cure a red pin, so
+                            engine-pin-cured.yml starts a look (#10179)
     Get-EngineMainRuns      the Release Main runs and the engine it was built with
     Get-EngineNoticeStep    whether the page names that engine (#6464)
     Get-EnginePinNotes      the fork pull requests a pin brings in, the
@@ -373,15 +375,101 @@ function Get-EnginePinStale($Ours, [scriptblock]$Get) {
         $pr = & $Get ("repos/{0}/pulls/{1}" -f $EnginePinThornswood, $Ours.number)
         if ((Get-EnginePinValue $pr 'mergeable') -eq $false) { return "its pull request #$($Ours.number) conflicts with main" }
     }
+    $red = Get-EnginePinRed $Get
+    if (-not $red) { return '' }
+    return ("its {0} at {1} ended {2}" -f $EnginePinCheck, $red.Sha.Substring(0, 12), $red.Run.conclusion)
+}
+
+# The newest run of the required check at engine-pin/next's head when it
+# ended red, with that head and its first parent, the main it was made on.
+# $null while there is none, it runs, or it is green.
+function Get-EnginePinRed([scriptblock]$Get) {
     $br = & $Get ("repos/{0}/branches/{1}" -f $EnginePinThornswood, [uri]::EscapeDataString($EnginePinBranch))
-    $sha = ([string](Get-EnginePinValue (Get-EnginePinValue $br 'commit') 'sha')).ToLowerInvariant()
+    $at = Get-EnginePinValue $br 'commit'
+    $sha = ([string](Get-EnginePinValue $at 'sha')).ToLowerInvariant()
     if ($sha -notmatch '^[0-9a-f]{40}$') { throw "GitHub gave no head for $EnginePinBranch" }
     $list = & $Get ("repos/{0}/commits/{1}/check-runs?check_name={2}" -f $EnginePinThornswood, $sha, [uri]::EscapeDataString($EnginePinCheck))
     $run = @(@(Get-EnginePinValue $list 'check_runs') | Where-Object { $_ -and [string]$_.name -eq $EnginePinCheck } |
         Sort-Object { [long]$_.id } -Descending) | Select-Object -First 1
-    if (-not $run -or [string]$run.status -ne 'completed') { return '' }
-    if (@('success', 'skipped', 'neutral') -contains [string]$run.conclusion) { return '' }
-    return ("its {0} at {1} ended {2}" -f $EnginePinCheck, $sha.Substring(0, 12), $run.conclusion)
+    if (-not $run -or [string]$run.status -ne 'completed') { return $null }
+    if (@('success', 'skipped', 'neutral') -contains [string]$run.conclusion) { return $null }
+    $base = ([string](Get-EnginePinValue (@(Get-EnginePinValue $at 'parents') | Select-Object -First 1) 'sha')).ToLowerInvariant()
+    return [pscustomobject]@{ Sha = $sha; Base = $base; Run = $run }
+}
+
+# A MERGE THAT CAN CURE A RED PIN (#10179). Get-EnginePinStep makes a red pin
+# again on main as it is now, but only when a look runs, and a fix to main
+# that does not move engine/skymp started none. On 23 Dec 2026 the pin of
+# 7d1b479f was red only on test-temp-folder.ps1, which main's own fault failed
+# (#10173); the fix (#10175) merged at 2:43 PM Mountain and the pin sat red.
+#
+# A look on every merge would make a pin that is red by its own fault again on
+# every merge, about 25 jobs each time. So the wake asks what each merge can
+# have changed. A merge's queue build runs the harnesses the merge can reach
+# (Affected-Harnesses.js), and it merged, so they passed. One that ran a
+# harness the pin is red on can have cured it. When the build of the main the
+# pin was made on ran that harness green too, main was not at fault, and only
+# a merge that changes the harness's own file can cure it. That also ends it:
+# a pin made again on the merge that cured nothing is made on a main where
+# the harness passed.
+#
+# $Commits are main's commits to ask about. $Ran takes the id of a run of
+# build-pr.yml and gives the harnesses its report says ran, by their path in
+# the checkout. A pin red on something that is no harness starts no look: those
+# jobs run in every queue build, so main passes them and the fault is not its.
+function Get-EnginePinQueueRan([string]$Sha, [scriptblock]$Get, [scriptblock]$Ran) {
+    if ($Sha -notmatch '^[0-9a-f]{40}$') { return }
+    $runs = & $Get ("repos/{0}/actions/workflows/build-pr.yml/runs?event=merge_group&status=success&head_sha={1}" -f $EnginePinThornswood, $Sha)
+    $run = @(@(Get-EnginePinValue $runs 'workflow_runs') | Where-Object { $_ -and [string]$_.head_sha -eq $Sha } | Sort-Object { [long]$_.id } -Descending) | Select-Object -First 1
+    if ($run) { & $Ran ([long]$run.id) }
+}
+
+# The harnesses a gate report (Nightly-Harnesses.ps1 -Report, #5295) says ran
+# and passed, by their path in the checkout: a report names one in tests\ by
+# its file name alone. One that only skipped tested nothing.
+function Read-EnginePinReport([string]$Path) {
+    $doc = New-Object System.Xml.XmlDocument
+    $doc.Load($Path)
+    foreach ($suite in $doc.DocumentElement.SelectNodes('testsuite')) {
+        if ($suite.SelectSingleNode('testcase/failure') -or -not $suite.SelectSingleNode('testcase[not(skipped)]')) { continue }
+        $name = $suite.GetAttribute('name') -replace '\\', '/'
+        if ($name.Contains('/')) { $name } else { 'tests/' + $name }
+    }
+}
+
+function Get-EnginePinCure([string[]]$Commits, [scriptblock]$Get, [scriptblock]$Ran) {
+    function Said([bool]$wake, [string]$why) { return [pscustomobject]@{ Wake = $wake; Why = $why } }
+    $owner = $EnginePinThornswood.Split('/')[0]
+    $ours = @(& $Get ("repos/{0}/pulls?state=open&head={1}" -f $EnginePinThornswood, [uri]::EscapeDataString("${owner}:$EnginePinBranch")) | ForEach-Object { $_ } | Where-Object { $_ }) | Select-Object -First 1
+    if (-not $ours) { return (Said $false "no pull request is open from $EnginePinBranch") }
+    $pr = & $Get ("repos/{0}/pulls/{1}" -f $EnginePinThornswood, $ours.number)
+    if ((Get-EnginePinValue $pr 'mergeable') -eq $false) { return (Said $true "pull request #$($ours.number) conflicts with main") }
+    $red = Get-EnginePinRed $Get
+    if (-not $red) { return (Said $false "pull request #$($ours.number) is not red") }
+
+    if ([string](Get-EnginePinValue $red.Run 'details_url') -notmatch '/actions/runs/(\d+)') { throw "GitHub gave no run for $EnginePinCheck at $($red.Sha)" }
+    $jobs = & $Get ("repos/{0}/actions/runs/{1}/jobs?filter=latest&per_page=100" -f $EnginePinThornswood, $Matches[1])
+    $failed = @(foreach ($job in @(Get-EnginePinValue $jobs 'jobs')) {
+            if (-not $job -or [string]$job.conclusion -ne 'failure' -or [string]$job.name -notmatch '^Gate harnesses') { continue }
+            foreach ($note in @(& $Get ("repos/{0}/check-runs/{1}/annotations?per_page=100" -f $EnginePinThornswood, $job.id) | ForEach-Object { $_ })) {
+                $path = ([string](Get-EnginePinValue $note 'path')) -replace '\\', '/'
+                if ([string](Get-EnginePinValue $note 'annotation_level') -eq 'failure' -and $path -match '(^|/)test-[^/]+\.(ps1|js)$') { $path }
+            }
+        }) | Sort-Object -Unique
+    if (-not @($failed).Count) { return (Said $false "pull request #$($ours.number) is red on no gate harness, so main is not at fault: $($red.Run.details_url)") }
+
+    $green = @(Get-EnginePinQueueRan $red.Base $Get $Ran)
+    foreach ($sha in @($Commits | Where-Object { $_ })) {
+        $there = @(Get-EnginePinQueueRan $sha $Get $Ran)
+        foreach ($h in @($failed | Where-Object { $there -contains $_ })) {
+            if ($green -contains $h) {
+                $c = & $Get ("repos/{0}/commits/{1}" -f $EnginePinThornswood, $sha)
+                if (@(@(Get-EnginePinValue $c 'files') | ForEach-Object { [string]$_.filename }) -notcontains $h) { continue }
+            }
+            return (Said $true "pull request #$($ours.number) is red on $h, which passed in the merge queue's build of $($sha.Substring(0, 12))")
+        }
+    }
+    return (Said $false "pull request #$($ours.number) is red on $(@($failed) -join ', '), and no merge looked at can have cured that")
 }
 
 function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueued) {
