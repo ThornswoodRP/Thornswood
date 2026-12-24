@@ -380,12 +380,17 @@ a copy of dev that nobody plays on:
    (the world on disk holds the character by name), **restart**
    (the copy is stopped and started again and loads again), **loads
    back** (a second bot logs in as the same profile and gets the same
-   character, where it was saved, with no race menu) and **kept** (still
+   character, where it was saved, with no race menu), **kept** (still
    in the jail, the cell door offers it Lock, so the office and the cell as
    the guard left it came back rather than as the game ships it; it walks
    out of the barracks and the stables' door still offers it Unlock, so the
-   claim and its lock came back with the restart). A FAIL at new, face,
-   home or saved ends with what the gamemode's creation said about the bot,
+   claim and its lock came back with the restart) and **towns** (a new
+   character is made for each of the other eight towns, by its door in the
+   creation cellar, and starts there: the engine sends it to that town's
+   start spot and loads the cells around it with their scripts, and
+   `/needs` is answered from there. A server that ends there is named with
+   the town, #10230). A FAIL at new, face,
+   home, saved or towns ends with what the gamemode's creation said about the bot,
    one at claim, keys, jail or kept with the property block's last lines, one
    at stations with the character block's,
    and one at relay with what the gamemode said of the pass and the voice
