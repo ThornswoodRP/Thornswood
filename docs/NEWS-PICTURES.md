@@ -70,9 +70,9 @@ Show the real thing as it is released, never a drawing of it or a mockup.
 A note can hold several pictures, and a release holds the pictures of every
 note in it.
 
-- **Discord** draws the first four together under the post, the newest
-  release's first, with every caption written under the words. Any more are named with their links in the post and its
-  file. The bot waits until the site serves every picture it draws before it
+- **Discord** draws the first ten under the post in blocks of four, the newest
+  release's first, with every caption written under the words. Any more are
+  named with their captions and links in the post and its file. The bot waits until the site serves every picture it draws before it
   posts, so an announcement never goes out with a missing one.
 - **The launcher and the site** show all of them side by side under the
   release's words, each with its caption, and open the full picture.
