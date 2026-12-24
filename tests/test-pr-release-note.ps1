@@ -83,14 +83,14 @@ try {
 
     # ---- the note's pictures (docs/NEWS-PICTURES.md) ------------------------------
     # The new menus went out on 23 Dec 2026 with no picture: nothing asked for one.
-    $shown = '- ![The Office page](https://thornswood.net/news-office.webp)'
+    $shown = '- [The Office page](https://thornswood.net/news-office.webp)'
     $withPicture = $good.Replace("and how much.", "and how much.`n$shown")
     $have = [Func[string, long]] { param($n) if ($n -eq 'news-office.webp') { 90000 } elseif ($n -eq 'news-big.webp') { 5MB } else { -1 } }
     function Pictures([string]$body, [string[]]$files, [int]$number = 99999) { return @([Thornswood.ReleaseNotes.NotePictures]::Problems($body, $files, $number, $have)) }
     $ui = @('game/ui/thornswood-menu-group.js', 'game/gamemode/office.ts')
     Yes 'a picture line passes the note''s own rules' ((Problems $withPicture).Count -eq 0)
     Yes '  and is no detail line by itself' ((Problems $good.Replace('- The forge window lists each metal a piece takes and how much.', $shown)).Count -gt 0)
-    foreach ($bad in @('- ![Office](https://example.com/news-office.webp)', '- ![](https://thornswood.net/news-office.webp)', '- ![Office](https://thornswood.net/office.webp)', "- ![$('x' * 161)](https://thornswood.net/news-office.webp)", '- Look: ![Office](https://thornswood.net/news-office.webp)')) {
+    foreach ($bad in @('- ![Office](https://example.com/news-office.webp)', '- ![](https://thornswood.net/news-office.webp)', '- ![Office](https://thornswood.net/office.webp)', "- ![$('x' * 161)](https://thornswood.net/news-office.webp)", '- Look: ![Office](https://thornswood.net/news-office.webp)', '- Look: [Office](https://thornswood.net/news-office.webp)', '- [Office](https://thornswood.net/news-Office.webp)')) {
         Yes ('  one nothing would draw is refused: ' + $bad.Substring(0, [Math]::Min(60, $bad.Length))) (@(Problems $withPicture.Replace($shown, $bad) | Where-Object { $_ -match 'picture line nothing would draw' }).Count -eq 1)
     }
     # Every line the site, the bot and the launcher draw, and no other.

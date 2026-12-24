@@ -310,8 +310,10 @@ def _notes_shown(parts, lines, images, file_name):
 
 
 def news_picture(line):
-    """One captioned first-party screenshot, matching the site and launcher."""
-    m = re.fullmatch(r'!\[([^\]\r\n]{1,160})\]\((https://thornswood\.net/news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp))\)', line)
+    """One captioned first-party screenshot, matching the site and launcher.
+       Its line is a link to it, with or without the "!" that makes a link a
+       picture on GitHub: a cloud session's way to GitHub takes it off (#10144)."""
+    m = re.fullmatch(r'!?\[([^\]\r\n]{1,160})\]\((https://thornswood\.net/news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp))\)', line)
     if not m:
         return None
     # ECMAScript's trim set, shared with the native and browser parsers.
@@ -493,8 +495,12 @@ def _keep_newest(mine):
 
 
 def notes_said(name, body):
-    """The hash of what a post is made from: the Release's name and notes."""
-    return hashlib.sha256((str(name or '') + '\u0000' + str(body or '')).encode('utf-8')).hexdigest()[:32]
+    """The hash of what a post is made from: the Release's name and its notes
+       as they are read, each picture's line in its one full form. So a post
+       made while a link to a picture was read as words is made again."""
+    lines = [line.replace('- [', '- ![', 1) if line.startswith('- [') and news_picture(line[2:].strip()) else line
+             for line in str(body or '').split('\n')]
+    return hashlib.sha256((str(name or '') + '\u0000' + '\n'.join(lines)).encode('utf-8')).hexdigest()[:32]
 
 
 async def _release_parts(channel, doc, about=None, ranges=None):
@@ -684,22 +690,27 @@ async def _news_picture_ready(image):
                     and not kind.defects and kind.content_type in ('image/png', 'image/jpeg', 'image/webp'))
 
 
+def _picture_embed(image):
+    """An embed of one picture, with its caption as the alt text a screen
+       reader says. set_image takes no alt text, so it is made from Discord's
+       own shape of one."""
+    return discord.Embed.from_dict({'image': {'url': image['url'], 'description': image['alt']}} if image else {})
+
+
 def _news_embeds(parts):
     """The post's embeds, from news_post_parts or main_server_parts: the note
        with its first picture, and one of the same address for each picture
        more, which Discord draws as one block (NEWS_PICTURES)."""
     logo = SITE + '/logo.png'
-    e = discord.Embed(title=parts['title'], url=SITE + '/news',
-                      description=parts['description'], color=parts['color'])
+    images = parts.get('images') or []
+    e, *more = [_picture_embed(image) for image in images or [None]]
+    for one in [e] + more:
+        one.url, one.color = SITE + '/news', parts['color']
+    e.title, e.description = parts['title'], parts['description']
     e.set_author(name=parts['author'], url=SITE, icon_url=logo)
     e.set_thumbnail(url=logo)
     e.set_footer(text=parts['footer'], icon_url=logo)
-    more = []
-    for n, image in enumerate(parts.get('images') or []):
-        if n == 0:
-            e.set_image(url=image['url'])
-        else:
-            more.append(discord.Embed(url=e.url, color=parts['color']).set_image(url=image['url']))
+    for image in images:
         e.add_field(name='Screenshot', value=_news_literal(image['alt']) + '\n[Open full screenshot](' + image['url'] + ')', inline=False)
     if parts.get('at'):
         e.timestamp = datetime.datetime.fromtimestamp(parts['at'], datetime.timezone.utc)
