@@ -8619,11 +8619,8 @@
     a small table and no calls at all.
   */
   sp.on('update', guard('name tags', () => {
-    const tags = nameTags();
-    if (!tags) {
-      clearCharacterNumberTags();
-      return;
-    }
+    // No list yet means nobody else has been drawn. Your own name still can be.
+    const tags = nameTags() || {};
     const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
@@ -8660,6 +8657,17 @@
         }
       }
       tagWrote[hex] = { id: textId, colour: colour };
+    }
+    /*
+      YOUR OWN NUMBER, UNDER YOUR OWN NAME (#10240). Your own name is not in the
+      table above (ownNameTag.ts in the engine fork says why), so the loop
+      never reached it and it stood with no number. The client says here which
+      text it is for as long as it draws it: the number comes and goes with it.
+    */
+    const ownText = globalThis.__thornswoodOwnNameText;
+    if (ownText && PROFILE > 0) {
+      seen.self = true;
+      drawCharacterNumberTag('self', ownText, PROFILE);
     }
     // A tag the client threw away is forgotten, so its next one is new.
     for (const hex in tagWrote) {
