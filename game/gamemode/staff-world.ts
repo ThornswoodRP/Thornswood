@@ -195,6 +195,17 @@
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
+  function dungeonRows(query){
+    var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
+    if(!all)return null;
+    var q=(query?query[0]:'').toLowerCase().trim(),size=20;
+    var rows=all.rows.map(r=>Object.assign({},r,{name:r.name||'Unnamed place',hold:HOLD_NAMES[r.hold]||r.hold}));
+    var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
+    var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
+    rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
+    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+  }
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -209,6 +220,7 @@
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
     if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
+    if(tab==='dungeons')r.dungeons=dungeonRows(select);
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
@@ -364,7 +376,7 @@
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
+    if(['announcements','time','economy','spawns','npcs','patrols','dungeons'].indexOf(tab)<0)return;
     if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
@@ -392,6 +404,11 @@
         if(!Array.isArray(query)||query.length!==3||!['dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%20!==0)return;
         request.query=query;show(actor,pid,tab,'',query);return;
       }
+      if(tab==='dungeons'&&action==='query'){
+        var look=sent(3);
+        if(!Array.isArray(look)||look.length!==2||typeof look[0]!=='string'||look[0].length>120||!Number.isSafeInteger(look[1])||look[1]<0||look[1]%20!==0)return;
+        request.query=look;show(actor,pid,tab,'',look);return;
+      }
       if(tab==='time'&&(action==='save'||action==='clock')){
         if(!permit(pid,'admin',tab))said={no:'Only an admin may change time and weather.'};
         else if(action==='save'){var ask=sent(3);said=ask&&typeof ask==='object'?saveTime(pid,actor,ask):{no:'That could not be read.'};}
@@ -410,19 +427,24 @@
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
+      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
+        var place=sent(3),rests=g.__thornswoodDungeonRest;
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
+        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
+        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
-        if(!permit(pid,'admin',tab))said='Only an authorized admin may change patrol settings.';
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{
           var patrol=g.__thornswoodPatrolSettings,change=JSON.parse(parts.slice(4).join(' '));
-          if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
+          if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said={no:'Patrol settings could not be saved. Refresh and check the road.'};
           else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
         }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
-        if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may edit World NPC rules.'};
         else{
           var npc=g.__thornswoodNpcPopulation,revision=Number(parts[3]),key=String(parts[4]||''),value=null;
           if(action==='save')value=JSON.parse(parts.slice(5).join(' '));
-          if(!npc||!npc.staffNpcSave||!npc.staffNpcSave(revision,key,value))said='The rule could not be saved. Refresh and check the values.';
+          if(!npc||!npc.staffNpcSave||!npc.staffNpcSave(revision,key,value))said={no:'The rule could not be saved. Refresh and check the values.'};
           else{staff.record('worldnpcrules',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='World NPC rule saved.';}
         }
       }else said={no:'That action is unavailable.'};
@@ -436,7 +458,7 @@
       try{
         if(online.indexOf(actor)<0||Number(mp.get(actor,'profileId'))!==row.pid||row.life&&mp.getActorRuntimeIdentity(actor)!==row.life){delete viewers[key];return;}
         if(!permit(row.pid,'staff',row.tab)){delete viewers[key];show(actor,row.pid,row.tab,'World access ended.');return;}
-        if(['announcements','time','spawns'].includes(row.tab)&&Date.now()-(row.lookedAt||0)>=5000){
+        if(['announcements','time','spawns','dungeons'].includes(row.tab)&&Date.now()-(row.lookedAt||0)>=5000){
           row.lookedAt=Date.now();showLive(actor,row);
           if(row.tab==='announcements'&&Date.now()-row.askedAt>=20000)askOutside(row,row.cmd,row.pid,actor);
         }
@@ -448,6 +470,6 @@
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+");if(window.thornswoodLoadscreen)window.thornswoodLoadscreen.staff("+JSON.stringify(d.text)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|dungeons> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====

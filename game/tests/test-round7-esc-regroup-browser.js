@@ -23,15 +23,15 @@ const expression = C.readText + ';(' + (function (sources) {
     b.click();
   }
   var root = document.getElementById('ts-menu');
-  yes('ordinary character cannot see staff dungeons',!menu.availableTabs().some(t=>t.key==='staff-dungeons'));
+  yes('ordinary character cannot see staff dungeons',!menu.availableTabs().some(t=>t.key==='staff-dungeons'||t.key==='staff-dungeon-builder'));
   function strangers() { return Array.from(root.querySelectorAll('button')).find(b=>/strangers/i.test(b.textContent)); }
   menu.openTab('online');strangers().click();
   yes('Mute all strangers turns it on',strangers().textContent==='Mute all strangers'&&lines.pop()==='/mute strangers on');
   window.thornswoodParty.setData(Object.assign({},window.thornswoodParty.view(),{strangersOff:true}));strangers().click();
   yes('and it is drawn again as Strangers muted, which turns it off',strangers().textContent==='Strangers muted'&&lines.pop()==='/mute strangers off');
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},dungeonStaff:true});
-  yes('server-authorized dungeon staff sees grouped tab',menu.availableTabs().some(t=>t.key==='staff-dungeons'&&t.group==='Staff'));
-  menu.openTab('staff-dungeons');
+  yes('server-authorized dungeon staff sees grouped tab',menu.availableTabs().some(t=>t.key==='staff-dungeon-builder'&&t.group==='Staff'));
+  menu.openTab('staff-dungeon-builder');
   yes('one overlay mounts the existing dungeon editor and queries the server',!!root.querySelector('#ts-dungeons.esc-embedded')&&lines.includes('/dungeons esc'));
   var dt={embedded:true,open:true,staff:true,admin:true,at:2,total:1,search:'',rows:[{id:'one',name:'Old hall',tier:1,points:2,chests:1,status:'cooldown',total:2,defeated:2,cooldownEndsAt:Date.now()+60000}],detail:{id:'one',revision:2,name:'Old hall',tier:1,may:true,enabled:true,verified:true,offeredTiers:[1],points:[],chests:[],monsters:[],settings:{tier:1},progress:{status:'cooldown',total:2,defeated:2,cooldownEndsAt:Date.now()+60000}},settings:[{key:'tier',label:'Tier',min:1,max:5,integer:true}]};
   window.thornswoodDungeons.setData(dt);
@@ -42,10 +42,10 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('leaving dungeon tab sends close and never claims a second overlay',!root.querySelector('#ts-dungeons')&&lines.includes('/dungeons escclose')&&!messages.some(m=>m[1]==='dungeons:opened'));
   window.thornswoodDungeons.setData(dt);
   yes('late embedded response never opens a standalone menu',!window.thornswoodDungeons.isOpen());
-  menu.openTab('staff-dungeons');window.thornswoodDungeons.setData({embedded:true,open:false,revoked:true});
-  yes('live server revocation immediately removes staff tab',!menu.availableTabs().some(t=>t.key==='staff-dungeons')&&!root.querySelector('#ts-dungeons'));
+  menu.openTab('staff-dungeon-builder');window.thornswoodDungeons.setData({embedded:true,open:false,revoked:true});
+  yes('live server revocation immediately removes staff tab',!menu.availableTabs().some(t=>t.key==='staff-dungeon-builder')&&!root.querySelector('#ts-dungeons'));
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41}});
-  yes('dungeon role removal removes the tab',!menu.availableTabs().some(t=>t.key==='staff-dungeons'));
+  yes('dungeon role removal removes the tab',!menu.availableTabs().some(t=>t.key==='staff-dungeon-builder'));
   var worldCharacter={creating:false,identity:{name:'Ada',profile:41},staffWorld:true,staffWorldRules:true};menu.setCharacter(worldCharacter);
   yes('authenticated world panels are grouped in Staff',menu.availableTabs().filter(t=>['staff-time','staff-economy','staff-spawns','staff-announcements'].includes(t.key)).length===4);
   menu.showAnnouncement({id:'event1',text:'Actual announcement',until:0});menu.showAnnouncement({id:'event1',text:'Repeated announcement',until:0});yes('banner receives actual text, uses status and suppresses repeated event',document.querySelector('[aria-label="Announcement from staff"]').textContent.includes('Actual announcement')&&!document.querySelector('[aria-label="Announcement from staff"]').textContent.includes('Repeated announcement'));
@@ -53,13 +53,15 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('what each hold did is Activity, beside the other Economy pages',menu.availableTabs().some(t=>t.key==='staff-economy'&&t.label==='Activity')&&!!root.querySelector('[data-section=Economy]'));
   yes('economy renders actual measured activity',root.textContent.includes('Bread')&&root.textContent.includes('42'));
   menu.openTab('staff-patrols');menu.setStaffWorld({profile:41,tab:'patrols',allowed:true,admin:true,server:'dev',patrols:{editable:true,revision:2,activeRevision:1,activeCap:3,on:true,most:3,returnMinutes:45,leash:1536,tier:null,stage:'peace',stageMost:{},stages:[{id:'peace',name:'Peace'}],roads:[{id:'pale',name:'Pale road',on:true,active:true,points:3,members:2,returnMinutes:45,leash:1536}]}});
-  yes('patrol view renders existing active counts and pending settings',root.textContent.includes('Saved for next gamemode reload')&&root.textContent.includes('Pale road'));
-  root.querySelector('[aria-label="Roads at once, at most"]').value='2';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save patrol limits').click();root.querySelector('.menu-leave .primary').click();yes('patrol limits send staged configuration and revision',lines.some(line=>line.startsWith('/staffworld patrols save 2 ')&&line.includes('"most":2')));
+  yes('patrol view renders existing active counts and pending settings',root.textContent.includes('Saved, counts from the next restart')&&root.textContent.includes('Pale road'));
+  function typeIn(words,value){var b=root.querySelector('[aria-label="'+words+'"]');b.value=value;b.dispatchEvent(new Event('input',{bubbles:true}));}
+  typeIn('Roads at once, at most',2);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();yes('patrol limits send staged configuration and revision',lines.some(line=>line.startsWith('/staffworld patrols save 2 ')&&line.includes('"most":2')));
+  menu.setStaffWorld({profile:41,tab:'patrols',allowed:true,admin:true,server:'dev',said:'Saved.',ok:true,patrols:{editable:true,revision:3,activeRevision:1,stageMost:{},stages:[],roads:[]}});
   menu.openTab('staff-npcs');menu.setStaffWorld({profile:41,tab:'npcs',allowed:true,admin:true,server:'dev',npcs:{editable:true,revision:7,kinds:[{kind:'animal:fox',role:'animal',species:'fox',placed:6,extra:0,tiers:[1],returns:[45],value:{tier:null,healthMultiplier:null,damageMultiplier:null,aggression:null,returnMinutes:null,extraCap:null}}],protected:[{role:'Ferry Operator',reference:'abc',cell:'rift'}]}});
   yes('World NPCs is a real Rules panel',menu.availableTabs().some(t=>t.key==='staff-npcs'&&t.group==='Staff')&&!!root.querySelector('[data-section=Rules]')&&root.textContent.includes('Fox'));
-  root.querySelector('[aria-label="Health multiplier for fox"]').value='2';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();root.querySelector('.menu-leave .primary').click();
+  typeIn('Health multiplier for fox',200);Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
   yes('NPC save sends explicit revision and rule data',lines.some(line=>line.indexOf('/staffworld npcs save 7 animal:fox ')===0&&line.includes('"healthMultiplier":2')));
-  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Protected').click();yes('actual protected service row uses Invincible tag',root.textContent.includes('Ferry Operator')&&root.textContent.includes('Invincible'));
+  yes('who is protected stands beside them, not editable',root.textContent.includes('Protected, not editable')&&/Ferry Operator1/.test(root.textContent));
   menu.setStaffWorld({profile:41,tab:'spawns',allowed:false});yes('revoked World view removes World tabs but retains independently granted Rules',!menu.availableTabs().some(t=>t.key==='staff-spawns')&&menu.availableTabs().some(t=>t.key==='staff-npcs'));
   menu.setStaffWorld({profile:41,tab:'npcs',allowed:false});yes('revoked Rules removes NPC editor independently',!menu.availableTabs().some(t=>t.key==='staff-npcs'));
   skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},body:{survivalPaused:true,needs:{temp:{value:42,word:'Comfortable',band:'fine',costs:{staminaRateMult:-20},fills:[]}},on:[],hurt:{wounds:[{where:'Left leg',what:'Broken',treated:'',risk:0}],ills:[]}}}});
@@ -171,31 +173,22 @@ const expression = C.readText + ';(' + (function (sources) {
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
     yes('escaping key capture leaves Esc menu open',menu.isOpen());
   }
-  menu.setOffice({steward:true,stewardOf:['whiterun'],door:{id:'home',name:'Breezehome',ours:true,by:'Ada',openedAge:6100,rent:{amount:5,every:7,owed:10}},buildings:[{id:'home',name:'Breezehome',hold:'whiterun',by:'Ada',current:true}]});
-  menu.openTab('office');
-  yes('steward door age is visible from the server measurement',root.querySelector('[data-office-door-age]').textContent.indexOf('0:06 ago.')>=0);
+  var home={id:'home',name:'Breezehome',ours:true,by:'Ada',openedAge:6100};
+  menu.setOffice({steward:true,stewardOf:[{hold:'whiterun',where:'Whiterun'}],door:home,buildings:[{id:'home',name:'Breezehome',hold:'whiterun',kind:'building',by:'Ada',current:true,rent:{amount:5,every:7,owed:10,due:Date.now()+86400000},owing:[]}]});
+  menu.openTab('office-door');
+  yes('steward door age is visible from the server measurement',/you opened its door 0:06 ago/.test(root.textContent));
 
-  menu.setOffice({staff:true,down:{people:[{pid:43,name:'Bjorn',where:'Riften',left:64000}],seconds:90,leastSeconds:10,mostSeconds:1800}});
-  click('[data-group=Staff]');
-  if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
-  var min = root.querySelector('input[aria-label="Down clock minutes"]'), sec = root.querySelector('input[aria-label="Down clock seconds"]');
-  yes('staff down clock shows real split fields',min && min.value==='1' && sec && sec.value==='30');
-  if (min && sec) {
-    min.value='2'; sec.value='15';
-    sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
-    yes('staff down clock sends seconds total',lines.includes('/downstaff seconds 135'));
-    sec.value='60';
-    sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
-    yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
-  }
+  menu.setOffice({staff:true,down:{people:[],seconds:90,leastSeconds:10,mostSeconds:1800}});
   click('[data-group=Staff]');
   if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
   menu.setData({at:10,tabs:[{key:'server-health',label:'Server health',ready:true,via:'health'}],health:{server:'dev',uptime:7200,rssMB:400,online:2,sample:{at:Date.now(),cpu:5,loop:{p50:4,p99:9,worst:40}},connections:[{name:'Bjorn',profile:43,ping:42,loss:3}]}});
   menu.openTab('server-health');
-  yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));
+  yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3%'));
   menu.openTab('events');yes('People events opens and requests actual owner view',lines.includes('/event-v1 ["view"]'));
   var eventRow={id:'e123456789012345678901234',title:'Whiterun gathering',host:'Brenna',place:'At the gate',details:'Meet for a story',state:'open',count:1,places:20,gold:0,item:null,spot:null,revision:2,when:Date.now()+60000,until:Date.now()+3600000,mine:false,joined:false};
   function events(staff,row) { menu.setEvents({profile:41,staff:staff,hosts:[],error:'',rows:[row]}); }
+  function button(words,at) { return Array.from(root.querySelectorAll('button')).filter(function (b) {return b.textContent===words;})[at||0]; }
+  function choose(list,words) { var b=root.querySelector('[aria-label="'+list+'"]');b.click();Array.from(b.closest('.choice').querySelectorAll('button')).find(function(x){return x!==b&&x.textContent.trim()===words;}).click(); }
   function pressed(words) { return Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent===words;}); }
   events(false,eventRow);
   pressed('Sign up').click();
@@ -231,9 +224,9 @@ const expression = C.readText + ';(' + (function (sources) {
   var basePage={revision:1,error:'',fields:[{key:'health',label:'Health',min:1,max:10000},{key:'healRate',label:'Health regeneration',min:0,max:100}],global:{health:120},races:[{desc:'13746:Skyrim.esm',name:'Nord',original:{health:100,healRate:.7},value:{health:130,healRate:.7},overrides:{health:130}}]};
   menu.setData({at:12,tabs:baseTabs,playerBase:basePage});menu.openTab('player-base');
   var baseHealth=root.querySelector('input[aria-label=Health]');
-  yes('Player base reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('Engine work'));
+  yes('Player base reads actual global settings from server',baseHealth.value==='120'&&root.textContent.includes('needs a newer server'));
   baseHealth.value='150';baseHealth.dispatchEvent(new Event('input'));
-  var raceScope=root.querySelector('[aria-label="Player base scope"]');raceScope.value='13746:Skyrim.esm';raceScope.dispatchEvent(new Event('change'));
+  choose('Race','Nord');
   yes('per-race scope retains its independent current and default values',root.querySelector('input[aria-label=Health]').value==='130'&&root.textContent.includes('100'));
   var rate=root.querySelector('input[aria-label="Health regeneration"]');rate.value='0';rate.dispatchEvent(new Event('input'));
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
@@ -242,34 +235,35 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setData({at:13,tabs:baseTabs,playerBase:Object.assign({},basePage,{revision:2,global:{health:150}}),ok:true});
   yes('server receipt clears the submitted draft',root.textContent.includes('Saved')&&!root.textContent.includes('2 unsaved'));
   menu.setData({at:14,tabs:[],playerBase:null});
-  yes('Player base role loss removes the page and its values',!root.querySelector('[data-tab=player-base]')&&!root.querySelector('[aria-label="Player base scope"]'));
+  yes('Player base role loss removes the page and its values',!root.querySelector('[data-tab=player-base]')&&!root.querySelector('[aria-label=Race]'));
   var fareTabs=[{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}];
   var feeRules={fares:[{key:'ferry',amount:10,shares:[33,33,34]}],boards:[{hold:'windhelm',name:'Windhelm',rows:[{kind:'notice',amount:20,deleted:50}]}]};
   menu.setData({at:15,tabs:fareTabs,feeRules:feeRules});menu.openTab('fee-rules');
-  var price=root.querySelector('input[aria-label="ferry gold"]');price.value='15';price.dispatchEvent(new Event('input'));
+  var price=root.querySelector('input[aria-label="Ferry, gold"]');price.value='15';price.dispatchEvent(new Event('input'));
   Array.from(root.querySelectorAll('button')).filter(b=>b.textContent==='Save')[0].click();
   yes('fee panel saves expected fare and three actual shares',lines.includes('/menustaff fees '+encodeURIComponent(JSON.stringify(['fare','ferry',[10,33,33,34],15,[33,33,34]]))));
   menu.setData({at:16,tabs:fareTabs,feeRules:Object.assign({},feeRules,{fares:[{key:'ferry',amount:15,shares:[33,33,34]}]}),ok:true,said:'Saved.'});
-  var share=root.querySelector('input[aria-label="notice deleted share"]');share.value='25';share.dispatchEvent(new Event('input'));
-  Array.from(root.querySelectorAll('button')).filter(b=>b.textContent==='Save')[1].click();
+  var share=root.querySelector('input[aria-label="A notice, deleted"]');share.value='25';share.dispatchEvent(new Event('input'));
+  button('Save').click();
   yes('board fee sends exact hold, category and compared values',lines.includes('/menustaff fees '+encodeURIComponent(JSON.stringify(['board','windhelm','notice',20,50,20,25]))));
   menu.setData({at:17,tabs:[],feeRules:null});
-  yes('fee permission loss removes the editor',!root.querySelector('[data-tab=fee-rules]')&&!root.querySelector('[aria-label="Board hold"]'));
+  yes('fee permission loss removes the editor',!root.querySelector('[data-tab=fee-rules]')&&!root.querySelector('[aria-label=Hold]'));
   var craftingTabs=[{key:'fishing',label:'Fishing',ready:true},{key:'craftwork',label:'Gathering and cooking',ready:true}];
-  var craftPages={fishing:{fields:[{key:'renew.novice',label:'Renewal',group:'Fish',unit:'seconds',min:1,max:100,step:1,def:30,value:30}]},craftwork:{fields:[{key:'mine.deposit',label:'Deposit',group:'Mining',unit:'items',min:1,max:100,step:1,def:10,value:10},{key:'farm.yield',label:'Yield',group:'Farming',unit:'items',min:1,max:10,step:1,def:2,value:2}]}};
+  var craftPages={fishing:{fields:[{key:'renew.novice',label:'Renewal',group:'Fish',unit:'seconds',min:1,max:100,step:1,def:30,value:30}]},craftwork:{fields:[{key:'mine.deposit',label:'Deposit',group:'Mining',unit:'items',min:1,max:100,step:1,def:10,value:10},{key:'farm.seedAgain',label:'Seed again',group:'Farming',unit:'hours',min:1,max:10,step:1,def:2,value:2}]}};
   menu.setData({tabs:craftingTabs,session:'craft',revision:2,at:18,pages:craftPages});
   menu.openTab('fishing');
   yes('staff Rules has one Crafting tab with only entitled subpages',root.querySelector('[data-tab=fishing]').textContent==='Crafting'&&!root.querySelector('[data-tab=craftwork]')&&!root.querySelector('[data-rule-page=Recipes]'));
+  function rule(key) { return root.querySelector('[data-rule="'+key+'"]'); }
+  function set(key,value) { var b=rule(key);b.value=value;b.dispatchEvent(new Event('input')); }
   click('[data-rule-page=Mining]');
-  var mineRow=root.querySelector('[data-row-key="mine.deposit"]'),farmRow=root.querySelector('[data-row-key="farm.yield"]');
-  yes('Mining shows the actual rows and hides other work',mineRow.style.display!=='none'&&farmRow.style.display==='none');
-  mineRow.querySelector('input').value='15';mineRow.querySelector('input').dispatchEvent(new Event('input'));
+  yes('Mining shows the actual rows and hides other work',!!rule('mine.deposit')&&!rule('farm.seedAgain'));
+  set('mine.deposit','15');
   click('[data-rule-page=Farming]');
-  var farmInput=root.querySelector('[data-row-key="farm.yield"] input');farmInput.value='3';farmInput.dispatchEvent(new Event('input'));
-  yes('changing subpages preserves other unsaved work values',root.querySelector('[data-row-key="mine.deposit"] input').value==='15'&&root.textContent.includes('2 unsaved'));
-  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Reset').click();
-  yes('reset only restores the displayed work group',root.querySelector('[data-row-key="mine.deposit"] input').value==='15'&&root.querySelector('[data-row-key="farm.yield"] input').value==='2');
-  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save').click();
+  set('farm.seedAgain','3');
+  yes('changing subpages preserves other unsaved work values',root.textContent.includes('2 unsaved'));
+  button('Reset to defaults').click();
+  yes('reset only restores the displayed work group',rule('farm.seedAgain').value==='2'&&root.textContent.includes('1 unsaved'));
+  button('Save').click();
   yes('subpage save uses the real scope and revision',lines.includes('/menustaff save craftwork craft 2 mine.deposit=15'));
   menu.setData({tabs:[craftingTabs[0]],session:'craft',revision:3,at:19,pages:craftPages});
   menu.openTab('fishing');

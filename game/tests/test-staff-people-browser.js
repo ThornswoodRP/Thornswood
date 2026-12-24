@@ -37,10 +37,10 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   function button(words, nth) { return Array.from(root.querySelectorAll('.body button,.watch-strip button')).filter(function (b) { return b.textContent === words; })[nth || 0]; }
   function press(words, nth) { var b = button(words, nth); if (!b) { yes('there is a button: ' + words, false); return; } b.click(); }
   function field(words) { return root.querySelector('.body [aria-label="' + words + '"]'); }
-  function type(words, value) { var b = field(words); b.value = value; b.dispatchEvent(new Event('input', {bubbles: true})); }
-  function choose(words, value) { var b = field(words); b.value = value; b.dispatchEvent(new Event('change', {bubbles: true})); }
-  function because(words) { var b = root.querySelector('.menu-leave textarea'); b.value = words; b.dispatchEvent(new Event('input')); root.querySelector('.menu-leave .primary').click(); }
-  function sure() { root.querySelector('.menu-leave .primary').click(); }
+  function type(words, value) { var b = field(words); if (!b) { yes('there is a box: ' + words, false); return; } b.value = value; b.dispatchEvent(new Event('input', {bubbles: true})); }
+  function choose(words, value) { var b = field(words); if (!b) { yes('there is a list: ' + words, false); return; } b.value = value; b.dispatchEvent(new Event('change', {bubbles: true})); }
+  function because(words) { var b = root.querySelector('.menu-leave textarea'); if (!b) { yes('it asks for a reason: ' + words, false); return; } b.value = words; b.dispatchEvent(new Event('input')); root.querySelector('.menu-leave .primary').click(); }
+  function sure() { var b = root.querySelector('.menu-leave .primary'); if (!b) { yes('it asks first', false); return; } b.click(); }
   function row(words) { return Array.from(body.querySelectorAll('tr')).filter(function (r) { return r.textContent.indexOf(words) >= 0; })[0]; }
   function go(tab) { menu.openTab(tab); if (!asked().length || lastAsk('open').page) answer(); }
   function same(a, b) { return Object.keys(b).every(function (k) { return JSON.stringify(a[k]) === JSON.stringify(b[k]); }); }
@@ -96,7 +96,7 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Stand up'); because('fell through'); yes('Stand up carries a reason', sent('/downstaff up 1876 fell through'));
   press('Wake now'); sure(); yes('Wake now asks first', sent('/downstaff wake 1876'));
   press('Change on Rules, Death');
-  type('Down clock minutes', '12'); type('Down clock seconds', '30'); press('Save'); yes('the down clock is set in minutes and seconds', sent('/downstaff seconds 750'));
+  type('Down before waking, minutes and seconds', '12:30'); press('Save'); yes('the down clock is set in minutes and seconds', sent('/downstaff seconds 750'));
 
   // -- Claims
   go('staff-door'); type('Find a place or holder', ''); answer();
@@ -176,7 +176,7 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Take it down'); because('old'); yes('a post comes down with a reason', same(lastAsk(), {do: 'takedown', hold: 'whiterun', n: 2, why: 'old'}));
   type('Title', 'The gate'); type('What the notice says', 'It is shut.'); choose('Where it goes up', 'all'); press('Put it up');
   yes('and one goes up on every board', same(lastAsk(), {do: 'post', hold: 'all', from: 'The Court of Whiterun', title: 'The gate', text: 'It is shut.'}));
-  press('Move here', 1); press('C +5\u00b0'); press('Enter \u00b7 Set'); because('it blocked the door'); yes('a board is turned and moved', sent('/board move riften 5 it blocked the door'));
+  press('Move here', 1); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'c', bubbles: true, cancelable: true})); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); because('it blocked the door'); yes('a board is turned and moved', sent('/board move riften 5 it blocked the door'));
 
   // -- Themes and loot
   go('staff-loot'); answer();

@@ -39,8 +39,9 @@ byte. `scripts/mods/Build-NoticeBoard.py` writes the recipe it follows,
 `launcher/app/FromGameBoard.cs`, on a machine with the game.
 
 A Steward or staff member moves it. Staff enter a reason. Standing where it should be, facing the way its
-notices should face, they press its town under the notice boards on the
-Office tab of the Esc menu, and press again. The server records the cell
+notices should face, a Steward presses Move it here on Notice board, under
+Office in the Esc menu, and staff press Move here on Notice boards, under Staff. The board is shown where it
+will stand, turned with Z, X and C, and Set it here puts it down. The server records the cell
 or worldspace, the point and the facing where they stand, and moves the
 board and its box there. A board a steward has walked to is saved, and a
 later seeding does not put it back. The board's placement panel offers Q and E rotation, with Shift for one-degree turns.
@@ -108,7 +109,7 @@ Who sees and takes what:
 - Records are the Jarl's and the Steward's: every deposit and every take,
   by character name, what, how much, and when, newest first, with the
   fares under one line a driver that opens. Rent a steward was handed in
-  person and marked paid on the Office tab is in the same record (#3895).
+  person and marked paid on the Door page is in the same record (#3895).
 
 Paying rent through the box never moves the rent clock, and neither does
 taking the gold back (#3891): the next rent falls due when it would have.
@@ -306,8 +307,8 @@ an office only for whoever holds it, and the server asks again on every
 press. Walking away closes it, and what was being written is still there
 the next time. The box is `game/ui/thornswood-box.js`. Both are the
 property block's in `game/gamemode/property.ts`. A
-steward of the hold moves its board from the panel or from the Office tab
-of the Esc menu. See
+steward of the hold moves its board from the panel or from Notice board,
+under Office in the Esc menu. See
 [Offices](offices.md).
 
 The Esc menu has a Boards tab (#1627): the ten towns, the board of the one you

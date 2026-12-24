@@ -58,10 +58,10 @@
         lines.push([s.label, [h.name, h.pid === me ? ' (you)' : '', h.chosen === false ? el('span', 'g-dim', ' \u00b7 no character holds it yet') : ''], String(h.pid), tools]);
       });
       if (!s.held.length || (s.many && gives)) {
-        lines.push([s.label, s.held.length ? '' : el('span', 'g-dim', 'empty'), '', gives ? pick('Name somebody') : '']);
+        lines.push([s.label, s.held.length ? '' : el('span', 'g-faint', 'empty'), '', gives ? pick('Name somebody') : '']);
       }
     });
-    S.elBody.appendChild(table(['Seat', 'Held by', 'Number', ['', 'r']], lines));
+    S.elBody.appendChild(table(['Seat', 'Held by', 'Number', ''], lines));
   }
 
   // --------------------------------------------------------------- Guards --
@@ -75,7 +75,7 @@
       S.elBody.appendChild(pickCard(row, 'guard', 'Guard', pids(row.guards), function (pid) { G.send('guard', row, pid); }));
     }
     if (!row.guards.length) { S.elBody.appendChild(G.none('No guards.')); return; }
-    S.elBody.appendChild(table(['Guard', 'Number', 'Rank', 'Shift', 'This week', ['', 'r']], row.guards.map(function (g) {
+    S.elBody.appendChild(table(['Guard', 'Number', 'Rank', 'Shift', 'This week', ''], row.guards.map(function (g) {
       var rank = g.rank;
       if (row.names) {
         rank = document.createElement('select'); rank.className = 'g-in'; rank.setAttribute('aria-label', 'Rank of ' + g.name);
@@ -83,7 +83,7 @@
         rank.value = g.rank;
         rank.onchange = function () { G.send('rank', row, g.pid, rank.value); };
       }
-      return [g.name, String(g.pid), rank, g.since ? el('span', 'g-ok', 'on since ' + G.when(g.since)) : el('span', 'g-dim', 'off'), g.hours + ' h',
+      return [g.name, String(g.pid), rank, g.since ? el('span', 'g-ok', 'on since ' + G.when(g.since)) : el('span', 'g-faint', 'off'), g.hours + ' h',
         row.names ? button('Remove', 'small bad', function () {
           K.confirmChoice('Remove ' + g.name, 'They are no longer a guard here.', function () { G.send('unguard', row, g.pid); });
         }) : ''];
@@ -91,40 +91,47 @@
   }
 
   // ---------------------------------------------------------------- Taxes --
-  var TAXES = [['stalls', 'Stall sales', '%'], ['guild', 'Sales to guild traders', '%'], ['building', 'A claimed building, a week', 'gold'], ['farm', 'A farm plot, a week', 'gold']];
+  // Each tax: its key, its name, what it is counted in, and its name in the limits, where staff set one for buildings and plots.
+  var TAXES = [['stalls', 'Stall sales', '%', 'Stall sales'], ['guild', 'Sales to guild traders', '%', 'Guild sales'],
+    ['building', 'A claimed building, a week', 'gold', 'Buildings, plots'], ['farm', 'A farm plot, a week', 'gold', '']];
   var FARES = ['Carriage, same hold', 'Carriage, another hold', 'Ferry'];
   function drawTaxes(row) {
     var t = row.taxes, f = form(row, 'taxes'), ff = form(row, 'fares');
     G.head(row);
-    var cols = el('div', 'g-cols'), left = el('div', 'wide'), right = el('div');
-    function saveTaxes() {
-      var want = {};
-      for (var i = 0; i < TAXES.length; i++) {
+    var cols = el('div', 'g-cols'), left = el('div'), right = el('div'), fares = t.fares && t.fares.set ? t.fares.now : null;
+    function dim(text) { return el('span', 'g-dim', text); }
+    /* One Save for both lists. A list is sent only when a number in it was changed. */
+    function save() {
+      var want = {}, i;
+      for (i = 0; t.set && i < TAXES.length; i++) {
         var k = TAXES[i][0], n = whole(value(f, k, t.rates[k])), l = t.limits[k];
         if (!(n >= l[0] && n <= l[1])) { no(TAXES[i][1] + ': ' + l[0] + ' to ' + l[1] + '.'); return; }
         want[k] = n;
       }
-      G.send('taxes', row, want); f.v = {};
+      var fare = (fares || []).map(function (now, at) { return whole(value(ff, 'fare' + at, now)); });
+      if (!fare.every(function (gold) { return gold > 0; })) { no('A fare is a whole number of gold, 1 or more.'); return; }
+      var taxed = t.set && TAXES.some(function (x) { return want[x[0]] !== t.rates[x[0]]; });
+      var fared = fare.some(function (gold, at) { return gold !== fares[at]; });
+      if (taxed) G.send('taxes', row, want);
+      if (fared) G.send('fares', row, fare);
+      f.v = {}; ff.v = {};
+      if (!taxed && !fared) G.redraw();
     }
-    add(left, G.heading('Taxes'), table(['', '', 'Staff allow'], TAXES.map(function (x) {
-      var k = x[0], l = t.limits[k];
-      return [x[1], t.set ? [G.input(f, k, t.rates[k], x[1], { width: 80, type: 'number', enter: saveTaxes }), ' ' + x[2]] : t.rates[k] + ' ' + x[2],
-        l[0] + ' to ' + l[1] + (x[2] === '%' ? '%' : ' gold')];
-    })), t.set ? bar(button('Save', 'main', saveTaxes)) : null);
+    add(left, G.heading('Taxes'), table(['', '', ''], TAXES.map(function (x) {
+      var k = x[0];
+      return [x[1], t.set ? G.input(f, k, t.rates[k], x[1], { width: 70, type: 'number', enter: save }) : String(t.rates[k]), dim(x[2])];
+    })));
     if (t.fares) {
-      var now = t.fares.now, usual = t.fares.usual;
-      var saveFares = function () {
-        var want = FARES.map(function (_, i) { return whole(value(ff, 'fare' + i, now[i])); });
-        if (!want.every(function (n) { return n > 0; })) { no('A fare is a whole number of gold, 1 or more.'); return; }
-        G.send('fares', row, want); ff.v = {};
-      };
-      var head = G.heading('Fares leaving ' + row.where); head.style.marginTop = '20px';
-      add(left, head, table(['', '', 'Staff default'], FARES.map(function (label, i) {
-        return [label, t.fares.set ? [G.input(ff, 'fare' + i, now[i], label, { width: 80, type: 'number', enter: saveFares }), ' gold'] : now[i] + ' gold', usual[i] + ' gold'];
-      })), t.fares.set ? bar(button('Save', 'main', saveFares)) : null);
+      add(left, G.heading('Fares leaving ' + row.where), table(['', '', ''], FARES.map(function (label, i) {
+        return [label, fares ? G.input(ff, 'fare' + i, fares[i], label, { width: 64, type: 'number', enter: save }) : String(t.fares.now[i]), dim('gold, staff default ' + t.fares.usual[i])];
+      })));
     }
-    add(right, G.heading('Taxes owed'), t.owed.length
-      ? table(['Who', ['Gold', 'r']], t.owed.map(function (o) { return [o.name, o.gold.toLocaleString('en-US')]; }))
+    if (t.set || fares) left.appendChild(bar(button('Save', 'main', save)));
+    add(right, G.heading('Limits staff set'), G.kv(TAXES.filter(function (x) { return x[3]; }).map(function (x) {
+      var l = t.limits[x[0]];
+      return [x[3], l[0] + ' to ' + l[1] + (x[2] === '%' ? '%' : ' gold')];
+    })), G.heading('Taxes owed'), t.owed.length
+      ? table(['Who', 'Gold'], t.owed.map(function (o) { return [o.name, o.gold.toLocaleString('en-US')]; }))
       : G.none('Nobody owes any.'));
     S.elBody.appendChild(add(cols, left, right));
   }
@@ -137,10 +144,10 @@
     return 'comes down in ' + (h >= 48 ? Math.floor(h / 24) + ' days' : h + (h === 1 ? ' hour' : ' hours'));
   }
   function drawProclamations(row) {
-    var f = form(row, 'proclaim'), cols = el('div', 'g-cols'), left = el('div', 'wide'), right = null;
-    left.appendChild(G.heading('Proclamations on the ' + row.where + ' board'));
+    var f = form(row, 'proclaim'), cols = el('div', 'g-cols'), left = el('div'), right = null;
+    left.style.flex = '1.4';
     if (row.posts.length) {
-      var pins = el('div', 'g-pins'); pins.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
+      var pins = el('div', 'g-pins g-wood'); pins.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
       row.posts.forEach(function (p) {
         var pin = add(el('div', 'g-pin'), el('b', '', p.title), el('div', '', p.text), el('small', '', (p.by ? p.by + ', ' : '') + G.when(p.at) + ' \u00b7 ' + down(p.until)));
         if (row.proclaims) {
@@ -158,7 +165,8 @@
       add(right, G.heading('Post a proclamation'),
         bar(G.input(f, 'title', '', 'Heading', { width: 260, max: 60, hint: 'Heading' })),
         G.input(f, 'text', '', 'What it says', { lines: true, max: 600, hint: 'What it says' }),
-        bar.apply(null, [el('span', 'g-dim', 'Stays up')].concat(STAYS.map(function (d) { return G.chip(d[1], stays === d[0], function () { f.days = d[0]; G.redraw(); }); }))),
+        el('div', 'lbl', 'Stays up'),
+        bar.apply(null, STAYS.map(function (d) { return G.chip(d[1], stays === d[0], function () { f.days = d[0]; G.redraw(); }); })),
         bar(button('Post it', 'main', function () {
           var title = String(value(f, 'title', '')).trim(), text = String(value(f, 'text', '')).trim();
           if (!title || !text) { no('A proclamation needs a heading and a text.'); return; }
@@ -166,7 +174,7 @@
         })));
     }
     S.elBody.appendChild(add(cols, left, right));
-    var notes = G.heading('The court\'s own notes'); notes.style.marginTop = '20px';
+    var notes = G.heading('The court\'s own notes');
     S.elBody.appendChild(notes);
   }
 
@@ -175,5 +183,5 @@
   K.groupTab({ name: 'guards', label: 'Guards', kinds: COURT, shows: reads, draw: drawGuards });
   K.groupTab({ name: 'taxes', label: 'Taxes', kinds: COURT, shows: function (r) { return !!r.taxes; }, draw: drawTaxes });
   K.groupTab({ name: 'board', label: 'Board', kinds: COURT, shows: function (r) { return Array.isArray(r.notes) && Array.isArray(r.posts); },
-    draw: function (row) { G.drawBoard(row, drawProclamations); } });
+    draw: function (row) { G.drawBoard(row, drawProclamations, 'Proclamations on the ' + row.where + ' board'); } });
 })();

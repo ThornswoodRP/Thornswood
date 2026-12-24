@@ -109,7 +109,7 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rule-tables.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
                     'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
                     'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
@@ -124,7 +124,8 @@
                     'thornswood-menu-masters.js', 'thornswood-menu-dye.js', 'thornswood-menu-claims.js',
                     'thornswood-menu-online.js', 'thornswood-menu-party.js', 'thornswood-menu-friends.js',
                     'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-world-time.js', 'thornswood-menu-world-spawns.js',
-                    'thornswood-menu-world-announce.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
+                    'thornswood-menu-world-announce.js', 'thornswood-menu-world-patrols.js',
+                    'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
                     'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
                     'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js',
@@ -10660,7 +10661,6 @@
   let rideDriverServerId = 0;
   let rideServerDriver = 0;
   let rideResponseAt = 0;
-  let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
@@ -10688,7 +10688,6 @@
   }
 
   function rideInReach() {
-    if (rideControl) return true;
     if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
@@ -10809,7 +10808,6 @@
       if (serverId) { hex = serverId.toString(16); }
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
-    rideControl = false;
     rideServerDriver = 0;
     rideDriver = localId;
     rideDriverServerId = parseInt(hex,16) >>> 0;
@@ -12002,9 +12000,7 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
     if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
-      rideControl = false;
       rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
       rideResponseAt = Date.now();
       say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));

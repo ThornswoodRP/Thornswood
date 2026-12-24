@@ -86,11 +86,11 @@
     }
     does.appendChild(el('div', 'bright strong', p.name)); does.appendChild(el('div', 'dim', p.does));
     if (p.inGame === false) does.appendChild(el('div', 'faint', 'Not in the game yet'));
-    if (lockedBy(skill)) last = K.press('Go to Unlocks', function () { tab = 'Unlocks'; K.draw(true); });
+    if (lockedBy(skill)) last = K.button('Go to Unlocks', function () { tab = 'Unlocks'; K.draw(true); });
     else if (n >= most) last = el('span', 'ok', 'Full');
     else if (!(Number(S.character.points) > 0)) last = K.none('No points to spend');
     else if (skill.open) {
-      last = K.press('Spend a point', function () { K.pick('spend ' + skill.key); }, 'primary');
+      last = K.button('Spend a point', function () { K.pick('spend ' + skill.key); }, 'primary');
       last.disabled = K.picking();
     }
     var gate = K.tables().gates[skill.key];
@@ -151,7 +151,7 @@
     '.skill-row>span>span{display:block}', '.skill-row .perk,.skill-row small{font-size:12px}', '.skill-row.on .perk.dim{color:var(--text)}', '.skill-row.locked{opacity:.75}',
     '.ring{flex:none;width:40px;height:40px}', '.ring path{fill:none;stroke:rgba(127,127,127,.28);stroke-width:4;stroke-linecap:round}',
     '.ring path.lit{stroke:var(--branch)}', '.ring text{fill:var(--faint);font:13px var(--head)}', '.ring text.some{fill:var(--bright)}',
-    '.skill-detail{box-sizing:border-box;flex:none;width:280px}', '.skill-detail table{margin:0}', '.strong{font-weight:600}'
+    '.skill-detail{box-sizing:border-box;flex:none;width:280px}', '.skill-detail .sheet-name{font:max(14px,calc(var(--size) + 5px)) var(--head)}', '.skill-detail table{margin:0}', '.strong{font-weight:600}'
   ].map(function (r) { return '#' + K.ID + ' ' + r; }).join('\n'));
   K.page({
     name: 'skill tree', views: {'from:tree': view},

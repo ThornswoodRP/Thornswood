@@ -16,12 +16,17 @@
     if (!name) return el('span', 'faint', '?');
     return has(name) ? el('b', '', name) : name;
   }
+  function find() {
+    var box = K.search('Find an ingredient or an effect', typed, function (v) { typed = v; K.draw(true); });
+    box.style.width = '260px';
+    return box;
+  }
   function view() {
     var a = S.character.alchemy || {}, eaten = (a.eaten || []).filter(function (r) {
       return !typed || has([r.name].concat(r.slots || []).join(' '));
     });
     var mixes = (a.recipes || []).filter(function (r) { return !typed || has((r.makes || []).concat(r['with'] || []).join(' ')); });
-    K.show(K.line(K.search('Find an ingredient or an effect', typed, function (v) { typed = v; K.draw(true); })),
+    K.show(K.line(find()),
       eaten.length ? K.table(['Ingredient', 'First', 'Second', 'Third', 'Fourth'], eaten.map(function (r) {
         return [r.name].concat([0, 1, 2, 3].map(function (i) { return i < r.of ? effect((r.slots || [])[i]) : ''; }));
       })) : K.none(typed ? 'Nothing by that name' : 'None'),

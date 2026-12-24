@@ -333,7 +333,7 @@ grant no recipe, no verb and no rank. Bardic rest is on
 
 ## Staff
 
-Staff have a crafting card on the Office tab of the Esc menu. They pick somebody
+Staff have Progression, under Staff in the Esc menu. They pick somebody
 in the world and see every class, half and school that person holds, its
 rank, and the work counted toward the next. Raise moves one rank, the
 way the work would: the same ceilings hold, so a taught trade stays at

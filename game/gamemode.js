@@ -28964,7 +28964,7 @@ log('gamemode loaded:',
       return true;
     }
 
-    toProfile(profileId, 'The world\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'War stage, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -32121,7 +32121,8 @@ module.exports = {
     return changes.map(function (c) { return labelOf(c.term) + ' from ' + c.from + ' to ' + c.to; }).join('; ');
   }
 
-  /** What the staff card on the Office tab draws, or null for anybody who is not staff. */
+  var HISTORY_SHOWN = 10;
+  /** What staff's Trading company page draws, or null for anybody who is not staff. */
   function staffView(profileId) {
     if (!isStaffNow(profileId)) { return null; }
     var t = state.terms;
@@ -32135,7 +32136,7 @@ module.exports = {
       pending: p ? { at: p.at, by: proposedBy, openHaulsKeepTerms: p.openHaulsKeepTerms,
                      changes: p.changes.map(function (c) { return { term: c.term, label: labelOf(c.term), from: c.from, to: c.to }; }) } : null,
       openHauls: openHauls().length,
-      changed: state.history.length ? { at: state.history[state.history.length - 1].at } : null
+      history: state.history.slice(-HISTORY_SHOWN).reverse().map(function (h) { return { at: h.at, changes: h.changes.map(function (c) { return { term: c.term, from: c.from, to: c.to }; }) }; })
     };
   }
 
@@ -32239,7 +32240,7 @@ module.exports = {
       return true;
     }
 
-    toProfile(profileId, 'The company\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'Trading company, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -34553,7 +34554,12 @@ module.exports = {
     evict, and it goes in the staff log.
   */
   function grant(parts, actorId, profileId, toProfile, cmd) {
-    var building = here(actorId);
+    // The one picked on the Steward's Door page, or the door just opened.
+    var building = parts && parts[3] ? String(parts[3]) : here(actorId);
+    if (parts && parts[3] && !settledByName(profileId, building)) {
+      toProfile(profileId, 'Only its hold\'s Steward or staff may grant that building.');
+      return true;
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -34571,7 +34577,7 @@ module.exports = {
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
-      toProfile(profileId, 'Pick somebody in the world on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Pick somebody in the world on Door, under Office in the Esc menu.');
       return true;
     }
     if (isStewardsClaim(building)) {
@@ -36375,8 +36381,7 @@ module.exports = {
     if(!boardRuleAllowed(pid))return null;
     return LEDGER_HOLDS.filter(h=>Object.prototype.hasOwnProperty.call(boards,h)).map(function(hold){
       return {hold:hold,name:boards[hold].where||hold,rows:BOARD_FEE_KINDS.map(function(kind){
-        var def=kind==='notice'?NOTICE_FEE:kind==='job'?JOB_FEE:kind==='haul'?(g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE):LETTER_FEE;
-        return {kind:kind,amount:boardFee(hold,kind,def),deleted:boardDeletedShare(hold,kind)};
+        return {kind:kind,amount:boardFeeNow(hold,kind),deleted:boardDeletedShare(hold,kind)};
       })};
     });
   }
@@ -36388,6 +36393,10 @@ module.exports = {
     boardFeeShares=Object.assign({},oldShares,{[hold]:Object.assign({},oldShares[hold],{[kind]:deleted})});
     if(save(true))return true;
     boardFees=oldFees;boardFeeShares=oldShares;return false;
+  }
+  function boardFeeNow(hold,kind){
+    var def=kind==='notice'?NOTICE_FEE:kind==='job'?JOB_FEE:kind==='haul'?(g.__thornswoodCompany&&g.__thornswoodCompany.haulFee?g.__thornswoodCompany.haulFee():JOB_FEE):LETTER_FEE;
+    return boardFee(hold,kind,def);
   }
   function boardFee(hold, type, fallback) {
     var value = boardFees[hold] && boardFees[hold][type];
@@ -37796,24 +37805,26 @@ module.exports = {
     waives it (#2551, notStewardHere), or staff at any building, logged for
     staff (settleAs); anybody at the door reads it.
   */
-  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
+  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on Door, under Office in the Esc menu, within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId), reason='', remoteStaff=false;
     if (parts[1]==='building') {
-      if (!isStaffHere(profileId) || !(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[2])||Object.prototype.hasOwnProperty.call(claims,parts[2])||Object.prototype.hasOwnProperty.call(arrears,parts[2]))) {
-        toProfile(profileId,'Only staff may settle a building by its ID.'); return true;
+      // One picked from the list: the Steward's Door page, or staff's Rents page, which always gives a reason.
+      var tail=parts.slice(3), by=settledByName(profileId,parts[2]);
+      reason=tail[0]==='paid'?'':tail.slice(1).join(' ').trim().slice(0,300);
+      remoteStaff=by==='staff'||(!!reason&&isStaffHere(profileId));
+      if (!by) {
+        toProfile(profileId,'Only its hold\'s Steward or staff may settle that building.'); return true;
       }
-      var proof=g.__thornswoodStaff;
-      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
-      if(unproven){toProfile(profileId,unproven);return true;}
-      remoteStaff=true; building=parts[2];
-      var tail=parts.slice(3);
-      if(tail[0]==='paid') {parts=[parts[0]].concat(tail);} else {
-        reason=tail.slice(1).join(' ').trim().slice(0,300);
-        if(!reason) {toProfile(profileId,'Say why the rent is being changed.'); return true;}
-        parts=[parts[0],tail[0]];
+      if(remoteStaff){
+        var proof=g.__thornswoodStaff;
+        var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
+        if(unproven){toProfile(profileId,unproven);return true;}
+        if(tail[0]!=='paid'&&!reason) {toProfile(profileId,'Say why the rent is being changed.'); return true;}
       }
+      building=parts[2];
+      parts=[parts[0]].concat(tail[0]==='paid'?tail:[tail[0]]);
     }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
@@ -39708,7 +39719,7 @@ module.exports = {
     var face = null;
     try { var ang = mp.get(actorId, 'angle'); face = ang ? Number(ang[2]) : null; } catch (e) { face = null; }
     boards[hold] = { cell: cell, pos: [pos[0], pos[1], pos[2]],
-                     where: (was && was.where) || hold, placed: Date.now() };
+                     where: (was && was.where) || hold, placed: Date.now(), placedBy: staff ? 'staff' : personName(actorId) };
     if (face !== null && isFinite(face)) { boards[hold].facing = (((face + (Number(rotation) || 0)) % 360) + 360) % 360; }
     if (was && was.ref) { boards[hold].ref = was.ref; }
     if (was && was.boxRef) { boards[hold].boxRef = was.boxRef; }
@@ -40898,16 +40909,16 @@ module.exports = {
     var standing = boardHere(actorId);
 
     if (arg === 'fees') {
-      // Every fee on the Board fees page, in BOARD_FEE_KINDS' order.
+      // Every fee of a hold's board, in BOARD_FEE_KINDS' order: from the board's own page, or Notice board under Office in the Esc menu.
       var feeHold = String(parts[2] || '').toLowerCase(), amounts = String(parts[3] || '').split(',');
-      if (!standing || standing !== feeHold || !isStewardOf(profileId, standing) || amounts.length !== BOARD_FEE_KINDS.length ||
+      if (!Object.prototype.hasOwnProperty.call(boards, feeHold) || !isStewardOf(profileId, feeHold) || amounts.length !== BOARD_FEE_KINDS.length ||
           !amounts.every(function (word) { return /^\d{1,7}$/.test(word) && Number(word) <= 1000000; })) {
-        toProfile(profileId, 'A Steward sets whole fees, up to 1,000,000 gold, at their own board.'); return true;
+        toProfile(profileId, 'A Steward sets whole fees, up to 1,000,000 gold, for their own hold\'s board.'); return true;
       }
-      if (!boardFees[standing]) boardFees[standing] = {};
-      var oldFees = Object.assign({}, boardFees[standing]);
-      BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[standing][type] = Number(amounts[i]); });
-      if (!save(true)) { boardFees[standing] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
+      if (!boardFees[feeHold]) boardFees[feeHold] = {};
+      var oldFees = Object.assign({}, boardFees[feeHold]);
+      BOARD_FEE_KINDS.forEach(function (type, i) { boardFees[feeHold][type] = Number(amounts[i]); });
+      if (!save(true)) { boardFees[feeHold] = oldFees; toProfile(profileId, 'Could not save the fees.'); return true; }
       toProfile(profileId, 'Board fees set.'); refreshPanel(actorId); return true;
     }
     if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
@@ -40938,7 +40949,7 @@ module.exports = {
       var which = (parts && parts.length > 2)
         ? String(parts[2]).trim().toLowerCase() : standing;
       if (!which) {
-        toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
+        toProfile(profileId, 'Move a board on Notice board, under Office in the Esc menu, standing where you want it.');
         return true;
       }
       return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
@@ -43054,7 +43065,7 @@ module.exports = {
     var office = String((parts && parts[2]) || '').toLowerCase();
     var hold = String((parts && parts[3]) || '').toLowerCase();
     if (OFFICE_KINDS.indexOf(office) === -1 || !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'Choose the office on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Choose the office on Your office, under Office in the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -43904,12 +43915,10 @@ module.exports = {
     }
     var building = here(actorId);
     if(parts&&parts[1]) {
-      if(!isStaffHere(profileId)||!(Object.prototype.hasOwnProperty.call(BUILDING_NAME,parts[1])||Object.prototype.hasOwnProperty.call(claims,parts[1]))){
-        toProfile(profileId,'Only staff may end a claim by its ID.');return true;
+      // One picked from the list on the Steward's Door page, or from staff's Claims page. settleAs asks staff for their proof.
+      if(!settledByName(profileId,parts[1])){
+        toProfile(profileId,'Only its hold\'s Steward or staff may end that claim.');return true;
       }
-      var proof=g.__thornswoodStaff;
-      var unproven=!proof||!proof.unproven?'Staff proof is unavailable.':proof.unproven(cmd,profileId);
-      if(unproven){toProfile(profileId,unproven);return true;}
       building=parts[1];
     }
     if (!building) {
@@ -43933,7 +43942,7 @@ module.exports = {
     save();
     claimEnded(building);
     pushAll();
-    if (how.as === 'staff' || (parts&&parts[1])) {
+    if (how.as === 'staff') {
       staffRecord('evict', actorId, profileId, building, held, settleWhere(building));
       toProfile(profileId, 'As staff, you end ' + was + '\'s claim on ' + nameOf(building) +
                 '. What is inside is untouched, and any key they hold still works. It is in the staff log.');
@@ -43969,6 +43978,12 @@ module.exports = {
       if (e.worn || e.wornLeft) { row.worn = true; }
       return row;
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  /* The building a press names, for its hold's Steward or for staff, or null when it is neither's to settle. */
+  function settledByName(profileId, id) {
+    var known = [BUILDING_NAME, claims, arrears].some(function (list) { return Object.prototype.hasOwnProperty.call(list, id); });
+    if (!known) { return null; }
+    return !notStewardHere(profileId, id) ? 'steward' : isStaffHere(profileId) ? 'staff' : null;
   }
   /* Where staff who go to it stand: in front of its street door, or just inside when they ask for that. */
   function staffPlace(building, within) {
@@ -44258,6 +44273,13 @@ module.exports = {
     return out;
   }
 
+  /* The place somebody stands in and the way they look, for turning a board before it is set down. */
+  function standsNow(actorId) {
+    try {
+      var turn = mp.get(actorId, 'angle');
+      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
+    } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
+  }
   function officeBuildings(actorId,holds) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
@@ -44268,9 +44290,17 @@ module.exports = {
       if (holds.indexOf(hold)<0) return;
       if (nobodysPlace(id) && !c) return;
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
-        by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
-        owing:rentOwing(id,true)});
+        by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
+          due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
+        owing:rentOwing(id,true),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
     });
+    // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
+    var market=g.__thornswoodStalls;
+    if(market&&typeof market.ofHold==='function')holds.forEach(function(hold){market.ofHold(hold).forEach(function(st){
+      var owed=st.by&&st.rent&&st.due<=Date.now()?st.rent:0;
+      rows.push({id:st.id,name:st.place,hold:hold,where:HOLD_TOWN[hold]||hold,current:false,by:st.by,profile:st.profile,rent:st.rent?{amount:st.rent,every:7,owed:owed,due:st.due}:null,
+        owing:owed?[{pid:st.profile,name:st.by,owed:owed,holds:true}]:[],free:!st.by,kind:'stall'});
+    });});
     rows.sort(function(a,b){return Number(b.current)-Number(a.current)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);});
     return rows;
   }
@@ -44342,7 +44372,7 @@ module.exports = {
       var data=boxView(actorId,pid,h,'',isStewardOf(pid,h));
       var court=o.court.includes(h)||isStewardOf(pid,h),rent=0;
       if(court){dropboxOf(h).items.forEach(function(row){if(row.kind==='stall-rent')rent+=Number(row.count)||0;else if(Array.isArray(row.rent))rent+=row.rent.reduce(function(sum,r){return sum+(Number(r.amount)||0);},0);});}
-      return {hold:h,where:data.where,rows:data.rows,records:data.records||[],rent:court?rent:null};
+      return {hold:h,where:data.where,rows:data.rows,records:data.records||null,fares:data.fareGroups||[],rent:court?rent:null,gold:court?data.allGold:null};
     });
     // Where the world is, for staff only (#513): the world stage block's staff card.
     var worldStageApi = g['__thornswoodWorldStage'];
@@ -44390,8 +44420,13 @@ module.exports = {
     for (var h = 0; h < LEDGER_HOLDS.length; h++) {
       var bh = LEDGER_HOLDS[h];
       if (!Object.prototype.hasOwnProperty.call(boards, bh) || keeps.indexOf(bh) === -1) { continue; }
-      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh });
+      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh, near: storagePlace(boards[bh].cell), facing: Math.round(boardFacing(bh)),
+                         moved: Number(boards[bh].placed) || 0, movedBy: String(boards[bh].placedBy || ''),
+                         fees: BOARD_FEE_KINDS.map(function (kind) { return { kind: kind, amount: boardFeeNow(bh, kind) }; }) });
     }
+    view.stand = standsNow(actorId);
+    // Who in the world a free building may be given to (#6894), not the steward themselves.
+    view.grant = order.filter(function (op) { return op !== pid; }).map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
     return view;
   }
 
@@ -49016,6 +49051,14 @@ module.exports = {
     ledger = next;
     return true;
   }
+  /* How many chests the ledger says were opened in these rooms since they last filled. */
+  function chestsOpened(rooms) {
+    if (!ledger || !rooms) return 0;
+    return Object.keys(ledger.entries).filter(function (key) {
+      var e = ledger.entries[key];
+      return e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell];
+    }).length;
+  }
   /* Every room with a tier, lower case: the cell table and the tier copies. */
   function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
 
@@ -49035,6 +49078,7 @@ module.exports = {
     onStand: onStand,
     forgetChests: forgetChests,
     tieredCells: tieredCells,
+    chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
@@ -50005,6 +50049,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
   so a room it runs is left out here.
 
+  STAFF see every place found, how it stands and who is inside, in the Esc
+  menu under Staff, Content, Dungeons (staff-world.ts), and may start its rest
+  or open it at once.
+
   Its state is private/dungeon-rest.json, written whole on every change and
   every few minutes while a clock runs, so a restart carries on.
 */
@@ -50286,6 +50334,59 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!standing) rest(place, Date.now(), 'it was cleared');
   }
 
+  // ------------------------------------------------------- what staff see --
+  /* The name and hold of a place: the table's for one with a pick of tiers, else its first named room's. */
+  function wordsOf(place) {
+    var l = loot(), named = ((l && l.TIER_PLACES) || []).filter(function (p) {
+      return (p.cells || []).some(function (c) { return place.rooms[lower(c)]; });
+    })[0];
+    if (named) return { name: named.name, hold: String(named.hold || '').replace(/^the /, 'The ') };
+    var out = { name: '', hold: '' };
+    Object.keys(place.rooms).sort().forEach(function (c) {
+      if (!out.name) { try { out.name = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(c) || '') : ''; } catch (e) { out.name = ''; } }
+      if (!out.hold && typeof holdAt === 'function') { try { out.hold = holdAt({ desc: c, pos: [0, 0, 0] }) || ''; } catch (e2) { out.hold = ''; } }
+    });
+    return out;
+  }
+  function tiersOf(place) {
+    var l = loot(), tiers = {};
+    Object.keys(place.rooms).forEach(function (c) { var t = l && l.tierOf ? Number(l.tierOf(c)) || 0 : 0; if (t) tiers[t] = true; });
+    return Object.keys(tiers).map(Number).sort();
+  }
+  /* Every place found so far, by name. built: a built dungeon runs its rooms, and keeps its own cooldown. */
+  function staffRows() {
+    var seen = {}, rows = [], inside = {}, l = loot(), online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    online.forEach(function (id) {
+      var at = null;
+      try { at = placeOfRoom[lower(mp.get(id, 'worldOrCellDesc'))]; } catch (e2) { at = null; }
+      if (at) inside[at.key] = (inside[at.key] || 0) + 1;
+    });
+    Object.keys(placeOfRoom).forEach(function (c) {
+      var place = placeOfRoom[c];
+      if (!place || seen[place.key]) return;
+      seen[place.key] = true;
+      if (!place.words) { place.words = wordsOf(place); place.tiers = tiersOf(place); }
+      var s = stateOf(place);
+      rows.push({ key: place.key, name: place.words.name, hold: place.words.hold, tiers: place.tiers, active: s.active, until: s.active ? 0 : s.until,
+        inside: inside[place.key] || 0, opened: s.active && l && l.chestsOpened ? l.chestsOpened(place.rooms) : 0, built: builtRuns(place) });
+    });
+    rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
+    return { rows: rows, finding: !toFind || toFind.length > 0, activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
+      runs: l && l.TIER1_RUNS || 0, chestMinutes: l && l.RETURN_MIN || null, off: !ok };
+  }
+  /* Staff start a place's rest, or open it, at once. Returns its name, or throws with the reason in words. */
+  function staffTurn(key, open) {
+    var place = Object.prototype.hasOwnProperty.call(placeOfRoom, key) ? placeOfRoom[key] : null;
+    if (!ok) throw new Error('Dungeons do not rest on this server now.');
+    if (!place || place.key !== key) throw new Error('That dungeon is not on the list.');
+    if (builtRuns(place)) throw new Error('A built dungeon runs there and keeps its own cooldown.');
+    var s = stateOf(place), name = (place.words || wordsOf(place)).name || 'The dungeon';
+    if (s.active === open) throw new Error(name + (open ? ' is open already.' : ' is on its cooldown already.'));
+    if (open) wake(place, Date.now()); else rest(place, Date.now(), 'staff started its cooldown');
+    return name;
+  }
+
   if (g.__thornswoodDungeonRestTimer) { try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { dlog('the last load\'s clock did not stop:', String(e)); } }
   g.__thornswoodDungeonRestTimer = setInterval(function () {
     try { tick(Date.now()); } catch (e) { dlog('tick threw:', String(e)); }
@@ -50294,7 +50395,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   g.__thornswoodDungeonRest = {
     isActive: isActive, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
-    SETTINGS: SETTINGS, MARK: MARK,
+    staffRows: staffRows, staffTurn: staffTurn, SETTINGS: SETTINGS, MARK: MARK,
     shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
   };
 })();
@@ -57845,13 +57946,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
-  function endBy(actorId, profileId, cmd, explicitId) {
+  function endBy(actorId, profileId, cmd, explicitId, why) {
     var id = explicitId || sessions[actorId].id, st = stalls[id];
     if(!st)throw new Error('No such stall.');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
-    var as = officer(profileId, st);
-    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=hook('__thornswoodIsStaff',profileId)?'staff':null;}
+    // Staff's own pages always send why, so a Steward who is staff too is logged there as staff.
+    var as = why && hook('__thornswoodIsStaff', profileId) ? 'staff' : officer(profileId, st);
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -57865,7 +57966,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var n = endStall(id, as === 'staff' ? 'staff ended the keeping' : 'the steward ended the keeping');
     if (as === 'staff') {
       staff.record('evict', Number(profileId) || 0, nameOfActor(actorId), k.profile, whoName,
-        'the market stall ' + st.place, 0, { stall: id, hold: st.hold, as: 'staff' });
+        'the market stall ' + st.place + (why ? '. ' + why : ''), 0, { stall: id, hold: st.hold, as: 'staff' });
     }
     slog('a stall\'s keeping was ended by the', as + ';', n, 'line(s) went to its hold\'s drop box');
     return 'The stall is free. What was on it went to the hold\'s drop box' + (n ? ', for its keeper.' : '.');
@@ -57873,11 +57974,29 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
+    // From the hold's list on the Steward's Door page in the Esc menu, wherever they stand: its rent, and who has it.
+    if (Array.isArray(parts) && (parts[1]==='rentby'||parts[1]==='giveby')) {
+      var named=String(parts[2]||''), number=Number(parts[3]);
+      if(parts.length!==4 || !Object.prototype.hasOwnProperty.call(stalls,named))return 'No such stall.';
+      if(officer(profileId,stalls[named])!=='steward')return 'Only the Steward of its hold can do that.';
+      try {
+        if(parts[1]==='rentby'){
+          if(!/^\d{1,7}$/.test(String(parts[3])))return 'Say a whole amount of gold.';
+          change(function (next) { next.rents[named] = number; });
+        } else {
+          var them=(mp.get(0,'onlinePlayers')||[]).filter(function(a){return profileOf(a)===number;})[0];
+          if(!them||!number)return 'Pick somebody in the world.';
+          change(function (next) { BOOK.claim(next, stalls[named], { actor: them, profile: number }, Date.now(), nameOfActor(actorId)); });
+        }
+        var redraw=g.__thornswoodCharacter;if(redraw&&redraw.stateOf&&redraw.writeState)redraw.writeState(actorId,redraw.stateOf(actorId),true);
+        return parts[1]==='rentby'?stalls[named].place+(number?' pays '+number+' gold a week.':' pays no rent.'):stalls[named].place+' is '+nameOfActor(them)+'\'s now.';
+      } catch(e) {return String(e&&e.message||e);}
+    }
     // The items come back as the words the view gave them (#6245).
     if (Array.isArray(parts) && parts[1]==='endby') {
       var id=String(parts[2]||'');
-      if(parts.length!==3 || !Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
-      try {var result=endBy(actorId,profileId,cmd,id);
+      if(!Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
+      try {var result=endBy(actorId,profileId,cmd,id,parts.slice(3).join(' ').trim().slice(0,300));
         var c=g.__thornswoodCharacter;if(c&&c.stateOf&&c.writeState)c.writeState(actorId,c.stateOf(actorId),true);return result;
       } catch(e) {return String(e.message||e);}
     }
@@ -57988,6 +58107,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         return {id:id,hold:st.hold,name:st.place,where:W&&W.HOLD_TOWN&&W.HOLD_TOWN[st.hold]||'',since:row.since,lapses:row.last+BOOK.LAPSE_DAYS*86400000,
           at:W&&W.spotOf?W.spotOf(st.world,st.pos,st.place):null,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due};
       }).filter(Boolean);
+    },
+    /* Every stall of one hold, for its Steward's Door page. */
+    ofHold: function(hold) {
+      return Object.keys(stalls).filter(function(id){return stalls[id].hold===hold;}).map(function(id){
+        var k=BOOK.keeperOf(state,id),row=state.stalls[id];
+        return {id:id,place:stalls[id].place,by:k?nameOfActor(k.actor)||'Unknown':null,profile:k?k.profile:0,rent:Number(state.rents[id])||0,due:k&&row?Number(row.due)||0:0};
+      });
     },
     claimsView: function(pid) {
       var check=g.__thornswoodIsStaff;
@@ -98359,7 +98485,7 @@ module.exports = {
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'Progression and Give back, under Staff in the Esc menu, raise a rank, check a recipe and give back. Nothing changed.');
     return true;
   }
 
@@ -98519,7 +98645,7 @@ module.exports = {
     var by = nameOfActor(killerId);
     var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
     var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
-               'Who is down, on the Office tab of the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
+               'Who is down, under Staff in the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
                'Silence is the temple in ' + mins + '.';
     var downed = profileOf(actorId), killer = profileOf(killerId);
     var all = online();
@@ -98562,7 +98688,7 @@ module.exports = {
     if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
     var name = nameOfActor(them);
     if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
-      tell(pid, 'Who is down, on the Office tab of the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
+      tell(pid, 'Who is down, under Staff in the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
                 'clock. Nothing changed.');
       return true;
     }
@@ -99260,17 +99386,21 @@ module.exports = {
   function treeRuleFields() {
     var P=prog(); if(!P||!P.TABLE||!P.TUNING)return [];
     var rows=[], tuning=P.TUNING;
-    function field(key,label,group,unit,value,min,max,step,set) {
+    function field(key,label,group,unit,value,min,max,step,set,skill) {
       if(!Number.isFinite(value))return;
-      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,def:value,set:set});
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,def:value,set:set,skill:skill});
     }
-    Object.keys(P.TABLE.tree||{}).forEach(function(branch){
-      var group=P.TABLE.tree[branch];
-      Object.keys(group.skills).forEach(function(skill){
-        var effects=tuning.perPoint[skill]||{};
-        Object.keys(effects).forEach(function(key){
-          var original=effects[key],max=key==='attackDamageMult'?1:100;
-          field('effect.'+skill+'.'+key,group.skills[skill].name+' · '+key.replace(/([a-z])([A-Z])/g,'$1 $2'),'Skills','per point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;});
+    // The tree's own words say what a point gives. A skill that gives two things has a word for each here.
+    var EACH={poisonResist:'poison resistance',diseaseResist:'disease resistance'};
+    (P.treeBranches?P.treeBranches():[]).forEach(function(branch){
+      branch.groups.forEach(function(group){
+        group.skills.forEach(function(skill){
+          var effects=tuning.perPoint[skill.key]||{};
+          Object.keys(effects).forEach(function(key){
+            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
+            field('effect.'+skill.key+'.'+key,skill.name+', '+gives,'Skills','a point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;},
+              {tree:branch.name,branch:group.name,name:skill.name,gives:gives,perk:skill.perk.name,needs:skill.needs&&skill.needs.name||''});
+          });
         });
       });
     });
@@ -99452,7 +99582,7 @@ module.exports = {
       lead: LEADS[scope],
       fields: (FIELDS[scope] || []).map(function (f) {
         return { key: f.key, label: f.label, group: f.group, unit: f.unit, min: f.min, max: f.max, step: f.step,
-                 integer: f.integer, def: f.def, value: v[f.key], live:true };
+                 integer: f.integer, def: f.def, value: v[f.key], live:true, skill: f.skill };
       })
     };
   }
@@ -108527,7 +108657,8 @@ function questItemBlocked(baseId) {
     var w = (g.__thornswoodProperty || {}).staff, hold = text(sub.pick.hold, 20);
     if (!w) { return { rows: [], error: 'The boards are not running on this server.' }; }
     var rows = w.boards();
-    return { rows: rows, stand: placeName(sub.actor), hold: hold, wall: rows.some(function (r) { return r.hold === hold; }) ? w.wall(hold) : [] };
+    var turn = mp.get(sub.actor, 'angle');
+    return { rows: rows, stand: placeName(sub.actor), facing: Math.round(Number(turn && turn[2]) || 0), hold: hold, wall: rows.some(function (r) { return r.hold === hold; }) ? w.wall(hold) : [] };
   }
   var READ = {
     online: onlineData, claims: claimsData, give: give, record: record, boards: boards,
@@ -108942,6 +109073,17 @@ function questItemBlocked(baseId) {
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
+  function dungeonRows(query){
+    var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
+    if(!all)return null;
+    var q=(query?query[0]:'').toLowerCase().trim(),size=20;
+    var rows=all.rows.map(r=>Object.assign({},r,{name:r.name||'Unnamed place',hold:HOLD_NAMES[r.hold]||r.hold}));
+    var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
+    var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
+    rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
+    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+  }
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -108956,6 +109098,7 @@ function questItemBlocked(baseId) {
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
     if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
+    if(tab==='dungeons')r.dungeons=dungeonRows(select);
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     return r;
@@ -109111,7 +109254,7 @@ function questItemBlocked(baseId) {
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
+    if(['announcements','time','economy','spawns','npcs','patrols','dungeons'].indexOf(tab)<0)return;
     if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
@@ -109139,6 +109282,11 @@ function questItemBlocked(baseId) {
         if(!Array.isArray(query)||query.length!==3||!['dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%20!==0)return;
         request.query=query;show(actor,pid,tab,'',query);return;
       }
+      if(tab==='dungeons'&&action==='query'){
+        var look=sent(3);
+        if(!Array.isArray(look)||look.length!==2||typeof look[0]!=='string'||look[0].length>120||!Number.isSafeInteger(look[1])||look[1]<0||look[1]%20!==0)return;
+        request.query=look;show(actor,pid,tab,'',look);return;
+      }
       if(tab==='time'&&(action==='save'||action==='clock')){
         if(!permit(pid,'admin',tab))said={no:'Only an admin may change time and weather.'};
         else if(action==='save'){var ask=sent(3);said=ask&&typeof ask==='object'?saveTime(pid,actor,ask):{no:'That could not be read.'};}
@@ -109157,19 +109305,24 @@ function questItemBlocked(baseId) {
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
+      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
+        var place=sent(3),rests=g.__thornswoodDungeonRest;
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
+        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
+        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
-        if(!permit(pid,'admin',tab))said='Only an authorized admin may change patrol settings.';
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{
           var patrol=g.__thornswoodPatrolSettings,change=JSON.parse(parts.slice(4).join(' '));
-          if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
+          if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said={no:'Patrol settings could not be saved. Refresh and check the road.'};
           else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
         }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
-        if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
+        if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may edit World NPC rules.'};
         else{
           var npc=g.__thornswoodNpcPopulation,revision=Number(parts[3]),key=String(parts[4]||''),value=null;
           if(action==='save')value=JSON.parse(parts.slice(5).join(' '));
-          if(!npc||!npc.staffNpcSave||!npc.staffNpcSave(revision,key,value))said='The rule could not be saved. Refresh and check the values.';
+          if(!npc||!npc.staffNpcSave||!npc.staffNpcSave(revision,key,value))said={no:'The rule could not be saved. Refresh and check the values.'};
           else{staff.record('worldnpcrules',pid,name(actor),0,'',key+' '+(value===null?'authored values':JSON.stringify(value)),0,{from:'game',realm:realm()});said='World NPC rule saved.';}
         }
       }else said={no:'That action is unavailable.'};
@@ -109183,7 +109336,7 @@ function questItemBlocked(baseId) {
       try{
         if(online.indexOf(actor)<0||Number(mp.get(actor,'profileId'))!==row.pid||row.life&&mp.getActorRuntimeIdentity(actor)!==row.life){delete viewers[key];return;}
         if(!permit(row.pid,'staff',row.tab)){delete viewers[key];show(actor,row.pid,row.tab,'World access ended.');return;}
-        if(['announcements','time','spawns'].includes(row.tab)&&Date.now()-(row.lookedAt||0)>=5000){
+        if(['announcements','time','spawns','dungeons'].includes(row.tab)&&Date.now()-(row.lookedAt||0)>=5000){
           row.lookedAt=Date.now();showLive(actor,row);
           if(row.tab==='announcements'&&Date.now()-row.askedAt>=20000)askOutside(row,row.cmd,row.pid,actor);
         }
@@ -109195,7 +109348,7 @@ function questItemBlocked(baseId) {
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+");if(window.thornswoodLoadscreen)window.thornswoodLoadscreen.staff("+JSON.stringify(d.text)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|dungeons> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields

@@ -17,7 +17,7 @@ const TOPICS = new Function('return ' + topics[1])();
 
 module.exports = function helpTopic(id) {
   const topic = TOPICS.filter(function (t) { return t.id === id; })[0];
-  return ((topic && topic.text) || []).map(function (line) {
+  return [].concat.apply([], (topic && topic.text) || []).map(function (line) {
     return line.replace(/\{(\w+)\}/g, function (all, name) { return KEYS[name]; }).replace(/\*\*/g, '');
   }).join('\n');
 };

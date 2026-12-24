@@ -8,8 +8,8 @@
   server keeps staff off their own down, and every press is in the staff log.
 */
 (function () {
-  var K = window.thornswoodMenuKit, S = K.state;
-  var el = K.el, net = K.net;
+  var K = window.thornswoodMenuKit;
+  var el = K.el, net = K.net, typed = null;
 
   K.staffPage('down', function (d, me) {
     var all = d.people || [], people = all.filter(function (p) { return K.fits(me.at.find, [p.name, p.pid, p.where, p.by]); });
@@ -33,25 +33,20 @@
   });
 
   /* The clock for the next person to go down. Anybody down now keeps theirs. */
-  function downClock(wrap, d) {
-    var least = Number(d.leastSeconds) || 1, most = Number(d.mostSeconds) || 1800;
-    function box(words, value, top) {
-      var b = el('input');
-      b.type = 'number'; b.min = '0'; b.max = String(top); b.step = '1'; b.value = String(value);
-      b.setAttribute('aria-label', words);
-      return b;
-    }
-    var minutes = box('Down clock minutes', Math.floor(d.seconds / 60), Math.floor(most / 60)), seconds = box('Down clock seconds', d.seconds % 60, 59);
-    var save = K.press('Save', function () {
-      var m = Number(minutes.value), s = Number(seconds.value), total = m * 60 + s;
-      if (minutes.value === '' || seconds.value === '' || !Number.isInteger(m) || !Number.isInteger(s) || m < 0 || s < 0 || s > 59 || total < least || total > most) {
-        S.status = 'From ' + K.clock(least * 1000) + ' to ' + K.clock(most * 1000) + ', with 0 to 59 seconds.'; S.statusKind = 'no'; K.drawFoot();
-        return;
-      }
+  function clockView(o) {
+    var d = o.down, least = d.leastSeconds, most = d.mostSeconds, now = K.clock(d.seconds * 1000);
+    var box = el('input', 'num');
+    box.value = typed === null ? now : typed; box.setAttribute('aria-label', 'Down before waking, minutes and seconds');
+    box.oninput = function () { typed = box.value; };
+    function save() {
+      var m = /^(\d{1,3}):([0-5]\d)$/.exec(box.value.trim()), total = m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+      if (total < least || total > most) { K.settingsTold('From ' + K.clock(least * 1000) + ' to ' + K.clock(most * 1000) + ', as minutes:seconds.', 'no'); return; }
+      typed = null;
       K.officeSay('/downstaff seconds ' + total);
-    }, 'primary');
-    minutes.onkeydown = seconds.onkeydown = function (ev) { if (ev.key === 'Enter') save.onclick(); };
-    wrap.appendChild(K.sheet('Down clock', '', [K.line(minutes, el('span', 'dim', 'minutes'), seconds, el('span', 'dim', 'seconds'), save)]));
+    }
+    box.onkeydown = function (ev) { if (ev.key === 'Enter') save(); };
+    K.show(K.line(null, K.press('Save', save, 'primary')),
+      K.beside([K.heading('Going down'), K.table(['', '', '', {end: true}], [['Down before waking', box, el('span', 'dim', 'minutes:seconds'), el('span', 'mk live', 'Live')]])], []));
   }
-  K.page({name: 'down', tools: {down: function (wrap, o) { downClock(wrap, o.down); }}});
+  K.page({name: 'down', tools: {down: clockView}, left: function () { typed = null; }});
 })();

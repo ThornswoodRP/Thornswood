@@ -2245,6 +2245,14 @@
     ledger = next;
     return true;
   }
+  /* How many chests the ledger says were opened in these rooms since they last filled. */
+  function chestsOpened(rooms) {
+    if (!ledger || !rooms) return 0;
+    return Object.keys(ledger.entries).filter(function (key) {
+      var e = ledger.entries[key];
+      return e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell];
+    }).length;
+  }
   /* Every room with a tier, lower case: the cell table and the tier copies. */
   function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
 
@@ -2264,6 +2272,7 @@
     onStand: onStand,
     forgetChests: forgetChests,
     tieredCells: tieredCells,
+    chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,

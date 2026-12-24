@@ -14,7 +14,7 @@
   function view() {
     var v = S.character.hairDye || {}, who = S.front, now = v.colours && v.colours.current;
     var made = v.colours && v.colours.made;
-    var head = K.line(now ? K.stat([K.swatch(now.colour), 'Your hair: ' + now.name]) : null,
+    var head = K.line(now ? K.stat([K.swatch(now.colour), 'Your hair: ' + now.name]) : '',
       v.steeping ? K.stat([v.steeping.name + ' steeping \u00b7', K.left(v.steeping.until, 'ready')]) : null,
       null, who ? K.stat('In front of you: ' + who.name) : null);
     var heads = ['Dye', 'Colour', 'Carried', 'Your hair'].concat(who ? who.name : []);

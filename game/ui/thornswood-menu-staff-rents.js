@@ -34,9 +34,8 @@
           K.press('Rent paid', function () { K.officeSay('/rent building ' + r.id + ' paid ' + x.pid + ' ' + x.owed); }),
           K.press('Forgive the debt', function () { me.why('Forgive ' + x.name + ' ' + K.number(x.owed) + ' gold on ' + r.name, 'forgive', {id: r.id, pid: x.pid}); }, 'bad')
         ]];
-      })) : K.none('Nobody owes')],
-      r.by && !r.stall ? K.under('Remove', [K.press('Evict', function () { me.why('Evict ' + r.by + ' from ' + r.name, 'evict', {id: r.id}, 'Rent owed stays owed.'); }, 'bad')]) : null
-    ]);
+      })) : K.none('Nobody owes')]
+    ], r.by && !r.stall ? K.press('Evict', function () { me.why('Evict ' + r.by + ' from ' + r.name, 'evict', {id: r.id}, 'Rent owed stays owed.'); }, 'bad') : null);
   }
 
   K.staffPage('rents', function (d, me) {

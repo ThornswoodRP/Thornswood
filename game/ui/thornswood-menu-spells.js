@@ -45,7 +45,7 @@
         shown.length ? K.table(['Recipe', 'Rank', 'Needs'], shown) : K.none(typed ? 'Nothing by that name' : 'None'),
         rows.length > MOST ? el('div', 'dim', K.number(rows.length - MOST) + ' more') : null];
     }
-    return [K.line(null, find('Find a recipe')), halves.length ? K.beside.apply(null, halves.map(table)) : K.none('None yet')];
+    return [[find('Find a recipe')], halves.length ? K.beside.apply(null, halves.map(table)) : K.none('None yet')];
   }
 
   // -- the spell book
@@ -96,7 +96,7 @@
       return s;
     }));
     var rows = learnable(open, have, {words: 'Learn', line: function (s) { return 'spell ' + s.name; }});
-    return [K.line(K.stat('Spell points: ' + have), null, find('Find a spell')), K.beside(
+    return [[K.stat('Spell points: ' + have), find('Find a spell')], K.beside(
       [K.heading('Known'), got.length ? K.table(['Spell', 'School', 'Rank', 'From'], got.map(function (s) { return cells(s).concat(s.from || from[s.name] || ''); })) : K.none('None')],
       c.profession === 'mage' ? [K.heading('Can learn now'), rows ? K.table(['Spell', 'School', 'Rank', ''], rows) : K.none('None')] : null)];
   }
@@ -110,7 +110,7 @@
     var got = all.filter(function (s) { return mine[s.desc]; });
     var open = order(all.filter(function (s) { return !mine[s.desc]; }).map(function (s) { s.why = waits(s.rank, b.rank, holds); return s; }));
     var rows = learnable(open, have, {words: 'Unlock', line: function (s) { return 'staffspell ' + s.desc; }});
-    return [K.line(K.stat('Staff spell points: ' + have), el('span', 'dim', 'Bladebinder, ' + cap(b.rank))), K.beside(
+    return [[el('span', 'dim', 'Bladebinder, ' + cap(b.rank)), K.stat('Staff spell points: ' + have)], K.beside(
       [K.heading('Unlocked'), got.length ? K.table(['Staff spell', 'School', 'Rank'], got.map(cells)) : K.none('None')],
       [K.heading('Can unlock now'), rows ? K.table(['Staff spell', 'School', 'Rank', ''], rows) : K.none('None')])];
   }
@@ -119,7 +119,7 @@
   function hall(name) { return cap(String(name).replace(/^the /, '')); }
   function college() {
     var v = S.character.college, opens = Number(v.opens) || 0, taken = list(v.taken), schools = list(v.schools), mine = known();
-    return K.beside(
+    return [[], K.beside(
       [K.heading('Semester'), K.pairs([
         ['Next opens', opens > Date.now() ? K.left(opens, 'now') : 'now'],
         ['Gives', v.gain + (v.gain === 1 ? ' spell point' : ' spell points')],
@@ -127,7 +127,7 @@
         K.heading('Schools'), K.table(['School', 'Rank', 'Spells'], schools.map(function (school) {
           return [cap(school), K.rankOf(school) || 'Novice', K.number(book().filter(function (s) { return s.school === school && mine[s.name]; }).length) || '0'];
         }))],
-      [K.heading('Semesters taken'), taken.length ? K.table(['Started', 'Desk', 'Points'], taken.map(function (t) { return [K.day(t.at), hall(t.where), t.gain]; })) : K.none('None')]);
+      [K.heading('Semesters taken'), taken.length ? K.table(['Started', 'Desk', 'Points'], taken.map(function (t) { return [K.day(t.at), hall(t.where), t.gain]; })) : K.none('None')])];
   }
 
   function parts() {
@@ -141,8 +141,9 @@
   function view() {
     var have = parts();
     if (!have.some(function (p) { return p[0] === part; })) part = have.length ? have[0][0] : '';
-    var draw = {recipes: recipes, spells: spells, staves: staves, college: college}[part];
-    K.show(have.length > 1 ? K.chips(have, part, function (k) { part = k; typed = ''; K.draw(true); }) : null, draw ? draw() : K.none('None yet'));
+    var draw = {recipes: recipes, spells: spells, staves: staves, college: college}[part], page = draw ? draw() : [[], K.none('None yet')];
+    var chips = have.length > 1 ? K.chips(have, part, function (k) { part = k; typed = ''; K.draw(true); }) : '';
+    K.show(chips || page[0].length ? K.line.apply(null, [chips, null].concat(page[0])) : null, page.slice(1));
   }
 
   K.page({

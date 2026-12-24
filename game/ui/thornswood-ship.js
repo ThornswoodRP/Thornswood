@@ -1,43 +1,37 @@
 'use strict';
 /*
-  The trade ships' panel (#2700, split from #511): the dock, and the staff
-  side that keeps the ports and routes. The trade carts (#3158) use it too:
-  a cart stop, a raid on a cart on the road, and the staff side that keeps
-  the stops and roads.
+  The trade ships' panel (#2700, split from #511): the dock. The trade carts
+  (#3158) use it too: a cart stop, and a raid on a cart on the road. Staff keep
+  the ports, routes, stops and roads on the Esc menu's Routes and roads
+  (thornswood-menu-transport.js), which is handed the views with mode 'staff'.
 
-  E on a port's crate opens the dock side; Ports and routes on the Office tab
-  of K opens the staff side. The server answers on thornswoodShipView, and
-  setData with open draws this panel; open false closes it.
+  E on a port's crate opens the dock. The server answers on thornswoodShipView,
+  and setData with open draws this panel; open false closes it.
 
   THE CONTRACT with thornswood-front.js, the same shape the box panel uses:
 
     window.thornswoodShip = { open, close, isOpen, setData }
     page -> plugin  'ship:ready' | 'ship:opened' | 'ship:closed'
-    page -> server  '/ship load|sail|collect|return|take|close ...' at a dock and
-                    '/ship draft|confirm|add|move|staff ...' for staff, through
+    page -> server  '/ship load|sail|collect|return|take|close ...' at a dock, through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
                     A cart's view says kind 'cart' and word '/cart', and every
                     line goes out under that word instead: '/cart load|drive|
-                    pullin|collect|return|take|close ...' and the staff's
-                    '/cart draft|confirm|add|bring|staff ...'.
+                    pullin|collect|return|take|close ...'.
 
   WHAT IT SHOWS IS WHAT THE SERVER SENT. The server decides who may load or
   sail (the Trading Company's charter), whose name a person sees on a line,
-  what they may collect, take back or take (#511), and what a staff draft
-  would change. This page draws the rows it is given and never
+  what they may collect, take back or take (#511). This page draws the rows it is given and never
   works out who may do what. Nothing here moves a piece or a coin.
 */
 (function () {
   if (window.thornswoodShip) { return; }
 
   var ID = 'ts-ship';
-  var data = null, tab = '', armed = '', crewOpen = '';
+  var data = null, tab = '', armed = '';
   var shown = false;
   var root = null;
   var K = window.thornswoodKit, esc = K.esc;
-  // trade-cargo.js ID_RE: the first character is a letter or digit too.
-  var KEY_RULE = 'Start with a lowercase letter or digit. Use 1 to 64 lowercase letters, digits, : _ . or - with no spaces.';
 
   /* The word every line goes out under: the view's, or the ships' when it names none. */
   function word() { return data && data.word === '/cart' ? '/cart' : '/ship'; }
@@ -99,33 +93,13 @@
     root.addEventListener('click', onClick);
     root.addEventListener('input', clearValidity);
     root.addEventListener('input', findCargo);
-    root.addEventListener('change', onChange);
+    root.addEventListener('change', clearValidity);
     return root;
   }
 
   function clearValidity(ev) {
     var field = ev.target;
     if (field && field.setCustomValidity) { field.setCustomValidity(''); }
-    if (field && (field.id === ID + '-rfrom' || field.id === ID + '-rto')) {
-      var to = document.getElementById(ID + '-rto');
-      if (to && to.setCustomValidity) { to.setCustomValidity(''); }
-    }
-  }
-  /* A number in the staff's draft goes to the server as it is left, so the draft on the page is the draft there. */
-  function onChange(ev) {
-    clearValidity(ev);
-    var el = ev.target, what = el.getAttribute && el.getAttribute('data-draft');
-    if (!what) { return; }
-    var n = count(el.id);
-    if (n) { net(word() + ' draft ' + what + ' ' + n); }
-  }
-  function refuse(id, reason) {
-    var field = document.getElementById(id);
-    if (field) {
-      field.setCustomValidity(reason);
-      field.focus();
-      field.reportValidity();
-    }
   }
   function val(id) { var el = document.getElementById(id); return el ? plain(el.value) : ''; }
   function count(id) {
@@ -147,17 +121,12 @@
     var a = el.getAttribute('data-act'), h = el.getAttribute('data-hold') || '', k = el.getAttribute('data-key') || '';
     var n, was = armed;
     armed = '';
-    if (a === 'tab') { tab = k; if (el.getAttribute('data-line')) { net(el.getAttribute('data-line')); } else { draw(); } return; }
-    if (a === 'crew-open') { crewOpen = crewOpen === k ? '' : k; draw(); return; }
+    if (a === 'tab') { tab = k; draw(); return; }
     // What cannot be put back is pressed twice: a take, a sail, a drive.
     var sure = el.getAttribute('data-twice');
     if (sure && was !== sure) { armed = sure; draw(); return; }
     if (was) { draw(); }
     if (a === 'say') { net(el.getAttribute('data-line')); return; }
-    if(a==='confirm'){
-      var reason=val(ID+'-reason').trim();if(!reason){refuse(ID+'-reason','Give a reason for this change.');return;}
-      net(word()+' confirm '+data.base+' '+reason.replace(/\s+/g,' ').slice(0,200));return;
-    }
     var w = word() + ' ';
     if (a === 'collect' || a === 'return' || a === 'take') {
       n = count(el.getAttribute('data-count'));
@@ -171,46 +140,14 @@
       if (piece.length === 2 && to && n) { net(w + 'load ' + h + ' ' + piece[0] + ' ' + piece[1] + ' ' + n + ' ' + to); }
       return;
     }
-    if (a === 'port') {
-      var key = val(ID + '-pkey').toLowerCase(), hold = val(ID + '-phold'), name = val(ID + '-pname');
-      if (!/^[a-z0-9][a-z0-9:_.-]{0,63}$/.test(key)) { refuse(ID + '-pkey', 'The key is not valid. ' + KEY_RULE); return; }
-      if (key && hold && name) { net(w + 'draft port ' + key + ' ' + hold + ' ' + name); }
-      return;
-    }
-    if (a === 'route') {
-      var m = count(ID + '-rmin');
-      var from = val(ID + '-rfrom'), to = val(ID + '-rto');
-      if (m && from === to) { refuse(ID + '-rto', 'Choose two different ' + places().places + ' for this ' + places().route + '.'); return; }
-      if (m) { net(w + 'draft route ' + from + ' ' + to + ' ' + m); }
-      return;
-    }
-    if (a === 'crew') {
-      var crew = val(el.getAttribute('data-count')).split(/\s+/).filter(Boolean);
-      if (crew.some(function (ref) { return !/^[0-9a-f]{1,8}:[^:\s][^:\s]{0,95}$/i.test(ref); })) { refuse(el.getAttribute('data-count'), 'Use full record references.'); return; }
-      net(w + 'draft crew ' + k + (crew.length ? ' ' + crew.join(' ') : ''));
-      return;
-    }
-    if (a === 'move') {
-      var mto = val(ID + '-mv-' + h);
-      if (mto) { net(w + 'move ' + h + ' ' + mto); }
-      return;
-    }
-    // A piece left being handed out, settled once staff have looked in the
-    // person's pack (#4885): have, or back aboard.
-    if (a === 'settle') {
-      var how = el.getAttribute('data-how');
-      if (how === 'have' || how === 'back') { net(w + 'settle ' + h + ' ' + el.getAttribute('data-out') + ' ' + how); }
-    }
   }
 
   function button(words, kind, attrs) { return '<button type="button" class="btn small' + (kind ? ' ' + kind : '') + '" ' + attrs + '>' + esc(words) + '</button>'; }
-  function say(words, l, kind) { return button(words, kind, 'data-act="say" data-line="' + esc(l) + '"'); }
   function twice(words, sure, key, kind, attrs) { return button(armed === key ? 'Press again to ' + sure : words, kind, attrs + ' data-focus-key="' + esc(key) + '" data-twice="' + esc(key) + '"'); }
   function options(list, valueOf, textOf, selected) {
     return list.map(function (x) { return '<option value="' + esc(valueOf(x)) + '"' +
       (selected !== undefined && valueOf(x) === selected ? ' selected' : '') + '>' + esc(textOf(x)) + '</option>'; }).join('');
   }
-  function same(x) { return x; }
   function dim(words) { return '<div class="dim">' + esc(words) + '</div>'; }
   /* heads: '>' before a name puts that column to the right. rows: [key, cell, cell ...], a cell starting '>' the same. */
   // The cargo with those words in it, whatever the page was last drawn with.
@@ -232,7 +169,7 @@
   function tabs(list) {
     if (!list.some(function (t) { return t[0] === tab; })) { tab = list[0][0]; }
     return '<div class="tabs">' + list.map(function (t) {
-      return '<button type="button" data-act="tab" data-key="' + t[0] + '"' + (t[2] ? ' data-line="' + t[2] + '"' : '') + ' aria-pressed="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
+      return '<button type="button" data-act="tab" data-key="' + t[0] + '"' + ' aria-pressed="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     }).join('') + '</div>';
   }
   function section(html) { return '<div class="stack" data-row-key="tab:' + esc(tab) + '">' + html + '</div>'; }
@@ -330,113 +267,16 @@
       }), 'Nothing left on it.');
   }
 
-  /* The words staff read for a ship's places, or a cart's. */
-  function places() {
-    return isCart()
-      ? { place: 'stop', Place: 'Stop', places: 'stops', at: 'a cart stop', route: 'road', put: 'Put a cart here', minutes: 'Least minutes', list: 'stops' }
-      : { place: 'port', Place: 'Port', places: 'ports', at: 'a dock', route: 'route', put: 'Put a ship here', minutes: 'Minutes', list: 'ports' };
-  }
-  function when(at) { return at ? new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; }
-  function placeOf(list, key) { var hit = list.filter(function (p) { return p.key === key; })[0]; return hit ? hit.name : key; }
-
-  /* Ports, routes and ships, and the carts' stops and roads: two registers, one set of tabs. The other's tabs ask the server for it. */
-  function drawStaff() {
-    var P = places(), w = word() + ' ', cart = isCart();
-    var force = data.inForce || { ports: [], routes: [] }, draft = data.draft || { ports: [], routes: [] };
-    // A tab of the other register shows once that one has come.
-    if (cart ? ['stops', 'roads', 'taken'].indexOf(tab) < 0 : tab === 'stops' || tab === 'roads') { tab = cart ? 'stops' : 'ports'; }
-    var b = said() + tabs([['ports', 'Ports', cart ? '/ship staff' : ''], ['routes', 'Routes', cart ? '/ship staff' : ''], ['ships', 'Ships', cart ? '/ship staff' : ''], ['out', 'Being handed out', cart ? '/ship staff' : ''],
-      ['stops', 'Cart stops', cart ? '' : '/cart staff'], ['roads', 'Cart roads', cart ? '' : '/cart staff'], ['taken', 'Taken']]);
-    if (tab === 'ports' || tab === 'stops') { b += section(staffPlaces(P, w, force, draft)); }
-    else if (tab === 'routes' || tab === 'roads') { b += section(staffRoutes(P, w, force, draft, cart)); }
-    else if (tab === 'ships') {
-      b += section(table(['Ship', 'Where', 'Lines', 'Move to', ''], (data.ships || []).map(function (s) {
-        // A ship at sea is never sent back where it left (trade-cargo's amend).
-        var here = s.bound || s.port, others = force.ports.filter(function (p) { return p.key !== here && p.key !== s.left; });
-        return ['ship:' + s.id, esc(s.id), s.to ? '<span class="sea">At sea from ' + esc(s.from) + ' to ' + esc(s.to) + '</span>' : esc(s.at), s.max ? esc(s.used) + ' of ' + esc(s.max) : ''].concat(others.length
-          ? ['<select class="in" id="' + ID + '-mv-' + esc(s.id) + '" aria-label="' + (s.to ? 'Send it to' : 'Move it to') + '">' + options(others, function (p) { return p.key; }, function (p) { return p.name; }) + '</select>',
-            '>' + button(s.to ? 'Send it there' : 'Move it there', '', 'data-act="move" data-hold="' + esc(s.id) + '"')] : ['', '']);
-      }), 'No ships.'));
-    } else if (tab === 'out') {
-      // What a stop or a failed write left being handed out (#4885). The ship
-      // cannot sail until each is settled; staff look in the person's pack
-      // first, then press the one that is true.
-      b += section(table(['What', 'From', 'To', 'When', ''], (data.waiting || []).map(function (p) {
-        var at = 'data-hold="' + esc(p.hold) + '" data-out="' + esc(p.out) + '"';
-        return ['out:' + p.hold + ':' + p.out, esc(p.count) + ' ' + esc(p.item), esc(p.hold), esc(p.to), '<span class="dim">' + esc(when(p.at)) + '</span>',
-          '><div class="row">' + button('They have it', '', 'data-act="settle" data-how="have" ' + at) + button('Put it back aboard', '', 'data-act="settle" data-how="back" ' + at) + '</div>'];
-      }), 'Nothing is being handed out.'));
-    } else {
-      b += section(table(['What', 'From', 'By', 'When'], (data.taken || []).map(function (t) {
-        return ['', esc(t.count) + ' ' + esc(t.item), esc(t.hold), esc(t.by), '<span class="dim">' + esc(when(t.at)) + '</span>'];
-      }), 'Nothing taken.'));
-    }
-    if (tab !== 'ports' && tab !== 'stops' && tab !== 'routes' && tab !== 'roads') { return b; }
-    var changes = data.changes || [], strands = data.strands || [];
-    if (changes.length) { b += '<div><div class="lbl">Changes in the draft</div>' + changes.map(function (c) { return '<div class="acc">' + esc(c) + '</div>'; }).join('') + '</div>'; }
-    if (strands.length) { b += '<div class="err">' + strands.map(esc).join('<br>') + '</div>'; }
-    return b + '<div class="row"><span class="' + (changes.length ? 'acc' : 'dim') + '">' + (changes.length ? 'Draft not confirmed, ' + changes.length + (changes.length === 1 ? ' change' : ' changes') : 'No changes') + '</span><span class="sp"></span>' +
-      (data.canConfirm ? '<input class="in wide" id="' + ID + '-reason" type="text" maxlength="200" placeholder="Reason" aria-label="Reason for the change">' : '') +
-      '<button type="button" class="btn" data-act="say" data-line="' + w + 'draft reset"' + (changes.length ? '' : ' disabled') + '>Undo</button>' +
-      '<button type="button" class="btn main" data-act="confirm"' + (data.canConfirm ? '' : ' disabled') + '>Confirm draft</button></div>';
-  }
-  function staffPlaces(P, w, force, draft) {
-    var crate = data.crate && data.crate.here ? data.crate : null, free = crate && !crate.dockOf;
-    return table([P.Place, 'Key', 'Hold', 'Crate', '>' + (isCart() ? 'Carts' : 'Ships'), ''], draft.ports.map(function (p) {
-      var live = force.ports.filter(function (f) { return f.key === p.key; })[0];
-      return ['port:' + p.key, esc(p.name), '<span class="dim">' + esc(p.key) + '</span>', esc(p.hold), p.crate ? '<span class="ok">Set</span>' : '<span class="bad">No crate yet</span>', '>' + (live ? (live.ships || []).length : 0),
-        '><div class="row">' + (free ? say('Use the opened crate', w + 'draft crate ' + p.key) : '') + (live ? say(P.put, w + 'add ' + p.key) : '') + say('Remove', w + 'draft unport ' + p.key, 'bad') + '</div>'];
-    }), 'No ' + P.places + '.') +
-      (free ? '<div class="row"><input class="in" id="' + ID + '-pkey" type="text" maxlength="64" placeholder="key" aria-label="Key" style="width:130px">' +
-        '<select class="in" id="' + ID + '-phold" aria-label="Hold">' + options(data.holdKeys || [], same, same) + '</select>' +
-        '<input class="in wide" id="' + ID + '-pname" type="text" maxlength="64" placeholder="Name people read" aria-label="Name"><button type="button" class="btn" data-act="port">Add ' + P.place + '</button></div>'
-        : '<div class="row"><span class="lbl">Opened crate</span><span class="' + (crate ? '' : 'bad') + '">' + (crate ? esc(placeOf(draft.ports, crate.dockOf)) : 'None in the last minute. Open one at ' + P.at + ' to add a ' + P.place + '.') + '</span></div>');
-  }
-  function staffRoutes(P, w, force, draft, cart) {
-    var keys = draft.ports.map(function (p) { return p.key; });
-    var rows = [];
-    draft.routes.forEach(function (r) {
-      var pair = r.from + ' ' + r.to, id = ID + '-m-' + r.from + '-' + r.to, live = force.routes.filter(function (f) { return f.from === r.from && f.to === r.to; })[0] || {};
-      rows.push(['route:' + pair, esc(placeOf(draft.ports, r.from)), esc(placeOf(draft.ports, r.to)),
-        '><input class="in num cnt" id="' + esc(id) + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes" data-draft="route ' + esc(pair) + '">',
-        '>' + (cart ? esc(live.raids || 0) : button(String(r.crew), crewOpen === pair ? 'on' : '', 'data-act="crew-open" data-key="' + esc(pair) + '" data-focus-key="crew:' + esc(pair) + '" aria-label="Crew, ' + esc(r.crew) + '"')),
-        '>' + say('Remove', w + 'draft unroute ' + pair, 'bad')]);
-    });
-    var open = draft.routes.filter(function (r) { return !cart && r.from + ' ' + r.to === crewOpen; })[0];
-    var out = table(['From', 'To', '>' + P.minutes, cart ? '>Raids' : '>Crew', ''], rows, 'No ' + P.route + 's.');
-    if (open) {
-      var crewId = ID + '-crew-' + open.from + '-' + open.to, refs = open.crewRefs || [];
-      out += '<div class="card" data-row-key="crew"><div class="lbl">Crew, ' + esc(placeOf(draft.ports, open.from)) + ' to ' + esc(placeOf(draft.ports, open.to)) + '</div>' +
-        refs.map(function (ref) { return '<div class="row"><span>' + esc(ref) + '</span>' + say('Remove', w + 'draft crew ' + open.from + ' ' + open.to + ' ' + refs.filter(function (x) { return x !== ref; }).join(' '), 'bad') + '</div>'; }).join('') +
-        '<div class="row"><input class="in" style="flex:1" id="' + esc(crewId) + '" type="text" maxlength="6208" placeholder="Crew references" aria-label="Crew record references" value="' + esc(refs.join(' ')) + '">' +
-        button('Set crew', '', 'data-act="crew" data-key="' + esc(open.from + ' ' + open.to) + '" data-count="' + esc(crewId) + '"') + '</div></div>';
-    }
-    if (keys.length > 1) {
-      out += '<div class="row"><select class="in" id="' + ID + '-rfrom" aria-label="From">' + options(draft.ports, function (p) { return p.key; }, function (p) { return p.name; }) + '</select><span class="dim">to</span>' +
-        '<select class="in" id="' + ID + '-rto" aria-label="To">' + options(draft.ports, function (p) { return p.key; }, function (p) { return p.name; }, keys[1]) + '</select>' +
-        '<input class="in num cnt" id="' + ID + '-rmin" type="number" min="1" max="10080" step="1" value="60" aria-label="Minutes"><span class="dim">min</span><button type="button" class="btn" data-act="route">Add ' + P.route + '</button></div>';
-    }
-    if (!cart) {
-      return out + '<div class="row"><span>Cargo nobody collects goes to the drop box after</span><input class="in num cnt" id="' + ID + '-days" type="number" min="1" max="60" step="1" value="' + esc(draft.days || 7) + '" aria-label="Days" data-draft="days"><span class="dim">days</span></div>';
-    }
-    return out + '<h3>On the road</h3>' + table(['Cart', 'Road', 'Driver', '>Raids', '>Left', ''], (data.onRoad || []).map(function (c) {
-      return ['road:' + c.id, esc(c.id), esc(c.from) + ' to ' + esc(c.to), c.driver ? esc(c.driverName || 'Somebody') : '<span class="bad">Gone</span>', '>' + esc(c.raids || 0), '>' + (c.dueMs > 0 ? countdown(c.dueMs) : 'Road done'),
-        '>' + twice('Bring it in', 'bring it in', 'bring:' + c.id, '', 'data-act="say" data-line="' + w + 'bring ' + esc(c.id) + '"')];
-    }), 'No cart is on the road.');
-  }
-
   function draw() {
     build();
     if (!data || data.open !== true) { close(); return; }
     root.className = 'on';
     var was = shown, mode = data.mode;
     shown = true;
-    var place = (mode === 'stop' ? data.stop : data.port) || {}, force = data.inForce || { ports: [], routes: [] };
-    root.querySelector('#' + ID + '-title').textContent = mode === 'staff' ? (isCart() ? 'Cart stops and roads' : 'Ports and routes') :
-      mode === 'raid' ? 'A cart on the road' : place.name || (mode === 'stop' ? 'The cart stop' : 'The dock');
-    root.querySelector('#' + ID + '-sub').textContent = mode === 'staff' ? force.ports.length + (isCart() ? ' stops, ' : ' ports, ') + force.routes.length + (isCart() ? ' roads' : ' routes') :
-      mode === 'raid' ? data.driver + "'s cart" : 'Trading Company';
-    var html = mode === 'staff' ? drawStaff() : mode === 'stop' ? drawStop() : mode === 'raid' ? drawRaid() : drawDock();
+    var place = (mode === 'stop' ? data.stop : data.port) || {};
+    root.querySelector('#' + ID + '-title').textContent = mode === 'raid' ? 'A cart on the road' : place.name || (mode === 'stop' ? 'The cart stop' : 'The dock');
+    root.querySelector('#' + ID + '-sub').textContent = mode === 'raid' ? data.driver + "'s cart" : 'Trading Company';
+    var html = mode === 'stop' ? drawStop() : mode === 'raid' ? drawRaid() : drawDock();
     // In place, so a count being typed and its focus outlast the update (#4475).
     var host = root.querySelector('#' + ID + '-body');
     if (window.thornswoodDialog) window.thornswoodDialog.patch(host, html, JSON.stringify([mode, data.kind, place.name, data.cart])); else host.innerHTML = html;
@@ -457,10 +297,11 @@
     if (root) { root.className = ''; }
     if (shown) { tell('closed'); }
     shown = false;
-    armed = ''; crewOpen = '';
+    armed = '';
     if (stop) { stop(); stop = null; }
   }
   function setData(next) {
+    if (next && next.mode === 'staff') { if (window.thornswoodMenu) window.thornswoodMenu.setStaffRoutes(next); return; }
     receivedAt = Date.now();
     data = next || null;
     if (!data || data.open !== true) { close(); } else { draw(); }
