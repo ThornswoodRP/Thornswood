@@ -1161,19 +1161,30 @@ function applyPage(collection, swaps) {
 }
 
 // A published revision copied into another collection (#7193): the same
-// archive and every entry as it is, with only the page's text, name and
-// summary for the collection it goes to. Anything else in info that would
-// change stops it.
+// archive and every entry as it is, with only the name and summary of the
+// collection it goes to (collection-page.js channelText). The description
+// and the install steps stay as the revision was published with them, held
+// to its own mods then: today's page describes the next revision, which the
+// one copied may not install. Anything else in info that would change stops
+// it.
 function copyRevision(collection, page, channel) {
   if (!collection || !collection.info || !Array.isArray(collection.mods)) stop('collection.json has no info and mods, so it is not a collection Vortex wrote.');
   if (channel !== 'main' && channel !== 'dev') stop('The channel a copy goes to is main or dev, not ' + channel + '.');
+  for (const k of ['description', 'installInstructions']) {
+    if (typeof collection.info[k] !== 'string') stop('The revision copied has no info.' + k + ' text of its own to keep.');
+  }
   const before = JSON.stringify(Object.assign({}, collection, { info: null }));
   const info = Object.assign({}, collection.info);
-  applyPage(collection, [{ page: page, dev: channel === 'dev' }]);
-  if (JSON.stringify(Object.assign({}, collection, { info: null })) !== before) stop('The copy changed more than the page.');
+  const ids = new Set(collection.mods.map(m => Number(m.source && m.source.modId)));
+  let text;
+  try { text = require('./collection-page.js').channelText(page, channel, ids); }
+  catch (e) { stop(e.message); }
+  if (text.name) collection.info.name = text.name;
+  collection.info.summary = text.summary;
+  if (JSON.stringify(Object.assign({}, collection, { info: null })) !== before) stop('The copy changed more than the name and summary.');
   for (const k of Object.keys(Object.assign({}, info, collection.info))) {
-    if (['name', 'summary', 'description', 'installInstructions'].indexOf(k) >= 0) continue;
-    if (JSON.stringify(info[k]) !== JSON.stringify(collection.info[k])) stop('The copy changed info.' + k + ', which only the page may change.');
+    if (['name', 'summary'].indexOf(k) >= 0) continue;
+    if (JSON.stringify(info[k]) !== JSON.stringify(collection.info[k])) stop('The copy changed info.' + k + ', which a copy keeps as the revision was published.');
   }
   return collection;
 }
