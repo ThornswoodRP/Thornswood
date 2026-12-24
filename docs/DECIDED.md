@@ -603,6 +603,12 @@ link, and the old line goes.
   answer R7 on the creation questions ("make it so you start with 5 points
   that you can choose"), and 23 Dec 2026 after making a character on Dev.
   This replaces the starting allocation of 20 Sep 2026.
+- **Characters made before that lose, once, the points their pick placed,
+  have the same 5 starting points as everybody else, and are told in their
+  Inbox.** What they bought or earned stays, and nobody gets the 5 twice.
+  23 Dec 2026, Patrick's answer B on his report page ("Take the extra points
+  back ... give them a message ... Make sure they get the 5 points too"),
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
 - **Creation does not suggest which class feeds a profession.** 20 Dec
   2026, Patrick's answer on his report page.
 - **An undead plague after the war and the Dragon Crisis is part of the

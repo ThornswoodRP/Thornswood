@@ -710,7 +710,7 @@ function world(opts) {
       out.thornswoodChargen = { stage: 'done', at: 1, destination: r.town || 'whiterun' };
       out.thornswoodPurse = 1;   // the forty gold every character is handed once, already in the pack
       out.thornswoodCharacter = Object.assign({ v: 1, cls: r.cls || null, prof: prof, half: half, schools: [],
-        ranks: ranks, taught: [], spells: null, tree: {}, points: 0, work: {} }, r.character || {});
+        ranks: ranks, taught: [], spells: null, tree: {}, points: 0, work: {}, settled: { took: 0, gave: 0 } }, r.character || {});
     }
     delete r.profileId; delete r.name; delete r.cell; delete r.pos; delete r.angle; delete r.inventory;
     delete r.finished; delete r.town; delete r.prof; delete r.half; delete r.rank; delete r.cls; delete r.character;

@@ -1070,7 +1070,9 @@
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
+             work: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{},
+             // Made after the starting points were settled, so nothing to settle.
+             settled: { took: 0, gave: 0 } };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -1956,6 +1958,51 @@
     return s;
   }
 
+  /*
+    THE STARTING POINTS SETTLED ONCE (Patrick, page answer B on
+    q-placed-points-main, 23 Dec 2026: "Take the extra points back" and
+    "Make sure they get the 5 points too"). Until 23 Dec a class, a
+    profession, a half and each school placed points of their own, recorded
+    in s.placed, and Main's build of 16 Dec never gave the 5 creation points
+    (they came on 20 Dec, #9354). So, once for each character:
+
+      - every point s.placed names comes out of the tree; what was bought on
+        top of it stays, so a skill at 3 with 1 placed goes to 2. A skill
+        filled to 5 that had a placed point drops to 4 and its perk with it,
+        which the card said;
+      - a character who never had the 5 creation points gets them to spend.
+        One who has had them keeps what they did with them, and nobody gets
+        them twice.
+
+    settled marks it done, with what it did, so it never runs again. The
+    character block calls it when somebody arrives and tells them what
+    changed. ONE RELEASE ONLY: it comes out once Main has carried it.
+  */
+  function settleStartingPoints(state, creating) {
+    if (!state || state.settled) return { state: state, took: 0, gave: 0, unfilled: [], ran: false };
+    var s = clone(state), took = 0, gave = 0, unfilled = [], placed = s.placed || {};
+    if (!s.tree || typeof s.tree !== 'object') s.tree = {};
+    Object.keys(placed).forEach(function (k) {
+      var have = own(s.tree, k) ? Number(s.tree[k]) || 0 : 0;
+      var out = Math.max(0, Math.min(have, Number(placed[k]) || 0));
+      if (!out) return;
+      took += out;
+      if (have >= LIMITS.skillCap) unfilled.push(treeSkill(k) ? treeSkill(k).name : k);
+      if (have - out > 0) s.tree[k] = have - out; else delete s.tree[k];
+    });
+    delete s.placed;
+    // Somebody still making their character is given the 5 by the hall.
+    if (!creating && !s.creationPointsGranted) {
+      s.creationPointsGranted = true;
+      s.creationGrant = TUNING.treeCreationPoints;
+      s.creationLeft = s.creationGrant;
+      gave = s.creationGrant;
+      s.points = (Number(s.points) || 0) + gave;
+    }
+    s.settled = { took: took, gave: gave };
+    return { state: s, took: took, gave: gave, unfilled: unfilled, ran: true };
+  }
+
   function refundCreationPoints(state, skill) {
     var s = clone(state);
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
@@ -2664,7 +2711,7 @@
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
