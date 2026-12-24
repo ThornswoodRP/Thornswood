@@ -452,7 +452,8 @@ try:
     # A post covers every build since the last one, so every note's picture
     # is in it. Until 23 Dec 2026 only the newest build's first one was drawn.
     five = [{'url': 'https://thornswood.net/news-shot-%d.webp' % i, 'alt': 'Shot %d' % i} for i in range(5)]
-    said = ['- ![%s](%s)' % (i['alt'], i['url']) for i in five]
+    # Three as a cloud session's note reaches GitHub, with no "!" (#10144).
+    said = ['- %s[%s](%s)' % ('!' if n < 2 else '', i['alt'], i['url']) for n, i in enumerate(five)]
     covered = {'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
         {'tag_name': 'build-1.3.263', 'body': '\n'.join(['Offices and courts', '- Pages of their own.'] + said[2:])},
         {'tag_name': 'build-1.3.264', 'body': '\n'.join(['Doors open', '- Every door.'] + said[:2] + ['- A second note'] + said[:1])}]}
@@ -466,6 +467,7 @@ try:
         and long_many['images'] == five[:4])
     asyncio.run(bot._news_send('dev', many, set()))
     sent = [e.to_dict() for e in ch.sent['embeds']]
+    yes('  each with its caption as its alt text', [e['image']['description'] for e in sent] == [i['alt'] for i in five[:4]])
     yes('Discord gets one embed of the same address for each picture, so it draws them side by side',
         [e['image']['url'] for e in sent] == [i['url'] for i in five[:4]] and len({e['url'] for e in sent}) == 1
         and not any('title' in e or 'description' in e for e in sent[1:]))
@@ -672,6 +674,16 @@ b = Bring('shown')
 done, _ = edits(state, {'build-1.3.130': {'name': '', 'body': 'x'}}, b)
 yes('a post with no record of its notes is compared once, and written down',
     len(b.seen) == 1 and done == [('main', 'build-1.3.130', 'shown')] and state['said']['main']['build-1.3.130']['notes'])
+# The post of 23 December 2026 was made while its picture lines were read as links.
+import hashlib
+LINKED = 'See the new menus\r\n- Four pages.\r\n- [The notice board](https://thornswood.net/news-board.webp)\r\n'
+raw = hashlib.sha256(('build-1.3.130\u0000' + LINKED).encode('utf-8')).hexdigest()[:32]
+state['said']['main']['build-1.3.130']['notes'] = raw
+b = Bring('edited')
+done, _ = edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)
+yes('a post made while a picture was read as a link is brought to show it, once',
+    done == [('main', 'build-1.3.130', 'edited')] and [i['url'] for i in b.seen[0][2]['images']] == ['https://thornswood.net/news-board.webp']
+    and 'news-board' not in b.seen[0][2]['description'] and edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)[0] == [])
 b = Bring('edited')
 yes('a Release GitHub did not list is left alone', edits(state, {}, b) == ([], []) and b.seen == [])
 

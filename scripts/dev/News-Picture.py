@@ -126,7 +126,7 @@ def main(argv=None):
         print('wrote %s (%d bytes)' % (rel, len(body)))
     print('%d by %d. Look at it, commit both files, and put this line under the note\'s headline:' % size)
     print()
-    print('- ![%s](https://thornswood.net/%s.webp)' % (caption, name))
+    print('- [%s](https://thornswood.net/%s.webp)' % (caption, name))
 
 
 if __name__ == '__main__':

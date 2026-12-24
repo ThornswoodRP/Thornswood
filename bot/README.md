@@ -610,7 +610,7 @@ sender in front and no pings, adds `notice: pin` to pin its first message,
 and `notice: take back` deletes what it became. A line holding only
 `<!-- next message -->` starts another message, each under 2,000
 characters, and a message may start with one site picture,
-`![its description](https://thornswood.net/news-<name>.png)` as
+`[its description](https://thornswood.net/news-<name>.png)` as
 docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
 description, which screen readers read out, and waits until the site serves
 it. This is how the team posts a changelog, a flyer with its text or a

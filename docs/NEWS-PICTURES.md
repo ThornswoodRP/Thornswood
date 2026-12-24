@@ -8,8 +8,13 @@ launcher and the News on the site.
 ```markdown
 Release note: Businesses have pages of their own
 - Open the Esc menu and pick Office.
-- ![The Office pages of a business](https://thornswood.net/news-the-office-pages-1a2b3c4d.webp)
+- [The Office pages of a business](https://thornswood.net/news-the-office-pages-1a2b3c4d.webp)
 ```
+
+The line is a link to the picture and nothing else. With a `!` in front it is
+read the same, but what a cloud session writes to GitHub has that `!` taken off
+on the way, so the plain link is the form that works from everywhere. A link to
+a picture anywhere else in a note is refused by the check.
 
 ## When a note needs one
 
@@ -66,7 +71,7 @@ A note can hold several pictures, and a release holds the pictures of every
 note in it.
 
 - **Discord** draws the first four together under the post, the newest
-  release's first. Any more are named with their links in the post and its
+  release's first, with every caption written under the words. Any more are named with their links in the post and its
   file. The bot waits until the site serves every picture it draws before it
   posts, so an announcement never goes out with a missing one.
 - **The launcher and the site** show all of them side by side under the
@@ -75,6 +80,9 @@ note in it.
 Only HTTPS pictures at `thornswood.net` with that naming pattern are loaded;
 links with queries, another host or another path are plain text. A picture
 that cannot be reached leaves the words and its caption readable.
+
+In all three the caption is also the picture's alt text, which a screen reader
+says, so write what the picture shows.
 
 A picture changes how a note is shown. It does not change which releases each
 News page shows or when a release reaches Main.

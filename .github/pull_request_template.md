@@ -28,7 +28,7 @@ Show it: when the change alters what people look at (a page of the game, the
 launcher, the installer or the site), one more line under the headline is a
 picture of it. News-Picture.py in scripts/dev puts the picture in place and
 prints the line (docs/NEWS-PICTURES.md):
-- ![What it shows](https://thornswood.net/news-<name>.webp)
+- [What it shows](https://thornswood.net/news-<name>.webp)
 When nothing looks different, write "No picture: <why>" on a line of its own
 below the note instead. The check asks for one of the two. -->
 

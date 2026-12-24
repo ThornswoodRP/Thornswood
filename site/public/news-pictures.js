@@ -6,8 +6,10 @@
       /^https:\/\/thornswood\.net\/news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp)$/.test(image.url) &&
       image.alt.trim().length > 0 && image.alt.length <= 160 && !/[\x00-\x1f\x7f\]]/.test(image.alt);
   }
+  /* A picture's line is a link to it. The "!" that makes a link a picture on
+     GitHub is optional: a cloud session's way to GitHub takes it off (#10144). */
   function parse(line) {
-    var m = /^!\[([^\]\r\n]{1,160})\]\(([^\s]+)\)$/.exec(line);
+    var m = /^!?\[([^\]\r\n]{1,160})\]\(([^\s]+)\)$/.exec(line);
     var image = m ? { url: m[2], alt: m[1].trim() } : null;
     return valid(image) ? image : null;
   }

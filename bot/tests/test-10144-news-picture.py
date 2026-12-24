@@ -26,7 +26,7 @@ from PIL import Image
 ROOT = os.path.dirname(HERE)
 TOOL = os.path.join(ROOT, 'scripts', 'dev', 'News-Picture.py')
 # The shape the site, the app and the bot draw (tests/fixtures/news-picture-cases.json).
-LINE = re.compile(r'^- !\[([^\]]+)\]\(https://thornswood\.net/(news-[a-z0-9-]+\.webp)\)$', re.M)
+LINE = re.compile(r'^- \[([^\]]+)\]\(https://thornswood\.net/(news-[a-z0-9-]+\.webp)\)$', re.M)
 failed = []
 
 

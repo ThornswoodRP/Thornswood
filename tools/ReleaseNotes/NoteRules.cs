@@ -112,7 +112,7 @@ public static class NoteRules
 
             if (!seen.Add(line.ToLowerInvariant())) { problems.Add($"{where} repeats an earlier line: '{shortLine}'"); continue; }
 
-            if (line.Contains("![") && !(n > 1 && NotePictures.IsPicture(raw))) problems.Add($"{where} is a picture line nothing would draw; it is a line of its own under the headline, '- ![what it shows](https://thornswood.net/news-<name>.webp)': '{shortLine}'");
+            if ((line.Contains("![") || line.Contains("](https://thornswood.net/news-")) && !(n > 1 && NotePictures.IsPicture(raw))) problems.Add($"{where} is a picture line nothing would draw; it is a line of its own under the headline, '- [what it shows](https://thornswood.net/news-<name>.webp)': '{shortLine}'");
             if (n == 1 && Version.IsMatch(line)) problems.Add($"the title names a version; say what changed instead: '{shortLine}'");
             if (FourPart.IsMatch(line)) problems.Add($"{where} has a four-part number, which reads as a server address: '{shortLine}'");
             if (Player.IsMatch(line)) problems.Add($"{where} says player; the people in the world are customers, testers or people: '{shortLine}'");
@@ -161,8 +161,11 @@ public static class NotePictures
     const int MaxBytes = 4 * 1024 * 1024;   // what the launcher reads of one (NewsPictures.cs)
 
     // As site/public/news-pictures.js, bot_news.py and NewsPictures.cs read it.
-    static readonly Regex Line = new(@"^\s*-\s+!\[[^\]\r\n]*[^\]\s\uFEFF][^\]\r\n]*\]\(https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp))\)\s*$");
-    static readonly Regex Caption = new(@"!\[([^\]]*)\]");
+    // A picture's line is a link to it. The "!" that makes a link a picture on
+    // GitHub is optional: a cloud session's way to GitHub takes it off, so the
+    // first release with pictures, on 23 December, showed four links.
+    static readonly Regex Line = new(@"^\s*-\s+!?\[[^\]\r\n]*[^\]\s\uFEFF][^\]\r\n]*\]\(https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp))\)\s*$");
+    static readonly Regex Caption = new(@"\[([^\]]*)\]");
     static readonly Regex Comment = new(@"(?s)<!--.*?-->");
     static readonly Regex Without = new(@"(?m)^[ \t]*No picture:[ \t]*(.*?)[ \t]*\r?$", RegexOptions.IgnoreCase);
 
