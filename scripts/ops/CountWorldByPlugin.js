@@ -23,7 +23,10 @@
     HELD     a form of the plugin's (FORM) that holds something in its
              inventory: what and how much, and the owner the save names
     CARRIED  items of the plugin's inside a form that stays, which the engine
-             drops with a note
+             drops with a note: what and how much
+
+  An item worn is in both the inventory and the equipment of a form, and is
+  counted once.
 
   Reads the folder and the record only, and writes nothing. It prints form
   descriptors, counts and profile ids, never a character's name. Exit 0 when
@@ -43,6 +46,21 @@ function pluginOf(desc) {
 
 function entriesOf(inv) {
   return inv && Array.isArray(inv.entries) ? inv.entries : [];
+}
+
+// What a form holds. The worn items (equipmentDump) are also in its inventory,
+// so an item worn is counted once: an equipment entry adds only what the
+// inventory does not already hold of that base.
+function heldOf(doc) {
+  const inv = entriesOf(doc.inv);
+  const have = new Map();
+  for (const e of inv) have.set(String(e.baseId), (have.get(String(e.baseId)) || 0) + (Number(e.count) || 0));
+  const out = [...inv];
+  for (const e of entriesOf(doc.equipmentDump && doc.equipmentDump.inv)) {
+    const left = (Number(e.count) || 0) - (have.get(String(e.baseId)) || 0);
+    if (left > 0) { out.push({ baseId: e.baseId, count: left }); have.set(String(e.baseId), (have.get(String(e.baseId)) || 0) + left); }
+  }
+  return out;
 }
 
 // forms: [{ name, doc }]; dropped: plugin names. Pure, for the harness.
@@ -82,7 +100,7 @@ function count(forms, dropped) {
     }
     for (const p of chain) tally(p, 'BASE');
 
-    const all = [...entriesOf(doc.inv), ...entriesOf(doc.equipmentDump && doc.equipmentDump.inv)];
+    const all = heldOf(doc);
     if (own && all.length) {
       tally(own, 'HELD');
       out.held.push({
@@ -96,14 +114,16 @@ function count(forms, dropped) {
         entries: all.map(e => ({ base: e.baseId, count: Number(e.count) || 0 })),
       });
     } else if (!own) {
-      let n = 0, kinds = 0, plugin = null;
+      let n = 0, plugin = null;
+      const entries = [];
       for (const e of all) {
         const p = goingOf(e.baseId);
         if (!p) continue;
-        kinds++; n += Number(e.count) || 0; plugin = p;
+        n += Number(e.count) || 0; plugin = p;
+        entries.push({ base: e.baseId, count: Number(e.count) || 0 });
         tally(p, 'CARRIED');
       }
-      if (kinds) out.carried.push({ form: desc, profileId: person ? doc.profileId : null, kinds, items: n, plugin });
+      if (entries.length) out.carried.push({ form: desc, profileId: person ? doc.profileId : null, kinds: entries.length, items: n, plugin, entries });
     }
   }
   return out;
@@ -140,7 +160,7 @@ function print(r, dropped, say) {
         x.kinds + ' kinds, ' + x.items + ' items: ' + x.entries.map(e => e.count + ' x ' + e.base).join(', '));
   }
   for (const x of r.carried) {
-    say('CARRIED ' + x.form + (x.profileId !== null ? ' (profile ' + x.profileId + ')' : '') + ': ' + x.kinds + ' kinds, ' + x.items + ' items from ' + x.plugin);
+    say('CARRIED ' + x.form + (x.profileId !== null ? ' (profile ' + x.profileId + ')' : '') + ': ' + x.kinds + ' kinds, ' + x.items + ' items from ' + x.plugin + ': ' + x.entries.map(e => e.count + ' x ' + e.base).join(', '));
   }
   const stops = rows.reduce((n, [, t]) => n + t.FORM + t.BASE + t.PLACED + t.PERSON, 0);
   say(stops ? 'FORMS THE ENGINE WOULD REFUSE AT START: ' + stops : 'FORMS THE ENGINE WOULD REFUSE AT START: 0');

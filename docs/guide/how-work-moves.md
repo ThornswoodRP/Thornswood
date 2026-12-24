@@ -201,7 +201,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
     by itself in both repositories (the setting "Automatically delete head
     branches", on here since 25 Sep and on the fork since 5 Oct); delete it
     by hand if it was not. A pull request closed without merging gets its
-    branch deleted the same minute.
+    branch deleted too, by `drop-branch.yml` (#10168), unless something was
+    pushed to it since or another open pull request uses it. GitHub keeps the
+    commits, and "Restore branch" on the closed pull request brings it back.
+    The fork's `thornswood-drop-branch.yml` does the same there.
+  - A branch pushed only to measure something, never to merge, is named
+    `measure/<issue>-<what>`. When the last run of `harnesses.yml` on it has
+    ended, `drop-branch.yml` deletes it. Its log holds the result: put that on
+    the issue, with any code worth keeping, since GitHub keeps no copy of a
+    branch that never had a pull request. Push it again for another run.
   - The same moment, on the machine: `git worktree remove` the branch's
     folder and `git branch -D` the local branch (a squash merge leaves it
     looking unmerged to `-d`). Fork worktrees and fork branches too.
@@ -237,6 +245,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
     a held pull request and does not count it; any other pull request open
     more than two days turns the night red. A word in the title is not the
     mark: the nightly reads the label only.
+  - A pull request that waits for another one, or for an issue, says so in a
+    line of its body: `Waits for: #7836`, with several set apart by commas and
+    the engine's written `ThornswoodRP/skymp#468`. Every morning
+    `quiet-pulls.yml` (#10168) hands on each open pull request with nothing on
+    it for two days, to its own thread or to one that takes it over. It leaves
+    one that waits alone, and hands it on the day the last thing it waits for
+    is closed. So nobody has to remember a hold, and one nobody works on is
+    finished or closed before main has moved too far for it to merge.
   - At the start of a session, and before anything is shipped, look at what
     is open: `gh pr list --state open` and `git ls-remote --heads origin`.
     Everything there other than main and work somebody is doing today gets one of two things: fixed and merged, or,

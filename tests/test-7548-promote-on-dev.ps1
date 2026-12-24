@@ -20,9 +20,10 @@
     3. a promotion of that build started before, whatever it ended in (a
        rejected one too), starts nothing again;
     4. a newer build's promotion waiting or running starts nothing;
-    5. only an older automatic promotion with a successful release check and
-       a matching Main approval still waiting is cancelled, even when the
-       run itself says queued;
+    5. an older automatic promotion nobody answered is cancelled before the
+       new one starts, however far it got and whatever its Deployment says;
+       one Patrick approved or rejected, and one somebody started by hand,
+       is not;
     6. a Deployment naming no build-1.3.<n> Release starts nothing;
     7. a read gh refuses stops the step red, starting nothing;
     8. a hotfix's success on a copy of the live server (#9810) starts its
@@ -123,14 +124,11 @@ function Dep([int]$id, [string]$release) { [ordered]@{ id = $id; sha = 'workflow
 function Run-Of([int]$id, [string]$tag, [string]$status, [string]$conclusion, [string]$by) {
     [ordered]@{ id = $id; display_title = "Promote $tag to main"; status = $status; conclusion = $conclusion; html_url = "https://github.com/$R/actions/runs/$id"; head_sha = 'workflow-commit'; head_branch = 'main'; event = 'workflow_dispatch'; actor = [ordered]@{ login = $by }; triggering_actor = [ordered]@{ login = $by } }
 }
-function Main-Receipt([int]$runId, [int]$jobId, [string]$state = 'waiting') {
-    [ordered]@{ state = $state; log_url = "https://github.com/$R/actions/runs/$runId/job/$jobId" }
+# Who reviewed a run, as GitHub answers it.
+function Review([string]$state, [string]$environment = 'Main') {
+    @([ordered]@{ state = $state; user = [ordered]@{ login = 'EvilPatrick06' }; environments = @([ordered]@{ name = $environment }) })
 }
-function Approval-Jobs([string]$status = 'queued') {
-    [ordered]@{ id = 70; name = 'Hold the tag to a Release dev ran'; status = 'completed'; conclusion = 'success' }
-    [ordered]@{ id = 71; name = "Wait for Patrick's approval"; status = $status; conclusion = $null }
-}
-function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}, [hashtable]$jobs = @{}, $hotfixes = @(), [string]$environment = 'Dev', [string]$after = '', $devDeps = @()) {
+function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}, [hashtable]$reviews = @{}, $hotfixes = @(), [string]$environment = 'Dev', [string]$after = '', $devDeps = @()) {
     $table = @{}
     $table["repos/$R/deployments?environment=Main&per_page=30"] = (ConvertTo-Json -InputObject @($mainDeps) -Depth 6 -Compress)
     $table["repos/$R/deployments?environment=Hotfix&per_page=100"] = (ConvertTo-Json -InputObject @($hotfixes) -Depth 6 -Compress)
@@ -141,7 +139,7 @@ function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $run
         $table["repos/$R/deployments/$k/statuses?per_page=1"] = (ConvertTo-Json -InputObject @($status) -Compress)
     }
     $table["repos/$R/actions/workflows/promote-main.yml/runs?per_page=50"] = (ConvertTo-Json -InputObject ([ordered]@{ workflow_runs = @($runs) }) -Depth 6 -Compress)
-    foreach ($k in $jobs.Keys) { $table["repos/$R/actions/runs/$k/jobs?per_page=100"] = (ConvertTo-Json -InputObject @{ total_count = @($jobs[$k]).Count; jobs = @($jobs[$k]) } -Depth 6 -Compress) }
+    foreach ($k in $reviews.Keys) { $table["repos/$R/actions/runs/$k/approvals"] = (ConvertTo-Json -InputObject @($reviews[$k]) -Depth 6 -Compress) }
     foreach ($k in $refuse.Keys) { $table[$k] = '!' }
     $dir = Join-Path $scratch $name
     New-Item -ItemType Directory -Path $dir | Out-Null
@@ -184,48 +182,42 @@ try {
     $c = Case 'newer-run' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 6 'build-1.3.147' 'waiting' '' 'github-actions[bot]'))
     Yes '4. a newer build waiting for approval: nothing is started or cancelled' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'newer build-1\.3\.147')
 
+    # GitHub's own Deployments for the waits, the older run's marked by the
+    # box as build-1.3.276's was on 23 Dec 2026.
     $waitingMain = @((Dep 12 ''), (Dep 11 ''), (Dep 10 'build-1.3.144'))
-    $olderAutomatic = Run-Of 7 'build-1.3.145' 'queued' '' 'github-actions[bot]'
+    $said = @{ 10 = 'success'; 11 = 'failure'; 12 = 'waiting' }
     $olderManual = Run-Of 8 'build-1.3.143' 'waiting' '' 'EvilPatrick06'
-    $receipt = @{ 10 = 'success'; 11 = (Main-Receipt 7 71); 12 = (Main-Receipt 8 71) }
-    $approvalJobs = @(Approval-Jobs) + @{ id = 73; name = 'Say on the board that it waits for Patrick'; status = 'completed'; conclusion = 'success' }
-    $c = Case 'cancel' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic, $olderManual) @{} @{ 7 = $approvalJobs }
-    Yes '5. the older automatic promotion with its Main approval waiting is cancelled even though the run is queued' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch)
-    Yes '   one started by hand is left as it is' (-not ($c.Writes -match 'runs/8/cancel'))
-
-    $jobs = @{ 7 = @(Approval-Jobs 'waiting') }
-    $c = Case 'no-receipt' 'build-1.3.146' $waitingMain @{ 10 = 'success'; 11 = (Main-Receipt 7 72); 12 = (Main-Receipt 8 71) } @($olderAutomatic) @{} $jobs
-    Yes '   waiting receipts from another approval job or run cannot authorize cancellation' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
-    $c = Case 'approval-cleared' 'build-1.3.146' $waitingMain @{ 10 = 'success'; 11 = (Main-Receipt 7 71 'in_progress'); 12 = (Main-Receipt 8 71) } @($olderAutomatic) @{} $jobs
-    Yes '   a Main approval receipt that has moved past waiting cannot authorize cancellation' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
-    $jobs[7] += @{ id = 72; name = "Put it on main"; status = 'in_progress' }
-    $c = Case 'active-deploy' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} $jobs
-    Yes '   a promotion with an active deploy job is left alone even with an old approval receipt' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
-    $jobs[7] = @(Approval-Jobs)
-    $jobs[7][0].conclusion = 'failure'
-    $c = Case 'failed-validation' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} $jobs
-    Yes '   a promotion without a successful release check is left alone' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
-    $c = Case 'unstarted' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} @{ 7 = @() }
-    Yes '   a queued promotion without jobs is left alone' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    foreach ($st in 'waiting', 'queued', 'in_progress', 'pending') {
+        $c = Case "cancel-$st" 'build-1.3.146' $waitingMain $said @((Run-Of 7 'build-1.3.145' $st '' 'github-actions[bot]'), $olderManual) @{} @{ 7 = @() }
+        Yes "5. an older automatic promotion nobody answered is cancelled, then the new one started, while it is $st" ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch)
+        Yes '   one started by hand is left as it is' (-not ($c.Writes -match 'runs/8/cancel'))
+    }
+    $olderAutomatic = Run-Of 7 'build-1.3.145' 'queued' '' 'github-actions[bot]'
+    foreach ($how in 'approved', 'rejected') {
+        $c = Case "answered-$how" 'build-1.3.146' $waitingMain $said @((Run-Of 7 'build-1.3.145' 'in_progress' '' 'github-actions[bot]')) @{} @{ 7 = (Review $how) }
+        Yes "   one Patrick $how is never cancelled" ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    }
+    $c = Case 'answered-elsewhere' 'build-1.3.146' $waitingMain $said @($olderAutomatic) @{} @{ 7 = (Review 'approved' 'gate-test') }
+    Yes '   a review on another environment is no answer on Main' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[1] -eq $dispatch)
     $rerun = Run-Of 7 'build-1.3.145' 'queued' '' 'github-actions[bot]'
     $rerun.triggering_actor.login = 'EvilPatrick06'
-    $c = Case 'manual-rerun' 'build-1.3.146' $waitingMain $receipt @($rerun)
+    $c = Case 'manual-rerun' 'build-1.3.146' $waitingMain $said @($rerun)
     Yes '   a manual rerun of an automatic promotion is left alone' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
-    $c = Case 'refused-approval-receipt' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{ "repos/$R/deployments/11/statuses?per_page=1" = $true } @{ 7 = $approvalJobs }
-    Yes '   a refusal to read the approval receipt stops before any cancellation or dispatch' ($c.Code -ne 0 -and $c.Writes.Count -eq 0)
+    $c = Case 'refused-review' 'build-1.3.146' $waitingMain $said @($olderAutomatic)
+    Yes '   who reviewed it cannot be read: red, nothing cancelled or started' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'who reviewed promotion run 7')
 
     # ---- 8. a hotfix ---------------------------------------------------------
     $hf = @((Dep 40 'build-1.3.146'), (Dep 39 'build-1.3.120'))
     $newer = Run-Of 7 'build-1.3.147' 'waiting' '' 'github-actions[bot]'
-    $wait7 = @{ 7 = $approvalJobs }
-    $c = Case 'hotfix' 'build-1.3.146' $waitingMain $receipt @($newer, $olderManual) @{} $wait7 $hf 'Hotfix'
+    $wait7 = @{ 7 = @() }
+    $c = Case 'hotfix' 'build-1.3.146' $waitingMain $said @($newer, $olderManual) @{} $wait7 $hf 'Hotfix'
     Yes '8. a hotfix goes ahead of a newer build that waits: that one is cancelled and the hotfix started' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch -and $c.Out -match 'is a hotfix and goes first')
-    $c = Case 'hotfix-older' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} $wait7 $hf 'Hotfix'
+    $c = Case 'hotfix-older' 'build-1.3.146' $waitingMain $said @($olderAutomatic) @{} $wait7 $hf 'Hotfix'
     Yes '   and of an older one' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[1] -eq $dispatch)
-    $c = Case 'hotfix-newer-hotfix' 'build-1.3.146' $waitingMain $receipt @($newer) @{} $wait7 (@((Dep 41 'build-1.3.147')) + $hf) 'Hotfix'
+    $c = Case 'hotfix-newer-hotfix' 'build-1.3.146' $waitingMain $said @($newer) @{} $wait7 (@((Dep 41 'build-1.3.147')) + $hf) 'Hotfix'
     Yes '   but not of a newer hotfix' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'newer build-1\.3\.147')
     foreach ($st in 'waiting', 'in_progress', 'queued') {
-        $c = Case "dev-behind-$st" 'build-1.3.150' $waitingMain $receipt @((Run-Of 7 'build-1.3.146' $st '' 'github-actions[bot]')) @{} $wait7 $hf
+        $c = Case "dev-behind-$st" 'build-1.3.150' $waitingMain $said @((Run-Of 7 'build-1.3.146' $st '' 'github-actions[bot]')) @{} $wait7 $hf
         Yes "   while a hotfix's promotion is $st, a Dev build starts and cancels nothing" ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'the hotfix build-1\.3\.146 is')
     }
     $dev150 = @((Dep 31 'build-1.3.151'), (Dep 30 'build-1.3.150'))

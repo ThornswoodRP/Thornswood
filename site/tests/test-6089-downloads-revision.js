@@ -32,8 +32,9 @@ const moduleBox = {};
 const imports = {
   fs: { existsSync: () => false }, path,
   './base': { FILES: 'unused' }, './config': { cfg: { discord: {} } },
-  './pages': { escAttr: String }, './store': { jsonFile: () => ({}) },
+  './pages': { escAttr: String, pageMarkdown: () => '' }, './store': { jsonFile: () => ({}) },
   './feed': { newestSetup, serverRevision: clock }, './news': {},
+  './written': { needTable: () => '' },
   './limits': { publicJson: () => ({ collection: base + '/revisions/99', collectionRevision: 99 }) }
 };
 vm.runInNewContext(read('downloads'), { module: moduleBox, require(name) {

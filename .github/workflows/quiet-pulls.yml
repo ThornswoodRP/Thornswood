@@ -1,0 +1,52 @@
+# Hands every open pull request nobody is moving to somebody, once a day
+# (#10168).
+#
+# WHY. The nightly names each pull request open more than two days on its one
+# issue, which wakes nobody, and a Claude thread that ends leaves its pull
+# request without an owner. On 23 Dec 2026, 98 were open here, 51 of them over
+# nine days old, and most had drifted from main until they could not merge.
+#
+# WHAT IT DOES. scripts/ops/Quiet-Pulls.js, from main, says which ones count,
+# how a pull request says what it waits for, and where they are named: in one
+# comment on the standing "Main approval waits" pull request, which a Claude
+# session is subscribed to and passes on.
+#
+# Its own token may comment on a pull request and read issues, nothing else,
+# and there is no secret. The engine fork and the Bots' repository are public,
+# so it reads their pull requests too. GitHub's ubuntu-latest, never the box.
+name: Quiet pull requests
+on:
+  schedule:
+    # 2:40 PM UTC: 7:40 AM Mountain in winter (MST) and 8:40 AM in summer
+    # (MDT), since the schedule is UTC (#4290). After Bramble's morning sweep,
+    # which moves the Bots' own.
+    - cron: '40 14 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quiet:
+    name: Hand over the quiet pull requests
+    # Main only (#3550): a dispatch on a branch skips it, so only main's code
+    # runs with this job's token.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # A few pages and one read for each thing a pull request waits for. Past
+    # this it is stuck, not slow.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ops/Quiet-Pulls.js
+          sparse-checkout-cone-mode: false
+
+      - name: Name them where a session is listening
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ops/Quiet-Pulls.js

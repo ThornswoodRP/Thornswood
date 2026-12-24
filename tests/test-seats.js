@@ -73,8 +73,11 @@ yes('dev has its own: 5 people, no staff seats over them, voice 5 (Patrick, 12 O
 // ------------------------------------------------------------ the launcher
 // "N of M awake": M is the server's own max, else this build's feed's
 // maxOnline, and never the other channel's (main 30 and dev 5 since 12 Oct).
-yes('the launcher shows N of M awake from the count and the max it has',
-    /if \(c\.Known\) return c\.Now \+ \(c\.Max > 0 \? " of " \+ c\.Max : ""\) \+ " awake";/.test(onlineCs));
+// Only a count the server said is shown: seats beside "no reply" read as an
+// answer (#8908).
+yes('the launcher shows N of M awake from the count and the max it has, and nothing until it reads',
+    /if \(c == null \|\| !c\.Known\) return "";\s*return c\.Now \+ \(c\.Max > 0 \? " of " \+ c\.Max : ""\) \+ " awake";/.test(onlineCs) &&
+    !/"room for "/.test(onlineCs));
 yes('its own server falls back to its own feed\'s number',
     /Count got = AskPort\(cfg, SkyMp\.ResourcePortFor\(cfg\), cfg != null && cfg\.MaxOnline > 0 \? cfg\.MaxOnline : 0\);/.test(onlineCs));
 yes('the other build\'s server has no fallback, only the number it announces',
@@ -691,16 +694,16 @@ async function join(standing, status, channel) {
   if (hblock) {
     const say = function (status) {
       const els = {};
-      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true }; });
-      const document = { getElementById: function (id) { return els[id] || null; } };
+      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull', 'figEmpty'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true, appendChild: function (n) { this.textContent += n.textContent; } }; });
+      const document = { getElementById: function (id) { return els[id] || null; }, createElement: function () { return {}; } };
       vm.runInNewContext(hblock + '\npaintStatus(d);', { document: document, d: { status: status }, String: String, Math: Math });
       return els;
     };
     let e = say({ up: true, online: 3, max: 25 });
-    yes('three of 25: 3 in the world, and not full', e.figOnline.textContent === '3' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
+    yes('three of 25: said so, and not full', e.figOnline.textContent === '3 of 25' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
     e = say({ up: true, online: 25, max: 30, line: 1, full: true });
     yes("full for people at 25 of 30, one waiting (got '" + e.figFull.textContent + "')",
-        e.figFull.hidden === false && e.figFull.textContent === 'Full, 1 waiting' && e.figOnline.textContent === '25');
+        e.figFull.hidden === false && e.figFull.textContent === 'Full, 5 seats kept for staff, 1 waiting' && e.figOnline.textContent === '25 of 30');
     e = say({ up: true, online: 25, max: 30 });
     yes('25 of 30 that the server does not call full is not said to be', e.figFull.hidden === true);
     e = say({ up: true, online: 27, max: 25, line: 2, full: true });

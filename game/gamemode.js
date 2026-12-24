@@ -10482,6 +10482,9 @@ globalThis.__thornswoodChargen = {
       log('chargen', actorId.toString(16), 'could not be dressed:', e);
     }
   },
+  // Whether a cell is the room new characters are made in, which nobody may
+  // hold (the property block, nobodysPlace).
+  isHall: function (cell) { return String(cell || '').toLowerCase() === HALL.desc.toLowerCase(); },
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
@@ -19764,24 +19767,28 @@ log('gamemode loaded:',
     if (known) return known;
     if (looked[id] !== undefined) return looked[id];
 
-    var name = '';
+    // The name the race menu shows, when the plugin holds it as words. A
+    // localized plugin holds a number there, so its editor id is read instead.
+    var name = '', shown = '';
     try {
       var found = mp.lookupEspmRecordById(id);
       var rec = found && found.record;
       var fields = (rec && rec.fields) || [];
       for (var i = 0; i < fields.length; i++) {
-        if (String(fields[i].type) !== 'EDID') continue;
+        var type = String(fields[i].type);
+        if (type !== 'EDID' && !(type === 'FULL' && found.isLocalized === false)) continue;
         var bytes = fields[i].data || [];
         var text = '';
         for (var b = 0; b < bytes.length; b++) {
           if (!bytes[b]) break;
           text += String.fromCharCode(bytes[b]);
         }
-        name = spaced(text);
-        break;
+        if (type === 'FULL') shown = text.trim();
+        else name = spaced(text);
       }
     } catch (e) { name = ''; }
 
+    name = shown || name;
     looked[id] = name;
     return name;
   }
@@ -24802,7 +24809,7 @@ log('gamemode loaded:',
   var TREE_WORDS = {
     vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
     fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
-    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    might:       ['+5% melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
     resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
     toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
     capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
@@ -25193,55 +25200,13 @@ log('gamemode loaded:',
     xp: {},
 
     /*
-      THE STARTING ALLOCATION. NOT IN THE RULEBOOK. Patrick, 20 September:
-      'you should start off with points into specific things based on the
-      profession/sub/class you choose'.
-
-      These points are PLACED, not spent: they land in named sub-skills the
-      moment the pick is made, they are recorded in s.placed as well as
-      s.tree so the panel can draw them as placed, and they cannot be moved.
-      They read like the thing they are: a smith places in Might and Burden,
-      a mage in Capacity and Clarity, a hunter in Precision.
-
-      Kept small on purpose. classes.md: 'Everybody has the same fifteen, and
-      nobody fills more than a few of them.' A class places 1, a profession
-      2, a half 1 and each school of a mage 1, so nobody starts with more
-      than four placed and no single sub-skill can start anywhere near the
-      cap of five.
+      NO POINTS COME WITH A PICK. Patrick, 17 Dec 2026 (R7, 'make it so you
+      start with 5 points that you can choose') and 23 Dec 2026 after trying
+      creation on Dev: everybody starts with just the 5 creation points and
+      places them. A class, a profession, a half or a school places none, so
+      there is no starting allocation here and nothing in the tree that
+      cannot be moved back during creation.
     */
-    placed: {
-      classes: {
-        hunter:   { precision: 1 },
-        fisher:   { vigor: 1 },
-        gatherer: { burden: 1 },
-        miner:    { might: 1 },
-        farmer:   { endurance: 1 }
-      },
-      professions: {
-        warrior:    { vitality: 1, might: 1 },
-        mage:       { capacity: 1, clarity: 1 },
-        alchemist:  { toughness: 1, clarity: 1 },
-        cook:       { fortitude: 1, endurance: 1 },
-        smith:      { might: 1, burden: 1 },
-        enchanter:  { capacity: 1, ward: 1 },
-        tailor:     { agility: 1, efficiency: 1 },
-        woodworker: { endurance: 1, burden: 1 }
-      },
-      halves: {
-        bulwark: { resilience: 1 },   berserker: { might: 1 },
-        blightbrewer: { potency: 1 }, physicker: { clarity: 1 },
-        hearthcook: { vitality: 1 },  confectioner: { fortitude: 1 },
-        platewright: { resilience: 1 }, edgewright: { precision: 1 },
-        bladebinder: { potency: 1 },  wardweaver: { ward: 1 },
-        liverywright: { efficiency: 1 }, haberdasher: { agility: 1 },
-        charburner: { toughness: 1 }, woodwright: { precision: 1 }
-      },
-      schools: {
-        destruction: { potency: 1 },  restoration: { clarity: 1 },
-        alteration: { ward: 1 },      conjuration: { capacity: 1 },
-        illusion: { efficiency: 1 }
-      }
-    },
 
     /*
       WHAT ONE POINT IN A SUB-SKILL IS WORTH. NOT IN THE RULEBOOK.
@@ -25621,28 +25586,28 @@ log('gamemode loaded:',
 
   var FISHING_OFF = 'The fishing plugin is not in this load order.';
   var UNLOCKS = {
-    ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
-    locks: {name:'Pick locks',cost:2,available:true},
-    rob: {name:'Pickpocket',cost:2,available:true},
-    sneak: {name:'Sneak attacks',cost:2,available:true},
-    dual: {name:'Dual wield',cost:1,available:true},
-    saddle: {name:'Fight from the saddle',cost:2,needs:['ride'],available:false,reason:'Synchronized mounted combat is not available yet.'},
-    swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
-    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
+    ride: {lets:'Mount and ride any horse you may use',name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
+    locks: {lets:'Try any lock with a lockpick',name:'Pick locks',cost:2,available:true},
+    rob: {lets:'Take from somebody\'s pockets',name:'Pickpocket',cost:2,available:true},
+    sneak: {lets:'A hit nobody saw coming deals more',name:'Sneak attacks',cost:2,available:true},
+    dual: {lets:'A weapon in each hand',name:'Dual wield',cost:1,available:true},
+    saddle: {lets:'Swing and shoot while riding',name:'Fight from the saddle',cost:2,needs:['ride'],available:false,reason:'Synchronized mounted combat is not available yet.'},
+    swim: {lets:'No sinking in a full heavy set',name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
+    bow: {lets:'Two bows ready, swapped at once',name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
     /*
       The package's eight fishing skills (fishing.ts reads them by these ids).
       Only Fishers fish, so nobody else is offered one (Patrick, 21 Dec 2026),
       and a Fisher has the first for nothing. level is the fishing level a
       skill waits for, from the fishing xp catches give.
     */
-    fisher_1: {name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
-    fisher_2: {name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_3: {name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_4: {name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
-    fisher_5: {name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
-    fisher_6: {name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
-    fisher_7: {name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
-    fisher_8: {name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
+    fisher_1: {lets:'Fish at a fishing spot',name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
+    fisher_2: {lets:'Opens Sea Experience',name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_3: {lets:'A wider zone',name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_4: {lets:'A quarter more fishing XP',name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
+    fisher_5: {lets:'Two fish on one catch in four',name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
+    fisher_6: {lets:'A wider zone still, and a slower fish',name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
+    fisher_7: {lets:'More chests, and gold on some catches',name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
+    fisher_8: {lets:'More rare fish, and gold for a perfect catch',name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
   };
 
   function unlockAvailable(state,id) {
@@ -25690,7 +25655,7 @@ log('gamemode loaded:',
     return Object.keys(UNLOCKS).filter(function(id){return unlockIsFor(s,id);}).map(function(id){
       var u=UNLOCKS[id], owned=holdsUnlock(s,id);
       var available=unlockAvailable(s,id) && !u.staffDisabled;
-      return {id:id,name:u.name,cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
+      return {id:id,name:u.name,lets:u.lets||'',cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
         reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:unlockWaits(s,id)};
     });
   }
@@ -25750,15 +25715,11 @@ log('gamemode loaded:',
                  Reset to what is left over when a rank is reached.
       fishingXp  120                            what catches at fishing spots gave
                  (fishing.ts); fishingLevel is worked out from it at each write
-      placed     { might: 1, burden: 1 }        the part of tree that was
-                 placed by the class, profession and half at creation. It is
-                 counted inside tree as well; this says how much of tree was
-                 never anybody's to move.
   */
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, placed: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
+             work: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -25813,41 +25774,6 @@ log('gamemode loaded:',
       if (own(TREE[attr].skills, skill)) { return TREE[attr].skills[skill]; }
     }
     return null;
-  }
-
-  /*
-    POINTS PLACED BY A PICK. Patrick, 20 September.
-
-    A class, a profession, a half and each of a mage's schools put points
-    into named sub-skills the moment they are taken. They go into tree,
-    because that is what the tree is, and they are remembered in placed,
-    because the panel draws them as placed rather than spent and spendPoint
-    refuses to move them. s.points is not touched: a placed point was never
-    anybody's to spend, and free points come from ranks and nowhere else.
-
-    The cap is respected on the way in, so two picks that name the same
-    sub-skill can never put it over LIMITS.skillCap.
-  */
-  function place(s, where, key) {
-    var table = own(TUNING.placed, where) ? TUNING.placed[where] : null;
-    if (!own(table, key)) { return; }
-    var pts = table[key];
-    if (!s.tree) { s.tree = {}; }
-    if (!s.placed) { s.placed = {}; }
-    for (var skill in pts) {
-      if (!own(pts, skill) || !treeSkill(skill)) { continue; }
-      var was = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
-      var add = Math.min(pts[skill], LIMITS.skillCap - was);
-      if (add <= 0) { continue; }
-      s.tree[skill] = was + add;
-      s.placed[skill] = (own(s.placed, skill) ? (s.placed[skill] || 0) : 0) + add;
-    }
-  }
-
-  /** How much of a sub-skill was placed and cannot be moved. */
-  function placedIn(state, skill) {
-    var s = state || fresh();
-    return (own(s.placed, skill) ? (s.placed[skill] || 0) : 0);
   }
 
   /*
@@ -25972,46 +25898,22 @@ log('gamemode loaded:',
     if (s.cls) { return no('you already have a class, and nobody has two'); }
     s.cls = cls;
     s.ranks[cls] = 'novice';
-    place(s, 'classes', cls);
     return yes(s);
   }
 
-  // #6737: explicit testing exception to the ordinary one-class pick.
-  // Preserve spent tree points, then place the current choices again through
-  // the same capped allocation used at creation. No kit or rank reward.
-  function removePlaced(s) {
-    for (var skill in s.placed) {
-      if (!own(s.placed, skill)) { continue; }
-      if (!treeSkill(skill) || !Number.isInteger(s.placed[skill]) || s.placed[skill] < 0 ||
-          !Number.isInteger(s.tree[skill]) || s.tree[skill] < s.placed[skill]) {
-        return 'the placed skill points cannot be read';
-      }
-    }
-    for (var oldSkill in s.placed) {
-      if (!own(s.placed, oldSkill)) { continue; }
-      s.tree[oldSkill] -= s.placed[oldSkill];
-      if (!s.tree[oldSkill]) { delete s.tree[oldSkill]; }
-    }
-    s.placed = {};
-    return null;
-  }
+  // #6737: explicit testing exception to the ordinary one-class pick. Spent
+  // tree points stay where they are. No kit or rank reward.
   function setClassForTesting(state, cls) {
     if (!own(CLASSES, cls)) { return no('no such class'); }
     var s = clone(state);
     if (s.cls === cls) { return no('that is already the current class'); }
     if (taughtClass(s, cls)) { return no('a Master already taught you that class; end that on Masters in the Esc menu before taking it as your own'); }
     if (s.cls && !own(CLASSES, s.cls)) { return no('the current class cannot be read'); }
-    var invalid = removePlaced(s);
-    if (invalid) { return no(invalid); }
     if (s.cls) { delete s.ranks[s.cls]; delete s.work[s.cls]; }
     s.cls = null;
     var picked = pickClass(s, cls);
     if (!picked.ok) { return picked; }
-    s = picked.state;
-    if (s.prof) { place(s, 'professions', s.prof); }
-    if (s.half) { place(s, 'halves', s.half); }
-    for (var i = 0; i < s.schools.length; i++) { place(s, 'schools', s.schools[i]); }
-    return yes(s);
+    return yes(picked.state);
   }
 
   function changeCount(state, kind) {
@@ -26026,8 +25928,7 @@ log('gamemode loaded:',
   }
   /*
     A class's own unlocks go when the class does, and the points paid for them
-    come back free, as the points the class placed do (Patrick, 20 Dec 2026,
-    q-prof-change-points-2).
+    come back free (Patrick, 20 Dec 2026, q-prof-change-points-2).
   */
   function refundClassUnlocks(s) {
     Object.keys(s.unlocks || {}).forEach(function (id) {
@@ -26036,32 +25937,6 @@ log('gamemode loaded:',
       delete s.unlocks[id];
       if (s.creationSpent) delete s.creationSpent['unlock:'+id];
     });
-  }
-  function placedTotal(s) {
-    var n = 0;
-    for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
-    return n;
-  }
-  /*
-    A CHANGE FREES THE OLD PICK'S POINTS. Patrick, 20 Dec 2026, answer A on
-    q-prof-change-points-2 (#9573): the points the old class or profession
-    placed come off the tree and come back as free points to spend anywhere,
-    and the new pick places none of its own. Points spent from ranks and from
-    creation stay where they were. Placed points are one map, so they are
-    taken off whole and the picks that did not change are placed again; what
-    is left over is what the changed pick had placed.
-  */
-  function freeChangedPlacement(before, next, kind) {
-    if (removePlaced(next)) { return; }
-    if (kind === 'class') {
-      if (next.prof) { place(next, 'professions', next.prof); }
-      if (next.half) { place(next, 'halves', next.half); }
-      for (var i = 0; i < (next.schools || []).length; i++) { place(next, 'schools', next.schools[i]); }
-    } else if (next.cls) {
-      place(next, 'classes', next.cls);
-    }
-    var freed = placedTotal(before) - placedTotal(next);
-    if (freed > 0) { next.points = (Number(next.points) || 0) + freed; }
   }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
@@ -26073,7 +25948,6 @@ log('gamemode loaded:',
     var next = result.state;
     if (kind === 'profession') { dropOldKnowledge(state, next); }
     spendPool(next,cost,'change:'+kind);
-    freeChangedPlacement(state, next, kind);
     if (kind === 'class') refundClassUnlocks(next);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
@@ -26202,12 +26076,9 @@ log('gamemode loaded:',
         JSON.stringify((s.schools || []).slice().sort()) === JSON.stringify(checked.state.schools.slice().sort())) {
       return no('that is already the current profession and choice');
     }
-    var invalid = removePlaced(s);
-    if (invalid) { return no(invalid); }
     halvesOf(s.prof).forEach(function (key) { delete s.ranks[key]; delete s.work[key]; });
     s.prof = null; s.half = null; s.schools = []; s.spells = null;
     delete s.staffPoints; delete s.staffSpells; delete s.weave;
-    if (s.cls) { place(s, 'classes', s.cls); }
     var picked = pickProfession(s, prof, halfOrSchools);
     if (!picked.ok) { return picked; }
     // Each profession gets its canonical starting spell points once. Returning
@@ -26245,8 +26116,6 @@ log('gamemode loaded:',
       s.schools = sch;
       for (var j = 0; j < sch.length; j++) { s.ranks[sch[j]] = 'novice'; }
       s.spells = { points: LIMITS.mageStartSpells, known: [] };
-      place(s, 'professions', 'mage');
-      for (var k = 0; k < sch.length; k++) { place(s, 'schools', sch[k]); }
       return yes(s);
     }
 
@@ -26260,8 +26129,6 @@ log('gamemode loaded:',
     // An Enchanter starts with staff spell points the way a mage starts with
     // spell points (#1128).
     if (prof === 'enchanter') { s.staffPoints = LIMITS.enchanterStartStaff; }
-    place(s, 'professions', prof);
-    place(s, 'halves', half);
     return yes(s);
   }
 
@@ -26636,7 +26503,6 @@ log('gamemode loaded:',
     if (!isMaster) { return no('the third school comes with Master'); }
     s.schools.push(school);
     s.ranks[school] = 'novice';
-    place(s, 'schools', school);
     return yes(s);
   }
 
@@ -26646,9 +26512,8 @@ log('gamemode loaded:',
     ONE POINT IN, AND NOTHING EVER OUT. amount is read because the panel and
     the chat line both hand their words straight through, and '/spend might
     -1' used to spend a point INTO Might, the opposite of what was asked.
-    Anything but one point in is refused, which is also what stops a placed
-    point being moved: placed points are in tree, they count against the cap
-    like any other, and there is no door here that takes one back out.
+    Anything but one point in is refused; during creation the creation
+    points come back out through refundCreationPoints, and nothing else does.
   */
   /*
     WHY A POINT CANNOT GO IN THIS SKILL, or '' when it can (#9823). A skill
@@ -26672,14 +26537,13 @@ log('gamemode loaded:',
   /*
     THE TREE AS THE MENU DRAWS IT (#9823): every branch in the drawing's
     order, its groups and skills, what a point gives and what the perk does in
-    the drawing's words, and for this character the points in each, the part
-    of them placed by a pick, and whether a point can go in and why not. The
+    the drawing's words, and for this character the points in each and whether a point can go in and why not. The
     menu draws this and keeps no table of its own, so a skill added here is
     on the page with nothing changed there.
 
       [{ name: 'Combat', groups: [{ key: 'weapons', name: 'Weapons',
          skills: [{ key: 'onehanded', name: 'One-handed', points: 2,
-                    placed: 0, cap: 5, perPoint: '+5% one-handed damage',
+                    cap: 5, perPoint: '+5% one-handed damage',
                     gives: { OneHandedMod: 5 },
                     perk: { key: 'riposte', name: 'Riposte', does: '...',
                             inGame: false, held: false },
@@ -26697,7 +26561,7 @@ log('gamemode loaded:',
           var k = TREE[gk].skills[key], words = own(TREE_WORDS, key) ? TREE_WORDS[key] : ['', '', ''];
           var points = (s.tree && own(s.tree, key) && Number(s.tree[key])) || 0;
           var why = skillShut(s, key);
-          skills.push({ key: key, name: k.name, points: points, placed: placedIn(s, key),
+          skills.push({ key: key, name: k.name, points: points,
             cap: LIMITS.skillCap, perPoint: words[0],
             gives: own(TUNING.perPoint, key) ? TUNING.perPoint[key] : {},
             perk: { key: k.perk, name: words[1], does: words[2], inGame: k.perkIn !== false,
@@ -26717,7 +26581,7 @@ log('gamemode loaded:',
     var found = treeSkill(skill);
     if (!found) { return no('no such sub-skill'); }
     if (amount !== undefined && amount !== null && Number(amount) !== 1) {
-      return no('a point goes in one at a time, and a point already placed cannot be moved');
+      return no('a point goes in one at a time');
     }
     var shut = skillShut(s, skill);
     if (shut) { return no(shut); }
@@ -26730,7 +26594,7 @@ log('gamemode loaded:',
   }
 
   // Only the hall may call these. The grant is recorded once on the
-  // character, and a refund never touches points placed by a trade or class.
+  // character, and a refund gives back only what the creation points bought.
   function creationPoints(state) {
     if (state.creationPointsGranted) return state;
     var s = clone(state);
@@ -26746,16 +26610,6 @@ log('gamemode loaded:',
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
     if (skill !== 'all' && !treeSkill(skill) && !/^unlock:/.test(skill)) return no('no such sub-skill');
     var accounts=s.creationSpent||{};
-    if (!Number.isSafeInteger(s.creationLeft)) {
-      // Legacy in-progress creation had only the shared five-point grant.
-      var left=Math.min(5,Number(s.points)||0), budget=5-left;
-      accounts={};
-      Object.keys(s.tree||{}).forEach(function(key){
-        var used=Math.min(budget,Math.max(0,Number(s.tree[key]||0)-placedIn(s,key)));
-        if (used) {accounts[key]=used; budget-=used;}
-      });
-      s.creationLeft=left;
-    }
     // The last bought first, so an unlock comes back before the one it stands on.
     var keys=skill==='all'?Object.keys(accounts).reverse():[skill], refunded=0;
     keys.forEach(function(key){
@@ -26771,12 +26625,11 @@ log('gamemode loaded:',
         return;
       }
       if (!treeSkill(key)) return;
-      var movable=Math.max(0,Number(s.tree[key]||0)-placedIn(s,key));
-      var take=Math.min(available,movable,skill==='all'?Infinity:1);
+      var take=Math.min(available,Number(s.tree[key]||0),skill==='all'?Infinity:1);
       if (!take) return;
       s.tree[key]-=take; accounts[key]-=take; refunded+=take;
     });
-    if (!refunded) return no('there are no unplaced creation points to take back');
+    if (!refunded) return no('there are no creation points to take back');
     s.points+=refunded;
     s.creationLeft=(Number(s.creationLeft)||0)+refunded;
     s.creationSpent=accounts;
@@ -27468,7 +27321,7 @@ log('gamemode loaded:',
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
     nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies,
-    placedIn: placedIn, has: own,
+    has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
     rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
@@ -33806,7 +33659,7 @@ module.exports = {
   }
 
   function holderOf(building) {
-    if (!Object.prototype.hasOwnProperty.call(claims, building) || isPublicDungeon(building)) { return null; }
+    if (!Object.prototype.hasOwnProperty.call(claims, building) || nobodysPlace(building)) { return null; }
     var c = claims[building];
     var days = lapseDays();
     if (days > 0 && Date.now() > lapsesAt(c)) {
@@ -33861,6 +33714,50 @@ module.exports = {
   }
 
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
+  var CREATION_ROOM_CLAIM = 'This is where new characters are made, so nobody can claim it.';
+
+  /*
+    WHAT NOBODY MAY HOLD. Patrick, 23 Dec 2026: "Nobody should be able to
+    claim the creation hall." The door table lists every door the plugins
+    place, so the claim is where a place is refused, and this is the one
+    question every claim, grant, prompt and register read asks:
+
+      - the room new characters are made in. The creation block answers for
+        it out of chargen.json, the record that puts people there, so the
+        rule goes with the room when it moves. The rule used to be a cell
+        named in last-plugin-policy.json, and it stayed on the old hall when
+        creation moved to the cellar (#9614);
+      - a public dungeon, and a gate standing inside one. A room of a dungeon
+        is known by its own id. A gate in a dungeon that is a world of its
+        own (Labyrinthian and its tier copies) is a site named after the
+        door, so it is asked about the world it stands in.
+
+    Answers what a person who tries is told, or '' for a place like any other.
+  */
+  function nobodysPlace(building) {
+    if (isCreationRoom(building)) { return CREATION_ROOM_CLAIM; }
+    return isPublicDungeon(building) || isDungeonGate(building) ? PUBLIC_DUNGEON_CLAIM : '';
+  }
+
+  function isCreationRoom(cell) {
+    var chargen = g.__thornswoodChargen;
+    return !!(cell && chargen && typeof chargen.isHall === 'function' && chargen.isHall(cell));
+  }
+
+  // Where a gate stands never changes, so each is read once.
+  var gateInDungeon = {};
+  function isDungeonGate(building) {
+    // Only a site named after one of its own doors is a gate; the rest are rooms.
+    if (!building || buildingOf(building) !== building) { return false; }
+    if (Object.prototype.hasOwnProperty.call(gateInDungeon, building)) { return gateInDungeon[building]; }
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || typeof loot.tierOf !== 'function') { return false; }
+    var world = '';
+    try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
+    if (!world) { return false; }
+    gateInDungeon[building] = loot.tierOf(world) > 0;
+    return gateInDungeon[building];
+  }
 
   /*
     WHOSE HOLD A BUILDING IS IN (#2551). Patrick, 16 October, answer C: a
@@ -34336,7 +34233,7 @@ module.exports = {
       line.left = DOOR_MEMORY_MS - since;
       // By plugin (#6245): the owner's script finds each in its own game.
       line.d.push(cellDoor);
-    } else if (building && !isPublicDungeon(keyBuilding(building))) {
+    } else if (building && !nobodysPlace(keyBuilding(building))) {
       // At a public dungeon's door, the base behind it (#9587); the doors under the line stay the ones here.
       var keyed = keyBuilding(building);
       var held = holderOf(keyed);
@@ -34459,8 +34356,9 @@ module.exports = {
                            'the server knows which one it is.');
       return true;
     }
-    if (isPublicDungeon(building)) {
-      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+    var nobodys = nobodysPlace(building);
+    if (nobodys) {
+      toProfile(profileId, nobodys);
       return true;
     }
     var held = holderOf(building);
@@ -34618,8 +34516,9 @@ module.exports = {
       toProfile(profileId, how.why);
       return true;
     }
-    if (isPublicDungeon(building)) {
-      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+    var nobodys = nobodysPlace(building);
+    if (nobodys) {
+      toProfile(profileId, nobodys);
       return true;
     }
     var pid = Number((parts && parts[2]) || 0) || 0;
@@ -35287,7 +35186,7 @@ module.exports = {
     var own = [];
     if (!profileId) { return own; }
     for (var h in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, h) || isPublicDungeon(h)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, h) || nobodysPlace(h)) { continue; }
       var held = holderOf(h);
       // A faction's base is its people's too (#8110). See A FACTION'S BASE.
       if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) { own.push(String(h)); }
@@ -37700,7 +37599,7 @@ module.exports = {
   function rentDue() {
     var out = [];
     for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, b) || nobodysPlace(b)) { continue; }
       if (countRent(claims[b], Date.now())) { out.push(b); }
     }
     if (out.length) { save(); }
@@ -43273,6 +43172,7 @@ module.exports = {
         keep a claim on, and furniture is the building's;
       - outside a dungeon, a cave or a sewer, whose chests fill again from
         the place's tier for whoever comes next (the dungeon loot block);
+      - not in the room new characters are made in (isCreationRoom);
       - not a trade ship's or a cart stop's crate, which opens its panel;
       - not in a building somebody holds: what is inside a held building
         is its holder's already (#6883), and the holder's own chests need
@@ -43424,6 +43324,10 @@ module.exports = {
     var out = { desc: desc, cell: cell, why: '' };
     if (id >= 0xff000000 || desc.indexOf(':') < 0) {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
+      return out;
+    }
+    if (isCreationRoom(cell)) {
+      out.why = CREATION_ROOM_CLAIM;
       return out;
     }
     if (isPublicDungeonStorage(cell)) {
@@ -44315,7 +44219,7 @@ module.exports = {
       seen[id]=true;
       var hold=holdOfBuilding(id), c=holderOf(id);
       if (holds.indexOf(hold)<0) return;
-      if (isPublicDungeon(id) && !c) return;
+      if (nobodysPlace(id) && !c) return;
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
         owing:rentOwing(id,true)});
@@ -44428,7 +44332,7 @@ module.exports = {
                     owing: (ours || staff) ? rentOwing(building) : [] };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -59786,18 +59690,6 @@ return module.exports;
       schools: s.schools || [],
       ranks: s.ranks || {},
       tree: s.tree || {},
-      // The part of tree that was placed by the class, profession and half
-      // at creation. The panel draws these as placed rather than spent, and
-      // nothing takes one back out.
-      placed: s.placed || {},
-      /*
-        What each class, profession, half and school places (#7168), the
-        table progression's place() reads, sent only while creating. Then a
-        class and a profession are the panel's until Confirm, so the panel adds
-        up what its own picks will place and the tree shows them before the
-        server has them. In the world every pick is already sent and in tree.
-      */
-      placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
@@ -60208,32 +60100,20 @@ return module.exports;
     };
   }
 
-  // Permanent purchases are available on Dev with the matching native engine.
-  // The realm setting can disable them without removing earned unlocks.
-  // The separate scoped test mode does not spend or grant permanent points.
+  // Ride a horse and Fight from the saddle are bought wherever the engine
+  // seats riders (its mount authority), on every server: features ship on,
+  // so no realm or setting turns them off (Patrick, 23 Dec 2026: he could
+  // not find Ride a horse; it was offered on Dev only). The Dev-only test
+  // list that let named characters ride without the skill went with it.
   function mountedPolicy(actorId, s) {
     s.mountPolicy = 0;
     s.mountPurchases = 0;
     delete s.mountTest;
     if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
     try {
-      var settings = mp.getServerSettings() || {};
-      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
-      if (settings.thornswoodMountedSkillsEnabled !== false) {
-        s.mountPolicy = 1;
-        s.mountPurchases = 1;
-      }
-      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
-        var desc = mp.getDescFromId(actorId);
-        var profile = Number(mp.get(actorId,'profileId'));
-        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
-          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
-        });
-        if (test) {
-          s.mountPolicy = 1;
-          s.mountTest = {ride:true,saddle:test.saddle===true};
-        }
-      }
+      if (mp.supportsMountAuthority() !== true) return;
+      s.mountPolicy = 1;
+      s.mountPurchases = 1;
     } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
   }
 
@@ -60260,6 +60140,11 @@ return module.exports;
       s = active.state;
     }
     s.v = 1;
+    // A class, a profession, a half or a school once placed points of its own
+    // and kept a record of them (placed). Nothing places points now (Patrick,
+    // 17 and 23 Dec 2026) and nothing reads the record, but it stays on saved
+    // characters, so the points it names can still be told apart until
+    // Patrick decides whether they stay (test-7168, part E).
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -97202,9 +97087,8 @@ module.exports = {
     if (kind==='tree') {
       var returned=0;
       Object.keys(s.tree || {}).forEach(function(key) {
-        var keep=Number((s.placed||{})[key])||0;
-        returned+=Math.max(0,Number(s.tree[key]||0)-keep);
-        if (keep) s.tree[key]=keep; else delete s.tree[key];
+        returned+=Math.max(0,Number(s.tree[key]||0));
+        delete s.tree[key];
       });
       Object.keys(s.unlocks||{}).forEach(function(id){returned+=Math.max(0,Number(s.unlocks[id])||0);});
       var creationRefund=0;
@@ -97381,7 +97265,7 @@ module.exports = {
     Object.keys(T.tree).forEach(function (attr) {
       Object.keys(T.tree[attr].skills).forEach(function (key) {
         var k = T.tree[attr].skills[key];
-        tree.push({ key: key, name: k.name, group: T.tree[attr].name, points: Number((s.tree || {})[key]) || 0, placed: P.placedIn(s, key) });
+        tree.push({ key: key, name: k.name, group: T.tree[attr].name, points: Number((s.tree || {})[key]) || 0 });
         perks.push({ name: (named[k.perk] && named[k.perk].name) || k.perk, has: held.indexOf(k.perk) >= 0, skill: key, from: k.name });
       });
     });
@@ -97438,12 +97322,12 @@ module.exports = {
     } else if (a.what === 'skill') {
       var skill = view(actorId).tree.filter(function (k) { return k.key === key; })[0], cap = P.TABLE.limits.skillCap;
       if (!skill) { return { ok: false, said: 'There is no such skill.' }; }
-      if (!whole(n, skill.placed, cap)) { return { ok: false, said: skill.name + ' takes ' + skill.placed + ' to ' + cap + ' points.' }; }
+      if (!whole(n, 0, cap)) { return { ok: false, said: skill.name + ' takes 0 to ' + cap + ' points.' }; }
       if (n === skill.points) { return { ok: false, said: skill.name + ' has ' + n + ' already.' }; }
       s.tree = Object.assign({}, s.tree);
       if (n) { s.tree[key] = n; } else { delete s.tree[key]; }
       // No more of it can be handed back at creation than is there.
-      if (s.creationSpent && s.creationSpent[key] > n - skill.placed) { s.creationSpent[key] = n - skill.placed; }
+      if (s.creationSpent && s.creationSpent[key] > n) { s.creationSpent[key] = n; }
       note = skill.name + ' from ' + skill.points + ' to ' + n; told = 'Staff changed your skill tree: ' + note + '.';
     } else { return { ok: false, said: 'There is no such change.' }; }
     C.writeState(actorId, s, true);
@@ -97466,7 +97350,7 @@ module.exports = {
       { word: '/setprofession', role: 'admin', syntax: '/setprofession <profession> <half or school,school> for <person>',
         text: 'Change another character\'s profession at Novice, keeping their knowledge.' },
       {word:'/resetprogression',role:'admin',syntax:'/resetprogression class|profession|tree <person>',
-        text:'Restore a free class or profession change, or return spent tree points while keeping placed points.'}] });
+        text:'Restore a free class or profession change, or return spent tree points.'}] });
   }
 })();
 // ==== end thornswood staff progression ====

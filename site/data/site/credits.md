@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`7d1b479f`](https://github.com/ThornswoodRP/skymp/tree/7d1b479fcd4ff348fcec2a47952076a719c86ee9).
+[`b4008fce`](https://github.com/ThornswoodRP/skymp/tree/b4008fce3a9cab044c3cc560034bd7e9c38111f5).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...7d1b479f)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...b4008fce)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -140,14 +140,14 @@ shows every line of it.
 **The launcher** carries four libraries for proximity voice: Concentus
 2.2.3, by Logan Stromberg, the Opus codec written in C# from the Opus
 reference library by Xiph.Org and its contributors, under the Opus BSD
-licence; SharpSRTP 0.6.0, by Lukas Volf, which encrypts each call, under the
-MIT licence; SharpDTLS 0.0.2, also by Lukas Volf, a DTLS dependency of
+licence; SharpSRTP 0.7.0, by Lukas Volf, which encrypts each call, under the
+MIT licence; SharpDTLS 0.1.0, also by Lukas Volf, a DTLS dependency of
 SharpSRTP under the MIT licence; and BouncyCastle 2.7.0, by the Legion of the Bouncy Castle, the
 cryptography SharpSRTP is built on, under the MIT licence. Their licences are
 at the bottom of this page, and their sources are on GitHub:
 [Concentus](https://github.com/lostromb/concentus) at commit `9edc8dcd`,
-[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `4a7015bc`,
-[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `2d9ce3c5` and
+[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `342c74c9`,
+[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `d99c5bf7` and
 [BouncyCastle](https://github.com/bcgit/bc-csharp) at commit `4007498b`.
 It also carries NLayer 3.0.1, by Mark
 Heath, Andrew Ward and contributors, the MP3 decoder it plays its menu theme
@@ -361,7 +361,7 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The MIT licence in the SharpDTLS source at commit `d99c5bf7`.
 
 ```text
 MIT License

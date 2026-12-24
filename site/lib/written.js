@@ -17,7 +17,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { knownBody, roadmapBody, writtenBody };
+module.exports = { knownBody, needTable, roadmapBody, writtenBody };
 
 const { escAttr, listText, listTime, pageHtml } = require('./pages');
 
@@ -116,17 +116,28 @@ function classesBody(p) {
     folds((about ? [{ title: 'What replaced levelling', body: about }] : []).concat(other));
 }
 
+/* What somebody needs before they start, on How to join and on Download.
+   The server's build and how many files a free account clicks through are
+   join.md's own, never typed here. first adds what stops a first install:
+   How to join says it in its steps, Download nowhere else. */
+function needTable(text, first) {
+  const build = /(?:\*\*|<strong>)(1\.\d+\.\d+)/.exec(text);
+  const files = first && /(\d+)\s+files,\s+from\s+(\d+)\s+mods/.exec(text);
+  const rows = [['Skyrim Special Edition', 'On Steam, any build'], build && ['Server build', build[1]],
+    ['Anniversary Edition', 'Not required'], ['Vortex', 'With a free Nexus Mods account'],
+    ['Mod Organizer', 'Cannot install the collection'],
+    first && ['Adult content', 'Turned on in your Nexus Mods settings, or Nexus hides the collection'],
+    files && ['On a free Nexus account', 'Slow download pressed once for each of ' + files[1] + ' files']].filter(Boolean);
+  return '<h2>What you need</h2><div class="tw"><table><tbody>' +
+    rows.map((r) => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table></div>';
+}
+
 /* How to join: what is needed as a table, its long form in a fold, and the
-   steps. The server's build is the page's own, never typed here. */
+   steps. */
 function joinBody(p) {
   const need = p.sections[0];
   if (!need || need.title !== 'What you need') return null;
-  const build = /<strong>(1\.\d+\.\d+)<\/strong>/.exec(need.body);
-  const rows = [['Skyrim Special Edition', 'On Steam, any build'], build && ['Server build', build[1]],
-    ['Anniversary Edition', 'Not required'], ['Vortex', 'With a free Nexus Mods account'],
-    ['Mod Organizer', 'Cannot install the collection']].filter(Boolean);
-  return '<h2>What you need</h2><div class="tw"><table><tbody>' +
-    rows.map((r) => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</tbody></table></div>' +
+  return needTable(need.body) +
     folds([{ title: 'What you need, in full', body: need.body }]) +
     '<h2>Steps</h2>' + folds(p.sections.slice(1), true);
 }

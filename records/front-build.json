@@ -1,6 +1,6 @@
 {
-  "forkCommit": "7d1b479fcd4ff348fcec2a47952076a719c86ee9",
-  "builtUtc": "2026-12-23T21:52:15Z",
+  "forkCommit": "b4008fce3a9cab044c3cc560034bd7e9c38111f5",
+  "builtUtc": "2026-12-23T23:20:22Z",
   "builtWith": "node v22.24.0, yarn@1.22.22",
   "files": {
     "02687b2110d1a50a6b4e194282ab8deb.svg": {
@@ -188,8 +188,8 @@
       "bytes": 409
     },
     "build.js": {
-      "sha256": "aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b",
-      "bytes": 2441338
+      "sha256": "57ab3d6a699024565bfff8e6e5694feed2a336b300244f744da76037ee512663",
+      "bytes": 2441277
     },
     "c1aa44800eaab2708600c244af65efb4.mp3": {
       "sha256": "3b3dcbffd4803b38658b3f9015f79f9af75272d71ed8544e79cacd4a1819a090",

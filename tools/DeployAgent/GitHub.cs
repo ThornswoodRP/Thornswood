@@ -34,6 +34,8 @@ public sealed class WorkflowRun
     [JsonPropertyName("path")] public string Path { get; set; } = "";
     [JsonPropertyName("head_branch")] public string HeadBranch { get; set; } = "";
     [JsonPropertyName("event")] public string Event { get; set; } = "";
+    /// <summary>The run's own title; promote-main.yml's names the build it promotes.</summary>
+    [JsonPropertyName("display_title")] public string Title { get; set; } = "";
 }
 
 public sealed class RunApproval

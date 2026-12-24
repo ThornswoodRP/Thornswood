@@ -95,10 +95,8 @@ The count still resets at each rank: 100, then 250, then 600.
 
 ## What you are handed
 
-The profession places 1 in Capacity (+10 magicka) and 1 in Clarity
-(+10% magicka recovery). Each school you hold places one more, named
-on that school's page. Two schools can land on the same sub-skill.
-Clarity from the profession plus Clarity from Restoration is 2, not 1.
+The profession and its schools place no skill points: everybody starts
+with the same 5 to place. See [Skill tree](../skill-tree.md).
 
 ## Archmage
 

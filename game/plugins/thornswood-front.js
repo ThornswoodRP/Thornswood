@@ -35,9 +35,13 @@
   // ours: this file does nothing at all. Unreadable: carry on, as before.
   //
   // Ours is the address in Thornswood.ini's ServerAddress line when there is
-  // one, and the game's own name below when there is not: the launcher writes
-  // that name into server-ip, never the box's address (#3690), so a server
-  // move is a DNS record and nothing here.
+  // one, and the game's own name below when there is not. Since #8908 the
+  // launcher writes the address it looked that name up to into server-ip, so
+  // the game needs no lookup of its own, with the name beside it as
+  // thornswood-name and the address it wrote as thornswood-address. A
+  // server-ip that is still that address is read as the name; one another
+  // launcher wrote over it is not. The launcher looks the name up at every
+  // Play, so a server move is still a DNS record and nothing here (#3690).
   //
   // This is the one copy (issue #485). The other plugins in game/plugins hold
   // no check of their own: this file publishes it below as
@@ -57,7 +61,11 @@
       } catch (e) { }
       let raw = fs.readFileSync('Data/Platform/Plugins/skymp5-client-settings.txt', 'utf8');
       if (raw.charCodeAt(0) === 0xFEFF) { raw = raw.slice(1); }
-      ip = String((JSON.parse(raw) || {})['server-ip'] || '').trim();
+      const doc = JSON.parse(raw) || {};
+      ip = String(doc['server-ip'] || '').trim();
+      const wrote = String(doc['thornswood-address'] || '').trim();
+      const named = String(doc['thornswood-name'] || '').trim();
+      if (ip && named && ip === wrote) { ip = named; }
     } catch (e) { return true; }
     if (ip && ours.indexOf(ip) < 0) {
       try { skyrimPlatform.printConsole('[thornswood] the client points at ' + ip + ', not this server. Every Thornswood plugin idle.'); } catch (e) { }
@@ -938,7 +946,14 @@
   const client = (function () {
     try { return JSON.parse(readText(CLIENT_SETTINGS)) || {}; } catch (e) { return {}; }
   })();
-  const HOST = String(client['server-ip'] || '');
+  // ADDRESS is where the game connects, server-ip, which the launcher writes
+  // as the address it looked the server's name up to (#8908), so nothing here
+  // asks this PC's own lookup (DNS). HOST is the server's name, which says
+  // which server this is: the chat's secure address and the favourites key go
+  // by it. A server-ip somebody else wrote is both.
+  const ADDRESS = String(client['server-ip'] || '');
+  const HOST = (ADDRESS && client['thornswood-name'] && ADDRESS === String(client['thornswood-address'] || ''))
+    ? String(client['thornswood-name']) : ADDRESS;
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
@@ -956,7 +971,7 @@
   */
   const SERVER_PORT = Number(client['server-port']) || 7777;
   const RESOURCE_PORT = SERVER_PORT === 7777 ? 3000 : SERVER_PORT + 1;
-  const RESOURCE_URL = HOST ? 'http://' + HOST + ':' + RESOURCE_PORT : '';
+  const RESOURCE_URL = ADDRESS ? 'http://' + ADDRESS + ':' + RESOURCE_PORT : '';
 
   /*
     The token that says which profile may join the voice room.
@@ -1639,7 +1654,7 @@
     try {
       sp.storage.authGameData = { local: { profileId: id } };
       const ip = sp.storage.targetIp;
-      const host = String((typeof ip === 'string' && ip) || HOST || '');
+      const host = String((typeof ip === 'string' && ip) || ADDRESS || '');
       const port = (typeof sp.storage.targetPort === 'number' && sp.storage.targetPort) ||
                    Number(client['server-port']) || 7777;
       sp.mpClientPlugin.createClient(host, port);
@@ -4578,20 +4593,43 @@
   function previewLightRef(light) {
     return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
   }
+  function previewLightBase() { return sp.Game.getFormFromFile(0x803, 'RaceMenu.esp'); }
+  /*
+    Puts light, made switched off, at the height of the person's head and that
+    far ahead of them (behind them below 0), on this machine alone. light.id is
+    its reference: SkyrimPlatform's Papyrus wrappers belong to the current
+    update, so placed and failed are called in one of their own and look it up
+    again. The You page's picture stands in two of these (portraitLights).
+  */
+  function placePreviewLight(light, player, base, ahead, placed, failed) {
+    const ref = player.placeAtMe(base, 1, false, true);
+    if (!ref) { return false; }
+    light.id = ref.getFormID();
+    const heading = player.getAngleZ() * Math.PI / 180;
+    try {
+      void ref.moveTo(player, ahead * Math.sin(heading), ahead * Math.cos(heading), player.getHeight(), false).then(
+        () => sp.once('update', guard('preview light placed', placed)),
+        e => sp.once('update', guard('preview light placement failed', () => failed(e))),
+      );
+    } catch (e) { failed(e); }
+    return true;
+  }
+  function deletePreviewLight(light) {
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete a preview light:', e));
+  }
   function clearPreviewLight() {
     const light = previewLight;
     previewLight = null;
     previewLightWanted = true;
-    if (!light || !light.owned) { return; }
-    const ref = previewLightRef(light);
-    if (!ref) { return; }
-    ref.disableNoWait(false);
-    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+    if (light && light.owned) { deletePreviewLight(light); }
   }
 
   function startPreviewLight() {
     const player = sp.Game.getPlayer();
-    const base = sp.Game.getFormFromFile(0x803, 'RaceMenu.esp');
+    const base = previewLightBase();
     if (!player || !base) { return; }
     // The initialized event comes after the menu opens. Reuse the stock
     // light if RaceMenu already made one, and leave ownership with its script.
@@ -4615,28 +4653,18 @@
       if (!previewLightWanted) { existing.disableNoWait(false); }
       return;
     }
-    const ref = player.placeAtMe(base, 1, false, true);
-    if (!ref) { return; }
-    // SkyrimPlatform's Papyrus wrappers belong to the current update.
-    const light = { id: ref.getFormID(), owned: true, ready: false };
+    const light = { id: 0, owned: true, ready: false };
     previewLight = light;
-    const heading = player.getAngleZ() * Math.PI / 180;
-    const onMoveFailed = e => {
+    if (!placePreviewLight(light, player, base, 60, () => {
+      if (previewLight !== light || !raceMenuOpen()) { return; }
+      const placed = previewLightRef(light);
+      if (!placed) { previewLight = null; return; }
+      light.ready = true;
+      if (previewLightWanted) { placed.enableNoWait(false); }
+    }, e => {
       if (previewLight === light) { clearPreviewLight(); }
       log('could not position the RaceMenu preview light:', e);
-    };
-    try {
-      void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
-        () => sp.once('update', guard('race menu preview light placed', () => {
-          if (previewLight !== light || !raceMenuOpen()) { return; }
-          const placed = previewLightRef(light);
-          if (!placed) { previewLight = null; return; }
-          light.ready = true;
-          if (previewLightWanted) { placed.enableNoWait(false); }
-        })),
-        e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
-      );
-    } catch (e) { onMoveFailed(e); }
+    })) { previewLight = null; }
   }
 
   sp.on('modEvent', guard('race menu preview light', e => {
@@ -10235,6 +10263,43 @@
   let portraitStatus = '';
   let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
   let portraitKept = false;    // the picture of this opening is on this machine
+  let portraitLights = null;   // while the character is live: one before them and one behind, { id, on, gone }
+  /*
+    A light of their own, so they show at night and in a cave as they do by
+    day. One before them and one behind, since dragging walks the camera around
+    them. The race menu's light, on this machine alone (placePreviewLight).
+  */
+  function lightPortrait() {
+    const player = sp.Game.getPlayer(), base = previewLightBase();
+    portraitLights = [];
+    if (!player || !base) { return; }
+    const lights = portraitLights;
+    for (const ahead of [60, -60]) {
+      const light = { id: 0, on: false, gone: false };
+      if (!placePreviewLight(light, player, base, ahead, () => {
+        if (portraitLights !== lights) { return; }
+        const placed = previewLightRef(light);
+        if (placed) { placed.enableNoWait(false); light.on = true; } else { light.gone = true; }
+      }, e => {
+        light.gone = true;
+        if (portraitLights === lights) { deletePreviewLight(light); }
+        log('could not position a light of the character portrait:', e);
+      })) { continue; }
+      lights.push(light);
+    }
+  }
+  function darkenPortrait() {
+    const lights = portraitLights;
+    portraitLights = null;
+    if (lights) { lights.forEach(light => { if (!light.gone) { deletePreviewLight(light); } }); }
+  }
+  /* Whether every light that could be placed is lit, for the picture that is kept. */
+  function portraitLit() {
+    return portraitLights.every(light => {
+      const ref = light.on && !light.gone && previewLightRef(light);
+      return light.gone || !!ref && !ref.isDisabled();
+    });
+  }
   /* The picture kept from the last time, to the page: nothing here until the first one is. */
   function sendPortraitPicture(profile) {
     let picture = null;
@@ -10284,6 +10349,7 @@
       return;
     }
     if(!portraitProfile){
+      darkenPortrait();
       if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
       return;
     }
@@ -10296,10 +10362,13 @@
       portraitNative=false;state='unavailable';
     }
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
-    // Kept once an opening, facing the camera; the engine answers true once they stand in the hole.
-    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI)portraitKept=sp.saveCharacterPortrait(portraitProfile);
+    if(state!=='live')darkenPortrait();
+    else if(!portraitLights)lightPortrait();
+    // Kept once an opening, facing the camera and lit; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
-  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  // The old world owns the lights, and this event has no VM to take them away with.
+  sp.on('preLoadGame',guard('portrait before load',()=>{portraitLights=null;stopPortrait();}));
   sp.on('loadGame',guard('portrait after load',stopPortrait));
   sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
   // <<< character portrait: end <<<

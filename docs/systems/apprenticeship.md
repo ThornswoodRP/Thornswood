@@ -50,9 +50,8 @@ master, or you (Patrick, 4 October). Ranks you already earned on that
 half stay. Further ranks stop, and the count waits at the next
 threshold again.
 
-The sister half does not hand you that half's placed skill point.
-You get the placed point of the half you picked, and no second line
-from owning the other one at novice. A rank you do earn on it, once
+The sister half gives no second line from owning it at novice. A rank
+you do earn on it, once
 a master has taken you on, hands the same skill-tree point any rank
 hands. See [Skill tree](skill-tree.md).
 
@@ -105,10 +104,8 @@ says the ceiling is the teaching, not a rank you have failed to grind.
 The count of work on a taught half is kept, and it sits at the novice
 ceiling. It never raises the rank, however long you spend on it.
 
-An outside trade does not change your profession. It does not hand
-you that profession's placed points, and it does not hand you that
-half's placed point. It does not give you the class that feeds the
-trade. A smith taught to cook is not a farmer. A tailor taught a
+An outside trade does not change your profession, and it does not give
+you the class that feeds the trade. A smith taught to cook is not a farmer. A tailor taught a
 school is not a mage.
 
 Two in a life. Either of you can end one. Ending it takes the novice
@@ -126,8 +123,7 @@ They hold 2 spells at most, novice, learned from the tome. The three
 gates on [Magic and the College](magic.md) still apply: a semester's
 point and a place under those 2, the spell is novice, and a novice
 spell needs nothing below it. They do not earn the mage's stored spell
-points. They do not pick schools in the Esc menu. They do not receive the
-school's placed point.
+points. They do not pick schools in the Esc menu.
 
 At the College, a study desk hands them 1 spell point in a
 semester, and it can only be spent on a novice spell of the school they
