@@ -160,6 +160,12 @@ function nameFor(reader, speaker) {
   for as long as it kept sending. So reading stops past OWNS_REPLY_MAX, and
   the whole exchange has OWNS_WAIT_MS from the moment it is asked; either is
   unchecked, like anything else unexpected here.
+
+  The reason says when the deadline was due and when it was given up, both
+  counted from the moment of asking by this service's own clock (#9962). A
+  /token answered at 9.5 s instead of 3 s on a busy machine could not say
+  whether the deadline was wrong or this process was not run in time; a
+  timer given up well after it was due is the second.
 */
 const OWNS_REPLY_MAX = 64 * 1024;
 const OWNS_WAIT_MS = 3000;
@@ -168,6 +174,7 @@ function owns(ticket, profileId, then) {
   const mod = /^https:/i.test(SITE) ? require('https') : require('http');
 
   const payload = JSON.stringify({ ticket: ticket, profileId: profileId });
+  const asked = Date.now();
   let done = false;
   let late = null;
   const finish = (v, why) => { if (!done) { done = true; clearTimeout(late); then(v, why || ''); } };
@@ -212,8 +219,10 @@ function owns(ticket, profileId, then) {
     });
   } catch (e) { finish('unchecked', 'could not start the ownership request'); return; }
 
+  const due = Date.now() + OWNS_WAIT_MS;
   late = setTimeout(() => {
-    finish('unchecked', 'ownership request reached its deadline');
+    finish('unchecked', 'ownership request reached its deadline (due at ' + (due - asked) +
+                        ' ms, given up at ' + (Date.now() - asked) + ' ms)');
     req2.destroy();
   }, OWNS_WAIT_MS);
   req2.on('error', () => finish('unchecked', 'ownership request failed in transit'));
