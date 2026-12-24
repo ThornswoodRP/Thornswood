@@ -512,10 +512,15 @@ def _keep_newest(mine):
 
 def notes_said(name, body):
     """The hash of what a post is made from: the Release's name and its notes
-       as they are read, each picture's line in its one full form. So a post
-       made while a link to a picture was read as words is made again."""
+       as they are read, each picture's line in its one full form, and past
+       one block how many of its pictures are drawn. So a post made while a
+       link to a picture was read as words, or while only the first four
+       pictures were drawn, is made again."""
     lines = [line.replace('- [', '- ![', 1) if line.startswith('- [') and news_picture(line[2:].strip()) else line
              for line in str(body or '').split('\n')]
+    drawn = min(len(_news_picture_lines(lines)[0]), NEWS_PICTURES)
+    if drawn > NEWS_BLOCK:
+        lines.append('\u0000%d pictures' % drawn)
     return hashlib.sha256((str(name or '') + '\u0000' + '\n'.join(lines)).encode('utf-8')).hexdigest()[:32]
 
 

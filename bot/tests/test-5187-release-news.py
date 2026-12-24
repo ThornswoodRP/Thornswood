@@ -694,6 +694,18 @@ done, _ = edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKE
 yes('a post made while a picture was read as a link is brought to show it, once',
     done == [('main', 'build-1.3.130', 'edited')] and [i['url'] for i in b.seen[0][2]['images']] == ['https://thornswood.net/news-board.webp']
     and 'news-board' not in b.seen[0][2]['description'] and edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)[0] == [])
+# build-1.3.284's post, of the same day, drew four of its five pictures.
+FIVE = 'See the new menus\n- Five pages.\n' + '\n'.join('- [Page %d](https://thornswood.net/news-page-%d.webp)' % (n, n) for n in range(5))
+full = FIVE.replace('- [Page', '- ![Page')
+state['said']['main']['build-1.3.130']['notes'] = hashlib.sha256(('build-1.3.130\u0000' + full).encode('utf-8')).hexdigest()[:32]
+b = Bring('edited')
+five_now = {'build-1.3.130': {'name': 'build-1.3.130', 'body': FIVE}}
+done, _ = edits(state, five_now, b)
+yes('a post made while only four pictures were drawn is brought to show its fifth, once',
+    done == [('main', 'build-1.3.130', 'edited')] and len(b.seen[0][2]['images']) == 5 and edits(state, five_now, b)[0] == [])
+four = '\n'.join(full.split('\n')[:6])
+yes('  and the record of one with four stays as it was, so its post is left alone',
+    bot.notes_said('x', four) == hashlib.sha256(('x\u0000' + four).encode('utf-8')).hexdigest()[:32])
 b = Bring('edited')
 yes('a Release GitHub did not list is left alone', edits(state, {}, b) == ([], []) and b.seen == [])
 
