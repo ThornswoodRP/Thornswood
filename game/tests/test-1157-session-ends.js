@@ -395,7 +395,7 @@ function game() {
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Game: {
         getPlayer: function () {
           return { getPositionX: function () { return 0; }, getPositionY: function () { return 0; },

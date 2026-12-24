@@ -273,7 +273,7 @@ function ownerGame(w, fits) {
   const me = {getWorldSpace:()=>game.outdoors?{getFormID:()=>game.place}:null, getParentCell:()=>({getFormID:()=>game.place}),
     getPositionX:()=>game.pos[0], getPositionY:()=>game.pos[1], getPositionZ:()=>game.pos[2],
     setPosition:(x,y,z)=>Promise.resolve().then(()=>{calls.push('move');game.pos=[x,y,z];})};
-  const sp = {storage:{},printConsole:msg=>calls.push(msg),Game:{getPlayer:()=>me},Ui:{isMenuOpen:n=>n==='Loading Menu'&&game.loading},
+  const sp = {storage: require('../../tests/fixtures/engine-storage')(),printConsole:msg=>calls.push(msg),Game:{getPlayer:()=>me},Ui:{isMenuOpen:n=>n==='Loading Menu'&&game.loading},
     Debug:{toggleCollisions:()=>calls.push('collision'),setGodMode:v=>calls.push('god:'+v)},
     checkDungeonGeometry:(cell,points)=>{
       if(game.busy) throw new Error('A dungeon geometry request is already queued');

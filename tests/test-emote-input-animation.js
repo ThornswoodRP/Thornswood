@@ -18,7 +18,7 @@ function fixture() {
     throw new Error('absent');
   },appendFileSync(){},writeFileSync(){}};
   const T={ready:true,isTyping:()=>false,hasFocus:()=>false,claimFocus(){},js(text){labels.push(text);return true;}};
-  const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(line){printed.push(String(line));},storage:{},
+  const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(line){printed.push(String(line));},storage: require('./fixtures/engine-storage')(),
     Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x2a000?null:{id})},Utility:{isInMenuMode:()=>native(()=>busy)},browser:{isFocused:()=>focused},
     TESModPlatform:{setWeaponDrawnMode:(pc,mode)=>pins.push(mode)},
     hooks:{sendAnimationEvent:hook.target},hooksStorage:hook.storage,

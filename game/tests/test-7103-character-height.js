@@ -181,7 +181,7 @@ if (prop) {
   const ctx = {
     refr: ref, state: {}, value: height(early), get: key => key === 'appearance' ? nord : undefined,
     sp: {
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Ui: { isMenuOpen: () => menuOpen },
       callNative: (scope, name, self, actor, firstPerson, female, node, key, scale) => {
         if (scope !== 'NiOverride' || self !== undefined || actor !== ref || !female || node !== 'NPC') throw Error('wrong transform');

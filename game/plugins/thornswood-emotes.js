@@ -272,7 +272,9 @@ function emoteByName(name) {
 const SLOT_PROPERTY = 'thornswoodEmoteSlots';
 let slotsAsked = {}, slotsOf = 0;
 function slotsNow() {
-  const model = (sp.storage && sp.storage.ownerModel) || {};
+  // By type: a key nobody has set in storage is a function (the fork's storageProxy.js).
+  const owner = sp.storage && sp.storage.ownerModel;
+  const model = owner && typeof owner === 'object' ? owner : {};
   const kept = Array.isArray(model[SLOT_PROPERTY]) ? model[SLOT_PROPERTY] : [];
   // Another character's asks are not this one's.
   if (slotsOf !== model.refrId) { slotsOf = model.refrId; slotsAsked = {}; }
@@ -1115,7 +1117,9 @@ sp.on('spellCast', guard('spellCast', (e) => {
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
-  const consumed = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  // By type, as slotsNow reads its own: nobody has eaten or drunk yet is a function.
+  const eaten = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  const consumed = eaten && typeof eaten === 'object' ? eaten : null;
   if (consumed && (!T.ready || Date.now() >= consumed.expires)) {
     delete sp.storage.thornswoodConsumeAnimation;
   } else if (consumed && canPlayAnimation()) {

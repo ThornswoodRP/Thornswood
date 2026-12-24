@@ -507,7 +507,7 @@ if (C && typeof C.used === 'function') {
     return {
       pc: pc,
       sp: {
-        storage: {},
+        storage: require('../../tests/fixtures/engine-storage')(),
         printConsole: function (line) { log.push('console ' + line); },
         Game: {
           fighting: true,
@@ -670,7 +670,7 @@ if (controlsBlock && pulseControlsSrc) {
    ['activate', 'isActivateControlsEnabled'], ['journal', 'isJournalControlsEnabled']].forEach(function (p) {
     Game[p[1]] = function () { return flags[p[0]] !== false; };
   });
-  const fsp = { storage: {}, Game: Game };
+  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Game: Game };
   const H = new Function('sp', 'Date', 'var seatedInFurniture = false;\n' + controlsBlock.replace('  function pulseControls() {', '') + pulseControlsSrc +
     '\nreturn { heldOff: heldOff, line: pulseControls };')(fsp, { now: function () { return 1000; } });
   yes('nothing held: nothing named', H.heldOff().length === 0 && H.line() === ', controls on');

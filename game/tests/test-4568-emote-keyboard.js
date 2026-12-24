@@ -23,7 +23,7 @@ function rig(srv=slotsServer(),id=0xff000001){
   p.doc.createElementNS=(_,tag)=>p.doc.createElement(tag);
   const pc={getFormID:()=>0x14,isWeaponDrawn:()=>false,sheatheWeapon(){},getParentCell:()=>null,getItemCount:()=>1};
   const model={refrId:id};
-  const sp={storage:{ownerModel:model},on(name,fn){(events[name]||=([])).push(fn);},printConsole(){},
+  const sp={storage: require('../../tests/fixtures/engine-storage')({ownerModel:model}),on(name,fn){(events[name]||=([])).push(fn);},printConsole(){},
     Game:{getPlayer:()=>pc,getFormFromFile:()=>null},Utility:{isInMenuMode:()=>false},
     browser:{isFocused:()=>!!p.claimed},TESModPlatform:{setWeaponDrawnMode(){}},
     hooks:{sendAnimationEvent:{add(){}}},hooksStorage:require('../../tests/hook-scripts').newHooksStorage(),Debug:{notification(){},sendAnimationEvent(_,name){played.push(name);}}};
