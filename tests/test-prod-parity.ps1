@@ -61,7 +61,11 @@ function Facts { $x = [ordered]@{
         @{ proto = 'udp'; address = '0.0.0.0'; port = 7787; process = 'node' }, @{ proto = 'tcp'; address = '0.0.0.0'; port = 7788; process = 'node' },
         @{ proto = 'udp'; address = '0.0.0.0'; port = 443; process = 'caddy' }, @{ proto = 'tcp'; address = '0.0.0.0'; port = 135; process = 'svchost' },
         @{ proto = 'tcp'; address = '::'; port = 445; process = 'System' }, @{ proto = 'udp'; address = '0.0.0.0'; port = 123; process = 'svchost' },
-        @{ proto = 'udp'; address = '0.0.0.0'; port = 5353; process = 'svchost' }, @{ proto = 'udp'; address = '::'; port = 5355; process = 'svchost' })
+        @{ proto = 'udp'; address = '0.0.0.0'; port = 5353; process = 'svchost' }, @{ proto = 'udp'; address = '::'; port = 5355; process = 'svchost' },
+        # #10224: on the box's own addresses, as the box has them.
+        @{ proto = 'tcp'; address = '203.0.113.5'; port = 139; process = 'System' }, @{ proto = 'udp'; address = '203.0.113.5'; port = 137; process = 'System' },
+        @{ proto = 'udp'; address = '203.0.113.5'; port = 138; process = 'System' }, @{ proto = 'udp'; address = '203.0.113.5'; port = 3478; process = 'thornswood-turn' },
+        @{ proto = 'udp'; address = '203.0.113.5'; port = 3479; process = 'thornswood-turn' })
     tasks = @(
         @{ name = 'Thornswood Server'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Dev Server'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Voice'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Dev Voice'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
@@ -70,7 +74,9 @@ function Facts { $x = [ordered]@{
         @{ name = 'Thornswood Load'; user = 'SYSTEM'; triggers = @('Time') }, @{ name = 'Thornswood Disk History'; user = 'SYSTEM'; triggers = @('Daily') },
         @{ name = 'Thornswood Runner Logs'; user = 'SYSTEM'; triggers = @('Daily') }, @{ name = 'Thornswood Bridge'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Gate'; user = 'SYSTEM'; triggers = @('Boot') }, @{ name = 'Thornswood Tunnel'; user = 'LOCAL SERVICE'; triggers = @('Event') },
-        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') })
+        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') },
+        @{ name = 'Thornswood Dev TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Main TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
+        @{ name = 'Thornswood Send Backups'; user = 'SYSTEM'; triggers = @('Event') })
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
@@ -222,6 +228,24 @@ try {
     T ($x.Code -eq 1 -and $x.Out -match ('REVIEW  listener udp ' + ($pol.roles.dev.minPort + 2) + ': expected thornswood-turn only, in dev''s ' + $pol.roles.dev.minPort + ' to ' + $pol.roles.dev.maxPort + ' \(records/turn/relay-policy\.json\), found public node')) 'another program on a port in the relay range is a row'
     T ($x.Out -match ('REVIEW  listener udp ' + ($pol.roles.main.maxPort + 1) + ': expected not listed in the record, found public thornswood-turn')) 'the relay on a udp port past its range is still a port nobody wrote down'
     T ($x.Out -match ('REVIEW  listener tcp ' + ($pol.roles.dev.minPort + 4) + ': expected not listed in the record')) 'a tcp port with a relay port''s number is not in the udp range'
+
+    # #10224: the relay's own two ports, tasks and firewall rules, by the names
+    # and ports the relay policy and Install-PionRelay.ps1 give them.
+    $rt = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json
+    $pion = Get-Content (Join-Path $repo 'scripts\turn\Install-PionRelay.ps1') -Raw
+    T ($pion.Contains('$ruleName=''Thornswood-''+$Role+''-TURN-UDP''')) 'Install-PionRelay.ps1 names its rule Thornswood-<role>-TURN-UDP'
+    $tr = Facts
+    foreach ($role in 'dev', 'main') {
+        $q = $pol.roles.$role
+        T (@($rt.listeners | Where-Object { $_.proto -eq 'udp' -and $_.port -eq $q.udpPort -and $_.process -eq 'thornswood-turn' -and $_.why }).Count -eq 1) "the record lists the $role relay's port, udp $($q.udpPort), as the relay policy has it"
+        T (@($rt.tasks | Where-Object { $_.name -eq $q.taskName -and $_.user -eq 'LOCAL SERVICE' -and $_.why }).Count -eq 1) "  and its task, $($q.taskName), as LOCAL SERVICE"
+        $tr.inboundRules += @{ name = "Thornswood-$role-TURN-UDP"; displayName = "Thornswood-$role-TURN-UDP"; protocol = 'UDP'; ports = @([string]$q.udpPort, "$($q.minPort)-$($q.maxPort)"); remote = @('Any') }
+    }
+    $x = Run $tr ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'a box with both relays'' firewall rules on has nothing to review'
+    $tr = Facts; ($tr.listeners | Where-Object { $_.port -eq $pol.roles.main.udpPort }).process = 'node'
+    $x = Run $tr ''
+    T ($x.Out -match ('REVIEW  listener udp ' + $pol.roles.main.udpPort + ': expected any thornswood-turn, found address node')) 'another program on the main relay''s port is caught'
 
     # #5357: the site's modules, each held by name, and one only the box has.
     $m = Facts
