@@ -692,7 +692,11 @@ try {
     $liveDoor = [ordered]@{ site = 'https://door.harness.invalid'; key = 'harness-door-key-not-a-real-one'; passKey = 'harness-pass-key-not-a-real-one' }
     Put (Join-Path $root 'private\door.json') ($liveDoor | ConvertTo-Json)
     Put (Join-Path $root 'data\book.txt') 'the character book'
+    # Last written a day ago, so the log writer moves it to its dated name at
+    # the next roll or start (#2166) whatever the hour. Written as today's, it
+    # kept its name only while this run did not cross midnight (#10217).
     Put (Join-Path $root 'thornswood.log') 'the gamemode log'
+    [IO.File]::SetLastWriteTime((Join-Path $root 'thornswood.log'), (Get-Date).AddDays(-1))
     $before = Tree $root
     $running = Owner $P
 
@@ -776,7 +780,9 @@ try {
         (Get (Join-Path $root 'world\w.txt')) -eq 'every character' -and (Get (Join-Path $root 'private\door.json')) -match 'site')
     Yes '  and the runtime data came too, while what the payload ships is the new one' (
         (Get (Join-Path $root 'data\book.txt')) -eq 'the character book' -and (Get (Join-Path $root 'data\shipped.txt')) -eq 'shipped v2')
-    Yes '  and the logs were carried, not deleted' ((Get (Join-Path $root 'thornswood.log')) -eq 'the gamemode log')
+    $aged = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $_.Name -match '^thornswood\.log\.\d+$' })
+    Yes ('  and the logs were carried, not deleted, the gamemode''s from an earlier day under one dated name (' + $aged.Count + ' there)') (
+        $aged.Count -eq 1 -and (Get $aged[0].FullName) -eq 'the gamemode log')
     $prev = @(Beside '.prev-*')
     Yes '  and the old root is kept beside it as .prev, with what it shipped' (
         $prev.Count -eq 1 -and (Get (Join-Path $prev[0] 'gamemode.js')) -eq '// v1' -and
