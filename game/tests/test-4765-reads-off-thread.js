@@ -197,7 +197,7 @@ if (READER && PASS_PROFILE && PASS_BLOCK) {
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') { f.handler = fn; } }, storage: {}, readFileInBackground: d.readFileInBackground },
+    sp: { on: function (ev, fn) { if (ev === 'update') { f.handler = fn; } }, storage: require('../../tests/fixtures/engine-storage')(), readFileInBackground: d.readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return d.fs; },
     readText: function () { d.syncReads++; return ''; },

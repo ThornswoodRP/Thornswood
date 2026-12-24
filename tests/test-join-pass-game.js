@@ -380,7 +380,7 @@ door(null);
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: {}, readFileInBackground: readFileInBackground },
+    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: require('./fixtures/engine-storage')(), readFileInBackground: readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return fakeFs; },
     tellServer: function (line) { f.sent.push(line); },
@@ -406,7 +406,7 @@ door(null);
   yes('a file that is not a pass is not sent', f.sent.length === 0);
   f.now += 5000; f.file = mint({ p: 701, s: 'dev', i: T0, x: T0 + 600000 }) + '\r\n'; f.round();
   yes('another character\'s pass, left from before a change of character, is not sent or stored (#3128)',
-      f.sent.length === 0 && !box.sp.storage.thornswoodJoinPass);
+      f.sent.length === 0 && !('thornswoodJoinPass' in box.sp.storage));
   f.now += 5000; f.file = p1 + '\r\n'; f.round();
   yes('the launcher\'s pass is sent as "/joinpass <pass>" as soon as it is there', f.sent.length === 1 && f.sent[0] === '/joinpass ' + p1);
   f.now += 1000; f.round();
@@ -420,10 +420,10 @@ door(null);
 
   // The pass's own key, for the fork's login challenge (#1320).
   const st = box.sp.storage;
-  yes('no key file: nothing is put in storage for the login', st.thornswoodJoinPass === undefined);
+  yes('no key file: nothing is put in storage for the login', !('thornswoodJoinPass' in st));
   const K2 = 'k2-the-key-the-site-gave-with-p2';
   f.now += 5000; f.key = p1.split('.')[2] + ' ' + K2; f.round();
-  yes('a key named for another pass is not paired with this one', st.thornswoodJoinPass === undefined);
+  yes('a key named for another pass is not paired with this one', !('thornswoodJoinPass' in st));
   f.now += 5000; f.key = p2.split('.')[2] + ' ' + K2 + '\r\n'; f.round();
   yes('the key named for this pass goes in storage beside it',
       !!st.thornswoodJoinPass && st.thornswoodJoinPass.pass === p2 && st.thornswoodJoinPass.key === K2);

@@ -144,7 +144,7 @@ function fixture() {
   const sp = {
     on(name, fn) { (handlers[name] || (handlers[name] = [])).push(fn); },
     printConsole() { },
-    storage: {},
+    storage: require('../../tests/fixtures/engine-storage')(),
     Game: { getPlayer: () => native(() => actor), getFormFromFile: () => native(() => null) },
     Utility: { isInMenuMode: () => native(() => st.menu) },
     browser: { isFocused: () => false },

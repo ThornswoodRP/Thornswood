@@ -79,7 +79,7 @@ function rig() {
     Game: { getPlayer: function () { return pc; } },
     Utility: { wait: function () { return { then: function () { } }; } },
     ObjectReference: { from: function () { return null; } },
-    storage: {}
+    storage: require('../../tests/fixtures/engine-storage')()
   };
   const api = fn(
     sp,
