@@ -384,6 +384,7 @@ class Placed(object):
         self.shape, self.pos, self.R, self.s = shape, pos, R, scale
         self.tilted = _tilted(R)
         self.tris = shape.n
+        self._bands = {}
         if self.tilted:
             # Its outline and heights from its model's box placed: what is
             # looked at near a station is its triangles.
@@ -457,11 +458,46 @@ class Placed(object):
         if not self.tilted:
             mp = [self._in2(p) for p in poly]
             k, q = self.s, self.pos[2]
-            return self.shape.touches(mp, _box_of(mp), (zlo - q) / k, (zhi - q) / k)
+            return self._touches_band(mp, _box_of(mp), (zlo - q) / k, (zhi - q) / k)
         for i in self._near(box, zlo, zhi):
             part = self._part(i, zlo, zhi)
             if part and overlap(poly, part):
                 return True
+        return False
+
+    def _touches_band(self, poly, box, zlo, zhi):
+        """Shape.touches, in the model's frame, with what each square of the
+        model holds from zlo to zhi high kept for the next stations tried
+        at the same heights: a search tries thousands of spots at its anchor's
+        heights, and each would cut the same triangles again (#4673)."""
+        band = self._bands.get((zlo, zhi))
+        if band is None:
+            # The anchor's band and the floors of the spots near it, a few
+            # at a time.
+            if len(self._bands) >= 4:
+                self._bands.clear()
+            band = self._bands[(zlo, zhi)] = {}
+        sh, b, C = self.shape, self.shape.b, Shape.CELL
+        seen = set()
+        for gx in range(int(math.floor(box[0] / C)), int(math.floor(box[2] / C)) + 1):
+            for gy in range(int(math.floor(box[1] / C)), int(math.floor(box[3] / C)) + 1):
+                held = band.get((gx, gy))
+                if held is None:
+                    held = []
+                    for i in sh.grid.get((gx, gy), ()):
+                        o = 6 * i
+                        if b[o + 5] < zlo or b[o + 2] > zhi:
+                            continue
+                        part = clip(sh.tri(i), zlo, zhi)
+                        if part:
+                            held.append((i, b[o], b[o + 1], b[o + 3], b[o + 4], part))
+                    band[(gx, gy)] = held
+                for i, x0, y0, x1, y1, part in held:
+                    if x1 <= box[0] or x0 >= box[2] or y1 <= box[1] or y0 >= box[3] or i in seen:
+                        continue
+                    seen.add(i)
+                    if overlap(poly, part):
+                        return True
         return False
 
     def distance(self, x, y, a, box, zlo, zhi, best):
@@ -499,7 +535,18 @@ class Placed(object):
 
         def apart(x0, y0, x1, y1):
             return k * math.hypot(max(x0 - m[2], 0.0, m[0] - x1), max(y0 - m[3], 0.0, m[1] - y1))
-        cells = sorted((apart(gx * C, gy * C, gx * C + C, gy * C + C), g) for g in sh.grid
+        # Only the squares within best of the station's box can hold a nearer
+        # triangle: with a bound, those are looked up, not every square of the
+        # model (a room's walls and floor are hundreds of them).
+        if best < 1e8:
+            r = best / k
+            gx0, gx1 = int(math.floor((m[0] - r) / C)), int(math.floor((m[2] + r) / C))
+            gy0, gy1 = int(math.floor((m[1] - r) / C)), int(math.floor((m[3] + r) / C))
+            keys = ([(gx, gy) for gx in range(gx0, gx1 + 1) for gy in range(gy0, gy1 + 1) if (gx, gy) in sh.grid]
+                    if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) < len(sh.grid) else sh.grid)
+        else:
+            keys = sh.grid
+        cells = sorted((apart(gx * C, gy * C, gx * C + C, gy * C + C), g) for g in keys
                        for gx, gy in (g,))
         seen = set()
         for low, g in cells:

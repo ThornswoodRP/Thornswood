@@ -11,7 +11,7 @@
   thing near a station as that.
 
   This runs tests/model-shapes-cases.py, which holds both to made-up models
-  in a made-up Data folder, without the game (its header lists S1 to S12).
+  in a made-up Data folder, without the game (its header lists S1 to S13).
 
     R1  the model shape cases pass
 */

@@ -860,12 +860,17 @@ class Spot(object):
                     self.buckets.setdefault((bx, by), []).append(i)
 
     def near(self, boxes):
+        return [self.things[i] for i in self.ids(boxes)]
+
+    def ids(self, boxes):
+        """The places in things of every thing whose bounds may meet one of
+        the upright boxes (x0, y0, x1, y1), in order."""
         seen = set()
         for x0, y0, x1, y1 in boxes:
             for bx in range(int(math.floor(x0 / self.BUCKET)), int(math.floor(x1 / self.BUCKET)) + 1):
                 for by in range(int(math.floor(y0 / self.BUCKET)), int(math.floor(y1 / self.BUCKET)) + 1):
                     seen.update(self.buckets.get((bx, by), ()))
-        return [self.things[i] for i in sorted(seen)]
+        return sorted(seen)
 
     def boxes(self, ob):
         return [(ob[0], ob[1], ob[3], ob[4]), self.k['user']]
@@ -1002,8 +1007,13 @@ class Spot(object):
         wx = [x + lx * c + ly * s for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
         wy = [y - lx * s + ly * c for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
         bx0, by0, bx1, by1 = min(wx), min(wy), max(wx), max(wy)
+        # Within a bound, only the things whose bounds come that near, by the
+        # spot's index of the floor.
+        ids = (self.ids([(bx0 - bound, by0 - bound, bx1 + bound, by1 + bound)]) if bound < 1e8
+               else range(len(self.things)))
         order = []
-        for i, t in enumerate(self.things):
+        for i in ids:
+            t = self.things[i]
             if not t['solid'] or self.ignores(t, 0) or t['hi'] < z + CLEAR_BELOW or t['lo'] > z + CLEAR_ABOVE:
                 continue
             b = t['box']

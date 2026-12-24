@@ -40,6 +40,11 @@ thing as that. This holds both to made-up models in a made-up Data folder:
   S12 bsa.read_one, by bsa.index, gives a file the bytes bsa.read gives it,
       compressed, with its name in its data, or stored the other way from
       its archive
+  S13 what makes the measure faster changes no answer: among a room of
+      walls, floor and clutter, a reference's touches kept per height band
+      is the shape's own test, the nearest thing found within 30 units is
+      the one found looking everywhere, and a model's nearest triangle
+      looked for within a bound is the one found without it
 
 Read only, apart from its own temporary folder.
 """
@@ -358,6 +363,73 @@ for n, kw in enumerate(({'compressed': True}, {'embed': True}, {'compressed': Tr
                 and bsa.read_one(path, idx, 'meshes/t/none.nif') is None)
 yes('S12 a file read alone from an archive\'s index is what reading the archive whole gives, '
     'compressed, with names in its data, or stored the other way', all(same), repr(same))
+
+# S13: the same answers, faster.
+import random  # noqa: E402
+rnd = random.Random(4673)
+
+
+def blob(n, r, h):
+    return [tuple((cx + rnd.uniform(-8, 8), cy + rnd.uniform(-8, 8), cz + rnd.uniform(-8, 8)) for _ in range(3))
+            for cx, cy, cz in [(rnd.uniform(-r, r), rnd.uniform(-r, r), rnd.uniform(0, h)) for _ in range(n)]]
+
+
+def slab(x0, y0, x1, y1, z0, z1, n):
+    out = []
+    for i in range(n):
+        for j in range(n):
+            ax, bx = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+            az, bz = z0 + (z1 - z0) * j / n, z0 + (z1 - z0) * (j + 1) / n
+            ay, by = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n
+            q = [(ax, ay, az), (bx, by, az), (bx, by, bz), (ax, ay, bz)]
+            out += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    return out
+
+
+room = ms.Shape(slab(-256, 256, 256, 256, 0, 380, 8) + slab(256, -256, 256, 256, 0, 380, 8)
+                + [((-256, -256, 0), (256, -256, 0), (256, 256, 0)), ((-256, -256, 0), (256, 256, 0), (-256, 256, 0))])
+kinds = [room] + [ms.Shape(blob(n, r, h)) for n, r, h in ((120, 30, 40), (300, 50, 90), (80, 20, 160))]
+things, refs = [], []
+for k in range(40):
+    sh = room if k < 4 else kinds[1 + k % 3]
+    x, y = ((k % 2) * 512 - 256, (k // 2) * 512 - 256) if k < 4 else (rnd.uniform(-500, 500), rnd.uniform(-500, 500))
+    tilt = (0.0, 0.0) if k % 7 else (0.12, -0.08)
+    P = ms.Placed(sh, [x, y, rnd.uniform(-4, 4)], wb.rot3(tilt[0], tilt[1], rnd.uniform(0, 6.28)), rnd.choice((1.0, 0.8, 1.3)))
+    refs.append(P)
+    things.append(st.thing('r%d' % k, 'T%d' % k, wb.hull(P.points), P.lo, P.hi, True, shape=P))
+kind = st.KINDS['gem']
+
+
+class FineSpot(st.Spot):
+    BUCKET = 16.0       # squares smaller than the 30 units, so a lookup short of them shows
+
+
+spot = FineSpot(kind, None, things, 0.0, None, False)
+ob = (-40.0, -25.0, 0.0, 40.0, 25.0, 90.0)
+bad = []
+for n in range(600):
+    x, y, a, z = rnd.uniform(-500, 500), rnd.uniform(-500, 500), rnd.uniform(0, 6.28), rnd.choice((0.0, 0.0, 3.5, -2.0))
+    poly = wb.rect(x, y, a, (ob[0], ob[1], ob[3], ob[4]))
+    box = st.box_of(poly)
+    for zlo, zhi in ((66.0, 80.0), (z + 6.0, z + 140.0)):
+        for P in refs:
+            if P.tilted:
+                continue
+            k, q = P.s, P.pos[2]
+            mp = [P._in2(c) for c in poly]
+            if P.touches(poly, box, zlo, zhi) != P.shape.touches(mp, ms._box_of(mp), (zlo - q) / k, (zhi - q) / k):
+                bad.append(('touches', n, zlo))
+    d1, t1 = spot.nearest(x, y, a, z, ob)
+    d2, t2 = spot._nearest(x, y, a, z, ob, 1e9)
+    if (round(d1, 9), t1 and t1['ref']) != (round(d2, 9), t2 and t2['ref']):
+        bad.append(('nearest', n, d1, d2))
+    for P in refs[:12]:
+        far = P.distance(x, y, a, (ob[0], ob[1], ob[3], ob[4]), z + 6.0, z + 140.0, 1e9)
+        within = P.distance(x, y, a, (ob[0], ob[1], ob[3], ob[4]), z + 6.0, z + 140.0, 30.0 + 1e-9)
+        if far is not None and far < 30.0 and (within is None or abs(within - far) > 1e-9):
+            bad.append(('distance', n, far, within))
+yes('S13 kept height bands, the nearest thing within 30 units and a bounded nearest triangle give the answers '
+    'looking everywhere gives', not bad, repr(bad[:4]))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))
