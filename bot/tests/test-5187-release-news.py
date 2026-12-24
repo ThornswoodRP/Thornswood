@@ -450,34 +450,44 @@ try:
     yes('real Discord embed carries the image and a full screenshot link', embed['image']['url'] == pic['url'] and '[Open full screenshot]' in embed['fields'][0]['value'])
     yes('Discord caption is literal rather than a spoiler', embed['fields'][0]['value'].startswith('`||The panel||`'))
     # A post covers every build since the last one, so every note's picture
-    # is in it. Until 23 Dec 2026 only the newest build's first one was drawn.
-    five = [{'url': 'https://thornswood.net/news-shot-%d.webp' % i, 'alt': 'Shot %d' % i} for i in range(5)]
-    # Three as a cloud session's note reaches GitHub, with no "!" (#10144).
-    said = ['- %s[%s](%s)' % ('!' if n < 2 else '', i['alt'], i['url']) for n, i in enumerate(five)]
+    # is in it. Until 23 Dec 2026 only the newest build's first one was drawn,
+    # and that day a fifth went out as a bare link: Discord takes ten.
+    many_shots = [{'url': 'https://thornswood.net/news-shot-%d.webp' % i, 'alt': 'Shot %d' % i} for i in range(11)]
+    ten, last = many_shots[:10], many_shots[10]
+    # Most as a cloud session's note reaches GitHub, with no "!" (#10144).
+    said = ['- %s[%s](%s)' % ('!' if n < 2 else '', i['alt'], i['url']) for n, i in enumerate(many_shots)]
     covered = {'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
         {'tag_name': 'build-1.3.263', 'body': '\n'.join(['Offices and courts', '- Pages of their own.'] + said[2:])},
         {'tag_name': 'build-1.3.264', 'body': '\n'.join(['Doors open', '- Every door.'] + said[:2] + ['- A second note'] + said[:1])}]}
     many = bot.range_news_parts('dev', newest, covered)
-    yes('a post over several builds has all their pictures, the newest build first, each once', many['images'] == five[:4])
-    yes('  one past the four Discord draws together is a line with its address',
-        many['description'].count('Screenshot: ') == 1 and many['description'].endswith('Screenshot: ' + five[4]['url']))
+    yes('a post over several builds has all their pictures, the newest build first, each once', many['images'] == ten)
+    yes('  one past the ten Discord takes is a line with its caption and address',
+        many['description'].count('Screenshot, ') == 1 and many['description'].endswith('Screenshot, `Shot 10`: ' + last['url']))
     long_many = bot.range_news_parts('dev', newest, dict(covered, releases=[
         dict(covered['releases'][0], body=covered['releases'][0]['body'] + '\n' + long), covered['releases'][1]]))
-    yes('  and the notes file names every one', all('Screenshot: ' + i['url'] in long_many['full_notes'] for i in five)
-        and long_many['images'] == five[:4])
+    yes('  and the notes file names every one', all('Screenshot, %s: %s' % (i['alt'], i['url']) in long_many['full_notes'] for i in many_shots)
+        and long_many['images'] == ten)
     asyncio.run(bot._news_send('dev', many, set()))
     sent = [e.to_dict() for e in ch.sent['embeds']]
-    yes('  each with its caption as its alt text', [e['image']['description'] for e in sent] == [i['alt'] for i in five[:4]])
-    yes('Discord gets one embed of the same address for each picture, so it draws them side by side',
-        [e['image']['url'] for e in sent] == [i['url'] for i in five[:4]] and len({e['url'] for e in sent}) == 1
+    yes('  each with its caption as its alt text', [e['image']['description'] for e in sent] == [i['alt'] for i in ten])
+    blocks = [e['url'] for e in sent]
+    yes('Discord gets one embed for each picture, four of an address, so it draws them side by side in blocks of four',
+        [e['image']['url'] for e in sent] == [i['url'] for i in ten] and len(sent) == 10
+        and [blocks.count(u) for u in dict.fromkeys(blocks)] == [4, 4, 2]
         and not any('title' in e or 'description' in e for e in sent[1:]))
-    yes('  and the first says what each one shows', [f['value'].split('\n')[0] for f in sent[0]['fields']] == ['`Shot %d`' % i for i in range(4)])
-    widest = [{'url': 'https://thornswood.net/news-' + 'a' * 119 + str(i) + '.webp', 'alt': 'w' * 160} for i in range(4)]
-    full = dict(many, title='t' * 250, description='d' * bot.NEWS_ROOM, images=widest)
-    yes('  within the 6,000 characters a message holds, at the longest', sum(len(e) for e in bot._news_embeds(full)) <= 6000)
+    yes('  and the first says what each one shows', [f['value'].split('\n')[0] for f in sent[0]['fields']] == ['`Shot %d`' % i for i in range(10)])
+    widest = [{'url': 'https://thornswood.net/news-' + 'a' * 119 + str(i) + '.webp', 'alt': 'w' * 160} for i in range(10)]
+    for count in (4, 10):
+        full = dict(many, title='t' * 250, description='d' * bot._news_room(widest[:count]), images=widest[:count])
+        yes('  within the 6,000 characters a message holds, at the longest, with %d pictures' % count, sum(len(e) for e in bot._news_embeds(full)) <= 6000)
+    wide = ['- [%s](%s)' % (i['alt'], i['url']) for i in widest]
+    for body in (['Doors open', '- Every door.'] + wide + ['- ' + 'n' * 100] * 25, ['Doors open', '- Every door.'] + wide):
+        for made in (bot.news_post_parts('dev', dict(newest, body='\n'.join(body))),
+                     bot.range_news_parts('dev', newest, dict(covered, releases=[covered['releases'][0], dict(covered['releases'][1], body='\n'.join(body))]))):
+            yes('  and so are real notes with ten long captions', sum(len(e) for e in bot._news_embeds(made)) <= 6000 and len(made['images']) == 10)
     ch.sent = None
     async def only_first(image):
-        return image == five[0]
+        return image == ten[0]
     bot._news_picture_ready = only_first
     yes('  and the post waits until the site serves the last of them', asyncio.run(bot._news_send('dev', many, set())) is None and ch.sent is None)
     async def picture_missing(image):
@@ -684,6 +694,18 @@ done, _ = edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKE
 yes('a post made while a picture was read as a link is brought to show it, once',
     done == [('main', 'build-1.3.130', 'edited')] and [i['url'] for i in b.seen[0][2]['images']] == ['https://thornswood.net/news-board.webp']
     and 'news-board' not in b.seen[0][2]['description'] and edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)[0] == [])
+# build-1.3.284's post, of the same day, drew four of its five pictures.
+FIVE = 'See the new menus\n- Five pages.\n' + '\n'.join('- [Page %d](https://thornswood.net/news-page-%d.webp)' % (n, n) for n in range(5))
+full = FIVE.replace('- [Page', '- ![Page')
+state['said']['main']['build-1.3.130']['notes'] = hashlib.sha256(('build-1.3.130\u0000' + full).encode('utf-8')).hexdigest()[:32]
+b = Bring('edited')
+five_now = {'build-1.3.130': {'name': 'build-1.3.130', 'body': FIVE}}
+done, _ = edits(state, five_now, b)
+yes('a post made while only four pictures were drawn is brought to show its fifth, once',
+    done == [('main', 'build-1.3.130', 'edited')] and len(b.seen[0][2]['images']) == 5 and edits(state, five_now, b)[0] == [])
+four = '\n'.join(full.split('\n')[:6])
+yes('  and the record of one with four stays as it was, so its post is left alone',
+    bot.notes_said('x', four) == hashlib.sha256(('x\u0000' + four).encode('utf-8')).hexdigest()[:32])
 b = Bring('edited')
 yes('a Release GitHub did not list is left alone', edits(state, {}, b) == ([], []) and b.seen == [])
 
@@ -752,7 +774,7 @@ try:
     m = Found(*bot._news_embeds(dict(many, images=many['images'][:1])))
     bot.client.get_channel = lambda cid: Shelf(m)
     yes('  and one that lacks a picture of its notes gets it', asyncio.run(bot._news_bring('dev', 501, many, set())) == 'edited'
-        and len(m.edited['embeds']) == 4)
+        and len(m.edited['embeds']) == 10)
     m = Found(*bot._news_embeds(dict(now_parts, footer=was['footer'])), attachments=['old notes'])
     bot.client.get_channel = lambda cid: Shelf(m)
     yes('a file whose notes now fit comes off the post',

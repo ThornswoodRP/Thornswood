@@ -268,10 +268,13 @@ def _version(tag):
 # counted in, with room left over.
 NEWS_ROOM = 3900
 NEWS_IN_FILE = 'Open the attached file for the full notes.'
-# Discord draws up to four embeds of one address as one post with its pictures
-# side by side, and four is all it draws there. A picture past them goes in as
-# a line with its address.
-NEWS_PICTURES = 4
+# Discord draws up to four embeds of one address as one block with its pictures
+# side by side, and takes ten embeds in a message. So each four pictures share
+# an address of their own, and only a picture past ten goes in as a line with
+# its caption and address. Until 23 Dec 2026 the fifth did: build-1.3.284's
+# post had a bare link at its end.
+NEWS_BLOCK = 4
+NEWS_PICTURES = 10
 
 
 def _units(text):
@@ -289,8 +292,19 @@ def _first_lines(lines, room):
     return out
 
 
-def _picture_lines(images):
-    return ['Screenshot: ' + image['url'] for image in images]
+def _picture_lines(images, said=lambda text: text):
+    return ['Screenshot, %s: %s' % (said(image['alt']), image['url']) for image in images]
+
+
+def _picture_field(image):
+    return _news_literal(image['alt']) + '\n[Open full screenshot](' + image['url'] + ')'
+
+
+def _news_room(images):
+    """What the description may hold beside these pictures' captions, since
+       Discord refuses a post of over 6000 characters in all. Four captions of
+       any length fit beside a full NEWS_ROOM; what more need comes off it."""
+    return NEWS_ROOM - max(0, sum(len('Screenshot') + _units(_picture_field(i)) for i in images) - 1450)
 
 
 def _notes_shown(parts, lines, images, file_name):
@@ -298,12 +312,13 @@ def _notes_shown(parts, lines, images, file_name):
        as images. Notes too long for it are cut at a line and go whole in
        full_notes, the text file sent with the post."""
     parts['images'] = images[:NEWS_PICTURES]
+    room = _news_room(parts['images'])
     whole = '\n'.join(lines).strip()
-    text = '\n'.join([whole] + _picture_lines(images[NEWS_PICTURES:])).strip()
-    if _units(text) > NEWS_ROOM:
+    text = '\n'.join([whole] + _picture_lines(images[NEWS_PICTURES:], _news_literal)).strip()
+    if _units(text) > room:
         parts['full_notes'] = '\n'.join([parts['title'], '', whole] + _picture_lines(images))
         parts['file_name'] = file_name
-        shown = _first_lines(text.split('\n'), NEWS_ROOM - _units(NEWS_IN_FILE) - 8)
+        shown = _first_lines(text.split('\n'), room - _units(NEWS_IN_FILE) - 8)
         text = NEWS_IN_FILE + '\n\n' + '\n'.join(shown + ['...'])
     parts['description'] = text
     return parts
@@ -410,17 +425,18 @@ def range_news_parts(channel, doc, history, areas=None):
     server = 'Dev' if channel == 'dev' else 'Main'
     label = 'Changes since %s %s' % (server, _version(previous))
     parts['images'] = shown = images[:NEWS_PICTURES]
-    sections_text = ['**%s**\n%s' % (version, '\n'.join(lines + _picture_lines(i for i in own if i not in shown)))
+    sections_text = ['**%s**\n%s' % (version, '\n'.join(lines + _picture_lines((i for i in own if i not in shown), _news_literal)))
                      for version, lines, own in builds]
     parts['title'] = '%s update %s' % (server, _version(doc['tag']))
     parts.pop('full_notes', None)
     parts.pop('file_name', None)
     description = label + '\n\n' + '\n\n'.join(sections_text)
-    if _units(description) <= NEWS_ROOM:
+    room = _news_room(shown)
+    if _units(description) <= room:
         parts['description'] = description
         return parts
 
-    highlights = _first_lines(['- ' + lines[0].lstrip('- ') for _version_text, lines, _own in builds], 3400)
+    highlights = _first_lines(['- ' + lines[0].lstrip('- ') for _version_text, lines, _own in builds], room - 500)
     parts['description'] = label + '. ' + NEWS_IN_FILE + '\n\n' + '\n'.join(highlights)
     parts['file_name'] = _notes_file(channel, doc['tag'])
     parts['full_notes'] = (parts['title'] + '\n' + label + '\n\n'
@@ -496,10 +512,15 @@ def _keep_newest(mine):
 
 def notes_said(name, body):
     """The hash of what a post is made from: the Release's name and its notes
-       as they are read, each picture's line in its one full form. So a post
-       made while a link to a picture was read as words is made again."""
+       as they are read, each picture's line in its one full form, and past
+       one block how many of its pictures are drawn. So a post made while a
+       link to a picture was read as words, or while only the first four
+       pictures were drawn, is made again."""
     lines = [line.replace('- [', '- ![', 1) if line.startswith('- [') and news_picture(line[2:].strip()) else line
              for line in str(body or '').split('\n')]
+    drawn = min(len(_news_picture_lines(lines)[0]), NEWS_PICTURES)
+    if drawn > NEWS_BLOCK:
+        lines.append('\u0000%d pictures' % drawn)
     return hashlib.sha256((str(name or '') + '\u0000' + '\n'.join(lines)).encode('utf-8')).hexdigest()[:32]
 
 
@@ -699,19 +720,20 @@ def _picture_embed(image):
 
 def _news_embeds(parts):
     """The post's embeds, from news_post_parts or main_server_parts: the note
-       with its first picture, and one of the same address for each picture
-       more, which Discord draws as one block (NEWS_PICTURES)."""
+       with its first picture, and one for each picture more. Four of the same
+       address are drawn as one block (NEWS_BLOCK)."""
     logo = SITE + '/logo.png'
     images = parts.get('images') or []
     e, *more = [_picture_embed(image) for image in images or [None]]
-    for one in [e] + more:
-        one.url, one.color = SITE + '/news', parts['color']
+    for n, one in enumerate([e] + more):
+        one.url = SITE + '/news' + ('#pictures-%d' % (n // NEWS_BLOCK + 1) if n >= NEWS_BLOCK else '')
+        one.color = parts['color']
     e.title, e.description = parts['title'], parts['description']
     e.set_author(name=parts['author'], url=SITE, icon_url=logo)
     e.set_thumbnail(url=logo)
     e.set_footer(text=parts['footer'], icon_url=logo)
     for image in images:
-        e.add_field(name='Screenshot', value=_news_literal(image['alt']) + '\n[Open full screenshot](' + image['url'] + ')', inline=False)
+        e.add_field(name='Screenshot', value=_picture_field(image), inline=False)
     if parts.get('at'):
         e.timestamp = datetime.datetime.fromtimestamp(parts['at'], datetime.timezone.utc)
     return [e] + more
