@@ -1,0 +1,68 @@
+'use strict';
+// The stand-in runs the current build even when the checkout has no joined
+// file, or has one left from an older build (#5348). No content lay needed.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { test } = require('node:test');
+const repo = path.join(__dirname, '..');
+
+function fixture(t, stale) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5348-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  function put(rel, text) {
+    const file = path.join(root, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
+  for (const rel of ['tests/stand-in-server.js', 'tests/stand-in-engine.js', 'tests/gamemode-tables.js',
+    'scripts/dev/gamemode-source.js', 'scripts/dev/GamemodeTables.js']) {
+    put(rel, fs.readFileSync(path.join(repo, rel)));
+  }
+  put('game/gamemode/order.json', '{"parts":["main.ts"]}');
+  put('game/gamemode/main.ts', 'const NPC_POPULATION_DATA = {"mark":"current"};\nconst n: number = 42;\nconsole.log("loaded", n);\n');
+  const joined = path.join(root, 'game', 'gamemode.js');
+  if (stale) {
+    put('old/order.json', '{"parts":["main.ts"]}');
+    put('old/main.ts', 'const NPC_POPULATION_DATA = {"mark":"old"};\nconsole.log("loaded", 3);\n');
+    execFileSync(process.execPath, [path.join(repo, 'scripts/dev/Build-Gamemode.js'),
+      '--source', path.join(root, 'old'), '--built', joined]);
+  }
+  put('game/gamemode-tables/FIXTURE.json', '{}');
+  return { standIn: require(path.join(root, 'tests', 'stand-in-server.js')), joined };
+}
+
+for (const stale of [false, true]) {
+  const state = stale ? 'stale' : 'absent';
+  test('scenario runs the build with the joined file ' + state, (t) => {
+    const { standIn, joined } = fixture(t, stale);
+    const opts = { loadOrder: ['Skyrim.esm'], settings: { thornswoodServer: 'scenario' } };
+    const before = stale ? fs.readFileSync(joined, 'utf8') : null;
+    // Point the default reader at the parts, not an inherited fixture override.
+    const gm = process.env.GM;
+    delete process.env.GM;
+    try {
+      const w = standIn.world(opts);
+      try {
+        assert.ok(w.boot(), w.loadError());
+        assert.deepEqual(w.logged(/^loaded/), ['loaded 42']);
+      } finally { w.done(); }
+      assert.equal(stale ? fs.readFileSync(joined, 'utf8') : fs.existsSync(joined), stale ? before : false);
+      if (stale) {
+        const fixtureWorld = standIn.world({ ...opts, gm: joined });
+        try {
+          assert.ok(fixtureWorld.boot(), fixtureWorld.loadError());
+          assert.deepEqual(fixtureWorld.logged(/^loaded/), ['loaded 3']);
+        } finally { fixtureWorld.done(); }
+      }
+    } finally {
+      if (gm !== undefined) process.env.GM = gm;
+    }
+  });
+  test('NPC catalogue reads the build with the joined file ' + state, (t) => {
+    const { standIn } = fixture(t, stale);
+    assert.equal(standIn.npcCatalogue().population.mark, 'current');
+  });
+}
