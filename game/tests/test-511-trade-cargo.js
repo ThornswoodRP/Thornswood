@@ -35,6 +35,7 @@ const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
 const T = require('../../game/trade-cargo.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -226,6 +227,10 @@ try {
   yes('L20c a successful pending raid settles on its actual road after arrival', carts.roadRaidCounts(C)['solitude>windhelm'] === 2);
   throws('L20c finishing the same raid again cannot increment it', function () { carts.finish(C, 'cart-1', pending.out, 'cr3'); }, /Nothing is waiting/);
   carts.forget(C, 30 * DAY, 7 * DAY);
+  const dockedNotice = carts.raidNotice(carts.parse(carts.save(C)), 'cart-1', BRYNJA);
+  yes('L20c a pending notice keeps its cargo record past normal expiry', !!dockedNotice && dockedNotice.docked);
+  if (dockedNotice) carts.confirmRaidNotice(C, 'cart-1', BRYNJA, dockedNotice.seq);
+  carts.forget(C, 30 * DAY, 7 * DAY);
   yes('L20c the durable total survives removal of old receipts and a restart', carts.roadRaidCounts(carts.parse(carts.save(C)))['solitude>windhelm'] === 2 && !C.holds['cart-1'].outs.length);
   throws('L20d goods on a cart wait on the cart: no drop box', function () { carts.uncollected(C, 30 * DAY, 7 * DAY); }, /wait on the cart/);
   const c20 = JSON.parse(carts.save(C)); c20.holds['cart-1'].landed = 30;
@@ -305,7 +310,7 @@ try {
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       // The loads' packFirst settles on a timer (#5908); nothing here loads.
       setInterval: function () { return 1; }, clearInterval: function () { },
-      mp: { ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
+      mp: standInEngine({ ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } })
     };
     if (opt.release) { box.__thornswoodRelease = opt.release; }
     box.globalThis = box;

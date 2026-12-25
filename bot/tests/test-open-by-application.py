@@ -257,7 +257,7 @@ try:
     yes('and is not flagged about the rules', 'accept the rules they said' not in text)
     yes('and is not flagged at all', 'CHECK THIS ONE' not in text)
     yes('the site gets the answer with the ticket, against the Discord id',
-        pushed is not None and len(pushed) == 6 and pushed[4] == 501
+        pushed is not None and len(pushed) == 7 and pushed[4] == 501
         and pushed[5] == {'said': 'Yes, I accept them', 'yes': True})
 
     text, pushed = apply(502, 'Bea', ['yes', 'no'] + rest)

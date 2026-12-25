@@ -17,6 +17,7 @@
 #
 #   pwsh scripts/ops/Set-Ref.ps1 -Tag release/dev/<id>-dev -Commit <sha> -MessageFile <file>
 #   pwsh scripts/ops/Set-Ref.ps1 -DeleteBranch claude/<what> -Commit <sha>
+#   pwsh scripts/ops/Set-Ref.ps1 -DeleteBranches <file of branch and commit lines>
 #   pwsh scripts/ops/Set-Ref.ps1 -DeleteTag <tag> -Commit <sha>
 #   pwsh scripts/ops/Set-Ref.ps1 -DeleteDraft <release id>
 #
@@ -39,7 +40,7 @@
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
 name: Tag or branch
-run-name: ${{ inputs.tag && format('Tag {0}', inputs.tag) || inputs.delete_branch && format('Delete branch {0}', inputs.delete_branch) || inputs.delete_tag && format('Delete tag {0}', inputs.delete_tag) || format('Delete draft {0}', inputs.delete_draft) }} by ${{ github.actor }}
+run-name: ${{ inputs.tag && format('Tag {0}', inputs.tag) || inputs.delete_branch && format('Delete branch {0}', inputs.delete_branch) || inputs.delete_branches && 'Delete a list of branches' || inputs.delete_tag && format('Delete tag {0}', inputs.delete_tag) || format('Delete draft {0}', inputs.delete_draft) }} by ${{ github.actor }}
 on:
   workflow_dispatch:
     inputs:
@@ -48,6 +49,9 @@ on:
         required: false
       delete_branch:
         description: 'Or the branch to delete'
+        required: false
+      delete_branches:
+        description: 'Or many branches to delete, a line for each: the branch, a space and the commit it has to be at'
         required: false
       delete_tag:
         description: 'Or the tag to delete'
@@ -73,7 +77,8 @@ jobs:
     # runs with this job's token.
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    # Six calls at most. Past this it is stuck, not slow.
+    # Six calls at most, or for a list a page of open pull requests a call and
+    # one push. Past this it is stuck, not slow.
     timeout-minutes: 10
     steps:
       - name: Check out the code
@@ -87,6 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF_TAG: ${{ inputs.tag }}
           REF_DELETE_BRANCH: ${{ inputs.delete_branch }}
+          REF_DELETE_BRANCHES: ${{ inputs.delete_branches }}
           REF_DELETE_TAG: ${{ inputs.delete_tag }}
           REF_DELETE_DRAFT: ${{ inputs.delete_draft }}
           REF_COMMIT: ${{ inputs.commit }}

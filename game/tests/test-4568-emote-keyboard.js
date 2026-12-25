@@ -4,19 +4,29 @@
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const makePage=require('../../tests/fixtures/panel-page');
 const pluginPass=require('../../tests/fixtures/plugin-pass');
+const standInEngine = require('../../tests/stand-in-engine');
 const root=path.join(__dirname,'../..');
 const source=fs.readFileSync(process.env.PAGE||path.join(root,'game/ui/thornswood-emotes.js'),'utf8');
 const plugin=fs.readFileSync(path.join(root,'game/plugins/thornswood-emotes.js'),'utf8');
+const server=/\/\/ ==== thornswood emote slots ====[\s\S]*?\/\/ ==== end thornswood emote slots ====/.exec(fs.readFileSync(path.join(root,'game/gamemode.js'),'utf8'))[0];
 let pass=0,fail=0;
 function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
-function rig(){
+// The gamemode's own slots block over one character's properties.
+function slotsServer(){
+  const kept={},made={};
+  const box={console:{log(){}},mp:standInEngine({get:(id,name)=>(kept[id]||{})[name],set:(id,name,value)=>{(kept[id]||=({}))[name]=value;},makeProperty:(name,how)=>{made[name]=how;}})};
+  vm.createContext(box);vm.runInContext(server,box);
+  return {kept,made,say(id,line){const m=/^\/emoteslot (\S+) (.*)$/.exec(line);return !!m&&box.__thornswoodEmoteSlots.put(id,m[1],m[2]);}};
+}
+function rig(srv=slotsServer(),id=0xff000001){
   const p=makePage(),events={},writes=[],played=[],pending=[];
   p.doc.createElementNS=(_,tag)=>p.doc.createElement(tag);
   const pc={getFormID:()=>0x14,isWeaponDrawn:()=>false,sheatheWeapon(){},getParentCell:()=>null,getItemCount:()=>1};
-  const sp={on(name,fn){(events[name]||=([])).push(fn);},printConsole(){},
+  const model={refrId:id};
+  const sp={storage: require('../../tests/fixtures/engine-storage')({ownerModel:model}),on(name,fn){(events[name]||=([])).push(fn);},printConsole(){},
     Game:{getPlayer:()=>pc,getFormFromFile:()=>null},Utility:{isInMenuMode:()=>false},
     browser:{isFocused:()=>!!p.claimed},TESModPlatform:{setWeaponDrawnMode(){}},
-    hooks:{sendAnimationEvent:{add(){}}},Debug:{notification(){},sendAnimationEvent(_,name){played.push(name);}}};
+    hooks:{sendAnimationEvent:{add(){}}},hooksStorage:require('../../tests/hook-scripts').newHooksStorage(),Debug:{notification(){},sendAnimationEvent(_,name){played.push(name);}}};
   const io={readFileSync(file){
     if(/Thornswood\.ini$/.test(file))return '[Emotes]\n';
     if(/skymp5-client-settings\.txt$/.test(file))return JSON.stringify({'server-ip':JSON.parse(fs.readFileSync(path.join(root,'scripts/vps/vps.json'))).address});
@@ -28,10 +38,14 @@ function rig(){
   vm.createContext(box);pluginPass.load(box,plugin,{filename:'thornswood-emotes.js'});
   function emit(name,event){(events[name]||[]).forEach(fn=>fn(event));}
   p.win.skyrimPlatform.sendMessage=(to,what)=>{p.told.push(to+' '+what);pending.push({arguments:[to,what]});};
+  p.said=[];p.win.thornswoodNet={say(line){p.said.push(line);if(srv.say(id,line))model.thornswoodEmoteSlots=JSON.parse(JSON.stringify(srv.kept[id].thornswoodEmoteSlots));}};
+  model.thornswoodEmoteSlots=(srv.kept[id]||{}).thornswoodEmoteSlots;
+  p.server=srv;p.slots=()=>(srv.kept[id]||{}).thornswoodEmoteSlots||[];
   p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));
   p.run('wheel',source);
   p.flush=()=>{pending.splice(0).forEach(message=>emit('browserMessage',message));emit('update');};
-  p.open=()=>{if(!p.claimed)emit('buttonEvent',{device:0,code:34,isDown:true});emit('update');};
+  // The page's __shown is what hands the wheel the keyboard (#9529), on the next frame.
+  p.open=()=>{if(!p.claimed)emit('buttonEvent',{device:0,code:34,isDown:true});emit('update');p.flush();};
   p.flush();p.open();
   p.find=()=>p.doc.getElementById('thornswood-emote-find');
   p.pins=()=>p.doc.getElementById('thornswood-emote-pins').querySelectorAll('button');
@@ -50,7 +64,7 @@ function rig(){
     p.flush();return down;
   };
   p.filter=text=>{p.find().focus();p.find().value=text;p.find().oninput();};
-  p.assignments=()=>writes.filter(row=>/emote.*slots/i.test(row.file));p.played=played;
+  p.assignments=()=>p.said.filter(line=>/^\/emoteslot /.test(line));p.files=writes;p.played=played;
   return p;
 }
 {
@@ -65,8 +79,8 @@ function rig(){
   p.press('ArrowDown');yes('down arrow from pins reaches first name',p.doc.activeElement===p.rows()[0]);
   p.press('ArrowDown');yes('down arrow moves to the next name',p.doc.activeElement===p.rows()[1]);
   const name=p.doc.activeElement.getAttribute('data-play');p.press('Enter');
-  const saved=p.assignments().at(-1);
-  yes('keyboard assignment reaches real plugin slot persistence',saved&&JSON.parse(saved.text)[1]===name);
+  yes('keyboard assignment reaches the character on the server',p.assignments().at(-1)==='/emoteslot 2 '+name&&p.slots()[1]===name);
+  yes('and nothing about slots is written on the machine',!p.files.some(row=>/slot/i.test(row.file)));
   yes('assignment does not close the wheel or play the emote',p.claimed&&p.played.length===0);
   p.press('Tab',{shiftKey:true});yes('Shift Tab continues through live controls',p.controls().includes(p.doc.activeElement));
   p.find().focus();p.press('Tab',{shiftKey:true});yes('reverse boundary Tab reaches last name',p.doc.activeElement===p.rows().at(-1));
@@ -98,7 +112,7 @@ function rig(){
 }
 {
   const p=rig();p.pins()[2].focus();p.press(' ');p.filter('Wave');p.rows()[0].click();p.flush();
-  yes('mouse row activation still assigns selected slot',JSON.parse(p.assignments().at(-1)?.text||'[]')[2]==='Wave');
+  yes('mouse row activation still assigns selected slot',p.slots()[2]==='Wave');
   p.pins()[2].click();p.find().blur();p.press('1');
   yes('quick-slot numbers outside search still use the real bridge',p.told.includes('thornswood-emote __slot 1')&&!p.claimed);
 }
@@ -112,8 +126,26 @@ function rig(){
   const p=rig();
   yes('the new wheel exposes sixteen assignable slots',p.pins().length===16);
   p.pins()[15].click();p.filter('Horn');p.rows()[0].click();p.flush();
-  yes('the outer-ring assignment persists exactly like an inner slot',JSON.parse(p.assignments().at(-1)?.text||'[]')[15]==='Horn');
+  yes('the outer-ring assignment persists exactly like an inner slot',p.slots()[15]==='Horn');
   p.pins()[15].click();p.find().blur();p.press('*',{shiftKey:true});
   yes('shifted digit chooses the outer slot and closes the wheel',p.told.includes('thornswood-emote __slot 16')&&!p.claimed);
+}
+{
+  const p=rig();const marks=()=>p.rows().filter(r=>/<i>/.test(r.innerHTML)).length;
+  yes('the list marks the emotes that are on a slot',marks()===16);
+  p.fire(p.doc.getElementById('thornswood-hub'),'contextmenu','');p.flush();
+  yes('a right click on the middle plays nothing before anything was played',p.claimed&&!p.played.includes('IdleWave'));
+  p.filter('wave');p.press('Enter');p.open();p.fire(p.doc.getElementById('thornswood-hub'),'contextmenu','');p.flush();
+  yes('and after one it plays that one again and closes the wheel',p.told.includes('thornswood-emote __again')&&!p.claimed);
+}
+{
+  // The slots are the character's: another machine has them, another character does not.
+  const srv=slotsServer(),one=rig(srv,1);one.pins()[0].click();one.filter('Jig');one.rows()[0].click();one.flush();
+  const label=(p)=>p.pins().length&&p.doc.getElementById('thornswood-segments').children.filter(c=>c.getAttribute('class')==='label')[0].textContent;
+  yes('the same character on another machine has their slots',label(rig(srv,1))==='Jig');
+  yes('another character has the ones the wheel comes with',label(rig(srv,2))==='Wave');
+  yes('only their owner is told a character\'s slots',srv.made.thornswoodEmoteSlots.isVisibleByOwner===true&&srv.made.thornswoodEmoteSlots.isVisibleByNeighbors===false);
+  yes('a slot outside the sixteen, and a name that is not an emote\'s shape, are refused',
+    !srv.say(1,'/emoteslot 17 Bow')&&!srv.say(1,'/emoteslot 1 <b>')&&!srv.say(1,'/emoteslot 1.5 Bow')&&srv.kept[1].thornswoodEmoteSlots[0]==='Jig');
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

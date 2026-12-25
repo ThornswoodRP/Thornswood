@@ -28,6 +28,7 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); };
 const gm = process.env.GM ? fs.readFileSync(process.env.GM, 'utf8').split(CR).join('') : read('game/gamemode.js');
@@ -124,7 +125,7 @@ function world() {
     gold: function (p) {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === GOLD ? e.count : 0); }, 0);
     },
-    mp: {
+    mp: standInEngine({
       makeProperty: function () { },
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -142,7 +143,7 @@ function world() {
         if (key === 'inventory') { people[id].pack = JSON.parse(JSON.stringify(v.entries)); return; }
         props[id + ':' + key] = JSON.stringify(v);
       }
-    }
+    })
   };
   // A post takes out of the pack through packFirst, with receipts (#4901).
   PACK_FIRST.receipts(w.mp);
@@ -331,7 +332,7 @@ attempt('the words', function () {
   const pages = read('docs/systems/noticeboards.md');
   yes('W4 the page names the form and the key, and tells nobody to type a letter\'s line',
       /Write a letter, with who it is for and the\s+words/.test(pages) &&
-      /E, Hand over the letter/.test(pages) && !/`\/letter|`\/deliver/.test(pages));
+      /E, Hand over a letter/.test(pages) && !/`\/letter|`\/deliver/.test(pages));
   const commands = read('docs/systems/commands.md');
   yes('W5 the commands page says nobody is told of /deliver, and has no /letter row',
       /\| `\/deliver <id>` \| Anybody \|[^\n]*\| Nowhere\.[^\n]*Never in the list or the help\. \| #1595 \|/.test(commands) &&
@@ -394,8 +395,8 @@ attempt('the look prompt', function () {
       rig({ activate: 19 }).name() === 'E');
 
   const drawPrompt = slice(front, '  function drawPrompt(row) {', '\n  }\n');
-  yes('P10 the prompt draws Hand over the letter only for a row the server marked, and redraws when the mark moves',
-      !!drawPrompt && /\(row\.d \? keyRow\('Letter', 'Hand over the letter', false\) : ''\)/.test(drawPrompt) &&
+  yes('P10 the prompt draws Hand over a letter only for a row the server marked, and redraws when the mark moves',
+      !!drawPrompt && /\(row\.d \? keyRow\('Letter', LOOK_LABELS\.Letter, false\) : ''\)/.test(drawPrompt) &&
       /'\|' \+ \(row\.d \|\| 0\)/.test(drawPrompt));
   const keys = slice(front, "  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n');
   const at = keys ? keys.indexOf('if (lookActionPress(e)) return;') : -1;
@@ -408,17 +409,17 @@ attempt('Write a letter', function () {
   let parses = true;
   try { new vm.Script(page); new vm.Script(front); } catch (e) { parses = false; }
   yes('B1 the board panel and the front plugin parse', parses);
-  yes('B2 the panel has Write a letter: who it is for, picked from your friends, and the words, held to 300',
-      page.includes('Write a letter</h3>') &&
-      /pickAddressee\('to', 'Letter recipient', letterTo\)/.test(page) && /id="' \+ ID \+ '-letter"[^>]*maxlength="300"/.test(page) &&
-      /data-do="letter">Post the letter<\/button>/.test(page));
+  yes('B2 the panel has Write a letter: who it is for, picked from your friends, and the words, held to 600',
+      page.includes("heading('Write a letter')") && /addressee\('to', 'Letter recipient', v\.to, to\)/.test(page) &&
+      /var LETTER_CHARS = 600;/.test(page) && /area\('letter', 'Letter text', v\.letter, LETTER_CHARS/.test(page) &&
+      /doing\('letter', 'Send it'/.test(page));
   const branch = slice(page, "    if (verb === 'letter') {", '\n    }\n');
   yes('B3 the panel sends the private letter request with the profile picked', !!branch &&
-      /sendSubmission\('letter', \[to, words\]\)/.test(branch));
+      /sendSubmission\('letter', \[to, letter\]\)/.test(branch));
   const voice = read('voice/voice-server.js');
   const cap = Number((/const COMMAND_CHARS = (\d+);/.exec(voice) || [])[1]);
   const carry=require('./fixtures/chat-relay-cut')(voice);
-  const privateLongest='/board-submit-v1 '+JSON.stringify(['letter','a'.repeat(32),'windhelm',[1000,'delivery-fixture','1'],'9'.repeat(16),'雪'.repeat(300)]);
+  const privateLongest='/board-submit-v1 '+JSON.stringify(['letter','a'.repeat(32),'windhelm',[1000,'delivery-fixture','1'],'9'.repeat(16),'雪'.repeat(600)]);
   yes('B4 the private JSON letter fits the unchanged relay bound ('+cap+')',privateLongest.length<=cap&&carry(privateLongest)===privateLongest);
   if (branch) {
     const mounted=require('./fixtures/panel-page')();
@@ -429,10 +430,11 @@ attempt('Write a letter', function () {
       x:1,y:2,z:3,wall:[],jobs:[],dests:[],arrivals:[],submit:[],
       letterTo:[{pid:103,name:'Lydia Stormblade'},{pid:106,name:'Lydia Stormblade'}]}});
     mounted.win.thornswoodBoard.open();
+    mounted.doc.querySelector('[data-section="letter"]').click();
     const pick=mounted.doc.getElementById('ts-board-to');
     const shown=pick?pick.innerHTML:'';
     yes('B5 the pick lists each friend once, by profile, and names the profile when two share a name',
-      !!pick&&pick.tagName==='SELECT'&&/<option value="">who it is for<\/option>/.test(shown)&&
+      !!pick&&pick.tagName==='SELECT'&&/<option value=""[^>]*>Who it is for<\/option>/.test(shown)&&
       /<option value="103">Lydia Stormblade, profile 103<\/option>/.test(shown)&&
       /<option value="106">Lydia Stormblade, profile 106<\/option>/.test(shown));
     const recipient='106';

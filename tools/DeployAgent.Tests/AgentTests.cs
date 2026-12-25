@@ -46,9 +46,12 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
     public readonly List<string> Compared = new();
+    /// <summary>The commit a compare says the two stand on.</summary>
+    public string? MergeBase { get; set; }
     /// <summary>The repository's issues, as opened.</summary>
     public readonly List<JsonObject> Issues = new();
     public readonly List<string> Labels = new();
+    public readonly List<string> IssueComments = new();
     /// <summary>What opening an issue answers, for a token that may not.</summary>
     public HttpStatusCode IssueAnswer { get; set; } = HttpStatusCode.Created;
     /// <summary>Draft Releases (#5191, the content builds), oldest first, and
@@ -179,7 +182,7 @@ sealed class FakeGitHub : HttpMessageHandler
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
                 var env = q["environment"];
-                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Select(d => d.DeepClone()).ToArray()).ToJsonString());
+                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
             if (p.StartsWith(dp) && p.EndsWith("/statuses"))
             {
@@ -227,7 +230,7 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 Compared.Add(Uri.UnescapeDataString(p[cp.Length..]));
                 return Changed == null ? Json(HttpStatusCode.NotFound, "{\"message\":\"No common ancestor\"}")
-                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()) }.ToJsonString());
+                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()), ["merge_base_commit"] = MergeBase == null ? null : new JsonObject { ["sha"] = MergeBase } }.ToJsonString());
             }
             if (p == "/repos/O/R/labels" && r.Method == HttpMethod.Post)
             {
@@ -247,8 +250,17 @@ sealed class FakeGitHub : HttpMessageHandler
                 if (IssueAnswer != HttpStatusCode.Created) return Json(IssueAnswer, "{\"message\":\"Resource not accessible by integration\"}");
                 var i = JsonNode.Parse(body)!.AsObject();
                 i["state"] = "open";
+                i["number"] = 900 + Issues.Count;
                 Issues.Add(i);
                 return Json(HttpStatusCode.Created, "{}");
+            }
+            if (p.StartsWith("/repos/O/R/issues/") && (r.Method == HttpMethod.Patch || r.Method == HttpMethod.Post))
+            {
+                var at = p["/repos/O/R/issues/".Length..].Split('/');
+                var i = Issues.Single(x => (int)x["number"]! == int.Parse(at[0]));
+                if (at.Length == 2 && at[1] == "comments") IssueComments.Add($"{at[0]} {(string)i["state"]!}: {(string)JsonNode.Parse(body)!["body"]!}");
+                else foreach (var kv in JsonNode.Parse(body)!.AsObject()) i[kv.Key] = kv.Value!.DeepClone();
+                return Json(HttpStatusCode.OK, "{}");
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
@@ -467,7 +479,16 @@ sealed class FakeServer : IDisposable
 sealed class FakeControl(FakeServer s) : IServerControl
 {
     public int Stops, Starts;
+    /// <summary>Each saved stop asked (Thornswood #9056): the pid, the stop
+    /// file named, and how many ends (Stop) came before it.</summary>
+    public readonly List<(int Pid, string File, int StopsBefore)> SavedStops = new();
     public List<int> UdpHolders(int port) => s.Running ? [4242] : [];
+    public string AskSavedStop(int pid, string stopFile, TimeSpan within)
+    {
+        SavedStops.Add((pid, stopFile, Stops));
+        s.Running = false;
+        return $"pid {pid} wrote every save and stopped";
+    }
     public List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within) { Stops++; s.Running = false; return []; }
     public void Start(string task) { Starts++; s.Start(); }
     public bool TcpAnswers(int port) => s.Running;
@@ -508,9 +529,9 @@ public sealed partial class AgentTests : IDisposable
     static byte[] B(string s) => Encoding.UTF8.GetBytes(s);
 
     /// <summary>A Release's files: the part files, manifest.json and its stand-in catalog.</summary>
-    static Dictionary<string, byte[]> ReleaseFiles(string tag, string commit, string version, Dictionary<string, Dictionary<string, byte[]>> parts)
+    static Dictionary<string, byte[]> ReleaseFiles(string tag, string commit, string version, Dictionary<string, Dictionary<string, byte[]>> parts, HotfixOn? hotfix = null)
     {
-        var m = new Manifest { Schema = 1, Repo = "O/R", Commit = commit, Tag = tag, Version = version };
+        var m = new Manifest { Schema = 1, Repo = "O/R", Commit = commit, Tag = tag, Version = version, Hotfix = hotfix };
         var outFiles = new Dictionary<string, byte[]>();
         foreach (var (part, files) in parts)
         {
@@ -577,6 +598,7 @@ public sealed partial class AgentTests : IDisposable
         env.LogBase = "http://box.test:7788/";
         env.LoadSeconds = 10;
         env.TurnSeconds = 10;
+        GiveScripts(s, env);
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["dev"] = env } };
         env.Watch = Temp();
         env.StartSeconds = 2;
@@ -607,6 +629,7 @@ public sealed partial class AgentTests : IDisposable
         env.TurnSeconds = 10;
         env.Watch = Temp();
         env.StartSeconds = 2;
+        GiveScripts(s, env);
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["main"] = env } };
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
         var server = new Server(env, http) { Tick = TimeSpan.FromMilliseconds(5), Control = new FakeControl(s), Wait = (t, _) => { lock (waits) waits.Add(t); return Task.CompletedTask; } };
@@ -618,11 +641,11 @@ public sealed partial class AgentTests : IDisposable
 
     /// <summary>What promote-main.yml leaves: a Release dev ran, the run that
     /// Patrick approved, and the Deployment to Main it made.</summary>
-    static long Promoted(FakeGitHub gh, string tag, long run, string approval = "approved", bool devRan = true, string path = Agent.PromoteWorkflow, string creator = "github-actions[bot]")
+    static long Promoted(FakeGitHub gh, string tag, long run, string approval = "approved", bool devRan = true, string path = Agent.PromoteWorkflow, string creator = "github-actions[bot]", string asked = "")
     {
         var dev = gh.AddDeployment("Dev", Commit, $"{{\"release\":\"{tag}\"}}");
         gh.StatusesById[dev] = new() { new JsonObject { ["state"] = devRan ? "success" : "failure", ["description"] = "x" } };
-        gh.Runs[run] = new JsonObject { ["id"] = run, ["path"] = path, ["head_branch"] = "main", ["event"] = "workflow_dispatch" };
+        gh.Runs[run] = new JsonObject { ["id"] = run, ["path"] = path, ["head_branch"] = "main", ["event"] = "workflow_dispatch", ["display_title"] = $"Promote {(asked == "" ? tag : asked)} to main" };
         gh.Approvals[run] = new JsonArray(new JsonObject
         {
             ["state"] = approval, ["user"] = new JsonObject { ["login"] = "EvilPatrick06" },
@@ -650,12 +673,13 @@ public sealed partial class AgentTests : IDisposable
     [InlineData("workflow", "not .github/workflows/promote-main.yml")]
     [InlineData("creator", "made by someone")]
     [InlineData("noread", "needs Actions: read")]
+    [InlineData("another", "not a promotion of build-1")]
     public async Task MainRefusesWhatIsNotAnApprovedPromotion(string how, string want)
     {
         var (a, gh, s, _) = MakeMain();
         GamemodeRelease(gh, "build-1", "// new gamemode\n");
         var id = Promoted(gh, "build-1", 55, approval: how == "rejected" ? "rejected" : "approved", devRan: how != "devfailed",
-            path: how == "workflow" ? ".github/workflows/merge-release.yml" : Agent.PromoteWorkflow, creator: how == "creator" ? "someone" : "github-actions[bot]");
+            path: how == "workflow" ? ".github/workflows/merge-release.yml" : Agent.PromoteWorkflow, creator: how == "creator" ? "someone" : "github-actions[bot]", asked: how == "another" ? "build-2" : "");
         if (how == "nobody") gh.Approvals[55] = new JsonArray();
         if (how == "noread") gh.RunsAnswer = System.Net.HttpStatusCode.Forbidden;
         await a.Pass("main", default);
@@ -663,6 +687,41 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal("failure", (string)last["state"]!);
         Assert.Contains(want, (string)last["description"]!);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    /// <summary>GitHub's own Deployment for the job that waits for Patrick,
+    /// read in the moment before GitHub puts "waiting" on it (23 Dec 2026,
+    /// build-1.3.276): nothing is written on it and Main is left as it is.
+    /// The same for one that names a build and no run.</summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("\"\"")]
+    [InlineData("{\"release\":\"build-1\"}")]
+    [InlineData("{\"run\":55}")]
+    public async Task MainLeavesAWaitForApprovalAlone(string payload)
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// new gamemode\n");
+        var id = gh.AddDeployment("Main", Commit, payload);
+        await a.Pass("main", default);
+        Assert.Equal("", string.Join(",", gh.States(id)));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    /// <summary>A newer build's wait never stands in front of one Patrick
+    /// approved, whatever is on it.</summary>
+    [Fact]
+    public async Task AnApprovedPromotionGoesOnMainBehindANewerWait()
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// new gamemode\n");
+        var id = Promoted(gh, "build-1", 55);
+        var wait = gh.AddDeployment("Main", Commit, "{}");
+        gh.StatusesById[wait] = new() { new JsonObject { ["state"] = "waiting", ["description"] = "" } };
+        await a.Pass("main", default);
+        Assert.Equal("in_progress,success", string.Join(",", gh.States(id)));
+        Assert.Equal("waiting", string.Join(",", gh.States(wait)));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
     }
 
     [Fact]
@@ -818,6 +877,29 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("the hold on Thornswood Dev Server is taken away", log);
         Assert.Empty(Directory.GetFiles(Path.Combine(cfg.Environments["dev"].Watch, "holds")));
         Assert.Contains("server-", string.Join(",", gh.Downloaded));
+    }
+
+    /// <summary>Thornswood #9056: the running server is asked to write every
+    /// save and stop (stop.json in its data folder, naming its pid) before
+    /// anything ends it, and the file is gone once it has.</summary>
+    [Fact]
+    public async Task ASwapAsksTheServerToWriteItsSavesBeforeItIsEnded()
+    {
+        var (a, gh, s, server, _) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-7", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-7\"}");
+        await a.Pass("dev", default);
+        Assert.Equal("success", (string)gh.Last(id)!["state"]!);
+        var ctl = (FakeControl)server.Control;
+        var asked = Assert.Single(ctl.SavedStops);
+        Assert.Equal(4242, asked.Pid);
+        Assert.Equal(Path.Join(server.DataDir(), "stop.json"), asked.File);
+        Assert.Equal(0, asked.StopsBefore);
+        Assert.Contains("pid 4242 wrote every save and stopped", s.Read(Path.Join("data", $"deploy-{id}.log")));
+        Assert.False(File.Exists(Path.Join(server.DataDir(), "stop.json")));
     }
 
     // ---- a restart is said before it happens (#5784) -------------------------
@@ -1833,12 +1915,11 @@ public sealed partial class AgentTests : IDisposable
         JsonNode.Parse(File.ReadAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json")))!["Commit"]!.GetValue<string>();
 
     [Fact]
-    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndFilesEachParityRowOnce()
+    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndListsEveryParityRowOnOneIssue()
     {
         var (a, gh, s, cfg, gate) = MakeAfter(null);
         gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
         gate.Answers["Check-ProdParity"] = new GateRun(0, ["main at " + Commit, Review1, Review2, "40 rows, 2 to review"]);
-        gh.Issues.Add(new JsonObject { ["title"] = "Parity: firewall Thornswood Dev UDP differs on the box", ["state"] = "open", ["labels"] = new JsonArray("parity") });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
@@ -1846,15 +1927,50 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal([Agent.LoadOrderLineAt(Commit), "Check-ProdParity"], gate.Asked);
         Assert.Empty(gh.Compared);
         Assert.Equal(Commit, MovedTo(cfg));
-        var filed = Assert.Single(gh.Issues.Skip(1));
-        Assert.Equal("Parity: service Thornswood Voice differs on the box", (string)filed["title"]!);
-        Assert.Contains("Expected: running on <address>", (string)filed["body"]!);
-        Assert.Contains("Done when", (string)filed["body"]!);
+        var filed = Assert.Single(gh.Issues);
+        Assert.Equal(Agent.ParityTitle, (string)filed["title"]!);
+        var text = (string)filed["body"]!;
+        Assert.Contains("\n- firewall Thornswood Dev UDP: expected allow 7787, found missing\n- service Thornswood Voice: expected running on <address>, found stopped\n", text);
+        Assert.Contains("Done when", text);
         Assert.Equal(["parity"], gh.Labels);
         var log = File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log"));
-        Assert.Contains("parity: already open: Parity: firewall", log);
-        Assert.Contains("parity: filed Parity: service", log);
+        Assert.Contains("parity: opened its issue", log);
         Assert.DoesNotContain("10.1.2.3", log);
+    }
+
+    [Fact]
+    public async Task TheParityIssueFollowsTheRowsAndClosesWithItsOutputWhenNoneIsLeft()
+    {
+        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        // Another parity issue is not this one's to touch.
+        gh.Issues.Add(new JsonObject { ["number"] = 7, ["title"] = "Parity: something a person filed", ["body"] = "x", ["state"] = "open", ["labels"] = new JsonArray("parity") });
+        async Task<string> Deploy(params string[] rows)
+        {
+            gate.Answers["Check-ProdParity"] = new GateRun(0, [.. rows, "40 rows"]);
+            var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+            await a.Pass("dev", default);
+            HasStates(gh, s, id, "in_progress,success");
+            return File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log"));
+        }
+        await Deploy(Review1, Review2);
+        var one = Assert.Single(gh.Issues.Skip(1));
+        var first = (string)one["body"]!;
+        Assert.Contains("lists the same rows already", await Deploy(Review1, Review2));
+        Assert.Equal(first, (string)one["body"]!);
+        Assert.Contains("lists these rows now", await Deploy(Review2));
+        Assert.DoesNotContain("firewall", (string)one["body"]!);
+        Assert.Empty(gh.IssueComments);
+        Assert.Contains("no row is left", await Deploy());
+        Assert.Equal("closed", (string)one["state"]!);
+        Assert.Equal("completed", (string)one["state_reason"]!);
+        // box-step.yml opens again a box step closed with no such comment.
+        Assert.StartsWith($"{(int)one["number"]!} open: Box step output: Check-ProdParity", Assert.Single(gh.IssueComments));
+        // None left and none open: nothing is written; a new row opens a new one.
+        await Deploy();
+        Assert.Equal(2, gh.Issues.Count);
+        await Deploy(Review1);
+        Assert.Equal(3, gh.Issues.Count);
+        Assert.Equal("open", (string)gh.Issues[0]["state"]!);
     }
 
     [Fact]
@@ -1941,7 +2057,7 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "in_progress,success");
         Assert.Empty(gh.Compared);
         Assert.Equal(["Check-ProdParity"], gate.Asked);
-        Assert.Contains("parity: THE ROWS WERE NOT ALL FILED", File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log")));
+        Assert.Contains("parity: ITS ISSUE WAS NOT PUT RIGHT", File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log")));
     }
 
     [Fact]
@@ -2220,15 +2336,16 @@ public sealed partial class AgentTests : IDisposable
         ["Bot-Pass.js"] = B("// the pass"), ["bot.js"] = B("// the bot"), ["character.js"] = B("// the character"),
     };
 
-    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null)
+    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null, Dictionary<string, byte[]>? game = null)
     {
         var parts = new Dictionary<string, Dictionary<string, byte[]>>
         {
             ["gamemode"] = new() { ["gamemode.js"] = B(body), ["thornswood-build.json"] = B("{\"commit\":\"new\"}") },
         };
         if (tables != null) parts["gamemode"][Tables.Zip] = TablesZip(tables);
+        if (game != null) parts[ServerPlugins.Part] = game;
         if (withBot) parts["bot"] = bot ?? BotPart;
-        gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts));
+        gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts, hotfix));
     }
 
     /// <summary>A dev folder the way the box has one: an engine, settings
@@ -2261,6 +2378,7 @@ public sealed partial class AgentTests : IDisposable
         File.WriteAllText(Path.Combine(s.Root, "data", "scripts", "ActiveMagicEffect.pex"), "pex");
         File.WriteAllText(Path.Combine(s.Root, "data", "manifest.json"), "{}");
         File.WriteAllText(Path.Combine(s.Root, "data", "thornswood-deploy.json"), "{}");
+        GiveScripts(s, env);
         Directory.CreateDirectory(Path.Combine(s.Root, "private"));
         File.WriteAllText(Path.Combine(s.Root, "private", "door.json"), "{\"passKey\":\"SECRET-DOOR\"}");
         File.WriteAllText(Path.Combine(s.Root, "private", "property.json"), "{\"claims\":{}}");
@@ -2285,6 +2403,129 @@ public sealed partial class AgentTests : IDisposable
         return null;
     }
 
+    // ---- a hotfix, tried on a copy of the live server (#9810) --------------------
+
+    /// <summary>An agent looking after dev, with its bot pass, and the live
+    /// server, which runs build-1.</summary>
+    (Agent a, FakeGitHub gh, FakeServer dev, FakeServer live, BotPass bp) MakeBoth(Func<BotPass, string?> work)
+    {
+        var (a0, gh, dev, _, cfg) = MakeWithPassAndConfig(work);
+        var live = new FakeServer(7777);
+        owned.Add(live);
+        var e = Config.DefaultMain();
+        e.Root = live.Root;
+        e.Turn = Temp();
+        e.Store = Temp();
+        e.TurnSeconds = 10;
+        e.Watch = Temp();
+        File.WriteAllText(Path.Join(live.Root, "scam_native.node"), "the live engine");
+        File.WriteAllText(Path.Join(live.Root, "server-settings.json"), """
+            {"port":7777,"dataDir":"data","name":"Thornswood Live","password":"live-secret","loadOrder":["Skyrim.esm"],
+             "discordAuth":{"botToken":"LIVE-TOKEN"},"masterKey":"LIVE-KEY","thornswoodRequirePass":true,"offlineMode":false}
+            """);
+        File.WriteAllText(Path.Join(live.Root, "data", "Skyrim.esm"), "the live plugin");
+        GiveScripts(live, e);
+        cfg.Environments["main"] = e;
+        var http = new HttpClient(gh);
+        owned.Add(http);
+        var servers = new Dictionary<string, Server> { ["dev"] = new(cfg.Environments["dev"], http), ["main"] = new(e, http) };
+        BotPass? pass = null;
+        var tasks = new FakeTasks(() => work(pass!));
+        var a = new Agent(cfg, new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http), new FakeVerifier(), servers, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Tasks = tasks };
+        a.MakeBotPass = env => pass = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new(), new()) };
+        var ran = gh.AddDeployment("Main", Commit, "{\"release\":\"build-1\",\"run\":1}");
+        gh.StatusesById[ran] = new() { new JsonObject { ["state"] = "success", ["description"] = "x" } };
+        return (a, gh, dev, live, new BotPass(cfg.Environments["dev"], tasks));
+    }
+
+    static HotfixOn On(string of) => new() { Of = of, Fixes = ["5555555555555555555555555555555555555555"] };
+
+    [Fact]
+    public async Task AHotfixIsTriedOnACopyOfTheLiveServerWhichIsNotTouched()
+    {
+        JsonObject? seen = null;
+        string? engine = null, gamemode = null;
+        var (a, gh, dev, live, bp) = MakeBoth(bp =>
+        {
+            seen = JsonNode.Parse(File.ReadAllText(Path.Join(bp.ServerDir, "server-settings.json")))!.AsObject();
+            engine = File.ReadAllText(Path.Join(bp.ServerDir, "scam_native.node"));
+            gamemode = File.ReadAllText(Path.Join(bp.ServerDir, "gamemode.js"));
+            return WriteResult(bp, true);
+        });
+        Assert.True(a.TriesHotfixes);
+        var before = live.Read("gamemode.js");
+        var devBefore = dev.Read("gamemode.js");
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,success");
+        Assert.Contains("on a copy of main: bot pass: 7 of 7 passed", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("the live engine", engine);
+        Assert.Equal("// the hotfix\n", gamemode);
+        Assert.Contains("Thornswood Live", (string)seen!["name"]!);
+        Assert.DoesNotContain("LIVE-", seen.ToJsonString());
+        Assert.DoesNotContain("live-secret", seen.ToJsonString());
+        Assert.Equal(before, live.Read("gamemode.js"));
+        Assert.Equal(devBefore, dev.Read("gamemode.js"));
+        Assert.Empty(Directory.GetFiles(Path.Join(live.Root, "data"), "deploy-*.log"));
+        // Answered once.
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,success");
+    }
+
+    [Fact]
+    public async Task AHotfixTheBotPassFailsIsAFailure()
+    {
+        var (a, gh, dev, live, _) = MakeBoth(bp => WriteResult(bp, false, "new"));
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var older = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-2\"}");
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,failure");
+        HasStates(gh, dev, older, "inactive");
+        Assert.Contains("the bot pass failed at new", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("// old gamemode\r\n", live.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("", "does not say it is a hotfix")]
+    [InlineData("build-0", "a hotfix on build-0, and main runs build-1")]
+    public async Task OnlyAHotfixOnWhatMainRunsIsTried(string of, string why)
+    {
+        var ran = false;
+        var (a, gh, dev, _, _) = MakeBoth(bp => { ran = true; return WriteResult(bp, true); });
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: of == "" ? null : On(of));
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,failure");
+        Assert.Contains(why, (string)gh.Last(id)!["description"]!);
+        Assert.False(ran);
+    }
+
+    [Fact]
+    public void AnAgentWithNoLiveServerOrNoBotPassTriesNoHotfix()
+    {
+        Assert.False(Make().agent.TriesHotfixes);
+        Assert.False(MakeMain().agent.TriesHotfixes);
+        Assert.False(MakeWithPass(_ => null).a.TriesHotfixes);
+    }
+
+    [Theory]
+    [InlineData("success", "in_progress,success")]
+    [InlineData("failure", "in_progress,failure")]
+    public async Task MainTakesAnApprovedHotfixOnlyOnceItPassedOnTheCopy(string tried, string want)
+    {
+        var (a, gh, s, _) = MakeMain();
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var id = Promoted(gh, "build-3", 55, devRan: false);
+        var t = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        gh.StatusesById[t] = new() { new JsonObject { ["state"] = tried, ["description"] = "x" } };
+        await a.Pass("main", default);
+        Assert.Equal(want, string.Join(",", gh.States(id)));
+        if (tried == "success") Assert.Contains(said, l => l.Contains("build-3, a hotfix, passed on a copy of the live server"));
+        else Assert.Contains("dev has not run build-3", (string)gh.Last(id)!["description"]!);
+    }
+
     [Fact]
     public async Task ADeploymentWaitsOnTheBotPassAndGoesInWhenItPasses()
     {
@@ -2292,7 +2533,7 @@ public sealed partial class AgentTests : IDisposable
         string? copyTree = null;
         var (a, gh, s, bp) = MakeWithPass(bp =>
         {
-            seen = JsonNode.Parse(File.ReadAllText(Path.Combine(bp.ServerDir, "server-settings.json")))!.AsObject();
+            seen = JsonNode.Parse(File.ReadAllText(Path.Join(bp.ServerDir, "server-settings.json")))!.AsObject();
             copyTree = string.Join("\n", Directory.GetFiles(bp.RunDir, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(bp.RunDir, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
             return WriteResult(bp, true);
         });
@@ -2304,11 +2545,13 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("bot pass: 7 of 7 passed", s.Read(Path.Combine("data", $"deploy-{id}.log")));
 
         // The copy: the new gamemode and the engine, the bot, dev's data
-        // without its game files, of dev's private folder only the merchant
-        // ledger and its mark, no world.
+        // without its game files (its game scripts kept, #8189), of dev's
+        // private folder only the merchant ledger and its mark, no world.
         Assert.NotNull(copyTree);
         Assert.Equal(string.Join("\n", new[] {
             "bot/Bot-Pass.js", "bot/bot.js", "bot/character.js", "pass.txt",
+            "server/data/game-scripts/nirnrootactivatorscript.pex", "server/data/game-scripts/thornswood-scripts.json",
+            "server/data/game-scripts/traplever.pex",
             "server/data/scripts/ActiveMagicEffect.pex", "server/dist_back/skymp5-server.js",
             "server/gamemode.js", "server/private/merchant-ledger.initialized", "server/private/merchant-ledger.json",
             "server/scam_native.node", "server/server-settings.json", "server/thornswood-build.json",

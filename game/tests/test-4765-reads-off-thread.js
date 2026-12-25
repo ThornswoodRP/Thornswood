@@ -105,8 +105,8 @@ const ALLOWED = {
   'tick menu': [
     ['if (!menuAgain && chosenOnDisk())',
       'once a showing of the choice, in phase 0, which it always leaves'],
-    ['if (menuChosenId) { keepSayingChoice(now); }',
-      'a listing of the saves folder for the log, not a file read, made the 1st and every 10th time the pick is said again, only while the client has not taken it']
+    ['if (menuChosenId) { watchChoice(now); }',
+      'a listing of the saves folder for the log, not a file read, made once a pick, when the world has not come 90 seconds after it (#8178)']
   ]
 };
 const handlers = [];
@@ -197,7 +197,7 @@ if (READER && PASS_PROFILE && PASS_BLOCK) {
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') { f.handler = fn; } }, storage: {}, readFileInBackground: d.readFileInBackground },
+    sp: { on: function (ev, fn) { if (ev === 'update') { f.handler = fn; } }, storage: require('../../tests/fixtures/engine-storage')(), readFileInBackground: d.readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return d.fs; },
     readText: function () { d.syncReads++; return ''; },
@@ -309,7 +309,7 @@ if (READER && TOKEN_BLOCK && PASS_PROFILE && LINE_BLOCK) {
     readText: function (p) { d.syncReads++; return d.files[p] || ''; },
     log: function () { },
     inject: function () { },
-    HOST: '127.0.0.1', VOICE_PORT: 0, VOICE_URL: '', VOICE_SOCKET_URL: '', CHAT_FADE: 10, NEEDS_BARS: true, TEXT_SIZE: 100,
+    HOST: '127.0.0.1', VOICE_PORT: 0, VOICE_URL: '', VOICE_SOCKET_URL: '', CHAT_FADE: 10, chatSettings: function () { return {}; }, NEEDS_BARS: true, PARTY_MARKERS: true, PARTY_STRIP: true, TEXT_SIZE: 100,
     RESOURCE_URL: '', CHOICE_FILE: 'Data/Platform/thornswood-choice.txt', PROFILE: 0, menuChosenId: 0,
     T: { js: function (src) {
       const m = src.match(/say\(("\/joinpass [^"]*")/);

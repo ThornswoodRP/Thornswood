@@ -55,7 +55,7 @@ keeps that on your character, so a relog or a restart forgets
 nothing, and every time you come into the world your game is taught
 it again, so the alchemy menu shows it. A known effect is not a rank.
 
-The Alchemy journal page of the K panel
+The Alchemy journal page of the Esc menu
 ([#3142](https://github.com/ThornswoodRP/Thornswood/issues/3142)) shows
 the same record anywhere, away from a lab: every mix you have brewed,
 what it made and how many times, and every ingredient you have eaten,
@@ -69,8 +69,8 @@ craft is still one piece of work.
 
 ## What you are handed
 
-1 in Toughness (+10 poison resistance and +10 disease resistance) and
-1 in Clarity (+10% magicka recovery). The half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## The ladder
 

@@ -23,10 +23,12 @@ const observedOfferVersion = require('../../tests/fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
 const FRONT = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
+const MENU = require('../../tests/fixtures/esc-menu.js').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -61,7 +63,7 @@ function world() {
   const properties = {};
   const g = {};
 
-  const mp = {
+  const mp = standInEngine({
     getActorRuntimeIdentity: function(id){return String(id);},
     makeProperty: function (name, config) { properties[name] = config; },
     get: function (id, key) {
@@ -89,7 +91,7 @@ function world() {
       const n = kinds[baseId];
       return n ? { record: { type: 'MISC', editorId: n, fields: [{ type: 'FULL', data: n }] } } : null;
     }
-  };
+  });
 
   function run(block) {
     return new Function(
@@ -202,8 +204,7 @@ if (social && trade) {
     yes('the three verbs are sent as ordinary commands',
         /lookVerb\('friend'\)/.test(FRONT) && /lookVerb\('trade'\)/.test(FRONT) &&
         /lookVerb\('mute'\)/.test(FRONT));
-    yes('P and J open their panels', /thornswoodParty&&window\.thornswoodParty\.toggle/.test(FRONT) &&
-        /thornswoodJournal&&window\.thornswoodJournal\.toggle/.test(FRONT));
+    yes('the party and the journal are pages of the Esc menu', /thornswoodParty/.test(MENU) && /thornswoodJournal/.test(MENU));
     yes('and the three panels are actually loaded',
         /thornswood-party\.js/.test(FRONT) && /thornswood-journal\.js/.test(FRONT) &&
         /thornswood-trade\.js/.test(FRONT));
@@ -283,6 +284,20 @@ if (social && trade) {
     yes('and it is kept on the character', !!w.soc.stateOf(A).muted[102]);
     yes('and it is only yours', !w.soc.stateOf(B).muted[101]);
     yes('pressing again turns it off', w.soc.toggleMute(A, 102, 'Sera') === false);
+
+    // Mute all strangers: everybody in the world who is not a friend.
+    const C = w.person(0xff000003, 'Hod', 103, 'town:X.esm', [200, 0, 0]);
+    w.soc.addFriend(A, B);
+    w.soc.toggleMute(A, 103, 'Hod');
+    const off = () => w.soc.view(A).muted;
+    w.soc.setStrangersOff(A, true);
+    w.soc.toggleMute(A, 103, 'Hod');
+    yes('muting all strangers leaves a friend heard and mutes the rest', !off()[102] && !!off()[103] && w.soc.view(A).strangersOff === true);
+    w.soc.toggleMute(A, 103, 'Hod');
+    w.soc.setStrangersOff(A, false);
+    yes('and taking it off leaves the ones you muted yourself', !!off()[103] && !off()[102]);
+    w.soc.toggleMute(A, 103, 'Hod');
+    yes('with none of those left, nobody is muted', !off()[103] && !!C);
 
     // The launcher's mixer is where the silence happens (tests/test-voice-mute.js
     // runs it). The game's page takes the list, hands it on, and hides the mark.
@@ -426,8 +441,11 @@ if (social && trade) {
     yes('read access includes the verified map frame',mineB[0].pages[0].pin.map.name==='Measured room');
     w.soc.share(A,jid,'',102,'write');
     var blind=w.soc.sharedWithMe(B)[0];
-    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry'&&blind.pages[0].pin===undefined);
-    yes('write only appends without allowing replacement',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Ignored title','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.\nA new entry');
+    yes('write only never exposes a page, only how many there are',blind.access==='write'&&blind.pages.length===0&&blind.others===1&&!/rained|Day one/.test(JSON.stringify(blind)));
+    yes('write only cannot touch an entry of somebody else',/entries of your own/.test(w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day one','A new entry'))&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.');
+    yes('and adds an entry of their own',w.soc.writePageExact(B,'shared_101_'+jid,'','Sera was here','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages.length===2);
+    var own=w.soc.sharedWithMe(B)[0].pages;
+    yes('which they alone of the pages can read and correct',own.length===1&&own[0].text==='A new entry'&&w.soc.writePageExact(B,'shared_101_'+jid,own[0].id,'Sera was here','A corrected entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[1].text==='A corrected entry');
     w.soc.share(A,jid,'',102,'edit');
     yes('read and write edits the authoritative page',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day two','Edited')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='Edited');
     w.soc.share(A,jid,'',102,'read');
@@ -845,9 +863,9 @@ if (social && trade) {
   // send is what say and typed share since #2732; the methods are lifted with it.
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
-  const offline = new Function('note',
-    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
-    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text));
+  const offline = new Function('note', 'window',
+    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn", showWaiting=function(){}; ' + chat.slice(fa,fb) +
+    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text), {});
   page.thornswoodNet = offline.net;
   verb('friend');
   yes('D3: an offline deliberate action is queued once, marked as a press, and visibly acknowledged',
@@ -869,17 +887,15 @@ if (social && trade) {
   const ready=FR.indexOf("    if (what === 'party:ready' || what === 'journal:ready' || what === 'trade:ready'", start);
   const end=FR.indexOf("\n    }\n", ready) + 7;
   yes('D5: the lifted handler holds the unavailable notice, the opened events and the ready block',
-    start>=0 && ready>start && end>ready && /party:opened/.test(FR.slice(start,ready)) && /setKey/.test(FR.slice(ready,end)));
+    start>=0 && ready>start && end>ready && /party:opened/.test(FR.slice(start,ready)) && /requestKeysToPage/.test(FR.slice(ready,end)));
   const lines=[],focus=[],notes=[],pageJs=[];
-  // PARTY_NAME: the P panel is told its key when it is ready (#1919), and
-  // the J panel its own, as Settings in the game has it (#3126).
-  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY','requestKeysToPage',FR.slice(start,end));
-  const keyName=code=>(code===36?'J':'#'+code);
+  // The party overlay is told which keys answer a request when it is ready (#3126).
+  let told=0;
+  const event=new Function('what','T','tellServer','log','note','requestKeysToPage',FR.slice(start,end));
   for(const what of ['party:ready','journal:ready','party:opened','journal:opened']) {
-    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36,()=>{});
+    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),()=>{told++;});
   }
-  yes('D5: a ready P panel is told its key, a ready J panel its own, and no other panel is', pageJs.length===2&&
-    pageJs[0].indexOf('thornswoodParty.setKey("P")')>=0&&pageJs[1].indexOf('thornswoodJournal.setKey("J")')>=0);
+  yes('D5: a ready party overlay is told the keys that answer a request, and no other panel is', told===1&&pageJs.length===0);
   yes('D5: mounting and opening social panels request an owner refresh', lines.length===4&&lines.every(x=>x==='/party refresh'));
   event('trade:ready',{},line=>lines.push(line),()=>{},()=>{});
   yes('D5: a ready trade panel requests its own current session',lines[4]==='/trade refresh');

@@ -26,7 +26,7 @@ from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
     task_filters, test_task_of)
 from bot_post_rules import (DUPLICATE_RULE, NOT_IN_MAIN, fix_in_main,
-    latest_main_release, post_problems, refuse_off_loop, task_server_line)
+    main_runs, post_problems, refuse_off_loop, task_server_line)
 
 TEST_FILTERS_FROM = '2026-12-10T09:00:00Z'
 
@@ -918,8 +918,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
     async def main_tag():
         if 'tag' not in release:
             try:
-                release['tag'] = await loop.run_in_executor(
-                    None, latest_main_release, get or _github_get)
+                release['tag'] = await loop.run_in_executor(None, main_runs)
             except Exception:
                 release['tag'] = None    # not known: nothing is read again for it
         return release['tag']

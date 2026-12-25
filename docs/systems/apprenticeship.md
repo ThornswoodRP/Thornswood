@@ -1,8 +1,8 @@
 # Masters and apprentices
 
-How someone learns a trade that is not the one they picked, and how
-the other half of their own profession climbs past novice. This is
-its own system. The ladder, the benches, and the recipe lists stay on
+How someone learns a trade that is not the one they picked, a second
+class, and how the other half of their own profession climbs past
+novice. This is its own system. The ladder, the benches, and the recipe lists stay on
 [Professions](professions.md). Casting stays on
 [Magic and the College](magic.md).
 
@@ -13,7 +13,11 @@ Weaver, Master Carver. The perk is not a title. Archmage of the
 College, and a Jarl, are titles given in the world. See
 [Offices](offices.md). A title does not teach anyone.
 
-There are two arrangements. They are not the same slot.
+There are three arrangements. They are not the same slot. Patrick
+settled what each reaches on 20 December 2026 (#9574): a Master takes
+your sister half to Advanced, teaches up to two halves of other
+professions at novice, and teaches one other class at novice. Nothing
+else is taught past novice.
 
 ## The sister half
 
@@ -25,12 +29,13 @@ You can make that half's novice list. An Edgewright can beat out
 novice plate. A steel cuirass is not novice plate.
 
 Work on the sister half still counts, on that half, one piece at a
-time, on the same ladder as your own: 100 to advanced, 250 to expert,
-600 to master. The count starts again at each rank. Until a master of
-that half has taken you on, the count stops at the next threshold and
+time, on the same ladder as your own: 100 to advanced. Until a master
+of that half has taken you on, the count stops at the threshold and
 waits. The next piece after they take you on is the one that raises
-you. After that, the sister half climbs the whole ladder. It is still
-not your profession's other name. You remain the half you picked.
+you. After that, the sister half stops at Advanced. Its count waits at
+the Expert threshold for good: Expert and Master are the work of the
+people who picked that half. It is still not your profession's other
+name. You remain the half you picked.
 
 Work on that half while your master stands within 10 metres of you,
 in the same place, counts 1.5 times (decided 22 Oct). Every second piece
@@ -45,15 +50,34 @@ master, or you (Patrick, 4 October). Ranks you already earned on that
 half stay. Further ranks stop, and the count waits at the next
 threshold again.
 
-The sister half does not hand you that half's placed skill point.
-You get the placed point of the half you picked, and no second line
-from owning the other one at novice. A rank you do earn on it, once
+The sister half gives no second line from owning it at novice. A rank
+you do earn on it, once
 a master has taken you on, hands the same skill-tree point any rank
 hands. See [Skill tree](skill-tree.md).
 
 Inside one profession this is the only way past novice on the half
 you did not pick. A master of your own profession cannot use the
 outside-trade rules on you. Those rules refuse, and say so.
+
+## A second class
+
+A master of a class can teach their class at novice to somebody whose
+class is another one. One in a life. It never climbs past novice, and
+it is not one of the two outside trades.
+
+All of these have to be true:
+
+1. You already picked your own class.
+2. The teacher's own class is that class, at master.
+3. It is not your own class.
+4. You have not had your one extra class already. One that was ended
+   still counts.
+
+What you receive is the novice work of that class beside your own: a
+Miner taught Fisher can fish novice water and still mine. The work is
+counted and waits at the novice threshold, however long you spend on
+it. A taught class does not place its skill point. To take it as your
+own class instead, end the teaching first, then change your class.
 
 ## An outside trade
 
@@ -72,7 +96,7 @@ All of these have to be true:
 5. It is not a half of your own profession. That door is the sister
    half, above.
 
-What you receive is the novice list. The book on K gains a column for
+What you receive is the novice list. The book in the Esc menu gains a column for
 that half, kinds and counts, the same as your own. You can make those
 novice recipes. You are refused anything above novice, and the line
 says the ceiling is the teaching, not a rank you have failed to grind.
@@ -80,10 +104,8 @@ says the ceiling is the teaching, not a rank you have failed to grind.
 The count of work on a taught half is kept, and it sits at the novice
 ceiling. It never raises the rank, however long you spend on it.
 
-An outside trade does not change your profession. It does not hand
-you that profession's placed points, and it does not hand you that
-half's placed point. It does not give you the class that feeds the
-trade. A smith taught to cook is not a farmer. A tailor taught a
+An outside trade does not change your profession, and it does not give
+you the class that feeds the trade. A smith taught to cook is not a farmer. A tailor taught a
 school is not a mage.
 
 Two in a life. Either of you can end one. Ending it takes the novice
@@ -101,8 +123,7 @@ They hold 2 spells at most, novice, learned from the tome. The three
 gates on [Magic and the College](magic.md) still apply: a semester's
 point and a place under those 2, the spell is novice, and a novice
 spell needs nothing below it. They do not earn the mage's stored spell
-points. They do not pick schools on K. They do not receive the
-school's placed point.
+points. They do not pick schools in the Esc menu.
 
 At the College, a study desk hands them 1 spell point in a
 semester, and it can only be spent on a novice spell of the school they
@@ -137,7 +158,7 @@ See [Enchanter](professions/enchanter.md).
 | Hearthcook or Confectioner | The novice meals of that half. |
 | Platewright or Edgewright | The novice pieces of that half. |
 | Bladebinder | Novice staves, and two staff spells from the tome if the student is not an enchanter. |
-| Wardweaver | Novice enchanting of armour and clothing. No recipe rows. |
+| Wardweaver | Novice enchanting of armour and clothing, and the novice soul gem, a lesser from two petty. |
 | Haberdasher or Liverywright | The novice garments of that half. |
 | Charburner or Woodwright | The novice kiln goods, or the novice woodwork, of that half. |
 
@@ -171,8 +192,8 @@ allows that novice list, and it allows a taught half at novice, and
 it refuses both of them above novice by name.
 
 Nothing here is typed. A master looking at somebody they could take
-on sees a row for it on the look prompt, Take on as apprentice, named
-K. K then opens the Masters and apprentices page of the K panel on that
+on sees a row for it on the look prompt, Take on as apprentice, with its
+key. That opens Masters in the Esc menu on that
 person, with a Take on button for each half or school it could be, so
 a master of two picks which there. The person accepts or refuses on
 the prompt, the same as a party or a trade, and nothing is recorded

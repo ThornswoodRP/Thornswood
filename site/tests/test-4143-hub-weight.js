@@ -13,11 +13,11 @@
   reads marked, and hub.js loads at the end of the body.
 
     A  neither the hub page nor hub.js names /logo.png.
-    B  the sign-in logo and the hub home's logo are logo-84.webp, which is
-       there and under 10 KB, with their drawn size given.
-    C  marked is not in the head; it loads in the body, after the sign-in
-       box and before hub.js (which reads it), and still as a plain script
-       so it runs before hub.js does.
+    B  the sign-in logo is logo-84.webp, which is there and under 10 KB, and
+       the bar's is the small copies the public header has, each with its
+       drawn size given.
+    C  marked is not loaded at all: since the hub writes no pages (#9206),
+       nothing in hub.js reads it.
 
   Reads the files only. Nothing leaves the machine.
 */
@@ -49,19 +49,15 @@ yes('B1 logo-84.webp is there and under 10 KB (' + size + ' bytes)', size > 0 &&
 const gate = (/<img[^>]*class="gate-logo"[^>]*>/.exec(PAGE) || [''])[0];
 yes('B2 the sign-in logo is logo-84.webp at 82 by 82 (' + gate + ')',
   /src="\/logo-84\.webp"/.test(gate) && /width="82"/.test(gate) && /height="82"/.test(gate));
-const at = HUB.indexOf('<div class="hero">');
-const hero = at < 0 ? '' : ((/<img[^>]*>/.exec(HUB.slice(at, at + 400)) || [''])[0]);
-yes('B3 the hub home\'s logo is logo-84.webp at 74 by 74 (' + hero + ')',
-  /src="\/logo-84\.webp"/.test(hero) && /width="74"/.test(hero) && /height="74"/.test(hero));
+const mark = (/<a class="mark"[^>]*>(<img[^>]*>)/.exec(PAGE) || ['', ''])[1];
+yes('B3 the bar\'s logo is the small copies, one per screen, at 36 by 36 (' + mark + ')',
+  /src="\/logo-28\.webp"/.test(mark) && /\/logo-56\.webp 2x/.test(mark) && /\/logo-84\.webp 3x/.test(mark) &&
+  /width="36"/.test(mark) && /height="36"/.test(mark) && read('home.html').indexOf(mark) >= 0);
+yes('B4 and hub.js draws no logo of its own', !/<img[^>]*logo/.test(HUB));
 
 // ---- C ----------------------------------------------------------------
-const head = PAGE.slice(0, PAGE.indexOf('</head>'));
-yes('C1 marked is not loaded in the head', head.indexOf(MARKED) < 0);
-const tag = '<script src="/' + MARKED + '"></script>';
-const m = PAGE.indexOf(tag), h = PAGE.indexOf('<script src="/hub.js"></script>'), g = PAGE.indexOf('id="gate"');
-const named = PAGE.split(MARKED).length - 1;
-yes('C2 marked loads once, as a plain script, after the sign-in box and before hub.js',
-  m > 0 && named === 1 && g > 0 && g < m && h > m, 'marked named ' + named + ' time(s), its tag at ' + m + ', gate at ' + g + ', hub.js at ' + h);
+yes('C1 the page does not load marked', PAGE.indexOf(MARKED) < 0);
+yes('C2 and hub.js does not read it', !/\bmarked\s*\./.test(HUB));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

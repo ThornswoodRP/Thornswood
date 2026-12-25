@@ -299,7 +299,7 @@
         we.said = t + 1;
         we.saidOf = state.line.length;
         we.saidAt = now;
-        how.line(we.p, { place: t + 1, of: state.line.length,
+        how.line(we.p, { place: t + 1, of: state.line.length, pri: we.pri || 0,
           now: total, cap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra,
           eta: interval ? Math.max(1, Math.ceil((interval * (t + 1) - Math.min(now - lastDeparture, interval - 1000)) / 1000)) : null });
       }
@@ -556,11 +556,23 @@
     return state.line.length;
   }
 
+  /* The engine connection behind a character: its GUID, new for every connection (#1320). */
+  function guidOf(actorId) {
+    try { return String(mp.getUserGuid(mp.getUserByActor(actorId)) || ''); } catch (e) { return ''; }
+  }
+
+  /*
+    The session behind this character now, ended KICK_AFTER_MS from now. The
+    engine keeps one actor per character, so somebody back in through Join now
+    before then stands behind the same actor on a connection of their own, and
+    that is not the one being ended (#10162).
+  */
   function endLater(pid, actorId) {
+    var guid = guidOf(actorId);
     setTimeout(function () {
       var userId = -1;
       try { userId = mp.getUserByActor(actorId); } catch (e) { userId = -1; }
-      if (userId === undefined || userId === null || userId < 0) {
+      if (userId === undefined || userId === null || userId < 0 || guidOf(actorId) !== guid) {
         console.log('[thornswood] seats: profile ' + pid + ' left before the session was ended');
         return;
       }

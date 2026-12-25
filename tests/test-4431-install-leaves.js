@@ -30,7 +30,26 @@
     5. ARCHITECTURE.md points at the list and no longer says the uninstall
        only ever deletes under Root.
 
-  Red before #4431: there was no such list.
+  And what takes each thing away again (#5820): the launcher's Uninstall and
+  Velopack's own uninstall each left what the other put on the PC. Since
+  #5932 each runs the other, so the list holds that either one takes all of
+  it away:
+    6. Shell.Main hands Uninstall.FromVelopack to Velo.Start, whose hook
+       runs it when Velopack's own uninstall runs; FromVelopack runs Begin
+       and then Finish with the mods going and Velopack not run again.
+    7. Finish hands the handover script Velopack's Update.exe
+       (AppUninstaller), and the script deletes the record of the install
+       folder before it runs Update.exe --uninstall.
+    8. No row of the list, and nothing after it, says that one uninstall
+       leaves something the other put there, and the section names both
+       ways each runs the other.
+    9. Every Class.Method a row's What removes it column names is a method
+       in the launcher, and each one named for an uninstall is called from
+       Uninstall.cs, so taking a call out of the uninstall leaves a row the
+       list cannot keep.
+
+  Red before #4431: there was no such list. Red before #5820: the list said
+  each uninstall left the other half.
 */
 const fs = require('fs');
 const path = require('path');
@@ -349,6 +368,89 @@ yes('ARCHITECTURE.md no longer says the uninstall only ever deletes under Root',
 yes('ARCHITECTURE.md points at the list in installer\\README.md',
   /installer\\README\.md[^\n]{0,80}\n?[^\n]{0,80}What an install leaves on the PC/.test(arch) ||
   /What an install leaves on the PC[^\n]{0,80}\n?[^\n]{0,80}installer\\README\.md/.test(arch));
+
+// ------------------------------------------------------------ what removes it (#5820)
+
+const app = (f) => 'launcher/app/' + f;
+const codeOf = (rel) => { const src = read(rel); const code = codeOnly(src); return { rel, src, code, members: members(code) }; };
+const body = (file, cls, name) => {
+  const x = file.members.find((m) => !m.property && m.cls === cls && m.name === name);
+  return x ? file.code.slice(x.from, x.to) : '';
+};
+const uninstall = codeOf(app('Uninstall.cs'));
+const shellCode = codeOf(app('Shell.cs')).code;
+const velo = codeOf(app('Velo.cs'));
+
+yes('6. Shell.Main hands Uninstall.FromVelopack to Velo.Start',
+  /Velo\.Start\(\s*args\s*,\s*Uninstall\.FromVelopack\s*\)/.test(shellCode));
+const start = body(velo, 'Velo', 'Start');
+const hookArg = (start.match(/void\s+Start\s*\([^)]*Action\s+(\w+)\)/) || velo.code.match(/void\s+Start\s*\([^)]*Action\s+(\w+)\)/) || [])[1];
+yes('   and Velo.Start runs it from Velopack\'s uninstall hook',
+  !!hookArg && new RegExp('\\.OnBeforeUninstallFastCallback\\([^;]*\\b' + hookArg + '\\s*\\(\\s*\\)').test(start));
+const from = body(uninstall, 'Uninstall', 'FromVelopack');
+const beginAt = from.search(/\bBegin\s*\(\s*\w+\s*,\s*true\b/);
+const finishAt = from.search(/\bFinish\s*\(\s*\w+\s*,\s*true\s*,\s*false\s*\)/);
+yes('   FromVelopack runs Begin with the mods going, then Finish without running Velopack again',
+  beginAt >= 0 && finishAt > beginAt);
+
+const finish = body(uninstall, 'Uninstall', 'Finish');
+yes('7. Finish hands the handover script Velopack\'s Update.exe (AppUninstaller) and the install folder\'s record',
+  /\bScript\s*\([^;]*\?\s*AppUninstaller\s*\(\s*\)\s*:\s*null\s*,\s*InstallPlace\.RecordFile\s*\)/.test(finish));
+const script = body(uninstall, 'Uninstall', 'Script');
+const scriptSrc = (() => { const x = uninstall.members.find((m) => !m.property && m.cls === 'Uninstall' && m.name === 'Script'); return x ? uninstall.src.slice(x.from, x.to) : ''; })();
+const delAt = scriptSrc.search(/"del \/f \/q \\""\s*\+\s*CmdPath\(\s*rootRecord\s*\)/);
+const runAt = scriptSrc.indexOf('--uninstall --silent');
+yes('   and the script deletes that record before it runs Update.exe --uninstall',
+  script.length > 0 && delAt >= 0 && runAt > delAt);
+
+const after = section.split('\n').filter((l) => !/^\|/.test(l)).join('\n');
+const leaves = [];
+for (const r of rows) if (/\bNot (?:the launcher's Uninstall|Velopack's own uninstall)\b|\bleaves this Velopack folder\b/i.test(r[3] || '')) leaves.push(r[0]);
+if (/uninstall\s+leaves\s+(?:Velopack's files|the files that the launcher manages)/i.test(after)) leaves.push('(the text after the table)');
+yes('8. no row, and nothing after the table, says one uninstall leaves what the other put there', head >= 0 && leaves.length === 0,
+  leaves.join('; '));
+// The only choice the uninstall offers is whether the game copy stays
+// (Uninstall.Targets): saves and settings were kept on the site instead from
+// #5938, so config.json always goes and so does Profile but for the copy's
+// own record. A row that says it can be told to keep them promises a choice
+// there is not.
+const targets = body(uninstall, 'Uninstall', 'Targets');
+const keepRows = rows.filter((r) => /keep saves and settings/i.test(r[3] || '')).map((r) => r[0]);
+yes('   no row says the uninstall can be told to keep saves and settings, and Targets always takes config.json',
+  head >= 0 && keepRows.length === 0 && /^\s*leave\.Add\(\s*Paths\.CfgFile\s*\);/m.test(targets), keepRows.join('; '));
+yes('   and the section says each uninstall runs the other, by Uninstall.AppUninstaller and Uninstall.FromVelopack',
+  /Each uninstall runs the other/.test(section) && section.includes('`Uninstall.AppUninstaller`') && section.includes('`Uninstall.FromVelopack`'));
+
+const launcherMethods = new Set();
+for (const f of fs.readdirSync(path.join(repo, 'launcher/app')).filter((n) => n.endsWith('.cs'))) {
+  const file = codeOf(app(f));
+  for (const x of file.members) if (!x.property) launcherMethods.add(x.cls + '.' + x.name);
+}
+const gone = [], uncalled = [];
+let forUninstall = 0;
+for (const r of rows) {
+  for (const clause of (r[3] || '').split(/;\s+|\.\s+/)) {
+    for (const m of clause.matchAll(/`([A-Z]\w*)\.([A-Z]\w*)`/g)) {
+      const name = m[1] + '.' + m[2];
+      if (!launcherMethods.has(name)) { gone.push(name); continue; }
+      if (!/uninstall/i.test(clause)) continue;
+      forUninstall++;
+      const call = m[1] === 'Uninstall' ? new RegExp('(?<![\\w.])' + m[2] + '\\s*\\(') : new RegExp('\\b' + m[1] + '\\.' + m[2] + '\\s*\\(');
+      // Called from Uninstall.cs, not counting the method's own body.
+      let rest = uninstall.code;
+      if (m[1] === 'Uninstall') {
+        const own = uninstall.members.find((x) => !x.property && x.cls === 'Uninstall' && x.name === m[2]);
+        if (own) rest = rest.slice(0, own.from) + rest.slice(own.to);
+        rest = rest.replace(new RegExp('\\b(?:static|public|private|internal)[^;{}()]*\\b' + m[2] + '\\s*\\(', 'g'), '');
+      }
+      if (m[1] === 'Uninstall' && m[2] === 'FromVelopack') { if (!/Uninstall\.FromVelopack\b/.test(shellCode)) uncalled.push(name); continue; }
+      if (!call.test(rest)) uncalled.push(name);
+    }
+  }
+}
+yes('9. every Class.Method the What removes it column names is a method in the launcher', head >= 0 && gone.length === 0, gone.join('; '));
+yes('   and each one named for an uninstall (' + forUninstall + ') is called from Uninstall.cs', head >= 0 && forUninstall >= 4 && uncalled.length === 0,
+  uncalled.join('; '));
 
 if (process.argv.includes('--show')) for (const w of writes) console.log('      ' + w.method + '  ' + w.where + '  [' + w.names.join(', ') + ']  ' + w.call);
 

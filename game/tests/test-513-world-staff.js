@@ -2,10 +2,10 @@
 /*
   test-513-world-staff.js
 
-  #513, the second slice: server proposes, staff confirm, on the Office
-  page of K (Patrick, 17 Oct: no slash commands, tools only, nothing
+  #513, the second slice: server proposes, staff confirm, on War
+  stage under Staff in the Esc menu (Patrick, 17 Oct: no slash commands, tools only, nothing
   scripted, staff confirm). What it holds to:
-    - Staff, and only staff, get the world's card on the Office page: where
+    - Staff, and only staff, get the War stage page: where
       the world is with its force and since when, and the proposal waiting,
       with its stage, when, and who proposed it while the server remembers.
     - war.json names nobody (#2860, #2353): who moved, proposed, confirmed
@@ -29,20 +29,18 @@
 
   The real world stage block and the real property block run here over a
   pretend engine in a temporary folder, as in test-513-world-stage.js, and
-  the real K panel runs in a stand-in document, as in test-1638-office.js.
+  the real Esc menu runs in a stand-in document (tests/fixtures/esc-pages.js).
   Read only apart from its own temporary folder.
 */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-const ui = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
-// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
-const menuUi = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-menu.js'));
 const stagesFile = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'war-stages.json')));
 
 let pass = 0, fail = 0;
@@ -103,7 +101,7 @@ attempt('the wiring', function () {
       /if \(word === '\/world'\) \{[\s\S]{0,200}worldStage\.command\(parts, actorId, profileId, toProfile, cmd\)/.test(propBlock));
   const cmdSrc = slice(worldBlock, '  function command(parts, actorId, profileId, toProfile, cmd) {', '\n  }\n') || '';
   const strings = (cmdSrc.match(/'(?:[^'\\]|\\.)*'/g) || []).join(' ');
-  yes('R3 no answer the card gets names a line to type', !!cmdSrc && !/\/world/.test(strings) && /Office tab of the Esc menu/.test(strings));
+  yes('R3 no answer the card gets names a line to type', !!cmdSrc && !/\/world/.test(strings) && /under Staff in the Esc menu/.test(strings));
   yes('R4 it asks the staff block for proof and writes the staff log, like the #2551 buttons',
       /log\.unproven\(cmd, pid\)/.test(cmdSrc) && /__thornswoodIsStaff/.test(worldBlock) &&
       ['worldpropose', 'worldconfirm', 'worlddrop'].every(function (d) { return cmdSrc.indexOf("log.record('" + d + "'") >= 0; }));
@@ -155,7 +153,7 @@ const refs = {};
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: p.cell, pos: p.pos.slice(), inventory: { entries: [] } };
 });
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -167,7 +165,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 
 const records = [];
 const redrawn = [];
@@ -348,7 +346,7 @@ attempt('the server', function () {
   yes('W18 a new proposal takes the place of the one waiting, and the log says which',
       pending(s).id === 'peace' && /in place of the proposal to test-landing/.test(rrec[5]));
   press(s, ALICE, '/world');
-  yes('W19 a line with nothing after it says where to go, not what to type', /Office tab of the Esc menu/.test(said()) && !/\/world/.test(said()));
+  yes('W19 a line with nothing after it says where to go, not what to type', /under Staff in the Esc menu/.test(said()) && !/\/world/.test(said()));
 
   // It all survives a restart, but who proposed: the file never had it.
   s = boot(true);
@@ -407,113 +405,38 @@ attempt('the server', function () {
   yes('C12 unreadable catalogue is preserved and editing disabled', catalogueText()==='{'  && !!view(s,ALICE).world.catalogueError);
 });
 
-/* ---------------------------------------------------------- the K panel */
-attempt('the K panel', function () {
-  const lines = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    n.addEventListener = function () { };
-    n.focus = function () { };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; },
-    addEventListener: function () { }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function () { } },
-                thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  vm.runInContext(ui, box, { filename: 'thornswood-skills.js' });
-  vm.runInContext(menuUi, box, { filename: 'thornswood-menu.js' });
-  const menu = win.thornswoodMenu;
-  const api = win.thornswoodSkills;
-  yes('K0 the K panel runs in a stand-in document', !!api);
-  // The Esc menu, built the first time it opens; goOffice opens it again as Escape would.
-  menu.setOffice({ staff: true });
-  menu.open();
-  const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-  const nav = mroot.children[3], body = mroot.children[4];
-  const all = function (n, out) { out = out || []; out.push(n); (n.children || []).forEach(function (c) { all(c, out); }); return out; };
-  const buttons = function (text) { return all(body).filter(function (n) { return n.className === 'stop' && n.textContent === text; }); };
-  const goOffice = function () {
-    if (!menu.isOpen()) { menu.open(); }
-    const group = mroot.children[1].children.find(function(x){return x._text==='Staff';});
-    if (group) group.onclick();
-    const section = mroot.children[2].children.find(function(x){return x._text==='World';});
-    if (section) section.onclick();
-    const r = nav.children.find(function(x){return x._text==='World move';});
-    if (r) r.onclick();
-    return r;
-  };
-  const base = { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0 };
-  const show = function (v) { api.setData(null, { panel: Object.assign({}, base, { officePage: v }) }); };
-  api.open();
+/* ---------------------------------------------------------- staff's War stage page */
+attempt('the War stage page', function () {
+  const m = require('../../tests/fixtures/esc-pages')();
   const page = { jarls: [], clash: [], courtOf: [], stewardOf: [], guardOf: [], toHold: [], steward: false, staff: true,
                  door: null, box: null, boards: [] };
-
-  show(Object.assign({}, page, { world: null }));
-  goOffice();
-  yes('K1 a page with no world on it (anybody not staff) has no card for it', !/The world is at/.test(body.textContent));
+  const show = function (world) { return m.show('staff-world', { officePage: Object.assign({}, page, { world: world }) }); };
+  const press = function (name) { m.lines.length = 0; m.press(name); };
+  yes('K1 with no world in the view (anybody not staff) there is no such page', show(null) !== null && m.tabs().indexOf('staff-world') < 0);
 
   const w = cardView && cardView.world;
-  show(Object.assign({}, page, { world: w }));
-  goOffice();
-  const text = body.textContent;
-  yes('K2 staff see where the world is and what is proposed, by whom', /Now: Peace/.test(text) &&
-      /Proposed: A test landing \(remnant\)/.test(text) && /by Aela \(profile 303\)/.test(text));
-  const pick = function (name) { return all(body).find(function(n) { return n.textContent === name && String(n.className).indexOf('tsbtn') === 0; }); };
-  yes('K3 the current stage is marked and other stages can be selected', !!pick('Peace · Now') && !!pick('A quiet stage') && !!pick('A test landing'));
-  lines.length = 0;
-  pick('A quiet stage').onclick({});
-  buttons('Propose stage')[0].onclick({});
-  yes('K4 the selected stage can be proposed', lines.join() === '/world propose test-quiet');
-  lines.length = 0;
-  const confirm = buttons('Confirm')[0];
-  confirm.onclick({});
-  yes('K5 the first press on Confirm sends nothing and asks again: "' + confirm.textContent + '"',
-      lines.length === 0 && confirm.textContent === 'Press again to move the world to A test landing and put up its notice');
-  confirm.onclick({});
-  yes('K5 the second sends the proposal it confirms (' + lines.join(' | ') + ')',
-      lines.join() === '/world confirm test-landing ' + w.pending.at);
-  lines.length = 0;
-  buttons('Drop')[0].onclick({});
-  yes('K6 Drop sends the proposal it drops (' + lines.join(' | ') + ')', lines.join() === '/world drop ' + w.pending.at);
+  const text = show(w);
+  yes('K2 staff see where the world is and what is proposed, by whom (' + text.slice(0, 200) + ')', /Now:Peace/.test(text) &&
+      /Waiting: A test landing/.test(text) && /proposed by Aela \(profile 303\)/.test(text));
+  yes('K3 every stage is in the list, and the current one is marked', ['Peace', 'A quiet stage', 'A test landing'].every(function (n) { return text.indexOf(n) >= 0; }) &&
+      m.all('tr').filter(function (r) { return /^Peace/.test(r.textContent) && /now$/.test(r.textContent); }).length === 1);
+  const quiet = m.all('tr').filter(function (r) { return /^A quiet stage/.test(r.textContent); })[0];
+  quiet.click();
+  press('Propose this stage');
+  yes('K4 the stage picked can be proposed (' + m.lines.join(' | ') + ')', m.lines.join() === '/world propose test-quiet');
+  press('Confirm');
+  yes('K5 Confirm sends nothing and asks first: "' + m.box() + '"', m.lines.length === 0 && /Move the world to A test landing/.test(m.box()) && /its notice goes up/.test(m.box()));
+  m.answer();
+  yes('K5 its answer sends the proposal it confirms (' + m.lines.join(' | ') + ')', m.lines.join() === '/world confirm test-landing ' + w.pending.at);
+  press('Drop');
+  yes('K6 Drop sends the proposal it drops (' + m.lines.join(' | ') + ')', m.lines.join() === '/world drop ' + w.pending.at);
 
-  show(Object.assign({}, page, { world: { stage: { id: 'test-quiet', name: 'A quiet stage', force: '', text: 'No notice.',
-    since: Date.now() }, pending: null, stages: w.stages } }));
-  goOffice();
-  yes('K7 with nothing proposed the card says so, and when the world got where it is',
-       /Now: A quiet stage/.test(body.textContent) && !/moved by/.test(body.textContent) &&
-      buttons('Confirm').length === 0 && buttons('Drop').length === 0 && !!pick('A quiet stage · Now'));
-  show(Object.assign({}, page, { world: { stage: w.stage, pending: Object.assign({}, w.pending, { by: '' }), stages: w.stages } }));
-  goOffice();
-  yes('K7b a proposal made before a restart shows when, and names nobody',
-      /Proposed: A test landing \(remnant\)/.test(body.textContent) && !/\bby\b/.test(body.textContent.split('Proposed:')[1].split('Confirm')[0]) &&
-      !/somebody/.test(body.textContent));
-  const words = all(body).map(function (n) { return n._text; }).join(' ');
-  yes('K8 no em dash and never the forbidden word on the card',
-      words.indexOf('\u2014') < 0 && words.toLowerCase().indexOf('pla' + 'yer') < 0);
+  const still = show({ stage: { id: 'test-quiet', name: 'A quiet stage', force: '', text: 'No notice.', since: Date.now() }, pending: null, stages: w.stages });
+  yes('K7 with nothing proposed there is nothing to confirm or drop', /Now:A quiet stage/.test(still) && !/moved by|Waiting/.test(still) && !m.button('Confirm') && !m.button('Drop'));
+  const kept = show({ stage: w.stage, pending: Object.assign({}, w.pending, { by: '' }), stages: w.stages });
+  yes('K7b a proposal made before a restart shows when, and names nobody', /Waiting: A test landing/.test(kept) && /proposed, /.test(kept) && !/proposed by|somebody/.test(kept));
+  const words = text + still + kept;
+  yes('K8 no em dash and never the forbidden word on the page', words.indexOf('\u2014') < 0 && words.toLowerCase().indexOf('pla' + 'yer') < 0);
 });
 
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }

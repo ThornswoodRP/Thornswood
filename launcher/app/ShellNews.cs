@@ -99,6 +99,14 @@ namespace Thornswood
             BuildNews();
         }
 
+        /// <summary>"18 DEC", and the year with it when it is not this one. A date that cannot be read stays as it came.</summary>
+        static string NewsStamp(string text)
+        {
+            DateTime at;
+            if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out at)) return text.ToUpperInvariant();
+            return at.ToString(at.Year == DateTime.Now.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture).ToUpperInvariant();
+        }
+
         static bool IsNewPost(NewsItem item, DateTime since)
         {
             if (since == DateTime.MinValue) return false;
@@ -110,11 +118,13 @@ namespace Thornswood
         static void DrawNews(NewsItem[] published, bool dev, DateTime readSince)
         {
             newsList.Children.Clear();
+            newsList.Spacing = 18;
             newsHead = null;
             NewsItem[] items = published.Where(n => n != null && (dev || !n.IsDev)).ToArray();
             int unread = items.Count(n => IsNewPost(n, readSince));
-            win.TxtNewsCount.Text = items.Length + (items.Length == 1 ? " post" : " posts") + (unread > 0 ? " · " + unread + " new" : "");
+            win.TxtNewsCount.Text = items.Length + (items.Length == 1 ? " post" : " posts") + (unread > 0 ? " · " + unread + " new since your last session" : "");
             win.BtnNewsRead.IsEnabled = unread > 0;
+            Badge(win.NavNews, win.BadgeNews, win.TxtBadgeNews, unread, "News", unread == 1 ? "new post" : "new posts");
 
             if (items.Length == 0)
             {
@@ -154,25 +164,23 @@ namespace Thornswood
                 var hb = new TextBlock();
                 if (ahead == 0)
                 {
-                    hb.Text = "No Dev-only posts.";
+                    hb.Text = "Nothing here that Main lacks.";
                 }
                 else
                 {
-                    hb.Text = ahead + (ahead == 1 ? " Dev-only post." : " Dev-only posts.");
+                    hb.Text = ahead + (ahead == 1 ? " note" : " notes") + " marked DEV: on this build, not on Main yet.";
                 }
                 hb.FontSize = 12; hb.Foreground = Res("Muted");
-                hb.TextWrapping = TextWrapping.Wrap; hb.LineHeight = 18;
-                hb.Margin = new Thickness(0, 6, 0, 0);
+                hb.TextWrapping = TextWrapping.Wrap;
+                hb.Margin = new Thickness(0, 4, 0, 0);
                 head.Children.Add(hb);
 
                 var hc = new Border();
-                hc.Background = Res("Card");
-                hc.BorderBrush = Res("Accent");
-                hc.BorderThickness = new Thickness(2, 0, 0, 0);
-                hc.Padding = new Thickness(16, 14, 16, 14);
-                hc.Margin = new Thickness(0, 0, 0, 24);
+                hc.BorderBrush = Res("Warn");
+                hc.BorderThickness = new Thickness(3, 0, 0, 0);
+                hc.Padding = new Thickness(18, 14);
                 hc.Child = head;
-                newsList.Children.Add(hc);
+                newsList.Children.Add(new Border { Theme = Look("Slab"), Padding = new Thickness(0), ClipToBounds = true, Child = hc });
             }
 
             foreach (NewsItem n in olderNewsOpen ? items : items.Take(10))
@@ -183,14 +191,15 @@ namespace Thornswood
                 {
                     var stamp = new StackPanel();
                     stamp.Orientation = Orientation.Horizontal;
-                    stamp.Margin = new Thickness(0, 0, 0, 6);
+                    stamp.Spacing = 10;
+                    stamp.Margin = new Thickness(0, 0, 0, 3);
 
                     if (!string.IsNullOrEmpty(n.DateText))
                     {
                         var d = new TextBlock();
-                        d.Text = n.DateText.ToUpperInvariant();
-                        d.FontSize = 12; d.FontWeight = FontWeight.SemiBold;
-                        d.Foreground = Res("Accent");
+                        d.Text = NewsStamp(n.DateText);
+                        d.FontSize = 12; d.LetterSpacing = 1.7;
+                        d.Foreground = Res("Gold");
                         d.VerticalAlignment = VerticalAlignment.Center;
                         stamp.Children.Add(d);
                     }
@@ -201,15 +210,14 @@ namespace Thornswood
                     {
                         var ct = new TextBlock();
                         ct.Text = "DEV";
-                        ct.FontSize = 12; ct.FontWeight = FontWeight.Bold;
+                        ct.FontSize = 12; ct.LetterSpacing = 0.7;
                         ct.Foreground = Res("Warn");
 
                         var chip = new Border();
                         chip.BorderBrush = Res("Warn");
                         chip.BorderThickness = new Thickness(1);
                         chip.CornerRadius = new CornerRadius(3);
-                        chip.Padding = new Thickness(5, 1, 5, 1);
-                        chip.Margin = new Thickness(string.IsNullOrEmpty(n.DateText) ? 0 : 8, 0, 0, 0);
+                        chip.Padding = new Thickness(6, 0);
                         chip.VerticalAlignment = VerticalAlignment.Center;
                         chip.Child = ct;
                         stamp.Children.Add(chip);
@@ -217,45 +225,44 @@ namespace Thornswood
 
                     if (IsNewPost(n, readSince))
                     {
-                        var fresh = new TextBlock { Text = "New", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Res("AccentInk") };
-                        stamp.Children.Add(new Border { Child = fresh, Background = Res("Accent"), Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(6, 1), CornerRadius = new CornerRadius(3) });
+                        var fresh = new TextBlock { Text = "New", FontSize = 12, LetterSpacing = 0.7, Foreground = Res("AccentInk") };
+                        stamp.Children.Add(new Border { Child = fresh, Background = Res("Accent"), VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(6, 1), CornerRadius = new CornerRadius(3) });
                     }
 
                     sp.Children.Add(stamp);
                 }
 
                 var t = new TextBlock();
-                t.Text = n.title; t.FontSize = 22; t.FontFamily = new FontFamily("Constantia, Georgia"); t.FontWeight = FontWeight.SemiBold;
-                t.Foreground = Res("Ink"); t.TextWrapping = TextWrapping.Wrap;
+                t.Text = n.title; t.FontSize = 21; t.FontFamily = new FontFamily("Constantia, Georgia");
+                t.Foreground = Res("GoldHi"); t.TextWrapping = TextWrapping.Wrap;
                 sp.Children.Add(t);
 
                 if (!string.IsNullOrEmpty(n.body))
                 {
                     var bd = new TextBlock();
-                    bd.Text = n.body; bd.FontSize = 12.5; bd.Foreground = Res("Muted");
+                    bd.Text = n.body; bd.FontSize = 13.5; bd.Foreground = Res("Muted");
                     bd.TextWrapping = TextWrapping.Wrap; bd.LineHeight = 20;
-                    bd.Margin = new Thickness(0, 7, 0, 0);
+                    bd.Margin = new Thickness(0, 3, 0, 0);
                     sp.Children.Add(bd);
                 }
 
                 if (n.details != null && n.details.Length > 0)
                 {
                     var box = new StackPanel();
-                    box.Margin = new Thickness(0, 12, 0, 0);
+                    box.Margin = new Thickness(0, 7, 0, 0);
                     for (int i = 0; i < n.details.Length; i++)
                     {
                         string line = n.details[i];
                         if (string.IsNullOrEmpty(line)) continue;
 
-                        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("18,*") };
+                        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
                         row.Margin = new Thickness(0, 0, 0, 4);
 
-                        var dot = new TextBlock();
-                        dot.Text = "\u2022";
-                        dot.FontSize = 12;
-                        dot.Foreground = Res("Accent");
-                        dot.Margin = new Thickness(0, 0, 8, 0);
-                        row.Children.Add(dot);
+                        row.Children.Add(new Avalonia.Controls.Shapes.Path
+                        {
+                            Data = StreamGeometry.Parse("M 3.5,0 L 7,3.5 L 3.5,7 L 0,3.5 Z"), Fill = Res("Accent"),
+                            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(1, 6, 0, 0)
+                        });
 
                         var dt = new TextBlock();
                         dt.Text = line;
@@ -270,18 +277,23 @@ namespace Thornswood
                     if (box.Children.Count > 0) sp.Children.Add(box);
                 }
 
-                if (n.image != null) sp.Children.Add(NewsPictures.View(n.image, Res("Muted"), Open));
-
+                
                 var b = new Border();
                 b.Theme = Look("Slab");
-                b.Padding = new Thickness(20, 18);
-                b.Margin = new Thickness(0, 0, 0, 14);
-                b.Child = sp;
+                b.Padding = new Thickness(0);
+                b.ClipToBounds = true;
+                sp.Margin = new Thickness(20, 16, 20, 18);
+                // The post's own pictures as a strip over it; pressing one opens
+                // the whole picture. None while it loads, or if it cannot.
+                var post = new StackPanel();
+                if (n.images != null) post.Children.Add(NewsPictures.Strips(n.images, Open));
+                post.Children.Add(sp);
+                b.Child = post;
                 newsList.Children.Add(b);
             }
             if (items.Length > 10)
             {
-                var fold = new Button { Theme = Look("Ghost"), Content = olderNewsOpen ? "Fold older posts" : (items.Length - 10) + " older posts", HorizontalAlignment = HorizontalAlignment.Center };
+                var fold = new Button { Theme = Look("Ghost"), Content = olderNewsOpen ? "Fold the older posts" : (items.Length - 10) + (items.Length == 11 ? " older post" : " older posts"), HorizontalAlignment = HorizontalAlignment.Center };
                 fold.Click += delegate { olderNewsOpen = !olderNewsOpen; DrawNews(published, dev, readSince); };
                 newsList.Children.Add(fold);
             }

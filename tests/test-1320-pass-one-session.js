@@ -23,6 +23,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -66,7 +67,7 @@ fs.writeFileSync(path.join(PRIV, 'door.json'), JSON.stringify({ site: 'https://t
 function rig(opts) {
   opts = opts || {};
   const r = { told: [], logged: [], kicked: [], timers: [], online: [] };
-  const mp = {
+  const mp = standInEngine({
     getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: true }; },
     getUserByActor: function (actorId) {
       for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return r.online[i].user; } }
@@ -74,7 +75,7 @@ function rig(opts) {
     },
     get: function () { return []; },
     kick: function (userId) { r.kicked.push(userId); }
-  };
+  }, { without: opts.guids === false ? ['getUserGuid'] : [] });
   if (opts.guids !== false) {
     mp.getUserGuid = function (userId) {
       for (let i = 0; i < r.online.length; i++) { if (r.online[i].user === userId) { return r.online[i].guid; } }

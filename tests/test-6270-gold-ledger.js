@@ -37,6 +37,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -98,7 +99,7 @@ function makeContext(server) {
     setInterval: (fn, ms) => { ctx.intervals.push({ fn, ms }); return ctx.intervals.length; },
     clearInterval: () => { },
     __thornswoodAccountOf: (pid) => ACCOUNTS[pid] || '',
-    mp: {
+    mp: standInEngine({
       getServerSettings: () => settings,
       get: (id, prop) => {
         const a = ACTORS[id];
@@ -110,7 +111,7 @@ function makeContext(server) {
         return null;
       },
       getDescFromId: (id) => ({ 0x12eb7: '12eb7:Skyrim.esm', 0xf: 'f:Skyrim.esm' })[id] || ''
-    },
+    }),
     said: [], intervals: []
   };
   ctx.globalThis = ctx;
@@ -249,7 +250,7 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
   if (HANDLER) {
     const calls = [];
     const hctx = {
-      mp: {}, console: { log: () => { } }, String,
+      mp: standInEngine({}), console: { log: () => { } }, String,
       guard: (name, fn) => fn,
       __thornswoodLedger: { gold: function () { calls.push(Array.prototype.slice.call(arguments)); return null; } }
     };
@@ -270,7 +271,7 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
   const sent = [], dungeonReceipts = [];
   let ready = true;
   const fixture = {
-    mp: {get: () => 101}, guard: (_, f) => f,
+    mp: standInEngine({get: () => 101}), guard: (_, f) => f,
     chargenOf: () => ({stage:ready ? 'done' : 'race'}),
     __thornswoodProperty: {itemName: entry => entry.baseId === 7 ? 'Wolf pelt' : 'something unknown'},
     __thornswoodToProfile: (...args) => sent.push(args),
@@ -427,7 +428,10 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
         kept.length === 2 && fs.existsSync(path.join(sdir, 'data', 'ledger', 'dev-' + dayOf(now) + '.jsonl')) &&
         !/"key"|"extra"|not kept/.test(read(mainFile)) && kept[0].from.account === '111111111111111111');
 
-    const staff = { cookie: cookieFor(LORE_ID, 'Lore') };
+    const ordinary = { cookie: cookieFor(LORE_ID, 'Lore') };
+    r = await ask('GET', '/api/ledger?server=main', ordinary);
+    yes('ordinary staff cannot read the admin ledger', r.status === 403);
+    const staff = { cookie: cookieFor(OWNER_ID, 'Owner') };
     r = await ask('GET', '/api/ledger?server=main&q=111111111111111111', staff);
     yes('staff find a row by the Discord account on either side (' + r.status + ')',
         r.status === 200 && r.json.rows.length === 1 && r.json.rows[0].gold === 5000 && r.json.keepDays === 90);
@@ -446,7 +450,7 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
     r = await ask('GET', '/api/ledger?server=main');
     yes('and nor can nobody at all (' + r.status + ')', r.status === 401);
     r = await ask('GET', '/api/all', staff);
-    yes('the hub tells staff the Gold and trades page is a staff page', r.json && r.json.level && r.json.level.ledger === 'staff');
+    yes('the hub tells staff the Gold and trades page is an admin page', r.json && r.json.level && r.json.level.ledger === 'admin');
     r = await ask('GET', '/ledger', {});
     yes('and /ledger is the hub page (' + r.status + ')', r.status === 200 && /<script src="\/hub\.js"><\/script>/.test(r.body));
   } finally {

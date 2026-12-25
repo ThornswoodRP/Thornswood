@@ -45,29 +45,13 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('./gamemode-tables.js').joined(fs.readFileSync(GM, 'utf8')).split(CR).join('');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -128,7 +112,7 @@ function load() {
     anim: {}, dead: {}, creating: {},
     set: [], said: [], logged: [], records: [], queue: [], timers: []
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (w.online.indexOf(id) < 0 && key === 'profileId') { throw new Error('no such actor'); }
@@ -154,7 +138,7 @@ function load() {
     place: function () { return 0; },
     makeProperty: function () { },
     callPapyrusFunction: function () { }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {
@@ -310,12 +294,14 @@ console.log('\nfindable:');
   const block = slice('// ==== thornswood stuck ====', '// ==== end thornswood stuck ====') || '';
   const again = Number((/var AGAIN_MS = (\d+) \* 60 \* 1000;/.exec(block) || [])[1]);
   const wait = Number((/var WAIT_MS = (\d+);/.exec(block) || [])[1]) / 1000;
-  yes('the help panel says what /stuck does, the ' + again + ' minutes, the ' + wait + ' second wait and that it is logged',
-      again > 0 && wait > 0 && /\/stuck/.test(help) && help.indexOf('once every ' + again + ' minutes') !== -1 &&
-      help.indexOf('a ' + wait + ' second wait in a fight') !== -1 && /logged for staff/.test(help));
+  const site = fs.readFileSync(path.join(__dirname, '..', 'site', 'data', 'help.md'), 'utf8').replace(/\s+/g, ' ');
+  yes('the help panel says what /stuck does', /\/stuck frees you when you are wedged in the world/.test(help));
+  yes('and the site\'s help says the ' + again + ' minutes, the ' + wait + ' second wait and that it is logged',
+      again > 0 && wait > 0 && site.indexOf('It works once every ' + again + ' minutes') !== -1 &&
+      site.indexOf('in a fight it waits ' + wait + ' seconds first') !== -1 && /every use is logged for staff/.test(site));
   const said = run(w, SERA, '/help');
   yes('and /help typed out of habit says where the panel is, and names /stuck',
-      said.length === 1 && /^Help is a panel/.test(said[0]) && /\/stuck/.test(said[0]));
+      said.length === 1 && /^Help is in the Esc menu/.test(said[0]) && /\/stuck/.test(said[0]));
 }
 
 // ---------------------------------------------------------------- dead --

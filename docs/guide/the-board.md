@@ -103,7 +103,7 @@ How to use it:
   Progress while a pull request that names it (`Closes`, `Fixes`,
   `Resolves`, `Refs` or `Part of #N`, or its test task) is open, or while it
   carries a `claimed:` label; Merged once a merged pull request carries its
-  test task; Todo otherwise. Done is never put on an open issue: while the
+  test task or says it needs none (`No test task for #N:`); Todo otherwise. Done is never put on an open issue: while the
   board's issue status sync is on, GitHub keeps an issue's own status and a
   board Status of the same name together, so an open issue put in Done is
   closed a second later, as the board App, which sent testers to look for
@@ -116,8 +116,8 @@ How to use it:
   given without its old id is a new one, and every card's Status on it is
   cleared. Merged went in that way on 26 Nov 2026 with each old option's
   id, name, colour and description given back, and every card kept its
-  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185 and
-  are gone. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
+  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185;
+  nothing reads one any more, so never put one on an issue. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
   `.github\workflows\board-read.yml`, which reads every card's Status and
   Order and changes nothing, and writes them to board.json (#3192).
 - A pull request that finishes an issue says one of two things, and which
@@ -133,9 +133,10 @@ How to use it:
   task as `Test task for #N: <a title of at most 45 characters>`, then
   numbered steps in plain English and what should happen, with no issue
   numbers, links or code. At the merge its card goes to Merged by itself, and
-  `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main Ship that
-  carries the merge closes it (#3279): after it tags the release,
-  `scripts\release\Close-ShippedIssues.ps1` reads the board and closes every
+  `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main release that
+  carries the merge closes it (#3279; this page also calls it the main Ship):
+  once its Deployment to Main succeeds, `.github\workflows\close-shipped.yml` runs
+  `scripts\release\Close-ShippedIssues.ps1`, which reads the board and closes every
   open issue in Merged whose done-on-merge comment names a merge the release was
   built from, with a comment whose first line is `Test task: <title>` and the
   steps under it, and names the ones that stay open. Nobody closes these by
@@ -159,6 +160,8 @@ How to use it:
   `No test task: nobody would notice this fix.` The Ship reads that line as
   it reads done-on-merge's comment, from anybody, the newer of the two
   winning, and closes the issue when the release carries that merge (#3411).
+  A no-task line done-on-merge wrote for a later pull request leaves the
+  test task of an earlier one standing: the issue closes with that.
   It finds the line by searching the open issues' comments, so the issue
   closes whether or not the board had put its card in Merged. A line with neither a test task nor the no-task line keeps the issue open,
   and the Ship names it as trouble. To see what a main Ship
@@ -272,6 +275,10 @@ plain never needs that.
   in the finder's own private notes and moves there with the rest.
 - A claim is the `claimed:` label and the card in In Progress, with no
   comment. A comment saying where the work stands is fine, written plain.
+  It comes off by itself when a merge finishes the issue
+  (`.github\workflows\done-on-merge.yml`), when the issue closes, and after
+  three days with nothing from whoever claimed it. A pull request keeps a
+  claim only when it names the issue as its work, never by mentioning it.
 - `scripts\dev\Nightly-PlainIssues.ps1`, run by the nightly, names every
   issue and comment of the last day that breaks this, and the night goes
   red until it is rewritten (#3692).

@@ -17,12 +17,13 @@
       guards and seat neither read nor written back;
     - at a cell door the lock key offers the cell to a guard of that hold and
       to nobody else, and only a guard of that hold turns it;
-    - what each person's game is told: the cells a guard locked are shut to
-      everybody but that hold's guards, who have every cell of their hold
-      open, and a cell nobody turned is left as the game ships it;
-    - a claim on the jail building never opens a cell;
+    - a cell's lock is the one the server keeps for everybody (#9062): a
+      guard turns the engine's isLocked, it is locked for the guards too
+      until one unlocks it, a guard turns it from outside the cell by
+      looking at it, a pick opens it for everybody, and it has no latch;
+    - a claim on the jail building never turns a cell;
     - the people at the door hear it, and the server log records who did it;
-    - onActivate refuses a press on a locked cell that reaches the server;
+    - onActivate refuses nothing itself: the engine does;
     - all of it survives a restart.
 */
 const REPO_DIR = require('path').join(__dirname, '..', '..');
@@ -30,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -68,9 +70,8 @@ const BUILDING_CODE = table('const', 'BUILDING_CODE');
 const WAY_OUT = table('const', 'WAY_OUT');
 const JAIL_DOOR = table('  var', 'JAIL_DOOR');
 const JAIL_NAME = table('  var', 'JAIL_NAME');
-const JAIL_SHUT = table('  var', 'JAIL_SHUT');
 yes('the door, building and jail tables are in the gamemode',
-    !!BUILDING_BY_DOOR && !!BUILDING_NAME && !!WAY_OUT && !!JAIL_DOOR && !!JAIL_NAME && !!JAIL_SHUT);
+    !!BUILDING_BY_DOOR && !!BUILDING_NAME && !!WAY_OUT && !!JAIL_DOOR && !!JAIL_NAME);
 if (!JAIL_DOOR || !BUILDING_BY_DOOR) { done(); } else {
 const HOLDS10 = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm',
                  'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'];
@@ -88,7 +89,8 @@ const oneBuilding = HOLDS10.every(function (h) {
   return Object.keys(bs).length === 1 && BUILDING_NAME[Object.keys(bs)[0]] === JAIL_NAME[h];
 });
 yes('T4 each hold\'s doors stand in one building, the jail of that name', oneBuilding);
-yes('T5 the doors the game ships locked are jail doors', Object.keys(JAIL_SHUT).every(function (d) { return !!JAIL_DOOR[d]; }));
+yes('T5 the gamemode reads no list of the cells the game ships locked: the server reads those locks from the plugins (#9062)',
+    table('  var', 'JAIL_SHUT') === null && !/JAIL_SHUT\[/.test(propBlock));
 let jails = null;
 try { jails = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'jails.json'), 'utf8')); } catch (e) { jails = null; }
 const fromJson = {};
@@ -109,7 +111,9 @@ yes('T7 scripts/dev/Build-JailTable.py is in the repo',
 const W_CELLS = Object.keys(JAIL_DOOR).filter(function (d) { return JAIL_DOOR[d] === 'whiterun'; });
 const R_CELL = Object.keys(JAIL_DOOR).filter(function (d) { return JAIL_DOOR[d] === 'riften'; })[0];
 const CELL = W_CELLS[0], CELL2 = W_CELLS[1];
-const initialLocked = !!JAIL_SHUT[CELL], initialLocked2 = !!JAIL_SHUT[CELL2];
+// As the content plugins place them, with the authored locks taken off
+// (test-502-jail-rules.js T5).
+const initialLocked = false, initialLocked2 = false;
 yes('the test has two actual cells in Whiterun\'s jail and one in Riften\'s', !!CELL && !!CELL2 && !!R_CELL);
 const JAIL = BUILDING_BY_DOOR[CELL];
 
@@ -135,6 +139,11 @@ const PRISONER = { a: 0xff000303, pid: 303, name: 'Lucan' };
 const FAR = { a: 0xff000404, pid: 404, name: 'Ysolda' };         // across the city
 const PEOPLE = [GUARD_W, GUARD_R, PRISONER, FAR];
 
+// The cell doors, as the server keeps them: the engine's isLocked, kept over a restart.
+const doors = {};
+[CELL, CELL2, R_CELL].forEach(function (d) {
+  doors[idOf(d)] = { worldOrCellDesc: DUNGEON, pos: [120, 100, 0], isLocked: false };
+});
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-502-cells-'));
 fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
 fs.mkdirSync(path.join(dir, 'private'));
@@ -166,22 +175,28 @@ function boot() {
   });
   const online = PEOPLE.map(function (p) { return p.a; });
   const logged = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
+      if (doors[id]) { return doors[id][key]; }
       if (!refs[id]) { throw new Error('no reference ' + id); }
       const v = refs[id][key];
       return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     },
     set: function (id, key, v) {
+      if (doors[id]) {
+        if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+        doors[id][key] = v;
+        return;
+      }
       if (!refs[id]) { refs[id] = {}; }
       refs[id][key] = JSON.parse(JSON.stringify(v));
     },
     getDescFromId: function (id) { return descOf(id); },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: require, mp: mp, Date: FakeDate,
@@ -200,13 +215,13 @@ function boot() {
   };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
-  return { W: box.__thornswoodProperty, refs: refs, logged: logged };
+  return { W: box.__thornswoodProperty, refs: refs, online: online, logged: logged };
 }
 
 let S = boot();
 let W = S.W;
 yes('the property block runs and publishes the guards and cells', !!W && typeof W.isGuard === 'function' &&
-    typeof W.mayPassCell === 'function' && typeof W.jailHoldOf === 'function');
+    typeof W.lockCell === 'function' && typeof W.jailHoldOf === 'function' && W.mayPassCell === undefined);
 if (!W) { done(); } else {
 
 // ------------------------------------------------------------ the register
@@ -224,7 +239,7 @@ yes('R5 a guard is a guard of their own hold and no other',
 // ------------------------------------------------------------ at the door
 function open(p, door) { inDir(function () { W.touched(p.a, door); }); }
 function lineOf(p) { return S.refs[p.a].thornswoodDoorLine || null; }
-function locksOf(p) { return S.refs[p.a].thornswoodLocks || { shut: [], open: [] }; }
+function lockedHere(d) { return doors[idOf(d)].isLocked === true; }
 function word(p, w, args) {
   const by = {};
   let handled = null;
@@ -259,40 +274,26 @@ r = word(GUARD_W, '/unlock', [hex(CELL2)]);
 yes('D7 the key turns only the cell door they just opened', /Open the cell door you mean first\./.test(r.mine) &&
     W.cellLocked(CELL2) === initialLocked2);
 
-// ---------------------------------------------------------- what each is told
-// Each door by its plugin (#6245).
-function has(list, desc) { return list.indexOf(desc) !== -1; }
-let L = locksOf(PRISONER);
-yes('P1 before any guard turns a cell, nobody else is told anything about it', !has(L.shut, CELL) && !has(L.open, CELL));
-yes('P2 and a claim on the locked jail building does not open its cells for them',
-    Object.keys(JAIL_DOOR).filter(function (d) { return JAIL_DOOR[d] === 'whiterun'; })
-      .every(function (d) { return !has(L.open, d) && !has(L.shut, d); }));
-L = locksOf(GUARD_W);
-yes('P3 a guard of Whiterun has every cell of Whiterun\'s jail open in their own game',
-    Object.keys(JAIL_DOOR).filter(function (d) { return JAIL_DOOR[d] === 'whiterun'; })
-      .every(function (d) { return has(L.open, d) && !has(L.shut, d); }));
-yes('P4 and no other hold\'s', !has(L.open, R_CELL) && !has(L.shut, R_CELL));
-yes('P5 a guard of Riften has Riften\'s cells open and not Whiterun\'s',
-    has(locksOf(GUARD_R).open, R_CELL) && !has(locksOf(GUARD_R).open, CELL));
+// --------------------------------------------- the one lock, for everybody
+yes('P1 no game is sent a list of its own: nobody is told the cells one by one',
+    !S.refs[PRISONER.a].thornswoodLocks && !S.refs[GUARD_W.a].thornswoodLocks);
+yes('P2 and a claim on the locked jail building turns no cell', !lockedHere(CELL) && !lockedHere(CELL2));
 
 open(GUARD_W, CELL);
 const explicitlyLocked = word(GUARD_W, '/lock', [hex(CELL)]);
-yes('P6 the real guard route establishes the closed state without relying on an authored lock',
-    W.cellLocked(CELL) && (initialLocked ? /already locked/.test(explicitlyLocked.mine) :
-      explicitlyLocked.mine === 'You lock the cell. Only a guard of this hold opens it now; anybody else has to pick the lock.'));
+yes('P6 the guard locks the cell on the server, for everyone: "' + explicitlyLocked.mine + '"',
+    W.cellLocked(CELL) && lockedHere(CELL) &&
+    explicitlyLocked.mine === 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.');
+yes('P7 and it is no latch: a cell shuts people in', doors[idOf(CELL)].lockLatch === undefined);
+yes('P8 /stuck in the jail now stays put for the prisoner, and not for the guard',
+    W.lockedJailHere(PRISONER.a, PRISONER.pid) === JAIL_NAME.whiterun && W.lockedJailHere(GUARD_W.a, GUARD_W.pid) === null);
 r = word(GUARD_W, '/unlock', [hex(CELL)]);
 yes('U1 the guard unlocks the cell: "' + r.mine + '"', r.mine === 'You unlock the cell. It opens for anybody now.' &&
-    W.cellLocked(CELL) === false);
-yes('U2 and everybody\'s game is told it is open', has(locksOf(PRISONER).open, CELL) && !has(locksOf(PRISONER).shut, CELL) &&
-    has(locksOf(GUARD_R).open, CELL));
+    W.cellLocked(CELL) === false && !lockedHere(CELL));
 yes('U3 the line says Lock now', lineOf(GUARD_W).x === 'lock');
 r = word(GUARD_W, '/lock', [hex(CELL)]);
 yes('L1 the guard locks it again: "' + r.mine + '"',
-    r.mine === 'You lock the cell. Only a guard of this hold opens it now; anybody else has to pick the lock.' &&
-    W.cellLocked(CELL) === true);
-yes('L2 it is shut in the prisoner\'s game and in a Riften guard\'s', has(locksOf(PRISONER).shut, CELL) &&
-    !has(locksOf(PRISONER).open, CELL) && has(locksOf(GUARD_R).shut, CELL));
-yes('L3 and still open in the Whiterun guard\'s', has(locksOf(GUARD_W).open, CELL) && !has(locksOf(GUARD_W).shut, CELL));
+    /^You lock the cell, for everyone\./.test(r.mine) && W.cellLocked(CELL) === true && lockedHere(CELL));
 yes('L4 the people at the door hear it, and somebody across the city does not',
     (r.by[PRISONER.pid] || []).join(' ') === 'The cell door is locked.' &&
     (r.by[GUARD_R.pid] || []).join(' ') === 'The cell door is locked.' && !r.by[FAR.pid] &&
@@ -300,28 +301,27 @@ yes('L4 the people at the door hear it, and somebody across the city does not',
 yes('L5 the server log says which guard of which hold turned which cell', S.logged.some(function (l) {
   return l.indexOf('law: a guard of whiterun (Hrongar, profile 101) locked cell door ' + CELL + ' in Dragonsreach Dungeon') >= 0;
 }));
-yes('L6 a guard of Whiterun may go through it, the prisoner may not',
-    W.mayPassCell(GUARD_W.a, GUARD_W.pid, CELL) && !W.mayPassCell(PRISONER.a, PRISONER.pid, CELL) &&
-    !W.mayPassCell(GUARD_R.a, GUARD_R.pid, CELL));
-yes('L7 a cell no guard has turned is the game\'s, and the server refuses nobody at it',
-    W.mayPassCell(PRISONER.a, PRISONER.pid, CELL2));
-yes('L8 a door that is not a cell is not the cell lock\'s', W.mayPassCell(PRISONER.a, PRISONER.pid, '1234:Skyrim.esm'));
+yes('L6 the guard\'s line says Unlock: locked, it is locked for the guards too', lineOf(GUARD_W).x === 'unlock');
+
+// A guard at a locked cell cannot open it to be at it, so a look does (#6980).
+clock.t += 10 * 60000;
+r = word(GUARD_W, '/doorlook', [hex(CELL)]);
+ln = lineOf(GUARD_W);
+yes('L7 a guard looking at a locked cell from outside it gets the cell on the lock key',
+    !!ln && ln.x === 'unlock' && ln.n === 'the cell' && ln.d[0] === CELL);
+r = word(GUARD_W, '/unlock', [hex(CELL)]);
+yes('L8 and unlocks it from there', !lockedHere(CELL) && /You unlock the cell/.test(r.mine));
+word(GUARD_W, '/lock', [hex(CELL)]);
+
+// A pick opens it for everybody (the engine's), and /stuck sees that.
+doors[idOf(CELL)].isLocked = false;
+yes('L9 a cell picked open frees /stuck again', W.lockedJailHere(PRISONER.a, PRISONER.pid) === null && W.cellLocked(CELL) === false);
+open(GUARD_W, CELL);
+word(GUARD_W, '/lock', [hex(CELL)]);
 
 // ----------------------------------------------------- the server half
-const refusal = slice(gm, '        if (prop.jailHoldOf && prop.jailHoldOf(doorDesc)) {', '\n        }\n');
-yes('O1 onActivate has the cell refusal, ahead of the building\'s', !!refusal &&
-    gm.indexOf(refusal) < gm.indexOf('        const shutTo = prop.buildingOf(doorDesc);'));
-if (refusal) {
-  const told = [];
-  const run = new Function('prop', 'mp', 'casterRefrId', 'doorDesc', 'notify', 'say', 'log',
-                           refusal + '\nreturn true;');
-  const mpGet = { get: function (id) { return id === PRISONER.a ? PRISONER.pid : GUARD_W.pid; } };
-  const no = run(W, mpGet, PRISONER.a, CELL, function (a, m) { told.push(m); }, function () { }, function () { });
-  const yesGuard = run(W, mpGet, GUARD_W.a, CELL, function () { }, function () { }, function () { });
-  yes('O2 a press on a locked cell that reaches the server is refused, and the person is told why',
-      no === false && told[0] === 'The cell is locked, and only a guard of this hold opens it.');
-  yes('O3 a guard of the hold is let through', yesGuard === true);
-}
+yes('O1 onActivate refuses no cell itself: the engine refuses a locked one, for everybody',
+    gm.indexOf('prop.mayPassCell(') === -1 && gm.indexOf('The cell is locked, and only a guard of this hold opens it.') === -1);
 
 // ------------------------------------------------------------ a restart
 S = boot();
@@ -331,12 +331,44 @@ yes('S1 after a restart the cell is still locked and the guards are still guards
 const saved = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
 yes('S2 the register on disk is the one cell a guard turned and who holds the offices, and the old guards and seat are gone (#2551)',
     saved.cells[CELL] === true && Object.keys(saved.cells).length === 1 && !saved.guards && !saved.jarls &&
-    Object.keys(saved).join() === 'cells,held,cellTimes' && saved.cellTimes[CELL]===clock.t && saved.held['guard:whiterun']['p:101'].pid === 101);
+    Object.keys(saved).join() === 'cells,held,cellTimes,cellBy,cellIn' && saved.cellTimes[CELL]===clock.t && saved.held['guard:whiterun']['p:101'].pid === 101);
 S.refs[idOf(CELL)]={worldOrCellDesc:DUNGEON,pos:[100,100,0]};
 let officeLock=word(GUARD_W,'/jailoffice',['unlock',hex(CELL)]);
 yes('office lock control allows a nearby own-hold guard without opening the door first',officeLock.handled===true&&!W.cellLocked(CELL));
 S.refs[GUARD_W.a].pos=[10000,10000,0];
 yes('the same menu refuses a far guard',/Too far/.test(word(GUARD_W,'/jailoffice',['lock',hex(CELL)]).mine)&&!W.cellLocked(CELL));
+/*
+  THE JAIL LEDGER on the Office page: who locked a cell, how long ago, and who
+  is in it. The door stands square to the world, so the cell is behind it, away
+  from the guard who locks it: here the guard stands south of it and Lucan north.
+*/
+const doorAt = idOf(CELL);
+Object.assign(S.refs[doorAt], { angle: [0, 0, 0] });
+doors[doorAt].pos = [100, 100, 0]; doors[doorAt].angle = [0, 0, 0];
+doors[idOf(CELL2)].pos = [900, 100, 0]; doors[idOf(CELL2)].angle = [0, 0, 0];
+S.refs[GUARD_W.a].pos = [100, 20, 0];
+S.refs[PRISONER.a].pos = [120, 300, 0];
+S.refs[GUARD_R.a].pos = [100, 10, 0];
+const ledger = function () {
+  return W.officeView(GUARD_W.a, GUARD_W.pid).jails[0].cells.filter(function (c) { return c.id === hex(CELL); })[0];
+};
+word(GUARD_W, '/jailoffice', ['lock', hex(CELL)]);
+clock.t += 5 * 60000;
+let cell = ledger();
+yes('J1 the ledger says who locked it, when, and how far off the guard is (' + JSON.stringify(cell) + ')',
+    cell.locked && cell.by === GUARD_W.name && cell.lockedAt === clock.t - 5 * 60000 && cell.metres === 1 && cell.canLock);
+yes('J2 and who is behind the door, not who stands in front of it', cell.in.join() === PRISONER.name);
+S.refs[PRISONER.a].pos = [120, 5000, 0];
+yes('J3 somebody who got out is not in it', ledger().in.length === 0);
+S.online.splice(S.online.indexOf(PRISONER.a), 1);
+yes('J4 somebody who left the world from in there still is', ledger().in.join() === PRISONER.name);
+S = boot();
+W = S.W;
+S.refs[GUARD_W.a].pos = [100, 20, 0];
+S.online.splice(S.online.indexOf(PRISONER.a), 1);
+yes('J5 and the ledger is the same after a restart', ledger().by === GUARD_W.name && ledger().in.join() === PRISONER.name);
+word(GUARD_W, '/jailoffice', ['unlock', hex(CELL)]);
+yes('J6 an open cell names nobody', !ledger().locked && ledger().by === '' && ledger().in.length === 0 && ledger().lockedAt === 0);
 yes('S3 property.json was not touched by any of it', !JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).guards);
 
 done();

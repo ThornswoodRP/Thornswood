@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -39,7 +40,7 @@ namespace Thornswood.Tests
         public static void Run(Action<string, Action> check)
         {
             var type = typeof(MainWindow).Assembly.GetType("Thornswood.NewsPictures");
-            var view = type.GetMethod("View", BindingFlags.Static | BindingFlags.NonPublic);
+            var view = type.GetMethod("Strip", BindingFlags.Static | BindingFlags.NonPublic);
             var read = type.GetMethod("Read", BindingFlags.Static | BindingFlags.NonPublic);
             var picture = new NewsPicture { Url = "https://thornswood.net/news-panel.png", Alt = "The new character panel" };
             Func<HttpResponseMessage, byte[]> readAnswer = response =>
@@ -93,6 +94,34 @@ namespace Thornswood.Tests
                     }
                 });
             }
+            check("News lays several screenshots side by side, and one that fails leaves no gap", () =>
+            {
+                var strips = type.GetMethod("Strips", BindingFlags.Static | BindingFlags.NonPublic);
+                var four = new[] { "one", "two", "bad", "four" }.Select(n => new NewsPicture { Url = "https://thornswood.net/news-" + n + ".png", Alt = n }).ToArray();
+                Func<NewsPicture, CancellationToken, Task<Bitmap>> fetch = (p, token) =>
+                    Task.FromResult<Bitmap>(p.Alt == "bad" ? null : new WriteableBitmap(new PixelSize(1200, 750), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul));
+                var shellWin = typeof(MainWindow).Assembly.GetType("Thornswood.Shell").GetField("win", BindingFlags.Static | BindingFlags.NonPublic);
+                object before = shellWin.GetValue(null);
+                foreach (var pictures in new[] { new[] { four[0], four[1], four[2] }, four })
+                {
+                    shellWin.SetValue(null, new MainWindow());
+                    var row = (Panel)strips.Invoke(null, new object[] { pictures, (Action<string>)(s => { }), fetch });
+                    var win = new Window { Content = new StackPanel { Children = { row } }, Width = 900, Height = 700 }; win.Show();
+                    try
+                    {
+                        int want = pictures.Length - 1;
+                        var until = DateTime.UtcNow.AddSeconds(5);
+                        while (DateTime.UtcNow < until && row.Children.Count(c => c.IsVisible) < want) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
+                        win.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+                        var shown = row.Children.Where(c => c.IsVisible).ToArray();
+                        if (shown.Length != want) throw new Exception(shown.Length + " of " + want + " pictures show");
+                        double width = win.ClientSize.Width / 2;
+                        if (shown.Any(c => Math.Abs(c.Bounds.Width - width) > 1 || Math.Abs(c.Bounds.Height - 150) > 1)) throw new Exception("not two to a row: " + string.Join("; ", shown.Select(c => c.Bounds)));
+                        if (Math.Abs(row.Bounds.Height - 150 * ((want + 1) / 2)) > 1) throw new Exception("the pictures leave a gap: " + row.Bounds);
+                    }
+                    finally { win.Close(); shellWin.SetValue(null, before); }
+                }
+            });
             foreach (bool available in new[] { false, true })
             {
                 check("News screenshot lays out at desktop and narrow widths, available=" + available, () =>
@@ -106,29 +135,40 @@ namespace Thornswood.Tests
                         Interlocked.Increment(ref loads);
                         return Task.FromResult<Bitmap>(available ? new WriteableBitmap(new PixelSize(1200, 750), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul) : null);
                     };
-                    var panel = (StackPanel)view.Invoke(null, new object[] { picture, Brushes.White, (Action<string>)(s => opened = s), fetch });
-                    var image = (Image)panel.Children[0]; var state = (TextBlock)panel.Children[2]; var link = (Button)panel.Children[3];
-                    var win = new Window { Content = panel, Width = 900, Height = 700 }; win.Show();
+                    // The strip takes its look from the launcher's window.
+                    var shellWin = typeof(MainWindow).Assembly.GetType("Thornswood.Shell").GetField("win", BindingFlags.Static | BindingFlags.NonPublic);
+                    object before = shellWin.GetValue(null);
+                    shellWin.SetValue(null, new MainWindow());
+                    var strip = (Button)view.Invoke(null, new object[] { picture, (Action<string>)(s => opened = s), fetch });
+                    var image = (Image)strip.Content;
+                    var win = new Window { Content = strip, Width = 900, Height = 700 }; win.Show();
+                    // A read that failed leaves the strip hidden, so its end is
+                    // the queue going quiet after the read, not a word on it.
+                    void Settle(int reads)
+                    {
+                        var until = DateTime.UtcNow.AddSeconds(available ? 5 : 1);
+                        while (DateTime.UtcNow < until && (loads < reads || !strip.IsVisible)) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
+                    }
                     try
                     {
-                        var until = DateTime.UtcNow.AddSeconds(5);
-                        while (state.Text == "Loading screenshot..." && DateTime.UtcNow < until) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
+                        if (strip.IsVisible) throw new Exception("an empty strip shows before its picture is in");
+                        Settle(1);
                         foreach (int width in new[] { 900, 360 })
                         {
                             win.Width = width; win.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-                            if (state.Text == "Loading screenshot..." || image.IsVisible != available || state.IsVisible == available || image.Stretch != Stretch.Uniform || image.Bounds.Height > 480 || panel.Bounds.Width > win.ClientSize.Width + 1)
-                                throw new Exception("the image or fallback did not fit");
+                            if (loads != 1 || strip.IsVisible != available || (image.Source != null) != available || image.Stretch != Stretch.UniformToFill || strip.Bounds.Height > 150 || strip.Bounds.Width > win.ClientSize.Width + 1)
+                                throw new Exception("the strip did not fit, or a failed read left a gap");
+                            if (available && Math.Abs(strip.Bounds.Width - win.ClientSize.Width) > 1) throw new Exception("the strip does not fill the post's width");
                         }
-                        link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                        if (opened != picture.Url || ((TextBlock)panel.Children[1]).Text != picture.Alt) throw new Exception("the full image link or caption was lost");
+                        strip.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        if (opened != picture.Url || AutomationProperties.GetName(strip) != "Open the picture: " + picture.Alt || (string)ToolTip.GetTip(strip) != picture.Alt) throw new Exception("the full image link or its words were lost");
                         win.Content = null; Dispatcher.UIThread.RunJobs();
                         if (image.Source != null) throw new Exception("the detached image was retained");
-                        win.Content = panel; win.UpdateLayout();
-                        until = DateTime.UtcNow.AddSeconds(5);
-                        while ((loads < 2 || state.Text == "Loading screenshot...") && DateTime.UtcNow < until) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
-                        if (loads != 2 || image.IsVisible != available || state.IsVisible == available || state.Text == "Loading screenshot...") throw new Exception("reattaching did not reload the picture");
+                        win.Content = strip; win.UpdateLayout();
+                        Settle(2);
+                        if (loads != 2 || strip.IsVisible != available) throw new Exception("reattaching did not reload the picture");
                     }
-                    finally { win.Close(); }
+                    finally { win.Close(); shellWin.SetValue(null, before); }
                 });
             }
         }

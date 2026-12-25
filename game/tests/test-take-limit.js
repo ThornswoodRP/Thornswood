@@ -23,6 +23,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GAMEMODE || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -162,7 +163,7 @@ function boot(opts) {
   opts = opts || {};
   const refs = makeRefs();
   const w = { said: [], lines: [], errors: [], writes: [], refs: refs };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (id === 0 && prop === 'onlinePlayers') { return [ALICE, BOB, DAVE]; }  // Carol is offline
       if (!Object.prototype.hasOwnProperty.call(refs, id)) { throw new Error('no reference ' + id); }
@@ -172,7 +173,7 @@ function boot(opts) {
     set: function (id, prop, v) { w.writes.push([id, prop, v]); },
     // The engine's whole-file write (#2740), as far as the gamemode can tell.
     writeFileWhole: function (p, text) { fs.writeFileSync(p, text); }
-  };
+  });
   const sandbox = {
     mp: mp,
     require: require,
@@ -336,6 +337,27 @@ yes('the block publishes the take limit', !!(s.limit && typeof s.limit.take === 
   const kept = JSON.parse(fs.readFileSync(path.join(privDir, 'take-limit.json'), 'utf8')).counts;
   yes('T8 and rows past their window are dropped from the file',
       Object.keys(kept).every(function (k) { return clock - kept[k].at < 24 * HOUR; }));
+}
+
+// T15: a character deleted at the character choice takes its counts with it
+//      (#9567): the release block's releaseNow asks forget, and the file on
+//      disk no longer names it.
+{
+  const r = boot();
+  const alice = String(r.refs[ALICE].profileId);
+  const file = path.join(privDir, 'take-limit.json');
+  const was = JSON.parse(fs.readFileSync(file, 'utf8')).counts;
+  const others = Object.keys(was).filter(function (k) { return k.split('|')[0] !== alice; });
+  const back = process.cwd();
+  process.chdir(box);
+  let ok;
+  try { ok = r.limit.forget(Number(alice)); } finally { process.chdir(back); }
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8')).counts;
+  yes('T15 forget answers that the counts are written (' + ok + ')', ok === true);
+  yes('T15 the deleted character\'s counts are gone from the file, and every other row stays',
+      Object.keys(was).some(function (k) { return k.split('|')[0] === alice; }) &&
+      !Object.keys(kept).some(function (k) { return k.split('|')[0] === alice; }) &&
+      others.every(function (k) { return Object.prototype.hasOwnProperty.call(kept, k); }));
 }
 
 // T9: with no property register loaded, bodies are still limited and

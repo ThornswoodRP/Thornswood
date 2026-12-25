@@ -15,22 +15,29 @@
   ... Temp\skymp5-serveramfj1k\data\thalmor-patrols.json", and the same for
   property-word.json and furniture.json.
 
-  This carries those staff files inside gamemode.js, one line for each file,
+  This carries those staff files inside gamemode.js, each one line for line as
+  game/data has it,
 
       const STAFF_DATA = {
-      "furniture.json": {...},
+      "furniture.json":{
+        "_about": [
+        ...
+      },
       ...
       };
 
-  the way Build-RaceTable.js carries RACES. One line for each file and not
-  one line for all of them (#8494): a change to one file then changes only its
-  own line. With one line of about 30 KB, every change to any of them took
-  that whole line out and put it back, about 60 KB of the pull request's
-  gamemode.js diff, and GitHub sent no patch for a diff that size, so CodeQL
-  counted the whole of gamemode.js as changed and failed the pull request on
-  alerts main already had. Each reader takes its file out of
-  STAFF_DATA when the line is there, and opens game/data only when it is not
-  (a harness that runs one block of the gamemode on its own). The files in
+  JSON is JavaScript as it stands, so the file's own text is the value. Line
+  for line and not each file on one line of its own (#9899): git merges by
+  lines, so with a file on one line any two pull requests that changed
+  different rows of it, or of the file beside it, conflicted here and in
+  gamemode.js, though game/data merged cleanly. Now the copy merges whenever
+  the file it copies does, and what comes out is what this would write. It is
+  also what #8494 asked for: a change is as big here as it is in its file. A
+  line that big made GitHub send no patch for gamemode.js, and CodeQL then
+  counted the whole of it as changed.
+
+  Each reader takes its file out of STAFF_DATA when the block is there, and
+  opens game/data only when it is not (a harness that runs one block of the gamemode on its own). The files in
   game/data stay the place staff change them: edit the file, run this, commit
   both, and deploy the gamemode.
 
@@ -44,23 +51,28 @@ const gamemodeSource = require('./gamemode-source.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAMEMODE = path.join(ROOT, 'game', 'gamemode');
-// Every game/data file a gamemode reader opens at run time with no copy of
-// its own inside gamemode.js. guild-sites.json is not here: Build-MerchantTables.js
-// carries it. merchant-traders.json is (#5137): that bundle carries the traders
-// only inside MERCHANT_TRADING, for its own install, and first steps reads them
-// at load to find the start town's Cook, so on a server it found nothing.
-const FILES = ['furniture.json', 'merchant-traders.json', 'mod-settings.json', 'property-word.json', 'thalmor-patrols.json'];
-// The block: its first line, one line for each file, and its last line.
-const BLOCK = /^const STAFF_DATA = \{\n(?:"[^"\n]+":.*\n)*\};$/m;
+// The files carried are the ones the gamemode's own source takes out of
+// STAFF_DATA by name, so there is no list to keep: a reader that asks for
+// another file has it carried by running this. test-2873-staff-data.js fails
+// when the gamemode opens a game/data file that nothing carries.
+// guild-sites.json is not one of them: Build-MerchantTables.js carries it.
+// merchant-traders.json is (#5137): that bundle carries the traders only
+// inside MERCHANT_TRADING, for its own install, and first steps reads them at
+// load to find the start town's Cook, so on a server it found nothing.
+const FILES = [...new Set([...gamemodeSource.read(GAMEMODE).matchAll(/STAFF_DATA\['([^'\]]+\.json)'\]/g)].map((m) => m[1]))].sort();
+// The block: its first line, the files, and its last line. No line of a JSON
+// file is "};", so the first one after the start is the block's own.
+const BLOCK = /^const STAFF_DATA = \{\n(?:(?!\};$).*\n)*\};$/m;
 
+// One file's own text, with nothing changed but the line breaks at its end.
 function read(name) {
-  const text = fs.readFileSync(path.join(ROOT, 'game', 'data', name), 'utf8').replace(/^﻿/, '');
-  return JSON.parse(text);
+  const text = fs.readFileSync(path.join(ROOT, 'game', 'data', name), 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
+  JSON.parse(text);
+  return text;
 }
 
 function block() {
-  const lines = FILES.map((name, i) => JSON.stringify(name) + ':' + JSON.stringify(read(name)) + (i < FILES.length - 1 ? ',' : ''));
-  return 'const STAFF_DATA = {\n' + lines.join('\n') + '\n};';
+  return 'const STAFF_DATA = {\n' + FILES.map((name) => JSON.stringify(name) + ':' + read(name)).join(',\n') + '\n};';
 }
 
 function build(gamemodeText) {

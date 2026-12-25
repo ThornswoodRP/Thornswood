@@ -97,9 +97,10 @@
   plugins, so it runs where they are; it reads them and writes only --out.
   A run with no --out and no --pack writes nothing.
 
-  Rotations are Skyrim's: R = Rz(-z) Ry(-y) Rx(-x) (rot3, as
-  scripts/dev/Build-WoodworkingBenches.py has it), a heading turning
-  clockwise seen from above.
+  Rotations are the game's: R = Rx(-x) Ry(-y) Rz(-z) (rot3, as
+  scripts/dev/Build-WoodworkingBenches.py has it, the pinned CommonLib's
+  NiMatrix3::SetEulerAnglesXYZ), a heading turning clockwise seen from
+  above.
 */
 'use strict';
 const fs = require('fs');
@@ -117,8 +118,11 @@ const SEAM_GAP = 400;
 const THING_GAP = 200;
 const PAD = 16;
 // A light plugin's own ids are 0x800 to 0xFFF. The new seams take 0x800 to
-// 0xDFF; 0xE00 to 0xFFF are the Dwemer wreckage seams' (#8415,
-// scripts/dev/Measure-DwemerWreckage.js).
+// 0xDFF; 0xE00 to 0xEFF are the Dwemer wreckage seams' (#8415,
+// scripts/dev/Measure-DwemerWreckage.js), and 0xF00 to 0xFFF hold
+// Build-LastPlugin.py's fixed records (0xFF0 to 0xFF3). The creation hall's
+// doors (game/data/chargen.json, 0xA50 to 0xA68) sit inside the seams' range:
+// #9131.
 const FIRST_ID = 0x800;
 const LAST_ID = 0xDFF;
 const LAST_PLUGIN = 'Thornswood-Last.esp';
@@ -289,20 +293,33 @@ function walk(pl, off, end, ctx, visit) {
 const mm = (A, B) => A.map((row, i) => B[0].map((_, j) => row.reduce((s, _, k) => s + A[i][k] * B[k][j], 0)));
 const T = (A) => A[0].map((_, j) => A.map(r => r[j]));
 const mv = (A, v) => A.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+/*
+  The turn a placement's angles (radians, as DATA holds them) give it: the
+  game's own, the pinned CommonLib's NiMatrix3::SetEulerAnglesXYZ (CharmedBaryon
+  CommonLibSSE b93280e8, src/RE/N/NiMatrix3.cpp), whose matrix takes a point of
+  the model out into the world (operator*). It is R = Rx(-x) Ry(-y) Rz(-z): the
+  heading is turned first, then y and x about the world's axes, each clockwise.
+  This turned the other way round before #9521 (Rz Ry Rx), which is the same for
+  a placement turned about one axis only, so a heading alone came out right,
+  but a seam tilted on two axes was set in its new host turned wrong: 125
+  degrees for the seam by Movarth's Lair door, its rock out in the passage.
+  thornswood-front.js placedWaterAt and Build-FireTable.js modelPointAt turn
+  the same way.
+*/
 function rot3(rx, ry, rz) {
-  const cx = Math.cos(-rx), sx = Math.sin(-rx), cy = Math.cos(-ry), sy = Math.sin(-ry);
-  const cz = Math.cos(-rz), sz = Math.sin(-rz);
-  return mm([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]], mm([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], [[1, 0, 0], [0, cx, -sx], [0, sx, cx]]));
+  const ca = Math.cos(-rx), sa = Math.sin(-rx), cb = Math.cos(-ry), sb = Math.sin(-ry);
+  const cc = Math.cos(-rz), sc = Math.sin(-rz);
+  return mm([[1, 0, 0], [0, ca, -sa], [0, sa, ca]], mm([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]], [[cc, -sc, 0], [sc, cc, 0], [0, 0, 1]]));
 }
-// The angles rot3 makes R from. R = Rz(c) Ry(b) Rx(a), a = -x, b = -y, c = -z.
+// The angles rot3 makes R from. R = Rx(a) Ry(b) Rz(c), a = -x, b = -y, c = -z.
 function angles(R) {
-  const b = Math.asin(Math.max(-1, Math.min(1, -R[2][0])));
+  const b = Math.asin(Math.max(-1, Math.min(1, R[0][2])));
   let a, c;
   if (Math.abs(Math.cos(b)) > 1e-6) {
-    a = Math.atan2(R[2][1], R[2][2]);
-    c = Math.atan2(R[1][0], R[0][0]);
+    a = Math.atan2(-R[1][2], R[2][2]);
+    c = Math.atan2(-R[0][1], R[0][0]);
   } else {
-    a = Math.atan2(-R[1][2], R[1][1]);
+    a = Math.atan2(R[2][1], R[1][1]);
     c = 0;
   }
   const norm = (v) => { let x = v % (2 * Math.PI); if (x < 0) { x += 2 * Math.PI; } return x; };

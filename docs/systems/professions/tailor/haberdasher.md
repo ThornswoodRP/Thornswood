@@ -23,8 +23,7 @@ Haberdasher (Patrick, 7 December 2026, A on issue 8423).
 
 ## What you are handed
 
-The half places 1 in Agility. The profession already placed 1, so a
-Haberdasher starts at +4 speed from 2 points. Five points fill Agility.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 Your sister half is Liverywright at novice. Fine clothes past
 novice on that list are not yours.

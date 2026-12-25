@@ -34,6 +34,8 @@ public sealed class WorkflowRun
     [JsonPropertyName("path")] public string Path { get; set; } = "";
     [JsonPropertyName("head_branch")] public string HeadBranch { get; set; } = "";
     [JsonPropertyName("event")] public string Event { get; set; } = "";
+    /// <summary>The run's own title; promote-main.yml's names the build it promotes.</summary>
+    [JsonPropertyName("display_title")] public string Title { get; set; } = "";
 }
 
 public sealed class RunApproval
@@ -137,7 +139,8 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     /// <summary>Puts a status on a Deployment. GitHub keeps 140 characters of
     /// the description, so the line is cut there and the whole story is in the
-    /// log the log URL names.</summary>
+    /// log the log URL names, or for a content build the one Get-Logs
+    /// -Deployment brings (ContentBuild.PointToLog).</summary>
     public Task SetStatus(long id, string state, string description, string logUrl, CancellationToken ct)
     {
         if (description.Length > 140) description = description[..137] + "...";
@@ -172,6 +175,16 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
     }
 
+    /// <summary>The newest commit two commits both stand on, or null when
+    /// GitHub knows no such commit or they share none.</summary>
+    public async Task<string?> MergeBase(string a, string b, CancellationToken ct)
+    {
+        Compare c;
+        try { c = await Call<Compare>(HttpMethod.Get, $"{RepoPath}/compare/{Uri.EscapeDataString(a)}...{Uri.EscapeDataString(b)}", null, ct); }
+        catch (GitHubException e) when (e.Status is 404 or 422) { return null; }
+        return c.Base?.Sha is { Length: > 0 } s ? s : null;
+    }
+
     /// <summary>One file of the repository as it is at a commit, its bytes
     /// (Contents: read). A commit id names its tree for good, so what this
     /// reads at a Release's commit is what that commit holds.</summary>
@@ -185,19 +198,21 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return b;
     }
 
-    sealed class Compare { [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; } }
+    sealed class Compare
+    {
+        [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; }
+        [JsonPropertyName("merge_base_commit")] public CompareCommit? Base { get; set; }
+    }
+    sealed class CompareCommit { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
     sealed class CompareFile
     {
         [JsonPropertyName("filename")] public string Name { get; set; } = "";
         [JsonPropertyName("previous_filename")] public string? Previous { get; set; }
     }
 
-    /// <summary>The titles of the open issues that carry a label.</summary>
-    public async Task<List<string>> OpenIssueTitles(string label, CancellationToken ct)
-    {
-        var got = await Call<List<Issue>>(HttpMethod.Get, $"{RepoPath}/issues?state=open&labels={Uri.EscapeDataString(label)}&per_page=100", null, ct);
-        return got.Select(i => i.Title).ToList();
-    }
+    /// <summary>The open issues that carry a label.</summary>
+    public Task<List<Issue>> OpenIssues(string label, CancellationToken ct) =>
+        Call<List<Issue>>(HttpMethod.Get, $"{RepoPath}/issues?state=open&labels={Uri.EscapeDataString(label)}&per_page=100", null, ct);
 
     /// <summary>Makes the label when the repository has none by that name.</summary>
     public async Task EnsureLabel(string name, string color, string description, CancellationToken ct)
@@ -210,7 +225,21 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     public Task OpenIssue(string title, string body, string label, CancellationToken ct) =>
         Call<bool>(HttpMethod.Post, $"{RepoPath}/issues", new Dictionary<string, object> { ["title"] = title, ["body"] = body, ["labels"] = new[] { label } }, ct);
 
-    sealed class Issue { [JsonPropertyName("title")] public string Title { get; set; } = ""; }
+    public Task EditIssue(int number, string body, CancellationToken ct) =>
+        Call<bool>(HttpMethod.Patch, $"{RepoPath}/issues/{number}", new Dictionary<string, object> { ["body"] = body }, ct);
+
+    public Task CloseIssue(int number, CancellationToken ct) =>
+        Call<bool>(HttpMethod.Patch, $"{RepoPath}/issues/{number}", new Dictionary<string, object> { ["state"] = "closed", ["state_reason"] = "completed" }, ct);
+
+    public Task Comment(int number, string body, CancellationToken ct) =>
+        Call<bool>(HttpMethod.Post, $"{RepoPath}/issues/{number}/comments", new Dictionary<string, object> { ["body"] = body }, ct);
+
+    public sealed class Issue
+    {
+        [JsonPropertyName("number")] public int Number { get; set; }
+        [JsonPropertyName("title")] public string Title { get; set; } = "";
+        [JsonPropertyName("body")] public string? Body { get; set; }
+    }
 
     /// <summary>The names of every tag that starts with prefix. GitHub's list
     /// of Releases is a page of them in its own order (a Release's created_at

@@ -1,9 +1,6 @@
 # Blightbrewer
 
-Poisons. Harm in a bottle. The half places 1 in Potency (+5 spell
-power, and only in schools you hold, so a Blightbrewer who is not
-also a mage gets nothing from that point until they have a school).
-See [Skill tree](../../skill-tree.md).
+Poisons. Harm in a bottle.
 
 ## What you can do
 

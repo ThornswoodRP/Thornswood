@@ -6,8 +6,9 @@ const path = require('path');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks();
 const w = standIn.world({ name: 'character-height' });
-const HALL = '19bad4:Skyrim Unbound.esp';
-const POS = [3755.7, -495.7, -207.7];
+const CELLAR = w.creationCellar();
+const HALL = CELLAR.desc;
+const POS = CELLAR.pos;
 const HEIGHT = 'thornswoodCharacterHeight';
 const nord = { name: 'Tall Nord', raceId: 0x13746, isFemale: true, weight: 50 };
 
@@ -161,6 +162,8 @@ say(invalid, '/face done 2.01');
 w.run(3000);
 t.yes('an invalid height does not block the face or become stored', stage(invalid) === 'choosing' && height(invalid) == null);
 
+CELLAR.open(early, 'whiterun');
+w.run(100);
 say(early, '/pick town whiterun');
 say(early, '/face done 1.65');
 t.yes('finished characters ignore height submitted in chat', stage(early) === 'done' && height(early) === 1.17);
@@ -178,7 +181,7 @@ if (prop) {
   const ctx = {
     refr: ref, state: {}, value: height(early), get: key => key === 'appearance' ? nord : undefined,
     sp: {
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Ui: { isMenuOpen: () => menuOpen },
       callNative: (scope, name, self, actor, firstPerson, female, node, key, scale) => {
         if (scope !== 'NiOverride' || self !== undefined || actor !== ref || !female || node !== 'NPC') throw Error('wrong transform');

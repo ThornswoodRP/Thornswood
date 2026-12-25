@@ -22,7 +22,8 @@ required. The source must stay enabled, retain its exact native identity and
 base, and remain within 128 units of its winning position in the same world.
 The character must approach within 400 units. Startup rejects unverifiable
 native evidence. A missing or failed quest service keeps these selected
-oysters shut; oysters elsewhere retain ordinary fishing behavior.
+oysters shut; oysters elsewhere are a fish trap's water
+([Fisher](classes/fisher.md)).
 
 The draw and its quest counter commit in one native inventory/property
 transaction against the original snapshot. Refused writes give nothing and

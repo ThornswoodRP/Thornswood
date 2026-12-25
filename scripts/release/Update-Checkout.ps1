@@ -28,7 +28,15 @@
        checkout pins (git submodule update --checkout, which fetches the
        commit when it is not here and never overwrites a change). One that
        was never fetched, as in a new worktree, stays as it is: git status
-       does not count it and Ship does not need it.
+       does not count it and Ship does not need it. The submodules a
+       submodule has fetched of its own, the fork's vcpkg, go to the commits
+       it pins in the same way, held to the same refusals.
+
+  THE FORK'S OWN SUBMODULE (#9714). Until 21 Dec step 3 stopped at
+  engine\skymp. On 20 Dec main's pin crossed the fork's move of vcpkg, so a
+  run took engine\skymp along, left vcpkg at the commit before, and said all
+  was well. The next run then read that as an uncommitted change in the fork
+  and refused, though nobody had made one: this script had.
 
   IT CHANGES NO GIT CONFIG (#3046). Until 21 Oct it also set
   submodule.recurse in the clone's config, so a move by hand would take the
@@ -147,9 +155,10 @@ function Test-RewrittenHeld([string]$Dir, [string]$Sha) {
     return ''
 }
 
-# The submodules the checkout names in .gitmodules, and whether each is
-# fetched here (a .git file or folder in it).
-function Get-Submodules([string]$Top) {
+# The submodules a checkout names in .gitmodules, and whether each is
+# fetched here (a .git file or folder in it). Path is what git in that
+# checkout calls it; Name is what a sentence here does, from the top.
+function Get-Submodules([string]$Top, [string]$Under = '') {
     if (-not (Test-Path -LiteralPath (Join-Path $Top '.gitmodules'))) { return @() }
     $r = Invoke-Git $Top @('config', '--file', '.gitmodules', '--get-regexp', '^submodule\..*\.path$')
     $subs = @()
@@ -157,7 +166,7 @@ function Get-Submodules([string]$Top) {
         $path = ($l -split '\s+', 2)[1]
         if (-not $path) { continue }
         $dir = Join-Path $Top $path
-        $subs += [pscustomobject]@{ Path = $path; Dir = $dir; Fetched = (Test-Path -LiteralPath (Join-Path $dir '.git')) }
+        $subs += [pscustomobject]@{ Path = $path; Name = $(if ($Under) { "$Under/$path" } else { $path }); Dir = $dir; Fetched = (Test-Path -LiteralPath (Join-Path $dir '.git')) }
     }
     return $subs
 }
@@ -198,15 +207,18 @@ if ($detached -and $head -and -not (Test-Held $Top $head)) {
     Say "  HEAD at $(Get-FreshShort $head) is $(Get-FreshShort $new) since the history rewrite, which a branch holds, so nothing is left behind" 'DarkGray'
 }
 
-$subs = @(Get-Submodules $Top)
-foreach ($s in $subs) {
-    if (-not $s.Fetched) { continue }
+# A fetched submodule may move only when nothing in it would be left behind or
+# carried along, and the same for each one it has fetched of its own. One of
+# those behind its pin is not a change anybody made (#9714): step 3 moves it.
+function Confirm-Submodule($s) {
     $ss = Invoke-Git $s.Dir @('status', '--porcelain', '--untracked-files=no')
-    if ($ss.Code -ne 0) { Die ("git status in $($s.Path) failed (exited $($ss.Code)): " + ($ss.Out -join ' ') + '.') }
-    $mine = @($ss.Out | Where-Object { $_.Trim() })
+    if ($ss.Code -ne 0) { Die ("git status in $($s.Name) failed (exited $($ss.Code)): " + ($ss.Out -join ' ') + '.') }
+    $lines = @($ss.Out | Where-Object { $_.Trim() })
+    $behind = @(Get-FreshSubmoduleDrift -RepoDir $s.Dir -Lines $lines | ForEach-Object { $_.Path })
+    $mine = @($lines | Where-Object { $behind -notcontains $_.Substring(3).Trim().Trim('"') })
     if ($mine.Count) {
-        foreach ($o in $mine | Select-Object -First 10) { Say "    $($s.Path): $o" 'Yellow' }
-        Die ("$($s.Path) has $($mine.Count) uncommitted change(s) of its own. Commit them in the fork through a pull request, or put them back.")
+        foreach ($o in $mine | Select-Object -First 10) { Say "    $($s.Name): $o" 'Yellow' }
+        Die ("$($s.Name) has $($mine.Count) uncommitted change(s) of its own. Commit them in the fork through a pull request, or put them back.")
     }
     $at = First (Invoke-Git $s.Dir @('rev-parse', 'HEAD'))
     if ($at -and -not (Test-Held $s.Dir $at)) {
@@ -215,14 +227,33 @@ foreach ($s in $subs) {
         $null = Invoke-Git $s.Dir @('fetch', '--quiet', 'origin')
         $new = Test-RewrittenHeld $s.Dir $at
         if (-not $new) {
-            Die ("$($s.Path) is at $(Get-FreshShort $at), which no branch of the fork here or on GitHub holds, so after a move it would be in the reflog only. " +
-                 "git -C $($s.Path) branch archive/$(Get-FreshShort $at) $at keeps it. After a history rewrite, -RewriteMap names the map that gives it its new id.")
+            Die ("$($s.Name) is at $(Get-FreshShort $at), which no branch of the fork here or on GitHub holds, so after a move it would be in the reflog only. " +
+                 "git -C $($s.Name) branch archive/$(Get-FreshShort $at) $at keeps it. After a history rewrite, -RewriteMap names the map that gives it its new id.")
         }
-        Say "  $($s.Path) at $(Get-FreshShort $at) is $(Get-FreshShort $new) since the history rewrite, which a branch of the fork holds" 'DarkGray'
+        Say "  $($s.Name) at $(Get-FreshShort $at) is $(Get-FreshShort $new) since the history rewrite, which a branch of the fork holds" 'DarkGray'
     }
+    foreach ($n in @(Get-Submodules $s.Dir $s.Name)) { if ($n.Fetched) { Confirm-Submodule $n } }
 }
 
+$subs = @(Get-Submodules $Top)
+foreach ($s in $subs) { if ($s.Fetched) { Confirm-Submodule $s } }
+
 # ---- what a run moves -------------------------------------------------------
+# One line for a fetched submodule that would go to $want, and one for each it
+# has fetched of its own that would follow. Their pins are read from $want, so
+# that commit is fetched when it is not here yet.
+function Get-SubmoduleMoves($s, [string]$want) {
+    if (-not $want) { return }
+    $at = First (Invoke-Git $s.Dir @('rev-parse', 'HEAD'))
+    if ($at -ne $want) { "$($s.Name) from $(Get-FreshShort $at) to the $(Get-FreshShort $want) it is pinned to" }
+    $own = @(Get-Submodules $s.Dir $s.Name | Where-Object { $_.Fetched })
+    if (-not $own.Count) { return }
+    if ((Invoke-Git $s.Dir @('cat-file', '-e', "$want^{commit}")).Code -ne 0) { $null = Invoke-Git $s.Dir @('fetch', '--quiet', 'origin') }
+    foreach ($n in $own) {
+        $pin = Invoke-Git $s.Dir @('rev-parse', '--verify', '--quiet', "$($want):$($n.Path)")
+        if ($pin.Code -eq 0) { Get-SubmoduleMoves $n (First $pin) }
+    }
+}
 $moveTop = ($detached -and $head -ne $main)
 $moves = @()
 if ($moveTop) { $moves += "the checkout from $(Get-FreshShort $head) to origin/main at $(Get-FreshShort $main)" }
@@ -230,8 +261,7 @@ if (-not $detached) { Say "  on $branch, so not moved: git pull moves a branch. 
 foreach ($s in $subs) {
     if (-not $s.Fetched) { Say "  $($s.Path) is not fetched in this checkout, so it stays as it is (git submodule update --init $($s.Path) fetches it)" 'DarkGray'; continue }
     $want = First (Invoke-Git $Top @('rev-parse', "$(if ($moveTop) { $main } else { 'HEAD' }):$($s.Path)"))
-    $at = First (Invoke-Git $s.Dir @('rev-parse', 'HEAD'))
-    if ($want -and $at -ne $want) { $moves += "$($s.Path) from $(Get-FreshShort $at) to the $(Get-FreshShort $want) it is pinned to" }
+    $moves += @(Get-SubmoduleMoves $s $want)
 }
 
 if ($Check) {
@@ -251,18 +281,21 @@ if ($moveTop) {
 }
 
 # ---- 3. the submodules, to the commit the checkout pins ----------------------
-foreach ($s in $subs) {
-    if (-not $s.Fetched) { continue }
-    $u = Invoke-Git $Top @('submodule', 'update', '--checkout', '--', $s.Path)
+# Each one first, then those it has fetched of its own, whose pins are the
+# ones of the commit it is at by then.
+function Move-Submodule([string]$In, $s, [string]$By) {
+    $u = Invoke-Git $In @('submodule', 'update', '--checkout', '--', $s.Path)
     if ($u.Code -ne 0) {
         Write-Host ''
-        Write-Host ("STOP. $($s.Path) did not follow (git exited $($u.Code)): " + ($u.Out -join ' ') + '. git changed nothing in it; ' +
+        Write-Host ("STOP. $($s.Name) did not follow (git exited $($u.Code)): " + ($u.Out -join ' ') + '. git changed nothing in it; ' +
             $(if ($moveTop) { "the checkout itself is at origin/main $(Get-FreshShort $main)." } else { 'the checkout itself did not move.' })) -ForegroundColor Red
         Write-Host ''
         Done 1
     }
-    Say ("  $($s.Path) at " + (Get-FreshShort (First (Invoke-Git $s.Dir @('rev-parse', 'HEAD')))) + ', the commit the checkout pins') 'Green'
+    Say ("  $($s.Name) at " + (Get-FreshShort (First (Invoke-Git $s.Dir @('rev-parse', 'HEAD')))) + ", the commit $By pins") 'Green'
+    foreach ($n in @(Get-Submodules $s.Dir $s.Name)) { if ($n.Fetched) { Move-Submodule $s.Dir $n $s.Name } }
 }
+foreach ($s in $subs) { if ($s.Fetched) { Move-Submodule $Top $s 'the checkout' } }
 
 # ---- what Ship will say ------------------------------------------------------
 $fresh = Get-FreshCheckoutState -RepoDir $Top -NoFetch -AnyBranch:(-not $detached)

@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const root = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
@@ -105,7 +106,7 @@ function server(t) {
   const timers = [];
   const said = [];
   const nativeValues = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(clients).map(Number); }
@@ -128,7 +129,7 @@ function server(t) {
       if (fn === 'GetRace') { return { type: 'espm', desc: RACE }; }
       return undefined;
     }
-  };
+  });
   const FakeDate = function () { return new Date(clock); };
   FakeDate.now = function () { return clock; };
   const ctx = {
@@ -141,8 +142,7 @@ function server(t) {
     notify: function () { },
     say: function (id, m) { said.push({ id: id, text: m }); },
     log: function () { },
-    giveTool: function () { return null; },
-    INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+    giveTool: function () { return null; }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -191,7 +191,8 @@ function person(srv, id, pid) {
   let s = srv.P.fresh();
   const r = srv.P.pickProfession(s, 'warrior', 'berserker');
   if (r.ok) { s = r.state; }
-  s.tree = Object.assign({}, s.tree, { efficiency: 5 });
+  // Vitality and Might as well, so the engine holds other values a strain must leave alone.
+  s.tree = Object.assign({}, s.tree, { efficiency: 5, vitality: 1, might: 1 });
   srv.C.writeState(id, s);
   return id;
 }
@@ -571,12 +572,11 @@ delete srv.ctx.__thornswoodChargen;
     /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER) &&
     (CHARACTER.match(/\.sent = /g) || []).length === 1 && /s\.panel = view;\n\s*s\.sent = sentNow\(\);/.test(CHARACTER));
   yes('F4 arrival is not a redraw, so a view this server already sent is not sent again',
-    // 2000, not 300: withered's end is armed first (#1387), the game is
-    // taught what the character knows of alchemy (#3134), the map is shown
-    // the markers the character found (#9059) and the trade window is sent
-    // as the server holds it (#5464), and the view is still written by
-    // writeState, which sends only a view not sent before.
-    /function arrival\(actorId\) \{[\s\S]{0,2000}return writeState\(actorId, stateOf\(actorId\)\);/.test(CHARACTER));
+    // Whatever arrival does first (withered's end, #1387; what the character
+    // knows of alchemy, #3134; the markers and favourites, #9059; the trade
+    // window, #5464), its last line writes the view with writeState, which
+    // sends only a view not sent before.
+    /\n\s*return writeState\(actorId, stateOf\(actorId\)\);\n  \}\n$/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
   yes('F5 nothing here watches for a stale effect: no timer in the character block reads one',
     !/setInterval\(/.test(CHARACTER) && !/setTimeout\(/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
 }

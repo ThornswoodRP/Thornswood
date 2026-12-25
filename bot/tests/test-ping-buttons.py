@@ -272,7 +272,7 @@ class NewsChannel(object):
         self.guild = guild
         self.sends = []
 
-    async def send(self, content=None, embed=None, allowed_mentions=None):
+    async def send(self, content=None, embeds=None, allowed_mentions=None):
         self.sends.append((content, allowed_mentions))
         return types.SimpleNamespace(id=1)
 

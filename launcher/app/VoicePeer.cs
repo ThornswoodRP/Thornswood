@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -8,8 +7,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Concentus;
-using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Tls;
+using TransportCertificate = SharpDTLS.TransportCertificate;
 using SharpSRTP.DTLS;
 using SharpSRTP.DTLSSRTP;
 using SharpSRTP.SRTP;
@@ -27,31 +26,34 @@ namespace Thornswood
     static class VoiceCert
     {
         static readonly object gate = new object();
-        static Certificate cert;
-        static AsymmetricKeyParameter key;
+        static TransportCertificate cert;
         static string fingerprint;
 
-        public static void Get(out Certificate c, out AsymmetricKeyParameter k, out string fp)
+        public static void Get(out TransportCertificate c, out string fp)
         {
             lock (gate)
             {
                 if (cert == null)
                 {
                     // ECDSA P-256, what browsers use for WebRTC.
-                    var made = DtlsCertificateUtils.GenerateCertificate("WebRTC", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(30), false);
-                    cert = made.Certificate;
-                    key = made.PrivateKey;
-                    fingerprint = Fingerprint(cert);
+                    cert = DtlsCertificateUtils.GenerateCertificate("WebRTC", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(30), false);
+                    fingerprint = Fingerprint(cert.Certificate.RawData);
                 }
-                c = cert; k = key; fp = fingerprint;
+                c = cert; fp = fingerprint;
             }
         }
 
-        /// <summary>SHA-256 of the first certificate, as "AB:CD:..." the way SDP writes it.</summary>
+        /// <summary>SHA-256 of the first certificate the other side showed, as "AB:CD:..." the way SDP writes it.</summary>
         public static string Fingerprint(Certificate c)
         {
             if (c == null || c.IsEmpty) return "";
-            byte[] h = SHA256.HashData(c.GetCertificateAt(0).GetEncoded());
+            return Fingerprint(c.GetCertificateAt(0).GetEncoded());
+        }
+
+        /// <summary>SHA-256 of a certificate's DER bytes, as "AB:CD:..." the way SDP writes it.</summary>
+        static string Fingerprint(byte[] der)
+        {
+            byte[] h = SHA256.HashData(der);
             var b = new StringBuilder(h.Length * 3);
             for (int i = 0; i < h.Length; i++)
             {
@@ -70,10 +72,10 @@ namespace Thornswood
     ///
     /// The description each side sends is ordinary SDP with only what the
     /// other side reads: the ICE username and password, the certificate's
-    /// fingerprint, the DTLS role, and Opus at 48 kHz. The other end is a
-    /// launcher or a game's overlay (Chromium): the side that offers first is
-    /// the DTLS server and ICE's controlling side, the side that answers is
-    /// the DTLS client, and a later offer from the overlay keeps both (Answer).
+    /// fingerprint, the DTLS role, and Opus at 48 kHz. The other end is
+    /// another launcher, the one voice client since the game's own went
+    /// (#7002): the side that offers first is the DTLS server and ICE's
+    /// controlling side, and the side that answers is the DTLS client.
     /// </summary>
     sealed class VoicePeer : IDisposable
     {
@@ -83,16 +85,14 @@ namespace Thornswood
         public readonly bool Offerer;
         readonly VoiceIce ice;
         readonly VoiceMix mix;
-        readonly Certificate cert;
-        readonly AsymmetricKeyParameter key;
+        readonly TransportCertificate cert;
         readonly string fingerprint;
         readonly uint ssrc;
         readonly uint tsBase;
         readonly string session;
-        readonly BlockingCollection<byte[]> dtlsIn = new BlockingCollection<byte[]>(64);
+        readonly DatagramQueue dtlsIn = new DatagramQueue(64);
         readonly object sendLock = new object();
         readonly object recvLock = new object();
-        readonly object dtlsGate = new object();
         volatile SrtpSessionContext srtp;
         volatile bool closed;
         volatile bool dtlsInputClosed;
@@ -102,10 +102,8 @@ namespace Thornswood
         string remoteSetup = "";
         ushort seq;
         bool spurt = true;
-        int lastSeq = -1;
         bool heardAudio;
-        readonly IOpusDecoder decoder;
-        readonly float[] pcm = new float[5760];
+        readonly VoiceOpusIn heard;
 
         /// <summary>A candidate line to send, an ICE state, the first audio heard, and launcher.log lines.</summary>
         public Action<string> OnCandidate = delegate { };
@@ -130,14 +128,14 @@ namespace Thornswood
             Id = id;
             Offerer = offerer;
             this.mix = mix;
-            VoiceCert.Get(out cert, out key, out fingerprint);
+            VoiceCert.Get(out cert, out fingerprint);
             Span<byte> r = stackalloc byte[12];
             RandomNumberGenerator.Fill(r);
             ssrc = BinaryPrimitives.ReadUInt32BigEndian(r);
             tsBase = BinaryPrimitives.ReadUInt32BigEndian(r.Slice(4));
             seq = BinaryPrimitives.ReadUInt16BigEndian(r.Slice(8));
             session = (BinaryPrimitives.ReadUInt32BigEndian(r.Slice(4)) & 0x7FFFFFFF).ToString(CultureInfo.InvariantCulture);
-            decoder = OpusCodecFactory.CreateDecoder(VoiceMix.Rate, 1);
+            heard = new VoiceOpusIn(id, mix);
 
             ice = new VoiceIce(offerer);
             ice.OnCandidate = delegate (string l) { OnCandidate(l); };
@@ -153,16 +151,6 @@ namespace Thornswood
 
         /// <summary>This side's offer, or its first answer, as SDP.</summary>
         public string Description() { return Description(Offerer ? "actpass" : "active"); }
-
-        /// <summary>
-        /// This side's answer to an offer on a connection that is already up:
-        /// the same ICE username, password and certificate, and the DTLS role
-        /// it already holds (RFC 5763 section 5: an answer never says actpass,
-        /// and a new offer does not swap who is the server). It is what
-        /// Chromium answers such an offer with, and Chromium refuses an answer
-        /// that says actpass.
-        /// </summary>
-        public string Answer() { return Description(DtlsServerRole() ? "passive" : "active"); }
 
         string Description(string setup)
         {
@@ -216,38 +204,6 @@ namespace Thornswood
 
         public void AddCandidate(string line, string ufrag) { ice.AddRemote(line, ufrag); }
 
-        /// <summary>
-        /// The other side's offer on this connection once it is up: a
-        /// microphone that opened after it answered, or anything else that
-        /// changes its media. Same ICE session, same certificate, so ICE and
-        /// DTLS carry on as they are and only its candidates are taken.
-        /// Throws, with the reason, for an offer that changes either: Chromium
-        /// refuses a new certificate without a new ICE session, and a new ICE
-        /// session (an ICE restart) is not one this connection can take in
-        /// place (#7897).
-        /// </summary>
-        public void Renegotiate(string sdp)
-        {
-            string ufrag = "", pwd = "", fp = "";
-            var cands = new List<string>();
-            foreach (string raw in (sdp ?? "").Split('\n'))
-            {
-                string l = raw.TrimEnd('\r');
-                if (l.StartsWith("a=ice-ufrag:", StringComparison.Ordinal)) ufrag = l.Substring(12).Trim();
-                else if (l.StartsWith("a=ice-pwd:", StringComparison.Ordinal)) pwd = l.Substring(10).Trim();
-                else if (l.StartsWith("a=fingerprint:", StringComparison.Ordinal))
-                {
-                    string[] f = l.Substring(14).Trim().Split(' ');
-                    if (f.Length == 2 && f[0].Equals("sha-256", StringComparison.OrdinalIgnoreCase)) fp = f[1].ToUpperInvariant();
-                }
-                else if (l.StartsWith("a=candidate:", StringComparison.Ordinal)) cands.Add(l.Substring(2));
-            }
-            if (ufrag.Length == 0 || pwd.Length == 0) throw new InvalidDataException("no ICE username or password in it");
-            if (ufrag != ice.RemoteUfrag) throw new InvalidDataException("it restarts ICE, which this connection cannot take in place");
-            if (fp != remoteFingerprint) throw new InvalidDataException("its certificate changed with the same ICE session");
-            foreach (string c in cands) ice.AddRemote(c, ufrag);
-        }
-
         // ------------------------------------------------------------- DTLS
 
         bool DtlsServerRole()
@@ -298,13 +254,13 @@ namespace Thornswood
             {
                 if (server)
                 {
-                    var s = new CheckedServer(cert, key, FingerprintOk);
+                    var s = new CheckedServer(cert, FingerprintOk);
                     s.OnSessionStarted += delegate (object o, DtlsSessionStartedEventArgs e) { got = e.Context; };
                     tr = s.DoHandshake(out error, io);
                 }
                 else
                 {
-                    var c = new CheckedClient(cert, key, FingerprintOk);
+                    var c = new CheckedClient(cert, FingerprintOk);
                     c.OnSessionStarted += delegate (object o, DtlsSessionStartedEventArgs e) { got = e.Context; };
                     tr = c.DoHandshake(out error, io);
                 }
@@ -341,6 +297,58 @@ namespace Thornswood
             }
         }
 
+        /// <summary>
+        /// DTLS records from the other side, waiting for the reader. A read
+        /// that finds none blocks at once for the time BouncyCastle gave it.
+        /// BlockingCollection did not: its take spins and yields the
+        /// processor about 140 times before its timed wait starts, and on a
+        /// busy machine those yields alone held a 1 second read for 1 to 6
+        /// seconds (#9597).
+        /// </summary>
+        internal sealed class DatagramQueue
+        {
+            readonly Queue<byte[]> items = new Queue<byte[]>();
+            readonly int room;
+            bool ended;
+            public DatagramQueue(int room) { this.room = room; }
+            public bool Ended { get { lock (items) return ended; } }
+            /// <summary>Drops the record when the queue is full or ended.</summary>
+            public void Add(byte[] d)
+            {
+                lock (items)
+                {
+                    if (ended || items.Count >= room) return;
+                    items.Enqueue(d);
+                    Monitor.Pulse(items);
+                }
+            }
+            /// <summary>No more records; a waiting read ends now.</summary>
+            public void End()
+            {
+                lock (items) { ended = true; Monitor.PulseAll(items); }
+            }
+            /// <summary>
+            /// The next record, waiting up to waitMillis for one (0 waits for
+            /// none, -1 for as long as it takes). Records already here are
+            /// still taken after End, as BlockingCollection did.
+            /// </summary>
+            public bool TryTake(out byte[] d, int waitMillis)
+            {
+                long until = Environment.TickCount64 + waitMillis;
+                lock (items)
+                {
+                    while (items.Count == 0)
+                    {
+                        long left = until - Environment.TickCount64;
+                        if (ended || (waitMillis >= 0 && left <= 0)) { d = null; return false; }
+                        Monitor.Wait(items, waitMillis < 0 ? System.Threading.Timeout.Infinite : (int)left);
+                    }
+                    d = items.Dequeue();
+                    return true;
+                }
+            }
+        }
+
         /// <summary>DTLS records in and out over the ICE path.</summary>
         sealed class Datagrams : DatagramTransport
         {
@@ -371,8 +379,8 @@ namespace Thornswood
         sealed class CheckedClient : BcDtlsSrtpClient
         {
             readonly Func<Certificate, bool> check;
-            public CheckedClient(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
-                : base(c, k, SignatureAlgorithm.ecdsa, Org.BouncyCastle.Tls.HashAlgorithm.sha256) { this.check = check; }
+            public CheckedClient(TransportCertificate c, Func<Certificate, bool> check)
+                : base(c, null) { this.check = check; }
             public override TlsAuthentication GetAuthentication() { return new Checked(base.GetAuthentication(), check); }
         }
 
@@ -392,8 +400,8 @@ namespace Thornswood
         sealed class CheckedServer : BcDtlsSrtpServer
         {
             readonly Func<Certificate, bool> check;
-            public CheckedServer(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
-                : base(c, k, SignatureAlgorithm.ecdsa, Org.BouncyCastle.Tls.HashAlgorithm.sha256) { this.check = check; }
+            public CheckedServer(TransportCertificate c, Func<Certificate, bool> check)
+                : base(c) { this.check = check; }
             public override void NotifyClientCertificate(Certificate clientCertificate)
             {
                 base.NotifyClientCertificate(clientCertificate);
@@ -416,7 +424,7 @@ namespace Thornswood
                 // A full queue drops the record, as a full socket buffer
                 // would; DTLS sends its flights again. A closed one is a
                 // connection that has gone.
-                lock (dtlsGate) { if (!dtlsIn.IsAddingCompleted) dtlsIn.TryAdd(d); }
+                dtlsIn.Add(d);
                 return;
             }
             if (b0 < 128 || b0 > 191) return;
@@ -452,22 +460,7 @@ namespace Thornswood
         /// </summary>
         void Decode(ushort s, ReadOnlySpan<byte> opus)
         {
-            int gap = lastSeq < 0 ? 0 : (ushort)(s - (ushort)(lastSeq + 1));
-            if (gap >= 0x8000) return;   // late, or a repeat
-            lastSeq = s;
-            if (gap > 0 && gap <= 5)
-            {
-                for (int i = 0; i < gap - 1; i++)
-                {
-                    int k = decoder.Decode(ReadOnlySpan<byte>.Empty, pcm.AsSpan(0, VoiceMix.Frame), VoiceMix.Frame, false);
-                    if (k > 0) mix.Push(Id, pcm.AsSpan(0, k));
-                }
-                int f = decoder.Decode(opus, pcm.AsSpan(0, VoiceMix.Frame), VoiceMix.Frame, true);
-                if (f > 0) mix.Push(Id, pcm.AsSpan(0, f));
-            }
-            int got = decoder.Decode(opus, pcm, pcm.Length, false);
-            if (got <= 0) return;
-            mix.Push(Id, pcm.AsSpan(0, got));
+            if (!heard.Packet(s, opus)) return;
             if (!heardAudio) { heardAudio = true; OnAudio(); }
         }
 
@@ -513,13 +506,10 @@ namespace Thornswood
             // With no established transport, this still interrupts the initial
             // handshake immediately, as before.
             try { if (dtls != null) dtls.Close(); } catch (Exception ex) { Swallow.Note("VoicePeer.Dispose, dtls", ex); }
-            lock (dtlsGate)
-            {
-                dtlsInputClosed = true;
-                dtlsIn.CompleteAdding();
-            }
+            dtlsInputClosed = true;
+            dtlsIn.End();
             ice.Dispose();
-            lock (recvLock) decoder.Dispose();
+            lock (recvLock) heard.Dispose();
         }
     }
 }

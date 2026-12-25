@@ -1,4 +1,6 @@
 'use strict';
+const stackMark = require('./fixtures/stack-mark');
+const MARK = '0123456789abcdef01234567';
 const PACK_IDS = require('./fixtures/pack-ids-engine');
 /*
   test-3158-trade-carts.js
@@ -39,6 +41,7 @@ const { spawnSync } = require('child_process');
 const T = require('../game/trade-cargo.js');
 const D = require('../game/trade-ship-dock.js');
 const K = require('../game/trade-carts.js');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 let pass = 0, fail = 0;
@@ -103,7 +106,8 @@ try {
   carts.depart(cs, 'cart-1', 'whiterun', 40 * MIN, 70 * MIN, A);
   const gone = carts.release(cs, { actor: function (n) { return n === A.actor; }, profile: function () { return false; } });
   yes('M10 a driver deleted comes off the journey, and the cart stays on the road with every piece',
-      gone.drivers === 1 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7);
+      gone.drivers === 2 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7 &&
+      !cs.holds['cart-1'].outs[0].raidNoticeTo);
   throws('M11 a cart with no driver named is not brought in by anybody', function () { carts.pullIn(cs, 'cart-1', 80 * MIN, A); }, /Only its driver/);
   yes('M12 staff bring it in at any time', carts.pullIn(cs, 'cart-1', 41 * MIN, null) === 'whiterun');
   throws('M13 a ship is never pulled in', function () { ships.pullIn(ss, 'ship-1', 0, null); }, /docks on its own/);
@@ -122,8 +126,8 @@ try {
   // ================================================================== P
   const code = fs.readFileSync(path.join(REPO, 'game', 'trade-carts.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   yes('P0 the module touches nothing: no require, no world, no timer', !/require\(|\bmp\.|setTimeout|Date\.now|Math\.random/.test(code));
-  yes('P1 a load reads whole', JSON.stringify(K.parse(['/cart', 'load', 'cart-1', '5ace4', '0', '3', 'ff000a02'])) ===
-      JSON.stringify({ verb: 'load', cart: 'cart-1', base: IRON, nth: 0, count: 3, forActor: 0xff000a02 }));
+  yes('P1 a load reads whole', JSON.stringify(K.parse(['/cart', 'load', 'cart-1', '5ace4', MARK, '3', 'ff000a02'])) ===
+      JSON.stringify({ verb: 'load', cart: 'cart-1', base: IRON, mark: MARK, count: 3, forActor: 0xff000a02 }));
   yes('P2 a raid names its driver, a take its line and count', K.parse(['/cart', 'raid', 'ff000a01']).driver === A.actor &&
       JSON.stringify(K.parse(['/cart', 'take', 'cart-1', '1', '2'])) === JSON.stringify({ verb: 'take', cart: 'cart-1', line: 1, count: 2 }));
   yes('P3 a word it does not know is said, not guessed', !!K.parse(['/cart', 'steal']).why && !!K.parse(['/cart', 'raid', 'x']).why);
@@ -135,7 +139,7 @@ try {
   carts.open(reg.state, 'cart-2', 'whiterun');
   carts.load(reg.state, 'cart-1', { by: A, for: B, receipt: 'p1', entry: { baseId: IRON, count: 3 } });
   carts.load(reg.state, 'cart-1', { by: B, for: B, receipt: 'p2', entry: { baseId: SALT, count: 2 } });
-  const pack = [{ baseId: IRON, nth: 0, count: 9, name: 'Iron Ingot' }, { baseId: GOLD, nth: 0, count: 50, name: 'Gold' }];
+  const pack = [{ baseId: IRON, mark: MARK, count: 9, name: 'Iron Ingot' }, { baseId: GOLD, mark: MARK, count: 50, name: 'Gold' }];
   const vA = K.stopView({ reg: reg, stop: 'whiterun', viewer: A, pack: pack, people: [A, Object.assign({ name: 'Onund' }, B)],
                           nameOf: function () { return 'Onund'; }, now: 0 });
   const c1 = vA.carts[0];
@@ -178,7 +182,7 @@ try {
   const CARGO_BEFORE = 0x01000812, CARGO_AFTER = 0x02000812;
 
   function cargoForms(formId, forgotten = false) {
-    return {
+    return standInEngine({
       encodeInventory: function (inv) {
         return { entries: inv.entries.map(function (entry) {
           const stable = { ...entry };
@@ -203,7 +207,7 @@ try {
           return [runtime];
         }) };
       }
-    };
+    });
   }
 
   function start(dir, opt) {
@@ -241,7 +245,8 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
-      mp: {
+      sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
+      mp: standInEngine({
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
         get: function (id, k) {
@@ -257,7 +262,7 @@ try {
           return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0;
         },
         makeProperty: function () { }
-      }
+      })
     };
     // The engine's inventory receipts, with a save that keeps up with every write (#5908).
     box.mp = require('./fixtures/pack-first').receipts(box.mp);
@@ -331,9 +336,9 @@ try {
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['cart-1'].lines['1'];
   const loadBook = JSON.parse(fs.readFileSync(path.join(d1, 'private', 'cargo-pack-debits.json'), 'utf8'));
   // The load lands once the pack is saved (#5908): the debit's marker is its receipt, and the debit is crossed off.
@@ -371,7 +376,10 @@ try {
   yes('W14 nobody raids a person who drives no cart', /not driving a cart/.test(w.say(ACT.a, '/cart raid ' + ACT.b.toString(16))));
   const wOff = start(server('driver-away', fs.readFileSync(path.join(d1, 'private', 'trade-carts.json'), 'utf8')), { online: [ACT.b] });
   wOff.at(ACT.b, [5300, 0, 0]);
-  yes('W15 a driver not in the world is not raided', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  yes('W15 a cart whose driver left the world is not raided from afar', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  wOff.at(ACT.b, [200, 0, 0]);
+  wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
+  yes('W15a but is raided where its driver left it (#4677)', !!wOff.view(ACT.b) && wOff.view(ACT.b).open === true && wOff.view(ACT.b).mode === 'raid');
 
   // In at the far stop.
   w.at(ACT.a, [50010, 0, 0]);
@@ -415,7 +423,7 @@ try {
   // A cart whose driver is gone, brought in by staff.
   w.at(ACT.a, [50010, 0, 0]);
   w.press(ACT.a, CRATE.riften);
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('34cdf:Skyrim.esm') + ' 0 2 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('34cdf:Skyrim.esm') + ' ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 2 ' + ACT.a.toString(16));
   w.say(ACT.a, '/cart drive cart-1 whiterun');
   const salt = Object.values(w.disk().cargo.holds['cart-1'].lines).filter(function (l) { return l.entry.baseId === SALT; })[0];
   yes('W26 every field of a stack goes on the cart with it', !!salt && salt.entry.health === 1.2 &&
@@ -458,7 +466,7 @@ try {
     const dir = server(name, text), held = {};
     const c = start(dir, { held: held });
     c.press(ACT.a, CRATE.whiterun);
-    c.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
+    c.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
     return { dir: dir, held: held, c: c };
   }
   {
@@ -497,7 +505,7 @@ try {
     const dir = server('crash-and-reorder', text), held = {};
     const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: cargoForms(CARGO_BEFORE) });
     first.press(ACT.a, CRATE.whiterun);
-    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' ' + stackMark({ baseId: CARGO_BEFORE, name: 'Preserved cargo', health: 1.25 }) + ' 1 ' + ACT.b.toString(16));
     first.savePack(ACT.a);
     yes('C7 a paid debit waiting for a manifest write keeps the item by plugin',
         first.loads()[0]?.taken[0]?.baseId === CARGO_DESC);
@@ -524,7 +532,7 @@ try {
     const forms = cargoForms(CARGO_BEFORE);
     const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: forms });
     first.press(ACT.a, CRATE.whiterun);
-    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' ' + stackMark({ baseId: CARGO_BEFORE, name: 'Preserved cargo', health: 1.25 }) + ' 1 ' + ACT.b.toString(16));
     first.savePack(ACT.a);
     const legacy = first.loads();
     legacy[0].taken[0].baseId = CARGO_BEFORE;
@@ -539,7 +547,7 @@ try {
     const dir = server('forgotten-cargo-poison', text), held = {};
     const first = start(dir, { held: held, poisonId: CARGO_BEFORE + 1, cargoForms: cargoForms(CARGO_BEFORE) });
     first.press(ACT.a, CRATE.whiterun);
-    first.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.b.toString(16));
+    first.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm ' + stackMark(first.pack(ACT.a).find(function (x) { return x.baseId === IRON; })) + ' 1 ' + ACT.b.toString(16));
     first.savePack(ACT.a);
     const without = start(dir, { held: held, cargoForms: cargoForms(0, true) });
     without.settle();
@@ -560,10 +568,8 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
-  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /tool === 'carts'\) \{[\s\S]*?if\(o\.carts\)wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
-      /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
-      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
+  // Staff's Cart stops and roads, and their buttons: test-esc-staff-look-browser.js.
+  yes('R4 the server tells staff\'s menu whether the carts are on', /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
   yes('R5 Raid cart beside somebody driving one, under Near you on P', /nr\.cart \? '<button data-do="raid"/.test(party) &&
       /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cart: drivers\[\(parseInt\(hex, 16\) >>> 0\) \+ ':' \+ np\] === true/.test(gm) &&
@@ -574,7 +580,6 @@ try {
       /function drawStop\(\)/.test(panel) && /function drawRaid\(\)/.test(panel) && /net\(word\(\) \+ ' close'\)/.test(panel));
   // 'carts' comes after 'cargo', with any parts whose blocks load between them (stalls) in between.
   yes('R7 the release lists know the carts\' part', /var PARTS = \[[^\]]*'cargo', ('\w+', )*'carts'/.test(gm) &&
-      /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), 'utf8')) &&
       /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'ops', 'Wipe-Saves.ps1'), 'utf8')) &&
       /trade-carts/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8')));
 

@@ -155,6 +155,12 @@ namespace Thornswood
                 throw Die(StoppedLine(step) + $" Run {InstallPlace.SetupName} again to install Thornswood; it starts again from the beginning.");
         }
 
+        /// <summary>Told after each file of the copy: how many are done, and of how many.</summary>
+        public Action<int, int> OnFiles;
+
+        /// <summary>The parts of the install in the order they run, by the name each says as it starts (Head).</summary>
+        public static readonly string[] Parts = { "Finding Skyrim", "The base game", CopyStep, "Settings", "Thornswood's own Skyrim folder", "Checking" };
+
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
         public int Bad, Later;
 
@@ -207,13 +213,10 @@ namespace Thornswood
         /// </summary>
         public static string MoveOldGameQuestion(string from, string to)
         {
-            return "There is an old Game folder from a previous install:\n" + from + "\n\n" +
-                   "The launcher would read it instead of your Steam copy of Skyrim, so it has to move " +
-                   "out of the way before Thornswood can be installed.\n\n" +
-                   "Move it now?\n\n" +
-                   "Yes moves it, with everything in it, to:\n" + to + "\n" +
-                   "Nothing in it is deleted, and you can delete it yourself once Thornswood starts properly.\n" +
-                   "No stops the install and leaves the folder where it is.";
+            return "Move the old Game folder? The launcher would read it instead of your Steam copy of Skyrim. Nothing in it is deleted.\n\n" +
+                   "From:\n" + from + "\n" +
+                   "To:\n" + to + "\n\n" +
+                   "Not now stops the install and leaves the folder where it is.";
         }
 
         /// <summary>
@@ -351,7 +354,7 @@ namespace Thornswood
                 {
                     Say("  Left where it is.");
                     throw Die("The old Game folder was left where it is, so nothing was installed. " +
-                              "Move or delete " + ownGame + " yourself, or run this again and answer Yes.");
+                              "Move or delete " + ownGame + " yourself, or run this again and let it be moved.");
                 }
                 try
                 {
@@ -452,8 +455,8 @@ namespace Thornswood
         // in Profile\Payload, and the launcher's Make takes every file in it
         // into the folder as Thornswood's own (OwnGame.WithPayload). Its being
         // there at all is what tells the launcher the folder was chosen
-        // (Paths.OwnFirst). A Root an earlier install used keeps its Profile
-        // when Velopack's own uninstall takes the launcher off (#5820), so an
+        // (Paths.OwnFirst). A Root an earlier install used keeps its Payload
+        // when that uninstall kept the game copy (Uninstall.Targets), so an
         // install can find an older Payload here. Copying over it kept every
         // file the newer build no longer has, for Make to take into the game,
         // and with the folder not chosen this time the launcher still ran from
@@ -674,6 +677,7 @@ namespace Thornswood
             // one (#4538).
             Say(string.Format(CultureInfo.InvariantCulture, "  {0:n0} files, {1:n1} MB", files.Count, total / 1048576.0));
             long done = 0;
+            int copied = 0;
             var clock = Stopwatch.StartNew();
             // Thornswood's own folder, made or chosen: every new file is
             // copied into Profile\Payload-next before anything the install
@@ -737,6 +741,7 @@ namespace Thornswood
                     // The copy is nearly all of the time an install takes, so it
                     // is nearly all of the bar: 5 to 90 percent, by bytes.
                     progress(0.05 + 0.85 * (total > 0 ? (double)done / total : 1));
+                    OnFiles?.Invoke(++copied, files.Count);
                 }
                 whole = true;
             }
