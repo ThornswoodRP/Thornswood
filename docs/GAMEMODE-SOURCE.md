@@ -296,6 +296,10 @@ the tables left the file for `game\gamemode-tables` (#5191):
   `gamemodeSha256` in `thornswood-build.json` are the build's bytes. The parts
   have to be committed for the deploy to start. The blob id proof hashes the
   copy the artifact unpacked, so it already proves the built file.
+- **The scenario harnesses (#5348, stage 4).** `tests\stand-in-server.js`
+  builds the gamemode from the parts once per harness process. Worlds and
+  the NPC catalogue read those same bytes without reading or refreshing the
+  checkout's joined file. A world can still name a separate fixture file.
 - **The type check (#5346, 7 Dec 2026).** `scripts\dev\Check-GamemodeTypes.js`
   runs TypeScript 7.0.2, pinned, with `tsc --noEmit` over every part in
   `order.json` order as one program of global scripts. On the gate,
