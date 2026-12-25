@@ -53,3 +53,4 @@ $dir = Split-Path -Parent $Out
 if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
 [IO.File]::WriteAllText($Out, $text, (New-Object Text.UTF8Encoding($false)))
 Write-Host "  $Out is revision $($head.revision) of $($head.collection) (revision $($head.nexusRevision) of $($head.nexus) on Nexus), $(@($pub.mods).Count) entries"
+exit 0
