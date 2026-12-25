@@ -845,11 +845,9 @@ issue where the card did.
   repositories are in the organization; requiring every branch to be up to
   date was turned down (q-p05-merge-order). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
-- **The merge queue on main builds one group at a time**: Maximum pull
-  requests to build in main's ruleset is 1, not 4, because four groups at
-  once shared the hosted runners and every one timed out. Patrick sets it
-  himself; nothing else in the ruleset changes. 13 Dec 2026,
-  [#8920](https://github.com/ThornswoodRP/Thornswood/issues/8920#issuecomment-7679961385).
+- **Main's merge queue can build up to three entries at once.**
+  (dec_4g0LmgRIy-I0-5vXQnLyzA) 25 Dec 2026,
+  [#10254](https://github.com/ThornswoodRP/Thornswood/issues/10254#issuecomment-8078920657).
 - **The release note check and the test task check are required checks**
   (q-p05-required-checks). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
