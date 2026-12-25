@@ -491,6 +491,8 @@
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  // Every door into each building, by the building's interior cell (#4935).
+  var doorsOfBuilding = {};
   var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
@@ -542,6 +544,8 @@
     try {
       var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
+      // Every door, not the first few: Hjerim's first six all stand inside it,
+      // so a cap left it no street door to find (#4935).
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
@@ -555,8 +559,9 @@
         if (REALMS.some(function (r) { return r.desc === building; })) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
-        if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
+        byBuilding[building].push(door);
       }
+      doorsOfBuilding = byBuilding;
 
       /*
         A site issued after the frozen set goes by its name and its code, as
@@ -606,13 +611,13 @@
           }
         }
         if (namedDoors[key]) { continue; }
-        namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+        namedDoors[key] = { name: shown, plain: base, building: b, doors: byBuilding[b] };
       }
       // People call the Temple Bleak Falls Barrow, the name the demo room
       // above holds, so that name leads to the Temple's doors (#8558).
       if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
         namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
-                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
+                                             building: BLEAK_FALLS_TEMPLE, doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -902,11 +907,22 @@
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that has a spot in front
-    of it wins, with an OUTSIDE door preferred over an inside one. A door in
-    a plugin that is not in this load order simply answers 0 from idOf and
-    is skipped, which is how this stays correct when the collection changes
-    without anybody maintaining a second list.
+    Every door into the building is tried, and a door that stands on the
+    street wins. A door in a plugin that is not in this load order simply
+    answers 0 from idOf and is skipped, which is how this stays correct when
+    the collection changes without anybody maintaining a second list.
+
+    NEVER INSIDE A BUILDING THEY MAY NOT PASS INTO (#4935). A lock only works
+    at the doors, so landing inside a locked house is walking past its lock.
+    So, in this order:
+      - a door into it that stands on the street;
+      - else, for a room reached only from inside another building (the
+        Bannered Mare Cellar), that building's street door, followed up as
+        far as it goes, where they can walk in through the doors;
+      - else a door inside, and only when the property block says this
+        person may pass that building's doors (mayPass); with no property
+        block running no door is locked, so nothing is walked past.
+    Nothing else: no street door and a lock they do not hold answers why.
 
     WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
     door's position. A door reference's position is the middle of its mesh,
@@ -975,20 +991,60 @@
     return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
-  function namedPlace(key) {
+  function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
+
+  /*
+    A street door into building, or into a building it is reached from, or
+    null. A door with no spot to stand on (none) still tells which building
+    it opens onto, so the walk outward goes through it.
+  */
+  function streetDoorOf(building, seen) {
+    if (!building || seen[building]) { return null; }
+    seen[building] = true;
+    var doors = doorsOfBuilding[building] || [];
+    var around = [];
+    for (var i = 0; i < doors.length; i++) {
+      var at = doorAt(doors[i]);
+      if (!at) { continue; }
+      if (!isBuilding(at.desc)) {
+        if (!at.none) { return { at: at, via: building }; }
+        continue;
+      }
+      if (at.desc !== building && around.indexOf(at.desc) === -1) { around.push(at.desc); }
+    }
+    for (var j = 0; j < around.length; j++) {
+      var out = streetDoorOf(around[j], seen);
+      if (out) { return out; }
+    }
+    return null;
+  }
+
+  function mayPassInto(actorId, profileId, building) {
+    var prop = g.__thornswoodProperty;
+    if (!prop || typeof prop.mayPass !== 'function') { return true; }
+    try { return prop.mayPass(actorId, Number(profileId) || 0, building) === true; } catch (e) { return false; }
+  }
+
+  function namedPlace(key, actorId, profileId) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null, noSpot = false;
+    var street = streetDoorOf(entry.building, {});
+    if (street) {
+      var found = street.at;
+      found.town = street.via === entry.building ? entry.name
+        : entry.name + ', at the door of ' + String(BUILDING_NAME[street.via]);
+      return found;
+    }
+    var locked = false, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
       var at = doorAt(entry.doors[i]);
       if (!at) { continue; }
       if (at.none) { noSpot = true; continue; }
+      if (!mayPassInto(actorId, profileId, at.desc)) { locked = true; continue; }
       at.town = entry.name;
-      // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
-      if (!inside) { inside = at; }
+      return at;
     }
-    if (inside) { return inside; }
+    if (locked) { return { why: entry.name + ' has no door to the street the server can find, and it is locked to you.' }; }
     return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
                            'no spot in front of one to stand on.' } : null;
   }
@@ -1001,7 +1057,7 @@
     the article. Several matches are listed rather than guessed between:
     sending somebody to the wrong Hall of the Dead is worse than asking.
   */
-  function findPlace(want) {
+  function findPlace(want, actorId, profileId) {
     want = String(want || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
     // The exterior is Serpent's Bluff Redoubt, while its destination doors
     // are indexed under the interior name Serpent's Bluff Ruins.
@@ -1012,7 +1068,7 @@
     }
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
-      var exact = namedPlace(want);
+      var exact = namedPlace(want, actorId, profileId);
       if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
@@ -1035,7 +1091,7 @@
     }
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
-      var one = namedPlace(hits[0].key);
+      var one = namedPlace(hits[0].key, actorId, profileId);
       if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
@@ -2482,7 +2538,7 @@
                   'Part of the name is enough.');
         return;
       }
-      var found = findPlace(wanted);
+      var found = findPlace(wanted, actorId, profileId);
       if (!found.where) {
         toProfile(profileId, found.why);
         return;
