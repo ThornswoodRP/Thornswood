@@ -16,8 +16,11 @@
   long is left.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodManeuvers = { setRows(rows, keyName), toggle(), open(), close(), isOpen() }
-    rows   [{ key, name, stamina, cooldown, ready }], the view's maneuvers
+    window.thornswoodManeuvers = { setRows(rows, keyName), setStamina(n), toggle(), open(), close(), isOpen() }
+    rows   [{ key, name, half, stamina, cooldown, ready }], the view's
+           maneuvers; half is the sister half's name on a row that is not of
+           this character's own half
+    setStamina(n)   the stamina this character has now, while the panel is up
     page -> plugin  'maneuvers:ready' | 'maneuvers:opened' | 'maneuvers:closed'
                     'social:unavailable' when the chat's socket is not up
 */
@@ -29,6 +32,11 @@
   var keyName = '';
   var shown = false;
   var root = null;
+  var picking = false;
+  var stamina = null;     // null until the front has said
+  var hud = null;
+  var clock = 0;
+  var lastHud = '';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', what); } catch (e) { }
@@ -38,26 +46,43 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /*
+    The approved drawing's sizes (screens/maneuvers.html): laid out on a 1280
+    by 720 screen, where --p is one of its pixels, so the panel keeps its share
+    of any screen. Nothing is ever drawn under 12 pixels.
+  */
+  var P = function (n) { return 'calc(' + n + ' * var(--p))'; };
+  var TEXT = function (n) { return 'max(12px,calc(' + n + ' * var(--p)))'; };
   var CSS = [
+    '#' + ID + ',#ts-maneuver-hud{--p:min(calc(100vw / 1280),calc(100vh / 720))}',
     '#' + ID + '{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:2147483300;display:none;',
-    '  min-width:360px;max-width:calc(100vw - 48px);padding:14px 18px 12px;background:rgba(11,10,8,.92);',
+    '  min-width:' + P(330) + ';max-width:calc(100vw - 48px);padding:' + P(12) + ' ' + P(14) + ' ' + P(10) + ';background:rgba(11,10,8,.92);',
     '  border:1px solid rgba(198,170,109,.45);outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
     '  box-shadow:0 18px 60px rgba(0,0,0,.7);font-family:"Palatino Linotype",Palatino,Georgia,serif;',
     '  color:#d9cfb4;user-select:none}',
     '#' + ID + '.on{display:block}',
-    '#' + ID + ' .title{font-size:13px;letter-spacing:.38em;text-transform:uppercase;color:#c6aa6d;margin:0 0 8px}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:12px;padding:7px 8px;cursor:pointer;',
+    '#' + ID + ' .title{font-size:' + TEXT(11) + ';letter-spacing:.38em;text-transform:uppercase;color:#c6aa6d;margin:0 0 ' + P(6) + '}',
+    '#' + ID + ' .row{display:flex;align-items:center;gap:' + P(10) + ';padding:' + P(5) + ' ' + P(6) + ';cursor:pointer;',
     '  width:100%;font-family:inherit;color:inherit;background:none;text-align:left;border-radius:0;',
-    '  border:1px solid transparent;font-size:19px}',
+    '  border:1px solid transparent;font-size:' + TEXT(15) + '}',
     '#' + ID + ' .row:focus-visible{outline:2px solid #d9ab52;outline-offset:1px}',
     '#' + ID + ' .row:hover{border-color:rgba(198,170,109,.40);background:rgba(198,170,109,.08)}',
-    '#' + ID + ' .key{display:inline-block;min-width:28px;text-align:center;border:2px solid rgba(217,171,82,.75);',
-    '  border-radius:6px;padding:1px 6px;color:#d9ab52}',
+    '#' + ID + ' .key{display:inline-block;min-width:' + P(22) + ';text-align:center;border:2px solid rgba(217,171,82,.75);',
+    '  border-radius:6px;padding:0 ' + P(4) + ';color:#d9ab52}',
     '#' + ID + ' .name{flex:1;color:#f6e9c8}',
-    '#' + ID + ' .cost{color:rgba(217,207,180,.75);font-size:16px}',
-    '#' + ID + ' .ready{color:#8fb85e;font-size:16px;min-width:64px;text-align:right}',
-    '#' + ID + ' .wait{color:rgba(217,207,180,.7);font-size:16px;min-width:64px;text-align:right}',
-    '#' + ID + ' .foot{margin-top:8px;font-size:14px;color:rgba(217,207,180,.7);font-style:italic}'
+    '#' + ID + ' .cost{color:rgba(217,207,180,.75);font-size:' + TEXT(13) + '}',
+    '#' + ID + ' .ready{color:#8fb85e;font-size:' + TEXT(13) + ';min-width:' + P(56) + ';text-align:right}',
+    '#' + ID + ' .wait{color:rgba(217,207,180,.7);font-size:' + TEXT(13) + ';min-width:' + P(56) + ';text-align:right}',
+    '#' + ID + ' .half{font-size:' + TEXT(10) + ';color:rgba(198,170,109,.8);letter-spacing:.08em}',
+    // Not enough stamina for it now (R82's rows): the name and the cost fade.
+    '#' + ID + ' .row.poor .name,#' + ID + ' .row.poor .cost{opacity:.45}',
+    '#' + ID + ' .cover{margin-top:' + P(6) + ';border-top:1px solid rgba(198,170,109,.3);padding-top:' + P(6) + '}',
+    '#' + ID + ' .cover-title{color:#c6aa6d;font-size:' + TEXT(12) + ';letter-spacing:.2em;text-transform:uppercase}',
+    // Beside the game's stamina bar (R81).
+    '#ts-maneuver-hud{position:fixed;left:74.2vw;top:88.9vh;display:flex;gap:' + P(5) + ';z-index:2147482000;pointer-events:none}',
+    '#ts-maneuver-hud span{font:' + TEXT(11) + ' Georgia,serif;color:#f6e9c8;background:rgba(12,10,8,.7);',
+    '  border:1px solid rgba(198,170,109,.5);border-radius:3px;padding:0 ' + P(5) + '}',
+    '#ts-maneuver-hud i{display:block;background:#e9d19b;height:3px;margin-top:2px}'
   ].join('\n');
 
   function build() {
@@ -68,10 +93,14 @@
     root = document.createElement('div');
     root.id = ID;
     document.body.appendChild(root);
+    hud = document.createElement('div');
+    hud.id = 'ts-maneuver-hud';
+    document.body.appendChild(hud);
     root.addEventListener('click', function (ev) {
       var el = ev.target;
-      while (el && el !== root && !el.getAttribute('data-n')) { el = el.parentNode; }
+      while (el && el !== root && !el.getAttribute('data-n') && !el.getAttribute('data-profile')) { el = el.parentNode; }
       if (!el || el === root) { return; }
+      if (el.getAttribute('data-profile')) { send('cover ' + Number(el.getAttribute('data-profile'))); return; }
       pick(Number(el.getAttribute('data-n')));
     });
     document.addEventListener('keydown', function (ev) {
@@ -79,11 +108,17 @@
       var k = String(ev.key || '');
       if (k === 'Escape' || (keyName && k.toUpperCase() === keyName.toUpperCase())) {
         ev.preventDefault();
-        close();
+        if (picking && k === 'Escape') { picking = false; draw(); } else { close(); }
         return;
       }
       if (ev.target && ev.target.tagName === 'BUTTON' && (k === 'Enter' || k === ' ')) {
         if (ev.repeat) ev.preventDefault();
+        return;
+      }
+      if (ev.repeat) { return; }
+      if (picking && /^[a-z]$/i.test(k)) {
+        var who = coverChoices()[k.toUpperCase().charCodeAt(0) - 65];
+        if (who) { ev.preventDefault(); send('cover ' + Number(who.profile)); }
         return;
       }
       if (/^[1-9]$/.test(k)) {
@@ -99,30 +134,88 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function seconds(until) { return Math.max(0, Math.ceil((Number(until) - Date.now()) / 1000)); }
+
+  function updateClock() {
+    if (!hud) return;
+    if (shown && root) {
+      Array.prototype.forEach.call(root.querySelectorAll('[data-countdown]'), function (el) {
+        var r = rows[Number(el.getAttribute('data-countdown'))];
+        var n = r ? seconds(r.waitUntil) : 0;
+        el.textContent = n ? n + ' s' : 'ready';
+        el.className = n ? 'wait' : 'ready';
+      });
+    }
+    var active = rows.filter(function (r) { return seconds(r.activeUntil) > 0; }).map(function (r) {
+      var width = Math.max(0, Math.min(100, (r.activeUntil - Date.now()) / (Math.max(1, r.seconds) * 10)));
+      return '<span>' + esc(r.name) + ' ' + seconds(r.activeUntil) + ' s<i style="width:' + width + '%"></i></span>';
+    }).join('');
+    if (active !== lastHud) { lastHud = active; hud.innerHTML = active; }
+  }
+
+  function coverChoices() {
+    var cover = rows.filter(function (r) { return r.key === 'cover'; })[0];
+    return cover && cover.choices || [];
+  }
+
+  function poor(r) { return stamina !== null && stamina < Number(r.stamina); }
+
+  // The class alone, so a stamina bar that fills does not redraw the rows.
+  function drawPoor() {
+    if (!shown || !root) { return; }
+    Array.prototype.forEach.call(root.querySelectorAll('[data-n]'), function (el) {
+      var r = rows[Number(el.getAttribute('data-n'))];
+      var cls = r && poor(r) ? 'row poor' : 'row';
+      if (el.className !== cls) { el.className = cls; }
+    });
+  }
+
   function draw() {
     build();
     var html = '<div class="title" id="' + ID + '-title">Maneuvers</div>';
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      html += '<button type="button" class="row" data-focus-key="' + esc(r.key) + '" data-n="' + i + '">' +
+      html += '<button type="button" class="row' + (poor(r) ? ' poor' : '') + '" data-focus-key="' + esc(r.key) + '" data-n="' + i + '">' +
         '<span class="key">' + (i + 1) + '</span>' +
-        '<span class="name">' + esc(r.name) + '</span>' +
-        '<span class="cost">' + esc(r.stamina) + ' stamina</span>' +
-        (r.ready ? '<span class="ready">ready</span>' : '<span class="wait">waiting</span>') +
+        '<span class="name">' + esc(r.name) + (r.half ? ' <span class="half">' + esc(r.half).toUpperCase() + '</span>' : '') + '</span>' +
+        '<span class="cost">' + esc(r.stamina) + ' stamina · ' + esc(r.seconds || 0) + ' s</span>' +
+        '<span data-countdown="' + i + '" class="' + (seconds(r.waitUntil) ? 'wait' : 'ready') + '">' + (seconds(r.waitUntil) ? seconds(r.waitUntil) + ' s' : 'ready') + '</span>' +
         '</button>';
     }
-    html += '<div class="foot">A number or a click starts one. ' +
-      (keyName ? esc(keyName) + ' or ' : '') + 'Escape closes this.</div>';
+    if (picking) {
+      var choices = coverChoices();
+      html += '<div class="cover"><div class="cover-title">Cover who?</div>' +
+        choices.map(function (c, at) {
+          return '<button type="button" class="row" data-focus-key="cover-' + Number(c.profile) + '" data-profile="' + Number(c.profile) + '">' +
+            '<span class="key">' + String.fromCharCode(65 + at) + '</span>' +
+            '<span class="name">' + esc(c.name) + '</span><span class="cost">' + esc(c.metres) + ' m</span></button>';
+        }).join('') + (choices.length ? '' : '<div class="cost">Nobody within 3 m</div>') + '</div>';
+    }
     put(root, html);
+    updateClock();
   }
 
   function pick(n) {
     var r = rows[n];
-    if (!r) { return; }
+    if (!r) return;
+    // Cover asks who first. One still waiting goes to the server, which
+    // answers how long is left, like every other row.
+    if (r.key === 'cover' && !seconds(r.waitUntil)) {
+      picking = true;
+      tell('maneuvers:refresh');
+      draw();
+      var first = root.querySelector && root.querySelector('[data-profile]');
+      if (first) first.focus();
+      return;
+    }
+    send(r.key);
+  }
+
+  function send(key) {
     var sent = false;
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) {
-        window.thornswoodNet.say('/maneuver ' + r.key);
+        window.thornswoodNet.say('/maneuver ' + key);
         sent = true;
       }
     } catch (e) { sent = false; }
@@ -132,6 +225,7 @@
 
   function open() {
     if (shown) return;
+    picking = false;
     if (!rows.length) { close(); return; }
     draw();
     root.className = 'on';
@@ -142,13 +236,22 @@
     }
   }
   function close() {
+    picking = false;
     if (root) { root.className = ''; }
     if (shown) { shown = false; tell('maneuvers:closed'); }
   }
   function toggle() { if (shown) { close(); } else { open(); } }
 
   function setRows(next, name) {
-    rows = Array.isArray(next) ? next.filter(function (r) { return r && r.key && r.name; }) : [];
+    var now = Date.now();
+    rows = Array.isArray(next) ? next.filter(function (r) { return r && r.key && r.name; }).map(function (r) {
+      r.waitUntil = now + Math.max(0, Number(r.waitMs) || 0);
+      r.activeUntil = now + Math.max(0, Number(r.activeMs) || 0);
+      return r;
+    }) : [];
+    build();
+    if (!clock) clock = setInterval(updateClock, 250);
+    updateClock();
     if (typeof name === 'string') { keyName = name; }
     if (!shown) { return; }
     if (!rows.length) { close(); return; }
@@ -156,7 +259,16 @@
   }
 
   window.thornswoodManeuvers = {
-    setRows: setRows, toggle: toggle, open: open, close: close,
+    setRows: setRows,
+    setStamina: function (n) {
+      stamina = typeof n === 'number' && isFinite(n) ? n : null;
+      drawPoor();
+    },
+    toggle: toggle, open: open, close: close,
+    canCover: function () { return rows.some(function (r) { return r.key === 'cover' && !seconds(r.waitUntil); }); },
+    cover: function (profile) {
+      if (Number.isSafeInteger(Number(profile)) && Number(profile) > 0) send('cover ' + Number(profile));
+    },
     isOpen: function () { return shown; }
   };
   tell('maneuvers:ready');

@@ -1,5 +1,8 @@
 using System;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -40,6 +43,7 @@ namespace Thornswood
 
         static async Task StartPlayAsync()
         {
+            if (!termsAccepted) { CheckTerms(); return; }
             // Before anything else, including Discord: a shared Skyrim is not
             // an install this supports any more. OwnGameRequired says why and
             // offers the folder when it can be made. See ShellOwnGame.cs.
@@ -66,7 +70,7 @@ namespace Thornswood
                         // wrong thirty seconds later, because somebody is
                         // usually giving them the role while they read it.
                         Door.Forget();
-                        Door.Explain(st, null);
+                        Door.Explain(st, ConnectDiscord, StartPlay);
                     },
                     // Cleared before the start, because this goes straight back
                     // into StartPlay and the whole launch runs inside that call.
@@ -76,7 +80,6 @@ namespace Thornswood
                     delegate
                     {
                         doorCheckOut = false;
-                        btnPlay.IsEnabled = true;
                         RefreshDiscord();
                         DrawStatus();
                         DrawServerPick();
@@ -87,10 +90,18 @@ namespace Thornswood
             // A Skyrim somebody started by hand after the launcher opened is
             // not 'playing' to this window, and Prepare below rewrites the
             // client settings, which SkyrimPlatform answers with a reload of
-            // every plugin in the running game. So a running game goes the
-            // way a running game always went, through Play() and its own
-            // checks, and nothing under Data is touched first.
-            if (Checks.GameRunning()) { await PlayAsync(); return; }
+            // every plugin in the running game. Close any leftover or confirmed
+            // open Skyrim BEFORE Prepare touches Data\Platform, then fall into
+            // Prepare so the new session gets a fresh character list, browser
+            // backend and cleared choice file (jumping straight to PlayAsync
+            // skipped Prepare after ClearStuckGame closed a stuck process,
+            // leaving thornswood-choice.txt on disk and thornswood-characters.js
+            // gone so the menu never showed).
+            if (Checks.GameRunning())
+            {
+                if (updatePending || collectionBarUp || ownGameBusy) { await PlayAsync(); return; }
+                if (!await ClearStuckGame(true)) return;
+            }
 
             // The save folder, the client settings, the menu's character list
             // and voice. Off the window's thread under the wait cursor, because
@@ -98,6 +109,7 @@ namespace Thornswood
             // two and a half seconds of nothing drawing otherwise. A throw
             // here is the settings file or the list refusing to be written,
             // and the game is not started on either.
+            await sessionLogCapture;
             string saveNote = null;
             try
             {
@@ -155,18 +167,18 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The line under Folders on the Settings page, worded so a tester can
-        /// read it straight back: "In-game browser: tilted".
+        /// The Browser row under Folders on the Settings page: which one the
+        /// game's own menus are drawn with, settled at each Play.
         /// </summary>
         static void DrawInGameBrowser()
         {
-            var line = win != null ? win.TxtInGameBrowser : null;
-            if (line == null || cfg == null) return;
-            string b = cfg.BrowserBackend;
-            line.Text = string.IsNullOrEmpty(b)
-                ? "In-game browser: not known yet. The launcher settles it each time you press Play."
-                : "In-game browser: " + b;
+            if (pathRows == null || cfg == null) return;
+            string words = string.IsNullOrEmpty(cfg.BrowserBackend) ? "not known yet" : cfg.BrowserBackend;
+            if (browserLine == null || !pathRows.IsLogicalAncestorOf(browserLine)) browserLine = AddFactRow(pathRows, "Browser", words);
+            else { browserLine.Text = words; ToolTip.SetTip(browserLine, words); }
         }
+
+        static TextBlock browserLine;
 
         /// <summary>
         /// One check in with the site for one id, from a pool thread. What
@@ -257,28 +269,28 @@ namespace Thornswood
         /// at close. The settings file is never touched
         /// here: a write to it hot reloads every plugin under the running game.
         /// </summary>
-        static readonly HashSet<int> forgotten = new HashSet<int>();
+        static readonly HashSet<string> forgotten = new HashSet<string>();
 
         static void PollChoice()
         {
             // The delete icon at the menu. Each id once, whatever the file says
             // on later ticks; the file itself goes at the next Prepare.
-            List<int> gone = null;
-            try { gone = Chars.ReadForgets(); } catch { gone = null; }
+            List<Chars.Deletion> gone = null;
+            try { gone = Chars.ReadForgets(); } catch (Exception ex) { Swallow.Note("ShellChars, reading deletions", ex); }
             if (gone != null)
             {
-                foreach (int g in gone)
+                foreach (Chars.Deletion g in gone)
                 {
-                    if (!forgotten.Add(g)) continue;
-                    int forget = g;
+                    if (!forgotten.Add(g.Key)) continue;
+                    Chars.Deletion forget = g;
                     // On the site, which keeps the list (#5938), so off the
                     // window's thread. The menu can come back in this same
                     // session now (Change character, #3128), and its list is
                     // the file Relist writes from the site's answer.
                     ThreadPool.QueueUserWorkItem(delegate
                     {
-                        try { Chars.Forget(forget); PresenceLog("forgot character " + forget + " at the menu"); }
-                        catch (Exception ex) { PresenceLog("Could not forget character " + forget + ": " + Failure.Say("ShellChars, forgetting " + forget, ex, "thornswood.net")); }
+                        try { Chars.Forget(forget); PresenceLog("queued character deletion " + forget.Id + " at the menu"); }
+                        catch (Exception ex) { PresenceLog("Could not delete character " + forget.Id + ": " + Failure.Say("ShellChars, deleting " + forget.Id, ex, "thornswood.net")); }
                         Chars.Relist(cfg);
                     });
                 }
@@ -289,15 +301,24 @@ namespace Thornswood
             JoinPass.Tick(PresenceLog);
 
             int id = 0;
-            try { id = Chars.ReadChoice(); } catch { id = 0; }
-            if (id <= 0 || id == chosenId) return;
+            long pickedAt = 0;
+            try { id = Chars.ReadChoice(out pickedAt); } catch { id = 0; }
+            if (id <= 0) return;
+            if (!Checks.SkyrimStillRunning()) return;
+            if (id == chosenId)
+            {
+                // A process lookup that raced the first choice must not lose voice.
+                if (!Voice.Playing) Voice.PlayCharacter(id, pickedAt);
+                return;
+            }
             // Change character (#3128): the one played until now gets its
             // own time, and the count starts again for this one.
             int before = chosenId;
-            TimeSpan beforeRan = DateTime.Now - PlayCountedFrom();
-            if (chosenId > 0) choseAt = DateTime.Now;
+            TimeSpan beforeRan = Stopwatch.GetElapsedTime(PlayCountedFrom());
+            if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
             JoinPass.For(id, PresenceLog);
+            Voice.PlayCharacter(id, pickedAt);
             // Every character this session plays, for its end (#4643).
             Discord.Played(id);
             Log("chose character " + id);
@@ -316,7 +337,6 @@ namespace Thornswood
                 try { Chars.Chose(id); }
                 catch (Exception ex) { PresenceLog("Could not write that choice down: " + Failure.Say("ShellChars, the choice", ex)); }
                 int spareNow = Chars.SpareId();
-                try { Voice.Reconfigure(id); } catch (Exception ex) { Swallow.Note("Shell.PollChoice, voice", ex); }
                 // A New character pick minted the next spare, which the site
                 // has never heard of. Play checks every id in before the menu
                 // shows, and Change character brings the menu back without a
@@ -327,10 +347,12 @@ namespace Thornswood
         }
 
         // When the character played now was picked, for its play time; the
-        // game's start for the first pick of a Play (#3128).
-        static DateTime choseAt = DateTime.MinValue;
+        // game's start for the first pick of a Play (#3128). Stopwatch
+        // timestamps, as playStartedAt is, so a pick an hour before the
+        // clocks go back is not counted an hour short (#4954).
+        static long choseAt;
 
-        static DateTime PlayCountedFrom()
+        static long PlayCountedFrom()
         {
             return choseAt > playStartedAt ? choseAt : playStartedAt;
         }

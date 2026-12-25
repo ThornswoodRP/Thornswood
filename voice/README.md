@@ -85,7 +85,9 @@ earns another. What counts is everything that reaches other people: a typed
 line, a /me, /do, /w, /s or /ooc, and an emote from the wheel, all from one
 limit (#4466). Other slash lines, the commands and the game's own reports,
 are never counted. An emote is only a name on the wheel's list (`EMOTE_NAMES`
-in `headlines.js`), and a command refused because the queue is full is not
+in `headlines.js`), and a command refused because the queue is full, or
+because its connection already has its share of the queue waiting (20 of
+its 200, #4528), is not
 written to the chat log), `THORNSWOOD_TOKEN_PER_MINUTE`
 and `THORNSWOOD_SOCKETS_PER_MINUTE` (20 and 60 when unset: how many token
 requests and sockets one address gets a minute before it is answered 429;
@@ -146,17 +148,51 @@ caption goes to the speaker and to the people in the same cell within the
 reach of the speaker's voice mode (7, 30 or 85 metres), and only after the
 speaker said `{ t: 'captions', share: true }` and while their talk key is
 down or was up less than two seconds ago. `{ see: false }` stops a person
-getting anybody's, a text mute stops that speaker's, staff silence stops all
+getting anybody's, a voice or text mute (the gamemode's `/voicemute` and
+`/textmute` lists) stops that speaker's, staff silence stops all
 of the speaker's, and none is written to the chat log or the service log.
 `/health` gives `captions`: whether it is on, how many went out and how
 many did not, and the settings below.
 `THORNSWOOD_CAPTION_TAIL_MS` (2000), `THORNSWOOD_CAPTION_BURST` (3),
-`THORNSWOOD_CAPTION_REFILL_MS` (1000), `THORNSWOOD_CAPTION_REACH` (unset: the
-voice reach; a number of units caps it, never past the voice reach) and
-`THORNSWOOD_CAPTION_TEXT_MUTE` (`off` leaves captions to the voice switch
-alone) tune it without a release. Nothing sends one yet, so every service is left without it
-until the questions on #2475 are decided.
+`THORNSWOOD_CAPTION_REFILL_MS` (1000) and `THORNSWOOD_CAPTION_REACH` (unset: the
+voice reach; a number of units caps it, never past the voice reach) tune it
+without a release. The game draws them over heads and says P's two
+switches on its chat connection (#7845), and the gamemode sends the voice
+mutes; the launcher making words (#4605) is what is left, so every service is
+left without it until that lands.
 `voice\tests\test-2475-voice-captions.js` covers it.
+Every connection of a person is told their choices as `{ t: 'captions',
+share, see, on }`, with `on` whether `THORNSWOOD_CAPTIONS` is on here, when
+one of them joins and whenever the choices change (#7843). The switches come
+on the game's connection, and the launcher's voice connection, which holds
+the microphone, reads them from this to know whether to make words at all
+(#4605). `voice\tests\test-7843-caption-choices.js` covers it.
+`THORNSWOOD_VOICE_FORWARD` (off when unset) is the audio coming through
+here (#4665, option V3). With it `on`, the roster says `forward: true`, and
+a launcher sends each 20 ms Opus packet on its socket as one binary frame,
+`[0x01][seq u16 BE][Opus, 1 to 1275 bytes]`. Each goes on, undecoded and
+unmixed, as `[0x01][speaker's peer u32 BE][seq][Opus]` to the voice
+connections that may hear it now: each on the other's roster, the same
+cell within the speaker's mode reach (the caption reach), and not a
+listener who muted the speaker's voice. Nothing goes from a speaker staff
+silenced, or to or from a game page whose launcher holds the audio. Ten at
+once and one each 18 ms per profile; one to a socket that is behind is
+skipped. `/health` gives `voiceForward`: whether it is on and where the
+packets went. With it off a binary frame is read past, as before. The
+launcher sends and plays them when the roster says so (#7887,
+`tests\test-7887-voice-forward.js`), and opens no connection of its own to
+anybody then. On a socket that writes slower than the microphone makes
+packets, the launcher keeps at most 200 ms of them waiting, and every
+message goes ahead of them (VoiceOutbox, `tests\test-7887-voice-outbox.js`).
+Turning it on is its own step, Dev voice only until it is measured there
+(#7886): the gate's `Set-DevVoiceSite` with `Forward on` registers Dev
+voice's task again with it on (`Install-Voice.ps1 -Forward on`, which
+refuses any folder but `C:\Thornswood-Voice-Dev`), and `Forward off` takes it
+off. A later install that does not pass it keeps what runs, read off
+`/health`, as it keeps the chat range (#9819,
+`tests\test-9819-dev-voice-forward.ps1`). Main voice is left without it.
+`voice\tests\test-4665-voice-forward.js`
+covers the service.
 `THORNSWOOD_VOICE_AUTH`, which once let unproven joins in, is not read any
 more. `/health`
 reports
@@ -180,9 +216,13 @@ service started, which it refuses (#1867).
 | Setting | Default | What it controls |
 | --- | --- | --- |
 | `THORNSWOOD_CHAT_DIR` | chat beside the service | Folder for the daily chat files, named `yyyy-MM-dd.jsonl` on the box's local date. |
-| `THORNSWOOD_CHAT_DAYS` | 365 days | Keeping time for daily chat files. It must be a whole number of 365 or more; invalid values use 365 and are logged. |
 | `THORNSWOOD_VOICE_PING_MS` | 25000 ms | Interval between WebSocket pings, including quiet connections. |
 | `THORNSWOOD_VOICE_SILENT_MS` | 75000 ms | How long a connection may answer nothing before it is closed. When unset, this is three ping intervals, so changing the ping interval changes this default too. |
+
+Chat is kept for 365 days, the time the privacy page gives, and no setting
+changes it: the number is `CHAT_DAYS` in `voice-server.js`, and changing it
+means changing the privacy page in the same pull request
+(`voice\tests\test-4410-chat-days.js` holds the two together).
 
 Day files older than the keeping time are deleted at start and by the
 hourly sweep. The service's local `/health` gives the days in use in
@@ -194,19 +234,19 @@ audio: audio is never recorded here.
 A TURN relay, for the pairs of people who cannot reach each other directly,
 is `THORNSWOOD_TURN_URL`. Its key is `THORNSWOOD_TURN_SECRET` or, so it stays
 off the command line `Install-Voice.ps1` builds, `turn-key.txt` beside the
-service, put there by hand. With a URL, the shared key generates short-lived
-credentials. Alternatively, without a shared key, a static user and password
-can be used; both are needed. The shared key takes precedence over static
-credentials. With no URL or no usable credentials, `/ice` offers STUN only.
+service. With a URL, the shared key generates short-lived credentials. Fixed
+logins are not issued; the old fixed-login settings are ignored. Without a
+URL, only STUN is listed and `/health` reports `none`. A URL without a shared
+key also leaves only STUN, logs one warning at startup, and reports
+`MISCONFIGURED`.
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
-| `THORNSWOOD_TURN_USER` | empty | Static relay user name, used with the password only when no shared key is set. |
-| `THORNSWOOD_TURN_PASS` | empty | Static relay password. Keep it private, like the shared key. |
-| `THORNSWOOD_TURN_TTL` | 3600 seconds | Lifetime of credentials generated with the shared key; not used for static credentials. |
+| `THORNSWOOD_TURN_TTL` | 3600 seconds | Lifetime of credentials generated with the shared key. |
 
 `Install-Voice.ps1 -TurnUrl` sets the address. `test-turn-key.js` and
-`test-ice.js` cover the relay choices.
+`test-ice.js` cover the relay choices. `test-5519-turn-expiry.js` checks the
+credential policy and health status in-process with synthetic settings.
 The pages in the room get the list on every roster (`{ t: 'peers', peers,
 iceServers }`), over the socket their join token proved, which is when they
 build their connections, so the relay comes with it however long they have
@@ -221,7 +261,8 @@ on 7778, task `Thornswood Voice`, and the dev one in `C:\Thornswood-Voice-Dev`
 on 7789, task `Thornswood Dev Voice`. Caddy carries
 https://thornswood.net/voice/ and /voice-dev/ to them. What it carries comes
 from loopback as the gamemode does, so the gamemode's routes (`/positions`,
-`/commands`, `/silenced`, `/textmute`, `/say`) also refuse any request with a
+`/commands`, `/silenced`, `/textmute`, `/say`) and the site's `/speakers`
+(who is speaking now, for the hub's Live page, #9079) also refuse any request with a
 forwarding header on it, which Caddy always sets (#1797). Its clients are the
 launcher's hidden voice page (`launcher`), the in-game overlays
 (`game\ui`) and the two gamemodes. The bot pass before every dev
@@ -230,5 +271,5 @@ it the way the chat page does (`scripts\bot\relay.js`, #5196). `.\scripts\deploy
 `voice-server.js` and `headlines.js`, restarts the task and waits
 for `/health` on the box; the dev service is the same script with
 `-Root C:\Thornswood-Voice-Dev -Port 7789 -TaskName 'Thornswood Dev Voice'`.
-`Go.ps1` without `-SkipServer` also copies this file over the live one and
-restarts it.
+It is the only way voice reaches the box: `Go.ps1` reads `/health` and changes
+nothing (#4621).

@@ -126,7 +126,7 @@ Lint 'ruff' {
             }
             elseif (Get-Command uv -CommandType Application -ErrorAction SilentlyContinue) {
                 uv venv $d
-                uv pip install --quiet --require-hashes -r $req --python (Join-Path $d $bin)
+                uv pip install --quiet --only-binary :all: --require-hashes -r $req --python (Join-Path $d $bin)
             }
             else {
                 throw 'neither python nor uv found on PATH'
@@ -157,7 +157,9 @@ Lint 'eslint' {
             (Test-Path -LiteralPath $pkg) -and ((Get-Content -LiteralPath $pkg -Raw | ConvertFrom-Json).version -eq $EslintVersion)
         } {
             param($d)
-            npm install --prefix $d --no-save --no-audit --no-fund --silent ('eslint@' + $EslintVersion)
+            # Not --silent, which hides npm's own error too (#9855). What it
+            # says on the way is shown, and is no part of the folder's name.
+            npm install --prefix $d --no-save --no-audit --no-fund --loglevel error ('eslint@' + $EslintVersion) | Out-Host
         }
         if ($dir) {
             # eslint 9 has no GitHub format of its own, so its JSON is turned

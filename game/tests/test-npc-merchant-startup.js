@@ -1,21 +1,22 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8').replace(/\r\n/g,'\n');
 const begin=source.lastIndexOf('// NPC SERVER STARTUP BEGIN');
 assert.ok(begin>=0,'Use the production NPC startup path');
 const startup=source.slice(begin,source.indexOf('// NPC SERVER STARTUP END',begin));
 const manifest=source.slice(source.indexOf('function npcMerchantManifest('),source.indexOf('function createNpcMerchantPurses('));
-for(const failure of ['trading','native','retirement','population','runtime',null]) {
+for(const failure of ['trading','native','population','runtime',null]) {
   let active=true,stopped=false,cuts=0,started=0,populationCalls=0;
   const merchant={prepare(){if(!active)throw new Error('unavailable');return 250;},shutdown(){active=false;}};
-  const ctx={mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){}},
+  const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){},setAttackTimings(){}}),ATTACK_TIMINGS:{},
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
-      merchantRoster:{version:1,worldMode:'existing'}},
+      merchantRoster:{version:1,worldMode:'alpha'}},
     createPrivateMerchantLedger:()=>({}),createNpcMerchantPurses:()=>merchant,
     MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(env){
       if(failure==='trading')throw new Error('trading failure');
       assert.equal(env.suspended,true,'startup must prevent automatic recovery');
-      return {shutdown(){},nativeReady:()=>failure!=='native',retirementReady:()=>failure!=='retirement',start(){started++;}};
+      return {shutdown(){},nativeReady:()=>failure!=='native',start(){started++;}};
     }},
     createNpcPopulation(api,data,plugins,purses,options){
       populationCalls++;
@@ -36,7 +37,7 @@ for(const failure of ['trading','native','retirement','population','runtime',nul
     assert.equal(ctx.__thornswoodNpcRuntime,null);
     assert.equal(cuts,0,'every precommit startup failure leaves exclusions unchanged');
     assert.equal(started,0,'every precommit startup failure leaves settlement suspended');
-    if(['trading','native','retirement'].includes(failure))
+    if(['trading','native'].includes(failure))
       assert.equal(populationCalls,0,'failed trading admission cannot continue into population construction');
   } else {
     assert.equal(ctx.__thornswoodNpcMerchants.prepare(),250);
@@ -46,7 +47,7 @@ for(const failure of ['trading','native','retirement','population','runtime',nul
 }
 {
   let references;
-  const ctx={mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){}},
+  const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){},setAttackTimings(){}}),ATTACK_TIMINGS:{},
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['2:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
       merchantHistory:[['1:Skyrim.esm','a:Skyrim.esm'],['2:Skyrim.esm','a:Skyrim.esm']]},
     createPrivateMerchantLedger(fs,path,settings,refs){references=refs;return {};},
@@ -59,7 +60,7 @@ for(const failure of ['trading','native','retirement','population','runtime',nul
 }
 {
   let revoked=false;
-  const ctx={mp:{getServerSettings:()=>({thornswoodServer:'unsupported'})},
+  const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'unsupported'})}),
     __thornswoodMerchantTrade:{shutdown(){revoked=true;}}, require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log(){}};
   vm.createContext(ctx); vm.runInContext(startup,ctx);
   assert.equal(revoked,true,'changing channel must revoke the old native writer before the new channel gate');
@@ -68,13 +69,13 @@ for(const failure of ['trading','native','retirement','population','runtime',nul
 {
   const merchants=[],trades=[],populations=[],runtimes=[];let checks=0,replaced=false;
   const logs=[];
-  const ctx={mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){}},
+  const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){},setAttackTimings(){}}),ATTACK_TIMINGS:{},
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
-      merchantRoster:{version:1,worldMode:'existing'}},createPrivateMerchantLedger:()=>({}),
+      merchantRoster:{version:1,worldMode:'alpha'}},createPrivateMerchantLedger:()=>({}),
     createNpcMerchantPurses(){const service={alive:true,shutdown(){this.alive=false;}};merchants.push(service);return service;},
     MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(){
-      const service={alive:true,started:false,shutdown(){this.alive=false;},nativeReady:()=>true,
-        retirementReady(){
+      const service={alive:true,started:false,shutdown(){this.alive=false;},
+        nativeReady(){
           if(++checks===2 && !replaced){replaced=true;vm.runInContext(startup,ctx);}
           return true;
         },start(){assert.equal(this.alive,true);this.started=true;}};
@@ -103,7 +104,7 @@ for(const failure of ['__thornswoodMerchantTrade','__thornswoodNpcRuntime',
     '__thornswoodNpcPopulation','__thornswoodNpcMerchants']) for(const error of [Error('old teardown failed'),undefined,null,0]) {
   const keys=['__thornswoodMerchantTrade','__thornswoodNpcRuntime','__thornswoodNpcPopulation','__thornswoodNpcMerchants'];
   const calls=new Map();let settings=0;
-  const ctx={mp:{getServerSettings(){settings++;return {thornswoodServer:'unsupported'};}},log(){}};
+  const ctx={mp:standInEngine({getServerSettings(){settings++;return {thornswoodServer:'unsupported'};}}),log(){}};
   for(const key of keys) {
     const method=key==='__thornswoodNpcRuntime'||key==='__thornswoodNpcPopulation'?'stop':'shutdown';
     ctx[key]={[method](){calls.set(key,(calls.get(key)||0)+1);if(key===failure)throw error;}};
@@ -118,7 +119,7 @@ for(const [publisher,target] of [['trade','runtime'],['merchants','trade']]) {
   const calls=[];let settings=0;
   const replacement={stop(){calls.push('replacement');},shutdown(){calls.push('replacement');}};
   const publish=key=>{if(key===publisher)ctx[target==='runtime'?'__thornswoodNpcRuntime':'__thornswoodMerchantTrade']=replacement;};
-  const ctx={mp:{getServerSettings(){settings++;return {thornswoodServer:'unsupported'};}},log(){},
+  const ctx={mp:standInEngine({getServerSettings(){settings++;return {thornswoodServer:'unsupported'};}}),log(){},
     __thornswoodMerchantTrade:{shutdown(){calls.push('trade');publish('trade');}},
     __thornswoodNpcRuntime:{stop(){calls.push('old runtime');}},
     __thornswoodNpcPopulation:{stop(){calls.push('population');}},
@@ -134,9 +135,9 @@ for(const [publisher,target] of [['trade','runtime'],['merchants','trade']]) {
   let serial=0,loads=0;const pending=new Map();
   const timers={setTimeout(fn){pending.set(++serial,fn);return serial;},clearTimeout(id){pending.delete(id);}};
   const ctx={Map,Set,Math,Number,JSON,Buffer,Date,require,...timers,log(){},
-    mp:{getServerSettings:()=>({thornswoodServer:'unsupported'})}};vm.createContext(ctx);
+    mp:standInEngine({getServerSettings:()=>({thornswoodServer:'unsupported'})})};vm.createContext(ctx);
   vm.runInContext(source.slice(source.indexOf('// NPC SERVER RUNTIME BEGIN'),source.indexOf('// NPC SERVER RUNTIME END')),ctx);
-  const oldRuntime=ctx.startSharedNpcServerRuntime({makeProperty(){},loadNpcBatch(){loads++;return {nextCursor:0,total:0,actorIds:[]};}},
+  const oldRuntime=ctx.startSharedNpcServerRuntime(standInEngine({makeProperty(){},loadNpcBatch(){loads++;return {nextCursor:0,total:0,actorIds:[]};}}),
     timers,()=>0,()=>{},null);
   const preload=Array.from(pending.values()).find(fn=>fn.npcRuntimeTask==='preload');
   ctx.__thornswoodNpcRuntime=oldRuntime;

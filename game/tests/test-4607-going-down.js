@@ -2,9 +2,12 @@
 //
 // #4607. Health that would reach zero leaves a person down, not dead: they
 // can talk, not fight or cast. A bandage from somebody else, a healing spell
-// landing on them or a healing potion stands them back up at a quarter of
-// their health; nobody does in 3 minutes and they wake at the temple with
-// the wounds they had (docs/systems/injury.md, "Down").
+// landing on them or a healing potion, bought or brewed at a lab (#6407),
+// stands them back up at a quarter of their health; nobody does in 1 minute
+// (3 until #7705) and they wake at the temple with the wounds they had
+// (docs/systems/injury.md, "Down").
+// test-7705-down-way-out.js has the hand up, Give up, the held controls and
+// staff /heal.
 //
 // It drives the REAL injury and disease block, the REAL mp.onDying and the
 // REAL cuffs lines out of game/gamemode.js, over one fake mp that does what
@@ -17,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -68,7 +72,7 @@ function rig(opts) {
   records[POTION] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 0, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
   records[STEW] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 2, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
   records[RESTORE] = { type: 'MGEF', editorId: 'AlchRestoreHealth', fields: [] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     lookupEspmRecordById: function (id) {
@@ -90,6 +94,9 @@ function rig(opts) {
       if (key === 'dyingHealth') { dyingHealth = v; return; }
       if (key === 'percentages') {
         const a = actors[id];
+        // God mode (the fork's isGodMode): a write never lowers health, so
+        // health reaching nothing never asks onDying and is no death.
+        if (opts.godMode && opts.godMode[id] && v.health < a.health) { v = Object.assign({}, v, { health: a.health }); }
         if (!(v.health > 0) && !a.dead) { death(id, 0); }
         else { a.health = v.health; }
         a.magicka = v.magicka; a.stamina = v.stamina;
@@ -99,7 +106,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function (kind, cls, fn, self, args) { papyrus.push({ fn: fn, self: self, args: args }); }
-  };
+  });
   // MpActor::AskBeforeDeath, then the death and onDeath.
   function death(id, killer) {
     dyingHealth = null;
@@ -117,7 +124,7 @@ function rig(opts) {
   }
   const D = { now: function () { return clock.now; } };
   const names = ['globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval', 'guard', 'notify',
-                 'say', 'Math', 'idOf', 'BENCH_BY_BASE', 'packCount', 'takeItem'];
+                 'say', 'Math', 'idOf', 'BENCH_BY_BASE', 'packCount', 'takeItem', 'addItem'];
   const vals = [G, mp, D, { log: function () { } },
                 function (f, ms) { timers.push({ f: f, ms: ms }); return 0; }, function () { },
                 function (n, f) { return f; }, function () { },
@@ -127,6 +134,8 @@ function rig(opts) {
                 function (id, desc, n) {
                   if (!pack[id] || (pack[id][desc] || 0) < n) { return false; }
                   pack[id][desc] -= n; taken.push(id.toString(16) + ' ' + desc); return true;
+                }, function (id, desc, n) {
+                  pack[id][desc] = (pack[id][desc] || 0) + n; return true;
                 }];
   new Function(names.join(','), HURT_SRC).apply(null, vals);
   if (opts.cheatDeath) { G.__thornswoodPerks = { cheatDeath: opts.cheatDeath }; }
@@ -158,8 +167,8 @@ if (HURT_SRC && DYING_SRC) {
     const H = r.H;
     yes('D0 the injury block has going down: goDown, standUp and wake', !!H && typeof H.goDown === 'function' &&
       typeof H.standUp === 'function' && typeof H.wake === 'function');
-    yes('D0 the numbers are injury.md\'s: 3 minutes, back up at a quarter', !!H && !!H.DOWN &&
-      H.DOWN.minutes === 3 && H.DOWN.stable === 0.25 && H.DOWN.keep > 0 && H.DOWN.keep <= 0.01);
+    yes('D0 the numbers are injury.md\'s: 1 minute, back up at a quarter', !!H && !!H.DOWN &&
+      H.DOWN.minutes === 1 && H.DOWN.stable === 0.25 && H.DOWN.keep > 0 && H.DOWN.keep <= 0.01);
     r.actor(ME, { pid: 7, health: 0.3 });
     r.actor(WOLF, { pid: 0 });
     r.actor(BANDIT, { pid: 0, health: 0.2 });
@@ -168,18 +177,18 @@ if (HURT_SRC && DYING_SRC) {
       !r.actors[ME].dead && r.deaths.length === 0);
     yes('D1 ...kept at a sliver of health, not nothing', r.actors[ME].health > 0 && r.actors[ME].health <= 0.01);
     const rec = r.rec(ME);
-    yes('D1 ...and down on their record, for 3 minutes, by the world', !!rec.down &&
-      rec.down.until === r.clock.now + 3 * 60000 && rec.down.by === 0);
+    yes('D1 ...and down on their record, for 1 minute, by the world', !!rec.down &&
+      rec.down.until === r.clock.now + 1 * 60000 && rec.down.by === 0);
     yes('D1 ...their machine is told they are down', !!r.downProp(ME) && r.downProp(ME).down === true);
     yes('D1 ...and so is anybody near them', !!r.made.thornswoodDown && r.made.thornswoodDown.isVisibleByOwner === true &&
       r.made.thornswoodDown.isVisibleByNeighbors === true);
     yes('D1 they are told they are down, can talk, and what gets them up',
-      r.lines(ME).some(function (l) { return /You are down\. You can talk, but not fight or cast\..*bandage.*healing spell.*potion.*3 minutes.*temple/.test(l); }));
+      r.lines(ME).some(function (l) { return /You are down\. You can talk and crawl, but not stand, fight or cast\..*help you up.*healing potion.*1 minute,.*temple.*Give up/.test(l); }));
     yes('D1 the screen\'s lines say Down', rec.show[0] === 'Down');
     yes('D1 somebody near is offered the treatment panel on them', H.careOf(ME) === true);
 
     const until = rec.down ? rec.down.until : -1;
-    r.minutes(1);
+    r.minutes(0.5);
     const again = r.hitToNothing(ME, WOLF);
     yes('D2 a blow on somebody down does not kill them, and the clock is not moved', again === false &&
       !r.actors[ME].dead && !!r.rec(ME).down && r.rec(ME).down.until === until);
@@ -244,6 +253,70 @@ if (HURT_SRC && DYING_SRC) {
     const r = rig();
     r.actor(ME, { pid: 7, health: 0.3 });
     r.actor(HELPER, { pid: 9 });
+    r.pack[HELPER] = { [BANDAGE]: 1 };
+    r.hitToNothing(ME, 0);
+    const down = r.rec(ME).down;
+    const set = r.mp.set;
+    let refused = true;
+    let refuseRecord = true;
+    let healthAtRelease = null;
+    r.mp.set = function (id, key, value) {
+      if (id === ME && key === 'percentages' && refused) { return; }
+      if (id === ME && key === 'thornswoodHurt' && refuseRecord) { throw new Error('rejected wound write'); }
+      if (id === ME && key === 'thornswoodDown' && !value.down) { healthAtRelease = r.actors[ME].health; }
+      return set(id, key, value);
+    };
+    yes('S7 an ignored health write preserves the original down and never reports a recovery',
+      r.H.standUp(ME, 'a healing spell') === '' && r.downProp(ME).down === true &&
+      r.rec(ME).down?.until === down.until);
+    const treatment = r.H.treat(HELPER, ME, 'bandage');
+    yes('S7 failed stabilization keeps the bandage and countdown',
+      !treatment.ok && r.pack[HELPER][BANDAGE] === 1 && r.rec(ME).down?.until === down.until);
+    refused = false;
+    yes('S7 a rejected wound record returns the bandage and holds the countdown',
+      !r.H.treat(HELPER, ME, 'bandage').ok && r.pack[HELPER][BANDAGE] === 1 &&
+      r.rec(ME).down?.until === down.until && r.downProp(ME).down === true);
+    refuseRecord = false;
+    yes('S7 a retry restores health before the client is told to release controls',
+      r.H.treat(HELPER, ME, 'bandage').ok && healthAtRelease === 0.25 &&
+      r.downProp(ME).down === false && !r.rec(ME).down && !r.pack[HELPER][BANDAGE]);
+  }
+  {
+    // #9546: the look prompt's Open their pack reads lookOf's down.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    yes('L1 a person who is up is not down to the look prompt', r.H.lookOf(ME).down === false);
+    r.hitToNothing(ME, 0);
+    yes('L2 once down, the look prompt is told so', r.H.lookOf(ME).down === true);
+    r.H.hit(ME, HELPER, { desc: 'heal-other' });
+    yes('L3 and back on their feet, it is not', r.H.lookOf(ME).down === false);
+  }
+  {
+    // The down screen's clock, and the words under a name on the look prompt.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    yes('L4 nothing is wrong with somebody unhurt', r.H.lookOf(ME).why === '');
+    r.hitToNothing(ME, 0);
+    const first = r.downProp(ME);
+    yes('L4 somebody down reads Down first', /^Down\b/.test(r.H.lookOf(ME).why));
+    yes('L5 their machine is sent the whole minute', first.clock.left === 60000 && first.clock.of === 60000 && first.clock.heldBy === '');
+    r.clock.now += 20000;
+    r.H.holdDown(ME, 'Sigrun');
+    const held = r.downProp(ME);
+    yes('L5 held by staff it stands at what was left and says who, and it is the same down',
+      held.down === true && held.at === first.at && held.clock.left === 40000 && held.clock.heldBy === 'Sigrun' && held.clock.n !== first.clock.n);
+    r.clock.now += 90000;
+    r.H.runDown(ME);
+    yes('L5 let run, it goes on from there', r.downProp(ME).clock.left === 40000 && r.downProp(ME).clock.heldBy === '' && r.downProp(ME).at === first.at);
+    r.H.hit(ME, HELPER, { desc: 'heal-other' });
+    yes('L5 and up, there is none', !r.downProp(ME).clock);
+  }
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
     r.hitToNothing(ME, 0);
     r.H.hit(ME, HELPER, { desc: 'heal-other' });
     yes('S3 a healing spell landing on them stands them up at a quarter', !r.rec(ME).down &&
@@ -262,6 +335,26 @@ if (HURT_SRC && DYING_SRC) {
     yes('S4 a healing potion when nobody is down says nothing here', r.H.swallowed(ME, POTION) === '');
   }
   {
+    // #6407. A bottle brewed at a lab has no record: the alchemy gate names
+    // its runtime id and the magic effects the ingredients gave it.
+    const r = rig();
+    const BREW = 0xff000200, OTHER = 0xff000201;
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    r.H.brewed(ME, OTHER, [0x3eb16]);
+    yes('S6 a brewed bottle without restore health does not stand them up',
+      r.H.swallowed(ME, OTHER) === '' && !!r.rec(ME).down);
+    r.H.brewed(ME, BREW, [RESTORE]);
+    const line = r.H.swallowed(ME, BREW);
+    yes('S6 a healing potion brewed at a lab stands them up at a quarter',
+      line === 'You are back on your feet, still hurt.' && !r.rec(ME).down && r.actors[ME].health === 0.25 &&
+      r.downProp(ME).down === false);
+    r.hitToNothing(ME, 0);
+    r.H.brewed(ME, BREW, [0x3eb16]);
+    yes('S6 the same runtime id brewed again as something else no longer heals',
+      r.H.swallowed(ME, BREW) === '' && !!r.rec(ME).down);
+  }
+  {
     const r = rig();
     r.actor(ME, { pid: 7, health: 0.3 });
     r.hitToNothing(ME, 0);
@@ -276,12 +369,12 @@ if (HURT_SRC && DYING_SRC) {
     r.actor(ME, { pid: 7, health: 0.3 });
     r.H.wound(ME, 'break', 'leg', r.clock.now);
     r.hitToNothing(ME, 0);
-    r.minutes(2.9);
+    r.minutes(0.9);
     r.H.tick();
-    yes('W1 before the 3 minutes are up the tick leaves them down', !r.actors[ME].dead && !!r.rec(ME).down);
+    yes('W1 before the minute is up the tick leaves them down', !r.actors[ME].dead && !!r.rec(ME).down);
     r.minutes(0.2);
     r.H.tick();
-    yes('W2 nobody came in 3 minutes: the death goes through to the wake', r.actors[ME].dead && r.deaths.join() === String(ME));
+    yes('W2 nobody came in 1 minute: the death goes through to the wake', r.actors[ME].dead && r.deaths.join() === String(ME));
     const rec = r.rec(ME);
     yes('W2 ...with the wounds they had', rec.wounds.length === 1 && rec.wounds[0].k === 'break');
     yes('W2 ...and the down is over, so the next fall is a fresh one', !rec.down && rec.wake === false &&
@@ -289,6 +382,35 @@ if (HURT_SRC && DYING_SRC) {
     r.actors[ME].dead = false; r.actors[ME].health = 1;
     const next = r.hitToNothing(ME, 0);
     yes('W3 after the wake, health reaching nothing is a new down, not a death', next === false && !!r.rec(ME).down);
+  }
+
+  // ------------------------------- a wake the engine keeps them alive through --
+  {
+    // #8992, 13 Dec Main: god mode turned on while down kept the wake's death
+    // from happening, and the record said up while their machine held them down.
+    const god = {};
+    const r = rig({ godMode: god });
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    god[ME] = true;
+    r.minutes(1.1);
+    r.H.tick();
+    const rec = r.rec(ME);
+    yes('W4 a wake the engine keeps them alive through is no death', !r.actors[ME].dead && r.deaths.length === 0);
+    yes('W4 ...so they are stood up: not down, no wake waiting, and their machine lets them up',
+      !rec.down && rec.wake === false && r.downProp(ME).down === false);
+  }
+  {
+    // A wake still waiting when staff heal them is a body still held down.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    const rec = r.rec(ME);
+    rec.down = null; rec.wake = true;
+    r.H.write(ME, rec);
+    r.H.staffHeal(ME);
+    yes('W5 staff /heal on a wake not yet through lets their machine stand them up',
+      r.downProp(ME).down === false && r.rec(ME).wake === false);
   }
 
   // ---------------------------------------------- their own machine --
@@ -300,12 +422,19 @@ if (HURT_SRC && DYING_SRC) {
       printConsole: function (s) { log.push('console ' + s); },
       Game: {
         getPlayer: function () { return pc; },
-        disablePlayerControls: function (m, f) { log.push('controls off fight=' + f); },
-        enablePlayerControls: function (m, f) { log.push('controls on fight=' + f); }
+        disablePlayerControls: function (m, f) { log.push('controls off fight=' + f + (m ? ' move' : '')); },
+        enablePlayerControls: function (m, f) { log.push('controls on fight=' + f + (m ? ' move' : '')); },
+        getGameSettingFloat: function () { return 76; },
+        setGameSettingFloat: function (k, x) { log.push('jump ' + x); }
       },
-      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); } }
+      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); if (e === 'SneakStop') { pc.sneaking = false; } } }
     };
-    const pc = { cell: 1, getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
+    // Outdoors (interior false) the load key is the worldspace, so moving from
+    // one outdoor cell to the next is no load; indoors it is the cell.
+    const pc = { cell: 1, interior: false, ws: 60, health: 100, dead: false,
+                 getParentCell: function () { return { getFormID: function () { return pc.cell; }, isInterior: function () { return pc.interior; } }; },
+                 getWorldSpace: function () { return { getFormID: function () { return pc.ws; } }; },
+                 getActorValue: function () { return pc.health; }, isDead: function () { return pc.dead; },
                  isWeaponDrawn: function () { return true; }, sheatheWeapon: function () { log.push('sheathe'); } };
     const st = {};
     return {
@@ -319,23 +448,38 @@ if (HURT_SRC && DYING_SRC) {
     c.frame({ down: false, at: 1 });
     yes('C1 coming into the world up does nothing', c.log.length === 0);
     c.frame({ down: true, at: 2 });
-    yes('C2 down: fighting and casting off, the weapon away, the bleedout pose',
+    yes('C2 down: fighting and casting off but not walking, the weapon away, the bleedout pose',
       c.log.join('|') === 'controls off fight=true|sheathe|anim BleedoutStart');
     yes('C2 ...and fighting is named held for being down', c.sp.storage.thornswoodControlsHeld.fighting === 'down');
+    yes('C2 ...and the front plugin is told they are down', c.sp.storage.thornswoodDown === true);
     c.frame({ down: true, at: 2 });
     yes('C3 the next frame does nothing again', c.log.length === 3);
     c.pc.cell = 2;
     c.frame({ down: true, at: 2 });
-    yes('C3 after a load into a new cell the pose is played once more', c.log[3] === 'anim BleedoutStart' && c.log.length === 4);
+    yes('C3 crawling into the next outdoor cell is no load: the pose is not thrown again', c.log.length === 3);
+    c.pc.cell = 3; c.pc.interior = true;
+    c.frame({ down: true, at: 2 });
+    yes('C3 after a load into an interior the pose is played again', c.log[3] === 'anim BleedoutStart' && c.log.length === 4);
+    c.pc.health = 0;
+    c.frame({ down: false, at: 3 });
+    yes('C4 a recovery packet arriving before health leaves the pose and controls held',
+      c.log.length === 4 && c.sp.storage.thornswoodDown === true);
+    c.pc.health = 25;
+    c.pc.dead = true;
+    c.frame({ down: false, at: 3 });
+    yes('C4 an actor still dead locally does not stand even when health arrived',
+      c.log.length === 4 && c.sp.storage.thornswoodDown === true);
+    c.pc.dead = false;
     c.frame({ down: false, at: 3 });
     yes('C4 up: fighting back, the pose ended, nothing named held',
       c.log.slice(4).join('|') === 'controls on fight=true|anim BleedoutStop' && !c.sp.storage.thornswoodControlsHeld.fighting);
+    yes('C4 ...and the front plugin is told they are up', c.sp.storage.thornswoodDown === false);
 
     const both = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
     both.frame({ down: true, at: 5 });
     yes('C5 cuffed and down: both reasons are named', both.sp.storage.thornswoodControlsHeld.fighting === 'cuffed,down');
     both.frame({ down: false, at: 6 });
-    yes('C5 up while still cuffed: fighting stays off', both.log.indexOf('controls on fight=true') === -1 &&
+    yes('C5 up while still cuffed: fighting stays off', both.log.indexOf('controls on fight=false') !== -1 &&
       both.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
   }
 

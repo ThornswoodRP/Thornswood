@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode.js'), 'utf8').replace(/\r\n/g, '\n');
 
 let pass = 0, fail = 0;
@@ -36,7 +37,8 @@ function yes(what, cond) {
 
 // The seven tokens, where the load order puts Thornswood-Content.esp.
 const CONTENT = 0x05000000;
-const TOKENS = Array.from({ length: 7 }, function (_, i) { return CONTENT + 0x17000 + i; });
+const TOKENS = Array.from({ length: 7 }, function (_, i) { return CONTENT + 0x17000 + i; })
+  .concat(0xab7bb); // The Ivory Dragon Claw claimed in Folgunthur.
 const POTION = 0xff000801;   // a bottle the brewing client made
 const POISON = 0xff000802;   // a poison mixed at the lab
 const SKYRIM = 0x0003eb42;   // an ordinary Skyrim item
@@ -59,9 +61,9 @@ vm.runInContext(policySrc[0] + '\nthis.make = createQuestItemPolicy;', holder);
 
 function world(pack) {
   const w = { reads: 0, writes: 0, asked: [] };
-  w.mp = { getDescFromId: descOf,
+  w.mp = standInEngine({ getDescFromId: descOf,
     get: function () { w.reads++; return { entries: pack.map(function (id) { return { baseId: id, count: 1 }; }) }; },
-    set: function () { w.writes++; } };
+    set: function () { w.writes++; } });
   const policy = holder.make(w.mp);
   w.ctx = { mp: w.mp, Buffer: Buffer, guard: function (name, fn) { return fn; },
     questItemBlocked: function (id) { const r = policy.blocked(id); w.asked.push([id, r]); return r; },
@@ -74,6 +76,7 @@ function world(pack) {
     pieceName: function () { return 'a thing'; }, categoryOf: function () { return ''; }, g: {},
     // The market stalls read and write the pack through these.
     entriesOf: function () { return w.mp.get().entries; }, writePack: function () { w.writes++; } };
+  w.ctx.stackMark = require('./fixtures/stack-mark');
   vm.createContext(w.ctx);
   return w;
 }
@@ -91,10 +94,11 @@ function lifts(name) {
   return out;
 }
 const HOOKS = ['onPutItem', 'onTakeItem', 'onDropItem'];
-const PACKS = { packList: lifts('packList'), packTake: lifts('packTake'), packGive: lifts('packGive') };
-yes('the trade dock and the market stalls each have their pack list, take and give (' +
+// Since #5908 a take goes through packFirst: the dock's loadOut and the stalls' layCut, and only the dock gives with a plain write.
+const PACKS = { packList: lifts('packList'), packTake: lifts('loadOut').concat(lifts('layCut')), packGive: lifts('packGive') };
+yes('the trade dock and the market stalls each have their pack list and take, and the dock its give (' +
     [PACKS.packList.length, PACKS.packTake.length, PACKS.packGive.length].join(', ') + ')',
-    PACKS.packList.length === 2 && PACKS.packTake.length === 2 && PACKS.packGive.length === 2);
+    PACKS.packList.length === 2 && PACKS.packTake.length === 2 && PACKS.packGive.length === 1);
 const TRADE = ['carrying', 'moveById', 'saleById', 'swap'].map(function (n) { return lifts(n)[0]; });
 
 const QUEST = /Quest items/;
@@ -118,8 +122,7 @@ function places(id) {
     thrown(function () { r = w.ctx.mp[name].apply(null, args); });
     out[name] = { asked: mine(w), refused: r === false && w.reads === 0 };
   });
-  // The stalls' packGive puts stall goods back in a pack and asks nothing:
-  // the dock's is cargo.
+  // The dock's packGive is cargo; the stalls give only what their book hands back, through packFirst (#5908).
   [['packList', 0], ['packList', 1], ['packTake', 0], ['packTake', 1], ['packGive', 0]].forEach(function (p) {
     const name = p[0], at = p[1];
     const w = world([id]);
@@ -130,8 +133,14 @@ function places(id) {
       let rows = [];
       thrown(function () { rows = w.ctx.packList(1) || []; });
       refused = !rows.some(function (r) { return r.baseId === id; });
+    } else if (name === 'packTake' && !at) {
+      let r = null;
+      const err = thrown(function () { r = w.ctx.loadOut('ship-load', 1, 'ship-1', id, 0, 1); });
+      refused = QUEST.test(err) || !!(r && QUEST.test(String(r.why)));
     } else if (name === 'packTake') {
-      refused = QUEST.test(thrown(function () { w.ctx.packTake(1, id, 0, 1); }));
+      let r = null;
+      const err = thrown(function () { r = w.ctx.layCut(id, 0, 1)([{ baseId: id, count: 1 }]); });
+      refused = QUEST.test(err) || (typeof r === 'string' && QUEST.test(r));
     } else {
       refused = QUEST.test(thrown(function () { w.ctx.packGive(1, { baseId: id, count: 1 }); }));
     }

@@ -19,8 +19,8 @@
 
   This reads the setup window for the box's words and its default, holds
   the window's own words to that default (#5798: its opening text and the
-  line under the box, which once said "Off for now"), then holds the three
-  pages and the installer's read me to them. Each must:
+  line under the box, which once said "Off for now"), then holds the join and
+  help pages and the installer's read me to them. Each must:
 
     1. name the box in the setup window's own words;
     2. say it starts ticked, and never that it starts unticked;
@@ -66,25 +66,14 @@ yes('and nothing unticks it before Install', !/chkOwn\.IsChecked = (?:false|null
 /* ---- the window's own words ---------------------------------------------- */
 const place = read('launcher', 'app', 'InstallPlace.cs');
 yes('the line under the box no longer says the folder is off for now', !/Off for now/i.test(place));
-const body = /txtBody = new TextBlock[\s\S]*?\n            \};/.exec(win);
-const bodyText = body ? body[0].replace(/"\s*\+\s*"/g, '') : '';
-yes('the window\'s opening text is there', bodyText.length > 0);
-yes('  it says the own folder box starts ticked', /left ticked, as it starts/.test(bodyText));
-yes('  it says what unticked does to the Steam copy', /Unticked, Thornswood's own content goes into that copy/.test(bodyText));
-yes('  and not the old line about turning the folder on in the launcher (#5798)',
-  bodyText.indexOf('until you turn the folder on in the launcher') < 0 && bodyText.indexOf('Thornswood runs from its own game folder.') < 0);
-
+yes('the choice shows current own-folder consequences', /txtOwn\.Text = InstallPlace\.SayOwnGame/.test(win));
+yes('  ticked it says nothing more', /if \(on\) return "";/.test(place));
+yes('  unticked it says what the Steam copy\'s drive needs', /"Off: also needs about " \+ Gb\(r\.Need\) \+ " on " \+ Letter\(r\.Drive\) \+ ", where Steam keeps Skyrim\."/.test(place));
 /* ---- the texts ------------------------------------------------------------- */
-// The Downloads page is written by site\lib\downloads.js out of joined string
-// pieces, so the pieces are put back together before it is read.
-function fromJs(js) {
-  return js.replace(/'\s*\+\s*(?:\/\/[^\n]*\n\s*)*'/g, '').replace(/&rsquo;/g, '\'');
-}
 const flat = (s) => String(s).replace(/`/g, '').replace(/\*\*/g, '').replace(/\s+/g, ' ');
 const TEXTS = [
   ['the help page (site\\data\\help.md)', flat(read('site', 'data', 'help.md'))],
   ['the join page (site\\data\\site\\join.md)', flat(read('site', 'data', 'site', 'join.md'))],
-  ['the Downloads page (site\\lib\\downloads.js)', flat(fromJs(read('site', 'lib', 'downloads.js')))],
   ['the installer\'s read me (installer\\README.md)', flat(read('installer', 'README.md'))]
 ];
 for (const [name, t] of TEXTS) {
@@ -104,6 +93,15 @@ for (const [name, t] of TEXTS) {
   yes('7 says your Skyrim is left alone, or that Thornswood runs from its own folder, only with the box ticked' + (alone.length ? ' (not: "' + alone[0].slice(0, 120) + '")' : ''),
     alone.length === 0);
 }
+
+/* The Downloads page gives each step a line and its buttons (#9206), so it
+   says nothing of the folder. It must not come back saying it wrong, and it
+   must send people to the join page, which says it. */
+console.log('\nthe Downloads page (site\\lib\\downloads.js)');
+const dl = read('site', 'lib', 'downloads.js');
+const page = dl.slice(dl.indexOf('function downloadsBody(')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+yes('sends people to the join page for the long version', /button\('\/join', 'The long version'\)/.test(page));
+yes('and says nothing of its own about the game folder or the Steam copy', page.length > 500 && !/Steam copy|game folder|folder of its own|C:\\/i.test(page));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

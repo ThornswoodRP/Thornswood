@@ -23,13 +23,16 @@ run stops at the choice page and says so.
 Creation comes only for a character the server has not got. The launcher
 keeps one list of characters for both servers, so a character made on main
 reads "not on this server" on dev, and playing it makes a new one there. The
-race menu then opens in the hall. The run presses R, the menu's Done,
+race menu then opens in the creation cellar. The run presses R, the menu's Done,
 answers its question with Enter, accepts the name with Enter (the name box is
 inside the race menu and says no menu of its own). For a character the server
 has, the race menu never opens, and those steps are skipped. Then a character
-still in the hall, new or made by an earlier run that stopped there, takes
-the Starting Location on the K panel the way a person does (Whiterun, Review,
-Confirm) and waits for the trip to the town. The panel's
+still in the creation cellar, new or made by an earlier run that stopped
+there, goes through creation the way a person does: profession and class left
+for later, the skill points placed, Go to the doors on Review, a face step that
+stands it inside the cellar before the Whiterun door, E to open the door, and
+Confirm on the question the door brings back. Then it waits for the trip to
+the town. The page's
 `thornswoodSkills.isCreating()` says which: a character the server has
 already placed answers `placed`, and the shot and the trip are skipped.
 
@@ -52,10 +55,21 @@ screenshot, and under `game\` the game's own logs that the run's game wrote
 logs beside it), which the next game start writes over. `-Root` names another install (the default is
 the install `scripts\release\Where.ps1 Install` finds, with the launcher the
 setup put in `%LOCALAPPDATA%\Thornswood\current`), `-Steps` another list, and `-Publish` puts
-the run on a draft Release of its own, `real-client-<run>`, and a line on the
-newest Dev Deployment that links it. A build's own Release cannot take it,
+the run on a draft Release of its own, `real-client-<run>`, named for the Dev
+build it ran and made at that build's commit. It writes nothing on the Dev
+Deployment, whose statuses only the box writes and every reader takes as the
+box's (#9864). A build's own Release cannot take it,
 because Releases here are immutable once published. A draft makes no tag and
 only the team sees it, and the ten newest runs are kept. It ends 0 only when every step passed.
+
+A game that has not taken the run file `-StallMinutes` (3) after it came up
+is stuck before its steps (#8888: on 13 Dec its main thread waited before
+the data load for four minutes, and its logs could not say on what). The run
+then looks at it from outside before closing it: every thread's call stack
+and Windows' wait chain go into `game-stacks.txt` with the run, main thread
+first, and a dump of its stacks, threads and handles goes beside the run
+folder, `temp\real-client\<run>-dump\`, which stays on the PC. The result
+is `stalled`.
 
 The game runs the build's own plugin. The launcher keeps its build's
 `Data\Platform` files and puts them back before every Play, so a copy laid
@@ -84,21 +98,23 @@ and then closes the launcher's window as a person does. A launcher ended by
 force puts nothing back. If either folder still points at the build after
 the run, the run fails and names it.
 
-## After each dev release, by itself
+## Only when asked
 
 On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Install`, run once from
 `C:\Thornswood-Repo` as the person signed in, makes a task that looks every
-five minutes. It starts one run for the newest Dev Deployment that has
-succeeded and has no "Real game run:" line yet, from that Deployment's own
-commit, when no launcher or game is open, the PC is not on the lock screen
-and nobody has used the keyboard or mouse for ten minutes. Each Deployment is
-run once, pass or fail. The task runs the script from
-`worktrees\real-client-watcher`, which `-Install` makes and each look moves
-to origin/main first, so it never runs a stale copy from the shared clone.
-Every look is a line in `temp\real-client\watch.log` of the clone;
-`-Uninstall` takes the task and that worktree off. To run the newest
-Deployment at once, without the ten idle minutes, run
-`pwsh worktrees\real-client-watcher\scripts\dev\Watch-RealClient.ps1 -Now -Root C:\Thornswood`
+five minutes. A look starts a run only when somebody asked for one with
+`-Now`, since the game starts on One only after Patrick's tick for that run
+(his answer A on q-one-standing-rule, 21 Dec). Until 22 Dec it also started
+one by itself after each Dev release; with nothing asked, a look now stops
+without reading GitHub or writing a line. An asked-for run is made from the
+newest successful Dev Deployment's own commit, when no launcher or game is
+open, the PC is not on the lock screen and no run of its own is going;
+otherwise watch.log says why not and the next look tries again. The task
+runs the script from `worktrees\real-client-watcher`, which `-Install` makes
+and each look moves to origin/main first, so it never runs a stale copy from
+the shared clone. `-Uninstall` takes the task and that worktree off. To ask
+for a run, run
+`pwsh worktrees\real-client-watcher\scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
 from the clone and keep off the keyboard and mouse while it runs.
 
 ## How a step is written
@@ -110,23 +126,39 @@ first step that fails, after a screenshot named `fail-<step>`.
 | Step | Passes when |
 |---|---|
 | `{"do":"page","js":"<expression>"}` | the expression, run in the game's page every half second, gives true, a number other than 0 or a word. It may click things on the way, as a person would. |
-| `{"do":"wait","for":"world"}` | the character stands in a cell with no loading screen or main menu up. |
+| `{"do":"wait","for":"world"}` | the character stands in a cell with no loading screen, main menu or Fader Menu up. The Fader Menu closes about 2 s after the loading screen does, and until then the world is not drawn (29 Nov, Dev: shots in that gap were black and the crosshair found nothing). The world is read on update, which does not run while a loading screen is up, so the wait takes it only from an update after the last of those menus opened or closed. The cell wait goes by the same. |
 | `{"do":"wait","for":"menu","menu":"InventoryMenu","open":true}` | the menu is open, or the game said it opened since the step before this one began (`"open":false`: closed). A loading screen can open and close between two of the plugin's ticks, which do not come while it is up. |
 | `{"do":"page",...,"skip":2,"skipIf":"placed"}` | as a page step, but when the page answers exactly the `skipIf` word the next 2 steps, which deal with what is not there, are skipped. |
 | `{"do":"wait",...,"skip":8}` | any wait with `skip` passes too when what it waits for does not come in its time, and the next 8 steps, which deal with it, are skipped. For what comes only sometimes, like creation. |
 | `{"do":"wait","for":"message","match":["thornswood-front","journal:opened"]}` | the page sent a message starting with those words since the step before this one started. |
 | `{"do":"key","code":36}` | Windows accepted a scan-code down, a 120 ms hold and a separate up, with game-window focus checks before and after (J is 36, I 23, Tab 15, Escape 1). A missing window, refused focus or incomplete input fails the step with its reason. |
 | `{"do":"shot","name":"journal-open"}` | the runner saved a screenshot of the game window. |
-| `{"do":"face","what":"bed"}` | (or `"door"`, or `"vein"`, an ore seam) the character stands beside the nearest bed in its cell, turned to it and looking down at it, in first person, as somebody walks up to use one. The spots on the bed's four sides, 45 units clear of its bounds, are tried nearest first, and the first from which the crosshair lands on the bed is kept; the note names the side and every side that did not see it. A bed is what `thornswood-front.js` clears the owner of (its `isBedRef`). No bed in the cell, or none of its sides seeing it, fails the step. |
+| `{"do":"face","what":"bed"}` | (or `"door"`, or `"vein"`, an ore seam) the character stands beside the nearest bed in its cell, turned to it and looking down at it, in first person, as somebody walks up to use one. The spots on the bed's four sides, 45 units clear of its bounds, are tried nearest first, and the first from which the crosshair lands on the bed is kept; the note names the side and every side that did not see it. A bed is what `thornswood-front.js` clears the owner of (its `isBedRef`). No bed in the cell, or none of its sides seeing it, fails the step. A door's spots are 90 units from its own spot instead, and where the character already stands is tried as well when that is within 180 units: a mine's door is about 1200 units across with its rock frame, and spots clear of that were all in the cliff. |
 | `{"do":"equip","form":"0E3C16","give":"/give pickaxe","draw":true}` | the item is equipped from the pack, and drawn with `draw`. With none in the pack, `give` is said in chat once, so a run never piles up copies. |
 | `{"do":"sheathe"}` | the weapon is put away. |
+| `{"do":"unequip","form":"0E3C16"}` | the item is unequipped with the game's own unequip, so the game sends its unequip event, and the step passes once it is no longer equipped. |
+| `{"do":"stacks","forms":["15493:Thornswood-Content.esp"],"label":"..."}` | the pack as the game holds it, for each form (`<id>:<plugin>`): how many are held, and each container entry's count with every extra list's Count and display name, written as a `{"t":"stacks",...}` line (#7169: whether keys and deeds of two properties are two lists or one). With `"add":[{"form":"15493:Thornswood-Content.esp","count":1,"name":"Deed to Test A"}]` the game is first given those items with `TESModPlatform.addItemEx`, as the client gives them, and the pack is read two updates later. |
 | `{"do":"key","code":56,"hold":2000,"with":[17]}` | keys held together: `with` go down first and come up last, all held `hold` ms (Alt with W, a sprint). |
 | `{"do":"watch","what":"jump","ms":1500,"label":"..."}` | a measurement from the start of the step before (its key) for `ms`: how far the character rose (`jump`, 20 units or more is a jump) or how many frames it was sprinting (`sprint`). It writes a `{"t":"watch",...}` line and passes either way. |
 | `{"do":"wait","for":"cell","name":"Bannered Mare"}` | the character is in a cell whose name holds that; with `"in": false`, in one whose name does not. With `"skip"` it passes over the trip to a place the character is in already. |
 | `{"do":"wait","for":"shut","menus":["InventoryMenu"]}` | none of those menus is open. |
 | `{"do":"wait","for":"crosshair","what":"bed"}` | a bed is under the crosshair, so the game shows its prompt. |
+| `{"do":"face","what":"vein","other":true}` | as a face step, passing over every reference an earlier face step stood before: the second spell of mining needs a seam the first did not empty. |
+| `{"do":"face","what":"forge"}` | as a face step, before the nearest furniture in the cell whose name holds "forge". |
+| `{"do":"face","what":"board"}` | as a face step, before the nearest notice board within 4000 units: the server's own reference of the content plugin's board (`BOARD_BASE_DESC` in the gamemode), which stands in the open and may be in the cell beside the character's, so it is looked for around the character and not in its cell. |
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
+| `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}` | the character stands `out` units (250 when not given) from that placed reference along its own facing, in front (`side` 1) or behind (-1), turned to it and looking level. The reference may be anywhere in the character's world space, not only loaded: a persistent one such as a town's gate is in memory before its cell loads, and the move loads it (#7480). The turn waits until the character stands within 64 units of the spot, and the note says where it stands: on 6 Dec a move that needed a loading screen, with the turn asked in the same update, left the character where it was. A move that does not land by the step's `timeout` fails the step with where the character stands. One in another world space fails the step. |
+| `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","stay":true,"up":256}` | with `stay` the character does not move: it turns where it stands to look at that reference, `up` units above its spot (0 when not given), and the note says how far off it is and the heading and pitch it turned to. For a picture of something the character cannot be moved to (#7480). One in another world space fails the step. |
+| `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
+| `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). After its last reading it presses E on him, as test task #4581 does, and says whether Skyrim's own Dialogue Menu opened, which it should not, before the fare panel. |
+| `{"do":"weather","form":"c8220:Skyrim.esm","label":"rain"}` | the game has that weather on: the step forces it on this machine with the game's own ForceActive, as the server's sky does, and it holds until the server sends the next sky. Without `form` it reads the weather on and passes. Either way it writes a `{"t":"weather",...}` line naming the weather on. `map-weather.json` opens the world map under a clear sky and under a rainstorm from one spot this way (#9497). `madena-facing.json` reads where Madena faces in the White Hall over a minute and a half (#9511). |
+| `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
+| `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
+| `{"do":"watch","what":"bones","race":"Falmer","from":"NPC Pelvis [Pelv]","nodes":["NPC LoinCloth_F_04"],"above":-10,"jump":15,"every":1000,"shots":3,"ms":60000}` | a measurement of the creatures of that race in the character's cell for `ms` (#8603, `falmer-skirts.json`): on every update each named node against the `from` node, how far above it (`up`), ahead of it (`fwd`) and to its right (`side`) in the creature's own heading. A node that rises above `above` or moves more than `jump` units in one update writes a `{"t":"bones-event",...}` line with the creature's animation state and the last animation events the game sent for it, and the first `shots` of those ask for a picture, two seconds apart. Each creature gets a `bones-sample` line every `every` ms and one `bones` line at the end with the lowest, highest and mean height of each node. It passes either way. An empty `race` reads every actor in the cell, and only the character's own cell is read: `driver-seat.json` stands inside Bjorlam's cell for it (#8934). |
+| `{"do":"face","what":"actor","ref":"1aa62:Skyrim.esm","out":90,"up":90}` | (or `"name":"Werewolf"` for the nearest living actor in the character's cell whose name holds that, as a creature `/spawn` made is found) the character stands `out` units (90 when not given) from the actor on the side it is on, in first person, turned to it and looking at `up` units above its feet (90 when not given), as somebody squares up to strike it (#9552). The turn is taken once the move lands, at where the actor stands then. An actor not in the character's cell, or dead, fails the step. A hit watch after it reads this actor's health. |
+| `{"do":"click","button":"left","hold":150}` | Windows accepted a mouse button down, held `hold` ms (150 when not given), and a separate up, with the same focus checks as a key: the left button swings a weapon, and held long enough draws a bow and looses it on the up. The runner presses only a click that is the run's own step, once. |
+| `{"do":"watch","what":"hit","ms":2500,"label":"..."}` | a measurement from the start of the step before (its click) for `ms` (2000 when not given): every blow of the character's the game reported (what it struck, the weapon, the arrow, whether it was a power, sneak or bash attack and whether it was blocked), and the health of the actor the last actor face step stood before, as this game holds it, before the click and at the end, written as a `{"t":"watch","what":"hit",...}` line. It passes either way. `blows.json` is the run for #9552 and #8592; the server's side of each blow is its line in the server log at that time. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
 | `{"do":"end"}` | always; the runner closes the game. |
@@ -146,11 +178,15 @@ inventory, #7008; the game's menu, #5197), so one part failing no longer
 stops the rest from running.
 `tests\real-client\test-tasks.json` is the list of test tasks one character
 checks alone; run it with `-Steps tests\real-client\test-tasks.json`.
+`tests\real-client\farming.json` is #7472's measurement: a Master Farmer
+with a shovel brings in a standing crop of each kind near Whiterun, then
+presses the emptied plot again to sow it, with a shot before and after
+each press and a watch line saying whether the game sent the press.
 A step with `"tidy": true` and no task puts back what the tasks made (the
 journal tasks' scratch journals are thrown away), whether they passed or
 not; it comes after every task, and if it fails the run ends there.
-Its journal steps press the panel's buttons from a page step, as the click
-would, and leave the run's own journals apart from the character's by the
+Its journal steps press the Journal page's buttons and write on its page from
+a page step, as a person would, and leave the run's own journals apart from the character's by the
 ids it had before the first one.
 
 Sitting down and getting up are results lines of their own,
@@ -259,6 +295,34 @@ are unsupported and fail before any input is sent.
 PowerShell 7 must be available to run the harness regression test, including
 its fake Windows focus and input cases; missing PowerShell fails the test.
 
+## A dance and a bedroll
+
+`dance-bedroll.json` reads two tester reports in the game on Dev. Each is a
+task of its own, so one failing does not stop the other. The dance (#9548)
+puts the weapon away, turns to third person with F, opens the wheel with G and
+clicks Dance in its list as a person does. It takes pictures from one to
+twenty-one seconds. For twenty seconds after a wheel emote starts,
+`thornswood-emotes.js` logs every change of the graph variables it watches, so
+its log says which one marks the end of the dance. The bedroll (#9514) goes to
+Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
+gets up with E. Pictures are taken in third person.
+`thornswood-front.js` logs every event the character's graph is sent for four
+seconds after getting in and out, and the sit and sleep state on getting out
+and two seconds later. Both logs come back with the run under `game\`. Nobody
+else is needed.
+
+## A punch at nothing
+
+`punch-air.json` is the reading for #9506, where a punch at the air played
+the sound of a punch landing. A run cannot record sound, so it reads what the
+game does with each punch. It stands outside Whiterun's gate (`/tp whiterun`)
+with nothing in the hands, raises the fists with R, and throws three punches
+at the air and then two at the gate. Each punch is a click followed by a hit
+watch, so `results.jsonl` says whether the game reported a blow for a fist
+that met nothing, and against what. A reported blow on a miss would explain
+the impact sound. If there is none, the sound comes from the swing itself,
+which on the server's plugins is Immersive Sounds - Compendium's.
+
 ## A minute in an ordinary seat
 
 `bench-seat.json` is a separate Dev acceptance fixture for #6621. It is not
@@ -267,6 +331,51 @@ steps and inn trip, faces the closest free ordinary chair, bench or stool
 in that room, presses E once, observes sitting for a full minute and then
 uses one movement key to get up. Launch remains an explicitly coordinated
 real-game operation; preparing this file does not run it.
+
+## Blows that take no health
+
+`blows.json` is the measurement for #9552 and #8592, blows on NPCs that take
+no health. It is not added to any automatic run, and runs only on a tick on
+the shared game card. It strikes with real mouse clicks: Jonna in Moorside
+Inn (`/tp morthal inn`) with an Iron Sword and a Hunting Bow, then outside
+Morthal a spawned Restless Draugr and a spawned werewolf with both, godmode
+off and then on, `/heal` before each. Each blow is a click and a hit watch,
+so `results.jsonl` holds what the game reported for it and the target's
+health before and after; the Dev server log holds the server's line for the
+same blow, by its time. Each target is a task, so one that cannot be reached
+leaves the others.
+
+## A count in the harder tiers
+
+`tier-hits.json` is the measurement for #8615, how much health a plain iron
+sword takes from a dungeon's enemies. It is not added to any automatic run,
+and runs only on a tick on the shared game card. It goes to Silverdrift
+Lair, picks tier 2 on the dungeon panel and goes in, then does the same for
+tier 3, and in each strikes the nearest draugr four times and the boss four
+times with real mouse clicks. God mode is on for the trip and off for every
+blow, with `/heal` before each. The Dev server log holds the server's line
+for each blow (`weapon hit`), by its time: on an enemy with no armour an
+iron sword takes 5.6 to 5.8. It needs a build whose harder tiers have their
+enemies (#10100). Tier 2 is the task for #8615 and tier 3 the one for
+#10100, so one that cannot be reached leaves the other.
+
+## A throne's camera
+
+`throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
+6:57 PM MT). It is not added to any automatic run. It goes to the Palace of
+the Kings in Windhelm and tests looking while on the throne, while standing,
+and while on an ordinary chair. Each test takes paired screenshots around
+one `{"do":"turn","delta":96,"cameraTrace":true}` step. The runner sends one
+relative horizontal mouse event to the focused game. The trace records
+Windows acceptance and whether Skyrim reported a matching mouse movement.
+Compare room landmarks in each screenshot pair to see whether the camera
+actually turned. The plan tests the view key separately on each seat. Its
+trace stays local, so run it without `-Publish`.
+
+`face` with `what: seat` and `ref: "<id>:<plugin>"` stands before that placed
+reference, whatever its name: a jarl's throne is no chair, bench or stool.
+It must be loaded in the character's cell and free; no other seat is looked
+at.
 
 `face` with `what: seat` reuses the bed tooling's bounds and side checks.
 It requires a named FURN seat, excludes beds and occupied furniture, and
@@ -292,3 +401,15 @@ acceptance needs an appropriate view or another observer. This fixture does not 
 phase needs a safe before/after Body Rest observation for the same character
 and session over the existing ten-minute recovery acceptance interval; it
 must not replace missing furniture events with a manufactured rest report.
+
+## A picture of the launcher's Scan
+
+A steps file with `"scanShot": true` beside its steps asks the runner for a
+picture of the launcher's Diagnostics page after a Scan, before Play
+(`news-pictures.json`, for the wipe news of 29 Nov). The runner presses
+Diagnostics, then Scan, waits for the launcher's "Scan finished." line in
+launcher.log, which it writes after painting the card, and saves
+`launcher-scan.png`. Then it goes back to the Play page and presses Play.
+When the picture cannot be taken the run says why and goes on to Play. The
+page can show folder paths, which carry the PC's user name, so the picture is
+read before it goes anywhere.

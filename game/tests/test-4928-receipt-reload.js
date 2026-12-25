@@ -1,4 +1,6 @@
 'use strict';
+const stackMark = require('../../tests/fixtures/stack-mark');
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-4928-receipt-reload.js
 
@@ -27,6 +29,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const T = require('../../game/trade-cargo.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -92,6 +95,7 @@ const box = {
   console: { log: function () { } }, require: require, Buffer: Buffer, JSON: JSON, Math: Math,
   Date: { now: function () { return clock.now; } },
   setTimeout: function (fn) { const t = { fn: fn, live: true }; timers.push(t); return t; },
+  setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
   clearTimeout: function (t) { if (t) { t.live = false; } },
   log: function () { },
   __thornswoodIsStaff: function () { return false; },
@@ -101,7 +105,9 @@ const box = {
     terms: function () { return { charter: 'company' }; },
     mayCharter: function (who) { return who.company === true; }
   },
-  mp: {
+  mp: standInEngine({
+    // The engine's pack entry converter (#6245): this fake keeps no load order.
+    ...PACK_IDS,
     getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
     get: function (id, k) {
       if (k === 'onlinePlayers') { return [A]; }
@@ -109,10 +115,13 @@ const box = {
       return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
     },
     set: function (id, k, v) { put(id, k, v); },
-    getDescFromId: function (id) { return id === CRATE.solitude ? '1a001:Skyrim.esm' : id === CRATE.windhelm ? '1a002:Skyrim.esm' : ''; },
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+    getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
     makeProperty: function () { }
-  }
+  })
 };
+// A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
 box.globalThis = box;
 vm.createContext(box);
 vm.runInContext(runSrc, box, { filename: 'gamemode.js (serverRunId)' });
@@ -121,7 +130,7 @@ const back = process.cwd();
 function inDir(f) { process.chdir(dir); try { return f(); } finally { process.chdir(back); } }
 /* The block loaded (again): the same context, so what globalThis holds stays, as a reload keeps it. */
 function load() {
-  inDir(function () { vm.runInContext(blockSrc, box, { filename: 'gamemode.js (trade ships)' }); });
+  inDir(function () { vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); });
   return box.__thornswoodTradeShips;
 }
 function say(ts, line) { return inDir(function () { return ts.command(line.split(' '), A, PID_A); }); }
@@ -145,7 +154,7 @@ function used() { return Object.keys(disk().cargo.receipts || {}); }
 try {
   let ts = load();
   press(ts, 'solitude');
-  say(ts, '/ship load ship-1 5ace4 0 5 ' + A.toString(16));
+  say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 5 ' + A.toString(16));
   yes('1 before the reload, a load of five goes aboard at Solitude (' + note() + ')', iron() === 35 && !!lines()['1'] && lines()['1'].aboard === 5);
   say(ts, '/ship sail ship-1 windhelm');
   voyage(91);
@@ -160,7 +169,7 @@ try {
   ts = load();
   yes('2 the reload runs the block again over the same register', !!ts && typeof ts.command === 'function');
   press(ts, 'windhelm');
-  say(ts, '/ship load ship-1 5ace4 0 2 ' + A.toString(16));
+  say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 2 ' + A.toString(16));
   yes('2 after the reload, a load goes through (' + note() + ')', /^Loaded/.test(note()));
   yes('2 and its two go aboard as a line of their own', iron() === 34 &&
       Object.keys(lines()).some(function (k) { return k !== '1' && lines()[k].aboard === 2; }));
@@ -214,11 +223,14 @@ try {
     console: { log: function () { } }, require: require, Buffer: Buffer, JSON: JSON, Math: Math,
     Date: { now: function () { return clock.now; } },
     setTimeout: function () { return 1; }, clearTimeout: function () { },
+    setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
     log: function () { },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodIsAdmin: function () { return false; },
     __thornswoodToProfile: function () { },
-    mp: {
+    mp: standInEngine({
+      // The engine's pack entry converter (#6245): this fake keeps no load order.
+      ...PACK_IDS,
       getServerSettings: function () { return { privDir: 'private' }; },
       get: function (id, k) {
         if (k === 'onlinePlayers') { return [A]; }
@@ -226,27 +238,31 @@ try {
         return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
       },
       set: function (id, k, v) { cput(id, k, v); },
-      getDescFromId: function (id) { return id === CRATE.solitude ? '1a001:Skyrim.esm' : ''; },
+      getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+      getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
       makeProperty: function () { }
-    }
+    })
   };
+  // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+  cbox.mp = require('../../tests/fixtures/pack-first').receipts(cbox.mp);
+  cbox.__thornswoodMerchantTrade = { withQuestInventoryMutation: cbox.mp.admitPackDebit };
   cbox.globalThis = cbox;
   vm.createContext(cbox);
   vm.runInContext(runSrc, cbox, { filename: 'gamemode.js (serverRunId)' });
   const cIn = function (f) { process.chdir(cdir); try { return f(); } finally { process.chdir(back); } };
   const cload = function () {
-    cIn(function () { vm.runInContext(cartsSrc, cbox, { filename: 'gamemode.js (trade ships and carts)' }); });
+    cIn(function () { vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + cartsSrc, cbox, { filename: 'gamemode.js (trade ships and carts)' }); });
     return cbox.__thornswoodTradeCarts;
   };
   const cnote = function () { return String(((cstore[A] || {}).thornswoodCartView || {}).note || ''); };
   const cdisk = function () { return JSON.parse(fs.readFileSync(path.join(cdir, 'private', 'trade-carts.json'), 'utf8')); };
   let tc = cload();
   cIn(function () { tc.activated(CRATE.solitude, A, 'crate'); });
-  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', '0', '3', A.toString(16)], A, PID_A); });
+  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', stackMark({ baseId: 0x5ace4 }), '3', A.toString(16)], A, PID_A); });
   yes('C1 before the reload, a load goes onto the cart (' + cnote() + ')', /^Loaded/.test(cnote()));
   tc = cload();
   cIn(function () { tc.activated(CRATE.solitude, A, 'crate'); });
-  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', '0', '2', A.toString(16)], A, PID_A); });
+  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', stackMark({ baseId: 0x5ace4 }), '2', A.toString(16)], A, PID_A); });
   yes('C2 after the reload, a load goes onto the cart too (' + cnote() + ')', /^Loaded/.test(cnote()));
   const cused = Object.keys(cdisk().cargo.receipts || {});
   yes('C2 and the register holds two different receipts (' + cused.join(', ') + ')', cused.length === 2);

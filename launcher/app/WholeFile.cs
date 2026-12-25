@@ -36,6 +36,18 @@ namespace Thornswood
         /// <summary>The name a write is made under before it is renamed over path.</summary>
         internal static string Next(string path) { return path + ".new"; }
 
+        /// <summary>
+        /// True when path is there and holds exactly bytes (#4370). What the
+        /// launcher puts down from its own resources is checked by this, not by
+        /// its length: a file of the same size with other bytes in it, damaged
+        /// on the disk or left by another build, was kept as it was.
+        /// </summary>
+        internal static bool Holds(string path, byte[] bytes)
+        {
+            if (!File.Exists(path)) return false;
+            return File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+        }
+
         /// <summary>Puts bytes in path, whole.</summary>
         internal static void Write(string path, byte[] bytes) { Write(path, bytes, null); }
 

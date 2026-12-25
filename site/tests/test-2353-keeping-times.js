@@ -40,6 +40,7 @@ const net = require('net');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -233,13 +234,12 @@ async function sweep() {
     let up = false;
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
-       all written by then however busy the machine is (#4082). The minute
-       only bounds a site that never comes up. */
-    for (let i = 0; i < 1200 && !up; i++) {
-      if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+       all written by then however busy the machine is (#4082). No clock of
+       its own: the harness clock stops a site that never comes up (#5882). */
+    try {
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      up = true;
+    } catch (e) { /* it stopped first, and out says why */ }
     await new Promise((ok) => {
       srv.on('exit', ok);
       try { srv.kill(); } catch (e) { ok(); }
@@ -286,7 +286,7 @@ async function sweep() {
         ['inbox.json', 'moderation.log'].every((f, i) => fs.statSync(D('for-bot', f)).mtimeMs === mtimes[i]));
   } catch (err) {
     fail++;
-    console.log('FAIL  the site harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the site harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 
@@ -302,8 +302,8 @@ async function sweep() {
   yes('and marks the expired queue before the removed uploads prune, so the file goes in the same pass',
       rs.indexOf('expirePending(now)') >= 0 && rs.indexOf('expirePending(now)') < rs.indexOf('pruneRemovedUploads(now)'));
   yes('every write to the inbox goes through the keeping time',
-      (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 4 && !/putJson\(INBOX, obj\)/.test(site));
-  yes('and so does the hub\'s read of it', /inbox: w\.admin \? trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\) : \[\]/.test(site));
+      (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 5 && !/putJson\(INBOX, obj\)/.test(site));
+  yes('and so does the hub\'s read of it', /inbox: w\.admin && staffPolicy\.allowed\('main', w, 'reports', Date\.now\(\), 'admin'\) \? reportInboxFor\(trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\),\s*w\.id\) : \[\]/.test(site));
   yes('the staff records are aged on the way in and on the way out',
       /freshBans\(readB\.table, Date\.now\(\)\)/.test(grab(site, 'putBan')) &&
       /freshBans\(readB\.table, Date\.now\(\)\)/.test(grab(site, 'dropBan')) &&
@@ -336,14 +336,14 @@ function gameServer() {
     const said = [];
     let refuse = '';
     const writes = [];
-    const mp = {
+    const mp = standInEngine({
       getServerSettings: () => ({ privDir: priv }),
       writeFileWhole: (p, t) => {
         if (refuse) throw new Error(refuse);
         writes.push(p);
         fs.writeFileSync(p + '.tmp', t); fs.renameSync(p + '.tmp', p);
       }
-    };
+    });
     const timers = [];
     const g = {};
     new Function('mp', 'require', 'log', 'setInterval', 'clearInterval', 'globalThis', block)(
@@ -382,7 +382,7 @@ function gameServer() {
     yes('no files yet is nothing to say', said.length === 0, said.join(' | '));
   } catch (err) {
     fail++;
-    console.log('FAIL  the game harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the game harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 

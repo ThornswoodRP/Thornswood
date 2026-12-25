@@ -71,13 +71,18 @@ function Read-ThornswoodGateVerbs([string]$Path = '') {
 #            only when main is at exactly that commit once it has fetched
 #            it, so a live run is held to the build Patrick gave his word
 #            for, and -Build never reaches the script. '' for any other verb.
+#   Commit   for any other verb, the full commit of main the line names with
+#            -Commit, or ''. The broker holds the run to that commit as it does
+#            a live verb's -Build, so a box-step card's yes covers the
+#            commit it named and no later merge (#5620); -Commit never reaches
+#            the script either. A live verb names its build with -Build.
 #   Lane     'read' for ping and for a verb verbs.json marks onlyReads, which
 #            changes nothing on the box: the broker's read lane runs it
 #            beside whatever else runs (#6231). 'change' for every other
 #            verb, which the broker runs one at a time.
 function Test-ThornswoodGateRequest {
     param([string]$Line, $Verbs)
-    $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Lane = 'change' }
+    $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Commit = ''; Lane = 'change' }
     try { $words = Split-ThornswoodGateLine $Line }
     catch { $r.Why = $_.Exception.Message; return $r }
     if ($words.Count -eq 0) { $r.Why = 'the line is empty: it names no verb. Nothing was run.'; return $r }
@@ -112,10 +117,18 @@ function Test-ThornswoodGateRequest {
             $i += 2
             continue
         }
+        # The commit any other verb is held to (#5620): the gate's own too.
+        if (-not $held -and $p -ceq 'Commit') {
+            if ($r.Commit) { $r.Why = '-Commit is given twice. Nothing was run.'; return $r }
+            if ($i + 1 -ge $words.Count -or $words[$i + 1] -cnotmatch '^[0-9a-f]{40}$') { $r.Why = ('-Commit takes the full 40 character commit of main that ' + $name + ' is to run from. Nothing was run.'); return $r }
+            $r.Commit = $words[$i + 1]
+            $i += 2
+            continue
+        }
         # Case sensitive here too, so -putback is not a second way to say -PutBack.
         $ruleName = @($rules.Keys | Where-Object { $_ -ceq $p })
         if (-not $ruleName.Count) {
-            $r.Why = ($name + ' through the gate takes ' + ((@(@($rules.Keys) + @($(if ($held) { 'Build' })) | Where-Object { $_ } | Sort-Object) | ForEach-Object { '-' + $_ }) -join ', ') + ', and not -' + $p + '. Nothing was run.')
+            $r.Why = ($name + ' through the gate takes ' + ((@(@($rules.Keys) + @($(if ($held) { 'Build' } else { 'Commit' })) | Where-Object { $_ } | Sort-Object) | ForEach-Object { '-' + $_ }) -join ', ') + ', and not -' + $p + '. Nothing was run.')
             return $r
         }
         if ($seen.ContainsKey($p)) { $r.Why = ('-' + $p + ' is given twice. Nothing was run.'); return $r }
@@ -149,6 +162,72 @@ function Test-ThornswoodGateRequest {
     return $r
 }
 
+# The commit of main a request is held to: a live verb's -Build, any other
+# verb's -Commit (#5620), or '' when its line names none.
+function Get-ThornswoodGateNamedCommit($Request) {
+    if ($Request.Build) { return [string]$Request.Build }
+    if ($Request.PSObject.Properties['Commit'] -and $Request.Commit) { return [string]$Request.Commit }
+    return ''
+}
+
+# What a Build-Content line is to the others in the gate's line (#10053):
+#   trial    -Stations, a measurement somebody asks for by hand, which no
+#            release waits for
+#   queued   -Queued, the build a merge group's checks wait for (#9130)
+#   release  any other, main's build or a hotfix's, which a release waits for
+# and '' for a line that is no Build-Content, or is no line at all. It only
+# orders callers: whether a line may run is Test-ThornswoodGateRequest's.
+function Get-ThornswoodGateContentPart([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
+    if ($words -ccontains '-Stations') { return 'trial' }
+    if ($words -ccontains '-Queued') { return 'queued' }
+    return 'release'
+}
+
+# The commit a -Queued Build-Content line names, or '' for any other line.
+function Get-ThornswoodGateQueuedCommit([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    $at = [Array]::IndexOf([string[]]$words, '-Queued')
+    if ($at -lt 0 -or $at + 1 -ge $words.Count -or $words[$at + 1] -cnotmatch '^[0-9a-f]{40}$') { return '' }
+    return $words[$at + 1]
+}
+
+# The heads of the merge queue's branches, out of GitHub's list of the refs
+# under refs/heads/gh-readonly-queue/main/ (git/matching-refs): each is the
+# commit of one merge group the queue holds.
+function Get-ThornswoodGateQueueHeads($Refs) {
+    return @($Refs | Where-Object { $_ -and [string]$_.ref -clike 'refs/heads/gh-readonly-queue/main/*' -and [string]$_.object.sha -cmatch '^[0-9a-f]{40}$' } | ForEach-Object { [string]$_.object.sha })
+}
+
+# The Deployments to Content a release or a merge group may be waiting for,
+# out of GitHub's list of them, newest first as GitHub gives it: the newest
+# ask for main's build, which stands for every older one, the newest
+# hotfix's, and the newest ask for each merge the queue holds now (#9130),
+# $QueueHeads. They are told apart as the deploy agent does
+# (tools/DeployAgent, ContentBuild.Payload and Agent.PassContent). An ask the
+# agent would refuse without building is none: no build comes of it, and the
+# agent refuses a queued merge's once its group has left the queue.
+function Get-ThornswoodGateReleaseAsks($Deployments, [string[]]$QueueHeads = @()) {
+    $main = $null
+    $hotfix = $null
+    $queued = [ordered]@{}
+    foreach ($d in @($Deployments | Where-Object { $_ })) {
+        $p = $d.payload
+        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
+        $builds = $p -and ([string]$d.task -in '', 'deploy') -and [string]$p.content -cmatch '^[0-9a-f]{64}$' -and [string]$p.server -cin 'dev', 'main'
+        if ($p -and $p.queued) {
+            $q = [string]$p.queued
+            if ($builds -and $QueueHeads -ccontains $q -and -not $queued.Contains($q)) { $queued[$q] = $d }
+            continue
+        }
+        $ask = if ($builds) { $d } else { $false }
+        if ($p -and $p.hotfix -is [bool] -and $p.hotfix) { if ($null -eq $hotfix) { $hotfix = $ask } }
+        elseif ($null -eq $main) { $main = $ask }
+    }
+    return @(@($main, $hotfix | Where-Object { $_ }) + @($queued.Values))
+}
+
 # The words as one Windows command line. No word from a line may hold a
 # double quote or a backslash (Split-ThornswoodGateLine and the patterns
 # already refuse them); the broker's own paths hold backslashes but never end
@@ -160,6 +239,21 @@ function Join-ThornswoodGateArgs([string[]]$Words) {
         if ($w.Contains('"')) { throw ('a word for the command line holds a double quote: ' + $w) }
         if ($w.Contains('\') -and ($w -notmatch '^[A-Za-z]:\\' -or $w.EndsWith('\'))) { throw ('a word for the command line holds a backslash and is not a folder path of the broker''s own: ' + $w) }
         if ($w -eq '' -or $w.Contains(' ')) { $out += ('"' + $w + '"') } else { $out += $w }
+    }
+    return ($out -join ' ')
+}
+
+# A child the broker ran, as its gate.log STEP line names it (#8859): the
+# program without its folder or .exe, then its words, leaving out git's -C
+# and the folder after it, and with every path cut to its last part, so the
+# line says which step it was without the box's folders.
+function Get-ThornswoodGateStepName([string]$File, [string[]]$Words) {
+    $leaf = { param([string]$w) if ($w -match '^(?:[A-Za-z]:[\\/]|file:|/)') { return (($w.TrimEnd('\', '/') -split '[\\/]')[-1]) } else { return $w } }
+    $name = [IO.Path]::GetFileNameWithoutExtension((& $leaf $File))
+    $out = @($name)
+    for ($i = 0; $i -lt $Words.Count; $i++) {
+        if ($Words[$i] -ceq '-C') { $i++; continue }
+        $out += (& $leaf $Words[$i])
     }
     return ($out -join ' ')
 }

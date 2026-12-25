@@ -22,7 +22,7 @@
        dressed in the riekling cut and footwraps instead.
     B  Home: confirming Whiterun sends her to its start spot, not its inn,
        and creation is over. She has 40 gold and nothing else, and one line
-       says her first steps are on the panel behind K. Elder is shown none.
+       says where her first steps are. Elder is shown none.
     C  Class and profession wait: before a class the seam turns her away.
        Picking Miner hands her a pickaxe; Smith and Platewright, a hammer.
     D  The first steps: the Cook gives the errand and names what is left;
@@ -47,14 +47,29 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'creation' });
+// The door list names each profile's account and its slots, as the live site
+// sends it: the starting purse is paid to as many of an account's characters
+// on a server as it has slots (#4670, #8982), and a profile on no account the
+// list names is not paid.
+const w = standIn.world({ name: 'creation', files: {
+  'private/allowed.json': { profiles: [1000, 1001, 1003], people: [
+    { id: 'acct-nell', profiles: [1000], retired: [], slots: 2 }, { id: 'acct-rikk', profiles: [1001], retired: [], slots: 2 },
+    { id: 'acct-mage', profiles: [1003], retired: [], slots: 2 }] }
+} });
 const id = w.idOf;
-const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
+// The creation cellar and its nine hold doors (Patrick, 20 Dec 2026).
+const CELLAR = w.creationCellar();
+const HALL = CELLAR.desc, HALL_POS = CELLAR.pos;
+function openDoor(a, town) { const press = CELLAR.open(a, town); w.run(300); return press; }
 const TAMRIEL = '3c:Skyrim.esm', START = [19189.1, -12006.5, -4558.4];   // Whiterun's start spot, chargen.json
 const TUNIC = '1be1a:Skyrim.esm', BOOTS = '1be1b:Skyrim.esm';
+const BREAD = '65c98:Skyrim.esm', WATER = '18042:Thornswood-Content.esp';
+const HAMMER = '5cae1:Skyrim.esm', INGOT = '5ace4:Skyrim.esm', LEATHER = 'db5d2:Skyrim.esm';
+const CHARCOAL = '15481:Thornswood-Content.esp';
 const RTUNIC = 'bfd98:Playable Rieklings.esp', RWRAPS = 'bfdb1:Playable Rieklings.esp';
 const RIEKLING = 'a6746:Playable Rieklings.esp';
-[TUNIC, BOOTS, RTUNIC, RWRAPS].forEach(function (d) { w.record(d, 'ARMO'); });
+const ROBE = '10cff1:Skyrim.esm', RROBE = 'bfd97:Playable Rieklings.esp';
+[TUNIC, BOOTS, RTUNIC, RWRAPS, ROBE, RROBE].forEach(function (d) { w.record(d, 'ARMO'); });
 const PICKAXE = 'e3c16:Skyrim.esm', IRON_ORE = '71cf3:Skyrim.esm', IRON_SEAM = '10dcc9:Skyrim.esm';
 w.record(IRON_SEAM, 'ACTI');
 
@@ -83,7 +98,8 @@ function newcomer(a) { const r = w.row(a); r.appearance = null; r.inventory = { 
 const NELL = newcomer(w.person(0xff001a00, { profileId: 1000, name: 'Nell', finished: false, cell: HALL, pos: HALL_POS }));
 const RIKK = newcomer(w.person(0xff001a01, { profileId: 1001, name: 'Rikk', finished: false, cell: HALL, pos: [HALL_POS[0] + 80, HALL_POS[1], HALL_POS[2]] }));
 const ELDER = w.person(0xff001a02, { profileId: 1002, name: 'Elder', cell: '1a26f:Skyrim.esm', pos: [BOARD_SPOT[0] + 300, BOARD_SPOT[1], BOARD_SPOT[2]] });
-const ALL = [NELL, RIKK, ELDER];
+const MAGE = newcomer(w.person(0xff001a03, { profileId: 1003, name: 'Mara', finished: false, cell: HALL, pos: HALL_POS }));
+const ALL = [NELL, RIKK, ELDER, MAGE];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
@@ -112,33 +128,117 @@ face(RIKK, id(RIEKLING));
 yes('A3 Rikk, a riekling, is dressed in the riekling cut and footwraps instead (' + packList(RIKK).join(', ') + ')',
     w.count(RIKK, id(RTUNIC)) === 1 && w.count(RIKK, id(RWRAPS)) === 1 && w.count(RIKK, id(TUNIC)) === 0 && w.count(RIKK, id(BOOTS)) === 0);
 
+// Review describes the server's grant tables before confirmation. Every class
+// and every profession half is checked against the actual inventory grant.
+const STARTER = panel(NELL).starter, RSTARTER = panel(RIKK).starter;
+const entryCounts = function(rows) {
+  const out = {};
+  for (const row of rows) out[row.item] = (out[row.item] || 0) + row.count;
+  return out;
+};
+const currentPack = function(actor) {
+  return entryCounts(w.row(actor).inventory.entries.map(row => ({ item: w.descOf(row.baseId), count: row.count })));
+};
+function equalCounts(a, b) {
+  const sorted = x => JSON.stringify(Object.entries(x).sort((a,b) => a[0].localeCompare(b[0])));
+  return sorted(a) === sorted(b);
+}
+yes('A4 the creation catalog lists the real ordinary and Riekling beginning packs',
+  equalCounts(entryCounts(STARTER.basics), currentPack(NELL)) && equalCounts(entryCounts(RSTARTER.basics), currentPack(RIKK)));
+yes('A4 the actual account purse is reflected in both starting packs', STARTER.gold === 40 && RSTARTER.gold === 40);
+yes('A4 a mage sees the correct fitted robe for their race', STARTER.professions.mage[0].item === ROBE && RSTARTER.professions.mage[0].item === RROBE);
+yes('A4 every actual catalog item has a readable name', [STARTER, RSTARTER].every(kit =>
+  [kit.basics,...Object.values(kit.classes),...Object.values(kit.professions)].flat().every(row => row.name && row.item !== row.name)));
+const rules = w.box().__thornswoodProgression;
+const C = w.box().__thornswoodCharacter;
+const jobs = Object.entries(rules.TABLE.professions).flatMap(([prof,row]) => prof === 'mage' ?
+  [[prof,'mage','destruction,restoration']] : Object.keys(row.halves).map(half => [prof,half,half]));
+const classes = Object.keys(rules.TABLE.classes);
+let kitProbe = 0;
+const escPages = require('../../tests/fixtures/esc-pages');
+const made = require('../../tests/fixtures/esc-character').creating;
+/* The real creation panel with these picks marked: what its Review says they start with, against the kit. */
+function review(kit, prof, half, choice, cls) {
+  const m = escPages();
+  m.feed(Object.assign(made(Date.now()), { starter: kit }));
+  m.win.thornswoodCreation.open();
+  const c = m.creation(), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const choose = name => c.content.all('.choice').find(n => n.querySelector('b').textContent === name).click();
+  const rows = () => { c.go('Review'); return c.content.all('.kit li').map(n => n.textContent); };
+  const words = list => list.map(row => row.uses ? row.name + ' (' + row.uses + ' uses)' : row.name === 'Gold' ? row.count + ' gold' : row.count + ' ' + row.name);
+  choose(cap(prof));
+  for (const sub of choice.split(',')) choose(cap(sub));
+  c.go('Class'); choose(cap(cls));
+  const expected = words(kit.basics.concat(kit.professions[half])).concat(prof === 'mage' ? '2 spell points' : [], words(kit.classes[cls]));
+  const same = JSON.stringify(rows()) === JSON.stringify(expected);
+  c.go('Profession'); choose('Choose later'); c.go('Class'); choose('Choose later');
+  return same && JSON.stringify(rows()) === JSON.stringify(words(kit.basics));
+}
+for (const [prof, half, choice] of jobs) {
+  const cls = classes[kitProbe % classes.length];
+  const probe = w.person(0xff002b00 + kitProbe++, { profileId: 2000 + kitProbe, finished:false,
+    inventory:{entries:[]}, thornswoodChargen:{stage:'choosing',at:1} });
+  const before = JSON.stringify(w.row(probe).inventory);
+  const kit = C.forPanel(rules.fresh(), true, probe).starter;
+  yes('A5 Review is read-only for ' + half + ' / ' + cls, JSON.stringify(w.row(probe).inventory) === before);
+  C.command('/pick', ['/pick','profession',prof,choice], probe, 2000+kitProbe, () => {});
+  C.command('/pick', ['/pick','class',cls], probe, 2000+kitProbe, () => {});
+  yes('A5 actual supplies match the preview for ' + half + ' / ' + cls,
+    equalCounts(entryCounts(kit.professions[half].concat(kit.classes[cls])), currentPack(probe)));
+  yes('A5 Review renders actual supplies and clears them when choices are deferred for ' + half + ' / ' + cls,
+    review(STARTER, prof, half, choice, cls));
+}
+yes('A5 exhausted/unresolved purse eligibility does not promise forty gold',
+  C.forPanel(rules.fresh(), true, 0xff002b00).starter.gold === 0);
+yes('A5 the starting catalog stays off the world screen', C.forPanel(rules.fresh(), false, NELL).starter === undefined);
+
 // ---------------------------------------------------------------- B. home --
 heardAt = w.heard(NELL).length;
+const bed = w.ref(0xff2000e0, { base: '1a2b3:Skyrim.esm', cell: HALL, pos: HALL_POS.slice() });
+yes('B0 nothing else in the cellar can be used: a bed there is refused', w.activate(bed, NELL).allowed === false);
+yes('B0 a town pick before any door is opened is refused', /open the door of the hold/.test(say(NELL, '/pick town whiterun')) && stage(NELL) === 'choosing');
+const door = openDoor(NELL, 'whiterun');
+yes('B0 the Whiterun door is answered by the server and the engine opens nothing', door.allowed === false && door.opened === false);
+yes('B0 it brings the panel back on creation with Whiterun chosen, and she stays in the cellar',
+    panel(NELL).creating === true && (panel(NELL).hallDoors || {}).town === 'whiterun' && w.row(NELL).worldOrCellDesc === HALL);
 say(NELL, '/pick town whiterun');
 w.run(3000);
 const row = w.row(NELL);
 yes('B1 confirming Whiterun sends her to its start spot, not its inn (' + row.worldOrCellDesc + ' ' + row.pos.map(Math.round).join(',') + ')',
     row.worldOrCellDesc === TAMRIEL && Math.hypot(row.pos[0] - START[0], row.pos[1] - START[1]) < 50);
 yes('B1 and creation is over', stage(NELL) === 'done' && !panel(NELL).creating);
-yes('B2 she has 40 gold and nothing else but her clothes (' + packList(NELL).join(', ') + ')',
-    w.count(NELL, 0xf) === 40 && packList(NELL).length === 3);
-yes('B3 one line says her first steps are on the panel behind K (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
-    w.heardSince(NELL, heardAt).filter(function (l) { return l === 'Your first steps in Whiterun are on the panel behind K.'; }).length === 1);
+yes('B2 she has 40 gold, clothes, two bread and two clean water (' + packList(NELL).join(', ') + ')',
+    w.count(NELL, 0xf) === 40 && w.count(NELL,id(TUNIC)) === 1 && w.count(NELL,id(BOOTS)) === 1 &&
+    w.count(NELL,id(BREAD)) === 2 && w.count(NELL,id(WATER)) === 2 && packList(NELL).length === 5);
+yes('B3 one line says where her first steps are (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
+    w.heardSince(NELL, heardAt).filter(function (l) { return l === 'Your first steps in Whiterun are on First steps in the Esc menu.'; }).length === 1);
 yes('B4 Elder, made before any of this, is shown none', !panel(ELDER).firstSteps && !w.prop(ELDER, 'thornswoodFirstSteps'));
 
 // ------------------------------------------------- C. class and profession --
 w.moveTo(NELL, TAMRIEL, [START[0] + 60, START[1], START[2]]);
 yes('C1 before a class the seam turns her away (' + (w.activate(SEAM, NELL), w.run(300), last(NELL)) + ')',
-    last(NELL) === 'You have not chosen a class yet. Press K and choose one.' && w.count(NELL, id(IRON_ORE)) === 0);
+    last(NELL) === 'You have not chosen a class yet. Press Escape and choose one under Class.' && w.count(NELL, id(IRON_ORE)) === 0);
 heardAt = w.heard(NELL).length;
 say(NELL, '/pick class miner');
 yes('C2 picking Miner hands her a pickaxe (' + w.heardSince(NELL, heardAt).join(' | ') + ')', ch(NELL).cls === 'miner' && w.count(NELL, id(PICKAXE)) === 1);
 const before = packList(NELL).length;
 heardAt = w.heard(NELL).length;
 say(NELL, '/pick profession smith platewright');
-yes('C3 Smith and Platewright, a hammer (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
-    ch(NELL).prof === 'smith' && ch(NELL).half === 'platewright' && packList(NELL).length === before + 1 && /hammer/i.test(w.heardSince(NELL, heardAt).join(' ')));
+yes('C3 Smith and Platewright, a hammer and the first plateworking supplies (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
+    ch(NELL).prof === 'smith' && ch(NELL).half === 'platewright' && packList(NELL).length === before + 4 &&
+    [HAMMER, INGOT, LEATHER, CHARCOAL].every(function (item) { return w.count(NELL,id(item)) === 1; }) && /hammer/i.test(w.heardSince(NELL, heardAt).join(' ')));
 yes('C4 the pick step ticked', steps(NELL).pick === true);
+
+face(MAGE, 0x13746);
+say(MAGE, '/pick profession mage destruction,restoration');
+say(RIKK, '/pick profession mage destruction,restoration');
+yes('C5 the Mage pick gives one plain robe to a non-Riekling (' + last(MAGE) + ')', ch(MAGE).prof === 'mage' &&
+    w.count(MAGE, id(ROBE)) === 1 && w.count(MAGE, id(RROBE)) === 0);
+yes('C5 the Riekling Mage receives the fitted robe and keeps the starting tunic', ch(RIKK).prof === 'mage' &&
+    w.count(RIKK, id(RROBE)) === 1 && w.count(RIKK, id(ROBE)) === 0 && w.count(RIKK, id(RTUNIC)) === 1);
+yes('C5 a Smith receives neither Mage robe', w.count(NELL, id(ROBE)) === 0 && w.count(NELL, id(RROBE)) === 0);
+say(RIKK, '/pick profession mage destruction,restoration');
+yes('C6 repeating the Mage pick does not grant a second robe', w.count(RIKK, id(RROBE)) === 1);
 
 // ---------------------------------------------------------- D. first steps --
 function cook(a) { w.moveTo(a, WCOOK.cell, [WCOOK.pos[0] + 60, WCOOK.pos[1], WCOOK.pos[2]]); const m = w.heard(a).length; say(a, '/merchant e ' + COOK.toString(16)); return w.heardSince(a, m).filter(function (l) { return /^The Cook says: /.test(l); }).join(' | '); }
@@ -168,6 +268,8 @@ w.run(30000);
 yes('E1 she is made, with her steps finished, as she was',
     JSON.stringify([w.prop(NELL, 'thornswoodChargen'), ch(NELL).cls, ch(NELL).prof, w.prop(NELL, 'thornswoodFirstSteps')]) === kept);
 yes('E2 and the hall does not take her back', w.row(NELL).worldOrCellDesc !== HALL && stage(NELL) === 'done' && w.count(NELL, 0xf) === 40);
+yes('E3 both Mages still have one robe after restart and arrival',
+    w.count(MAGE, id(ROBE)) === 1 && w.count(RIKK, id(RROBE)) === 1);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

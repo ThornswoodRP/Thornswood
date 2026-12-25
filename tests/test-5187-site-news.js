@@ -75,10 +75,12 @@ async function main() {
   let t = load({});
   for (const c of require('./fixtures/news-picture-cases.json')) {
     const n = t.api.noteOf('A clearer character panel\n- Keep this text\n- ' + c.line, '2026-11-17T23:00:00Z');
-    yes('screenshot note: ' + c.line, JSON.stringify(n.image || null) === JSON.stringify(c.image) &&
+    yes('screenshot note: ' + c.line, JSON.stringify(n.images || []) === JSON.stringify(c.image ? [c.image] : []) &&
       n.details[0] === 'Keep this text' && (c.image ? n.details.length === 1 : n.details[1] === c.line));
   }
-  yes('bare image syntax does not become a screenshot', !t.api.noteOf('A clearer character panel\n![Panel](https://thornswood.net/news-panel.png)', null).image);
+  yes('bare image syntax does not become a screenshot', !t.api.noteOf('A clearer character panel\n![Panel](https://thornswood.net/news-panel.png)', null).images);
+  const three = t.api.noteOf('A clearer character panel\n- ![One](https://thornswood.net/news-one.png)\n- Another note\n- ![Two](https://thornswood.net/news-two.webp)\n- ![One](https://thornswood.net/news-one.png)', null);
+  yes('every screenshot of a release is kept, each once', three.images.map((i) => i.alt).join() === 'One,Two' && three.details.join() === 'Another note');
   const n = t.api.noteOf('Restarts are announced on Discord\n- Before the server restarts, #updates says when.\nAnd one plain line.\r\n- A second change.\n',
     '2026-11-11T21:20:11Z');
   yes('the first line is the title, "- " lines the details, any other line the text',
@@ -116,6 +118,17 @@ async function main() {
   news = t.api.newsOf(list, 'build-1.3.26');
   yes('a quiet Release is on the page as the quiet note: every release is news', news[0].title === 'Clearer install guide on the site' &&
       news[1].title === t.api.NEWS_QUIET);
+  // A hotfix (#9810) is the build main ran plus one fix, beside main's own.
+  const hot = list.concat([rel('build-1.3.27', 'The wolf is back', '2026-11-12T00:00:00Z', 'Hotfix build-1.3.27 on build-1.3.20'),
+    rel('build-1.3.29', 'The door opens', '2026-11-12T01:00:00Z', 'Hotfix build-1.3.29 on build-1.3.27'),
+    rel('build-1.3.28', 'A later build', '2026-11-12T00:30:00Z')]);
+  yes('while main is on a hotfix, its note is first and the build it stands on follows, none numbered between',
+      JSON.stringify(t.api.newsOf(hot, 'build-1.3.27').map((x) => x.title).slice(0, 3)) === JSON.stringify(['The wolf is back',
+        'The launcher knows which collection revision the server runs', 'Ten']));
+  yes('a hotfix on a hotfix has both notes', JSON.stringify(t.api.newsOf(hot, 'build-1.3.29').map((x) => x.title).slice(0, 3)) ===
+      JSON.stringify(['The door opens', 'The wolf is back', 'The launcher knows which collection revision the server runs']));
+  yes('the next build of main\'s own lists main\'s builds alone', JSON.stringify(t.api.newsOf(hot, 'build-1.3.28').map((x) => x.title).slice(0, 2)) ===
+      JSON.stringify(['A later build', 'Clearer install guide on the site']));
   const many = Array.from({ length: 20 }, (_, i) => rel('build-1.3.' + i, 'Note ' + i, '2026-11-10T00:00:00Z'));
   news = t.api.newsOf(many, 'build-1.3.19');
   yes('at most twelve, the newest', t.api.NEWS_KEEP === 12 && news.length === 12 && news[0].title === 'Note 19' && news[11].title === 'Note 8');
@@ -180,4 +193,4 @@ async function main() {
 main().then(() => {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
-}, (e) => { console.log('FAIL  ' + (e && e.stack)); process.exitCode = 1; });
+}, (e) => { console.log('FAIL  ' + String(e && e.stack).replace(/\n/g, '\n      ')); process.exitCode = 1; });

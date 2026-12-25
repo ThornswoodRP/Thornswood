@@ -23,6 +23,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const GAMEMODE = path.join(REPO_DIR, 'game/gamemode.js');
 const source = fs.readFileSync(GAMEMODE, 'utf8');
@@ -74,11 +75,13 @@ function engine(count, options = {}) {
   const home = id => [100 + (id % 8) * 50, 100 + Math.floor(id / 8) * 50, height(id)];
   for (const id of ids) states.set(id, {pos:home(id), rot:[0,0,0], cellOrWorld:60, isDead:false, isDisabled:false,
     aggression:0, confidence:3, factions:[], combatTarget:0, canSwim:false, canFly:false, immobile:false,
-    aggroRadius:[0,0,0], meleeReach:128, meleeAllowance:32, isHuman:false});
+    aggroRadius:[0,0,0], meleeReach:128, meleeAllowance:32, isHuman:false,
+    walkSpeed:80.1, runSpeed:370});  // getNpcAIState's walk and run (#7312)
   const data = {version:1, plugins:['Skyrim.esm'], keep:ids.map(id => [id.toString(16) + ':Skyrim.esm', 'a:Skyrim.esm',
     '3c:Skyrim.esm', home(id), 2048, 45, 'animal', 'farm', null, 1000, 'farm', options.ambush && options.ambush.includes(id) ? 2 : 0])};
-  const native = {
+  const native = standInEngine({
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     getIdFromDesc: desc => parseInt(desc.split(':')[0], 16),
     getDescFromId: id => id.toString(16) + ':Skyrim.esm',
     loadNpcBatch(cursor, limit) {
@@ -106,7 +109,7 @@ function engine(count, options = {}) {
     },
     stopNpcMovement() {},
     serverNpcAttack: () => false
-  };
+  });
   const api = new Proxy(native, {get(target, key) {
     if (typeof target[key] === 'function') calls.set(key, (calls.get(key) || 0) + 1);
     return target[key];
@@ -276,7 +279,8 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
   const ctx = {
     require, setTimeout, clearTimeout, Date, serverRunId: () => 'run', removeSpawned() {}, mintedEntry: () => false,
     __filename: GAMEMODE, log: line => logs.push(line),
-    mp: {getServerSettings: () => ({thornswoodServer:'dev', loadOrder:['Skyrim.esm']}), prepareNpcLoad() {}},
+    mp: standInEngine({getServerSettings: () => ({thornswoodServer:'dev', loadOrder:['Skyrim.esm']}), prepareNpcLoad() {}, setAttackTimings() {}}),
+    ATTACK_TIMINGS: {},
     NPC_POPULATION_DATA: {plugins:['Skyrim.esm'], keep:[['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']]},
     createPrivateMerchantLedger: () => ({}),
     createNpcMerchantPurses: () => ({shutdown() {}}),

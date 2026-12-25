@@ -37,6 +37,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 
@@ -149,7 +150,7 @@ yes('T7 ...the same halves the loom row in BENCH_ACCESS names', !!loom &&
 const expert = clone(data); expert.who = { anyone: false, halves: { haberdasher: 'expert' } };
 yes('T8 expert is a rank the list may name, as RANK_LADDER has it', dye.checkDyes(expert).length === 0 &&
     /const RANK_LADDER = \['novice', 'advanced', 'expert', 'master'\];/.test(gm));
-const water = /waterItems: \{ empty: '([^']+)', full: '([^']+)' \}/.exec(gm);
+const water = /waterItems: \{ empty: '([^']+)', full: '([^']+)'/.exec(gm);
 const waterless = data.dyes.filter((d) => !water || !d.inputs.some((p) => p.item === water[2])).map((d) => d.id);
 yes('T5 every dye takes a bottle of water, the record the needs code fills', !!water && waterless.length === 0, waterless.join(', '));
 
@@ -276,7 +277,7 @@ const bodyEnd = gm.indexOf('/** Puts one character\'s stored appearance through 
 let bodyShapeGuard = null;
 try {
   bodyShapeGuard = new vm.Script(gm.slice(bodyStart, bodyEnd) + '\n;({ bodyShapeGuard, BODY_APPEARANCE_FIELDS })')
-    .runInNewContext({ mp: { getServerSettings: () => ({}) } });
+    .runInNewContext({ mp: standInEngine({ getServerSettings: () => ({}) }) });
 } catch (e) { bodyShapeGuard = null; }
 yes('A0 the gamemode\'s bodyShapeGuard is found and runs', !!bodyShapeGuard && bodyStart > 0 && bodyEnd > bodyStart);
 const fields = bodyShapeGuard ? bodyShapeGuard.BODY_APPEARANCE_FIELDS : [];

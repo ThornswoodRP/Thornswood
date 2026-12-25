@@ -38,11 +38,19 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
 const src = read('game/gamemode.js');
 const front = read('game/plugins/thornswood-front.js');
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
 const chatJs = read('game/ui/thornswood-chat.js');
 const page = read('game/ui/thornswood-select.js');
 
@@ -78,7 +86,7 @@ const ACTOR = 0xff000000;
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn, ms) { r.intervals.push({ fn: fn, ms: ms }); return r.intervals.length; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { thornswoodMostOnline: 3, maxPlayers: 5, privDir: PRIV }; },
       getUserByActor: function (actorId) {
         return r.online.some(function (o) { return o.actorId === actorId; }) ? actorId - ACTOR : -1;
@@ -91,7 +99,7 @@ const ACTOR = 0xff000000;
         return null;
       },
       kick: function (userId) { r.kicked.push(userId); r.order.push('kick ' + userId); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: text }); r.order.push('told ' + p); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });
@@ -145,12 +153,12 @@ const ACTOR = 0xff000000;
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: true }; },
       getUserByActor: function (actorId) { return actorId === ACTOR + 700 ? 7 : -1; },
       get: function () { return undefined; },
       kick: function (u) { r.kicked.push(u); r.order.push('kick'); }
-    },
+    }),
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: what }); r.order.push('line'); }
   };
   box.globalThis = box;
@@ -181,12 +189,12 @@ const ACTOR = 0xff000000;
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { thornswoodLoadOrderRefuse: true }; },
       getUserByActor: function (actorId) { return actorId === ACTOR + 12 ? 7 : -1; },
       get: function () { return []; },
       kick: function (u) { r.kicked.push(u); r.order.push('kick'); }
-    },
+    }),
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: what }); r.order.push('line'); }
   };
   box.globalThis = box;
@@ -225,7 +233,7 @@ const ACTOR = 0xff000000;
   };
   function load() {
     const w = { said: [], lines: [], kicked: [], timeouts: [], order: [] };
-    const mp = {
+    const mp = standInEngine({
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return Object.keys(WORLD).map(Number); }
         const a = WORLD[id];
@@ -240,7 +248,7 @@ const ACTOR = 0xff000000;
       getServerSettings: function () { return { privDir: PRIV }; },
       getUserByActor: function (a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
       kick: function (u) { w.kicked.push(u); w.order.push('kick ' + u); }
-    };
+    });
     const later = Date.now() + 600000;
     const g = {
       __thornswoodToProfile: function (pid, text) { w.said.push({ pid: pid, text: String(text) }); w.order.push('told ' + pid); },
@@ -256,7 +264,7 @@ const ACTOR = 0xff000000;
     };
     const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
       'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-      STAFF + '\nreturn globalThis.__thornswoodStaff;');
+      require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\nreturn globalThis.__thornswoodStaff;');
     w.api = run(mp, require, g, { log: function () { } }, URL, Buffer, function () { },
       function (n, fn) { return fn; }, function () { return 1; },
       function () { return 0; }, function () { },
@@ -288,11 +296,11 @@ const ACTOR = 0xff000000;
   yes('a ban the door names: told, and the same sentence as { end } on the line, before the kick',
       w.to(4001).length === 1 && /^You are banned from Thornswood/.test(w.to(4001)[0]) &&
       w.endsTo(4001).length === 1 && w.endsTo(4001)[0] === w.to(4001)[0] && w.kicked.length === 0);
-  yes('a character dead for good: told, and the same sentence as { end }, before the kick',
-      w.to(6006).length === 1 && /^This character has died for good/.test(w.to(6006)[0]) &&
-      w.endsTo(6006).length === 1 && w.endsTo(6006)[0] === w.to(6006)[0]);
+  // Played on in the Soul Cairn since #7475, so no session of the dead ends.
+  yes('a character dead for good: no end line, and no kick is set',
+      w.to(6006).length === 0 && w.endsTo(6006).length === 0);
   w.fire();
-  yes('then both kicks', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) >= 0);
+  yes('then the ban\'s kick, and none for the dead', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) < 0);
   w.api.banSweep();
   yes('and the next sweep says neither again', w.to(4001).length === 1 && w.endsTo(4001).length === 1);
 })();
@@ -369,22 +377,25 @@ function game() {
               net: { up: true, created: 0, destroyed: 0, answered: 0 } };
   const box = {
     Date: { now: function () { return g.now; } }, Math: Math, Number: Number, String: String, JSON: JSON,
-    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
+    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', ADDRESS: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 4242, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     guard: function (name, fn) { return fn; },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Game: {
         getPlayer: function () {
           return { getPositionX: function () { return 0; }, getPositionY: function () { return 0; },
@@ -401,7 +412,7 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
+  vm.runInContext(MENU_PHASE + idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
                   ' set endAsked(v) { sessionEndAsked = v; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;

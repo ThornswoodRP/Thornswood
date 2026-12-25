@@ -153,7 +153,9 @@ if ($sums.ContainsKey('gamemode.js') -and (Test-Path -LiteralPath $gm)) {
   else {
     $said = @(& $nd.Source --check $gm 2>&1)
     if ($LASTEXITCODE -ne 0) {
-      $bad += ('gamemode.js does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
+      # Its exit code and which node said it, too: a node that ends without a
+      # word left only "does not parse:" and nothing to go on (#8095).
+      $bad += ('gamemode.js does not parse: ' + $nd.Source + ' --check ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
     }
   }
 }
@@ -200,9 +202,22 @@ $log      = Join-Path $Root 'server.log'
 # #1967 rather than registering them again, and on a task at 1 it would have
 # put the server back to Normal.
 function TaskShape {
-  $t = Get-ScheduledTask -TaskName $Task -EA SilentlyContinue
-  if (-not $t) { return }
-  $high = @($t.Actions | Where-Object { [string]$_.Arguments -like '*start "" /b /wait /high *' }).Count -gt 0
+  # The task is read by its name in the root folder, where the installer
+  # registers it, through the Task Scheduler's own interface
+  # (Schedule.Service). Get-ScheduledTask finds a task by walking every task,
+  # and the walk fails when another process deletes a task during it (#7414);
+  # with -EA SilentlyContinue that read as no task, so this said nothing about
+  # a task that was there (#8273). Only "not there" (0x80070002) is no task.
+  try {
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
+    $t = $svc.GetFolder('\').GetTask($Task).Definition
+  } catch {
+    if ($_.Exception.HResult -ne -2147024894) { 'could not read the task ' + $Task + ' to see whether it is the one the installer makes: ' + $_.Exception.Message.Trim() }
+    return
+  }
+  $high = $false
+  for ($i = 1; $i -le $t.Actions.Count; $i++) { if ([string]$t.Actions.Item($i).Arguments -like '*start "" /b /wait /high *') { $high = $true } }
   if ($t.Settings.Priority -eq 1 -and $high) { return }
   $why = @()
   if ($t.Settings.Priority -ne 1) { $why += ('its priority is ' + $t.Settings.Priority + ', not 1') }
@@ -237,6 +252,24 @@ function Held {
   return $script:heldBy.Count -gt 0
 }
 
+# The server's task, started and stopped by its name, once each time, and a
+# refusal said with what Windows answered (#8291). Until 21 Dec the stop and
+# both starts passed -EA SilentlyContinue, so a refused start said nothing and
+# the swap heard of it only as nothing answering on the ports. A refused start
+# is said here and the health check after it then fails as before; a refused
+# stop is said and the process on the port is still ended by StopOurs.
+# Start-ScheduledTask and Stop-ScheduledTask by name did not fail under task
+# churn (0 of 300, #8291); the walk that does is Get-ScheduledTask's, which
+# TaskShape no longer uses (#8273).
+function StartOurTask {
+  try { Start-ScheduledTask -TaskName $Task -EA Stop }
+  catch { 'COULD NOT START the task ' + $Task + ', so nothing was started: ' + $_.Exception.Message.Trim() }
+}
+function StopOurTask {
+  try { Stop-ScheduledTask -TaskName $Task -EA Stop }
+  catch { 'COULD NOT STOP the task ' + $Task + ' (' + $_.Exception.Message.Trim() + '), so what holds UDP ' + $port + ' is ended by its process alone' }
+}
+
 function StopOurs {
   # The process on this root's own port and nothing else. Matching every
   # node.exe running skymp5-server took the dev server down with the live one
@@ -258,7 +291,10 @@ function StopOurs {
   # and then two seconds more, and the renames were tried ten times over.
   $held = @(Get-ThornswoodProcessHeld $pids)
   $ThornswoodNotHeld
-  Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  # Asked first to write every save and stop (#9056); only what is still
+  # running after that is ended.
+  Request-ThornswoodSavedStop $held $Root
+  StopOurTask
   foreach ($p in $held) { 'stopped pid ' + $p.Id }
   Stop-ThornswoodProcessHeld $held
   # Once the process is gone, so is any restart.json it never read. The
@@ -440,7 +476,7 @@ if ($moved -and $null -ne $ReleaseKeys -and $placed -contains 'server-settings.j
 if ($moved) {
   'swapped in ' + $placed.Count + ' file(s), the ones they replaced are in ' + $prevDir
   TaskShape
-  Start-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  StartOurTask
   'started, giving it ' + $Wait + ' seconds to answer on UDP ' + $port + ' and on ' + $resPort
   if (Answering) {
     'PASS: the server is answering on ' + $resPort + ', game port ' + $port + ', pid ' + ($heldBy -join ', ')
@@ -473,7 +509,7 @@ if ($moved) {
 'putting the previous files back'
 PutBack
 TaskShape
-Start-ScheduledTask -TaskName $Task -EA SilentlyContinue
+StartOurTask
 if (Answering) {
   'the previous files are back and the server is answering on ' + $resPort + ' again'
   Set-ThornswoodRestartNotice -Root $Root -State back
@@ -654,7 +690,7 @@ foreach ($rel in @($Parse)) {
   if ($isJs) { $said = @(& $tool.Source --check $p 2>&1) }
   else { $said = @(& $tool.Source -c "import ast,sys; ast.parse(open(sys.argv[1],'rb').read(), sys.argv[1])" $p 2>&1) }
   if ($LASTEXITCODE -ne 0) {
-    $bad += ($rel + ' does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
+    $bad += ($rel + ' does not parse: ' + $tool.Source + ' ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
   }
 }
 if (${function:ExtraCheck}) { $bad += @(ExtraCheck | Where-Object { $_ }) }

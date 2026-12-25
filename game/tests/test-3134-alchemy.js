@@ -25,6 +25,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 function doc(p) { return fs.readFileSync(path.join(REPO_DIR, 'docs', p), 'utf8').split(CR).join(''); }
@@ -116,7 +117,7 @@ function server(store, opts) {
   opts = opts || {};
   const said = [], logs = [], credited = [], made = {};
   let clock = opts.clock || 1000;
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, info) { made[name] = info; },
     get: function (id, prop) {
       if (prop === 'profileId') { return id === NPC ? 0 : (id === OTHER ? 8 : 7); }
@@ -141,7 +142,7 @@ function server(store, opts) {
       if (id === APPLE) { return { record: { type: 'ALCH', editorId: 'Apple', fields: [] } }; }
       return null;
     }
-  };
+  });
   const box = { console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); } },
                 mp: mp, Date: clockDate(function () { return clock; }),
                 say: function (id, line) { said.push([id, line]); },
@@ -158,9 +159,9 @@ function server(store, opts) {
   // The lists, for MIXTURES' names.
   const T = {};
   new Function('T', 'mp', 'log', 'globalThis', 'holdsPerk', listsSrc + '\nT.MIXTURES = MIXTURES;')(
-    T, { makeProperty: function () {} }, function () {}, {}, function () { return false; });
+    T, standInEngine({ makeProperty: function () {} }), function () {}, {}, function () { return false; });
   box.MIXTURES = T.MIXTURES;
-  vm.runInNewContext(ALCHEMY, box);
+  vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + ALCHEMY, box);
   const A = box.__thornswoodAlchemy;
 
   const state = P.pickProfession(P.fresh(), 'alchemist', 'blightbrewer').state;
@@ -295,7 +296,9 @@ function fakeGame() {
   return {
     learned: learned, calls: calls,
     sp: {
-      Game: { getPlayer: function () { return {}; }, getFormEx: function (id) { return INGR[id] ? { id: id } : null; } },
+      // The order names each ingredient by plugin (#6245); this game has Skyrim.esm first.
+      Game: { getPlayer: function () { return {}; }, getFormEx: function (id) { return INGR[id] ? { id: id } : null; },
+              getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; }, getLightModByName: function () { return 0xffff; } },
       Ingredient: { from: function (f) {
         if (!f) { return null; }
         return { learnEffect: function (i) { calls.push([f.id, i]); learned[f.id] = (learned[f.id] || 0) | (1 << i); } };

@@ -99,8 +99,8 @@ const silenceBranch = (/if \(word === '\/silence'\) \{([\s\S]*?)\n    \}/.exec(s
 const unsilenceBranch = (/if \(word === '\/unsilence'\) \{([\s\S]*?)\n    \}/.exec(staff) || [])[1] || '';
 
 const party = read('game/ui/thornswood-party.js');
-const partyRows = party.slice(party.indexOf("html += '<div><h3>Your party</h3>';"), party.indexOf("html += '<div><h3>Friends</h3>';"));
-const friendRows = party.slice(party.indexOf("html += '<div><h3>Friends</h3>';"), party.indexOf("html += '<div><h3>Near you</h3>';"));
+const partyRows = party.slice(party.indexOf("html += '<div data-esc-part=\"party\"><h3>Your party'"), party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"));
+const friendRows = party.slice(party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"), party.indexOf("html += '<div data-esc-part=\"online\"><h3>Near you</h3>';"));
 
 const discord = read('bot/Apply-Discord.py');
 const botHolds = (/^HOLDS = \[([\s\S]*?)\]/m.exec(discord) || [])[1] || '';
@@ -180,9 +180,16 @@ yes('O1 offices.md gives Raven Rock its Citizen role and channels',
     /discord\.md#raven-rock/.test(page.offices));
 
 // ------------------------------------------------------------ V: voice
-yes('V0 staff.ts: /silence saves the end, and /unsilence saves the removal after checking for self-release',
-    /requireRestraintSave\(pid, function \(doc\) \{\s*doc\.silenced\[them\.pid\] = \{ until: Date\.now\(\) \+ mins \* 60000/.test(silenceBranch) &&
-    /if \(them\.pid === pid\) \{[^}]*return true;\s*\}[\s\S]*requireRestraintSave\(pid, function \(doc\) \{ delete doc\.silenced\[them\.pid\];/.test(unsilenceBranch));
+// The in-game words and the site's Live page (#9079) do a silence through
+// the same two doers, so the branches call them and the doers save.
+const silenceDoer = (/function silencePerson\(them, mins, reason, by, byName, extra\) \{([\s\S]*?)\n  \}/.exec(staff) || [])[1] || '';
+const unsilenceDoer = (/function unsilencePerson\(them, by, byName, extra\) \{([\s\S]*?)\n  \}/.exec(staff) || [])[1] || '';
+yes('V0 staff.ts: /silence saves the end, and /unsilence saves the removal of every silence on the person after checking for self-release (#4932, #4640)',
+    /silencePerson\(them, mins, reason, pid, me\)/.test(silenceBranch) &&
+    /var until = Date\.now\(\) \+ seconds \* 1000;\s*var why = restraintSaveWhy\(function \(doc\) \{\s*doc\.silenced\[them\.pid\] = /.test(silenceDoer) &&
+    /if \(why\) \{ return \{ ok: false/.test(silenceDoer) &&
+    /if \(samePerson\(pid, them\.pid\)\) \{[^}]*return true;\s*\}[\s\S]*unsilencePerson\(them, pid, me\)/.test(unsilenceBranch) &&
+    /var hushed = coveringOf\(state\.silenced, them\.pid\);[\s\S]*restraintSaveWhy\(function \(doc\) \{ hushed\.forEach\(function \(k\) \{ delete doc\.silenced\[k\]; \}\); \}\);\s*if \(why\) \{ return \{ ok: false/.test(unsilenceDoer));
 const staffPart = page.voice.slice(page.voice.indexOf('## Staff silence'), page.voice.indexOf('## Voice as words'));
 yes('V1 voice.md: ' + SILENCE_DEFAULT + ' minutes unless said, a day at most (' + SILENCE_MAX + ' minutes)',
     SILENCE_MAX === 24 * 60 && new RegExp('minutes if not ' + SILENCE_DEFAULT + ' \\(a day at most\\)').test(staffPart));
@@ -197,7 +204,7 @@ yes('V5 voice.md says one thing about the switches: the look-at prompt has the v
     !/The look-at prompt offers the same three/.test(page.voice) &&
     !/three switches for each friend and for each person in\s+your party/.test(page.voice) &&
     (page.voice.match(/look-at\s+prompt\s+offers\s+only\s+the\s+voice\s+switch/g) || []).length >= 1 &&
-    /party\s+rows\s+on\s+P\s+have\s+no\s+switches/.test(page.voice));
+    /party\s+rows\s+in\s+the\s+Esc\s+menu\s+have\s+no\s+switches/.test(page.voice));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

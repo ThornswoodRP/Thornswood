@@ -6,9 +6,11 @@ Dinners and desserts.
 - [Confectioner](cook/confectioner.md) makes the desserts. See the [Confectioner recipe list](../lists/cook-confectioner.md).
 
 The oven is either half, from novice. The cookpot is the
-Hearthcook's, from novice, so a confectioner at the pot is making
-their sister half and stops at novice meals.
-The grain mill is Hearthcook only.
+Hearthcook's, from novice, and opens for a Confectioner too, as the
+sister half: at the pot a confectioner stops at novice meals. The
+grain mill opens for a Hearthcook at advanced and for nobody else. Its
+one row, flour, is Hearthcook advanced work, because wheat is advanced
+farm work, and the sister half goes no further than novice.
 
 ## Salting and smoking
 
@@ -30,8 +32,8 @@ and what each one does are on the [Food](../food.md) page.
 
 ## What you are handed
 
-1 in Fortitude (+10% health recovery) and 1 in Endurance (+10
-stamina). The half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Food, once it is made
 

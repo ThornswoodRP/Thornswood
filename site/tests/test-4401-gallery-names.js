@@ -132,7 +132,7 @@ const remove = (name) => ask('DELETE', '/api/gallery/approved', Object.assign({}
     MEMBER = await signIn(PORT);
 
     // A picture sent to the gallery, a hub upload, and a small copy's folder.
-    let r = await ask('POST', '/api/gallery/submit?name=a.png&by=Ada', { 'content-type': 'image/png', cookie: memberCookie() }, PNG);
+    let r = await ask('POST', '/api/gallery/submit?name=a.png&by=Ada&alt=A%20test%20picture', { 'content-type': 'image/png', cookie: memberCookie() }, PNG);
     const shot = r.json && r.json.name;
     yes('a picture is sent to the gallery (' + r.status + ')', r.status === 200 && !!shot, r.body);
     r = await ask('POST', '/api/upload?name=notes.txt&by=Djinn', { 'content-type': 'text/plain', cookie: memberCookie() }, 'a hub upload\n');

@@ -25,13 +25,13 @@ sits in the launcher.
 
   SharpSRTP-LICENSE.txt
     Byte for byte LICENSE in https://github.com/jimm98y/SharpSRTP at commit
-    4a7015bc, the commit SharpSRTP 0.6.0's nuspec names (MIT), quoted in
+    342c74c9, the commit SharpSRTP 0.7.0's nuspec names (MIT), quoted in
     THIRD-PARTY.md under "SharpSRTP licence". Covers the DTLS-SRTP code
     compiled into the launcher for voice (#4823).
 
   SharpDTLS-LICENSE.txt
-    LICENSE in https://github.com/jimm98y/SharpDTLS at commit
-    2d9ce3c5, the commit named by SharpDTLS 0.0.2 (MIT). SharpSRTP
+    Byte for byte LICENSE in https://github.com/jimm98y/SharpDTLS at commit
+    d99c5bf7, the commit named by SharpDTLS 0.1.0 (MIT). SharpSRTP
     brings in this DTLS library.
 
   BouncyCastle-LICENSE.txt
@@ -57,6 +57,11 @@ sits in the launcher.
     Covers Avalonia and the rest of its 12.2.0 packages the launcher restores
     (Desktop, Win32, Skia, HarfBuzz, the Fluent theme and the others),
     compiled into the launcher.
+
+  Avalonia-WebView-LICENSE.txt
+    LICENSE from https://github.com/AvaloniaUI/Avalonia.Controls.WebView at
+    3df9183123403dfb0d079f876bed03f8c8c78353 (MIT). The Gallery video
+    window uses the installed Windows WebView2 Runtime.
 
   MicroCom-LICENSE.txt
     Byte for byte LICENSE in https://github.com/kekekeks/MicroCom at commit
@@ -128,7 +133,7 @@ sits in the launcher.
     unreachable on 1 November 2026 (#963).
 
 When a library's version moves in launcher/app/Thornswood.csproj (or vpk's
-VPK_VERSION in .github/workflows/merge-release.yml), refresh its text here
+VPK_VERSION in .github/actions/build-release/action.yml), refresh its text here
 from the new package or commit in the same pull request.
 
 When the recorded fork commit moves, refresh GPL-3.0.txt and AGPL-3.0.txt from

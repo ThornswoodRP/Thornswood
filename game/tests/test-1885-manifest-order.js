@@ -19,6 +19,7 @@ const REPO_DIR = require("path").join(__dirname, "..", "..");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const standInEngine = require("../../tests/stand-in-engine");
 const CR = String.fromCharCode(13);
 function read() {
   return fs.readFileSync(path.join.apply(path, [REPO_DIR].concat([].slice.call(arguments))), "utf8").split(CR).join("");
@@ -66,11 +67,31 @@ yes("the server manifest block is in the gamemode", block !== null);
       yes("main() calls each of them once", (main.match(/generateManifest\(/g) || []).length === 1 &&
           (main.match(/setupGamemode\(/g) || []).length === 1);
     }
+    // requireUncached loads gamemode.js. Since fork 0df8fb4 (#3196) it lives
+    // in gamemodeLoad.ts and index.ts imports it, so every requireUncached(
+    // in index.ts is a call, and each must be in setupGamemode (#4913).
     const setup = slice(index, "const setupGamemode = (", "\n};\n");
     const loads = (index.match(/requireUncached\(/g) || []).length;
     const inSetup = setup ? (setup.match(/requireUncached\(/g) || []).length : 0;
-    yes("the gamemode is loaded only from setupGamemode (every requireUncached call is in it)",
-        !!setup && inSetup >= 1 && loads === inSetup + 1);
+    const loader = readFork("skymp5-server/ts/gamemodeLoad.ts");
+    yes("index.ts takes requireUncached from gamemodeLoad.ts",
+        /^import \{ requireUncached \} from "\.\/gamemodeLoad";$/m.test(index));
+    yes("gamemodeLoad.ts defines it and calls it nowhere",
+        loader !== null && /^export function requireUncached\($/m.test(loader) && (loader.match(/requireUncached\(/g) || []).length === 1);
+    yes("the gamemode is loaded only from setupGamemode (every requireUncached call in index.ts is in it, " + inSetup + " of " + loads + ")",
+        !!setup && inSetup >= 1 && loads === inSetup);
+    const others = [];
+    (function walk(rel) {
+      let names = [];
+      try { names = fs.readdirSync(path.join(FORK, rel), { withFileTypes: true }); } catch (e) { return; }
+      for (const n of names) {
+        const r = rel + "/" + n.name;
+        if (n.isDirectory()) { if (n.name !== "node_modules") { walk(r); } continue; }
+        if (!/\.ts$/.test(n.name) || r === "skymp5-server/ts/index.ts" || r === "skymp5-server/ts/gamemodeLoad.ts") { continue; }
+        if (/requireUncached\(/.test(readFork(r) || "")) { others.push(r); }
+      }
+    })("skymp5-server/ts");
+    yes("and no other file in skymp5-server/ts calls it" + (others.length ? " (" + others.join(", ") + ")" : ""), others.length === 0);
     yes("setupGamemode is called nowhere but main()",
         (index.match(/setupGamemode\(/g) || []).length === 1 && !!main && /setupGamemode\(/.test(main));
     yes("generateManifest is synchronous: not async and returns void",
@@ -180,7 +201,7 @@ function start(opts) {
   const box = opts.box || {};
   box.require = function (name) { return name === "fs" ? d.fs : name === "path" ? path.posix : null; };
   // The engine's whole-file write (#2740), onto the fake disk.
-  box.mp = { writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } };
+  box.mp = standInEngine({ writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } });
   box.console = { log: function () { d.out.push([].join.call(arguments, " ")); },
                   error: function () { d.err.push([].join.call(arguments, " ")); } };
   ["setInterval", "setTimeout", "setImmediate"].forEach(function (t) {

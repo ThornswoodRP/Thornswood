@@ -83,29 +83,27 @@ GATED = (STAFF, TASKS)
 
 COMMANDS = {
     'close': STAFF,
+    'claim': STAFF,
+    'reopen': STAFF,
     'test-task': TASKS,
     # Read-only. The real callback's permitted and refused viewers are
     # exercised alongside forum setup in test-testing-channels.py.
     'test-queue': FORUM,
+    # Anybody; the site says whether they pressed Send a picture in the game.
+    # test-group-logos.py runs it and its two staff buttons.
+    'logo': ANYBODY,
 }
 
 # Persistent buttons and menus, by their custom_id. One ending in a colon is
 # the start of a family of them.
 BUTTONS = [
-    ('thornswood:close', STAFF),       # Close ticket, on every ticket
+    ('thornswood:close', STAFF),
+    ('thornswood:ticket:claim', STAFF),
+    ('thornswood:ticket:reopen', STAFF),       # Close ticket, on every ticket
     ('thornswood:ticket', ANYBODY),    # the ticket panel: one open, a cooldown
     ('thornswood:ticket:', ANYBODY),   # each ticket desk's panel (#3317), the same
     ('thornswood:hold:', ANYBODY),     # pick a hold: Member or staff, pick_hold
     ('thornswood:ping:', ANYBODY),     # ping roles in #welcome: Member, Playtester or staff, toggle_ping
-    # A Jarl's office buttons (#2551): only the Jarl of a hold, for their own
-    # hold, and nobody while two accounts hold that Jarl role: office_press
-    # and office_change. bot/tests/test-2551-hold-offices.py presses them.
-    ('thornswood:office:', ANYBODY),
-    # A faction Leader's member buttons (#3317): only the Leader of a
-    # faction, for their own faction, and nobody while two accounts hold
-    # that Leader role: faction_press and faction_change.
-    # bot/tests/test-3317-faction-panel.py presses them.
-    ('thornswood:faction:', ANYBODY),
     # Report a problem in #test-findings (#3155): playtesters and staff, five
     # an hour each, problem_refusal. bot/tests/test-3155-problems.py holds it.
     ('thornswood:problem', ANYBODY),
@@ -328,11 +326,11 @@ yes('and every command written down here is still registered%s'
 hook = inspect.getsource(bot.Thornswood.setup_hook)
 VIEWS = re.findall(r'add_view\((\w+)\((?:desk)?\)\)', hook)
 yes('setup_hook registers the ticket panel and each ticket desk\'s (#3317), the '
-    'ticket tools, the hold panel, the ping buttons in #welcome, the office panel '
-    '(#2551), the faction panel (#3317), Report a problem (#3155) and no other panel '
-    '(the Live smoke rows are gone)',
-    sorted(VIEWS) == ['FactionPanel', 'HoldPanel', 'OfficePanel', 'PingPanel',
-                      'ProblemPanel', 'TicketPanel', 'TicketPanel', 'TicketTools']
+    'ticket tools, the hold panel, the ping buttons in #welcome, '
+    'Report a problem (#3155) and no other '
+    'panel (the Live smoke rows and the see-all button of #7535 are gone)',
+    sorted(VIEWS) == ['HoldPanel', 'PingPanel', 'ProblemPanel',
+                      'TicketPanel', 'TicketPanel', 'TicketTools']
     and 'live_smoke' not in hook
     and hook.count('add_view(') == len(VIEWS))
 
@@ -405,14 +403,15 @@ def world():
 
 def refusal_for(gate, guild, label=''):
     if gate == STAFF:
-        return 'Staff close these'
+        return 'Only staff can claim or reopen' if 'claim' in label or 'reopen' in label else 'Staff close these'
     return 'post test tasks'
 
 
 POINTS = entry_points()
 yes('/close, the Close ticket button and /test-task are what this runs',
     sorted(l for l, _, _ in POINTS) == sorted(
-        ['/close', '/test-task', 'the thornswood:close button']))
+        ['/close', '/claim', '/reopen', '/test-task', 'the thornswood:close button',
+         'the thornswood:ticket:claim button', 'the thornswood:ticket:reopen button']))
 
 for label, gate, run in POINTS:
     for roles in OUTSIDERS[gate]:
@@ -467,8 +466,8 @@ for name in STAFF_ROLES:
     ask, ticket = close_as(Person([name]))
     yes('%s closes a ticket: archived, locked and written down' % name,
         ask.response.said and ask.response.said[0][0].startswith('Closed by')
-        and ticket.edited and ticket.edited[0].get('archived')
-        and ticket.edited[0].get('locked') and len(BOOK) == 1)
+        and ticket.edited == [{'locked': True}, {'archived': True}]
+        and len(BOOK) == 1)
 
 for name in TASK_ROLES:
     # No test-tasks forum and no dev-test-tasks forum, so nothing is posted.
@@ -477,7 +476,9 @@ for name in TASK_ROLES:
         guild = Server()
         ask = Ask(Person([name]), guild, Posted('general'))
         kw = {} if tag is None else {'tag': tag}
-        asyncio.run(LEAVES['test-task'].callback(ask, title='x', body='x', **kw))
+        asyncio.run(LEAVES['test-task'].callback(ask, title='x', body='x', area='In-Game', race='Any',
+                                                 profession='Any', half='Any', character_class='Any',
+                                                 hold='Any', **kw))
         yes('%s gets past the test task gate (%s)' % (name, tag or 'Main'),
             ask.response.said and want in ask.response.said[-1][0])
 

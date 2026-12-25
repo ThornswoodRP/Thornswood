@@ -18,7 +18,7 @@
 
     C  every #channel the readme names is one the build makes, or one of the
        three the plan keeps by name that something else makes (KEPT below);
-    H  every count of hold roles the readme gives is the number of Jarl and
+    H  every count of hold roles the readme gives is the number of seat and
        Citizen roles in the plan;
     S  the readme's STAFF_ROLES default is the bot's, and it never says a
        role in that default is not staff;
@@ -74,8 +74,9 @@ for (const line of LAYOUT.slice(rolesAt < 0 ? LAYOUT.length : rolesAt).split('\n
   const m = /^\| ([^|]+?) \| #[0-9A-F]{6} \|/.exec(line);
   if (m) roleRows.push(m[1]);
 }
-const HOLD_ROLES = roleRows.filter((r) => /^(Jarl|Citizen) of /.test(r)).length;
-yes('the plan has its hold roles, Jarl and Citizen (' + HOLD_ROLES + ')', HOLD_ROLES > 0);
+// Raven Rock's seat is a Councilor's (#10099).
+const HOLD_ROLES = roleRows.filter((r) => /^(Jarl|Councilor|Citizen) of /.test(r)).length;
+yes('the plan has its hold roles, a seat and a Citizen each (' + HOLD_ROLES + ')', HOLD_ROLES > 0);
 
 const ranks = [];
 const councilAt = LAYOUT.indexOf('| Category | Its space | Lead | Ranks under the lead |');

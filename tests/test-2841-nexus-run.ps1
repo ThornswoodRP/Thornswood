@@ -189,6 +189,7 @@ Yes '  and so is a path out of -PackRoot' $threw
 
 # ---- 4. the runner's half against the stand-in ------------------------------------
 $node = Get-Command node -ErrorAction SilentlyContinue
+$shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
 $pwshExe = (Get-Process -Id $PID).Path
 $key = New-ThornswoodSealKey
 function RunnerHalf([string]$line, [hashtable]$envs) {
@@ -225,6 +226,7 @@ $r = RunnerHalf 'Ship -Channel main' @{ THORNSWOOD_NEXUS_API_KEY = 'not-a-real-k
 Yes 'a line outside the file is refused on the runner too' ($r.Code -eq 1 -and $r.Log -match 'STOP' -and -not $r.Sealed)
 
 if (-not $node) { Skip 'the runs against the stand-in Nexus need node' }
+elseif ($shallow) { Skip "the runs against the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)" }
 else {
     $standinKey = 'standin-' + [Guid]::NewGuid().ToString('N')
     $psi = New-Object Diagnostics.ProcessStartInfo
@@ -288,6 +290,12 @@ Yes '  only once the environment lets in main alone' ($sk.IndexOf("`$names[0] -n
 Yes '  and after Nexus takes the key' ($sk.IndexOf('if (-not (Test-Key)) { Die ''Nexus takes the key, but its account does not own both of our mods, so it is not put on GitHub.') -lt $sk.IndexOf('gh secret set NEXUS_API_KEY'))
 $nx = Text 'scripts/release/Nexus.ps1'
 Yes 'Nexus.ps1 sends a cloud session to Nexus-Run, not to a variable of its own' ($nx.Contains('A cloud session holds none: run the script through pwsh scripts/release/Nexus-Run.ps1') -and -not $nx.Contains('In a cloud session it is the environment variable'))
+
+# The exit codes the header promises (#4767): a script ended at its time
+# limit leaves the runner with 124, which the ENDED line carries back.
+$nrText = (Text $nr) -replace "`r`n", "`n"
+Yes 'the runner''s half ends a script at its timeoutMinutes with 124' ($nrText -match '(?s)WaitForExit\(\[int\]\$req\.Minutes \* 60000\)\) \{\s*\$proc\.Kill\(\$true\).*?\$code = 124\s*\}')
+Yes '  and the header says 124 is that, beside the script''s own code and 1' ($nrText -match "(?s)Exit code: the script's own; 124 when it ran past its timeoutMinutes in\s+scripts\\release\\nexus-verbs\.json and was ended on the runner; or 1 when it\s+was refused or the answer could not be read\.")
 
 # The session's half refuses a bad line before it asks GitHub for anything.
 $psi = New-Object Diagnostics.ProcessStartInfo

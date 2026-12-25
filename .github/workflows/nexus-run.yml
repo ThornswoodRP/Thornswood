@@ -84,6 +84,8 @@ jobs:
       # of kept builds is what actions: read is for.
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       - name: Run the script
         shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
@@ -99,7 +101,7 @@ jobs:
 
       - name: Upload the sealed output
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nexus-run-sealed
           path: ${{ runner.temp }}/nexus-run-sealed/nexus-run.sealed

@@ -277,12 +277,18 @@ async function launcherHalf() {
     await f.admit(connection,42);
     await f.send({do:'send-outcome',n:connection,answer:outcome});
     await f.send({do:'mode',mode:'yell'});
-    await f.send({do:'close',n:connection});
+    if (outcome === 'pending') await f.send({do:'close',n:connection});
     const report=f.host('debug').filter(s=>s.startsWith('{"event":"voice_socket_closed"'))
       .map(JSON.parse).find(s=>s.peer===42);
     const expectedError=outcome==='cancel'?'TaskCanceledException':expected==='failed'?'ConnectionClosedPrematurely':'';
     yes('native close distinguishes a '+outcome+' send without claiming delivery',
         !!report && report.sendState===expected && report.unwritten>0 && report.writeError===expectedError);
+    if (outcome === 'pending') continue;
+    yes('a '+outcome+' write retires the socket before any read timeout',
+        !!report && report.reason === 'send' && f.closed(connection));
+    await f.advance(2400);
+    yes('a '+outcome+' write reconnects with a fresh token without a server close',
+        f.dials().length === 2 && /^fresh-/.test(f.dials()[1].protocols[1]));
   }
 
   for (const l of launchers) {
@@ -336,7 +342,7 @@ function chatHalf() {
   yes('a pong is not a chat line', !p.lines.some((l) => /pong/.test(l)));
   p.clock.advance(75000);
   yes('seventy seconds of silence is said as a lost server',
-      ws.closed && p.lines.some((l) => /lost the server/.test(l)));
+      ws.closed && p.lines.some((l) => /lost its connection/.test(l)));
   p.clock.advance(3000);
   yes('and it tries again', p.made.length === 2);
   yes('having asked the front for a token of its own, for its character', p.asks[0] === 'token? 7');
@@ -362,7 +368,7 @@ launcherHalf().then(() => {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 }).catch(async (e) => {
-  console.log('FAIL  the harness itself: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   for (const l of launchers) { await l.quit(); }
   process.exitCode = 1;
 });

@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 18 November 2026.
+Last changed: on the day this wording reaches main.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -20,7 +20,8 @@ support tickets.
 - Playing sends the server your character, where it is and what it does, and
   what you type in chat.
 - Voice goes straight from one launcher to another and is not recorded, so the
-  people in a voice room see each other's internet address (below).
+  people in a voice room see each other's internet address, and Google's
+  address server sees yours when voice connects (below).
 - Ask for deletion in the Discord and it is done.
 - There is no advertising tag on this site. Cloudflare counts how often each
   page is opened and how fast it loads, with no cookie (below).
@@ -31,6 +32,12 @@ support tickets.
 this is how the server knows who you are and whether you are allowed in. It is
 the only identity Thornswood has: there are no passwords here and no email
 addresses.
+
+**Your name on the credits page, if you support the Patreon.** Every Patreon
+tier puts your name on the public [credits page](/credits), the name the
+Discord shows for you there, under your tier. It is read from your tier's
+role each time the page is served and is not kept anywhere else, so it goes
+when the role does.
 
 **Your application.** Applying in the Discord keeps what you wrote in a
 private ticket only you and staff can read, and on the site for staff. Your
@@ -70,8 +77,17 @@ to read it, do not type it.
 **Reports and calls for help.** /helpme and /report in the game, and a report
 about a person on the site's report page, keep who sent it, who it is about,
 what they wrote and where they were standing, so staff can act on it. Only
-staff read them, the person reported is not told, and nothing else from
-the chat is copied into them.
+staff read them, and the person reported is not told. In-game reports also
+include where the reported character stood if online and up to 20 nearby
+text messages delivered to your authenticated connection during the previous
+two minutes. This evidence stays inside the private report for staff to read.
+
+**Launcher support tickets.** If you review and explicitly send diagnostic
+text from the launcher, staff receive the saved ticket number, your Discord
+identity, the subject and up to 8,000 characters of scrubbed diagnostic
+text. These tickets remain in the private staff inbox and are never posted
+to the public issue board automatically. The inbox keeps tickets for up to
+one year, subject to its 2,000-ticket limit.
 
 **Using /stuck.** Each use keeps your character, your profile, your Discord
 account, where you were and where it sent you, and when, so staff can see it
@@ -93,9 +109,9 @@ body, dropped, or put away, is kept with both characters' names, their
 profile numbers and the Discord accounts they are on, the gold and the
 things that moved, and where. Staff search it by account or character, so
 gold gained by cheating can be taken back from the one who has it instead
-of wiping everybody. When 1000 gold or more goes to somebody, a line naming
-both and the amount is posted in the staff channel in the Discord, and that
-post stays in the channel.
+of wiping everybody. When 1000 gold or more goes to somebody, or the
+number staff set in its place, a line naming both and the amount is posted
+in the staff channel in the Discord, and that post stays in the channel.
 
 **This PC.** Each time you press Play, the launcher sends a scrambled form
 of the id Windows gave your PC when it was installed. The scrambling only
@@ -129,6 +145,12 @@ report or a ban about that session rests on:
   report of it, which can name your Windows version, processor, graphics card
   and memory, what the game was doing when it went down and the mods it had
   loaded. The full crash snapshot beside it stays on your PC.
+- **thornswood-outfit.log**, how the game put your character's pack and
+  clothes on at each login and character switch: every step of that check,
+  your character's position, place and race as numbers, the place the server
+  put them, and, while the check was still waiting, which pieces of the pack
+  or which worn pieces it was waiting for, by their number in the game's
+  data and how many, never a name.
 - **thornswood-front.log**, the game's menus and panels: your profile and
   character names, the server it connected to, the names of things you
   looked at or used, what you pressed in its panels, any error, and lines
@@ -144,6 +166,9 @@ report or a ban about that session rests on:
   window's kind and process number.
 - **thornswood-loadorder.txt** and **thornswood-plugins-light.txt**: the name
   of every plugin the game loaded, including any you added yourself.
+- **thornswood-load.log**, how the game's start went, up to the moment its
+  data had loaded: how long each step took, how much processor and disk it
+  used, and the names of the parts of the game and its mods it was busy in.
 - **skyrim-platform.log**, Skyrim Platform's own log: a second copy of the
   game's lines above, every message passed between the game and its pages,
   the server it connected to, and Skyrim Platform's own lines about the
@@ -178,6 +203,13 @@ information about other people. Ask in the Discord to have a submission
 removed. Removing one deletes its file from the site. See [Terms](/terms)
 for publication permissions.
 
+**A group's logo picture.** A picture you send with /logo in the Discord, for
+your business, faction or hold, is cut to a small square and posted in the
+staff channel with your name, where staff approve or refuse it. The site
+keeps your Discord id and the group beside it until the game has staff's
+answer. An approved one is kept with the group, without your name. The post
+stays in the channel.
+
 ## What is not stored
 
 - No email address, no password, no payment details. Patreon holds the
@@ -199,9 +231,22 @@ Honesty about the things a page does by existing:
   one on your own network, so everybody with voice on in that room can read
   yours from their own launcher. The voice service only introduces them, and
   keeps no copy of what is said.
+  To learn its own public address, your launcher asks Google's address server
+  (a STUN server, stun.l.google.com) each time voice connects you to someone.
+  Google sees your address and that a connection was being made, and keeps
+  its own records under
+  [Google's privacy policy](https://policies.google.com/privacy). It is sent
+  no voice, no name and nothing else.
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
+- **Thornswood's issue board on GitHub** is public, so anybody can read what
+  goes on it. Report a problem, in the game or in the Discord, puts what you
+  wrote there, with the server and the time; who sent it stays with staff.
+  Marking a test task passed or failed in the Discord puts your Discord name
+  there, with your role, the time and the server, and a failed mark also puts
+  what was written in that test task's post, each reply with its writer's
+  Discord name.
 - **Launcher updates and the installer** are asked for at Thornswood's own
   site. Since the code went public on 30 October 2026, every file of a
   release is also published on GitHub, where Thornswood's code is kept, and
@@ -298,6 +343,9 @@ until 24 September 2026, and both are served from here now.
 - **A gallery submission waiting for staff** waits for 90 days at most. One
   staff have neither accepted nor deleted by then is taken off the queue and
   its file deleted. An accepted one stays up until it is removed.
+- **A logo picture on its way to the game** goes from the site when the game
+  has staff's answer, and after 90 days at most. One still waiting goes with
+  your account when you ask for that to be deleted.
 
 - **Your application** on the site is kept for 365 days, like a report, then
   dropped. The ticket itself is a private thread in the Discord. Staff close
@@ -326,6 +374,14 @@ until 24 September 2026, and both are served from here now.
   one an admin undid is kept for 365 days after it was undone, then deleted.
   A staff note is kept for 365 days from when it was written. The site
   checks every hour.
+- **Staff Discord announcements.** The site keeps an authorized staff account,
+  scheduled text, realm, and private delivery receipt for 30 days after the
+  scheduled time. The bot retains an unresolved delivery marker until it can
+  prove whether a message was sent, to prevent accidental duplicate notices.
+- **Council policy copies.** A requested permission copy keeps the Council
+  member's account, the two permission revisions and its outcome in a private
+  receipt. The request expires after two minutes; at most 20 receipts are kept
+  for no longer than 30 days. The site checks every hour.
 - **Gold and trades**, each one above, are kept for 90 days, then dropped.
   The site checks every hour.
 - **The game server's door log** keeps each line, a character connecting
@@ -364,7 +420,12 @@ it leaves your PC except as this page says above.
 - **Your Discord sign-in**, so you are not asked to sign in every time. The
   sign-in itself is locked so only your Windows account can read it, and your
   Discord name and picture are kept beside it in plain files, for the Discord
-  card at the top of the launcher. They are kept until you uninstall.
+  card at the top of the launcher. With them are the site's last two answers
+  about that account: whether it may join, and whether it is staff. They are
+  kept until you sign out or until you uninstall. **Sign out**, under your
+  Discord name on the launcher's Discord card, deletes all of them from this
+  PC; close the game first. It changes nothing the site keeps about your
+  account (above).
 - **The launcher's record of what it installed**, kept until you uninstall.
 
 Your characters and settings are not among them: the site keeps them with
@@ -391,7 +452,8 @@ correct it. Use a private ticket for account details rather than a public
 Discord message. Do not send a government identity document.
 
 A request covers what Thornswood keeps, not your PC: what the launcher keeps
-there is yours, and uninstalling removes it (above).
+there is yours. Sign out on the launcher removes your Discord sign-in, name
+and picture from it, and uninstalling removes all of it (above).
 
 What deletion means here: your Discord link, which PCs your account played
 from, your session records and the logs your launcher sent with them, your chat, your character, your list of

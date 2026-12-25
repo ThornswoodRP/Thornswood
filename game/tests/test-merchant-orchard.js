@@ -32,7 +32,8 @@ function setup(options={}) {
   ctx.__thornswoodFarming={harvestQuest:(...args)=>farm.F.harvestQuest(...args),sowQuest:(...args)=>farm.F.sowQuest(...args)};
  };
  const w=h.boot(into),file=path.join(__dirname,'test-farming.js'),source=fs.readFileSync(file,'utf8');
- const realm={require:createRequire(file),__dirname,process:farmProcess,console:{log(){}},Date:{now:()=>h.clock.now}};
+ const realm={require:createRequire(file),__dirname,process:farmProcess,console:{log(){}},Date:{now:()=>h.clock.now},
+  setInterval:()=>0,clearInterval(){}};
  vm.runInNewContext(source.slice(0,source.indexOf('// 1. The table:'))+
   ';this.farm={F,actors,objects,idOf,addActor,addPlot};',realm);
  farm=realm.farm;realm.__thornswoodQuestOrchardRefs=w.ctx.__thornswoodQuestOrchardRefs;
@@ -61,7 +62,7 @@ function setup(options={}) {
  assert.equal(s.store.read(data.sources[2].reference).crop,data.sources[2].base,'refused yield remains ripe');
  assert.equal(s.draw(3).ok,true);assert.equal(s.draw(4).ok,true);assert.equal(h.have(500,'64b2e:Skyrim.esm'),10);
  assert.equal(s.draw(5).ok,false);assert.equal(s.leave().ok,true);assert.equal(h.have(500,'64b2e:Skyrim.esm'),0);
- assert.equal(h.form(500).props.thornswoodQuests.cool.orchard,undefined);
+ assert.equal(h.form(500).props.thornswoodQuests.cool.orchard,h.clock.now+3600000);
 }
 for(const defect of ['source','claim','season','season-nan','missing-property','identity','add']) {
  const s=setup();s.take();s.ripe();
@@ -119,7 +120,7 @@ for(const defect of ['none','reentry','identity']) {
 {
  const s=setup();s.take();let refreshed=0;
  const get=s.realm.mp.get,set=s.realm.mp.set;
- s.realm.mp.get=(id,key)=>key==='thornswoodPlotLine'?{hex:(8000).toString(16)}:get(id,key);
+ s.realm.mp.get=(id,key)=>key==='thornswoodPlotLine'?{ref:s.realm.mp.getDescFromId(8000)}:get(id,key);
  s.realm.mp.set=(id,key,value)=>{if(key==='thornswoodPlotLine')refreshed++;else set(id,key,value);};
  assert.equal(s.draw().ok,true);assert.equal(refreshed,1,'harvest refreshes the displayed plot line immediately');
 }

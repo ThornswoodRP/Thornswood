@@ -28,6 +28,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 
@@ -84,7 +85,8 @@ function world(opts) {
   E.cell[ME] = HOUSE; E.pos[ME] = [100, 90, 0];
   E.cell[YOU] = HOUSE; E.pos[YOU] = [100, 80, 0];
   E.profile[ME] = 7; E.profile[YOU] = 8;
-  E.mp = {
+  E.mp = standInEngine({
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     get: function (id, key) {
       if (key === 'worldOrCellDesc') { return E.cell[id]; }
       if (key === 'pos') { return E.pos[id]; }
@@ -110,8 +112,9 @@ function world(opts) {
       });
       return found;
     }
-  };
+  });
   const body = [
+    require('../../tests/fixtures/form-desc-helpers'),
     'var BENCH_BY_BASE = {}; BENCH_BY_BASE[' + JSON.stringify(FORGE_BASE) + '] = ' + JSON.stringify(FORGE_BASE) + ';',
     "var BENCH_PROPERTY = 'thornswoodBench';",
     naming.prop,
@@ -119,6 +122,11 @@ function world(opts) {
     'function plog() { E.logs.push(Array.prototype.slice.call(arguments).join(" ")); }',
     'function holderOf(building) { return Object.prototype.hasOwnProperty.call(claims, building) ? claims[building] : null; }',
     'function kindIsContainer(baseDesc) { return baseDesc === ' + JSON.stringify(CHEST_BASE) + ' || baseDesc === ' + JSON.stringify(BARREL_BASE) + '; }',
+    // Storage somebody claimed (#7471): none here; tests/test-7471-storage-claims.js holds the skip.
+    'function containerDesc(id) { return String(id); }',
+    'function storageHolder(desc) { return null; }',
+    // Nor a group's coffer (#9838); test-scenario-office.js holds that skip.
+    'function cofferOf(desc) { return null; }',
     naming.touched, naming.stockFor, naming.name, naming.benchStock,
     'return { touchedBench: touchedBench, benchStock: benchStock };'
   ].join('\n');
@@ -262,7 +270,7 @@ function craftRig(state, stockAnswer) {
   const said = [];
   const asked = [];
   let output = null;
-  const mp = {
+  const mp = standInEngine({
     getIdFromDesc: function (d) { return id(d); },
     getDescFromId: function (n) { return descs[n] || ''; },
     get: function (a, key) {
@@ -275,7 +283,7 @@ function craftRig(state, stockAnswer) {
       if (key === 'craftOutput' && output) { output = Object.assign({}, output, v); }
     },
     onCraft: null
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: function () { return ''; } },
@@ -291,13 +299,13 @@ function craftRig(state, stockAnswer) {
   const body = [pieces.tools, pieces.key, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft + '\nreturn mp.onCraft;';
   const onCraft = new Function('mp', 'globalThis', 'ITEMS', 'RECIPES_BY_ID', 'KEPT_SMELT', 'guard', 'notify', 'say', 'log',
-    'setTimeout', 'recipelessCraft', 'craftAnswer', 'creditWork',
+    'setTimeout', 'recipelessCraft', 'stationSmith', 'unownedRefusal', 'craftAnswer', 'creditWork',
     // The trade's tool (#3162): the crafter holds it, so the craft goes on to the
     // chests this harness checks. test-3162-bench-tools holds the refusal and the wear.
     'benchToolKey', 'toolGate', 'toolFor', 'wearTool', body)(
     mp, g, ITEMS, RECIPES, KEPT, function (n, f) { return f; }, function () {},
     function (a, t) { said.push(t); }, function () {},
-    function () { return 0; }, function () { return undefined; },
+    function () { return 0; }, function () { return undefined; }, function () { return null; }, function () { return null; },
     function () { return { refusal: null, note: null, credit: '' }; },
     function () { return ''; },
     function () { return 'smith'; }, function () { return null; }, function () { return { name: 'hammer' }; }, function () { return null; });

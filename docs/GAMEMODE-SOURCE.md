@@ -13,6 +13,18 @@ Re-measured on 17 Oct 2026 at main a395d3ca, engine fork pin 0714e444. The
 first measurements (12 Oct, main 55c22556, pin 1afaf2ef) are kept where they
 still say something.
 
+## Contents
+
+- [What the file is today](#what-the-file-is-today)
+- [What the server needs (the loader)](#what-the-server-needs-the-loader)
+- [Decision (Patrick, 12 Oct 2026): D](#decision-patrick-12-oct-2026-d)
+- [The design](#the-design)
+- [Equivalence](#equivalence)
+- [Debugging](#debugging)
+- [Stages (each one issue and one pull request)](#stages-each-one-issue-and-one-pull-request)
+- [Doing nothing, and stopping part way](#doing-nothing-and-stopping-part-way)
+- [Where it stands (1 Nov 2026)](#where-it-stands-1-nov-2026)
+
 ## What the file is today
 
 - **Size.** 6,156,578 bytes and 69,961 lines on 17 Oct (6,073,192 and 64,664
@@ -271,10 +283,37 @@ the tables left the file for `game\gamemode-tables` (#5191):
   Writing it back refuses a joined source that renames, drops, adds or breaks
   a part, writes only the parts that changed and builds the file. A builder
   given a plain file edits that file as before.
-- **The record.** `tests\test-2181-gamemode-source.js` holds all of this.
+- **The readers (#5348, first step).** A builder or check that only reads the
+  gamemode reads what the parts build, in memory, and not `game\gamemode.js`:
+  `gamemode-source.js` `build()` and `builtParts()` in Node,
+  `gamemode_source.built()` in Python, and `Build-Gamemode.js --built <file>`
+  from PowerShell (`Build-RecipeTable.ps1`). The content chain lists
+  `game\gamemode` as a folder those steps use, so the box gets the parts.
+- **The artifact (#5348, second step).** `Artifact.ps1` never takes a
+  committed `game\gamemode.js`: when a deploy's paths take it in, it lays the
+  commit's own `game\gamemode` blobs in a scratch folder and builds them with
+  `Build-Gamemode.js --source --built`, so the zip, its record and the
+  `gamemodeSha256` in `thornswood-build.json` are the build's bytes. The parts
+  have to be committed for the deploy to start. The blob id proof hashes the
+  copy the artifact unpacked, so it already proves the built file.
+- **The type check (#5346, 7 Dec 2026).** `scripts\dev\Check-GamemodeTypes.js`
+  runs TypeScript 7.0.2, pinned, with `tsc --noEmit` over every part in
+  `order.json` order as one program of global scripts. On the gate,
+  `tests\test-5346-gamemode-types.js` runs it, and
+  `scripts\dev\Install-HarnessTools.ps1` installs that compiler on the
+  runner. It fails on any error that exists because of a type written in a
+  part: it runs tsc over the parts and again over them stripped as the build
+  strips them, and an error both runs report needs no written type. No
+  tsconfig could be looser: on 7 Dec no part carried a type, and tsc with
+  every strictness off still reported 3,576 errors over them, all of them
+  rules for TypeScript applied to the plain JavaScript the parts are written
+  in (a function that reads `arguments`, a property set on `{}`, the
+  server's own names such as `mp`). Types may be written in a part now.
+- **The record.** `tests\test-2181-gamemode-source.js` holds all of this,
+  `tests\test-deploy-artifact.ps1` holds the artifact's part, and
+  `tests\test-5346-gamemode-types.js` the type check's.
 
-Left, each its own issue: type checking the parts with `tsc` (#5346; no
-types are written until it runs), the tables built and not committed
-(#5191), stages 4 and 5 (#5348: tests on the build, the artifact builds the
-file and git stops holding it), and regrouping parts by system once nothing
-outside a part uses its names.
+Left, each its own issue: the tables built and not committed
+(#5191), the rest of stages 4 and 5 (#5348: the harnesses on the build,
+`gamemodeId` logging the sha256 and git no longer holding the file), and
+regrouping parts by system once nothing outside a part uses its names.

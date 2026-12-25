@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const trading = require('../../game/merchant-trading.js');
+const standInEngine = require('../../tests/stand-in-engine');
 require('./test-4617-trader-refusals');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const mode = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8'));
@@ -127,6 +128,29 @@ function roleAction(box,verb,name='Iron Ingot') {
     .concat(verb==='supply'?[]:['1']).concat(name.split(' '))});
 }
 const roleMarket={catalog:prices.catalog,quote(hold,name){return name==='Free Salt'?{buy:1,sell:2}:prices.quote(hold,name);}};
+{
+  const dish='Venison Chop', desc='722bd:Skyrim.esm', quality=require('../data/food-groups.json').quality;
+  const original=parseInt(desc,16), ordinary=require('../data/cooked-dishes.json')[desc], fine=parseInt(quality.fine[desc],16);
+  const merchant=service({on:true},250,undefined,{
+    catalog:()=>[{name:dish,buy:3,sell:5}],quote:()=>({buy:3,sell:5})
+  },{
+    ...roleConfig('Cook'),
+    roleTables:{...roleConfig('Cook').roleTables,Cook:{buy:[original],sell:[original],supply:[]}},
+    baseDish:record=>record===ordinary||record===fine ? original : 0,
+    resolve:name=>name===dish?{name:dish,baseId:original}:null
+  });
+  Object.assign(merchant.world.inv[10],{[ordinary]:1,[fine]:1});
+  assert.equal(open(merchant.api).view.offers[0].carried,2);
+  assert.match(roleAction(merchant,'sell',dish).text,/sold/i);
+  assert.match(roleAction(merchant,'sell',dish).text,/sold/i);
+  assert.deepEqual(merchant.purses.read(1).stock.map(row=>row.baseId).sort(),[ordinary,fine].sort());
+  assert.equal(open(merchant.api).view.offers[0].stock,2);
+  assert.match(roleAction(merchant,'buy',dish).text,/bought/i);
+  assert.match(roleAction(merchant,'buy',dish).text,/bought/i);
+  assert.equal(merchant.world.inv[10][ordinary],1);
+  assert.equal(merchant.world.inv[10][fine],1);
+  assert.equal(merchant.world.inv[10][original],undefined);
+}
 for(const role of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
   const configured=service({on:true},250,undefined,roleMarket,roleConfig(role));
   assert.equal(configured.api.questRole(1),role);
@@ -158,10 +182,10 @@ const wrongShelf=service({on:true},250,undefined,prices,roleConfig('Smith'));
 const foreignStock={baseId:101,count:2,name:'Iron Ingot'};
 wrongShelf.purses.commit(1,{...wrongShelf.purses.read(1),stock:[foreignStock]});
 assert.equal(open(wrongShelf.api).view.offers[0].stock,0,'a matching name cannot advertise a different native item');
-assert.equal(open(wrongShelf.api).view.offers[0].baseId,null);
+assert.equal('baseId' in open(wrongShelf.api).view.offers[0],false,'the view keeps no form id (#6245)');
 wrongShelf.purses.commit(1,{...wrongShelf.purses.read(1),stock:[foreignStock,{baseId:100,count:1,name:'Iron Ingot'}]});
 const correctShelf=open(wrongShelf.api).view.offers[0];
-assert.equal(correctShelf.stock,1);assert.equal(correctShelf.baseId,100,'the shelf exposes only the resolved permitted item');
+assert.equal(correctShelf.stock,1,'the shelf exposes only the resolved permitted item');
 assert.match(roleAction(wrongShelf,'buy').text,/Bought 1/);
 assert.deepEqual(wrongShelf.purses.read(1).stock,[foreignStock],'off-table retained goods remain untouched');
 const saleOnly=roleConfig('Smith');saleOnly.roleTables.Smith.buy=[];saleOnly.roleTables.Smith.supply=[];
@@ -214,9 +238,9 @@ assert.equal(legacyRole.world.inv[10][15],43);assert.equal(legacyRole.purses.rea
 legacyRecovery.shutdown();
 
 // The synthetic trader represents the appointed Solstheim Smith for ebony work.
-const roleQuestContext={Buffer,log(){},mp:{makeProperty(){},getDescFromId(id) {
+const roleQuestContext={Buffer,log(){},mp:standInEngine({makeProperty(){},getDescFromId(id) {
   return id===1?'1828f:Dragonborn.esm':id.toString(16)+':Skyrim.esm';
-}}};
+}})};
 vm.runInNewContext(mode.slice(mode.indexOf('// ==== thornswood custom quests ===='),
   mode.indexOf('// ==== end thornswood custom quests ====')),roleQuestContext);
 const roleEligibility=require('../../tests/quest-eligibility-fixture')(roleQuestContext,mode);
@@ -336,11 +360,12 @@ for(const replacement of ['close','replace']) {
   assert.equal(questWrites,0);assert.equal(record,null);
   routed.api.shutdown();quest.shutdown();
 }
-let native = { on: true };
+let native = standInEngine({ on: true });
 let box = service(native, 250);
 let opened = open(box.api);
 assert.equal(opened.view.open, true);
 assert.equal(opened.view.purse, 250);
+assert.equal(opened.view.gold, 40, "the view supplies this character's actual gold");
 assert.equal(opened.view.transfer, true);
 assert.equal(opened.view.offers[0].stock, 0);
 assert.equal(opened.view.offers[0].carried, 8, 'the server supplies the carried count for a quoted item');
@@ -368,6 +393,7 @@ assert.match(alias.api.command({actorId:10,profileId:7,parts:['/merchant','sell'
 const suppliedAlias=alias.api.command({actorId:10,profileId:7,parts:['/merchant','supply','iron','ingots']});
 assert.match(suppliedAlias.text,/Sold 5/);
 assert.equal(suppliedAlias.view.supply[0].ready,false,'an alias uses the canonical completed supply cooldown');
+assert(suppliedAlias.view.supply[0].waitUntil > suppliedAlias.view.at, 'the view includes the exact server cooldown deadline');
 let liveBuy=3;
 const changedQuote=service({on:true},250,undefined,{catalog:prices.catalog,quote(){return {buy:liveBuy,sell:5};}});
 open(changedQuote.api);liveBuy=2;
@@ -706,26 +732,6 @@ assert.equal(reentrantCleanup.world.inv[10][100],7);
 assert.equal(reentrantCleanup.purses.prepare(1).stock[0].count,1);
 
 
-// Unidentified old completions retain their window. Old pending supplies
-// finish under their original key without attributing them to somebody new.
-let legacyAt=1_700_000_000_000;
-const legacyNative={on:true,fail:'stuck'};
-const legacy=service(legacyNative,250,()=>legacyAt);
-open(legacy.api);
-legacy.api.command({actorId:10,profileId:7,parts:['/merchant','supply','Iron','Ingot']});
-let oldPending=legacy.purses.prepare(1);
-oldPending.pending.next.supply={'iron ingot':legacyAt};
-oldPending.pending.version=2;delete oldPending.pending.terms; // Explicit pre-summary legacy format keeps its item-only key.
-legacy.purses.commit(1,oldPending);
-legacyAt+=12*60*60*1000;
-legacy.world.save();delete legacyNative.fail;
-legacy.api.recover();
-assert.equal(legacy.purses.prepare(1).pending,null);
-assert.deepEqual(legacy.purses.prepare(1).supply,{'iron ingot':legacyAt});
-assert.equal(open(legacy.api).view.supply[0].ready,false);
-legacyAt+=6*60*60*1000;
-assert.equal(open(legacy.api).view.supply[0].ready,true);
-
 let poor = service({ on: true }, 14);
 open(poor.api);
 let skipped = poor.api.command({ actorId: 10, profileId: 7, parts: ['/merchant', 'supply', 'Iron', 'Ingot'] });
@@ -924,9 +930,35 @@ finalCase('production publication checks after serialization',()=>{
   view.quests.toJSON=()=>{if(armed){armed=false;open(b.api);}return [];};
   const source=fs.readFileSync(path.join(__dirname,'../../game/merchant-trading.js'),'utf8');
   const push=source.slice(source.indexOf('  trading.push = function'),source.indexOf('  var timers=env.timers'));
-  const writes=[];vm.runInNewContext(push,{trading:b.api,mp:{set:(...args)=>writes.push(args)},property:'view',log:()=>{}});
+  const writes=[];vm.runInNewContext(push,{trading:b.api,mp:standInEngine({set:(...args)=>writes.push(args)}),property:'view',log:()=>{}});
   armed=true;b.api.push(10,view);
   assert.deepEqual(writes,[]);
+});
+finalCase('what staff put in a trader is made new, what they take is gone, and one save has it all or none',()=>{
+  const b=service({on:true},250),ref='1:Skyrim.esm',pack=JSON.stringify(b.world.inv[10]);
+  let allowed=true;
+  const change=(rev,what,to)=>b.api.staffChange(1,to||ref,rev,what,()=>allowed);
+  const now=()=>b.purses.read(1);
+  allowed=false;assert.equal(change(0,{gold:10}).ok,false,'a caller who lost the permission changes nothing');allowed=true;
+  assert.equal(change(now().revision||0,{gold:10},'2:Skyrim.esm').ok,false,'the reference must be the trader itself');
+  assert.equal(now().purse,250);
+  assert.equal(change(now().revision||0,{gold:100}).ok,true);assert.equal(now().purse,350);
+  assert.equal(change(0,{gold:100}).ok,false,'a page that is out of date is refused');assert.equal(now().purse,350);
+  assert.equal(change(now().revision,{gold:-351}).ok,false,'a purse never goes under nothing');
+  assert.equal(change(now().revision,{gold:2147483647}).ok,false,'nor over what it can hold');
+  assert.equal(change(now().revision,{gold:-350}).ok,true);assert.equal(now().purse,0);
+  assert.equal(change(now().revision,{gold:1.5}).ok,false);
+  const added=change(now().revision,{add:[{name:'Iron Ingot',count:3}]});
+  assert.equal(added.ok,true);assert.deepEqual(JSON.parse(JSON.stringify(added.moved)),[{baseId:100,name:'Iron Ingot',count:3}]);
+  assert.equal(now().stock.length,1);assert.equal(now().stock[0].count,3);
+  const before=JSON.stringify(now());
+  assert.equal(change(now().revision,{gold:5,add:[{name:'Gold',count:1}]}).ok,false,'gold is not a ware');
+  assert.equal(change(now().revision,{counts:[[0,9]],add:[{name:'No such thing',count:1}]}).ok,false);
+  assert.equal(change(now().revision,{counts:[[4,1]]}).ok,false);assert.equal(change(now().revision,{counts:[[0,-1]]}).ok,false);
+  assert.equal(JSON.stringify(now()),before,'a change refused in part is refused whole');
+  assert.equal(change(now().revision,{counts:[[0,7]]}).moved[0].count,4);assert.equal(now().stock[0].count,7);
+  assert.equal(change(now().revision,{counts:[[0,0]]}).moved[0].count,-7);assert.equal(now().stock.length,0);
+  assert.equal(JSON.stringify(b.world.inv[10]),pack,'nobody\'s pack is touched');
 });
 assert.deepEqual(finalFailures,[]);
 console.log('PASS merchant trading quotes, stock, depletion, supply, reach and native gate');

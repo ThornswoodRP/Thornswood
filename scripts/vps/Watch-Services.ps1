@@ -322,7 +322,11 @@ function CertProblem($url, $days) {
 function BotPythons() {
   $svc = Get-CimInstance Win32_Service -Filter "Name = 'ThornswoodBot'" -EA SilentlyContinue
   if (-not $svc -or -not $svc.ProcessId) { return @() }
-  return @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue)
+  # Started after the service's program: a parent id outlives its process (#8384).
+  $prog = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue
+  if (-not $prog) { return @() }
+  return @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue |
+           Where-Object { $_.CreationDate -ge $prog.CreationDate })
 }
 
 function BotAlive() {
@@ -664,9 +668,8 @@ function StillStarting($svc) {
 # code: the game server's node died of a native crash, and since scam_native
 # turns Windows Error Reporting back on (the fork's CrashReporting.h) Windows
 # writes its dump into C:\Thornswood-Dumps, which LocalDumps names for
-# node.exe. The newest dump written since the run started is named (any
-# node.exe's, so with two crashes at once it may be the other's), so
-# watch.log and staff read crash and where to look, not only "not answering".
+# node.exe. Both game servers share this folder. The task result identifies
+# the failed task, but supplies no Node process ID to match to a dump.
 $dumps = 'C:\Thornswood-Dumps'
 function HowItEnded($task) {
   $i = Get-ScheduledTaskInfo -TaskName $task -EA SilentlyContinue
@@ -678,19 +681,18 @@ function HowItEnded($task) {
   if (@(0, 267009, 267011) -contains $code) { return '' }
   $hex = '0x' + $code.ToString('X8')
   # 0x00041306 is Task Scheduler saying the task was stopped by request
-  # (#5155). Somebody stopped it on purpose without leaving a hold, so it is
-  # started again like any other, and the words say so.
-  if ($code -eq 267014) { return ('it was stopped on purpose (' + $hex + ') and nobody left a hold, so it is started again as if it had stopped by itself') }
+  # (#5155). Somebody stopped it on purpose without leaving a hold.
+  if ($code -eq 267014) { return ('it was stopped on purpose (' + $hex + ') and nobody left a hold') }
   if ($code -lt 3221225472) { return ('its last run ended with code ' + $code + ' (' + $hex + ')') }
   $names = @{ [int64]3221225477 = 'an access violation'; [int64]3221225725 = 'a stack overflow'; [int64]3221226356 = 'heap corruption'; [int64]3221226505 = 'a fail fast' }
   $what = 'an exception'
   if ($names.ContainsKey($code)) { $what = $names[$code] }
   $say = 'its last run crashed with ' + $hex + ' (' + $what + ')'
-  $dump = Get-ChildItem -LiteralPath $dumps -Filter '*.dmp' -File -EA SilentlyContinue |
-          Where-Object { $_.LastWriteTime -ge $i.LastRunTime } |
-          Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if ($dump) { return ($say + '; the newest dump since it started is ' + $dump.FullName) }
-  return ($say + '; there is no dump since it started in ' + $dumps)
+  $candidates = @(Get-ChildItem -LiteralPath $dumps -Filter 'node.exe.*.dmp' -File -EA SilentlyContinue |
+                  Where-Object { $_.LastWriteTime -ge $i.LastRunTime })
+  if ($candidates.Count -eq 0) { return ($say + '; there is no Node dump since it started in ' + $dumps) }
+  $noun = if ($candidates.Count -eq 1) { 'candidate' } else { 'candidates' }
+  return ($say + '; ' + $candidates.Count + ' Node dump ' + $noun + ' since it started in ' + $dumps + ' (shared by both game servers)')
 }
 function ServiceProblem($name) {
   $s = @(Get-Service -Name $name -EA SilentlyContinue)
@@ -868,11 +870,13 @@ function WebhookUrl() {
 }
 
 # '' when Discord took it, else a short reason that never holds the address.
-# No mentions, so nothing in a message can ping anybody.
+# No mentions, so nothing in a message can ping anybody, and flags 4
+# (SUPPRESS_EMBEDS), so a link in a message does not unfold into a preview,
+# as the bot's own post of it does not (#6589).
 function PostWebhook($url, $text) {
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() } } -Compress
+    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() }; flags = 4 } -Compress
     $null = Invoke-WebRequest -Uri $url -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UseBasicParsing -TimeoutSec 15
     return ''
   } catch {
@@ -991,9 +995,9 @@ $checks = @(
   # Ready, unlike Health, is restarted for: the header says why.
   @{ Name = 'tunnel';    Task = 'Thornswood Tunnel';     Port = 20241; Say = 'The Cloudflare tunnel, which carries the website, both update feeds and the ssh bridge'; Ready = 'http://127.0.0.1:20241/ready' }
 )
-# MongoDB, where a game server keeps its world once Move-World has moved it
-# (#6237): a server whose database does not answer cannot load or save. Put
-# first, so a run starts it before it looks at the game servers. Only once
+# MongoDB, where each game server keeps its world (#6237): a server whose
+# database does not answer cannot load or save. Put first, so a run starts
+# it before it looks at the game servers. Only once
 # Install-Mongo.ps1 has installed it (bin\installed.json), so a box without
 # it is not told about a task that is not there.
 if (Test-Path -LiteralPath 'C:\Thornswood-Mongo\bin\installed.json') {
@@ -1099,10 +1103,17 @@ foreach ($c in $checks) {
     }
   }
 
+  # An expired hold's own stop is expected. Otherwise read the task result
+  # before deciding whether the restart budget allows another start.
+  $ended = ''
+  if (-not $held -and $c.ContainsKey('Task')) { $ended = HowItEnded $c.Task }
+  if ($ended) { $why = $why + ', and ' + $ended }
+
   $already = 0
   if ($recent.ContainsKey($c.Name)) { $already = $recent[$c.Name] }
   if ($already -ge 3) {
-    Note ($c.Name + ' is still down after ' + $already + ' restarts this hour. Leaving it. This one needs a look.')
+    $detail = if ($ended) { ': ' + $ended } else { '' }
+    Note ($c.Name + ' is still down after ' + $already + ' restarts this hour' + $detail + '. Leaving it. This one needs a look.')
     Verdict $c $held $why 'gaveup'
     continue
   }
@@ -1123,11 +1134,6 @@ foreach ($c in $checks) {
       continue
     }
   } else {
-    # Stopped by request is what a hold's own stop leaves, so it is not said
-    # once the hold has run out.
-    $ended = ''
-    if (-not $held) { $ended = HowItEnded $c.Task }
-    if ($ended) { $why = $why + ', and ' + $ended }
     if ($alive) { Note ($c.Name + ' is running and not working (' + $why + '). ' + (EndTask $c.Task $c.Port) + '. Starting ' + $c.Task) }
     else { Note ($c.Name + ' is not answering' + $(if ($ended) { ': ' + $ended } else { '' }) + '. Starting ' + $c.Task) }
     $null = & schtasks /run /tn $c.Task 2>&1
@@ -1280,14 +1286,30 @@ TrimAlerts
 # ------------------------------------------------------------------ off ---
 if ($Remove) {
   Head 'Taking it off'
+  # The task is looked for by name before it is taken off, so a task that is
+  # not there is no error and any error is a real one. Until #4855 this ran
+  # schtasks /delete and took any exit but 0 for a task that was not there,
+  # and ended 0: schtasks ends 1 for a task it may not delete as well.
   $out = Remote @"
 `$ErrorActionPreference = 'Continue'
-`$null = & schtasks /delete /tn '$Task' /f 2>&1
-if (`$LASTEXITCODE -eq 0) { 'the task is gone' } else { 'there was no task called $Task' }
+`$ProgressPreference = 'SilentlyContinue'
+try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+if (`$there.Count) {
+  try { Unregister-ScheduledTask -TaskName '$Task' -TaskPath '\' -Confirm:`$false -ErrorAction Stop }
+  catch { 'FAILED    Windows would not take $Task off: ' + `$_.Exception.Message; exit 1 }
+  try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+  catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+  if (`$there.Count) { 'FAILED    $Task is still there, although Windows took the removal without an error'; exit 1 }
+  'the task is gone'
+} else { 'there was no task called $Task' }
 'the log is still at $Root\watch.log if you want to read it'
 "@
-  foreach ($l in $out) { Say "  $l" }
+  $code = $LASTEXITCODE
+  $failed = $false
+  foreach ($l in $out) { if ("$l" -match '^FAILED') { $failed = $true; Say "  $l" 'Red' } else { Say "  $l" } }
   Write-Host ''
+  if ($code -ne 0 -or $failed) { Say "  STOP. The task was not shown to be gone (the box ended $code)." 'Red'; if (-not $NoPause) { [void](Read-Host 'Enter to close') }; exit 1 }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }
@@ -1325,10 +1347,9 @@ if ($SetWebhook) {
   Say '  In Discord: #staff-updates, Edit Channel, Integrations, Webhooks,' 'DarkGray'
   Say '  New Webhook, then Copy Webhook URL. Paste it below. It is not shown,' 'DarkGray'
   Say '  not printed and not kept on this machine.' 'DarkGray'
-  $sec = Read-Host '  Webhook address' -AsSecureString
-  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-  try { $url = ('' + [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  # Read-ThornswoodSecret, which also takes the value piped in with no keyboard (#4346).
+  . (Join-Path $Here 'Send-Secret.ps1')
+  $url = ('' + (Read-ThornswoodSecret '  Webhook address')).Trim()
   if ($url -notmatch $hookRx) { Die 'That is not a Discord webhook address (https://discord.com/api/webhooks/...). Nothing was sent.' }
   # Before anything goes to the box: a webhook made in any other channel
   # would say the outages there while the bot says them in #staff-updates.
@@ -1357,8 +1378,8 @@ try {
   'FAILED    the test message: ' + `$(if (`$code) { 'HTTP ' + `$code } else { `$_.Exception.GetType().Name })
 }
 "@
-  $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($put))
-  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+  $farLine = Get-ThornswoodFarCommand -Script $put
+  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" $farLine } 2>&1
   $url = $null
   $failed = Show-BoxLines @($out)
   Write-Host ''
@@ -1488,7 +1509,9 @@ function SiteAnswers(`$url) {
 `$bot = `$false
 `$botSvc = Get-CimInstance Win32_Service -Filter "Name = 'ThornswoodBot'" -EA SilentlyContinue
 if (`$botSvc -and `$botSvc.ProcessId) {
-  `$bot = @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue).Count -gt 0
+  `$botProg = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue
+  `$bot = `$botProg -and @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue |
+                         Where-Object { `$_.CreationDate -ge `$botProg.CreationDate }).Count -gt 0
 }
 'caddy     ' + `$(if (SiteAnswers 'https://thornswood.net/') { 'up' } else { 'DOWN' })
 'website   ' + `$(if (Answers 3001) { 'up' } else { 'DOWN' })

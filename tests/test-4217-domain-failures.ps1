@@ -14,6 +14,12 @@ try {
     $scratchCaddy = Join-Path $tmp 'caddy'
     New-Item -ItemType Directory -Path $deploy, $vps, $scratchCaddy -Force | Out-Null
     foreach ($f in 'Setup-Domain.ps1', 'Caddyfile') { Copy-Item (Join-Path $repo "scripts/deploy/$f") $deploy }
+    # The docs restart's text: the box here runs none of it, so it only marks
+    # the call (#4147).
+    Set-Content (Join-Path $deploy 'SiteRestart.ps1') @'
+function Get-ThornswoodSiteRestartScript { param($Script) '# fixture site restart' }
+function Get-ThornswoodProcessWaitScript { }
+'@
     foreach ($f in 'Vps.ps1', 'ServerHold.ps1') { Set-Content (Join-Path $vps $f) '# stand-in' }
     Set-Content (Join-Path $deploy 'CloudflareRanges.ps1') '# DNS is not called'
     Set-Content (Join-Path $deploy 'ServiceAccount.ps1') 'function Get-ThornswoodServiceAccountScript {}'
@@ -37,7 +43,7 @@ function Invoke-ThornswoodRemote($Target, $SshArgs, $Script) {
     $global:LASTEXITCODE = 0
     if ($Script -eq 'fixture restart') { $trace.Add('restart'); return 'STARTED 1' }
     if ($Script -eq 'fixture read') { return 'REPORT 1', 'END 0' }
-    if ($Script.Contains('docs restarted on loopback')) { $trace.Add('loopback'); return 'docs restarted on loopback' }
+    if ($Script.Contains('# fixture site restart')) { $trace.Add('loopback'); return 'site restarted' }
     if ($case -eq 'transport') { $global:LASTEXITCODE = 255; return 'fixture transport unavailable' }
     $cut = $Script.IndexOf('# A Caddyfile already on the box')
     if ($cut -lt 0) { throw 'Unexpected remote call in fixture' }

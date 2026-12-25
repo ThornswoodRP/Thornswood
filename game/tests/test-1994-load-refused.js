@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
 const CR = String.fromCharCode(13);
 const front = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
 
@@ -32,6 +33,13 @@ function yes(what, cond) {
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
+}
+
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
 }
 
 const HEAD = '  /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */';
@@ -46,18 +54,21 @@ function game(flag) {
   const g = { logs: [], js: [], net: { up: true, destroyed: 0, created: 0 } };
   const box = {
     Date: Date, String: String,
-    PROFILE: 4242, menuChosenId: 4242, menuAgain: null,
+    maneuverRows: [], maneuversToPage: function () {},
+    PROFILE: 4242, chooseAtMenu: true, menuChosenId: 4242, menuAgain: null,
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false, relogAt: 5,
     globalThis: { __thornswoodLoadRefused: flag },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
-    T: { js: function (s) { g.js.push(s); return true; } },
+    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     sp: { mpClientPlugin: {
       destroyClient: function () { g.net.up = false; g.net.destroyed++; },
       createClient: function () { g.net.up = true; g.net.created++; }
     } }
   };
   vm.createContext(box);
-  vm.runInContext(lifted + '\n;globalThis.__api = { loadRefused: loadRefused, words: LOAD_REFUSED_WORDS };', box);
+  vm.runInContext(MENU_PHASE + lifted + '\n;globalThis.__api = { loadRefused: loadRefused, words: LOAD_REFUSED_WORDS };', box);
   g.box = box;
   g.api = box.globalThis.__api;
   return g;
@@ -80,6 +91,8 @@ const WHY = 'Form 0xFE029827 names light plugin 41 and the game listed 30';
   yes('the character choice comes back: the old page is taken off and the menu starts again',
       G.box.menuPhase === 0 && G.box.menuChosenId === 0 && G.box.menuLoaded === false && G.box.relogAt === 0 &&
       G.js.some(function (s) { return /"ts-select","ts-select-css","ts-thornswood-select-js"/.test(s); }));
+  yes('and the client is told the choice is held again, so the main menu behind it does not hide it (#4616)',
+      G.box.globalThis.__thornswoodChoiceHeld === true);
   yes('with the sentence for the page and the character that was picked',
       G.box.menuAgain && G.box.menuAgain.id === 4242 && G.box.menuAgain.ended === G.api.words);
   yes('the front log names the reason the game gave', G.logs.some(function (l) { return l.indexOf(WHY) >= 0 && /profile 4242/.test(l); }));
@@ -101,10 +114,10 @@ const WHY = 'Form 0xFE029827 names light plugin 41 and the game listed 30';
 }
 
 const tick = front.indexOf("sp.on('tick', guard('menu', () => {");
-const say = tick < 0 ? -1 : front.indexOf('if (menuChosenId) { keepSayingChoice(now); }', tick);
+const say = tick < 0 ? -1 : front.indexOf('if (menuChosenId) { watchChoice(now); }', tick);
 const asks = tick < 0 ? -1 : front.indexOf('if (loadRefused()) { return; }', tick);
 yes('the menu tick asks loadRefused, and stops there when it took one', tick >= 0 && asks > tick);
-yes('before the choice is said again, so a refused pick is not repeated to the client', asks > 0 && say > asks);
+yes('before the choice is watched, so a refused pick is not taken for a choice made', asks > 0 && say > asks);
 yes('and the page is given the sentence, and no place in line (the path #1157 uses)',
     /if \(menuAgain\.ended\) \{ list\.ended = String\(menuAgain\.ended\); \}\s*else if \(menuAgain\.switched\) \{[^]*?\}\);\s*\}\s*else \{ list\.away = menuAgain; \}/.test(front));
 

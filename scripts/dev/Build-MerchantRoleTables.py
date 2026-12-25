@@ -13,13 +13,25 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'game/data/merchant-role-tables.json'
+ORES = 'game/data/ores.json'
 INPUTS = ('game/data/recipes.json', 'game/data/harvests.json', 'game/data/hunts.json',
-          'game/data/items.json', 'game/data/cut-items.json')
+          'game/data/items.json', 'game/data/cut-items.json', ORES)
 ROLES = ('Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
 ITEM_TYPES = ('ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'MISC', 'SCRL', 'SLGM', 'WEAP')
 SOUL_GEMS = {('SoulGem' + size + suffix).lower() for size in
              ('Petty', 'Lesser', 'Common', 'Greater', 'Grand', 'Black') for suffix in ('', 'Filled')}
 STATIONS = ('saltPile', 'fireSalts', 'frostSalts', 'voidSalts', 'chickenEgg', 'honeycomb', 'milk', 'butter')
+# GOODS THE GUILD'S OWN WORK HANDS OUT (#8876). A good no recipe, harvest or
+# hunt makes, which a guild trader gives as the reward for its work, is that
+# trader role's to buy and sell like any other. Patrick, 13 Dec 2026, on the
+# Golden Claw: a person can sell it, a trader sells one only once somebody
+# sold it one, and its price comes from the price book like everything else.
+# The shelf already sells only what it bought, at the hold's price book; this
+# puts the good on the role's list. Each item names its role and the work
+# that gives it (game/gamemode/custom-quests.ts).
+GUILD_REWARDS = {
+    '39647:Skyrim.esm': ('Smith', 'q-bleak-falls-claw'),  # the Golden Claw, the Whiterun Smith's warrior work
+}
 
 
 def load(path):
@@ -34,6 +46,19 @@ def input_bundle():
     contents = {name: (ROOT / name).read_bytes() for name in INPUTS}
     return ([json.loads(contents[name].decode('utf-8')) for name in INPUTS],
             {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()})
+
+
+def pinned(stored, inputs, hashes):
+    """The inputs and hashes a catalogue is checked by: the ones it was built from.
+
+    A catalogue built before the ore table was an input (#4862) names no hash
+    for it, and was derived as if nothing were mined. It is checked that way,
+    every other input held to its hash as before. The next content build pins
+    the ore table like the rest.
+    """
+    if ORES in stored:
+        return inputs, hashes
+    return [*inputs[:-1], None], {name: digest for name, digest in hashes.items() if name != ORES}
 
 
 def source_hashes_match(stored, current):
@@ -66,6 +91,19 @@ def resources(harvests, hunts, items):
             yield items[key], 'station:' + key
 
 
+def mined(ores):
+    """Every ore a seam on the ore table gives at some rank.
+
+    Mining is a public source (#4862): Gold Ore stays in the world when the
+    Immersive Weapons breakdowns that also give it are cut, because a gold
+    seam gives it. None is a catalogue built before the ore table was read.
+    """
+    if ores is None:
+        return set()
+    return {row['ore'] for row in ores.get('ores', {}).values()
+            if any(pair[1] > 0 for pair in row.get('yield', []))}
+
+
 def record_of(records, desc, expected=None):
     match = re.fullmatch(r'([0-9a-f]{1,6}):([^:/\\]+\.(?:esm|esp|esl))', desc, re.I) if isinstance(desc, str) else None
     if (not match or not int(match[1], 16) or match[1] != format(int(match[1], 16), 'x') or
@@ -84,7 +122,7 @@ def record_of(records, desc, expected=None):
     return row
 
 
-def derive(recipes, harvests, hunts, items, cuts, records):
+def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None):
     owned = recipes['recipes']
     rows = {key: row for key, row in owned.items() if public(row)}
     cut_references = {row['id'] for row in cuts['items']}
@@ -97,6 +135,8 @@ def derive(recipes, harvests, hunts, items, cuts, records):
                           if key not in cut_references and row.get('benchName') in
                           ('CraftingSmelter', 'CraftingTanningRack') and
                           row.get('book') != 'cut' and not row.get('roll'))
+    # A cut breakdown does not take away an ore a seam still gives (#4862).
+    public_outputs.update(mined(ores))
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **owned}
     excluded = set()
     for cut in cuts['items']:
@@ -151,6 +191,8 @@ def derive(recipes, harvests, hunts, items, cuts, records):
             add('Cook', item, source, supply=True)
     for item in sorted(wearables):
         add('Enchanter', item, 'wardweaver:public-wearable', expected='ARMO')
+    for item, (role, work) in sorted((rewards or {}).items()):
+        add(role, item, 'guild-reward:' + work)
     for item, row in records.items():
         if item.lower().endswith(':skyrim.esm') and row.get('type') == 'SLGM' and row.get('edid', '').lower() in SOUL_GEMS:
             add('Enchanter', item, 'soul-gem:' + row['edid'], supply=True, expected='SLGM')
@@ -255,7 +297,7 @@ def generate(inputs, data, input_hashes):
                                         None if own.is_file() else source['sha256'])
         proof.append({'name': name, 'sha256': actual, 'repository': own.is_file()})
         records.update(parsed)
-    recipes, harvests, hunts, items, cuts = inputs
+    recipes, harvests, hunts, items, cuts, _ = inputs
     needed = {item for item, _ in resources(harvests, hunts, items)}
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **recipes['recipes']}
     needed.update(row['id'] for row in cuts['items'] if row['id'] not in recipe_index)
@@ -265,13 +307,33 @@ def generate(inputs, data, input_hashes):
             needed.update(part['item'] for part in row['inputItems'])
     needed.update(item for item, row in records.items() if item.lower().endswith(':skyrim.esm') and
                   row['type'] == 'SLGM' and row['edid'].lower() in SOUL_GEMS)
+    needed.update(GUILD_REWARDS)
     selected = {item: records[item] for item in sorted(needed) if item in records}
-    tables, evidence = derive(*inputs, selected)
+    tables, evidence = derive(*inputs, selected, rewards_of(GUILD_REWARDS))
     return {'version': 1, 'active': False, 'builtBy': 'scripts/dev/Build-MerchantRoleTables.py',
-            'sources': input_hashes, 'loadOrder': proof,
+            'sources': input_hashes, 'loadOrder': proof, 'guildRewards': rewards_of(GUILD_REWARDS),
             'records': selected, 'tables': tables, 'evidence': evidence,
             'counts': {role: {direction: len(ids) for direction, ids in table.items()}
                        for role, table in tables.items()}}
+
+
+def rewards_of(table):
+    return {item: list(pair) for item, pair in sorted(table.items())}
+
+
+def built_rewards(payload):
+    """The guild rewards a catalogue was built with, held to this builder's.
+
+    A catalogue says which it was built with (guildRewards), as it says which
+    inputs (sources): one built before #8876 names none and is derived with
+    none, so the retained Dev build passes until the first content build
+    after the merge reads the rewards' records and names them.
+    """
+    if 'guildRewards' not in payload:
+        return {}
+    if payload['guildRewards'] != rewards_of(GUILD_REWARDS):
+        raise ValueError('Role-table guild rewards differ from the builder\'s')
+    return {item: tuple(pair) for item, pair in payload['guildRewards'].items()}
 
 
 def validate_provenance(payload):
@@ -312,10 +374,11 @@ def main():
     inputs, input_hashes = input_bundle()
     if args.check:
         payload = load(OUT)
-        if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], input_hashes):
+        data, hashes = pinned(payload.get('sources', {}), inputs, input_hashes)
+        if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], hashes):
             raise ValueError('Role-table source evidence is stale')
         validate_provenance(payload)
-        tables, evidence = derive(*inputs, payload['records'])
+        tables, evidence = derive(*data, payload['records'], built_rewards(payload))
         if tables != payload['tables'] or evidence != payload['evidence']:
             raise ValueError('Role tables differ from their measured sources')
         if payload['counts'] != {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}:

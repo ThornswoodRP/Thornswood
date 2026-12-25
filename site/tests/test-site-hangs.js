@@ -273,7 +273,7 @@ function partial(where, total, sent, how, extraHeaders) {
 // ------------------------------------------------------------- the page --
 function pageChecks() {
   const ga = HOME.indexOf("} else if (here === '/gallery') {");
-  const gb = HOME.indexOf("} else if (here === '/downloads') {");
+  const gb = HOME.indexOf("} else if (here === '/report') {");
   const gal = (ga >= 0 && gb > ga) ? HOME.slice(ga, gb) : '';
   yes('home.js has the gallery page', !!gal);
   yes('the gallery does not wait on who is asking before drawing the pictures (#1096)',
@@ -282,9 +282,9 @@ function pageChecks() {
       /galWho = w[^;]*;\s*if \(galData\) drawGallery\(\)/.test(gal));
   yes('  and says it is checking until the site says who it is',
       /if \(waiting\)[\s\S]{0,120}Checking who you are\./.test(gal));
-  const said = (gal.match(/Thornswood could not ask Discord about your '\s*\+\s*'account[^']*'/) || [''])[0];
+  const said = (gal.match(/who\.asked === false\) \{\s*out \+= '<div class="card"><span>([^<']*)<\/span>/) || ['', ''])[1];
   yes('  and a signed in visitor Discord could not be asked about is told that, not to sign in',
-      /who\.signed && who\.asked === false/.test(gal) && !!said && fair(said.replace(/'\s*\+\s*'/g, '')));
+      /who\.signed && who\.asked === false/.test(gal) && /^Discord did not answer/.test(said) && !/sign in/i.test(said) && fair(said));
 
   const ra = HOME.indexOf("} else if (here === '/report') {");
   const rb = ra < 0 ? -1 : HOME.indexOf('\n}\n', ra);
@@ -296,7 +296,7 @@ function pageChecks() {
       /needsSignIn = d\.personWhy === 'sign in'/.test(rep) &&
       /sign\.hidden = !on \|\| letIn !== false \|\| !needsSignIn/.test(rep));
   yes('  and otherwise the site\'s own sentence shows, in a line of its own',
-      /<p id="rNo" class="hint" hidden><\/p>/.test(rep) && /no\.textContent = personSays/.test(rep) &&
+      /<span id="rNo" class="faint" hidden><\/span>/.test(rep) && /no\.textContent = personSays/.test(rep) &&
       /no\.hidden = !on \|\| letIn !== false \|\| needsSignIn/.test(rep));
   yes('  and Send it about a person waits until the site has said they may',
       /form\.querySelector\('button'\)\.disabled = on && !letIn/.test(rep));
@@ -465,7 +465,7 @@ function pageChecks() {
     r = await ask('GET', '/api/gallery/who', null, { as: '612' });
     const up = path.join(dir, 'uploads');
     const before = fs.existsSync(up) ? fs.readdirSync(up).length : 0;
-    await partial('/api/gallery/submit?name=cut.png', 5000, 300, 'drop',
+    await partial('/api/gallery/submit?name=cut.png&alt=A%20test%20picture', 5000, 300, 'drop',
                   'Cookie: ' + cookieFor('612') + '\r\nOrigin: http://127.0.0.1:' + port + '\r\n');
     yes('a picture cut off halfway: the site took it, and says the half file is removed',
         await heard(site, () => log, /upload cut off after \d+ bytes on "\/api\/gallery\/submit", the half file is removed/, 10000));

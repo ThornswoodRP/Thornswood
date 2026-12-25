@@ -47,11 +47,11 @@ Yes 'it names the mouse, the keyboard with its last key, or no device' (
     $fn.Contains('lastKeyDown') -and $fn.Contains('no input device'))
 Yes 'it says whether the window was active and how long since the game closed' (
     $fn.Contains('win.IsActive') -and $fn.Contains('gameClosedAt'))
-Yes 'the game''s close sets gameClosedAt' ($shell -match 'gameClosedAt = DateTime\.Now;\s*\r?\n\s*Log\("Game closed after')
+Yes 'the game''s close sets gameClosedAt' ($shell -match 'gameClosedAt = Stopwatch\.GetTimestamp\(\);\s*\r?\n\s*Log\("Game closed after')
 $keyDown = [regex]::Match($shell, '(?s)win\.AddHandler\(InputElement\.KeyDownEvent, delegate \(object s, KeyEventArgs e\)\s*\{(.*?)\}, RoutingStrategies\.Tunnel, true\);')
 Yes 'a window-level key handler, before any control, keeps the last key and notes the keyboard' (
     $keyDown.Success -and $keyDown.Groups[1].Value.Contains('lastKeyDown = e.Key;') -and
-    $keyDown.Groups[1].Value.Contains('lastKeyDownAt = DateTime.Now;') -and
+    $keyDown.Groups[1].Value.Contains('lastKeyDownAt = Stopwatch.GetTimestamp();') -and
     $keyDown.Groups[1].Value.Contains('lastInput = "keyboard";'))
 $press = [regex]::Match($shell, '(?s)win\.AddHandler\(InputElement\.PointerPressedEvent, delegate \(object s, PointerPressedEventArgs e\)\s*\{(.*?)\}, RoutingStrategies\.Tunnel, true\);')
 Yes 'a window-level pointer handler, before any control, notes the mouse and its left button' (

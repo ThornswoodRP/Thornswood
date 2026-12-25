@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 // Run with no arguments (the nightly), check the gamemode sections this harness loads and SKIP the native part (#1881).
 if(!process.argv[2]||!process.argv[3]){
   const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../game/gamemode.js'),'utf8');
@@ -122,7 +123,7 @@ if(populationMode) {
   assert.ok(populationData && populationData.version === 1,'Use generated production population data');
   assert.deepEqual(Array.from(populationData.plugins),pluginNames,'Population catalogue must match all installed plugins in order');
   let exclusionsAttempted = false;
-  assert.throws(() => context.createNpcPopulation({setNpcPlacementExclusions() { exclusionsAttempted = true; }},
+  assert.throws(() => context.createNpcPopulation(standInEngine({setNpcPlacementExclusions() { exclusionsAttempted = true; }}),
     populationData,pluginNames.slice().reverse()),/does not match the installed load order/);
   assert.equal(exclusionsAttempted,false,'Reject a stale catalogue before native exclusions change');
   const humanId = server.getIdFromDesc('14:Skyrim.esm');
@@ -206,7 +207,7 @@ function log(line) {
 const api = {};
 if(populationMode) assert.equal(typeof server.setNpcDifficultyTier,'function','Population acceptance requires the native difficulty tier setter');
 for(const method of ['makeProperty','get','getIdFromDesc','getDescFromId','getLoadedNpcIds',
-  'setNpcPlacementExclusions','getFactionReactions','serverNpcAttack','stopNpcMovement','callPapyrusFunction'])
+  'setNpcPlacementExclusions','setServerMadeNpcPlacements','getFactionReactions','serverNpcAttack','stopNpcMovement','sheatheNpcWeapon','callPapyrusFunction'])
   api[method] = server[method].bind(server);
 if(populationMode) api.setNpcDifficultyTier = server.setNpcDifficultyTier.bind(server);
 api.getLoadedNpcIds = () => {

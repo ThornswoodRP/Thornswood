@@ -17,6 +17,8 @@
 // (DataTable.js, written by Build-WakeTable.js). MEASURED below is what it read that day, each with the editor id of
 // its record.
 //
+// The tier copies of a worldspace room join MEASURED from the dungeon table.
+//
 // This holds the list to MEASURED, runs the builder against plugins made here
 // (an override is not a worldspace of its own, the #1007 trap; a deleted one
 // is out; a plugin switched off is not read; a missing one stops the build),
@@ -113,6 +115,18 @@ const MEASURED = {
   "dfd:Solitude Arena.esp": "AAALSDarencombSOLIDUPLICATE002",
   "dff:Solitude Arena.esp": "aLSDQUETDUPLICATE002"
 };
+// A dungeon's tier copy of a worldspace room (game/data/dungeon-tiers.json,
+// Labyrinthian's Chasm since #9541) is a worldspace of Thornswood-Content.esp
+// whose editor id is the original's with Tier and its tier after it
+// (renamed, in scripts/mods/dungeon_copies.py). The copies are read from the
+// table the copier reads, so a new one needs no line here (#10102).
+for (const place of JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'dungeon-tiers.json'), 'utf8')).places) {
+  for (const [tier, copy] of Object.entries(place.copies || {})) {
+    for (const [from, to] of Object.entries(copy.cells || {})) {
+      if (Object.prototype.hasOwnProperty.call(MEASURED, from)) { MEASURED[to] = MEASURED[from] + 'Tier' + tier; }
+    }
+  }
+}
 
 // ---- the list ------------------------------------------------------------------
 const m = TABLES.lineOf(gm, 'DATA');
@@ -328,7 +342,7 @@ if (DATA_DIR && LIST && fs.existsSync(DATA_DIR) && fs.existsSync(LIST)) {
   const renamed = keys.filter(function (d) { return real.worlds[d] !== MEASURED[d]; });
   yes('and each is the record MEASURED names' + (renamed.length ? ' (not: ' + renamed.join(', ') + ')' : ''), renamed.length === 0);
 } else {
-  console.log('      not read again: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt');
+  console.log('SKIP  the worldspaces read again from a load order: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt (tests/README.md, Parts that need the game\'s own files)');
 }
 
 console.log('');

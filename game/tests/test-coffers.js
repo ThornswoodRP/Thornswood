@@ -12,7 +12,7 @@
 // file used to drive putIn, the answer to mp.onPutItem for a container a
 // steward had marked as a hold's box: only gold went in, and it was counted
 // onto the hold's ledger. The drop box on the board is the only box now, and
-// tests/test-2298-dropbox.js drives it, rent first included. What is left
+// game/tests/test-2298-dropbox.js drives it, rent first included. What is left
 // here checks the put hook answers for no container, and drives posting and
 // taking at a board.
 //
@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -46,6 +47,7 @@ function lift(from, to) {
   return b < 0 ? null : prop.slice(a, b + to.length);
 }
 
+const feeHelpers = prop.slice(prop.indexOf('  var BOARD_FEE_KINDS='),prop.indexOf('  function boardRuleAllowed('));
 const postBlock = lift('  function post(parts, actorId, profileId, toProfile, isJob, exactWords) {', '\n  }\n');
 // The line a post arrives on, a title and a body (#2554).
 const wordsBlock = lift('  function postWords(line) {', '\n  }\n');
@@ -85,7 +87,7 @@ if (postBlock !== null && wordsBlock !== null) {
     const fn = new Function(
       'notices', 'funds', 'save', 'plog', 'mp',
       'NOTICE_FEE', 'JOB_FEE', 'POST_TITLE_CHARS', 'POST_BODY_CHARS', 'boardHere', 'refreshPanel', 'GOLD_ID',
-      wordsBlock + '\n' + postBlock + '\n' + PACK_FIRST.pieces(prop) + '\nreturn post;');
+      'var boardFeeShares={},dropbox={}; function dropboxOf(h){return dropbox[h]||(dropbox[h]={items:[],next:1});} function boxLog(){}\n' + feeHelpers + '\nfunction boardFee(hold, type, fallback) { return fallback; }\n' + wordsBlock + '\n' + postBlock + '\n' + PACK_FIRST.pieces(prop) + '\nreturn post;');
     const call = fn(
       notices, funds,
       function () { }, function () { },
@@ -114,7 +116,7 @@ if (postBlock !== null && wordsBlock !== null) {
     yes('S6 and the poster\'s board panel is drawn again', r.drawn.length === 1 && r.drawn[0] === 0xff000058);
     yes('S6 with the title and the body that were said (#2554)',
         r.notices.whiterun[0].title === 'Room to let' && r.notices.whiterun[0].text === 'Above the smithy.');
-    yes('S6 and the fee goes to the hold', r.funds.whiterun === 20);
+    yes('S6 no reward is held on the ledger', r.funds.whiterun === 0);
   }
 
   // S7: a job costs thirty and its reward, and is marked as one, because a
@@ -123,7 +125,7 @@ if (postBlock !== null && wordsBlock !== null) {
     const r = posting({ parts: ['/job', '12', 'Clear', 'the', 'cellar', '::', 'Rats.'], isJob: true });
     yes('S7 a job costs thirty gold and its reward, taken together', r.took === 42);
     yes('S7 and is marked as a job, with its reward held in pay', r.notices.whiterun[0].job === true &&
-        r.notices.whiterun[0].pay === 12 && r.funds.whiterun === 42);
+        r.notices.whiterun[0].pay === 12 && r.funds.whiterun === 12);
   }
 
   // S8: no gold, no notice. Nothing is posted on credit.
@@ -204,7 +206,7 @@ if (postBlock !== null && wordsBlock !== null) {
       const r = taking({ by: 202, parts: ['/take', '1'], list: [held] });
       yes('S12 a job somebody already has cannot be taken again',
           r.list[0].taken === 303);
-      yes('S12 and says who has it', r.told[0].indexOf('Cyrus') !== -1);
+      yes('S12 and says it was taken', r.told[0].indexOf('already been taken') !== -1);
     }
 
     // S13: a notice is not a job.
@@ -237,7 +239,7 @@ if (postBlock !== null && wordsBlock !== null) {
   yes('the put hook is registered with the engine, under guard() for the join pass',
       /mp\.onPutItem = guard\('onPutItem'/.test(code));
   const put = src.match(/^mp\.onPutItem = guard\('onPutItem',[\s\S]*?^\}\);/m);
-  const context = { mp: {}, guard: (name, fn) => fn,
+  const context = { mp: standInEngine({}), guard: (name, fn) => fn,
     globalThis: { __thornswoodProperty: new Proxy({}, { get() { throw Error('container property consulted'); } }) } };
   require('node:vm').createContext(context);
   require('node:vm').runInContext(require('../../tests/fixtures/ordinary-quest-items') + put[0], context);

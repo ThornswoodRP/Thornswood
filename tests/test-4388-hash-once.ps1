@@ -24,6 +24,10 @@
     3. Install-NexusRevision.ps1 uses it at both places: the cache keeps
        md5-passed.tsv and the old layout's check reads placed.tsv, which is
        written when the layout is whole and taken out with the old layout
+    4. Nexus.ps1's Find-NexusCachedArchive, the one cache lookup
+       Install-NexusRevision.ps1 and New-NexusRevision.ps1 both make (#4500):
+       the archive of that size and md5, by its stamp when that fits, past a
+       half download or other bytes, deleting nothing
 
   -Repo points it at another checkout, which is how it was shown to fail on
   main before the change.
@@ -147,13 +151,53 @@ try {
     Write-Host 'Install-NexusRevision.ps1'
     Yes 'dot-sources HashStamps.ps1' ($inrText -match "\. \(Join-Path \`$Here 'HashStamps\.ps1'\)")
     Yes 'the cache keeps md5-passed.tsv' ($inrText -match "Join-Path \`$Cache 'md5-passed\.tsv'")
-    Yes '  a cached archive is passed through Test-HashAsRecorded, not read for its md5 each run' ($inrText -match 'Test-HashAsRecorded \$cacheStamps' -and $inrText -notmatch "Get-FileHash -LiteralPath \`$f\.FullName -Algorithm MD5")
+    # The lookup is Nexus.ps1's since #4500, so New-NexusRevision.ps1 makes the same one.
+    $nxText = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $inr) 'Nexus.ps1'))
+    Yes '  a cached archive is passed through Test-HashAsRecorded, not read for its md5 each run' ($inrText -match 'Find-NexusCachedArchive \$Cache \(\[string\]\$e\.FileId\) \$e\.Size \$e\.Md5 \$cacheStamps' -and $nxText -match 'Test-HashAsRecorded \$Stamps' -and $inrText -notmatch "Get-FileHash -LiteralPath \`$f\.FullName -Algorithm MD5" -and $nxText -notmatch "Get-FileHash -LiteralPath \`$f\.FullName -Algorithm MD5")
     Yes '  a download that matched is stamped with the md5 it was checked against' ($inrText -match 'Set-HashStamp \$cacheStamps')
     Yes '  and the stamps are saved for the archives this revision uses' ($inrText -match 'Save-HashStamps \(Join-Path \$Cache ''md5-passed\.tsv''\)')
     Yes 'the old layout''s check reads placed.tsv and passes files through Test-HashAsRecorded' ($inrText -match "Read-HashStamps \(Join-Path \`$recDir 'placed\.tsv'\)" -and $inrText -match 'Test-HashAsRecorded \$placedStamps')
     Yes '  and no longer reads every old file for its sha256 itself' ($inrText -notmatch '\[Thornswood\.Layout\.NexusLayout\]::Sha256Of\(\$f\) -ne \$o\.Sha256')
     Yes 'placed.tsv is taken out with the old layout' ($inrText -match "foreach \(\`$n in 'layout\.json', 'files\.txt', 'plugins\.txt', 'loadorder\.txt', 'slidersets\.json', 'placed\.tsv'\)")
     Yes '  and written when the layout is whole, from the sha256 files.txt has' ($inrText -match 'Set-HashStamp \$placedNow' -and $inrText -match "Save-HashStamps \(Join-Path \`$recDir 'placed\.tsv'\) \`$placedNow")
+
+    # ---- 4. the one cache lookup (#4500) --------------------------------------------
+    # Nexus.ps1's Find-NexusCachedArchive, which Install-NexusRevision.ps1 and
+    # New-NexusRevision.ps1 both make: the archive at the revision's size and
+    # md5, by its stamp when that fits, and nothing deleted.
+    Write-Host ''
+    Write-Host 'Find-NexusCachedArchive (Nexus.ps1)'
+    $nx = Join-Path $Repo 'scripts/release/Nexus.ps1'
+    . $nx
+    Yes 'Nexus.ps1 has the lookup' ([bool](Get-Command Find-NexusCachedArchive -ErrorAction SilentlyContinue))
+    if (Get-Command Find-NexusCachedArchive -ErrorAction SilentlyContinue) {
+        $cache = Join-Path $T 'nexus-cache'
+        $fd = Join-Path $cache '500'
+        New-Item -ItemType Directory -Force -Path $fd | Out-Null
+        $right = Join-Path $fd 'c Mod 500.7z'
+        [IO.File]::WriteAllBytes($right, [byte[]](1..90 | ForEach-Object { [byte]$_ }))
+        $sameSize = Join-Path $fd 'b Mod 500 old.7z'
+        [IO.File]::WriteAllBytes($sameSize, [byte[]](1..90 | ForEach-Object { [byte](255 - $_) }))
+        $half = Join-Path $fd 'a Mod 500.7z.part'
+        [IO.File]::WriteAllBytes($half, [byte[]](1..90 | ForEach-Object { [byte]$_ }))
+        $rightMd5 = Md5Of $right
+        $st = @{}
+        $hit = Find-NexusCachedArchive $cache '500' 90 $rightMd5 $st
+        Yes 'it finds the archive of that size and md5, passing over a half download and a file of the same size with other bytes' ($hit -eq $right)
+        Yes '  and stamps only that one' ($st.Count -eq 1 -and $st.ContainsKey(('500\' + (Split-Path -Leaf $right)).ToLowerInvariant()))
+        Yes '  and deletes nothing' ((Test-Path -LiteralPath $half) -and (Test-Path -LiteralPath $sameSize) -and (Test-Path -LiteralPath $right))
+        Yes 'an md5 the folder does not hold finds nothing' ($null -eq (Find-NexusCachedArchive $cache '500' 90 ('0' * 32) @{}))
+        Yes '  nor does another size, or a file id with no folder, or no cache' ($null -eq (Find-NexusCachedArchive $cache '500' 91 $rightMd5 @{}) -and $null -eq (Find-NexusCachedArchive $cache '501' 90 $rightMd5 @{}) -and $null -eq (Find-NexusCachedArchive '' '500' 90 $rightMd5 @{}))
+        Yes 'an upper-case md5 is the same md5' ((Find-NexusCachedArchive $cache '500' 90 $rightMd5.ToUpperInvariant() @{}) -eq $right)
+        # A stamp that fits is trusted with no read: the bytes change under
+        # it at the same size and write time, and the stamp still passes.
+        $t0 = (Get-Item -LiteralPath $right).LastWriteTimeUtc
+        [IO.File]::WriteAllBytes($right, [byte[]](1..90 | ForEach-Object { [byte]($_ + 1) }))
+        (Get-Item -LiteralPath $right).LastWriteTimeUtc = $t0
+        Yes 'a stamp that fits passes the archive with no read' ((Find-NexusCachedArchive $cache '500' 90 $rightMd5 $st) -eq $right)
+        (Get-Item -LiteralPath $right).LastWriteTimeUtc = $t0.AddMinutes(1)
+        Yes '  and once its write time moves it is read again, and refused' ($null -eq (Find-NexusCachedArchive $cache '500' 90 $rightMd5 $st) -and -not $st.ContainsKey(('500\' + (Split-Path -Leaf $right)).ToLowerInvariant()))
+    }
 } finally {
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
 }

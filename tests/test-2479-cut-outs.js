@@ -22,6 +22,7 @@
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -66,7 +67,7 @@ function rig(ready) {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       const row = store[id] || {};
@@ -82,7 +83,7 @@ function rig(ready) {
       const t = kinds[baseId];
       return t ? { record: { type: t } } : null;
     }
-  };
+  });
   const fn = new Function(
     'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout', 'putBack',
     'Math', 'Number', 'String', 'Object', 'Array', 'Date',

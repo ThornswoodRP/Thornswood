@@ -5,7 +5,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $nightly = Join-Path $repo 'scripts\vps\vps-nightly-backup.ps1'
 $restore = Join-Path $repo 'scripts\vps\Restore-Backup.ps1'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the nightly backup stages under Windows'' TEMP and builds its paths with the \ separator, so it and its restore run only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the nightly backup stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it and its restore run only on Windows'; exit 0 }
 $boxPs = Get-BoxPowerShell
 $root = Join-Path ([IO.Path]::GetTempPath()) ('tw-backup-stream-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
@@ -63,6 +63,31 @@ try {
     $recovered = Join-Path $to 'site\uploads\large.webm'
     Yes 'large upload restores byte for byte' ($code -eq 0 -and (Test-Path $recovered) -and (Get-FileHash -LiteralPath $recovered).Hash -eq $expected)
     Yes 'successful restore leaves no decrypted scratch files' (@(Get-ChildItem -LiteralPath $scratch -Force -ErrorAction SilentlyContinue).Count -eq 0)
+
+    # One upload held open while the night runs (#4849): it is said by name
+    # and left out, the run ends non-zero, and the archive is still written
+    # with the characters and the other uploads in it.
+    $busySite = Join-Path $root 'busy-site'
+    $null = Put 'busy-site\data\gallery.json' '[{"name":"busy.png"},{"name":"fine.png"}]'
+    $null = Put 'busy-site\uploads\fine.png' 'fine'
+    $busyFile = Put 'busy-site\uploads\busy.png' 'held'
+    $busyParams = @($common | ForEach-Object { $_ })
+    $busyParams[[Array]::IndexOf($busyParams, '-SiteRoot') + 1] = $busySite
+    $busyOut = Join-Path $root 'busy-out'
+    $hold = [IO.File]::Open($busyFile, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    try { $code = Run $nightly ($busyParams + @('-Out', $busyOut, '-KeyFile', $key)) } finally { $hold.Dispose() }
+    $busySaid = $script:said -join "`n"
+    $busyEnc = @(Get-ChildItem -LiteralPath $busyOut -Filter 'thornswood-*.zip.enc' -File -ErrorAction SilentlyContinue)
+    Yes 'a held upload ends the run non-zero, by name' ($code -ne 0 -and $busySaid -match 'NOT TAKEN .*busy\.png' -and $busySaid -match '1 upload\(s\) could not be taken')
+    Yes '  and the night is still written' ($busyEnc.Count -eq 1)
+    if ($busyEnc.Count -eq 1) {
+        $busyTo = Join-Path $root 'busy-restored'
+        $code = Run $restore @('-Backup', $busyEnc[0].FullName, '-KeyFile', $key, '-To', $busyTo, '-Work', (Join-Path $root 'busy-scratch'), '-NoPause')
+        Yes '  with the characters and the other upload in it, and not the held one' ($code -eq 0 -and
+            (Test-Path -LiteralPath (Join-Path $busyTo 'game\world\changeForms\0.json')) -and
+            (Test-Path -LiteralPath (Join-Path $busyTo 'site\uploads\fine.png')) -and
+            -not (Test-Path -LiteralPath (Join-Path $busyTo 'site\uploads\busy.png')))
+    }
 
     # Independent old-format reader: HMAC(salt || IV || ciphertext), then CBC.
     $bytes = [IO.File]::ReadAllBytes($enc[0].FullName)
@@ -171,7 +196,7 @@ public sealed class BackupFaultStream : Stream {
                     # The server folders' turn and its note stay in the backup's folder on
                     # purpose (#3247, ServerFolderTurn.ps1); they are not archives.
                     $leftovers = @(Get-ChildItem -LiteralPath $failedOut -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'backup.log' -and $_.Name -notlike 'server-folders.turn*' }).Count
-                    $stages = @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count
+                    $stages = @(Get-ChildItem -LiteralPath $isolatedTemp, (Join-Path $failedOut 'temp') -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count
                     Yes "backup $mode failure closes handles and removes all temporary archives" ($code -ne 0 -and ($script:said -join ' ') -match "fixture $mode failure" -and $leftovers -eq 0 -and $stages -eq 0)
                 } else {
                     $code = Run $fixture @('-Backup', $enc[0].FullName, '-KeyFile', $key, '-CheckOnly', '-Work', $scratch, '-NoPause')
@@ -183,16 +208,15 @@ public sealed class BackupFaultStream : Stream {
         # collisions without timing races or touching an existing real backup.
         $collisionSource = [IO.File]::ReadAllText($nightly).Replace("`$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'", "`$stamp = '20261004-120000'")
         $collisionScript = Put 'collision.ps1' $collisionSource
-        foreach ($plainCase in @($false, $true)) {
-            $collisionOut = Join-Path $root ("collision-$plainCase")
-            $suffix = if ($plainCase) { '.zip' } else { '.zip.enc' }
-            $sentinel = Put ("collision-$plainCase\thornswood-20261004-120000$suffix") 'previous backup must survive'
-            $before = (Get-FileHash -LiteralPath $sentinel).Hash
-            $params = $common + @('-Out', $collisionOut, '-KeyFile', $key)
-            if ($plainCase) { $params += '-Plain' }
-            $code = Run $collisionScript $params
-            Yes "publication collision (Plain=$plainCase) preserves the earlier archive" ($code -ne 0 -and (Test-Path -LiteralPath $sentinel) -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and @(Get-ChildItem -LiteralPath $collisionOut -Filter '*.partial').Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*').Count -eq 0)
-        }
+        $collisionOut = Join-Path $root 'collision'
+        $sentinel = Put 'collision\thornswood-20261004-120000.zip.enc' 'previous backup must survive'
+        $before = (Get-FileHash -LiteralPath $sentinel).Hash
+        $code = Run $collisionScript ($common + @('-Out', $collisionOut, '-KeyFile', $key))
+        Yes 'publication collision preserves the earlier archive' ($code -ne 0 -and (Test-Path -LiteralPath $sentinel) -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and @(Get-ChildItem -LiteralPath $collisionOut -Filter '*.partial').Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp, (Join-Path $collisionOut 'temp') -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count -eq 0)
+        # A -Plain run in the same second goes in plain\, never over or beside
+        # the kept copy, and leaves that copy as it was (#4848).
+        $code = Run $collisionScript ($common + @('-Out', $collisionOut, '-KeyFile', $key, '-Plain'))
+        Yes 'a -Plain run in the same second leaves the kept copy and writes only to plain\' ($code -eq 0 -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and (Test-Path -LiteralPath (Join-Path $collisionOut 'plain\thornswood-plain-20261004-120000.zip')) -and @(Get-ChildItem -LiteralPath $collisionOut -Filter 'thornswood-*.zip' -File).Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp, (Join-Path $collisionOut 'temp') -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count -eq 0)
     } finally { $env:TEMP = $originalTemp }
 } finally {
     $resolved = [IO.Path]::GetFullPath($root)

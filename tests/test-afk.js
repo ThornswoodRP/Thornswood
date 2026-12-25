@@ -17,6 +17,9 @@
 // minute running out, and what leaving the world does (the connection closed,
 // the main menu, the choice back with the place in line, "/afk out").
 //
+// THE CLOCK IN THE CORNER. The same check with the real page behind it: nothing
+// until five minutes without input, gone at the next one (#10160).
+//
 // THE WINDOW. thornswood-afk.js in a vm with a small stand-in page: the
 // question, the countdown in seconds, the button, Enter.
 //
@@ -35,11 +38,20 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('./fixtures/menu-phase.js');  // setMenuPhase, #4616
+const standInEngine = require('./stand-in-engine');
+const makePage = require('./fixtures/panel-page');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
 const src = read('game/gamemode.js');
 const front = read('game/plugins/thornswood-front.js');
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
 const afkPage = read('game/ui/thornswood-afk.js');
 const chatJs = read('game/ui/thornswood-chat.js');
 const page = read('game/ui/thornswood-select.js');
@@ -81,14 +93,18 @@ function game() {
     PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 0, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     guard: function (name, fn) { return fn; },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
     inject: function (f) { g.injected.push(f); },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return g.keysDown; },
-    raceMenuOpen: function () { return g.racemenu; },
+    // The race handler's answer, which the idle check reads (#4478).
+    get raceWasOpen() { return g.racemenu; },
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
@@ -105,8 +121,8 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(check + '\n;globalThis.__api = { afkStillHere: afkStillHere, get askAt() { return afkAskAt; },' +
-                  ' set outAsked(v) { afkOutAsked = v; }, get gone() { return afkGone; } };', box);
+  vm.runInContext(MENU_PHASE + check + '\n;globalThis.__api = { afkStillHere: afkStillHere, get askAt() { return afkAskAt; },' +
+                  ' set outAsked(v) { afkOutAsked = v; }, get gone() { return afkGone; }, afkShown: afkShown };', box);
   g.box = box;
   g.api = box.globalThis.__api;
   g.fire = function (ev) { (g.handlers[ev] || []).forEach(function (fn) { fn({}); }); };
@@ -129,11 +145,14 @@ yes('the numbers: 15 minutes, a 60 second window, "/afk active" at most every tw
     /const AFK_ACTIVE_EVERY_MS = 120000;/.test(check));
 G.update();
 G.pass(14 * MIN + 50000);
-yes('14 minutes and 50 seconds with nothing: no window yet', !G.windowUp() && G.injected.length === 0);
+yes('14 minutes and 50 seconds with nothing: no question yet', !G.windowUp() &&
+    !G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s); }));
 G.pass(15000);
 yes('at 15 minutes the window goes up', G.windowUp() && G.injected.indexOf('thornswood-afk.js') >= 0 &&
     G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s) && /THORNSWOOD_AFK_ASK=60/.test(s); }));
-yes('and takes the keyboard so the button can be clicked', G.claims.afk === true);
+yes('and leaves the keyboard with the game until the window says it is drawn (#9529)', G.claims.afk !== true);
+G.api.afkShown();
+yes('then takes the keyboard so the button can be clicked', G.claims.afk === true);
 yes('and the log says why', /idle: nothing from the keyboard, mouse or character in 15 minutes, asking "Are you still here\?"/.test(G.log()));
 G.pass(30000, function () { G.fire('buttonEvent'); G.pos.x += 100; });
 yes('while it is up only its button counts: keys and moving do not close it', G.windowUp());
@@ -145,6 +164,52 @@ G.pass(14 * MIN);
 yes('and the 15 minutes start again from the press', !G.windowUp());
 G.pass(61000);
 yes('15 minutes after the press it asks again', G.windowUp());
+
+// The idle clock in the corner (#9218, #10160): the front's own check driving
+// the real page. Nothing shows before AFK_AWAY_MS without input.
+function corner() {
+  const h = game(), p = makePage(), paints = [];
+  p.win.Date = class extends Date { static now() { return h.now; } };
+  p.win.setInterval = function (fn) { paints.push(fn); return paints.length; };
+  p.win.clearInterval = function (id) { paints[id - 1] = null; };
+  p.run('away', afkPage);
+  let ran = 0;
+  h.sent = function () { return h.js.filter(function (s) { return /THORNSWOOD_AFK_IDLE=[1-9]/.test(s); }).length; };
+  h.shows = function () {
+    while (ran < h.js.length) { p.run('push', h.js[ran++]); }
+    paints.forEach(function (fn) { if (fn) { fn(); } });
+    const b = p.doc.getElementById('ts-afk-idle');
+    return b && b.className.indexOf('gone') < 0 ? b.textContent : '';
+  };
+  h.seen = {};
+  h.watch = function (ms, each) { h.pass(ms, function () { if (each) { each(); } h.seen[h.shows()] = true; }); h.seen[h.shows()] = true; };
+  h.sawOnly = function (what) { return Object.keys(h.seen).join('|') === what; };
+  return h;
+}
+let C = corner();
+C.box.globalThis.__thornswoodInWorld = false; C.watch(5000);
+C.box.globalThis.__thornswoodInWorld = true; C.watch(3000);
+yes('just loaded into the world, the corner shows nothing (#10160)', C.sawOnly(''));
+C.watch(10 * MIN, function () { C.fire('mouseMove'); });
+yes('and nothing in ten minutes of play, with no idle time sent to the page', C.sawOnly('') && C.sent() === 0);
+C.watch(5 * MIN - 1000);
+yes('nor before five minutes without input', C.sawOnly(''));
+C.watch(2000);
+yes('at five minutes the clock appears, counting from the last input (' + C.shows() + ')', /^Idle 5:0[01] \u00b7 AFK$/.test(C.shows()));
+C.now += 60000;
+yes('and runs by itself (' + C.shows() + ')', /^Idle 6:0[01] \u00b7 AFK$/.test(C.shows()));
+C.fire('buttonEvent'); C.pass(500);
+yes('the next key press takes it away', C.shows() === '');
+C.pass(15 * MIN + 1000);
+yes('it is still counting when the question opens', C.windowUp() && /^Idle 15:0/.test(C.shows()));
+C.api.afkStillHere();
+yes('"I am still here" takes it away too', C.shows() === '');
+C.pass(6 * MIN);
+yes('it comes back when they go quiet again', /^Idle 6:0/.test(C.shows()));
+C.box.globalThis.__thornswoodInWorld = false; C.pass(1000);
+yes('leaving the world takes it away', C.shows() === '');
+C.pass(20 * MIN); C.box.globalThis.__thornswoodInWorld = true; C.seen = {}; C.watch(3000);
+yes('and back in after a long time away the corner is empty and nothing is asked', C.sawOnly('') && !C.windowUp() && !C.api.gone);
 
 // Each kind of input keeps the window away.
 function keptAwayBy(what, each) {
@@ -234,8 +299,9 @@ yes('another character takes the place with "/line hand" before the connection b
     /if \(lineId\) \{ lineHand\(id\); return; \}/.test(front) &&
     /say\(' \+ JSON\.stringify\('\/line hand ' \+ id\) \+ ',\{quiet:true\}\)/.test(front) &&
     /thornswoodNet\.rejoinAs\(' \+ lineId \+ ','/.test(front));
-yes('the window is one of the overlays, and one the two minute rescue can close by name',
-    (function () { const m = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front); const list = m ? new Function('return ' + m[1])() : []; return list.indexOf('thornswood-afk.js') >= 0; })() && /afk: 'thornswoodAfk'/.test(front));
+yes('the window is one of the overlays, and its shown hands it the keyboard',
+    (function () { const m = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front); const list = m ? new Function('return ' + m[1])() : []; return list.indexOf('thornswood-afk.js') >= 0; })() &&
+    /if \(what === 'afk:shown'\) \{ afkShown\(\); return; \}/.test(front));
 
 // =================================================================== the window
 function windowPage(preset) {
@@ -245,6 +311,7 @@ function windowPage(preset) {
     const n = { tag: tag, className: '', textContent: '', innerHTML: '', id: '', kids: {}, listeners: {} };
     n.querySelector = function (sel) { if (!n.kids[sel]) { n.kids[sel] = node('x'); n.kids[sel].parentNode = n; } return n.kids[sel]; };
     n.addEventListener = function (ev, fn) { n.listeners[ev] = fn; };
+    n.setAttribute = function (k, v) { n[k] = String(v); };
     n.appendChild = function (c) { c.parentNode = n; return c; };
     n.focus = function () { box.document.activeElement = n; };
     n.contains = function (other) { while (other) { if (other === n) { return true; } other = other.parentNode; } return false; };
@@ -312,7 +379,7 @@ fs.mkdirSync(PRIV, { recursive: true });
 function server(settings) {
   // asking: the profiles whose menus say "/line" every 10 seconds, as the front does while it waits.
   const r = { lines: [], told: [], logged: [], kicked: [], timers: [], online: [], staff: {}, now: 1000000,
-              where: {}, creating: {}, intervals: [], asking: {} };
+              where: {}, creating: {}, intervals: [], asking: {}, conns: 0 };
   const box = {
     console: { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } },
     Date: Object.assign(function () { return new Date(r.now); }, { now: function () { return r.now; } }),
@@ -321,7 +388,7 @@ function server(settings) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn, ms) { r.intervals.push({ fn: fn, ms: ms }); return r.intervals.length; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return settings; },
       getUserByActor: function (actorId) {
         for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return actorId - ACTOR; } }
@@ -338,8 +405,13 @@ function server(settings) {
         if (what === 'appearance') { return { name: 'Name' + o.profileId }; }
         return null;
       },
+      // New for every connection, as the engine's is (#1320).
+      getUserGuid: function (userId) {
+        const o = r.online.filter(function (x) { return x.actorId === ACTOR + userId; })[0];
+        return o ? 'conn' + o.conn : '';
+      },
       kick: function (userId) { r.kicked.push(userId); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: text }); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });
@@ -353,7 +425,7 @@ function server(settings) {
   };
   box.globalThis = box;
   vm.createContext(box);
-  vm.runInContext(blocks, box);
+  vm.runInContext(MENU_PHASE + blocks, box);
   r.box = box;
   r.seats = box.__thornswoodSeats;
   r.idle = box.__thornswoodIdle;
@@ -372,7 +444,7 @@ function server(settings) {
       if (r.now % 5000 === 0) { idleTick.fn(); }
     }
   };
-  r.join = function (pid) { r.online.push({ actorId: ACTOR + pid, profileId: pid }); };
+  r.join = function (pid) { r.online.push({ actorId: ACTOR + pid, profileId: pid, conn: ++r.conns }); };
   r.leave = function (pid) { r.online = r.online.filter(function (o) { return o.profileId !== pid; }); };
   // Long enough for both blocks to have seen everybody once.
   r.fill = function (from, n) { for (let p = 0; p < n; p++) { r.join(from + p); } r.pass(5000); };
@@ -487,6 +559,16 @@ S.pass(S.seats.outFor + 2000);
 yes('and if it stays after that, it is somebody past the line and is refused like anybody',
     S.saidTo(300).length === 1 && /door: full, refusing profile 300/.test(S.log()));
 
+// Moved out, and back through Join now before the ten seconds are up: the end
+// was for the connection that was moved out, not for the character (#10162).
+S = server(SEATS);
+S.fill(350, 5);
+S.afk(350, 'out'); S.afk(351, 'out'); S.pass(3000);
+S.leave(350); S.pass(1000); S.join(350); S.pass(4000);
+S.runTimers();
+yes('somebody back in the world within ten seconds of being moved out stays in (#10162)', S.kicked.indexOf(350) < 0);
+yes('while one whose game never left has its session ended', S.kicked.indexOf(351) >= 0);
+
 // Moved out when nobody else waits: straight to their turn, with the minute.
 S = server({ thornswoodMostOnline: 25, maxPlayers: 30, privDir: PRIV });
 S.fill(400, 10);
@@ -506,7 +588,7 @@ S = server(SEATS);
 S.fill(600, 3);
 S.pass(10 * MIN);
 const was = S.idle.state.by[600].last;
-vm.runInContext(blocks, S.box);
+vm.runInContext(MENU_PHASE + blocks, S.box);
 yes('a hot reload keeps everybody idle clock', S.box.__thornswoodIdle.state.by[600].last === was);
 
 // dispatch and the relay.
@@ -564,9 +646,9 @@ yes('the choice page opens in the place kept for the character they were',
     /if \(away\) \{\s*picked = Number\(away\.id\);[\s\S]{0,300}lineSays\(\{ id: picked \}\);/.test(page));
 yes('it says they were away, and why, and that the place is kept',
     /elTitle\.textContent = away \? 'You were away' : 'The world is full';/.test(page) &&
-    /You were taken out of the world after 15 minutes with nothing from your keyboard, mouse or character\./.test(page));
+    /var AWAY_WORDS = 'Nothing from you for 15 minutes';/.test(page));
 yes('Choose another character shows the slots and keeps the place', />Choose another character<\/button>/.test(page) &&
-    /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Your place in line is kept while you choose/.test(page));
+    /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Place in line kept\./.test(page));
 yes('the page words are clean', clean((page.match(/var AWAY_WORDS = [\s\S]*?;\n/) || [''])[0]) &&
     clean((page.match(/function chooseOther[\s\S]*?\n  \}\n/) || [''])[0]));
 

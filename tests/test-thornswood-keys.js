@@ -16,8 +16,8 @@
 //
 // #3126 moved the rows from the launcher's Controls page (Keys.cs) into the
 // game, where they are written by the front's iniWith and setSetting. The
-// launcher keeps a reader for the six keys it names (Keys.All), held to the
-// template here too.
+// launcher keeps a reader for the keys it names (Keys.All), held to the
+// template and the look prompt's own defaults here too.
 //
 // Read only.
 const fs = require('fs');
@@ -41,7 +41,7 @@ function yes(what, cond) {
 }
 
 // Not keys: a port, a switch, a number of seconds and a text size.
-const NOT_KEYS = ['VoicePort', 'Microphone', 'ChatFade', 'NeedsBars', 'Fov', 'TextSize'];
+const NOT_KEYS = ['VoicePort', 'Microphone', 'ChatFade', 'NeedsBars', 'PartyStrip', 'Fov', 'TextSize'];
 
 const template = {};
 {
@@ -52,23 +52,16 @@ const template = {};
   }
 }
 
-// The rows on Settings in the game.
+// The rows on Settings in the game, by the names in the page's own lists, at
+// the front's defaults: the page has no copy of them.
+const frontRows = require('./fixtures/front-keys.js')(front).keys();
 const rows = {};
-{
-  const rx = /\{ ini: '(\w+)', def: (-?\d+),/g;
-  let m;
-  while ((m = rx.exec(settingsPage)) !== null) { rows[m[1]] = Number(m[2]); }
-}
-// The front's own list of what it may write, and the launcher's reader.
-const frontRows = {};
-{
-  const a = front.indexOf('const SETTINGS_KEYS = {');
-  const b = front.indexOf('};', a);
-  const body = a >= 0 && b > a ? front.slice(a, b) : '';
-  const rx = /(\w+): (\d+)/g;
-  let m;
-  while ((m = rx.exec(body)) !== null) { frontRows[m[1]] = Number(m[2]); }
-}
+['KEYS', 'THING_KEYS', 'OTHER_KEYS'].forEach(function (list) {
+  const m = new RegExp('  var ' + list + ' = (\\[[\\s\\S]*?\\n  \\]);').exec(settingsPage);
+  (m ? new Function('return ' + m[1])() : []).forEach(function (r) { rows[r[0]] = frontRows[r[0]]; });
+});
+// What is done to a person under the crosshair, each with a key of its own.
+const looks = new Function('return ' + /const LOOK_ACTIONS = (\{[\s\S]*?\});/.exec(front)[1])();
 const launcherRows = {};
 {
   const rx = /Dx\("\w+", "(\w+)", (\d+)\)/g;
@@ -106,10 +99,10 @@ Object.keys(rows).forEach(function (k) {
   yes('Settings row ' + k + ' is in the template, at ' + rows[k],
       Object.prototype.hasOwnProperty.call(template, k) && template[k] === rows[k]);
 });
-yes('the front\'s SETTINGS_KEYS are the page\'s rows, at the same defaults (' +
+yes('the front\'s SETTINGS_KEYS are the page\'s rows (' +
     Object.keys(frontRows).length + ' and ' + Object.keys(rows).length + ')',
     Object.keys(frontRows).length === Object.keys(rows).length &&
-    Object.keys(rows).every(function (k) { return frontRows[k] === rows[k]; }));
+    Object.keys(rows).every(function (k) { return typeof frontRows[k] === 'number'; }));
 {
   // Every key of ours in the template has a row, so no key is left that
   // only a text editor can move. MarkKey is the exception: the mark plugin
@@ -119,10 +112,11 @@ yes('the front\'s SETTINGS_KEYS are the page\'s rows, at the same defaults (' +
   yes('every key in the template has a row on Settings' + (missing.length ? ' (not ' + missing.join(', ') + ')' : ''), missing.length === 0);
 }
 Object.keys(launcherRows).forEach(function (k) {
-  yes('the launcher reads ' + k + ' with the template\'s value, ' + launcherRows[k],
-      Object.prototype.hasOwnProperty.call(template, k) && template[k] === launcherRows[k]);
+  const look = /^LookAction(\w+)$/.exec(k);
+  yes('the launcher reads ' + k + ' with the ' + (look ? 'game' : 'template') + '\'s value, ' + launcherRows[k],
+      (look ? looks[look[1]] : template[k]) === launcherRows[k]);
 });
-yes('the launcher reads the six keys it names (' + Object.keys(launcherRows).length + ')', Object.keys(launcherRows).length === 6);
+yes('the launcher reads the five keys it names (' + Object.keys(launcherRows).length + ')', Object.keys(launcherRows).length === 5);
 
 // Every key a plugin reads is in the template, at the same value.
 Object.keys(plugins).forEach(function (k) {
@@ -172,11 +166,12 @@ yes('no row writes MuteKey, which nothing reads', !Object.prototype.hasOwnProper
       moved === 'WheelKey=33\n; WheelKey = 1\n');
   const gone = iniWith ? iniWith('Fov = 90\nChatFade = 5\n', 'Fov', null) : '';
   yes('and a setting back at its default takes its line out', gone === 'ChatFade = 5\n');
-  const s0 = front.indexOf('function setSetting(name, raw) {');
-  const s1 = front.indexOf('\n  }\n', s0);
-  const set = s0 >= 0 && s1 > s0 ? front.slice(s0, s1) : '';
-  yes('setSetting writes Thornswood.ini and no other file: another mod\'s is never touched',
-      (set.match(/writeFileSync\(/g) || []).length === 1 && /writeFileSync\(INI, after\)/.test(set));
+  // From the settings table to the end of the writer.
+  const s0 = front.indexOf('  const SETTINGS_OFFERED = ');
+  const s1 = front.indexOf('\n    Thornswood.ini changed:', s0);
+  const writer = s0 >= 0 && s1 > s0 ? front.slice(s0, s1) : '';
+  yes('Settings writes Thornswood.ini and no other file: another mod\'s is never touched',
+      (writer.match(/writeFileSync\(/g) || []).length === 1 && /writeFileSync\(INI, text\)/.test(writer));
   yes('the launcher no longer writes a key anywhere', !/WriteIni|WriteAllLines|WriteAllText/.test(keysCs));
 }
 

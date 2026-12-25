@@ -48,6 +48,7 @@ or the build check goes red.
 - [Built here from other people's work: behaviors and bodies](#built-here-from-other-peoples-work-behaviors-and-bodies)
 - [Bethesda's own files, made on each machine](#bethesdas-own-files-made-on-each-machine)
 - [The collection's menus, with no gold values](#the-collections-menus-with-no-gold-values)
+- [TrueHUD, built here from Ersh's source](#truehud-built-here-from-ershs-source)
 - [Made for Thornswood by somebody else](#made-for-thornswood-by-somebody-else)
 - [On the site](#on-the-site)
 - [Not shipped by Thornswood](#not-shipped-by-thornswood)
@@ -56,9 +57,10 @@ or the build check goes red.
 - [Kept in the repository, not shipped](#kept-in-the-repository-not-shipped)
 - [On our servers](#on-our-servers)
 - [The Discord bot, on the VPS](#the-discord-bot-on-the-vps)
+- [The gallery's picture makers, on the site](#the-gallerys-picture-makers-on-the-site)
 - [Where the source is](#where-the-source-is)
 - [What is still missing](#what-is-still-missing)
-- Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence)
+- Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence), [libwebp](#libwebp-licence)
 
 - [Pion native Windows relay, operator-only](#pion-native-windows-relay-operator-only)
 
@@ -104,16 +106,13 @@ translated into C# inside the launcher", below, which also says why the other
 launcher files that name outside work are not taken from it). The libraries
 compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
-everything is Thornswood's own: `logo.png`, `logo-dev.png`,
-`launcher-header.jpg`, `launcher-header.webp` (the moving strip behind the
-title, an animated WebP made from `launcher\launcher-header.mp4`, which stays
-in the repository as its source and is not built in), `app.ico`,
+everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
+`launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
+an animated WebP made from `site/public/banner.mp4`), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
-depot manifests (no Bethesda file is in it), `ui-gone.json`, the Daedric
-menu set and unused fork assets a refresh must not copy back, and
-`generated.json`, the build list of the animation and body files the launcher
-makes on each computer (#3715). `logo-dev.png` is the emblem the dev
+depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
+menu set and unused fork assets a refresh must not copy back. `logo-dev.png` is the emblem the dev
 build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
@@ -145,6 +144,7 @@ names the ones in the first table, and the others come with them.
 | Avalonia | 12.2.0 | The window, its controls and the compiled markup | MIT | `96fa028b631d1fc9f64933be2c1995ff0c2407ddffd0e115ab4e7760d9b377bf` |
 | Avalonia.Desktop | 12.2.0 | Picks the Windows platform at start | MIT | `381805cba27ff17fd0632f8f12e3628601cbe7696f614cc2be8af0433bf7f7fc` |
 | Avalonia.Themes.Fluent | 12.2.0 | The controls' base look (App.axaml) | MIT | `f4f2d7554ba3c45858d3a5d7ce1e3bcd1bf5820a475983b9b52f2fcf11c3aa15` |
+| Avalonia.Controls.WebView | 12.1.2 | Gallery video playback on demand using the installed Windows WebView2 Runtime | [MIT](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/blob/3df9183123403dfb0d079f876bed03f8c8c78353/LICENSE) | `4a6f722decc41a68174239e08f97583dbeaadd1413c517be74853ac3ddb86fce` |
 | Velopack | 1.2.161 | The install's hand over at the first start, the update check, download and apply (Velo*.cs) | MIT | `d57275692b299751a12ee3e18283b5f7fe3e55339f96b1623345da095dc484ed` |
 
 Brought in by those:
@@ -188,7 +188,7 @@ changes the files Thornswood hands out, not their code.
 Velopack also puts programs of its own in the install, which the launcher's
 build does not compile: `Update.exe` and the small `Thornswood.exe` that
 starts the launcher from `current\`, which `vpk` 1.2.161 packs
-(`.github\workflows\merge-release.yml`, `VPK_VERSION`), and `Setup.exe`, the
+(`.github\actions\build-release\action.yml`, `VPK_VERSION`), and `Setup.exe`, the
 download that installs it. They are Velopack's own, written in Rust, under
 the same MIT licence as the package, and built with Rust crates of others
 (221, counting the ones used only while building). Velopack's repository carries no notices file for those, so
@@ -267,8 +267,8 @@ needs no WebView2 Runtime on the machine.
 | Package | Version | What voice uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
 | Concentus | 2.2.3 | Opus, the voice codec, written in C# | Opus's three-clause BSD licence, the package's `LICENSE` file | `48a1a1201fac2d277c3bb7f2c1be360b4183b8cc02b9d0c99bda6a93b6492907` |
-| SharpSRTP | 0.6.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `e90c6b2649ed71f6e0f09c6ee62bb7e4b9c260b187133af06a70f8bf5d42fc28` |
-| SharpDTLS | 0.0.2 | A DTLS dependency of SharpSRTP | MIT | `b257e9af8939e7ce7175b8aa2b79d564df28c4b2f78ec7fec87b49b24e867a68` |
+| SharpSRTP | 0.7.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `88c16e007d5c05245db14b5b9f9ff3a3ecb1d531e09cce5181da807ce46d15cb` |
+| SharpDTLS | 0.1.0 | A DTLS dependency of SharpSRTP | MIT | `4e4e3a5b77d2216ca7867547dc3b2445e54a69f49ed3e330855284ad4b6cd23a` |
 | BouncyCastle.Cryptography | 2.7.0 | The DTLS and cipher code SharpSRTP is built on | MIT | `f091ffccab4d03993e660bace277659a79dee0972f54d7f1f4bd46d680966241` |
 
 The build takes these assemblies out of them:
@@ -276,8 +276,8 @@ The build takes these assemblies out of them:
 | File | Where it sits in the package | sha256 |
 |---|---|---|
 | `Concentus.dll` | `lib\net8.0` | `67e934432758c6418de02463cd2a582f788efd460f2aaa60d5ee08c706fd7915` |
-| `SharpSRTP.dll` | `lib\net10.0` | `5bed555309453dccec0398b7499f3bc158001d2fe515d556ab06aa2ccfe040e5` |
-| `SharpDTLS.dll` | `lib\net10.0` | `8d93adf1c2d00d53b89a4c6b502ee8b309d283c4f31a955d9d2994f55e8bcb87` |
+| `SharpSRTP.dll` | `lib\net10.0` | `8d1b178c974fa8d87cc8279959df2fc25597990e21849100a2061cae58d91035` |
+| `SharpDTLS.dll` | `lib\net10.0` | `728aefb370d7e4d688d7680f6ba6a1dd3582df277a8b1bb0e42d44a9f422b35c` |
 | `BouncyCastle.Cryptography.dll` | `lib\net6.0` | `ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5` |
 
 The sources from the packages’ nuspec files:
@@ -290,9 +290,9 @@ The sources from the packages’ nuspec files:
   `VoicePeer.cs` and `VoiceSession.cs` turn off Concentus's search for a
   native Opus on the machine, so the launcher runs no Opus but this one.
 - SharpSRTP, by Lukas Volf: https://github.com/jimm98y/SharpSRTP at commit
-  `4a7015bc` (in full, `4a7015bc8b1fa198bf0f25a4f46651d0022af899`).
+  `342c74c9` (in full, `342c74c95b6d1b6e4d087057adde783a4f7c9e7d`).
 - SharpDTLS, by Lukas Volf: https://github.com/jimm98y/SharpDTLS at commit
-  `2d9ce3c5` (in full, `2d9ce3c5a849f3d79fdce5545a31af9c6a996e58`).
+  `d99c5bf7` (in full, `d99c5bf78abe47057dc639df72e1c980ec142a9a`).
 - BouncyCastle.Cryptography, by the Legion of the Bouncy Castle:
   https://github.com/bcgit/bc-csharp at commit `4007498b` (in full,
   `4007498b13582d90ee1eda5d9920c324428b98b3`). SharpSRTP and SharpDTLS require
@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `5ab5845b` (in full, `5ab5845b0d293823a56b857ea11ea25d9a310624`). That
+commit `fea6ecdc` (in full, `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...5ab5845b.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -510,31 +510,34 @@ beside the note, which lists each one with the files it is in; Setup puts the
 folder in the install folder. `tests\test-third-party.js` holds this table to
 the record.
 
+<!-- engine-pin:ports -->
 | Library | Version | Licence, as its port declares it | In |
 |---|---|---|---|
 | asio | 1.32.0 | BSL-1.0 | `SkyrimPlatformImpl.dll` |
 | bshoshany-thread-pool | 5.1.0 | MIT | `SkyrimPlatformImpl.dll` |
 | cef-prebuilt | 108.4.13 | not declared; its text is in `cef-prebuilt.txt` | `SkyrimPlatformCEF.exe.hidden`, `SkyrimPlatformImpl.dll` |
 | commonlibsse-ng-flatrim | 3.7.0-unstable-2024-09-03-b93280e8 | MIT | `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
-| cpp-httplib | 0.40.0 | MIT | `SkyrimPlatformImpl.dll` |
-| directxmath | 2026-03-12 | MIT | `SkyrimPlatformImpl.dll` |
-| directxtk | 2026-03-31 | MIT | `SkyrimPlatformImpl.dll` |
-| fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+| cpp-httplib | 0.59.0 | MIT | `SkyrimPlatformImpl.dll` |
+| directxmath | 2026-06-12 | MIT | `SkyrimPlatformImpl.dll` |
+| directxtk | 2026-05-07 | MIT | `SkyrimPlatformImpl.dll` |
+| fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
 | frida-gum | 16.0.19 | BSD-3-Clause AND LGPL-2.0-or-later AND LGPL-2.0-or-later WITH WxWindows-exception-3.1 AND LGPL-2.1-or-later AND MIT AND NCSA | `SkyrimPlatformImpl.dll` |
 | makeid | 1.0.3 | not declared; its text is in `makeid.txt` | `SkyrimPlatformImpl.dll` |
 | mhook | 2.5.1 | not declared; its text is in `mhook.txt` | `SkyrimPlatformImpl.dll` |
 | nirnlab-ui-platform-headers | 3.1 | MIT | `SkyrimPlatformImpl.dll` |
 | nlohmann-json | 3.12.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
-| node-addon-api | 8.7.0 | MIT | `SkyrimPlatformImpl.dll` |
+| node-addon-api | 8.9.2 | MIT | `SkyrimPlatformImpl.dll` |
 | node-embedder-api-prebuilt | 2 | MIT | `SkyrimPlatformImpl.dll` |
-| openssl | 3.6.1 | Apache-2.0 | `SkyrimPlatformImpl.dll` |
+| openssl | 3.6.5 | Apache-2.0 | `SkyrimPlatformImpl.dll` |
 | prometheus-cpp-lite | 2.0 | MIT | `MpClientPlugin.dll` |
+| quickjs-ng | 0.16.2 | MIT AND Unicode-3.0 | `SkyrimPlatformImpl.dll` |
 | robin-hood-hashing | 3.11.5 | MIT | `SkyrimPlatformImpl.dll` |
-| simdjson | 4.6.0 | (Apache-2.0 OR MIT) | `MpClientPlugin.dll` |
-| simpleini | 4.25 | MIT | `SkyrimPlatformImpl.dll` |
+| simdjson | 5.0.2 | (Apache-2.0 OR MIT) AND BSD-3-Clause AND BSL-1.0 | `MpClientPlugin.dll` |
+| simpleini | 4.27 | MIT | `SkyrimPlatformImpl.dll` |
 | slikenet | 2021-06-07 | not declared; its text is in `slikenet.txt` | `MpClientPlugin.dll` |
-| spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
-| zlib | 1.3.1 | Zlib | `SkyrimPlatformImpl.dll` |
+| spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
+| zlib | 1.3.2 | Zlib | `SkyrimPlatformImpl.dll` |
+<!-- /engine-pin:ports -->
 
 A port that declares no licence still has its text, and the text is what
 goes out: cef-prebuilt's is the Chromium Embedded Framework's BSD licence,
@@ -566,9 +569,11 @@ Nothing under `misc\tests` goes into a file anybody receives, and nor do
 the fork's build scripts under `misc\thornswood`. Since #3099 the fork's
 build measures it: `records\client-licences.json`, read from each client
 file's program database, names antigo in none of them.
-`MpClientPlugin.dll` takes `server_guest_lib` for its
-inventory code only, and none of the messages in those two files is in the
-recorded `MpClientPlugin.dll`. Nor is any of antigo's own (`resolved context
+`MpClientPlugin.dll` links no server library: since fork #229 it takes the
+four data types its messages carry from `server_guest_types`, and
+`tests\test-third-party.js` holds the fork's `CMakeLists.txt` to that. None of
+the messages in the two `server_guest_lib` files is in the recorded
+`MpClientPlugin.dll`. Nor is any of antigo's own (`resolved context
 with`, `stringstream error!`), while the recorded `scam_native.node` has every
 one of them. So no file anybody receives carries antigo. The LGPL asks for its
 notice, its text and a way to relink only where a copy is handed to somebody,
@@ -618,12 +623,14 @@ texts. The Tilted text is the four Tilted sections of `THIRD_PARTY_LICENSES`
 as they stand, which is all the notice there is; the others are their own
 licence files, byte for byte.
 
+<!-- engine-pin:libraries -->
 | Library | Version | Licence, as its folder or package gives it | In |
 |---|---|---|---|
 | npm-eventemitter3-5.0.1 | 5.0.1 | MIT | `skymp5-client.js` |
 | papyrus-vm | the fork's | MIT | `SkyrimPlatformImpl.dll` |
 | tilted | the fork's | not declared; its text is in `tilted.txt` | `SkyrimPlatformCEF.exe.hidden`, `SkyrimPlatformImpl.dll` |
 | viet | the fork's | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+<!-- /engine-pin:libraries -->
 
 Measured on 27 October by fork #124's own Windows build (its head
 `08a110a8`, on `ac2193e5`): the program databases show code from
@@ -650,7 +657,7 @@ fork wherever the fork has a copy.
 | `Data\Platform\Fonts\Tavern.ttf` and `Tavern.spritefont` | Byte for byte the fork's `client-deps\common\Data\Platform\Fonts` copies. The font calls itself Typey McTypeface, by Paul J. Miller (2016) and Dieter Steffmann (1995). | SIL Open Font License, by the font's own licence field and by upstream's `THIRD_PARTY_LICENSES`. Neither gives the version. |
 | `Data\Platform\Fonts\DIN-Pro-bold.spritefont`, until #1317 | Byte for byte the fork's `client-deps` copy: a sprite font whose name says DIN Pro Bold. | None found. DIN Pro is FSI FontShop's typeface, whose own files point at FontFont's end user licence (below), and upstream names no licence for this file. It stops shipping and every pack deletes it from installs (`$ShipCommercialFonts` in Ship-Rules.ps1, and OwnGame.Foreign); the voice mark that drew in it draws in `Barlow-SemiBold.spritefont` ("Thornswood's own sprite font", below). |
 | `Data\Platform\Modules\skyrimPlatform.ts` | skyrim-platform's TypeScript declarations, an older copy (136,561 bytes) than the fork builds (136,768). | GPL-3.0 |
-| `Data\Platform\UI\build.js`, in main's releases until its next one | A development build of `skymp5-front`, dated 13 September 04:33 in the game folder. It was not built here, and nobody recorded the commit it came from. It bundles npm packages under their own licences, among them React 16.13.1 and 17.0.2, MIT by the `@license` comments inside it. Since 20 October every release carries the fork's own build in its place ("SkyMP's interface, built from the fork", below). | GPL-3.0 |
+| `Data\Platform\UI\build.js`, in main's releases up to `20261017-205912` | A development build of `skymp5-front`, dated 13 September 04:33 in the game folder. It was not built here, and nobody recorded the commit it came from. It bundles npm packages under their own licences, among them React 16.13.1 and 17.0.2, MIT by the `@license` comments inside it. Since 20 October every release carries the fork's own build in its place ("SkyMP's interface, built from the fork", below). | GPL-3.0 |
 | The files beside that build.js that it names by hash | Its fonts, sounds and pictures. 26 are byte for byte files in the fork's `skymp5-front\src`. Ship parses the names from build.js at pack time (#1318); it does not keep a count by hand. | As build.js, except the fonts below. |
 
 The fonts in that older front build, from their own name tables. All six are
@@ -668,18 +675,21 @@ byte for byte the files in upstream's `skymp5-front\src\fonts`:
 Futura PT and DIN Pro point at their foundries' end user licences. This file
 found nothing that gives SkyMP or Thornswood the right to hand them on, and
 upstream names none. Upstream SkyMP ships them the same way. The fork's own
-build has none of the four (below), so they leave with main's next release,
-and `records\ui-gone.json` lists all four, so every pack deletes them from
-the installs that took them and no release carries them again (#1317).
+build has none of the four (below), so they left main with its release
+`20261027-032719`, the first to carry that build, and `records\ui-gone.json`
+lists all four, so every pack deletes them from the installs that took them
+and no release carries them again (#1317).
 
 Bankir-Retro and icomoon shipped, credited to SkyMP and to their makers
 (Patrick, 15 Oct 2026, #2177), until the fork's build took them out for Big
-Shoulders (fork pull request 41, below); main's older build.js carries them
-until main's next release. They came to Thornswood with SkyMP's
-`skymp5-front`, where both have been in `src\fonts` since 13 October 2021
-(upstream commit 34d8ca12, #329), and the public credits page names both.
-build.js draws SkyMP's buttons and text boxes in Bankir-Retro, and the dots of
-a hidden password in icomoon. What each one carries, read on 16 October:
+Shoulders (fork pull request 41, below). Main's releases carried them, in the
+older build.js and then in the fork's build from before that pull request, up
+to `20261031-144725`; `20261031-201816` was the first without them. They came
+to Thornswood with SkyMP's `skymp5-front`, where both have been in `src\fonts`
+since 13 October 2021 (upstream commit 34d8ca12, #329), and the public credits
+page names both. build.js draws SkyMP's buttons and text boxes in
+Bankir-Retro, and the dots of a hidden password in icomoon. What each one
+carries, read on 16 October:
 
 - **Bankir-Retro** is by Gophmann A.L., 2006, by its own name table, which
   reserves all rights and names no licence. Upstream added its font notes on
@@ -701,11 +711,11 @@ and the fonts, sounds and pictures beside it from the fork's `skymp5-front`
 at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
-67 files, 8,676,550 bytes, from commit
-`5ab5845b`, the commit the client record names.
-Its build.js is 2,445,110
+67 files, 8,672,722 bytes, from commit
+`fea6ecdc`, the commit the client record names.
+Its build.js is 2,441,277
 bytes, sha256
-`781bfbb02a2ccedd982092bbf770ffe1442df78098722344b04a8ca9357af7e4`, and every
+`57ab3d6a699024565bfff8e6e5694feed2a336b300244f744da76037ee512663`, and every
 <!-- /engine-pin:front -->
 font in it is one the record names. From `b21c4eb9` to `befb8364` the one
 change in what webpack builds is fork pull request 41: Big Shoulders in
@@ -713,8 +723,9 @@ place of Bankir-Retro and icomoon, and the interface's Russian button text
 and perk descriptions in English. Before it, the dev feed's release
 `20261021-104809-dev` (read on 21 October, #421) carried the 68-file build
 from `b21c4eb9`'s source, build.js 2,448,900 bytes, sha256
-`d35838544dd8c65704db86171f46d7ef7b788ec61ba6f2e0da0535db1ddc91ae`. Main's release `20261017-205912` still
-carries the 13 September build in the table above until main's next release.
+`d35838544dd8c65704db86171f46d7ef7b788ec61ba6f2e0da0535db1ddc91ae`. Main's release `20261017-205912` was
+the last to carry the 13 September build in the table above, and
+`20261027-032719` the first main release with the fork's.
 
 The licence is skymp5-front's, `GPL-3.0` by its `package.json`, and its source
 is the fork at that commit, under "Where the source is". It bundles npm
@@ -732,9 +743,10 @@ Build-SetupFiles.ps1). `tests\test-third-party.js` holds this table to the
 record, row for row. React itself is 18.2.0; the 16.13.1 and 17.0.2 that
 this file named before are react-is.
 
+<!-- engine-pin:front-packages -->
 | Package | Version | Licence, as its package.json declares it | Text |
 |---|---|---|---|
-| @babel/runtime | 7.23.9 | MIT | `npm-babel-runtime-7.23.9.txt` |
+| @babel/runtime | 7.29.19 | MIT | `npm-babel-runtime-7.29.19.txt` |
 | clsx | 1.2.1 | MIT | `npm-clsx-1.2.1.txt` |
 | css-loader | 6.10.0 | MIT | `npm-css-loader-6.10.0.txt` |
 | hoist-non-react-statics | 3.3.2 | BSD-3-Clause | `npm-hoist-non-react-statics-3.3.2.txt` |
@@ -752,6 +764,7 @@ this file named before are react-is.
 | scheduler | 0.23.0 | MIT | `npm-scheduler-0.23.0.txt` |
 | style-loader | 3.3.4 | MIT | `npm-style-loader-3.3.4.txt` |
 | tslib | 2.6.2 | 0BSD | `npm-tslib-2.6.2.txt` |
+<!-- /engine-pin:front-packages -->
 
 The fonts in it, from their own name tables:
 
@@ -799,7 +812,7 @@ full text.
 
 Thornswood publishes this itself, as its own mod: Nexus Mods mod 192762,
 https://www.nexusmods.com/skyrimspecialedition/mods/192762, by EvilPatrick06.
-Revision 13, the newest published revision of the collection (`7essxf`) and
+Revision 18, the newest published revision in the repository's numbering and
 the one `records\collection.json` follows, carries version 1.0.1, file
 823485, uploaded on 20 October, and it is not optional. Revision 3 was the
 first to carry that file, and none since has moved it
@@ -997,11 +1010,11 @@ collection and Vortex's staging folder on the shipping machine:
   (docs\COLLECTION-REVISION-2.md), so nothing in the collection reads this
   file now.
 - `SKSE\Plugins\OpenAnimationReplacer.ini`: the settings file Open Animation
-  Replacer (mod 92109, in the collection) writes, holding the values Thornswood
-  wants. It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
+  Replacer (mod 92109) writes, holding the values Thornswood
+  wanted. Patrick took the mod out of the collection on 20 Dec 2026 (#9569). It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
   Nexus file 798222, in revision 5) hold only `OpenAnimationReplacer.dll` and
-  its `.pdb`. The two values Thornswood needs the launcher writes into it on
-  every Play (`launcher\app\Enforce.cs`).
+  its `.pdb`. Until the mod left, the launcher wrote the two values Thornswood
+  needed into it on every Play.
 - The four face files: the face meshes and face tints the Creation Kit exports
   for two people Fishing In Skyrim Special Edition (mod 47618, in the
   collection) adds, Rybek Kupiecski (`FishingVendorPolish`, 00025905) and
@@ -1124,15 +1137,12 @@ no licence this file can name.
   fix) shipped until collection revision 2 carried them
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
-  it (#2298), and 122
-  outfit meshes built in BodySlide on another machine (the travel clothes and
-  More Craftable Equipment's executioner) ship as ours for now, until
-  Thornswood builds them itself from the collection's BodySlide projects
-  (#1259, #2454, `scripts\release\built-until-1259.txt`). The 18 Bosmer
-  armour morphs leave in the next release, and nothing built from Immersive
-  Armors is handed on: it is used as-is through the collection (Patrick,
-  17 Oct, #2454). What each mod's page permits for that built output is in
-  `records\asset-provenance.json`. Packs
+  it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
+  travel clothes and More Craftable Equipment's executioner) that shipped as
+  ours until 14 Dec 2026 are built in the ship root now with the rest of the
+  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  armour morphs left in the release after 17 Oct (#2454). What each mod's page
+  permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
   rest until they are scrubbed.
 - Bethesda's `MarketplaceTextures.bsa` went out in every pack and in the
@@ -1142,23 +1152,37 @@ no licence this file can name.
 
 ## Built here from other people's work: behaviors and bodies
 
-The launcher builds 45 files on each computer, in Thornswood's own game
-folder, before Play and from Fix, with the collection's own Pandora and
-BodySlide, from the recipe in `records\generated.json`, which is compiled into
-it (`launcher\app\GeneratedBuild.cs` and `GeneratedHere.cs`, #1247, #3715).
-No pack and no installer carries them since 27 October 2026 (Patrick, option
-A on #3715: "The launcher makes all 45 files on each computer"): Ship-Rules.ps1
-names them (`$ShipGeneratedBodyFiles` and `$ShipGeneratedPatterns`,
-`Test-ShipGenerated`) as built on each computer, never shipped and never
-listed as removed. Until then every release carried them, as the shipping
-machine built them, and every one of them is made from somebody else's work.
-What follows is whose. Read on 27 October 2026 (#3715) from the installer on
-thornswood.net (76,735,000
-bytes, sha256 starting eefa15c5, payload built 26 October 18:24 UTC): the same
-45 files and 18,928,662 bytes the 18 October installer carried.
-`tests\fixtures\3715-generated.txt` lists each with its sha256. Which mod
-deploys each slider set, patch and Pandora was read from the collection's
-Vortex deployment record of 21 October.
+The machine that ships builds these files once, in the ship root, with the
+collection's own Pandora and BodySlide, from the recipe in
+`records\generated.json` (`launcher\app\GeneratedBuild.cs`, run by
+`scripts\mods\Build-Generated.ps1` from `Ship.ps1`, #1247), and every pack
+the launcher downloads carries them as Thornswood's (Ship-Rules.ps1
+`Test-ShipGenerated`; Patrick, 14 Dec 2026: "every pc does not keep building,
+we do it", #4571). They are the 45 behavior files and bodies below and the
+1,481 outfit files `records\generated-outfits.txt` lists. They are never in
+this repository and never on Nexus. From 27 October 2026 (option A on #3715)
+until then every launcher built the 45 on each computer and no release carried
+them; before that every release carried them as the shipping machine built
+them.
+
+Every one of them is made from somebody else's work. The body and outfit
+authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
+yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
+yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
+Craftable Equipment go out under their own open licences. The files made from
+Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
+decision as owner, with no leave from Bethesda, and only in the launcher's
+packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
+behavior files, and the Unofficial Skyrim Special Edition Patch's part of four
+outfit sets, whose makers were not asked.
+
+What follows is whose. The 45 were read on 27 October 2026 (#3715) from the
+installer on thornswood.net (76,735,000 bytes, sha256 starting eefa15c5,
+payload built 26 October 18:24 UTC), the same 45 files and 18,928,662 bytes the
+18 October installer carried. `tests\fixtures\3715-generated.txt` lists each
+with its sha256. Which mod deploys each slider set, patch and Pandora was read
+from the collection's Vortex deployment record of 21 October.
 
 - **Behavior files, 39 files, 10,543,930 bytes.** 18 behavior files in
   `Data\meshes\actors\character\behaviors`, 17 in
@@ -1210,15 +1234,26 @@ Vortex deployment record of 21 October.
   BodySlide, credited on the public credits page. LICENSE's all rights
   reserved does not cover them.
 
+- **The outfits, 1,481 files.** BodySlide builds every set of the
+  collection's outfit projects that `records\generated.json` names, at each
+  set's own slider defaults with the underwear kept on (#405), one set for
+  each file: CBBE's refits of Skyrim's, Dawnguard's and Dragonborn's own
+  armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
+  over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
+  Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
+  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
+  Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
+  BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
+
 The Permissions and credits sections of 30174, 198, 72347, 51614 and 133232
 were read on 27 October 2026 on One, in a signed-in browser, onto #3715 (Nexus
 answers a cloud session with a Cloudflare 403, and its API has no permissions
 field).
 `records\asset-provenance.json` has an entry for each group, and
-`tests\test-third-party.js` holds every path Ship-Rules.ps1 names as built on
-each computer, and every file in the stand-in record, to an entry there. Made
-on each computer, nothing of theirs leaves anybody's machine, the way the
-files below are made from the person's own game.
+`tests\test-third-party.js` holds every path Ship-Rules.ps1 names as built,
+every outfit file `records\generated-outfits.txt` lists, and every file in the
+stand-in record, to an entry there.
 
 ## Bethesda's own files, made on each machine
 
@@ -1244,10 +1279,19 @@ Thornswood's own collision (`FromGameBoard.cs`). `Ship-Rules.ps1`
 `$ShipMadeFromGame` keeps the three out of every pack, release record and
 installer, and the terms page says Thornswood ships no game files.
 
+The launcher makes Skyrim's one-handed weapons that hang from a belt loop the
+same way (#9742). A model only carries a loop for the right hip, so one held in
+the left hand left its loop floating beside the left one. Each model is the
+game's own with that loop put in a second time, turned over for the left hip,
+which is where Simple Dual Sheath looks for it. The repository holds the paths,
+sizes and sha256s (`FromGameLoopList.cs`, written by
+`scripts\mods\Build-HandLoops.py`) and the code that adds the loop
+(`FromGameLoops.cs`), and `$ShipMadeGameLoops` keeps the models out the same way.
+
 Bethesda's terms for Skyrim Special Edition mods are the Creation Kit End User
 License Agreement (https://store.steampowered.com/eula/1946180_eula_0, Steam
 app 1946180), read on 19 October 2026 for #2792. What it says that bears on
-these three files:
+these files:
 
 - Its preamble: "Any rights not granted to You in this Agreement are reserved
   by ZeniMax."
@@ -1316,7 +1360,8 @@ the book Escape opens, is made the same way with six entries taken off its
 System page that Thornswood does not use (#3127): Quick Save, Save and Load,
 because a character lives on the server and not in a save; Help, Skyrim's own,
 which Thornswood's help panel replaced; and Creations and Installed Content,
-the Creation Club, since Thornswood is Special Edition only. It ships no more
+the Creation Club, since Thornswood is Special Edition plus the four free
+Creation Club plugins every copy has, and takes nothing from its store. It ships no more
 than the five above do, and `$ShipMadeFromMods` keeps it out the same way.
 
 The SkyUI Team's inventory menu (`interface\inventorymenu.swf` in
@@ -1328,9 +1373,10 @@ expired6978's RaceMenu SE 0.4.20 (Nexus Mods mod 19080) draws the character
 creation menu, `interface\racesex_menu.swf` in `RaceMenu.bsa`. Its page
 says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
-way, without its four tabs, its ALL, COLORS, MAKEUP and paint categories, and
-the sliders Papyrus adds other than Height (#7087). `$ShipMadeFromMods` keeps
-the movie out of packs.
+way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
+the sliders Papyrus adds other than Height (#7087), and with each color slider
+in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
 settings file (Nexus Mods mod 120075, file 806802, which revisions 4 and 5
@@ -1343,6 +1389,46 @@ the collection installs the licence text beside it as `Data\QLIE-LICENSE.md`,
 which in file 806802 is the GNU General Public License version 3 unchanged,
 byte for byte `installer\licences\GPL-3.0.txt` (sha256 3972dc97, read 27
 October).
+
+## TrueHUD, built here from Ersh's source
+
+`Data\SKSE\Plugins\TrueHUD.dll` in every pack and the installer is
+TrueHUD - HUD Additions 1.1.10, by Ersh, built by Thornswood from its source
+with two changes of Thornswood's, one patch each in `game\truehud`:
+
+- `0001-recent-loot-anchor-and-width.patch` (#4555): its recent loot widget,
+  the popup that shows what went into somebody's pack, is anchored on the
+  visible screen instead of the 16:9 stage in its middle, and each of its
+  bands is sized to the item's name.
+- `0002-no-bars-over-others.patch`: the health, magicka and stamina bars,
+  names and floating numbers it would draw over any other person, enemy or
+  boss are switched off, its boss bars too, and Skyrim's own enemy bar stays
+  hidden.
+
+It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
+Skyrim Special Edition mod 62775, file 798218), whose widget files, plugin and
+settings stay as they are.
+
+TrueHUD's source, https://github.com/ersh1/TrueHUD, is licensed "GPL-3.0-or-later
+WITH Modding Exception AND GPL-3.0 Linking Exception (with Corresponding
+Source)" (its README, `COPYING` and `EXCEPTIONS`, read 6 December 2026), and so
+is this build. Its Nexus Mods page asks for the author's permission before his
+files are changed and lets nobody upload them elsewhere; Thornswood hands out
+none of his files from Nexus Mods, only this build of the GPL source, which
+Patrick chose on 6 December 2026 (#4555). The source of the build is the
+commit `game\truehud\upstream.json` names with the patches beside it, all
+public, and it is built against CommonLibSSE-NG (GPL-3.0-or-later with the same
+two exceptions since its 7.0.0, on code first under the MIT licence, and with
+Valve's OpenVR, BSD-3-Clause, built in) and the vcpkg libraries
+TrueHUD asks for (DirectXTK, fmt, rapidcsv, rsm-binary-io, simpleini, spdlog
+and xbyak, with DirectXMath), at the commits the same file names.
+`.github\workflows\truehud.yml` builds it on GitHub's runner and collects
+TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's exceptions and the MIT notice it
+keeps, OpenVR's licence and each vcpkg library's notice as vcpkg installed it; `records\truehud-build.json` names the Release it comes
+from, its sha256 and those notices, which are kept in `records\truehud-licences`.
+Every download that carries the file carries `SOURCE CODE.txt`, which says
+where all of that source is, the licence text (`installer\licences\GPL-3.0.txt`)
+and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
 
 ## Made for Thornswood by somebody else
 
@@ -1507,16 +1593,16 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `5ab5845b0d293823a56b857ea11ea25d9a310624` on the public fork. The
+  name `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...5ab5845b. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `1aec30f626fa1c618e4fa1c9ea9338d7fb068498d73138f0f393ca832f0b6dc8`, built
-  2026-11-27T06:23:46Z. This is the recorded next release, not a deployment
-  claim. Main remains on `0714e444047a994b1013dfe4cac187aef29ad65a` until this goes
+  is `b1f609f626c004a68d6c68f83b61012be7597c4bd0a20481b4a55955f4e2971a`, built
+  2026-12-24T05:23:56Z. This is the recorded next release, not a deployment
+  claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
   out.
   <!-- /engine-pin:servers -->
   It goes to the dev server (Publish-Server -Channel dev) and to the dev
@@ -1545,6 +1631,47 @@ discord.py is by Rapptz. Pillow is by Jeffrey A. Clark (Alex) and contributors
 (the Historical Permission Notice and Disclaimer / MIT-CMU text on PyPI).
 certifi is the Certifi project (Mozilla CA bundle as an MPL-2.0 package).
 
+## The gallery's picture makers, on the site
+
+Since #5279 the site makes a gallery picture's 800 and 1600 pixel wide copies
+itself (`site\lib\picture-copies.js`), with four packages of jSquash, by Jamie
+Sinclair, https://github.com/jamsinclair/jSquash, which build Google
+Squoosh's codecs for WebAssembly. They run only on the site's server, in a
+worker of its own; nobody downloads them. `scripts\dev\Build-PictureCodecs.js`
+takes eight of the ten files below out of the four npm packages, refuses a
+package whose sha512 is not the one it names, and writes them into
+`site\lib\picture-codecs.js`, which gives each file's sha256 again.
+
+The other two, the WebP decoder, are not the package's (#9101): its decoder is
+libwebp 1.1.0, older than the fix for CVE-2023-4863 in libwebp's lossless
+decoder. `scripts\dev\Build-WebPDecoder.sh` builds jSquash's same decoder
+(its `packages/webp/codec/dec/webp_dec.cpp` and `pre.js` at commit `da47a2be`,
+Apache-2.0) on Google's libwebp 1.6.0 release with Emscripten 4.0.21, each
+input held to its sha256, and `Build-PictureCodecs.js` holds the two files it
+writes to theirs. So the site opens lossless WebP and WebP with see-through
+parts too.
+
+| Package | Licence | Files | Codec inside, and its licence |
+|---|---|---|---|
+| `@jsquash/jpeg` 1.6.0 | Apache-2.0 | `codec/dec/mozjpeg_dec.js`, `mozjpeg_dec.wasm` | MozJPEG (libjpeg-turbo): the IJG licence, BSD-3-Clause and zlib, in the package's `codec/LICENSE.codec.md` |
+| `@jsquash/png` 3.1.1 | Apache-2.0 | `codec/pkg/squoosh_png.js`, `squoosh_png_bg.wasm` | Squoosh's PNG codec, Rust's png crate: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
+| `@jsquash/webp` 1.5.0 | Apache-2.0 | `codec/enc/webp_enc.js`, `webp_enc.wasm` | libwebp 1.1.0's encoder: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
+| jSquash's WebP decoder, built by `Build-WebPDecoder.sh` | Apache-2.0 | `webp_dec.js`, `webp_dec.wasm` | libwebp 1.6.0: BSD-3-Clause, Google, with Google's patent grant, in "libwebp licence" below |
+| `@jsquash/resize` 2.1.1 | Apache-2.0 | `lib/resize/pkg/squoosh_resize.js`, `squoosh_resize_bg.wasm` | the resize crate: MIT, PistonDevelopers, in `lib/resize/LICENSE.codec.md` |
+
+| File | sha256 |
+|---|---|
+| `mozjpeg_dec.js` | `a6836b2d03d4fdda64b4aef380e6298d7421c070e7e1e4cf13ec129df7aa0b5e` |
+| `mozjpeg_dec.wasm` | `a7c4b12169817e779ff4af137981393ae924944e167ad1bd95747c9199162d3e` |
+| `squoosh_png.js` | `65ebe1192f970c46263d52a122edf6bd01be81174c6bf1736a16f1e6f0e9b411` |
+| `squoosh_png_bg.wasm` | `263d6e658808a74b72a1a99c5cc1d619237e70c150db6e41d5d84d3d117ab9be` |
+| `webp_dec.js` | `8e7d86deff3815b2eafbb4be4156a3fab6ab5e316a47343df597436442215bb5` |
+| `webp_dec.wasm` | `48662466c70aa8d39bce72169f075d352cf3257f4594b0b32ddffeae50f029c6` |
+| `webp_enc.js` | `5fd62301662e37785aec38e38807926f72933d4c8b919018a43faf1b1ca760f6` |
+| `webp_enc.wasm` | `b6085bb6702f144e9dc6016d58d230b34a84976bf0d080b7390b4b4b137d6ab7` |
+| `squoosh_resize.js` | `e974c442bb6a7f2b57a7c86a879f55a008ffd6fccea5f9ed9fee14900ae56225` |
+| `squoosh_resize_bg.wasm` | `5b1f702d502c4d0a70b99f78691bd554d566ba95859e4c57af5435955a1d74a5` |
+
 ## Where the source is
 
 For the six recorded client files and the recorded game server module, the
@@ -1552,11 +1679,11 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/5ab5845b0d293823a56b857ea11ea25d9a310624
+https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/0714e444047a994b1013dfe4cac187aef29ad65a
+https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch
@@ -1591,7 +1718,7 @@ is the one place the source is.
 That covers what Thornswood built, and since 20 October that includes
 `Data\Platform\UI\build.js` and the files beside it: `records\front-build.json`
 names the same commit. It does not cover the older build.js main's releases
-carry until main's next one. Its source is upstream's `skymp5-front`, at
+carried up to `20261017-205912`. Its source is upstream's `skymp5-front`, at
 https://github.com/skyrim-multiplayer/skymp, but nobody recorded which commit
 it was built from.
 
@@ -1667,12 +1794,16 @@ beside its `___systemPolyfill.js`.
 ## What is still missing
 
 - The packs and the installer published up to 27 October 2026 carry the 39
-  behavior files and the four women's body meshes, which nothing lets
+  behavior files and the four women's body meshes, which nothing then let
   Thornswood hand on ("Built here from other people's work: behaviors and
-  bodies"; CBBE's terms disallow distribution without permission). Since
-  #3715 the launcher makes them on each computer and no new release carries
-  them; the installer on thornswood.net carries them until the first main
-  release after #3715 replaces it.
+  bodies"; CBBE's terms disallow distribution without permission). From
+  #3715 the launcher made them on each computer; the installer on
+  thornswood.net carried them until the first main release after #3715
+  replaced it. Since 14 Dec 2026 every pack carries them again, on the
+  authors' word and Patrick's decision (#4571).
+- The authors' yes for the bodies and outfits (CBBE, CBBE 3BA, Common Clothes
+  and Armors, Immersive Armours) is not written down yet. Patrick keeps their
+  messages; `records\asset-provenance.json` cites them once he says where.
 - The client record (`595d2997`) was measured before #3751, so
   `records\client-licences.json` has no `libraries`, and the notices of
   npm-eventemitter3-5.0.1, papyrus-vm, tilted and viet ("The other
@@ -1684,11 +1815,13 @@ beside its `___systemPolyfill.js`.
   fork's build.js, were made before #3751 and carry no text of the npm
   packages inside them. The next pack that carries build.js, and every
   installer from now on that carries the recorded build, do.
-- Main's releases carry the older build.js, with no recorded source commit,
-  until main's next release carries the fork's own (#2754).
-- The Bankir-Retro and icomoon fonts in main's older front build ship with
-  no licence found until main's next release; the fork's build has neither
-  since fork pull request 41, and every pack deletes both from installs. The
+- Main's releases up to `20261017-205912` carried the older build.js, with no
+  recorded source commit; from `20261027-032719` they carry the fork's own
+  (#2754).
+- The Bankir-Retro and icomoon fonts shipped with no licence found in main's
+  releases up to `20261031-144725`; the fork's build has neither since fork
+  pull request 41, main's `20261031-201816` was the first release without
+  them, and every pack deletes both from installs. The
   37 Daedric Online menu
   files do not: they are removed and deleted from installs (#1318), and so
   are the two pictures in `Images` and the ChainLink, NoticeIcon and
@@ -1749,7 +1882,7 @@ redistributed to you under the same terms of the general Opus license dictated a
 ## SharpSRTP licence
 
 The text of `LICENSE` in https://github.com/jimm98y/SharpSRTP at commit
-`4a7015bc`, the commit SharpSRTP 0.6.0's nuspec names.
+`342c74c9`, the commit SharpSRTP 0.7.0's nuspec names.
 
 ```
 MIT License
@@ -1777,7 +1910,8 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The text of `LICENSE` in https://github.com/jimm98y/SharpDTLS at commit
+`d99c5bf7`, the commit SharpDTLS 0.1.0's nuspec names.
 
 ```text
 MIT License
@@ -2227,6 +2361,71 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## libwebp licence
+
+The texts of `COPYING` and `PATENTS` in Google's libwebp 1.6.0 release
+(`libwebp-1.6.0.tar.gz`, sha256
+`e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564`), which the
+site's WebP decoder is built on (#9101).
+
+```
+Copyright (c) 2010, Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+```
+Additional IP Rights Grant (Patents)
+------------------------------------
+
+"These implementations" means the copyrightable works that implement the WebM
+codecs distributed by Google as part of the WebM Project.
+
+Google hereby grants to you a perpetual, worldwide, non-exclusive, no-charge,
+royalty-free, irrevocable (except as stated in this section) patent license to
+make, have made, use, offer to sell, sell, import, transfer, and otherwise
+run, modify and propagate the contents of these implementations of WebM, where
+such license applies only to those patent claims, both currently owned by
+Google and acquired in the future, licensable by Google that are necessarily
+infringed by these implementations of WebM. This grant does not include claims
+that would be infringed only as a consequence of further modification of these
+implementations. If you or your agent or exclusive licensee institute or order
+or agree to the institution of patent litigation or any other patent
+enforcement activity against any entity (including a cross-claim or
+counterclaim in a lawsuit) alleging that any of these implementations of WebM
+or any code incorporated within any of these implementations of WebM
+constitute direct or contributory patent infringement, or inducement of
+patent infringement, then any patent rights granted to you under this License
+for these implementations of WebM shall terminate as of the date such
+litigation is filed.
 ```
 
 ## Pion native Windows relay, operator-only

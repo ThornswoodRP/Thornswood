@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const gm = fs.readFileSync(SRC, 'utf8').replace(/\r/g, '');
@@ -63,7 +64,7 @@ const store = {};
 const reads = {};
 let counting = false;
 const THROWS = 0xff000100;   // a person whose appearance read throws
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (counting) { reads[key] = (reads[key] || 0) + 1; }
@@ -81,7 +82,7 @@ const mp = {
     if (!store[id]) { store[id] = {}; }
     store[id][key] = v;
   }
-};
+});
 const ids = [];
 function person(id, pid, ap) {
   store[id] = { here: true, profileId: pid, appearance: ap, worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0] };
@@ -94,6 +95,10 @@ const NOTHING = person(0xff000201, 901, undefined);    // no appearance at all y
 const BLANK = person(0xff000202, 902, { name: '' });   // a face, no name
 person(THROWS, 903, null);
 const ALL = ids.length;
+// The first person is friends with everybody, so their near list names each
+// one: a name shows as Stranger until you are friends (#7476).
+store[ids[0]].thornswoodSocial = { friends: {} };
+ids.forEach(function (id) { store[ids[0]].thornswoodSocial.friends[store[id].profileId] = { name: '', since: 1 }; });
 
 const g = {};
 const hasStoredAppearance = new Function('return ' + HAS)();

@@ -101,6 +101,7 @@ foreach ($u in $unnamed) { Write-Host ('      ' + $u) -ForegroundColor DarkGray 
 Write-Host ''; Write-Host 'the collection readers in Checks.cs, with a Vortex state that will not read'
 $fromState = Member $checks 'public static int CollectionRevisionFromState(string slug)'
 $fromFolder = Member $checks 'public static int CollectionRevisionFromFolder(string slug)'
+$stateDir = Member $checks 'static string VortexStateDir()'
 $failed = Member $checks 'static void CollectionReadFailed(string where, Exception ex)'
 Yes 'Checks.cs has both readers' ($fromState.Length -gt 0 -and $fromFolder.Length -gt 0)
 Yes '  and one place that notes why a read gave 0' ($failed.Length -gt 0)
@@ -118,13 +119,18 @@ namespace T4690_$n {
   }
   static class Failure {
     public static string Plain(Exception e, string what) { return e.Message; }
+    public static bool IsInUse(Exception e) { return false; }
   }
   static class VortexProfileState {
     public static string Why = "state.v2 is not a LevelDB: bad magic";
     public static int CollectionRevision(string dir, string slug) { throw new InvalidDataException(Why); }
+    public static int CollectionRevision(string dir, string slug, out bool open) { open = false; throw new InvalidDataException(Why); }
   }
   public static class Checks {
     $fields
+    public static bool CollectionStateLocked { get; private set; }
+    public static string VortexStateDirForTest = null;
+    $stateDir
     $failed
     $fromState
     $fromFolder

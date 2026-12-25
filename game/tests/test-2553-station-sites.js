@@ -21,7 +21,15 @@
        the four hold capitals on the Sea of Ghosts; a hive at each named farm
        with 5 crop plots or more in its claim circle; a lab in the apothecary
        of each of the nine hold capitals, indoors; a study desk in each of
-       the College's four halls (#1387)
+       the College's four halls (#1387); one of Skyrim's own cooking pots
+       in each of the two inns that had no cooking station, indoors in that
+       room, stood by the server where the room is a cell of a plugin that
+       is not a master of the content plugin (#6893), or one a mod before
+       it changes (#4673); a soul gem bench for
+       each of the nine hold capitals, indoors (#4673); and the Forsworn's
+       hagraven altar in Druadach Redoubt Cave (#8583); a writing desk at a
+       College hall's study desk, where Skyrim sets its chair (#4672); and an alchemy lab's
+       back against a wall (#9501)
     C  no two stations stand on top of each other
     B  the table was built against the collection's own bytes, and leaves
        out the content plugin it is written into; Thornswood's two plugins
@@ -47,8 +55,21 @@ const BASES = {
   kiln: '1547e:Thornswood-Content.esp', salt: 'dde4ef:Thornswood-Content.esp',
   hive: 'dbf8b3:Thornswood-Content.esp', lab: '42e69:Thornswood-Content.esp',
   well: '18030:Thornswood-Content.esp', river: '18031:Thornswood-Content.esp',
-  study: '18032:Thornswood-Content.esp',
+  study: '18032:Thornswood-Content.esp', cook: '1010b3:Skyrim.esm',
+  gem: '30001:Thornswood-Content.esp', altar: '18033:Thornswood-Content.esp',
+  write: '24001:Thornswood-Content.esp',
 };
+// #4672: a writing desk stands where Skyrim sets its chair at a study desk, 9
+// units left of the desk's origin and 89 in front of it (Build-StationSites.py,
+// KINDS write 'at'), and nowhere else: it has no search reach.
+const WRITE_AT = Math.hypot(9, 89);
+// #4673: the soul gem benches' rooms, a court wizard's in seven holds, Falion's
+// house in Morthal and the College's hall in Winterhold.
+const GEM_ROOMS = ['Whiterun', 'Solitude', 'Windhelm', 'Riften', 'Markarth', 'Falkreath', 'Dawnstar', 'Morthal', 'Winterhold'];
+// #6893: the two inn rooms with no cookpot, spit or oven a cook could work at.
+const INNS = { 'the New Gnisis Cornerclub, Windhelm': '1677f:Skyrim.esm', 'the inn at North Keep': '3a988:North Keep.esp' };
+const MASTERS = ['skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'];
+const bySrv = (n) => sites[n].standBy === 'server';
 
 let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
@@ -67,7 +88,7 @@ const desc = /^[0-9a-f]+:.+\.(esm|esp|esl)$/;
 // ---------------------------------------------------------------- T
 yes('T1 the table is the builder\'s, for #2553, with ' + names.length + ' sites',
     table.builtBy === 'scripts/dev/Build-StationSites.py' && table.issue === 2553 && names.length > 0);
-yes('T2 each of the four kinds has its base, its rule and its count',
+yes('T2 each kind has its base, its rule and its count',
     Object.keys(BASES).every((k) => table.kinds[k] && table.kinds[k].base === BASES[k] &&
       typeof table.kinds[k].rule === 'string' && table.kinds[k].rule.length > 80 && table.kinds[k].count === of(k).length));
 yes('T3 every site names its kind, where, anchor, point, angle, cell and space', names.every((n) => {
@@ -77,21 +98,37 @@ yes('T3 every site names its kind, where, anchor, point, angle, cell and space',
     s.pos.every(Number.isFinite) && Number.isFinite(s.angle) && s.angle >= 0 && s.angle < 360 &&
     typeof s.interior === 'boolean';
 }));
-const refs = names.map((n) => sites[n].ref);
+const refs = names.filter((n) => !bySrv(n)).map((n) => sites[n].ref);
 yes('T4 each placement has a form id of its own in ' + CONTENT, refs.every((r) => /^[0-9a-f]+:Thornswood-Content\.esp$/.test(r)) &&
     new Set(refs).size === refs.length);
+// #6893: a station the server stands has no placement in the plugin, and is
+// only in a cell the plugin cannot place into, next to that room's own
+// furniture: a cell of a plugin that is not one of the content plugin's
+// masters, or one a mod before the content plugin changes (#4673), whose
+// copy would undo the mod's edit.
+const srv = names.filter(bySrv);
+const STOOD = /^stood by the server at start: (a record of (.+), which is not a master of the content plugin|.+\.es[mpl] changes it before the content plugin)$/;
+yes('T4a each station the server stands (' + srv.length + ') has no placement in the plugin, stands in a cell the plugin cannot place into, and names the furniture of that room it is moved next to',
+    srv.every((n) => {
+      const m = STOOD.exec(sites[n].cellCopy || '');
+      return sites[n].ref === null && sites[n].interior && desc.test(sites[n].beside) && !!m &&
+        (m[2] === undefined || MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0);
+    }));
 yes('T5 and what was measured there: the ground within the kind\'s flat, the station on its lowest point, 30 units or more to the nearest solid thing',
     names.every((n) => {
       const s = sites[n];
       const k = table.kinds[s.kind];
       return Array.isArray(s.groundUnder) && s.groundUnder[1] - s.groundUnder[0] <= k.flat + 0.2 &&
         Math.abs(s.pos[2] - s.groundUnder[0]) < 0.2 && (!s.nearest || s.nearest.units >= 30) &&
-        s.fromAnchor <= k.reach + 1;
+        s.fromAnchor <= (s.kind === 'write' ? WRITE_AT : ((s.widen && s.widen.reach) || k.reach)) + 1;
     }));
 yes('T6 and why the copy of its cell, and of an exterior\'s worldspace, changes nothing in the game',
     names.every((n) => {
       const s = sites[n];
       const ok = (w) => typeof w === 'string' && /^(carried after the content plugin by|won by )/.test(w);
+      if (bySrv(n)) {
+        return STOOD.test(s.cellCopy);
+      }
       return ok(s.cellCopy) && (s.interior || ok(s.worldCopy));
     }));
 
@@ -136,9 +173,21 @@ yes('K9 a study desk for each of the College\'s four halls, indoors in that hall
       ['1380e:Skyrim.esm', '1380f:Skyrim.esm', 'cab91:Skyrim.esm', '13810:Skyrim.esm'].indexOf(sites[n].cell) >= 0) &&
     new Set(of('study').map((n) => sites[n].cell)).size === of('study').length);
 
+yes('K10 a cooking pot for each of the two inns with no cooking station, indoors in that room, placed or left out (' +
+    of('cook').length + ' placed, #6893)',
+    JSON.stringify(placesOf('cook')) === JSON.stringify(Object.keys(INNS).sort()) &&
+    of('cook').every((n) => sites[n].interior && sites[n].space === sites[n].cell && INNS[sites[n].where] === sites[n].cell) &&
+    of('cook').every((n) => bySrv(n) === (MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0)));
+
+yes('K11 a soul gem bench for each of the nine hold capitals, indoors, placed or left out (' + of('gem').length + ' placed, #4673)',
+    placesOf('gem').length === 9 && of('gem').every((n) => sites[n].interior && sites[n].space === sites[n].cell) &&
+    GEM_ROOMS.every((t) => placesOf('gem').filter((w) => w.endsWith(t)).length === 1));
+yes('K12 one hagraven altar, in Druadach Redoubt Cave (#8583)',
+    placesOf('altar').length === 1 && of('altar').every((n) => sites[n].interior && sites[n].cell === '4401b:Skyrim.esm'));
+
 yes("K7 Patrick's B: a kiln may stand among small plants and a salt vein is set into rock, and no other kind loosens",
     table.kinds.kiln.amongPlants === true && table.kinds.salt.setIntoRock === true &&
-    ['hive', 'lab', 'study'].every((k) => table.kinds[k].amongPlants === false && table.kinds[k].setIntoRock === false) &&
+    ['hive', 'lab', 'study', 'cook', 'gem', 'altar'].every((k) => table.kinds[k].amongPlants === false && table.kinds[k].setIntoRock === false) &&
     table.kinds.kiln.setIntoRock === false && table.kinds.salt.amongPlants === false);
 yes("K8 only Solitude's and Markarth's kilns look 20,000 units out for a chopping block",
     kilns.every((n) => (sites[n].townReach || 0) === 0 || ['Solitude', 'Markarth'].indexOf(sites[n].where) >= 0));
@@ -148,6 +197,9 @@ const close = [];
 for (let i = 0; i < names.length; i++) {
   for (let j = i + 1; j < names.length; j++) {
     const a = sites[names[i]], b = sites[names[j]];
+    // A writing desk stands at its hall's study desk on purpose (#4672).
+    const atItsDesk = (w, d) => w.kind === 'write' && d.kind === 'study' && w.anchor === d.ref;
+    if (atItsDesk(a, b) || atItsDesk(b, a)) { continue; }
     if (a.space === b.space && Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]) < 300) { close.push(names[i] + ' and ' + names[j]); }
   }
 }
@@ -189,8 +241,18 @@ if (lastMade.buf) {
   const doorEdits = doorReferenceOverrides(last);
   const floorOff = last.counts.floorItemsOff || 0;
   const holdOff = (last.holdOnly?.off || []).length;
-  yes('B3 Last changes only recorded door access, floor items and hold-only resources',
-      last.counts.gatesUnlocked === 3 && placements(lastMade.buf) === doorEdits.size + floorOff + holdOff);
+  // Elysium Estate's displays, switched off since #8759.
+  const elysiumOff = (last.elysiumEstate?.displaysOff || []).length;
+  const oreSwaps = new Set([...(last.holdOnly?.swapped || []), ...(last.onePlace?.swapped || [])].map(row => row.ref));
+  const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
+  const extra = (last.questSatchels || []).length +
+    Number(!!last.harmugstahlChestLight) + Number(!!last.folgunthurIvoryClaw) + Number(!!last.ysgramorGateOff) +
+    Number(!!last.harmugstahlCollision) + (last.dwemerWreckage?.wreckage || []).length +
+    // The scenery sacks given their container (#9500).
+    (last.scenerySacks?.opened || []).length;
+  yes('B3 Last changes only the recorded placements',
+      last.counts.gatesUnlocked === 3 &&
+      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + elysiumOff + oreSwaps.size + newSeams.length + extra);
 } else {
   console.log('SKIP  B3: ' + lastMade.why);
 }

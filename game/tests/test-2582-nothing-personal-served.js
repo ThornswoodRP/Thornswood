@@ -29,6 +29,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAME = process.env.GAME_DIR || path.join(ROOT, 'game');
@@ -46,7 +47,6 @@ function yes(what, cond, more) {
 // Read on 16 Oct over HTTP from One, shapes only, on both ports.
 const PUBLIC = {
   'thornswood-log.json': 'whether the gamemode log works and when: { ok, at }',
-  'server-bases.json': 'the server handled base form ids for the client: { at, bases }',
   'online.json': 'how many are on and the queue: { now, at, restarting, max, line, full }, no names (the names go to private, #520)',
   'manifest.json': 'the load order the client checks against',
   'api': 'api/servers/thornswood: the published manifest and Thornswood\'s own plugins, nothing about anybody',
@@ -59,6 +59,9 @@ const SHIPPED = {
   'guild-sites.json': 'the ten guild sites, from the repository',
   'merchant-traders.json': 'the merchant table, from the repository',
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
+  'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
+  'pets.json': 'the pets that can be tamed and the dens they wait in (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
+  'mod-settings.json': 'mod settings the server sets for everybody (#9209): setting names and numbers, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
 };
 
 function scan(text) {
@@ -107,8 +110,8 @@ for (const f of files) {
 }
 yes('every file the game server names under data is one read and found to hold nobody', allBad.length === 0, allBad.join('; '));
 // The registers that moved to private (#541 on 25 Sep, the books with #2582) are kept there.
-for (const name of ['farm-claims.json', 'property.json', 'books.json', 'last-left.json']) {
-  yes(name + ' is kept in private', new RegExp("join\\(\\s*privDir\\s*,\\s*'" + name.replace(/\./g, '\\.') + "'").test(gm));
+for (const name of ['farm-claims.json', 'property.json', 'books.json', 'office.json', 'courts.json', 'last-left.json']) {
+  yes(name + ' is kept in private', new RegExp("join\\(\\s*(?:env\\.)?privDir\\s*,\\s*'" + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'").test(gm));
 }
 
 // The scan sees a file somebody adds under data.
@@ -147,7 +150,7 @@ try {
     require: n => n === 'fs' ? io : path,
     log: (...a) => logged.push(a.join(' ')),
     setInterval: () => 7, clearInterval: () => { },
-    mp: { get: (id, k) => k === 'onlinePlayers' ? Object.keys(online).map(Number) : (k === 'profileId' ? id : null) },
+    mp: standInEngine({ get: (id, k) => k === 'onlinePlayers' ? Object.keys(online).map(Number) : (k === 'profileId' ? id : null) }),
     __thornswoodSocial: {
       profileOf: id => id, nameOfPerson: id => online[id] || 'somebody',
       findPerson: () => ({ actorId: 2, why: '' }), push: () => { }
@@ -174,7 +177,7 @@ try {
   let doc = null; try { doc = JSON.parse(fs.readFileSync(left, 'utf8')); } catch (e) { }
   yes('  with the profile that left', !!doc && Number(doc[2]) > 0 && doc[1] === undefined);
 
-  const reply = api.command({ actorId: 1, profileId: 1, parts: ['/book', 'new', 'business', 'Ore'] });
+  const reply = api.provider.found({ actorId: 1, pid: 1 }, 'business', 'Ore');
   yes('a new book is saved in private', fs.existsSync(path.join(privDir, 'books.json')), String(reply));
   yes('nothing about anybody is written under data', fs.readdirSync(dataDir).sort().join(',') === 'books.json,last-left.json,online.json' &&
       read(path.join(dataDir, 'last-left.json')) === '{"101":1790000000000}', fs.readdirSync(dataDir).join(','));

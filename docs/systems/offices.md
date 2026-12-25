@@ -4,6 +4,10 @@ A title is not a profession and not a class. Jarl, steward, housecarl,
 thane, captain, priest of a named temple, Ambassador, Archmage of the
 College.
 
+A champion's title is not an office. It is earned by clearing a tier 5
+place, holds nothing and is never taken
+([Dungeon loot](dungeon-loot.md#champions-of-a-tier-5-place)).
+
 Most of them are empty. How one comes free is something you find out
 in the world, not on a panel.
 
@@ -29,11 +33,10 @@ based not account based"): the server keeps which one character on the
 account holds each office, and only that character acts in it. Every other
 character on the account is ordinary.
 
-- The Jarl names a character on the Office page, and the role is set on
-  that character's account; that character holds the office.
-- A role given anywhere else (the bot's office panel, or staff for a
-  Jarl) names only an account. Each of its characters sees the office on
-  the Office page of K, and the one that presses Hold it here holds it.
+- The Jarl, or staff, name a character in the Esc menu, and the role is
+  set on that character's account; that character holds the office.
+- A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
+  Your office, under Office in the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -41,12 +44,15 @@ character on the account is ordinary.
   later is held again only when somebody chooses the character.
 
 - **The Jarl** of a hold holds its "Jarl of <Hold>" role, which staff
-  give. Nobody takes the office or picks a hold in the game. A hold has
+  give. Raven Rock is led by a councilor, so its role is "Councilor of
+  Raven Rock", and the game, the site and the Discord call it that. All
+  that is said here of a Jarl is true of the Councilor. Nobody takes the office or picks a hold in the game. A hold has
   one Jarl: if two accounts hold the same hold's Jarl role, neither acts
   as Jarl until staff take it from all but one, and staff are told which
   accounts, in the staff channel.
-- **The Court** of a hold is everybody holding its "<Hold> Court" role.
-  They are officers at that hold's drop box.
+- **The Court** of a hold is everybody holding its "<Hold> Court" role, its
+  Housecarl and Court wizard among them.
+  They take its rent gold out of that hold's drop box.
 - **The Steward** of a hold holds its "Steward of <Hold>" role. A steward
   is the only one in the world who evicts and sets rent (staff evict and
   set rent too, below), and moves
@@ -55,27 +61,34 @@ character on the account is ordinary.
   hold its doors open onto ([Property](property.md), Where this is).
 - **The Guards** of a hold hold its "Guard of <Hold>" role (below).
 
-The Jarl of a hold gives and takes its Court, Steward and Guard roles, for
-their own hold only, two ways: in Discord, from the office panel in
-#choose-your-hold, with Add and Remove beside each office, and in the
-game, with Name and Remove on the Office page of the K panel. In the game
-the server asks the site, and the bot's account sets the role in Discord.
+A hold's Court, Steward and Guards are named in the game, and nowhere else
+(Patrick, 21 Dec 2026): by its Jarl, for their own hold only, on the court's
+Seats and Guards pages under Office in the Esc menu, and by staff, for any
+hold, on Courts under Staff, which opens the same pages
+([A court on the Office pages](#a-court-on-the-office-pages)). The server asks the site, and the bot's account sets the role in
+Discord.
 Every change is said in the staff channel with who changed what, and
 Discord's audit log keeps it with the reason. Staff hold no office by
 being staff. They do end claims and set rent at any building, in any
-hold or none, with the same buttons on the Office page of K, which says
-they act as staff there, and every press is in the staff log (Patrick,
+hold or none, with the same buttons on Doors and rent, under Staff in the Esc menu,
+and every press is in the staff log (Patrick,
 17 October, #2551; [Property](property.md)). All of it is buttons, and
 nothing is typed. See
 [Property](property.md) and [Notice boards](noticeboards.md).
 
 The roles are made for the nine holds of Skyrim and for Raven Rock
-(Patrick, 16 October): "Jarl of Raven Rock", "Raven Rock Court", "Steward
-of Raven Rock" and "Guard of Raven Rock". Raven Rock is a hold like the nine
+(Patrick, 16 October): "Councilor of Raven Rock" (The Infamous
+Storyteller, 23 December), "Raven Rock Court", "Steward of Raven Rock" and
+"Guard of Raven Rock". Raven Rock is a hold like the nine
 in Discord too (#3317): it has a "Citizen of Raven Rock" role and a category
 of its own, with its announcements, town, court and guard channels
 ([Discord](discord.md#raven-rock)). Its board, its drop box and its jail
 answer to them like any hold's.
+
+The roles are read by their exact names, so one renamed in Discord alone
+gives its office to nobody. The bot remembers each role by its id: it does
+not make a second one beside a renamed role, and it tells staff the name
+the game reads.
 
 The [Merchant's Guild](merchants-guild.md) is the merchant NPCs.
 It has no joinable roll or factor appointment for people.
@@ -90,11 +103,12 @@ and the seam is on [Miner](classes/miner.md).
 
 A guard is a person in a guard's office, of one hold. There are no NPC
 guards (Patrick, 11 October, #502). A guard of a hold has the cells of
-that hold's jail, and no other hold's: in their own game every cell
-there is open to them, and at a cell door the lock key locks or unlocks
-that cell for everybody else. A cell a guard has locked opens for that
-hold's guards only; anybody else has to pick the lock. A cell no guard
-has turned is as the game ships it.
+that hold's jail, and no other hold's: at a cell door, or looking at
+one from outside the cell, the lock key locks or unlocks that cell. A
+cell's lock is the same for everybody (#9062): locked, it is locked for
+the hold's guards too until one of them unlocks it, and anybody else has
+to pick the lock, which opens it for everybody. A cell has no latch on
+the inside. A cell no guard has turned is as the game ships it.
 
 Each hold's jail is read from the world: Dragonsreach Dungeon, Castle
 Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
@@ -106,7 +120,9 @@ remain separate (#502):
 
 - A jail building is an ordinary claimable property. Its holder gains no
   authority over actual cell locks: those remain controlled by that hold's
-  guards. Startup no longer removes an ordinary holder's claim.
+  guards. Startup no longer removes an ordinary holder's claim. It is
+  its holder's one property of their own, like any other, and no office
+  holds it, so a Jarl who loses the role keeps nothing by it.
 - There is no timer. Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
@@ -119,24 +135,76 @@ remain separate (#502):
   and Falkreath, which have none of their own, the nearest temple or
   hall of the dead ([Death](death.md)).
 
-A guard of a hold also takes down any post on that hold's notice board,
-and on no other hold's board, and so does that hold's Jarl. A guard is an
-officer at that hold's drop box. See [Notice boards](noticeboards.md).
+A guard of a hold also takes down any post but a proclamation on that
+hold's notice board, and on no other hold's board, and so does that hold's
+Jarl. Only a guard pins a wanted poster there. At the hold's drop box a
+guard is anybody: what they put in and what is left for them (Patrick,
+21 Dec). See [Notice boards](noticeboards.md).
 
 A guard holds the hold's "Guard of <Hold>" role, which its Jarl gives
-and takes (Patrick, 15 October, #2551), from the office panel in Discord
-or with Name and Remove on the Office page of K. A Jarl names and removes
-only their own hold's guards, themselves included.
+and takes (Patrick, 15 October, #2551) on the court's Guards page in the Esc
+menu, and so do staff on Courts. A Jarl names and
+removes only their own hold's guards, themselves included.
 
-The Guard role is also to give handcuff access. There are no handcuffs
-in the game yet; what they do is a question for Patrick on #2551, and the
-role is what will open them.
+The Guard role is also what puts handcuffs on (#2573). A guard of a hold
+binds the person in front of them by putting on the Prisoner's Cuffs from
+their own pack, facing that person, in a place of that hold. Bound, they
+cannot fight, draw a weapon or take the cuffs off, and they still walk,
+talk, open doors and use menus. They stay bound through a logout, a
+restart and a death, until any guard of any hold frees them the same way;
+the pair goes back to that guard. Anybody else who puts the cuffs on is
+told only a hold's guards can. A guard who carries no pair is given one,
+at most once a real day. Nothing in the game moves a cuffed person into a
+cell: one who will not walk in is a matter for the guards, in roleplay
+(Patrick, 21 Dec 2026, #9747).
+
+## A court on the Office pages
+
+A hold's court is a group like a business or a faction, with the same
+coffer, board, events and chat ([Factions and businesses](factions.md)), and
+three pages of its own (Patrick, 21 Dec 2026, #9846). Nobody outside the
+court and its guards is sent them, apart from staff.
+
+| Page | What is on it | Who sees it |
+| --- | --- | --- |
+| Seats | The Jarl, Steward, Housecarl, Court wizard and Thanes. The Jarl and staff name, change and remove | The court and its guards |
+| Guards | Each guard, their rank, whether they are on shift and their hours this week. The Jarl and staff add, rank and remove | The court and its guards |
+| Coffer | The hold's gold, what fares, board fees and taxes brought in over 7 days, and the history | The court |
+| Taxes | The four taxes, the fares that leave the hold, and who owes tax | The court. The Jarl sets the taxes, the Jarl or the Steward the fares |
+| Board | The court's proclamations on the hold's board, and the court's own notes | The court; a guard reads the proclamations |
+
+- **Seats.** One Steward, one Housecarl and one Court wizard to a hold. A
+  Housecarl and a Court wizard hold the "<Hold> Court" role. A Thane is an
+  honour only: the Jarl names as many as twenty, and it gives no role, no page and
+  no power.
+- **Guards.** Captain, Guard or Recruit is a word on the page and changes
+  nothing a guard may do. A guard presses Start shift and End shift. A shift
+  also ends when they leave the world, lose the role or the server stops.
+  Who is on shift shows on Online.
+- **The coffer** is one chest in the Jarl's hall, which the Jarl or the
+  Steward picks standing at it. Raven Rock has no hall, so its coffer is a
+  chest its Jarl has claimed. Until one is picked the gold waits and the page
+  says how much. The Jarl and the Steward pay in and out at the chest, wages
+  among it. Its lock can be picked and the gold stolen, and the history then
+  says gold is missing, never who took it.
+- **Taxes.** A share of each stall sale, a share of what a guild trader pays
+  somebody, and gold a week for a claimed building and for a farm plot. Staff
+  set the least and the most of each under Fares and fees, at first 0 to 20%,
+  0 to 10% and 0 to 50 gold, and the Jarl picks inside that. A farm plot goes
+  by the building's limits. Each is 0 until a Jarl sets it. A hold with no
+  Jarl keeps the taxes it had, and its gold waits in the coffer.
+- **A sales tax comes out of the sale**: the seller is handed the rest. A
+  weekly tax works like rent. It adds up as owed, is paid at the hold's drop
+  box after any rent, and stays owed until it is paid.
+- **A proclamation** goes on the hold's board in the court's name, free, until
+  it is taken down, for 7 days or for 30. The court's page says who wrote it.
+- **The hall board.** The Jarl or the Steward can also stand a board in the
+  hall for the court's own notes, as a faction does in its hall.
 
 ## Ambassador
 
 One, for the embassy in Solitude. Keeps the roll of 20, of whom 6 may
-be armed. Does not evict the Accord and is not evicted by Haafingar's
-steward. See [The Imperial Embassy](embassy.md).
+be armed. The embassy operates separately from Haafingar's steward. See [The Imperial Embassy](embassy.md).
 
 Not in the server. The word is not a command yet. Until it is, an
 admin writes the roll with `/embassy`.
@@ -158,8 +226,8 @@ titles may do, how many people hold one, and what they are paid. The
 pay is gold that already exists. A hold does not mint it.
 
 Housecarl, thane, captain, priest, and a guard are that list. The
-server does not set their number or their pay, and it sets no powers
-for any of them but a guard's, above. A guard is not a bounty and is not
+server does not set their pay, and it sets no powers for any of them but a
+guard's and the Court's, above. A guard is not a bounty and is not
 staff.
 
 Jarl and steward stay the offices the server already runs. A hold does
@@ -168,10 +236,11 @@ not turn eviction, rent, the box or the board off.
 ## What an office does not do
 
 It does not grant a recipe, a spell, a class verb, or a rank. It does
-not mint coin. A Jarl who wants gold takes it from the hold's drop box,
-which holds the fares and what people put in, or from somebody under the
-theft rule. The fees are the hold's ledger, a record only: only the
-payouts on the trading company page leave it. See
+not mint coin. A Jarl who wants gold takes it from the court's coffer,
+which holds the fares, the board fees and the taxes, from the hold's drop box,
+which holds what people put in, or from somebody under the theft rule. The hold's ledger is a record only: only the
+payouts on the trading company page, a job's reward and a letter's 15
+leave it. See
 [Notice boards](noticeboards.md), the drop box.
 
 ## Where this is
@@ -181,22 +250,24 @@ including eviction, rent, the box, the board and the jail. Each is a
 Discord role (`bot\Apply-Discord.py` makes them, never hoisted, and never
 deletes them), which the site reads with the other roles and hands the
 game server for each profile (`/api/allowed`); the game reads every
-office through one function, `officeOf` in the property block. They are
-the Office page of the K panel, which only somebody who holds an office
-sees. The Jarl of a hold sees its Court, its Steward and its Guards:
-who holds each, by the character that holds it (named when in the world,
+office through one function, `officeOf` in the property block. The court's
+pages are `game/gamemode/courts.ts` and `game/ui/thornswood-menu-court.js`:
+who holds each seat, by the character that holds it (named when in the world,
 and by profile with its name when not), or an account none of whose
-characters holds it yet, with Remove, which asks twice, and the people in
-the world who do not hold it, with Name. Naming another character of an
+characters holds it yet, with Remove, which asks twice, and a list of the
+people in the world to name. Titles, ranks, shifts and taxes are kept in
+`private\courts.json`; the coffer's gold and the taxes owed are in the
+property register. Naming another character of an
 account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
-not hold sees it with Hold it here, which asks twice. A row shows the profile beside the name, so two
-characters with one name are told apart. Name and Remove send the change
-to the site (`/api/office`), which checks the Jarl's role again and sets
-the role in Discord with the bot's token; the game reads the roles back
-at once and writes the page again. In Discord the same Jarl has the office
-panel in #choose-your-hold (`bot\bot.py`). A steward sees the door they
-opened in the last minute, who holds it and the rent owed there, with
+not hold sees it with Hold it here, which asks first, on Your office, under Office in
+the Esc menu. A row shows the profile beside the name, so two
+characters with one name are told apart. Naming and Remove send the change
+to the site (`/api/office`), which checks the Jarl's role, or the staff
+role, again and sets the role in Discord with the bot's token; the game
+reads the roles back at once and writes the page again. On the Door page a
+steward sees their hold's buildings and stalls, the door they
+opened last on top, who holds each and the rent owed there, with
 Evict, Set rent and No rent, and Rent paid beside each person who owes
 there, the holder or somebody who held it before (#3893, #3895); and their own hold's board, moved to where
 the steward stands. A steward no longer marks a container as a hold's
@@ -207,7 +278,7 @@ the panel. The Court, a Steward and a guard each see
 which hold they serve and what it lets them do, and a guard which jail
 they keep. A Jarl whose role another account holds too sees that they
 do not act, and why. The server checks every press again and answers in
-the chat. Housecarl, thane, captain, and priest are the public rules and
+the chat. Captain of anything but a guard, and priest, are the public rules and
 no command. A guard's cells are in the server (#502): the cells guards
 turned are `private\law.json`, and the jails are `game\data\jails.json`,
 read out of the load order by `scripts\dev\Build-JailTable.py`.

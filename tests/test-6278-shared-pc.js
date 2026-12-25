@@ -133,7 +133,6 @@ function ask(method, where, headers, bodyText) {
   });
 }
 const asJson = { 'content-type': 'application/json' };
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 
 const ticketFor = (id, name) => {
@@ -165,12 +164,9 @@ const PC_A = pcOf('aaaa-1'), PC_B = pcOf('bbbb-2');
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
+    // Until it says its port or stops, with no clock of its own (#5882).
     let up = false;
-    for (let i = 0; i < 200; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const passAsk = (id, name, pc) => ask('POST', '/api/play/pass', asJson,
@@ -197,10 +193,10 @@ const PC_A = pcOf('aaaa-1'), PC_B = pcOf('bbbb-2');
         rows.filter((x) => x.id === TESTER_ID).length === 1);
     yes('a row past its 30 days goes when the file is written', !rows.some((x) => x.id === '499999999999999999'));
 
-    let r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
+    let r = await ask('GET', '/api/all', { cookie: cookieFor(OWNER_ID, 'Owner') });
     const linked = (r.json && r.json.linked) || [];
     const by = (id) => linked.find((u) => String(u.id) === id) || {};
-    yes('staff see, with each account, the others that played from one of its PCs',
+    yes('admins see, with each account, the others that played from one of its PCs',
         r.status === 200 && JSON.stringify(by(OWNER_ID).sharesPc) === JSON.stringify([LORE_ID]) &&
         JSON.stringify(by(LORE_ID).sharesPc) === JSON.stringify([OWNER_ID]) && by(TESTER_ID).sharesPc === undefined);
     yes('  and never the PC itself', JSON.stringify(linked).indexOf(rows[0].pc) < 0);
@@ -228,7 +224,8 @@ const PC_A = pcOf('aaaa-1'), PC_B = pcOf('bbbb-2');
 
   // ---- the hub and the privacy page -----------------------------------------------
   yes('the Linked page says which accounts played from the same PC, by name', /function pcLine\(u\)/.test(HUB) &&
-      /out \+= pcLine\(u\);/.test(HUB) && /Played from the same PC as /.test(HUB));
+      /out \+= pcLine\(u\);/.test(HUB) && /Same PC, last 30 days/.test(HUB) &&
+      /esc\(\(o && \(o\.name \|\| o\.handle\)\) \|\| 'not linked now'\)/.test(HUB));
   yes('the privacy page says what is sent, how it is scrambled, who sees it and why',
       /\*\*This PC\.\*\*/.test(PRIVACY) && /the id itself never leaves your PC/.test(PRIVACY) && /a key only it holds/.test(PRIVACY));
   yes('  that it is kept for 30 days', /\*\*This PC\*\*, the scrambled id above, is kept for 30 days/.test(PRIVACY));
@@ -240,6 +237,6 @@ const PC_A = pcOf('aaaa-1'), PC_B = pcOf('bbbb-2');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness itself stopped: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself stopped: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 });

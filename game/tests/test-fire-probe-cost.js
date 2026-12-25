@@ -76,6 +76,7 @@ function ref(base, x, y, z, off) {
     getPositionX: function () { return x; },
     getPositionY: function () { return y; },
     getPositionZ: function () { return z; },
+    getScale: function () { spin(CALL_MS); return 1; },
     isDisabled: function () { spin(CALL_MS); return !!off; }
   };
 }

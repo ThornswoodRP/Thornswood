@@ -34,12 +34,16 @@
        Torsten does, Ralof puts up a ruby, Torsten 50 gold: the ruby leaves
        the world, Ralof receives 40, Torsten keeps his 5, and 5 leaves the
        server. No ledger moves.
+    H  The company's pages: every haul on every board with its hauler's pay,
+       a hauler named only when they are in that group, and the ships and
+       their routes. No other faction is sent any of it, nor somebody in no
+       group.
     F  A restart: the ledgers and the board are as they were.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
   The company's terms themselves (fee, cut, a change of terms) are in
-  tests/test-512-trading-company.js; a cart of cargo is the trade carts
+  game/tests/test-512-trading-company.js; a cart of cargo is the trade carts
   scenario's.
 
   Read only, apart from its temp folders, which it removes.
@@ -51,14 +55,26 @@ const { attachScenarioReservation } = require('../../tests/fixtures/pack-first')
 const t = standIn.checks();
 const yes = t.yes;
 
+// Two ships, for H: one at the quay, one at sea.
+const CARGO = require('../trade-cargo.js');
+const routes = CARGO.checkRoutes({
+  v: 1,
+  ports: [{ key: 'solitude', name: 'Solitude docks', hold: 'solitude', world: '3c:Skyrim.esm', pos: [0, 0, 0], crate: '1a001:Skyrim.esm' },
+          { key: 'windhelm', name: 'Windhelm docks', hold: 'windhelm', world: '3c:Skyrim.esm', pos: [5000, 0, 0], crate: '1a002:Skyrim.esm' }],
+  routes: [{ from: 'solitude', to: 'windhelm', minutes: 90 }]
+});
+const ships = CARGO.createTradeCargo({ ports: ['solitude', 'windhelm'], routes: routes.routes }), fleet = ships.empty();
+ships.open(fleet, 'ship-1', 'windhelm'); ships.open(fleet, 'ship-2', 'solitude');
+
 const w = standIn.world({
   name: 'trading-company',
   files: {
+    'private/trade-cargo.json': CARGO.saveRegister({ routes: routes, ships: ships, state: fleet }),
     'private/allowed.json': {
       profiles: [1000, 1001, 1002, 1003, 1004],
       accounts: { 1000: 'acct-lydia', 1001: 'acct-faendal', 1002: 'acct-brina', 1003: 'acct-torsten', 1004: 'acct-ralof' },
       offices: { 1002: { steward: ['dawnstar'] } },
-      companyProfiles: [1003]
+      companyProfiles: [1001,1002,1003], factionLeaderProfiles: { 'Free Skyrim Trading Company Leader': [1003], 'Companions Leader': [1002] }
     }
   }
 });
@@ -101,7 +117,7 @@ let g0 = gold(LYDIA), f0 = fund('falkreath');
 say(LYDIA, '/haul 80 dawnstar a crate of salt');
 yes('A1 an 80 gold haul to Dawnstar takes 110 from Lydia\'s pack (' + last(LYDIA) + ')',
     gold(LYDIA) === g0 - 110 && /^Your haul to dawnstar is on the board in falkreath, number 1\. That cost 110 gold: 30 for the board, and the 80 pay/.test(last(LYDIA)));
-yes('A1 both onto Falkreath\'s ledger', fund('falkreath') === f0 + 110);
+yes('A1 only the held pay enters Falkreath’s ledger', fund('falkreath') === f0 + 80);
 yes('A1 and the wall shows it, with its pay and its town', haul(1).haul === true && haul(1).dest === 'dawnstar' && haul(1).pay === 80 && haul(1).text === 'a crate of salt');
 g0 = gold(LYDIA);
 yes('A2 one she cannot cover takes nothing (' + say(LYDIA, '/haul 500 dawnstar a cart of ore') + ')',
@@ -129,7 +145,7 @@ say(LYDIA, '/haul done falkreath 1');
 yes('C1 Lydia confirms at Dawnstar: Faendal is paid 72 and the company keeps 8 (' + last(LYDIA) + ')',
     gold(FAENDAL) === g0 + 72 && /Faendal is paid 72 gold out of falkreath's ledger, and the company keeps 8\./.test(last(LYDIA)) &&
     w.heardSince(FAENDAL, heardAt).indexOf('Your haul to dawnstar is confirmed. 72 gold is in your pack. The company kept 8.') >= 0);
-yes('C2 Falkreath\'s ledger keeps 38 of the 110: the fee and the tenth', fund('falkreath') === f0 - 72 && fund('falkreath') === 38);
+yes('C2 Falkreath’s ledger retains the company tenth after payout', fund('falkreath') === f0 - 72 && fund('falkreath') === 8);
 yes('C3 and the haul is down', !!haul(1).down && haul(1).paid === 72 && haul(1).kept === 8);
 
 // --------------------------------------------------------- D. coming down --
@@ -176,8 +192,8 @@ yes('E1 Ralof cannot press Buy for the company (' + say(RALOF, '/trade sale') + 
 heardAt = w.heard(RALOF).length;
 say(TORSTEN, '/trade sale');
 yes('E2 Torsten does, and Ralof is told what it means (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
-    w.heardSince(RALOF, heardAt).indexOf('Torsten is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
-const rubyLine = (win(RALOF).pack || []).find(row => row.id === w.idOf(RUBY));
+    w.heardSince(RALOF, heardAt).indexOf('Stranger is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
+const rubyLine = (win(RALOF).pack || []).find(row => row.id === RUBY);
 yes('E3 the seller can select the ruby by its displayed piece key', !!(rubyLine && rubyLine.p));
 if (rubyLine) { say(RALOF, '/trade add #' + rubyLine.p + ' 1'); }
 say(TORSTEN, '/trade gold 50');
@@ -187,8 +203,32 @@ say(TORSTEN, '/trade agree ' + win(TORSTEN).offerVersion);
 say(RALOF, '/trade agree ' + win(RALOF).offerVersion);
 yes('E3 the ruby leaves the world, Ralof receives 40 and Torsten keeps his 5 (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
     w.count(RALOF, w.idOf(RUBY)) === 0 && w.count(TORSTEN, w.idOf(RUBY)) === 0 && gold(RALOF) === rg + 40 && gold(TORSTEN) === tg - 45 &&
-    w.heardSince(RALOF, heardAt).some(function (l) { return /^Sold to the Free Skyrim Trading Company for 50 gold\..* You receive 40: 5 went to Torsten for handling it, and 5 left the world\./.test(l); }));
+    w.heardSince(RALOF, heardAt).some(function (l) { return /^Sold to the Free Skyrim Trading Company for 50 gold\..* You receive 40: 5 went to Stranger for handling it, and 5 left the world\./.test(l); }));
 yes('E4 and no ledger moved', JSON.stringify(P().funds()) === funds0);
+
+// ------------------------------------------------- H. the company's pages --
+function book(a, name) { w.run(6000); return ((w.prop(a, 'thornswoodOfficeView') || {}).rows || []).filter(function (x) { return x.name === name; })[0]; }
+function group(a) { say(a, '/group-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments, 1))); }
+group(TORSTEN, 'found', 'faction', 'The Company'); group(BRINA, 'found', 'faction', 'The Circle');
+w.moveTo(FAENDAL, TAMRIEL, [120, 0, 0]);
+group(TORSTEN, 'invite', 'book:' + w.readPrivate('books.json').books[0].id, FAENDAL.toString(16)); say(FAENDAL, '/yes');
+w.moveTo(LYDIA, TAMRIEL, near(FALKREATH, 100)); w.moveTo(BRINA, TAMRIEL, near(FALKREATH, 140)); w.moveTo(FAENDAL, TAMRIEL, near(FALKREATH, 180));
+w.give(LYDIA, GOLD, 300);
+['peat', 'mead', 'wool'].forEach(function (what) { say(LYDIA, '/haul 80 dawnstar ' + what); });
+const posted = function (what) { return wall('falkreath').findIndex(function (n) { return n.text === what && !n.down; }) + 1; };
+say(FAENDAL, '/take ' + posted('mead')); say(BRINA, '/take ' + posted('wool'));
+const page = (book(FAENDAL, 'The Company') || {}).company || { hauls: [], ships: [], routes: [] };
+const job = function (what) { return page.hauls.filter(function (h) { return h.what === what; })[0] || {}; };
+yes('H1 a haul on any board is on their page, with what the hauler gets (' + JSON.stringify(job('peat')) + ')',
+    job('peat').from === 'Falkreath' && job('peat').to === 'Dawnstar' && job('peat').pay === 72 && !job('peat').taken);
+yes('H2 one they took is theirs, and one a hauler outside their group took is only taken (' + JSON.stringify([job('mead'), job('wool')]) + ')',
+    job('mead').mine && job('mead').by === 'Faendal' && job('wool').taken && !job('wool').mine && job('wool').by === '');
+yes('H3 one that came down is not there', page.hauls.length === wall('falkreath').filter(function (n) { return n.haul && !n.down; }).length);
+yes('H4 the ships and the routes are (' + JSON.stringify([page.ships, page.routes]) + ')',
+    JSON.stringify(page.ships.map(function (s) { return [s.id, s.at, s.to, s.used]; })) === '[["ship-1","Windhelm docks","",0],["ship-2","Solitude docks","",0]]' &&
+    JSON.stringify(page.routes) === '[{"from":"Solitude docks","to":"Windhelm docks","minutes":90}]');
+yes('H5 another faction\'s Leader is sent none of it, nor somebody in no group', !!book(BRINA, 'The Circle') && !book(BRINA, 'The Circle').company &&
+    !/"hauls"/.test(JSON.stringify([w.prop(BRINA, 'thornswoodOfficeView'), w.prop(RALOF, 'thornswoodOfficeView')])));
 
 // ------------------------------------------------------------- F. restart --
 const kept = JSON.stringify([w.readPrivate('property.json').notices.falkreath, P().funds()]);

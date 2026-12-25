@@ -12,7 +12,8 @@
 //      not merged or from a fork, a question GitHub will not answer: main
 //      builds. Since #3399 the note is a line of the log, not an artifact,
 //      so this asks no artifact anything.
-//   1a. the merge queue (#5182): a passed merge_group run of build-pr.yml on
+//   1a. the merge queue (#5182): a passed merge_group run of build-pr.yml
+//      (or one still writing its report, every check it is read for passed) on
 //      a gh-readonly-queue/ branch, whose commit is HEAD or whose commit's
 //      tree is HEAD's, counts under the same rules, and is read before any
 //      pull request's own run; a run of another tree, of another workflow,
@@ -58,7 +59,7 @@ function github(o) {
   const get = async p => {
     asked.push(p);
     if (o.down) { throw new Error('GET answered 502'); }
-    let m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=merge_group&status=success&per_page=50$/.exec(p);
+    let m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=merge_group&per_page=50$/.exec(p);
     if (m) { return { workflow_runs: o.groups || [] }; }
     m = /^repos\/[^/]+\/[^/]+\/commits\/([0-9a-f]{40})\/pulls\?per_page=100$/.exec(p);
     if (m) { return m[1] === COMMIT ? (o.pulls || []) : []; }
@@ -228,6 +229,16 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   r = await T.find({ tree: TREE, commit: COMMIT, repo: REPO_NAME, get: gq, getText: gq });
   yes('a passed merge queue run of HEAD counts, with no pull request asked about: ' + r.why,
       r.run.endsWith('/31') && /merge queue/.test(r.why) && gq.asked.every(p => !/\/pulls\?/.test(p)));
+  // 13 Dec 2026: the queue lands a group on its Build check result, while
+  // the run's Gate report still waits for a runner, so the run is not done.
+  const going = queueWorld(31, { groups: [group(31, { status: 'in_progress', conclusion: null })] });
+  going.jobs[31] = going.jobs[31].concat([{ id: 3, name: 'Gate report', status: 'queued', conclusion: null, steps: [] }]);
+  r = await ask(going);
+  yes('  so does one still writing its report, once every check the queue reads passed: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  const goingRed = queueWorld(31, { groups: [group(31, { status: 'in_progress', conclusion: null })] });
+  goingRed.jobs[31] = goingRed.jobs[31].map(x => x.name === T.RESULT ? Object.assign({}, x, { status: 'in_progress', conclusion: null }) : x);
+  r = await ask(goingRed);
+  yes('  but not one whose Build check result has not passed yet: ' + r.why, r.run === '' && /Build check result job did not pass/.test(r.why));
   r = await ask(queueWorld(31, { groups: [group(31, { head_sha: 'f'.repeat(40) })] }));
   yes('  so does one of another commit with HEAD\'s tree, if the queue lands a new commit: ' + r.why, r.run.endsWith('/31'));
   r = await ask(queueWorld(31, { groups: [group(31, { head_sha: 'f'.repeat(40), head_commit: { id: 'f'.repeat(40), tree_id: OTHER } })] }));
@@ -244,6 +255,28 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  nor a fork\'s', r.run === '' && /not this repository/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(g => Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
   yes('  nor one whose gate ran only what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  // 29 Nov 2026: main built all 15 jobs again after 21 of 24 merges, because
+  // the queue's run left out the content checks the newest content build
+  // cannot check, and main's own build left out the same ones. A queue run
+  // that left out only those is main's build early; a pull request's is not.
+  const contentLeft = g => Object.assign(g, { name: g.name.replace(')', T.CONTENT_LEFT + ')') });
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
+  yes('  one whose gate left out only the content checks a release runs counts: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
+  yes('  but a pull request\'s own run like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? contentLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  nor a queue run with any share of what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  // #5961: the queue's run given a map runs only what its change from that
+  // map reaches, and counts as the whole gate; a pull request's does not.
+  const mapLeft = g => Object.assign(g, { name: g.name.replace(')', T.MAP_LEFT + ')') });
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(mapLeft)) } }));
+  yes('  a queue run of what its change from the map reaches counts (#5961): ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? mapLeft(g) : contentLeft(g))) } }));
+  yes('  and so does one with content checks left out beside it: ' + r.why, r.run.endsWith('/31'));
+  r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares(mapLeft)) } }));
+  yes('  but a pull request\'s own run named like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? mapLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  nor a queue run with any share of what a pull request\'s change reaches', r.run === '' && /only what its change can reach/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', null) } }));
   yes('  nor one whose launcher job never reached the note', r.run === '' && /no Launcher builds job passed/.test(r.why));
   r = await ask(Object.assign(world(11), { groups: [group(31, { head_commit: { id: COMMIT, tree_id: OTHER }, head_sha: 'f'.repeat(40) })] }));
@@ -325,7 +358,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   const linuxJob = glj < 0 ? '' : build.slice(glj, cj > glj ? cj : undefined);
   const gateStep = (gateJob.split(/\n(?=      - )/).find(x => /^      - name: Run the gate harnesses\n/.test(x)) || '');
   const rg = read(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'));
-  const part = "${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
+  const part = "${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.left == 'map' && ', what the change from the map reaches' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
   yes('the gate is a job of its own before the launcher job, in shares the script reads by name, a part saying so',
       gj > 0 && gj < lj && gateJob.indexOf('\n    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}' + part + ')\n') >= 0 &&
       T.GATE.test('Gate harnesses (1 of 5)') && T.GATE.exec('Gate harnesses (1 of 5, what the change reaches)')[3] && /\n      fail-fast: false\n/.test(gateJob));
@@ -354,10 +387,16 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
       /\n          SHARD: \$\{\{ matrix\.shard \}\}\n          OF: \$\{\{ strategy\.job-total \}\}\n          GATE_PLAN: \$\{\{ needs\.pick\.outputs\.plan \}\}\n/.test(linuxStep) &&
       !/GATE_MAP_TOKEN|github\.token/.test(linuxJob));
 
+  yes('  the pick says what a run that is not the whole gate left out, and the shares name it',
+      /\n      left: \$\{\{ steps\.pick\.outputs\.left \}\}\n/.test(pickJob) &&
+      /\n\$left = ''\n/.test(rg) && /\n                \$whole = \$false\n                if \(-not \$left\) \{ \$left = 'content' \}\n/.test(rg) &&
+      rg.indexOf("Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })") >= 0 &&
+      T.GATE.exec('Gate harnesses (1 of 5' + T.CONTENT_LEFT + ')')[3] === T.CONTENT_LEFT &&
+      T.GATE_LINUX.exec('Gate harnesses on Linux (1 of 5' + T.CONTENT_LEFT + ')')[3] === T.CONTENT_LEFT);
   yes('  and the plan says whole only when it holds every gate harness',
       (rg.match(/Set-StepOutput 'whole'/g) || []).length === 2 && /\nif \(\$whole\) \{ Set-StepOutput 'whole' 'true' \}\n/.test(rg) &&
       /Set-StepOutput 'whole' \$\(if \(\$whole\) \{ 'true' \} else \{ 'false' \}\)/.test(rg) &&
-      /\n\$run = \$gate\n\$whole = \$true\n/.test(rg) && /\{ \$list = \$picked; \$whole = \$false \}/.test(rg) &&
+      /\n\$run = \$gate\n\$whole = \$true\n/.test(rg) && /\{ \$list = \$picked; \$whole = \$false; \$left = 'change' \}/.test(rg) &&
       /if \(\$picked\.Count -ge \$gate\.Count\) \{ return \$null \}/.test(rg) &&
       /if \(\$whole -and \$all\.Count -ne \$gate\.Count\)/.test(rg));
   yes('  writing the tree git gives for HEAD, in the line the script reads', /git rev-parse 'HEAD\^\{tree\}'/.test(note) &&
@@ -368,11 +407,14 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // The gate's reports are what a build keeps (#5295, public since 30 Oct
   // 2026): the Windows shares', the Linux shares' (#5293) and the merged
   // one; and the content build the pick laid, handed to the shares for a
-  // day so they lay the same one and hold no token (#5191, stage 4). The
+  // day so they lay the same one and hold no token (#5191, stage 4); and,
+  // for the merge queue's map (#5961), the map the pick measured from and
+  // each share's traces, for a day, and the map the job "map" keeps. The
   // note is never one (#3399).
   const uploads = (y) => (y.replace(/^\s*#.*$/gm, '').match(/uses: actions\/upload-artifact@[\s\S]*?\n\s+name: (.+)/g) || []).map(m => m.replace(/[\s\S]*name: /, ''));
-  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid');
-  yes('no step of either build uploads an artifact but the gate\'s reports and the content build the pick laid, and the note is never one (#3399, #5295, #5191)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 4 && !/tested-tree/i.test(uploads(build).join(' ')));
+  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid' ||
+    n === 'gate-map-base' || n === 'gate-trace-${{ matrix.shard }}' || n === 'gate-map');
+  yes('no step of either build uploads an artifact but the gate\'s reports, the content build the pick laid and the queue\'s map, and the note is never one (#3399, #5295, #5191, #5961)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 7 && !/tested-tree/i.test(uploads(build).join(' ')));
   for (const n of T.JOBS) { yes('the script\'s job name "' + n + '" is a job in build-pr.yml', pr.indexOf('\n    name: ' + n + '\n') >= 0); }
   yes('the script\'s workflow is the pull request build', fs.existsSync(path.join(REPO, T.WORKFLOW)) && /\non:\n  pull_request:\n/.test(pr));
   yes('  and runs in the merge queue, whose run the script reads first (#5182)', /\non:\n  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n/.test(pr));
@@ -406,6 +448,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // only where named here, each with why it is not a check of a build.
   const ALLOWED = {
     'tests/test-5181-promote-main.ps1': 'reads promote-main.yml\'s text for the run id its Deployment names; promote-main.yml is started by hand on main and is no check of a build (#5181)',
+    'tests/test-7548-promote-on-dev.ps1': 'sets GITHUB_EVENT_PATH for promote-on-dev.yml\'s step, run in a scratch process over a stand-in gh; promote-on-dev.yml runs after the box runs a Dev release and is no check of a build (#7548)',
     'scripts/dev/Run-Gate.ps1': 'the gate step: the event chooses only how much of the gate runs (#3114), and a build that ran less than all of it keeps no note, held above',
     'tests/test-3114-run-gate.ps1': 'sets those names for Run-Gate.ps1 in scratch processes, to hold what it does on each event',
     'scripts/release/Sign-OnRunner.ps1': 'signs in the release workflows only, never in a check of a build: it reads the ref to refuse signing on any branch but main (#3930)',
@@ -413,6 +456,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
     'tests/test-5292-path-rule.ps1': 'sets those names for Launcher-Reach.ps1 in scratch processes, to hold what it says on each event',
     'tests/test-5179-merge-release.ps1': 'sets GITHUB_SHA for merge-release.yml\'s notes step, run in a scratch process over a stand-in; merge-release.yml runs on main after a merge and is no check of a build (#5179)',
     'tests/test-5191-content-take.ps1': 'reads merge-release.yml\'s text to hold that the release names the merge the box built and not the run\'s own commit (#7050); merge-release.yml runs on main after a merge and is no check of a build',
+    'tests/test-8283-newest-content-name.ps1': 'reads merge-release.yml\'s text to hold that name-content passes the run\'s own id to Set-NewestContent.ps1 (#8283); merge-release.yml runs on main after a merge and is no check of a build',
     'scripts/ops/Box-Step.js': 'box-step.yml\'s issue event: which issue was opened, edited or closed (#5611); it runs on issues and a schedule, never in a check of a build',
     'tests/pr-read-cases.py': 'sets GITHUB_EVENT_NAME and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold where test-tasks.yml reads the body from on each event (#5900); test-tasks.yml is no check of a build',
     'bot/tests/test-5199-pr-tasks.py': 'sets GITHUB_EVENT_NAME, GITHUB_EVENT_PATH and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold that a merge group, a first pull request event and a rerun each take the engine pin\'s head from that same pull request (#7164); test-tasks.yml is no check of a build'

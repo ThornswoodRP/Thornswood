@@ -102,8 +102,10 @@ $GhVersion = '2.89.0'
 $GhSha = 'F3326F6406C98C99701B257D77E2B040EEDF83D0176C2C2E9809AA339CEB467E'
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $Here)
 
+# The box's answer as lines, the empty ones left out. A warning ssh prints
+# stays in, so one that starts is seen (#1043, #4385).
 function Clean($lines) {
-    @($lines | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -notmatch 'post-quantum|store now, decrypt later|openssh\.com/pq\.html' })
+    @($lines | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
 }
 
 # gh, with a JSON body on its standard input when there is one.
@@ -347,11 +349,26 @@ if (`$t) { Stop-ScheduledTask -TaskName `$task -EA SilentlyContinue; Unregister-
 `$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 `$principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -TaskName `$task -Action `$action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Settings `$settings -Principal `$principal | Out-Null
+# Up once the broker says so in its log: "BROKER started, installed from"
+# this commit, read from where the log was before the start, up to a
+# minute, the way Update-Gate.ps1 waits for it. Until 30 Nov this slept 5
+# seconds and took a task in Running for a broker that had started (#4147).
+`$gateLog = Join-Path `$root 'log\gate.log'
+`$size = if (Test-Path -LiteralPath `$gateLog) { (Get-Item -LiteralPath `$gateLog).Length } else { 0 }
 Start-ScheduledTask -TaskName `$task
-Start-Sleep -Seconds 5
+`$up = `$false
+`$until = (Get-Date).AddSeconds(60)
+while (-not `$up -and (Get-Date) -lt `$until) {
+  if ((Test-Path -LiteralPath `$gateLog) -and (Get-Item -LiteralPath `$gateLog).Length -gt `$size) {
+    `$fs = [IO.File]::Open(`$gateLog, 'Open', 'Read', 'ReadWrite'); `$null = `$fs.Seek(`$size, 'Begin')
+    `$tail = (New-Object IO.StreamReader(`$fs)).ReadToEnd(); `$fs.Dispose()
+    if (`$tail.Contains('BROKER started, installed from $Commit')) { `$up = `$true }
+  }
+  if (-not `$up) { Start-Sleep -Milliseconds 500 }
+}
 Clear-ThornswoodHold -Target `$task
 `$state = (Get-ScheduledTask -TaskName `$task).State
-if (`$state -ne 'Running') { 'STOP the task ' + `$task + ' is ' + `$state + ' after its start. Its log: ' + (Join-Path `$root 'log\gate.log'); exit 1 }
+if (-not `$up) { 'STOP the broker did not say it started on $Commit within a minute; the task ' + `$task + ' is ' + `$state + '. Its log: ' + `$gateLog; exit 1 }
 'CHANGED the task ' + `$task + ', SYSTEM from boot, running'
 'DONE'
 "@

@@ -136,18 +136,15 @@ yes('eligibility changing during the wait is checked again at completion',
   changed.started && !changed.made && changed.workMs === 5000
   && /Only a Platewright/.test(last(actor)) && pack(actor) === remaining
   && w.count(actor,craft.output) === output);
-const legacy = cases[0];
-const legacyRow = w.row(legacy.actor);
-delete legacyRow.thornswoodCharacter;
-legacyRow.thornswoodChargen = {class:'smith', half:'platewright'};
-const legacySnapshot = JSON.stringify(legacyRow.thornswoodChargen);
-const legacyPack = pack(legacy.actor);
-const legacyArgs = [legacy.actor,legacy.craft.output,legacy.craft.count,legacy.craft.recipe,legacy.bench,null,legacy.craft.inputs,[]];
-yes('staged craft permission reads the legacy trade without starting work',
-  w.fire('onCraftWork',legacyArgs) === false && /Advanced Platewright/.test(last(legacy.actor)));
-yes('craft preflight never saves a migrated character or changes the old record',
-  legacyRow.thornswoodCharacter === undefined && JSON.stringify(legacyRow.thornswoodChargen) === legacySnapshot &&
-  pack(legacy.actor) === legacyPack);
+const blank = cases[0];
+const blankRow = w.row(blank.actor);
+delete blankRow.thornswoodCharacter;
+const blankPack = pack(blank.actor);
+const blankArgs = [blank.actor,blank.craft.output,blank.craft.count,blank.craft.recipe,blank.bench,null,blank.craft.inputs,[]];
+yes('a character with no record is a fresh one: the staged craft is refused without starting work',
+  w.fire('onCraftWork',blankArgs) === false && /not chosen a profession yet/.test(last(blank.actor)));
+yes('craft preflight never saves a fresh character',
+  blankRow.thornswoodCharacter === undefined && pack(blank.actor) === blankPack);
 yes('no handler or timer throws',w.faults.length === 0 && w.threw.length === 0
   && w.logged(/\] on[A-Z][A-Za-z]+ threw/).length === 0);
 t.done(w);

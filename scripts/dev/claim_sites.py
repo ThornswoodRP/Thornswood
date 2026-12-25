@@ -5,6 +5,8 @@ share a stable placed-reference identity; a standalone gate owns only itself.
 Until the catalogue proves an inside/outside boundary these new leaves remain
 passable, using the existing WAY_OUT contract rather than inventing a side.
 """
+import hashlib
+import re
 
 # Compatibility with the already released runtime town-gate overlay. These are
 # property identities and proved inside leaves, not default-lock exclusions.
@@ -17,9 +19,32 @@ TOWNS = {
 }
 
 
+def site_code(site):
+    # A key or mold uses its label as its identity (#3899), so a site issued
+    # after the frozen set carries a code of its own on that label. The code
+    # must not change if another gate with the same name is added to the
+    # collection, so it is the site's own identity, hashed. It goes on the
+    # label only (placeOf in the gamemode, from BUILDING_CODE): the name is
+    # what people read, on the claim prompt and everywhere else, and until
+    # #8931 it carried the code too ("Claim A gate, site 68BC83C4AF").
+    return hashlib.sha256(site.casefold().encode('utf-8')).hexdigest()[:10].upper()
+
+
 def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()):
     """Return complete tables and explicit site metadata; never touch claims."""
     rules = policy.get('authoredDoorDefaults') or {}
+    historic = rules.get('historicPropertySites', [])
+    if not isinstance(historic, list):
+        raise ValueError('historicPropertySites must be a list of issued site identities')
+    issued = set()
+    for site in historic:
+        if not isinstance(site, str) or (site not in TOWNS and not re.fullmatch(
+                r'[0-9a-fA-F]{1,8}:[^:\r\n]+\.(?:esm|esp|esl)', site, re.IGNORECASE)):
+            raise ValueError('invalid historic property site: %r' % site)
+        identity = site.casefold()
+        if identity in issued:
+            raise ValueError('duplicate historic property site: %s' % site)
+        issued.add(identity)
     protected_refs = set(rules.get('protectedDoors', {}))
     protected_cells = set(rules.get('protectedCells', {}))
     markers = set(markers)
@@ -65,12 +90,14 @@ def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()
             raise ValueError('new claim site collides with an established gateway')
         by_door[ref] = site
         added[ref] = kind
-        if kind == 'interior':
-            c = cells[site]
-            names.setdefault(site, c.get('name') or c.get('edid') or 'A room')
-        else:
-            labels = sorted({c['name'] for c in (cell, far_cell) if c and c.get('name')})
-            names.setdefault(site, 'Gate at ' + ' / '.join(labels) if labels else 'A gate')
+        if site not in names:
+            if kind == 'interior':
+                c = cells[site]
+                label = c.get('name') or c.get('edid') or 'A room'
+            else:
+                labels = sorted({c['name'] for c in (cell, far_cell) if c and c.get('name')})
+                label = 'Gate at ' + ' / '.join(labels) if labels else 'A gate'
+            names[site] = label
         sites.setdefault(site, {'kind': kind, 'name': names[site], 'passageOnly': True})
         # All existing meaningful ingress locks retain their old WAY_OUT value.
         # Newly admitted leaves must not acquire a trapping lock by accident.
@@ -88,6 +115,17 @@ def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()
             scopes[site] = []
         if site not in buildings and ref not in scopes[site]:
             scopes[site].append(ref)
+    codes = {}
     for site in served:
+        # Pairing can promote a newly admitted CELL into the builder's initial
+        # name table. Its issued identity, not that incidental route, decides
+        # whether the site code is needed.
         sites.setdefault(site, {'kind': 'interior', 'name': names[site]})
+        sites[site]['name'] = names[site]
+        if site.casefold() not in issued and site not in TOWNS:
+            code = site_code(site)
+            if code in codes:
+                raise ValueError('two new claim sites have one code: %s and %s' % (codes[code], site))
+            codes[code] = site
+            sites[site]['code'] = code
     return by_door, names, way_out, scopes, sites, added

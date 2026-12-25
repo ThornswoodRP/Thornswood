@@ -478,7 +478,7 @@ namespace Thornswood
             if (args[0] == "install")
             {
                 var choice = new InstallChoice { Root = args[1], Package = args[2], SteamRoot = args[3], SteamGame = args[4], MakeOwnGame = args[5] == "1", VortexGame = "" };
-                var steps = new InstallSteps(choice, Console.WriteLine, f => { });
+                var steps = new InstallSteps(choice, Console.WriteLine, f => { }, q => true);
                 try { steps.Run(); Console.WriteLine("install: done, " + steps.Bad + " failed"); }
                 catch (InstallStop e) { Console.WriteLine("install: stopped, " + e.Message); }
                 return 0;
@@ -685,6 +685,7 @@ namespace Thornswood
             Yes(n + "a Profile\\Payload left behind by a stopped Make is removed at the next start", !Directory.Exists(s.Payload));
             Yes(n + "the Steam copy is what it was before the installer ran, to the byte and the write time", Same(before, Snap(s.Game)));
             KeptAsReleased(s, n);
+            CollectionsBack(s, n);
             foreach (string m in s.Said) if (!Clean(m)) Yes(n + "no em dash and never the word in: " + m, false);
         }
 
@@ -717,6 +718,54 @@ namespace Thornswood
             SyncRelease(s, "keep-gone", all, say);
             all.Remove(":gone:Data/Platform/Plugins/thornswood-keeptest.js");
             Yes(n + "a release that says the file is gone takes it and its kept copy away", !File.Exists(live) && !File.Exists(kept));
+        }
+
+        // #8252: Thornswood ships its own TrueHUD.dll at the path the
+        // collection's is at, so a rollback to a release from before it took
+        // Thornswood's build out and left none, or kept it and called it the
+        // collection's. A rollback puts the collection's copy back.
+        static void CollectionsBack(Scene s, string n)
+        {
+            Action<string> say = delegate(string m) { Say(s, m); };
+            const string rel = "SKSE\\Plugins\\TrueHUD.dll";
+            // Vortex deploys the collection's TrueHUD.dll, in a record of its
+            // own, and the folder has its own copy of it, as Make gives it.
+            string staged = Path.Combine(s.Staging, "TrueHUD\\" + rel);
+            Put(staged, "VORTEX-TRUEHUD");
+            string steam = Path.Combine(s.Game, "Data\\" + rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(steam));
+            CreateHardLink(steam, staged, IntPtr.Zero);
+            Put(Path.Combine(s.Game, "Data\\vortex.deployment.truehud.json"),
+                "{\n  \"instance\": \"test\",\n  \"version\": 1,\n  \"deploymentMethod\": \"hardlink_activator\",\n  \"gameId\": \"skyrimse\",\n" +
+                "  \"stagingPath\": \"" + J(s.Staging) + "\",\n  \"targetPath\": \"" + J(Path.Combine(s.Game, "Data")) + "\",\n  \"files\": [\n" +
+                "    { \"relPath\": \"" + J(rel) + "\", \"source\": \"TrueHUD\", \"target\": \"\", \"time\": " + VortexTime(staged) + " }\n  ]\n}\n");
+            string live = Path.Combine(Paths.Game, "Data\\" + rel);
+            Put(live, "VORTEX-TRUEHUD");
+
+            Dictionary<string, string> all = Released[s.Dir];
+            all["Data/SKSE/Plugins/TrueHUD.dll"] = "TRUEHUD thornswood";
+            SyncRelease(s, "truehud-ours", all, say);
+            Yes(n + "a release with Thornswood's TrueHUD.dll puts it in the game and leaves Vortex's copy as it was",
+                Text(live) == "TRUEHUD thornswood" && Text(staged) == "VORTEX-TRUEHUD");
+
+            all.Remove("Data/SKSE/Plugins/TrueHUD.dll");
+            all[":gone:Data/SKSE/Plugins/TrueHUD.dll"] = "removed";
+            int at = s.Said.Count;
+            SyncRelease(s, "truehud-before", all, say);
+            List<string> said = s.Said.GetRange(at, s.Said.Count - at);
+            Yes(n + "a rollback to a release from before it puts the collection's TrueHUD.dll back, not none and not Thornswood's (#8252)",
+                Text(live) == "VORTEX-TRUEHUD" && Text(staged) == "VORTEX-TRUEHUD");
+            Yes(n + "and says the collection's copy came back, not that Thornswood's is the collection's",
+                said.Exists(delegate(string m) { return m.IndexOf("1 collection file put back from Vortex's mods folder", StringComparison.Ordinal) >= 0; }) &&
+                !said.Exists(delegate(string m) { return m.IndexOf("the collection's now and stayed", StringComparison.Ordinal) >= 0; }));
+
+            at = s.Said.Count;
+            SyncRelease(s, "truehud-before-again", all, say);
+            said = s.Said.GetRange(at, s.Said.Count - at);
+            Yes(n + "a later release that still says it is gone leaves the collection's copy where it is",
+                Text(live) == "VORTEX-TRUEHUD" &&
+                said.Exists(delegate(string m) { return m.IndexOf("1 file this release no longer ships is the collection's now and stayed", StringComparison.Ordinal) >= 0; }));
+            all.Remove(":gone:Data/SKSE/Plugins/TrueHUD.dll");
         }
 
         // ---- 2 --------------------------------------------------------------
@@ -1115,7 +1164,7 @@ Yes 'a sync keeps the release''s file list before it says it is on that release,
 $steps = [IO.File]::ReadAllText((Join-Path $App 'InstallSteps.cs'))
 Yes 'the install writes the installed-into-game list only when the Steam copy is used' (
     ($steps -match 'owned = ownFirst \|\| madeOwn \? null : ReadOwnership\(manifest, to\)') -and
-    ($steps -match 'if \(owned == null \|\| owned\.Contains\(rel\)\) File\.Copy\(from, dest, true\)') -and
+    ($steps -match '(?s)if \(owned == null\)\s*\{\s*string into = Path\.Combine\(staged, rel\);.*?else if \(owned\.Contains\(rel\)\)\s*\{\s*Directory\.CreateDirectory\(Path\.GetDirectoryName\(dest\)\);\s*File\.Copy\(from, dest, true\)') -and
     ($steps -match 'if \(prepared\.Count != 0\) PublishPrepared\(manifest, to, owned, prepared\)'))
 
 

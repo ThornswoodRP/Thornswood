@@ -3,6 +3,13 @@
 What you type. Enter opens the box. A line that starts with `/` is a
 command. A line that does not is speech.
 
+With the box open, Page Up reads back through the lines the chat
+holds, a box at a time, and Page Down comes forward again. A line that
+arrives meanwhile is kept without moving what you are reading, and the
+box says "Page Down for newer lines" until you are back at the newest.
+Shutting the box goes back to the newest line. The chat holds the last
+200 lines, or as many as Settings says; older ones are gone. Open the chat to read everything, or only your faction, your business or, for staff, the staff lines. The tabs filter history; the channel label beside the box, or the command you type, chooses where your line goes. Each private channel has its own colour. Page Up and Page Down still read back through the chosen tab (#4420).
+
 If the chat input refuses Enter, its text stays in the open box. You can
 edit it, press Enter again, or use Escape to return to the game.
 
@@ -10,10 +17,28 @@ While disconnected, chat keeps the newest 20 waiting lines. If another
 line removes the oldest one, a warning says it was removed and the new
 one is queued. It does not repeat the contents of either line.
 
+A waiting line goes when chat is back only if it was said in the last
+30 seconds; an older one is not sent, and a warning says how many were
+not. Changing character drops the lines still waiting from the character
+you left, so nothing typed or pressed as one goes out as another, and a
+warning says how many. Neither repeats the contents of a line. Lines still
+waiting show dim in the box until they go.
+
 How a line is said, out of character, and the dice are typed, and the
-help names them. There are no buttons for them on the chat box.
-Decided by Patrick on 4 Oct (#1639): "Allow those commands and don't
-do buttons."
+help names them. The label beside the box says how the line you are
+typing will go, in that way's colour, and a click on it lists the ways to
+pick from (Patrick, 18 Dec: keep it clickable). There are no other
+buttons for them on the chat box (#1639).
+
+`/p` goes to your party, `/f` to your faction or your court and `/b` to
+your business, wherever they are. Somebody in several starts the line with
+the name, and the list beside the box writes it.
+
+A line the server writes, such as a notice or an answer to a command,
+starts with Thornswood in a gold frame. A roll and a private channel's
+line have their own colour and no frame. Only the server's lines get the
+frame, so a character named Thornswood cannot write a line that
+looks like one (#4240).
 
 Speech is local. Two people on the Whiterun road are not read by a
 smith in Markarth.
@@ -65,6 +90,7 @@ What floats:
 - `/me`, and what the character does.
 - `/do`, and what there is to see.
 - `/ooc` and `/o`.
+- `/p` sends a message to the current party across cells. It appears in Party chat and stays off overhead text.
 - `/w` or `/whisper`, for people inside the whisper reach.
 - `/s`, `/shout`, `/y`, or `/yell`, for people inside the shout reach.
 
@@ -120,5 +146,6 @@ plain line, a `/me`, a `/do`, and an `/ooc`, 1000 for a whisper, and
 characters. You see your own. Text mute hides it in the box and
 above the head.
 
-Staff silence stops the words above the head as well as the box. It
-does not hide a name.
+Staff silence stops the words above the head as well as the box, and
+the label beside the box counts down what is left of it. It does not
+hide a name.

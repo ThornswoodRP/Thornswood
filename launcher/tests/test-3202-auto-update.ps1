@@ -17,7 +17,7 @@
 
     1. The default. Config.AutoUpdate is on unless config.json holds an
        explicit false, so a fresh install and an older config.json with no
-       key both have it on, and config.example.json says true.
+       key both have it on, and launcher\config.example.json says true.
     2. Every update check's answer is followed by UpdateBySelf, and Scan
        and Fix are not (Scan only looks; Fix takes the update itself, last).
     3. UpdateBySelf takes the update with one press of Install now
@@ -56,7 +56,7 @@ $upd = Src (Join-Path $App 'ShellUpdate.cs')
 $shell = Src (Join-Path $App 'Shell.cs')
 $sf = Src (Join-Path $App 'ShellScanFix.cs')
 $xaml = Src (Join-Path $Repo 'launcher\app\MainWindow.axaml')
-$example = Src (Join-Path $Repo 'config.example.json')
+$example = Src (Join-Path $Repo 'launcher\config.example.json')
 
 function Body([string]$text, [string]$head) {
     [regex]::Match($text, '(?s)' + [regex]::Escape($head) + '(.*?)\n        \}\n').Groups[1].Value
@@ -65,7 +65,7 @@ function Body([string]$text, [string]$head) {
 # ---- 1: the default ---------------------------------------------------------------
 Yes 'AutoUpdate is a nullable that starts on' ($cfg.Contains('[JsonInclude, JsonPropertyName("AutoUpdate")] public bool? AutoUpdateSetting = true;'))
 Yes 'and only an explicit false is off, so a config.json without the key has it on' ($cfg -match 'get \{ return AutoUpdateSetting != false; \}')
-Yes 'config.example.json has it on' ($example -match '"AutoUpdate":\s*true')
+Yes 'launcher\config.example.json has it on' ($example -match '"AutoUpdate":\s*true')
 
 # ---- 2: who asks ------------------------------------------------------------------
 $check = Body $upd 'static void CheckUpdatesBackground(bool loud)'
@@ -103,8 +103,8 @@ Yes 'and marks one only once the game is out of the way' ($run.IndexOf('if (!awa
 Yes 'and clears it when the update failed; one that went in closes the launcher' (([regex]::Matches($run, 'updating = false;')).Count -eq 1 -and $run -match 'win\.Close\(\);')
 
 # ---- 6: the words -------------------------------------------------------------------
-Yes 'the setting says it installs, not that it checks' ($xaml.Contains('<CheckBox x:Name="ChkAutoUpdate" Content="Install updates by themselves"/>') -and -not $xaml.Contains('Check for updates when the launcher opens'))
-Yes 'and says the check runs either way' ($xaml.Contains('The launcher always checks for updates either way.'))
+Yes 'the setting says it installs, not that it checks' ($xaml -match '<CheckBox x:Name="ChkAutoUpdate"[^>]*Content="Install updates by themselves"'  -and -not $xaml.Contains('Check for updates when the launcher opens'))
+Yes 'and the check beside it runs whatever it is set to' ($xaml.Contains('x:Name="BtnCheckNow"'))
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

@@ -34,6 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -151,7 +152,7 @@ function inDir(f) {
   try { return f(); } finally { process.chdir(was); }
 }
 
-const mp = {
+const mp = standInEngine({
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -166,10 +167,10 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const box = {
   console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
   BENCH_BY_BASE: BENCH_BY_BASE, idOf: idOf,
   notify: function () { }, say: function () { },
   guard: function (n, f) { return f; },
@@ -213,7 +214,7 @@ function clearLine(p) { delete refs[p.a].thornswoodDoorLine; delete refs[p.a].th
   const line = lineOf(CAROL);
   yes('S1 /doorlook is answered by the property block', r.handled === true && r.told === '');
   yes('S1 standing at Honeyside\'s front door the line says Claim', !!line && line.x === 'claim' && line.n === 'Honeyside');
-  yes('S1 and carries both halves of the front door', !!line && line.d.indexOf(hex(DOOR_OUT)) >= 0 && line.d.indexOf(hex(DOOR_IN)) >= 0);
+  yes('S1 and carries both halves of the front door', !!line && line.d.indexOf(DOOR_OUT) >= 0 && line.d.indexOf(DOOR_IN) >= 0);
   const c = word(CAROL, '/claim', [hex(DOOR_OUT)]);
   yes('S1 the lock key then claims it from outside: "' + c.told.split('\n')[0] + '"', !!W.holderOf(HOME) && W.holderOf(HOME).by === CAROL.pid);
 }

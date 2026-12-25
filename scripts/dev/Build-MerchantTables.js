@@ -45,7 +45,7 @@ const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).vali
    published:Object.fromEntries((Array.isArray(activation.commissions)?activation.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
-if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>4 ||
+if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>11 ||
     new Set(activation.killScenes.map(row=>row.id)).size!==activation.killScenes.length)
   throw new Error('Invalid merchant quest activation manifest');
 const expandedRows = activation.killScenes.map(pin=>{
@@ -60,15 +60,20 @@ if(!Array.isArray(activation.commissions)||activation.commissions.length!==Objec
     activation.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
     new Set(activation.commissions.map(row=>row.id)).size!==activation.commissions.length)
   throw new Error('Invalid commission activation manifest');
+const commissionSources=quests.quests.concat(ranked);
 const commissionRows=activation.commissions.map(pin=>{
-  const matches=quests.quests.concat(ranked.map(({itemTypes,...row})=>row)).filter(row=>row.id===pin.id),row=matches[0];
-  if(matches.length!==1||row.kind!=='commission'||
+  const matches=commissionSources.filter(row=>row.id===pin.id);
+  if(matches.length!==1||matches[0].kind!=='commission')
+    throw new Error('An activated commission changed. Preserve published definitions and use a new ID.');
+  const {itemTypes,...row}=matches[0];
+  if((row.deliveryVersion!==2&&itemTypes!==undefined)||
     require('node:crypto').createHash('sha256').update(JSON.stringify(row)).digest('hex')!==pin.sha256)
     throw new Error('An activated commission changed. Preserve published definitions and use a new ID.');
-  const type=roles.records[row.goods[0].item]&&roles.records[row.goods[0].item].type;
+  const firstItem=row.goods[0].item;
+  const type=row.deliveryVersion===2?itemTypes?.[firstItem]:roles.records[firstItem]?.type;
   if(!type)throw new Error('Commission item has no verified source record.');
   return Object.assign({},row,{sourceHash:pin.sha256,itemType:type,
-    ...(row.deliveryVersion===2?{itemTypes:ranked.find(source=>source.id===row.id).itemTypes}:{})});
+    ...(row.deliveryVersion===2?{itemTypes}:{})});
 });
 // THE GUILD'S STARTING REWARD PRICES (#6180, Patrick's answer on the page,
 // 15 Nov 2026, q-6180-guild-prices: "Guild work should be set by staff, give

@@ -12,14 +12,18 @@
   tests\test-2899-run-on-box.ps1 runs the same text under PowerShell 7, as
   the box does, against a stand-in folder.
 
-  Besides the functions it sets six variables: $ThornswoodGameArchiveStore,
+  Besides the functions it sets seven variables: $ThornswoodGameArchiveStore,
   the box's folder of Skyrim's own archives, $ThornswoodGameArchives, the
-  archives in it, and $ThornswoodScriptPack, the script pack beside them; and
+  archives in it, $ThornswoodScriptPack, the script pack beside them, and
+  $ThornswoodCreationFolder, the folder in it of the Skyrim.ccc plugins a
+  load order move puts in (docs\LOAD-ORDER-MOVE.md); and
   for the limited run $ThornswoodLimitedTask, its task's name,
   $ThornswoodLimitedMinutes, its time limit, and $ThornswoodLimitedNeverReach,
   what its fail-safe reads besides the services' own list.
   Dot-sourced by Run-OnBox.ps1 and Send-GameArchives.ps1 in scripts\mods,
-  Backup-Server.ps1 in scripts\vps and LastPluginOnBox.ps1 in scripts\deploy.
+  Backup-Server.ps1 and Rehearse-OnBox.ps1 in scripts\vps, and
+  LastPluginOnBox.ps1, Deploy-DevGamemode.ps1 and Deploy-Server.ps1 in
+  scripts\deploy.
 
   The keeper's folder is the one way a script here lands files on the box or
   makes them there to bring back (#3035): Open-ThornswoodOnBoxFolder and
@@ -44,10 +48,14 @@
 # is localized and its string tables are in that archive alone, so on 21 Oct
 # the hunt and ore builders failed on the box with "_ResourcePack.esl:
 # localised and no english string table found" (records\skyrim-files.json
-# pins its size and sha1 like the others).
+# pins its size and sha1 like the others). Skyrim - Animations.bsa since
+# #8986: the behaviour graphs and animationdatasinglefile.txt that time each
+# attack are in that archive alone, and on 21 Dec List-AttackAnimations.py
+# found none of them in the thirteen archives above, so the swing pacing
+# had nothing to be read from.
 $ThornswoodGameArchiveStore = 'C:\Thornswood-GameData'
 $ThornswoodGameArchives = @('Skyrim - Interface.bsa', 'Skyrim - Meshes0.bsa', 'Skyrim - Meshes1.bsa') +
-    @(0..8 | ForEach-Object { 'Skyrim - Textures' + $_ + '.bsa' }) + @('_ResourcePack.bsa')
+    @(0..8 | ForEach-Object { 'Skyrim - Textures' + $_ + '.bsa' }) + @('_ResourcePack.bsa', 'Skyrim - Animations.bsa')
 # And the script pack (#3105): every Papyrus script a game PC's Data folder
 # holds, which scripts\mods\New-ScriptPack.py makes there and
 # records\papyrus-scripts.json pins. None of the archives that carry scripts
@@ -56,6 +64,15 @@ $ThornswoodGameArchives = @('Skyrim - Interface.bsa', 'Skyrim - Meshes0.bsa', 'S
 # missing. Each run links it into its data folder beside the archives, where
 # scripts\dev\Audit-PapyrusEvents.py reads it in their place.
 $ThornswoodScriptPack = 'papyrus-scripts.zip'
+# And the Skyrim.ccc plugins records\creation-plugins.json names, each with
+# the archive of the same name (docs\LOAD-ORDER-MOVE.md): Send-GameArchives.ps1
+# puts them in this folder of the store, held to records\skyrim-files.json
+# like the archives. A folder of their own, so a run's data folder, which
+# links every archive at the top of the store, links these only when the
+# order it is given names them (below), and a server whose plugins folder
+# already holds one never meets a second of the same name. The deploys that
+# move a server's order take them from here (CreationPlugins.ps1).
+$ThornswoodCreationFolder = 'Creation'
 
 # Text for the box: makes a file readable, and linkable, and nothing more to
 # everyone but SYSTEM. A run reaches the archives through hard links, which
@@ -145,6 +162,19 @@ function Get-ThornswoodToolReason([string[]]$Lines) {
 #   - what the wrapper says and the back.zip it makes are taken only as files
 #     of their own (no link, no reparse point), and Run-OnBox.ps1 takes from
 #     the zip only what the run listed under the paths it watches.
+#
+# THE SAME PRIORITY AS THE ADMINISTRATOR'S RUN (#7643). The limited build is
+# compared with the administrator's build of the same key, so only the
+# account may differ. The task is Priority 4: Windows starts a task's program
+# at Normal, I/O priority 2 and memory priority 5 there, and at BelowNormal,
+# I/O priority 1 (very low) and memory priority 2 at 7, a task's default
+# (measured, scripts\tests\test-service-task-priority.ps1). The tool itself
+# goes to BelowNormal in the part both runs share, as the administrator's
+# run has always had it, so the two differ in nothing but the account. At 7,
+# the limited Build-NpcPopulation.py ran past 40 minutes where the
+# administrator's whole build takes about six (Ops box run 46302832871).
+# Each tool's time is said after it in both runs ("took"), and a run stopped
+# at its limit says what it and its tool had said so far.
 #
 # The administrator's part (the rest of Get-ThornswoodOnBoxScript) lays the
 # folder out and finds the programs as before; the part from the hashes on
@@ -284,6 +314,27 @@ if (Test-Path -LiteralPath $store) {
   }
 }
 $limitedPs = (Get-Process -Id $PID).Path
+# ONE LIMITED RUN AT A TIME. The task's name, and so its SID, which the rules
+# above name, is the box's one limited account, so every limited run makes
+# the same task. Nothing made two runs take turns: on 27 Nov 2026 a run from
+# another Administrator session went on through both of Bramble's limited
+# runs (Ops box runs 45980860458 and 45982471857), each took away the task
+# of a run that was still going, each one's last step removed the other's,
+# and the wait read a task that had just been removed (run.ps1 line 213,
+# "The argument is null or empty"). A run holds this lock from before it
+# looks for a task a run left until it has removed its own. So a task found
+# below was left by a run that has ended, and no run removes another's.
+# Windows hands the lock on when its holder ends however it ends (an
+# abandoned mutex, which the next run takes). A run waits for the one
+# before it, which ends within its own limit, and says so.
+$limitedLock = New-Object Threading.Mutex($false, 'Global\Thornswood Limited Build')
+$limitedHeld = $false
+try { $limitedHeld = $limitedLock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $limitedHeld = $true }
+if (-not $limitedHeld) {
+  'limited   another limited run is going on the box; this one waits for it to end, __MINUTES__ minutes at most'
+  try { $limitedHeld = $limitedLock.WaitOne([TimeSpan]::FromMinutes(__MINUTES__ + 3)) } catch [Threading.AbandonedMutexException] { $limitedHeld = $true }
+  if (-not $limitedHeld) { 'STOP. another limited run on the box had not ended after __MINUTES__ minutes, so this one did not start.'; exit 2 }
+}
 $old = @(Get-ScheduledTask -TaskName $limitedTask -ErrorAction SilentlyContinue)
 foreach ($o in $old) { try { Stop-ScheduledTask -InputObject $o } catch { <# one not running cannot be stopped; it is taken away next #> }; Unregister-ScheduledTask -InputObject $o -Confirm:$false; 'limited   took away the task a run before this one left' }
 $limitedEnded = $false
@@ -292,7 +343,7 @@ $limitedWhy = ''
 try {
   $action = New-ScheduledTaskAction -Execute $limitedPs -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $limitedWrapper + '"') -WorkingDirectory $repo
   $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited -RequiredPrivilege 'SeChangeNotifyPrivilege' -ProcessTokenSidType Unrestricted
-  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes __MINUTES__) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes __MINUTES__) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4
   $null = Register-ScheduledTask -TaskName $limitedTask -Action $action -Principal $principal -Settings $settings -Description 'One run of a content tool of a commit not on main yet, as the limited account (scripts/mods/OnBox.ps1, #6879). Made and taken away by the run.' -Force
   $mapped = ''
   try { $mapped = (New-Object Security.Principal.NTAccount('NT TASK', $limitedTask)).Translate([Security.Principal.SecurityIdentifier]).Value } catch { <# not mapped: the line below says so and nothing runs #> }
@@ -302,21 +353,45 @@ try {
     Start-ScheduledTask -TaskName $limitedTask
     'limited   __TOOL__ runs as NT AUTHORITY\LOCAL SERVICE (NT TASK\' + $limitedTask + '), limited, for __MINUTES__ minutes at most'
     $deadline = $started.AddMinutes(__MINUTES__ + 2)
+    # The task's state, last run and result come from the Task Scheduler's
+    # own interface (Schedule.Service), not Get-ScheduledTaskInfo. On Windows
+    # Server 2022, which the box runs, Get-ScheduledTaskInfo kept giving a
+    # last run time 12 s before the run the Task Scheduler logged, so a run
+    # that ended in 2 s never counted as run and this waited out its whole
+    # limit (#8058, #7643). 2 is queued and 4 is running.
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
     do {
       Start-Sleep -Seconds 2
-      $t = Get-ScheduledTask -TaskName $limitedTask
-      $i = Get-ScheduledTaskInfo -InputObject $t
-      $ran = $i.LastRunTime -ge $started.AddSeconds(-5)
-    } while (((-not $ran) -or [string]$t.State -eq 'Running' -or [string]$t.State -eq 'Queued') -and (Get-Date) -lt $deadline)
-    $limitedEnded = $ran -and [string]$t.State -ne 'Running' -and [string]$t.State -ne 'Queued'
-    $limitedResult = '0x{0:x}' -f [int64]$i.LastTaskResult
+      $t = $svc.GetFolder('\').GetTask($limitedTask)
+      $ran = $t.LastRunTime -ge $started.AddSeconds(-5)
+      $going = $t.State -eq 2 -or $t.State -eq 4
+    } while (((-not $ran) -or $going) -and (Get-Date) -lt $deadline)
+    $limitedEnded = $ran -and -not $going
+    $limitedResult = '0x{0:x}' -f [int64]$t.LastTaskResult
   }
 } finally {
   try { Stop-ScheduledTask -TaskName $limitedTask -ErrorAction SilentlyContinue } catch { <# it has ended already #> }
   try { Unregister-ScheduledTask -TaskName $limitedTask -Confirm:$false -ErrorAction SilentlyContinue } catch { <# never registered: the run stopped before it #> }
+  $limitedLock.ReleaseMutex()
 }
 if ($limitedWhy) { 'STOP. ' + $limitedWhy; exit 2 }
-if (-not $limitedEnded) { 'STOP. the limited run had not ended after __MINUTES__ minutes and was stopped, so nothing came back.'; exit 2 }
+if (-not $limitedEnded) {
+  # What the run and its tool had said by then, so a run stopped at its
+  # limit says how far it got and in which step (#7643). Only files of
+  # their own, as below.
+  foreach ($n in 'said.txt', 'out.txt', 'err.txt') {
+    $soFar = Get-Item -LiteralPath (Join-Path $run $n) -Force -ErrorAction SilentlyContinue
+    if (-not ($soFar -is [IO.FileInfo]) -or ($soFar.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $soFar.LinkType) { continue }
+    # Shared for writing too: the task was stopped just now, and its last
+    # process may not have let go of the file yet.
+    try {
+      $r = New-Object IO.StreamReader([IO.File]::Open($soFar.FullName, 'Open', 'Read', 'ReadWrite, Delete'), [Text.Encoding]::UTF8)
+      try { while ($null -ne ($l = $r.ReadLine())) { 'so far    ' + $n + ' ' + $l } } finally { $r.Dispose() }
+    } catch { 'so far    ' + $n + ' could not be read: ' + $_.Exception.GetBaseException().Message }
+  }
+  'STOP. the limited run had not ended after __MINUTES__ minutes and was stopped, so none of its files came back.'; exit 2
+}
 foreach ($n in 'said.txt', 'back.zip') {
   $p = Join-Path $run $n
   if (-not (Test-Path -LiteralPath $p)) { continue }
@@ -376,7 +451,7 @@ function Get-ThornswoodOnBoxScript {
         # Run the tool, and Make-LastPlugin.py before it, as the limited
         # account and not as the box's administrator (THE LIMITED RUN, at
         # Get-ThornswoodOnBoxLimitedScript): for a commit that is not on
-        # main yet, the merge queue's (#6879).
+        # main yet, the merge queue's (#6879) or a branch's (#7190).
         [switch]$Limited
     )
     foreach ($n in $Own) {
@@ -460,6 +535,23 @@ if (Test-Path -LiteralPath `$storeStrings) {
   }
 }
 if (`$linkedStrings) { 'strings   ' + `$linkedStrings + ' loose string table(s) from ' + `$storeStrings + ', linked, read only' }
+# The Skyrim.ccc plugins the recorded order names that neither the server
+# nor the collection's store holds (docs\LOAD-ORDER-MOVE.md), each with its
+# archive, from the store's own folder of them: the content build of the
+# commit that names one runs before any server loads it.
+`$storeCreation = Join-Path `$store '$ThornswoodCreationFolder'
+`$linkedCreation = @()
+if (`$$fromRecord -and (Test-Path -LiteralPath `$storeCreation)) {
+  `$stems = @(@($orderText) | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension(`$_).ToLowerInvariant() })
+  foreach (`$f in @(Get-ChildItem -LiteralPath `$storeCreation -File)) {
+    if (`$stems -notcontains [IO.Path]::GetFileNameWithoutExtension(`$f.Name).ToLowerInvariant()) { continue }
+    `$at = Join-Path `$data `$f.Name
+    if (Test-Path -LiteralPath `$at) { continue }
+    `$null = New-Item -ItemType HardLink -Path `$at -Value `$f.FullName
+    `$linkedCreation += `$f.Name
+  }
+}
+if (`$linkedCreation.Count) { 'creation  ' + (`$linkedCreation -join ', ') + ' from ' + `$storeCreation + ', linked, read only' }
 `$pluginList = Join-Path `$run 'plugins.txt'
 `$orderSettings = Join-Path `$run 'server-settings.json'
 `$orderFrom = '$ServerRoot\server-settings.json'
@@ -468,7 +560,7 @@ if (`$$fromRecord) {
   `$names = @(@($orderText) | Where-Object { `$unmade -notcontains `$_.ToLowerInvariant() })
   if (`$unmade.Count) { 'unmade    ' + (`$unmade -join ', ') + ': not in this commit yet, so left out of ' + `$orderFrom }
   `$missing = @(`$names | Where-Object { -not (Test-Path -LiteralPath (Join-Path `$data `$_) -PathType Leaf) })
-  if (`$missing.Count) { 'STOP. ' + `$missing.Count + ' plugin(s) of ' + `$orderFrom + ' are in neither ' + `$plugins + ' nor ' + `$collection + ': ' + (`$missing -join ', '); exit 2 }
+  if (`$missing.Count) { 'STOP. ' + `$missing.Count + ' plugin(s) of ' + `$orderFrom + ' are in neither ' + `$plugins + ' nor ' + `$collection + ' nor ' + `$storeCreation + ': ' + (`$missing -join ', '); exit 2 }
 } elseif (`$$wantsPlugins -or `$$wantsSettings) {
   try { `$order = @(([IO.File]::ReadAllText(`$orderFrom) | ConvertFrom-Json).loadOrder) } catch { `$order = @() }
   `$names = @(`$order | ForEach-Object { [IO.Path]::GetFileName([string]`$_) } | Where-Object { `$_ })
@@ -560,8 +652,10 @@ if (Test-Path -LiteralPath `$lastRecipe) {
 # Start-Process started reports none once it has ended.
 `$null = `$p.Handle
 try { `$p.PriorityClass = 'BelowNormal' } catch { 'priority left as it was: ' + `$_.Exception.Message }
+`$toolStarted = [DateTime]::UtcNow
 `$p.WaitForExit()
 `$code = `$p.ExitCode
+'took      $tool ' + [int]([DateTime]::UtcNow - `$toolStarted).TotalSeconds + ' s'
 '-------- $tool --------'
 Get-Content -LiteralPath `$out -Encoding UTF8
 Get-Content -LiteralPath `$err -Encoding UTF8

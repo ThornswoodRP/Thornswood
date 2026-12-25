@@ -67,8 +67,8 @@
 # THE NOTES. The Release's body is the note people read: the Release note
 # lines of the pull requests merged since the Release before, joined and held
 # to the release note rules (Collect-ReleaseNotes.ps1). When every one of them says none,
-# the body is the single line in QUIET_NOTE below, and the news announces it
-# like any other: every release is announced (Patrick, 9 Nov: "just put like
+# the body is the single line in QUIET_NOTE (.github/actions/build-release),
+# and the news announces it like any other: every release is announced (Patrick, 9 Nov: "just put like
 # various bug fixes and improvements and still make an announcement"), so
 # the version numbers people see never jump. A merged pull request with no Release note line
 # stops the run before anything is built: a published Release never changes,
@@ -128,6 +128,8 @@ on:
       # Not its harnesses (plan line 42): a change to a check is no new
       # launcher, as LauncherVersion.ps1 says.
       - '!launcher/tests/**'
+      # Nor the example config.json beside it (#6300), built into nothing.
+      - '!launcher/config.example.json'
       - 'records/**'
       - 'deploy/after/*.json'
       - 'scripts/bot/Bot-Pass.js'
@@ -154,6 +156,19 @@ on:
       - 'voice/voice-server.js'
       - 'voice/headlines.js'
       - 'scripts/vps/Server-Log.js'
+      # The box runs these builders even when no game files were edited.
+      # The merge release test checks this list against ContentPaths.ps1.
+      - 'scripts/dev/**'
+      - 'scripts/mods/**'
+      - 'layout.json'
+      - 'docs/systems/cut-items.md'
+      - 'docs/systems/lists/**'
+      - 'docs/systems/who-makes-it.md'
+      - 'tests/fixtures/merchant-retrieval-records.json'
+      - 'scripts/deploy/ServerOrder.ps1'
+      - 'scripts/release/Get-ScratchDir.ps1'
+      - 'scripts/release/Read-JsonFile.ps1'
+      - 'scripts/release/RecordShape.ps1'
       - 'scripts/release/App-Part.ps1'
       - 'scripts/release/Build-GameFiles.ps1'
       - 'scripts/release/Build-Front.ps1'
@@ -166,6 +181,7 @@ on:
       - 'scripts/release/MergeRelease.ps1'
       - 'scripts/release/New-SignedManifest.ps1'
       - '.github/workflows/merge-release.yml'
+      - '.github/actions/build-release/action.yml'
   # The box's content build (#5191): when a merge's content inputs had no
   # build yet, the content job asked the deploy agent for one by a
   # Deployment to Content, and the agent's success there starts this again.
@@ -175,11 +191,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  QUIET_NOTE: 'Various bug fixes and improvements'
-  # Velopack's command line, at a version published on 29 Sep 2026.
-  VPK_VERSION: '1.2.161'
 
 jobs:
   # THE CONTENT BUILD (#5191, stage 3). Nothing generated is committed
@@ -192,8 +203,9 @@ jobs:
   # waits for that Deployment's success, which starts this workflow again.
   content:
     name: Find the box's content build
-    # A queued merge's build (#6879) is the merge group's, never a release's.
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'deployment_status' || (github.event.deployment.environment == 'Content' && github.event.deployment_status.state == 'success' && !github.event.deployment.payload.queued)) }}
+    # A queued merge's build (#6879) is the merge group's, never a release's,
+    # and a hotfix's (#9810) is hotfix.yml's, which waits on it itself.
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'deployment_status' || (github.event.deployment.environment == 'Content' && github.event.deployment_status.state == 'success' && !github.event.deployment.payload.queued && !github.event.deployment.payload.hotfix)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -203,9 +215,11 @@ jobs:
     outputs:
       found: ${{ steps.find.outputs.found }}
       key: ${{ steps.find.outputs.key }}
-      # The merge every job below checks out and the release names: the
-      # run's own commit, or the one a finished box build was made from.
-      commit: ${{ steps.built.outputs.commit }}
+      # The merge every job below checks out and the release names: one of
+      # main's own merges, never a pull request's. Its name says so; CodeQL
+      # takes an output named for a head, ref, branch, sha or commit as a pull
+      # request's head and flags every checkout of it (#8380).
+      merge: ${{ steps.built.outputs.merge }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -216,9 +230,8 @@ jobs:
       # box built once a merge landed during the build. Until 27 Nov that
       # run looked for main's newest key, found none and asked the box
       # again, so in a burst every finished build was thrown away and Dev
-      # waited 20 to 45 minutes. It releases the merge the box built
-      # instead (MergeRelease.ps1, Resolve-ContentBuiltCommit), and the
-      # merges after it come in the next release.
+      # waited 20 to 45 minutes. With changed inputs, release the merge the
+      # box built. With matching inputs, use the newer source and its tests.
       - name: Which merge the box built
         id: built
         shell: pwsh
@@ -234,18 +247,25 @@ jobs:
             return ([string]$status -in @('ahead', 'identical'))
           }
           try {
-            $rels = if ($env:GITHUB_EVENT_NAME -eq 'deployment_status') { @(Get-MergeReleaseList) } else { @() }
-            $r = Resolve-ContentBuiltCommit -Event $event -Head $env:GITHUB_SHA -Releases $rels -After $after
+            $rels = @()
+            $headKey = ''
+            if ($env:GITHUB_EVENT_NAME -eq 'deployment_status') {
+              $rels = @(Get-MergeReleaseList)
+              . ./scripts/mods/ContentPaths.ps1
+              $paths = (Get-ThornswoodContentPaths -Repo $PWD.Path -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+              $headKey = (Get-ThornswoodContentKey -Repo $PWD.Path -Commit $env:GITHUB_SHA -Server dev -Paths $paths).Key
+            }
+            $r = Resolve-ContentBuiltCommit -Event $event -Head $env:GITHUB_SHA -Releases $rels -After $after -HeadContentKey $headKey
           }
           catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
           Write-Host "this run releases $($r.Commit): $($r.Why)"
           if ($r.Commit -ne $env:GITHUB_SHA) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on during the box's content build, so this run releases **$($r.Commit)**, the merge the box built." }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("commit=" + $r.Commit)
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("merge=" + $r.Commit)
       - name: Check out the merge the box built
-        if: ${{ steps.built.outputs.commit != github.sha }}
+        if: ${{ steps.built.outputs.merge != github.sha }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.built.outputs.commit }}
+          ref: ${{ steps.built.outputs.merge }}
           persist-credentials: false
       - name: Find the build, or ask the box for it
         id: find
@@ -263,7 +283,7 @@ jobs:
         run: ./scripts/release/Get-ContentBuild.ps1 -Server dev -Take -Keep '${{ runner.temp }}/content-taken'
       - name: Hand the build to the content checks
         if: ${{ steps.find.outputs.found == 'yes' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: content-taken
           path: |
@@ -300,7 +320,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           persist-credentials: false
       # Run-Gate checks generated table order before it hands out shares.
       - name: Fetch the content build taken
@@ -316,7 +336,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Pick and split the content checks
@@ -345,7 +365,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -361,29 +381,10 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Put .NET and NuGet's packages on the work drive
-        shell: pwsh
-        run: |
-          "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
-          "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
-      - name: Take the .NET SDK from main's cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}\dotnet
-          key: dotnet-${{ runner.os }}-sdk
-          restore-keys: dotnet-${{ runner.os }}-sdk
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
       - name: Run the content checks
         shell: pwsh
         env:
@@ -410,7 +411,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -426,18 +427,10 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
       - name: Run the content checks
         shell: pwsh
         env:
@@ -462,15 +455,18 @@ jobs:
     # from 22:00 UTC on 12 Nov to 00:42 UTC on 13 Nov were cancelled and dev got
     # no build for two and a half hours.
     #
-    # WHICH MERGE IS TAGGED. GitHub refuses the run's own token any tag on a
-    # commit whose workflow files differ from main's (it asks for workflows:
-    # write, which that token can never hold; probe runs on #5398). So a merge
-    # main has moved past is released when its workflow files are still main's,
-    # and its Release carries every part and the notes of every pull request
-    # since the Release before; the run waiting for main's newest merge releases
-    # the rest after it. When they differ, nothing is released here and a run of
-    # main's newest merge is started, which carries this one's changes (Is this
-    # a merge that can still be tagged).
+    # WHICH MERGE IS TAGGED. This one, also once main has moved past it: its
+    # Release carries every part and the notes of every pull request since the
+    # Release before, and the run waiting for main's newest merge releases the
+    # rest after it. GitHub lets the run's own token put a tag on a commit only
+    # when each of its workflow files is, at the same path with the same bytes,
+    # on some branch (GitHub's own words for the workflow scope; measured on
+    # 13 commits, #10042). Main's tip has them until a merge changes one. So the
+    # first step puts the branch release-build on this merge, which holds its
+    # files until the tags are made, whatever main does meanwhile. Until #10042
+    # this took any workflow file that differed from main's for a refusal, and
+    # a merge that changed one threw a finished release away: on 22 Dec
+    # codeql.yml changed while build-1.3.272 was being signed.
     #
     # On this job, not the workflow (#5191): the content job of a run started
     # by a Deployment's status waits behind nothing and holds no merge back.
@@ -489,25 +485,65 @@ jobs:
       attestations: write
       # Main's launcher package, kept on GitHub Packages (MAIN'S PACKAGE).
       packages: write
-      # To start a run of main's newest merge when main moved on during
-      # this one with other workflow files (Is this a merge that can still
-      # be tagged).
+      # To start a run of main's newest merge when this one cannot be
+      # released: its workflow files are on no branch any more when its turn
+      # comes, or a hotfix took its number.
       actions: write
     # The merge released: the content job's, which is the run's own commit
     # or the one a finished box build was made from (WHICH MERGE, #7050).
     # GITHUB_SHA is the run's own and cannot be set, so every step names
     # this one.
     env:
-      RELEASE_SHA: ${{ needs.content.outputs.commit }}
+      RELEASE_SHA: ${{ needs.content.outputs.merge }}
+    # The tag it released and its Deployment to Dev, for the board below
+    # (THE BOARD). The job succeeds only once the box ran every Deployment.
+    outputs:
+      tag: ${{ steps.names.outputs.tag }}
+      dev: ${{ steps.devdeploy.outputs.id }}
+      # The build it kept, which name-content names for the checks (#8283).
+      content: ${{ steps.kept.outputs.artifact-id }}
     steps:
       # The whole history: the launcher's number is the time its sources last
       # changed on main (LauncherVersion.ps1), which a shallow clone cannot say.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           persist-credentials: false
+
+      # WHICH MERGE IS TAGGED, above. One release runs at a time, so one branch
+      # serves them all: it stays on the merge released last until the next
+      # release moves it, and the nightly's stray check knows it. The files are
+      # refused only when main changed one before this step and no branch has
+      # the old one. Nothing is built then: a run of main's newest merge
+      # carries this one's changes. Main's own tip is never refused for its
+      # files, so a refusal there is a fault to read, not a run to start again.
+      - name: Hold this merge's workflow files on the branch release-build
+        id: hold
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $refs = "repos/$($env:GITHUB_REPOSITORY)/git"
+          $there = @(gh api "$refs/matching-refs/heads/release-build" --jq '.[].ref')
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::GitHub did not say whether the branch release-build is there'; exit 1 }
+          if ($there -ccontains 'refs/heads/release-build') { $said = gh api --method PATCH "$refs/refs/heads/release-build" -f "sha=$($env:RELEASE_SHA)" -F force=true --jq .object.sha 2>&1 }
+          else { $said = gh api --method POST "$refs/refs" -f 'ref=refs/heads/release-build' -f "sha=$($env:RELEASE_SHA)" --jq .object.sha 2>&1 }
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "release-build is on $($env:RELEASE_SHA), so its tags can be made whatever main does while this is built"
+            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'held=yes'
+            exit 0
+          }
+          $said = $said -join ' '
+          $head = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or -not $head) { Write-Host '::error::GitHub did not say what main is'; exit 1 }
+          if ($said -notmatch 'Resource not accessible by integration' -or [string]$head -eq $env:RELEASE_SHA) { Write-Host "::error::the branch release-build could not be put on $($env:RELEASE_SHA): $said"; exit 1 }
+          gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::this merge's workflow files are on no branch any more, and the run that releases main's newest merge ($head) could not be started"; exit 1 }
+          Write-Host "main is $head now, and a workflow file of this merge is on no branch any more, so nothing is built here; a run of main's newest merge was started, and it releases this one's changes"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on to $head before this release began, and a workflow file of this merge is on no branch any more, so a run of main's newest merge was started to release these changes; nothing was built here."
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'held=no'
 
       # The box's build of this commit's inputs, written over the checkout
       # before any part is built, each file held to the sha256 its record
@@ -523,7 +559,8 @@ jobs:
       # Get-ContentBuild.ps1 -Newest), newest first. Reading it needs Actions
       # read only, which a pull request's token has.
       - name: Keep what was taken
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        id: kept
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: content-dev
           path: |
@@ -571,556 +608,56 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("since=" + $since)
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("previous_manifest=" + $(if ($prev) { $prevFile } else { '' }))
 
-      # Before anything is built: a missing Release note line stops the run
-      # here (header, THE NOTES).
-      - name: Write the notes from the merged pull requests
-        id: notes
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SINCE: ${{ steps.names.outputs.since }}
-        run: |
-          $file = Join-Path $env:RUNNER_TEMP 'notes.md'
-          $a = @{ Until = $env:RELEASE_SHA; Repo = $env:GITHUB_REPOSITORY; OutFile = $file }
-          if ($env:SINCE) { $a['Since'] = $env:SINCE }
-          & ./scripts/release/Collect-ReleaseNotes.ps1 @a
-          $rc = $LASTEXITCODE
-          if ($rc -eq 3) { [IO.File]::WriteAllText($file, $env:QUIET_NOTE + "`n"); $rc = 0 }
-          if ($rc -ne 0) { Write-Host "::error::the notes could not be written (Collect-ReleaseNotes.ps1 exit $rc); the lines above say why, and nothing was built"; exit 1 }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("file=" + $file)
-          # Exit 3 is an answer, not a failure, but GitHub's pwsh step ends
-          # with "exit $LASTEXITCODE", which still holds the script's 3: the
-          # step says how it went itself (run 41362111729 stopped here).
-          exit 0
-
-      - name: Fetch CI's server build of the pin
-        id: server
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # The fork's own build of the commit records/server-build.json names,
-          # every file held to the records (Get-EngineArtifact.ps1), and the
-          # server zip it makes of it, as the box's Publish-Server takes it.
-          ./scripts/release/Get-EngineArtifact.ps1 -NoPause
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::CI's engine build of the pin could not be fetched; the lines above say why"; exit 1 }
-          . ./scripts/release/Read-JsonFile.ps1
-          $ciDir = & ./scripts/release/Where.ps1 EngineArtifact
-          $ciStamp = Join-Path $ciDir 'engine-artifact.json'
-          $ciInfo = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($ciStamp)) $ciStamp
-          $zip = Join-Path (Join-Path (Join-Path $ciDir 'artifact') 'server') ([string]$ciInfo.serverZip)
-          if (-not $ciInfo.serverZip -or -not (Test-Path -LiteralPath $zip -PathType Leaf)) { Write-Host "::error::$ciStamp names no server zip that is there"; exit 1 }
-          Write-Host "server build $($ciInfo.serverZip)"
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("zip=" + $zip)
-
-      # Before the launcher: whether the game files changed decides whether
-      # a Velopack package is made, and so whether the launcher is built.
-      - name: Build the game files over dev's last release
-        id: game
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIOUS: ${{ steps.names.outputs.previous }}
-          PREVIOUS_MANIFEST: ${{ steps.names.outputs.previous_manifest }}
-        run: |
-          $out = Join-Path $env:RUNNER_TEMP 'game'
-          $a = @{ Out = $out; Root = (Join-Path $env:RUNNER_TEMP 'game-root'); Commit = $env:RELEASE_SHA }
-          if ($env:PREVIOUS_MANIFEST) {
-            # The list of the Release before, held to its manifest, for what
-            # this one no longer ships (Build-GameFiles.ps1, WHAT IS GONE).
-            $pm = Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json
-            $pf = @($pm.parts.PSObject.Properties | Where-Object Name -eq 'game' | ForEach-Object { $_.Value } | Where-Object { $_.name -eq 'game-files.json' })
-            if ($pf.Count -ne 1) { Write-Host "::error::the game part of $($env:PREVIOUS) lists no game-files.json"; exit 1 }
-            $pdir = Join-Path $env:RUNNER_TEMP 'previous-game'
-            New-Item -ItemType Directory -Force -Path $pdir | Out-Null
-            gh release download $env:PREVIOUS -R $env:GITHUB_REPOSITORY -p 'game-files.json' -D $pdir --clobber
-            $plist = Join-Path $pdir 'game-files.json'
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $plist -PathType Leaf)) { Write-Host "::error::game-files.json of $($env:PREVIOUS) could not be downloaded"; exit 1 }
-            if ((Get-FileHash -LiteralPath $plist -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string]$pf[0].sha256).ToLowerInvariant()) { Write-Host "::error::game-files.json of $($env:PREVIOUS) is not the one its manifest names"; exit 1 }
-            $a['PreviousList'] = $plist
-          }
-          ./scripts/release/Build-GameFiles.ps1 @a
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $zip = Join-Path $out 'game.zip'
-          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { Write-Host "::error::Build-GameFiles.ps1 left no game.zip in $out"; exit 1 }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("zip=" + $zip)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("list=" + (Join-Path $out 'game-files.json'))
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("sha=" + (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())
-
-      # What the install reads beside the game files on the first start
-      # (Build-SetupFiles.ps1), from the record the game files were built
-      # over, once for each channel's package: config.json and applied.txt
-      # are the channel's own. Built on every run, before the launcher step,
-      # because a change to them alone is a new package (MergeRelease.ps1,
-      # THE FILES BESIDE GAME; #6298).
-      - name: Build the files the install reads beside the game files
-        id: setup
-        shell: pwsh
-        run: |
-          foreach ($ch in 'dev', 'main') {
-            $out = Join-Path $env:RUNNER_TEMP "setup-$ch"
-            ./scripts/release/Build-SetupFiles.ps1 -Out $out -GameRoot (Join-Path $env:RUNNER_TEMP 'game-root') -Channel $ch -Commit $env:RELEASE_SHA
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Build-SetupFiles.ps1 -Channel $ch failed; the lines above say why"; exit 1 }
-            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("${ch}_dir=" + (Join-Path $out 'files'))
-            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("${ch}_list=" + (Join-Path $out "setup-files.$ch.json"))
-          }
-
-      # Built whenever a Velopack package is made (header, WHAT A RELEASE
-      # CARRIES; MergeRelease.ps1, ONE NUMBER), with the package's version.
-      - name: The launcher, built and signed or carried from the Release before
-        id: launcher
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_SIGNING_TENANT_ID }}
-          VERSION: ${{ steps.names.outputs.velopack }}
-          GAME_SHA: ${{ steps.game.outputs.sha }}
-          PREVIOUS: ${{ steps.names.outputs.previous }}
-          PREVIOUS_MANIFEST: ${{ steps.names.outputs.previous_manifest }}
-          SETUP_DEV_LIST: ${{ steps.setup.outputs.dev_list }}
-        run: |
-          . ./scripts/release/LauncherVersion.ps1
-          . ./scripts/release/MergeRelease.ps1
-          try { $ver = Get-LauncherVersion -RepoDir . }
-          catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
-          $dir = Join-Path $env:RUNNER_TEMP 'launcher'
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          $pm = if ($env:PREVIOUS_MANIFEST) { Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json } else { $null }
-          $build = Test-MergeReleaseVelopack -LauncherVersion $ver -GameZipSha256 $env:GAME_SHA -Previous $pm
-          # Main's package goes out only on the tag main-<tag> its own run
-          # made (Tag main's package for the approval), from the package
-          # version it kept (Keep main's package for the approval). A package
-          # made before either step was there has no tag or no package
-          # version and never can have one, so with nothing else changed
-          # main could never be given a launcher: build .2's, on 3 Nov, was
-          # the only one. Then this merge makes the package again, with both.
-          $repack = $false
-          if (-not $build -and $pm) {
-            try { $reach = Test-MainPackageReachable -Tag $env:PREVIOUS -Manifest $pm }
-            catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
-            if (-not $reach) {
-              $build = $true
-              $repack = $true
-              Write-Host "main's newest launcher package, before $($env:PREVIOUS) or from it, has no main tag and can never go out, so this merge makes the package again"
-            }
-          }
-          # The files beside Game (the setup step) against those in the
-          # package dev's launchers are on, its list held to its manifest:
-          # a new reference load order alone is a new package
-          # (MergeRelease.ps1, THE FILES BESIDE GAME; #6298).
-          if (-not $build) {
-            try { $on = Get-MergeReleaseDevPackage -Releases @(Get-MergeReleaseList) }
-            catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
-            $setupBefore = $null
-            if ($on -and @($on.assets | Where-Object name -eq 'setup-files.dev.json').Count) {
-              $sdir = Join-Path $env:RUNNER_TEMP 'setup-before'
-              New-Item -ItemType Directory -Force -Path $sdir | Out-Null
-              gh release download ([string]$on.tag_name) -R $env:GITHUB_REPOSITORY -p 'manifest.json' -p 'setup-files.dev.json' -D $sdir --clobber
-              if ($LASTEXITCODE -ne 0) { Write-Host "::error::the manifest and setup-files.dev.json of $($on.tag_name) could not be downloaded"; exit 1 }
-              $om = Get-Content -LiteralPath (Join-Path $sdir 'manifest.json') -Raw | ConvertFrom-Json
-              $ol = @($om.parts.PSObject.Properties | Where-Object Name -eq 'velopack' | ForEach-Object { $_.Value } | Where-Object { $_.name -eq 'setup-files.dev.json' })
-              if ($ol.Count -ne 1) { Write-Host "::error::the velopack part of $($on.tag_name) lists no setup-files.dev.json"; exit 1 }
-              $sl = Join-Path $sdir 'setup-files.dev.json'
-              if ((Get-FileHash -LiteralPath $sl -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string]$ol[0].sha256).ToLowerInvariant()) { Write-Host "::error::setup-files.dev.json of $($on.tag_name) is not the one its manifest names"; exit 1 }
-              $setupBefore = Get-Content -LiteralPath $sl -Raw | ConvertFrom-Json
-            }
-            $setupNow = Get-Content -LiteralPath $env:SETUP_DEV_LIST -Raw | ConvertFrom-Json
-            try { $setupMoved = Test-MergeReleaseSetupChanged -SetupFiles $setupNow -Before $setupBefore }
-            catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
-            if ($setupMoved) {
-              $build = $true
-              $repack = $true
-              Write-Host ("the files beside Game differ from those in " + $(if ($on) { "$($on.tag_name)'s package" } else { 'any package' }) + ", so this merge makes the package again")
-            }
-          }
-          if (-not $build) {
-            # Every file of the launcher part before, each held to that
-            # manifest's sha256, and each program to the launcher's own
-            # signature check.
-            . ./scripts/release/Assert-PublishSigned.ps1
-            $signer = Get-ExpectedSignerFragment -RepoRoot .
-            $pl = @($pm.parts.PSObject.Properties | Where-Object Name -eq 'launcher' | ForEach-Object { $_.Value })
-            if (@($pl | Where-Object { $_.name -eq 'Thornswood.exe' }).Count -ne 1) { Write-Host "::error::the launcher part of $($env:PREVIOUS) has no Thornswood.exe"; exit 1 }
-            foreach ($f in $pl) {
-              $file = Join-Path $dir ([string]$f.name)
-              gh release download $env:PREVIOUS -R $env:GITHUB_REPOSITORY -p ([string]$f.name) -D $dir --clobber
-              if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $file -PathType Leaf)) { Write-Host "::error::$($f.name) of $($env:PREVIOUS) could not be downloaded"; exit 1 }
-              $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-              if ($sha -ne ([string]$f.sha256).ToLowerInvariant()) { Write-Host "::error::$($f.name) of $($env:PREVIOUS) is not the one its manifest names"; exit 1 }
-              if ([IO.Path]::GetExtension($file) -in '.exe', '.dll') {
-                $why = Get-PublishSignRefusal -Path $file -ExpectedSigner $signer
-                if ($why) { Write-Host ('::error::' + $f.name + ' of ' + $env:PREVIOUS + ' fails the launcher''s own signature check: ' + $why); exit 1 }
-              }
-            }
-            Write-Host "launcher $ver and the game files are unchanged since $($env:PREVIOUS); its signed launcher is carried"
-          } else {
-            # RUNNER_TEMP, never a real install, so no shortcut or running game
-            # is touched; signing is its own call, -Required.
-            $root = Join-Path $env:RUNNER_TEMP 'Thornswood'
-            $built = Join-Path $root 'Launcher'
-            New-Item -ItemType Directory -Force -Path $built | Out-Null
-            ./scripts/release/Build-Launcher.ps1 -Root $root -NoSign -NoPause -Version $env:VERSION
-            if ($LASTEXITCODE -ne 0) { Write-Host '::error::Build-Launcher.ps1 failed'; exit 1 }
-            # Started for real before it is signed or packed (#5524): its
-            # window comes up and it stays up, or nothing goes out.
-            ./scripts/release/Test-LauncherStarts.ps1 -Exe (Join-Path $built 'Thornswood.exe')
-            if ($LASTEXITCODE -ne 0) { Write-Host '::error::the built launcher did not start and stay up; its log is above'; exit 1 }
-            # The programs go out; the symbols, Thornswood.pdb, stay here, and
-            # so do app.ico and app-dev.ico, which Build-Launcher.ps1 puts
-            # beside the exe only for Install-Launcher.ps1 (#887): the
-            # launcher writes its own icon from the copy compiled into it
-            # (launcher/app/Icons.cs, IconFile), so a package never needs
-            # them. Any other file would be refused by the launcher in its
-            # own update (launcher/app/VeloPackage.cs), so it stops the run
-            # here instead.
-            $files = @(Get-ChildItem -LiteralPath $built -File | Where-Object Extension -notin '.pdb', '.ico')
-            $other = @($files | Where-Object { $_.Extension -notin '.exe', '.dll' } | ForEach-Object { $_.Name })
-            if ($other.Count) { Write-Host ("::error::the launcher's publish left files that are not programs: " + ($other -join ', ')); exit 1 }
-            foreach ($f in $files) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dir $f.Name) -Force }
-            ./scripts/release/Sign-OnRunner.ps1 -Path @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object { $_.FullName })
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            Write-Host "launcher $ver built as $($env:VERSION) and signed: $(($files | ForEach-Object { $_.Name }) -join ', ')"
-          }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("dir=" + $dir)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("version=" + $ver)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("built=" + $(if ($build) { 'yes' } else { 'no' }))
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("repack=" + $(if ($repack) { 'yes' } else { 'no' }))
-
-      # The same files give the same bytes (App-Part.ps1), so an app whose
-      # files no merge touched is not a change.
-      - name: Zip the site, the Discord bot and voice
-        id: apps
-        shell: pwsh
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'apps'
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          foreach ($p in 'site', 'discord', 'voice') {
-            $zip = Join-Path $dir "$p.zip"
-            ./scripts/release/App-Part.ps1 -Part $p -Out $zip
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::App-Part.ps1 could not make the $p zip; the lines above say why"; exit 1 }
-            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("$p=" + $zip)
-          }
-
-      # A first manifest, unsigned, of every part but velopack, only to see
-      # what changed since the Release before (MergeRelease.ps1).
-      - name: Stamp the gamemode and see what changed
-        id: changed
-        shell: pwsh
-        env:
-          TAG: ${{ steps.names.outputs.tag }}
-          SERVER_ZIP: ${{ steps.server.outputs.zip }}
-          LAUNCHER_DIR: ${{ steps.launcher.outputs.dir }}
-          LAUNCHER_VERSION: ${{ steps.launcher.outputs.version }}
-          LAUNCHER_BUILT: ${{ steps.launcher.outputs.built }}
-          LAUNCHER_REPACK: ${{ steps.launcher.outputs.repack }}
-          GAME_ZIP: ${{ steps.game.outputs.zip }}
-          GAME_LIST: ${{ steps.game.outputs.list }}
-          SITE_ZIP: ${{ steps.apps.outputs.site }}
-          DISCORD_ZIP: ${{ steps.apps.outputs.discord }}
-          VOICE_ZIP: ${{ steps.apps.outputs.voice }}
-          PREVIOUS_MANIFEST: ${{ steps.names.outputs.previous_manifest }}
-        run: |
-          . .\scripts\release\BuildStamp.ps1
-          . .\scripts\release\MergeRelease.ps1
-          $out = Join-Path $env:RUNNER_TEMP 'gamemode'
-          New-Item -ItemType Directory -Force -Path $out | Out-Null
-          $gm = Join-Path $out 'gamemode.js'
-          Copy-Item -LiteralPath 'game\gamemode.js' -Destination $gm
-          $stamp = Join-Path $out 'thornswood-build.json'
-          $s = Save-ThornswoodBuildStamp -Gamemode $gm -Channel dev -RepoDir . -Path $stamp
-          Write-Host (Format-ThornswoodBuildStamp $s)
-          $tables = Join-Path $out 'gamemode-tables.zip'
-          ./scripts/release/App-Part.ps1 -Part tables -Out $tables
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          # The tables are the box's build taken above, never committed
-          # (#5191, stage 4e), so their tree is worked out from the folder,
-          # as the gamemode logs it when it loads (GamemodeId.ps1).
-          . .\scripts\deploy\GamemodeId.ps1
-          Write-Host ('gamemode tables are git tree ' + (Get-ThornswoodTablesTree (Resolve-Path 'game\gamemode-tables').Path))
-          $bot = @(@('Bot-Pass.js', 'bot.js', 'character.js', 'relay.js') | ForEach-Object { Join-Path 'scripts\bot' $_ }) + @(@('voice-server.js', 'headlines.js') | ForEach-Object { Join-Path 'voice' $_ })
-          $launcher = @(Get-ChildItem -LiteralPath $env:LAUNCHER_DIR -File | ForEach-Object { 'launcher=' + $_.FullName })
-          $adds = $launcher + @("game=$($env:GAME_ZIP)", "game=$($env:GAME_LIST)",
-                    "site=$($env:SITE_ZIP)", "discord=$($env:DISCORD_ZIP)", "voice=$($env:VOICE_ZIP)")
-          # The steps after a deploy and the verbs they are held to (#5186).
-          $steps = @(Get-ChildItem -LiteralPath 'deploy\after' -Filter '*.json' -File | Sort-Object Name | ForEach-Object { 'after=' + $_.FullName })
-          $adds += $steps + @('after=' + (Resolve-Path 'scripts\vps\gate\verbs.json').Path)
-          # The collection's modlist the launcher installs from, its sha256 in
-          # this signed record (#6244); test-6244-collection-modlist.ps1 holds
-          # it to the revision collection-plugins.json names.
-          $adds += @('modlist=' + (Resolve-Path 'records\collection-modlist.wabbajack').Path)
-          Write-Host ("steps after a deploy: " + $(if ($steps.Count) { ($steps | ForEach-Object { Split-Path -Leaf $_ }) -join ', ' } else { 'none' }))
-          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'parts.txt') -Value $adds
-          $probe = Join-Path $env:RUNNER_TEMP 'probe'
-          ./scripts/release/New-SignedManifest.ps1 -Out $probe -Tag $env:TAG -Commit $env:RELEASE_SHA -Part gamemode -Files $gm, $stamp, $tables -BotFiles $bot -ServerZip $env:SERVER_ZIP -Add $adds -LauncherVersion $env:LAUNCHER_VERSION -NoCatalog
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $m = Get-Content -LiteralPath (Join-Path $probe 'files\manifest.json') -Raw | ConvertFrom-Json
-          $prev = if ($env:PREVIOUS_MANIFEST) { Get-Content -LiteralPath $env:PREVIOUS_MANIFEST -Raw | ConvertFrom-Json } else { $null }
-          $changed = @(Get-MergeReleaseChanged -Manifest $m -Previous $prev)
-          # A launcher built again for a new package (the launcher step: the
-          # newest one had no main tag, or the files beside Game changed) is
-          # a new launcher, though its sources are the same: it goes out, and
-          # the package with it.
-          if ($env:LAUNCHER_REPACK -eq 'yes' -and $changed -notcontains 'launcher') { $changed = @($changed) + @('launcher'); Write-Host 'the launcher was built again for a new package (the launcher step says why)' }
-          Remove-Item -LiteralPath $probe -Recurse -Force
-          if ($changed.Count -eq 0) {
-            Write-Host 'no part changed since the Release before, so nothing is released'
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'No part changed since the Release before: nothing was released and nothing was deployed.'
-          } else { Write-Host ('changed: ' + ($changed -join ', ')) }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("parts=" + ($changed -join ','))
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("release=" + $(if ($changed.Count) { 'yes' } else { 'no' }))
-          # The launcher step made the same call before it built anything
-          # (Test-MergeReleaseVelopack, from the same prints); a launcher built
-          # for no package, or a package with a carried launcher, would break
-          # the one number, so a disagreement stops the run.
-          $velopack = $(if ($changed -contains 'launcher' -or $changed -contains 'game') { 'yes' } else { 'no' })
-          if ($velopack -ne $env:LAUNCHER_BUILT) { Write-Host "::error::the parts say velopack=$velopack and the launcher step said built=$($env:LAUNCHER_BUILT)"; exit 1 }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("velopack=" + $velopack)
-          # Where each changed part runs (header, WHAT CHANGED): the site and
-          # the bot have environments of their own, and everything else is dev.
-          $apps = @($changed | Where-Object { $_ -in 'site', 'discord' })
-          $dev = @($changed | Where-Object { $_ -notin 'site', 'discord' })
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("dev=" + $(if ($dev.Count) { 'yes' } else { 'no' }))
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("apps=" + ($apps -join ','))
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("gamemode=" + $gm)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("stamp=" + $stamp)
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("tables=" + $tables)
-
-      # One package for each channel, from the same launcher and game files
-      # (header, WHAT A RELEASE CARRIES): dev's goes out with this Release,
-      # main's is held for Patrick's approval (#5181). The launcher's
-      # programs come signed from the launcher step; Velopack's own
-      # (Update.exe, the stub and Setup.exe) are signed through
-      # Sign-OnRunner.ps1 one at a time; the game files and the setup files
-      # are never signed (their bytes are the ones the signed lists name).
-      # Setup.exe goes out as Thornswood-Dev-Setup.exe for dev and is held as
-      # Thornswood-Setup.exe for main, the download; the portable copy vpk
-      # also makes is not published.
-      - name: Pack the launcher and the game files with Velopack
-        id: velopack
-        if: ${{ steps.changed.outputs.velopack == 'yes' }}
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_SIGNING_TENANT_ID }}
-          VERSION: ${{ steps.names.outputs.velopack }}
-          LAUNCHER_DIR: ${{ steps.launcher.outputs.dir }}
-          GAME_ZIP: ${{ steps.game.outputs.zip }}
-          SETUP_DEV_DIR: ${{ steps.setup.outputs.dev_dir }}
-          SETUP_DEV_LIST: ${{ steps.setup.outputs.dev_list }}
-          SETUP_MAIN_DIR: ${{ steps.setup.outputs.main_dir }}
-          SETUP_MAIN_LIST: ${{ steps.setup.outputs.main_list }}
-          NOTES: ${{ steps.notes.outputs.file }}
-        run: |
-          . .\scripts\release\MergeRelease.ps1
-          # Each command's own reason goes into its ::error annotation, not
-          # only into the job log (#5765, scripts\release\Invoke-Said.ps1).
-          . .\scripts\release\Invoke-Said.ps1
-          $tools = Join-Path $env:RUNNER_TEMP 'vpk'
-          Invoke-Said "installing vpk $($env:VPK_VERSION)" { dotnet tool install vpk --version $env:VPK_VERSION --tool-path $tools }
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $vpk = Join-Path $tools 'vpk.exe'
-          $game = Join-Path $env:RUNNER_TEMP 'velopack-game'
-          Expand-Archive -LiteralPath $env:GAME_ZIP -DestinationPath $game
-          $sign = 'pwsh -NoProfile -File "' + (Resolve-Path 'scripts\release\Sign-OnRunner.ps1').Path + '" -Path {{file}}'
-          $icon = (Resolve-Path 'launcher\app.ico').Path
-          # Every page: GitHub's first page is not the newest (Get-MergeReleaseList).
-          try { $rels = @(Get-MergeReleaseList) } catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
-          # The move program (launcher\move\Program.cs): what a launcher from
-          # before Velopack takes as its last update, which installs this
-          # channel's launcher and removes the old one. Built once, signed like
-          # every program here, and put beside each channel's Setup.exe; the
-          # site names it in that channel's old feed (site\lib\feed.js,
-          # feedMove).
-          $moveOut = Join-Path $env:RUNNER_TEMP 'move'
-          Invoke-Said 'building the move program' { dotnet build launcher\move\Move.csproj -c Release -p:Version=$env:VERSION -p:OutDir="$moveOut\" }
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $moveExe = Join-Path $moveOut 'Thornswood.exe'
-          ./scripts/release/Sign-OnRunner.ps1 -Path $moveExe
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $made = @{}
-          foreach ($ch in 'dev', 'main') {
-            $pack = Join-Path $env:RUNNER_TEMP "velopack-in-$ch"
-            $out = Join-Path $env:RUNNER_TEMP "velopack-out-$ch"
-            New-Item -ItemType Directory -Force -Path $pack, $out | Out-Null
-            # The launcher's whole folder, built for this version (the step's
-            # VERSION is the one Build-Launcher took as -Version), and Game.
-            Get-ChildItem -LiteralPath $env:LAUNCHER_DIR -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pack $_.Name) }
-            Copy-Item -LiteralPath $game -Destination (Join-Path $pack 'Game') -Recurse
-            # Beside Game, what the install reads on the first start
-            # (InstallSteps.cs): config.json, profile\, applied.txt, the
-            # source note and the licence texts, this channel's.
-            $setupDir = $(if ($ch -eq 'dev') { $env:SETUP_DEV_DIR } else { $env:SETUP_MAIN_DIR })
-            $setupList = $(if ($ch -eq 'dev') { $env:SETUP_DEV_LIST } else { $env:SETUP_MAIN_LIST })
-            Copy-Item -Path (Join-Path $setupDir '*') -Destination $pack -Recurse
-            # Dev: a delta from the release dev is on, the newest published
-            # Release with dev's feed (the one every dev launcher goes to,
-            # VeloUpdate.cs, THE CHANNEL'S RELEASE): its full package and feed
-            # go into the output folder first, the way vpk download would put
-            # them. Not vpk download itself, which takes the highest number
-            # among the ten newest Releases, and vpk pack refuses to make a
-            # version below one in its folder: so the first 1.3.x release
-            # after the date numbers (2026.1108.n, Patrick, 8 Nov 2026) is a
-            # full package with no delta, and every one after it has its delta
-            # from the one before. Main: always the full package. Main's
-            # package goes out only when Patrick approves a build, and he may
-            # approve any of them, so a delta made now from whatever main had
-            # would not be from what main has then; Velopack would take the
-            # full package anyway.
-            $delta = 'None'
-            if ($ch -eq 'dev') {
-              $on = Get-MergeReleaseDevPackage -Releases $rels
-              $was = $(if ($on) { Get-VelopackFullOf -Release $on -Channel dev } else { $null })
-              if ($was -and [version]$was.Version -lt [version]$env:VERSION) {
-                Invoke-Said "taking the full package of $($on.tag_name) for a delta" { gh release download ([string]$on.tag_name) --repo $env:GITHUB_REPOSITORY -p $was.Name -p 'releases.dev.json' -D $out }
-                if ($LASTEXITCODE -ne 0) { exit 1 }
-                $delta = 'BestSpeed'
-                Write-Host "dev: a delta from $($on.tag_name), $($was.Version)"
-              } elseif ($was) { Write-Host "dev: $($on.tag_name) is $($was.Version), not below $($env:VERSION), so a full package and no delta" }
-              else { Write-Host 'dev: the first Velopack release, a full package and no delta' }
-            } else { Write-Host 'main: a full package, held for the approval' }
-            # packTitle is the name Windows shows in Apps and on the
-            # shortcuts, packAuthors the publisher beside it, and the icon is
-            # Setup.exe's and the installed app's.
-            Invoke-Said "vpk pack for $ch" {
-              & $vpk pack --packId Thornswood --packVersion $env:VERSION --packDir $pack --mainExe Thornswood.exe --packTitle Thornswood --packAuthors Thornswood `
-                --icon $icon --channel $ch --outputDir $out --skipVeloAppCheck --delta $delta --releaseNotes $env:NOTES `
-                --signTemplate $sign --signExclude '[\\/]Game[\\/]' --signParallel 1
-            }
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-            # This version's packages and the channel's feed files; a full
-            # package of the release before, which vpk took for the delta,
-            # stays on that Release.
-            $files = @(Get-ChildItem -LiteralPath $out -File | Where-Object {
-              $_.Name -in "releases.$ch.json", "assets.$ch.json", "RELEASES-$ch" -or $_.Name -like "Thornswood-$($env:VERSION)-$ch-*.nupkg" })
-            if (@($files | Where-Object Name -like '*-full.nupkg').Count -ne 1) { Write-Host "::error::vpk made no full $ch package for $($env:VERSION)"; exit 1 }
-            # Setup.exe, signed by vpk through Sign-OnRunner.ps1 like the
-            # rest. Main's has the name the download has had since the first
-            # installer; dev's says it is dev's, and the names in one Release
-            # record are unique.
-            $setupExe = @(Get-ChildItem -LiteralPath $out -File -Filter '*-Setup.exe')
-            if ($setupExe.Count -ne 1) { Write-Host "::error::vpk made $($setupExe.Count) Setup.exe files for $ch $($env:VERSION), and one is the download"; exit 1 }
-            $download = Join-Path $out $(if ($ch -eq 'dev') { 'Thornswood-Dev-Setup.exe' } else { 'Thornswood-Setup.exe' })
-            Move-Item -LiteralPath $setupExe[0].FullName -Destination $download -Force
-            $files += Get-Item -LiteralPath $download
-            $move = Join-Path $out $(if ($ch -eq 'dev') { 'Thornswood-Dev-Move.exe' } else { 'Thornswood-Move.exe' })
-            Copy-Item -LiteralPath $moveExe -Destination $move -Force
-            $files += Get-Item -LiteralPath $move
-            $files += Get-Item -LiteralPath $setupList
-            $made[$ch] = $files
-            Write-Host ("${ch}: " + (($files | ForEach-Object { $_.Name }) -join ', '))
-          }
-          # Dev's in the part velopack, published with the Release; main's in
-          # the part main, which New-SignedManifest.ps1 lists and holds.
-          $lines = @($made['dev'] | ForEach-Object { 'velopack=' + $_.FullName }) + @($made['main'] | ForEach-Object { 'main=' + $_.FullName })
-          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'velopack.txt') -Value $lines
-
-      - name: Write the manifest
-        id: files
-        if: ${{ steps.changed.outputs.release == 'yes' }}
-        shell: pwsh
-        env:
-          TAG: ${{ steps.names.outputs.tag }}
-          VERSION: ${{ steps.names.outputs.velopack }}
-          SERVER_ZIP: ${{ steps.server.outputs.zip }}
-          LAUNCHER_VERSION: ${{ steps.launcher.outputs.version }}
-          GAMEMODE: ${{ steps.changed.outputs.gamemode }}
-          STAMP: ${{ steps.changed.outputs.stamp }}
-          TABLES: ${{ steps.changed.outputs.tables }}
-        run: |
-          $rel = Join-Path $env:RUNNER_TEMP 'merge-release'
-          $bot = @(@('Bot-Pass.js', 'bot.js', 'character.js', 'relay.js') | ForEach-Object { Join-Path 'scripts\bot' $_ }) + @(@('voice-server.js', 'headlines.js') | ForEach-Object { Join-Path 'voice' $_ })
-          $adds = @(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'parts.txt'))
-          $vp = Join-Path $env:RUNNER_TEMP 'velopack.txt'
-          if (Test-Path -LiteralPath $vp) { $adds += @(Get-Content -LiteralPath $vp) }
-          ./scripts/release/New-SignedManifest.ps1 -Out $rel -Tag $env:TAG -Commit $env:RELEASE_SHA -Version $env:VERSION -Part gamemode -Files $env:GAMEMODE, $env:STAMP, $env:TABLES -BotFiles $bot -ServerZip $env:SERVER_ZIP -Add $adds -LauncherVersion $env:LAUNCHER_VERSION
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("dir=" + $rel)
-          # The attestation's file pattern, in forward slashes, which the
-          # action's glob reads the same on every runner.
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("subjects=" + $rel.Replace('\', '/') + '/assets/*')
-          # Main's package, listed in the manifest and held for the approval
-          # (New-SignedManifest.ps1, THE PART "main" IS HELD).
-          $held = Join-Path $rel 'held'
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("held=" + $(if (Test-Path -LiteralPath $held) { $held } else { '' }))
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("held_subjects=" + $held.Replace('\', '/') + '/*')
-
-      - name: Sign the catalog
-        if: ${{ steps.changed.outputs.release == 'yes' }}
-        shell: pwsh
-        env:
-          AZURE_CLIENT_ID: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_SIGNING_TENANT_ID }}
-          DIR: ${{ steps.files.outputs.dir }}
-        run: |
-          ./scripts/release/Sign-OnRunner.ps1 -Path (Join-Path $env:DIR 'manifest.cat')
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $st = [string](Test-FileCatalog -CatalogFilePath (Join-Path $env:DIR 'manifest.cat') -Path (Join-Path $env:DIR 'files'))
-          if ($st -ne 'Valid') { Write-Host "::error::the signed catalog does not hold manifest.json (Test-FileCatalog said $st)"; exit 1 }
-          Copy-Item -LiteralPath (Join-Path $env:DIR 'manifest.cat') -Destination (Join-Path $env:DIR 'assets\manifest.cat')
-
-      # One provenance attestation over every file the Release carries, and
-      # one over main's held files, which the approval publishes (#5181).
-      - name: Attest every file of the Release
-        if: ${{ steps.changed.outputs.release == 'yes' }}
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # Every part, the signed manifest and the attestations: the steps a
+      # hotfix is built by too (.github/actions/build-release says why they
+      # are an action). A missing Release note line stops the run here,
+      # before anything is built (header, THE NOTES).
+      - name: Build, sign and attest every file of the Release
+        id: build
+        if: ${{ steps.hold.outputs.held == 'yes' }}
+        uses: ./.github/actions/build-release
         with:
-          subject-path: ${{ steps.files.outputs.subjects }}
+          tag: ${{ steps.names.outputs.tag }}
+          version: ${{ steps.names.outputs.velopack }}
+          previous: ${{ steps.names.outputs.previous }}
+          previous_manifest: ${{ steps.names.outputs.previous_manifest }}
+          since: ${{ steps.names.outputs.since }}
+          channels: dev main
+          azure_client_id: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
+          azure_tenant_id: ${{ vars.AZURE_SIGNING_TENANT_ID }}
 
-      - name: Attest main's held files
-        if: ${{ steps.changed.outputs.release == 'yes' && steps.files.outputs.held != '' }}
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: ${{ steps.files.outputs.held_subjects }}
-
-      # Main may have moved on while this was built. A merge whose workflow
-      # files are still main's is tagged and released as it is (the header,
-      # WHICH MERGE IS TAGGED): the merges after it that this workflow runs
-      # for are waiting for this run and are released next, and those it
-      # does not run for change nothing it ships. A merge whose workflow files
-      # main has changed cannot be tagged, so it asks for a run of main's
-      # newest merge, which carries this one's changes. Until 2 Nov nothing
-      # asked, and the site fix #5451 (ed6dfc99) was built and then dropped
-      # because a voice harness and a docs page merged during its build
-      # (#5398).
-      - name: Is this a merge that can still be tagged
-        id: newest
-        if: ${{ steps.changed.outputs.release == 'yes' }}
+      # The number is this Release's once its tag is made: GitHub makes a tag
+      # once, so of this run and a hotfix that both counted up to the same
+      # number (hotfix.yml, THE NUMBER) one has it. The other must not publish:
+      # its Release would go on that tag, another commit's.
+      - name: Put the release's tag on this merge
+        id: tagged
+        if: ${{ steps.build.outputs.release == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.names.outputs.tag }}
         run: |
-          $head = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha
-          if ($LASTEXITCODE -ne 0 -or -not $head) { Write-Host '::error::GitHub did not say what main is'; exit 1 }
-          if ([string]$head -eq $env:RELEASE_SHA) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }
-          # The files that differ between this merge and main. GitHub lists at
-          # most 300, so a list that long is taken as "workflows may differ".
-          $files = @(gh api "repos/$($env:GITHUB_REPOSITORY)/compare/$($env:RELEASE_SHA)...$head" --jq '.files[].filename')
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub did not say what changed between this merge and main ($head)"; exit 1 }
-          $flows = @($files | Where-Object { $_ -like '.github/workflows/*' })
-          if ($files.Count -lt 300 -and -not $flows.Count) {
-            Write-Host "main is $head now, past this merge, with the same workflow files, so this merge is released and main's newest merge comes after it"
-            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=yes'
-            exit 0
-          }
+          $said = gh api --method POST "repos/$($env:GITHUB_REPOSITORY)/git/refs" -f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)" --jq .object.sha 2>&1
+          if ($LASTEXITCODE -eq 0) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }
+          if (($said -join ' ') -notmatch 'Reference already exists') { Write-Host "::error::the tag $($env:TAG) could not be made on $($env:RELEASE_SHA): $($said -join ' ')"; exit 1 }
           gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::main is $head now, past this merge with other workflow files, and the run that releases it could not be started"; exit 1 }
-          Write-Host ("main is $head now, past this merge, and its workflow files differ (" + ($(if ($flows.Count) { $flows -join ', ' } else { 'over 300 files differ' })) + "), so this merge cannot be tagged; a run of main's newest merge was started, and it releases this one's changes")
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on to $head with other workflow files while this was built, so a run of main's newest merge was started to release these changes; nothing was released here."
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::a hotfix took the number $($env:TAG) while this was built, and the run that releases this merge under the next one could not be started"; exit 1 }
+          Write-Host "a hotfix took the number $($env:TAG) while this was built, so nothing is released here; a run of main's newest merge was started, and it takes the next number"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "A hotfix took the number $($env:TAG) while this was built, so a run of main's newest merge was started to release these changes under the next one; nothing was released here."
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=no'
 
       - name: Publish the Release
-        if: ${{ steps.newest.outputs.release == 'yes' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.names.outputs.tag }}
-          DIR: ${{ steps.files.outputs.dir }}
-          NOTES: ${{ steps.notes.outputs.file }}
+          DIR: ${{ steps.build.outputs.dir }}
+          NOTES: ${{ steps.build.outputs.notes }}
         run: |
           $assets = Get-ChildItem -LiteralPath (Join-Path $env:DIR 'assets') -File | ForEach-Object { $_.FullName }
-          gh release create $env:TAG --draft --prerelease --target $env:RELEASE_SHA --title "Release $($env:TAG)" --notes-file $env:NOTES --latest=false
+          gh release create $env:TAG --draft --prerelease --verify-tag --title "Release $($env:TAG)" --notes-file $env:NOTES --latest=false
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:TAG) could not be made"; exit 1 }
           gh release upload $env:TAG @assets
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $($env:TAG)"; exit 1 }
@@ -1133,12 +670,12 @@ jobs:
       # Patrick approves a promotion that runs with it. Kept once the
       # Release is out, so it is never there for a Release that is not.
       - name: Keep main's package for the approval
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.files.outputs.held != '' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.held != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.names.outputs.tag }}
-          HELD: ${{ steps.files.outputs.held }}
+          HELD: ${{ steps.build.outputs.held }}
         run: |
           . ./scripts/release/MergeRelease.ps1
           try { $done = Push-MainPackage -Folder $env:HELD -Tag $env:TAG -Commit $env:RELEASE_SHA }
@@ -1148,15 +685,14 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main's launcher package is kept as **$ref** until a promotion to main puts it out."
 
       # The tag main-<tag> that the Release of main's package goes on is
-      # made here, at this merge, while main's workflow files are this
-      # merge's own. GitHub refuses the run's own token a new tag on a
-      # commit whose workflow files differ from main's (header, THE NEWEST
-      # MERGE), so a promotion made after any workflow changed could never
-      # make it: promote-main.yml's first run, for build-20261103.2 on
-      # 3 Nov, stopped there with HTTP 403. The promotion publishes its
-      # Release on this tag and makes no ref of its own.
+      # made here, at this merge, while the branch release-build holds its
+      # workflow files (WHICH MERGE IS TAGGED). A promotion comes hours or days
+      # later, when an old one may be on no branch, and could not make it:
+      # promote-main.yml's first run, for build-20261103.2 on 3 Nov, stopped
+      # there with HTTP 403. The promotion publishes its Release on this tag
+      # and makes no ref of its own.
       - name: Tag main's package for the approval (main-<tag>)
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.files.outputs.held != '' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.held != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1167,12 +703,12 @@ jobs:
 
       - name: Ask the dev server for it (a Deployment to Dev)
         id: devdeploy
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.changed.outputs.dev == 'yes' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.dev == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.names.outputs.tag }}
-          PARTS: ${{ steps.changed.outputs.parts }}
+          PARTS: ${{ steps.build.outputs.parts }}
         run: |
           # required_contexts empty: this commit is on main already, past its
           # checks, and the Deployment must not wait on whatever else runs.
@@ -1201,12 +737,12 @@ jobs:
       # however many places it reached.
       - name: Ask the site and the Discord bot for it (Deployments to Site and Discord bot)
         id: appdeploy
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.changed.outputs.apps != '' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.apps != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.names.outputs.tag }}
-          APPS: ${{ steps.changed.outputs.apps }}
+          APPS: ${{ steps.build.outputs.apps }}
         run: |
           $where = @{ site = 'Site'; discord = 'Discord bot' }
           $ids = @()
@@ -1250,3 +786,126 @@ jobs:
           $ids = @($env:IDS -split '\s+' | Where-Object { $_ } | ForEach-Object { [long]$_ })
           & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id $ids -Minutes 15
           exit $LASTEXITCODE
+
+  # THE NEWEST BUILDS' NAMES (#8283). Every check lays the newest build a
+  # release kept (.github/actions/lay-content), and until #8283 found it by
+  # listing the artifacts named content-dev in the middle of the check: one
+  # HTTP 502 on that list (26 Nov, #7115; 7 Dec, run 47760607926) stopped the
+  # check and the merge queue dropped its pull request. So the release names
+  # the build it kept, with the merge it was built of and released as (the
+  # content job's merge, never the run's own commit), in the repository
+  # variable CONTENT_DEV_NEWEST, a list of the 50 newest, which a job
+  # receives with its own start, and no check lists the builds. The commit
+  # is what a check holds the build to (IN THIS CHECKOUT'S HISTORY,
+  # Get-ContentBuild.ps1).
+  # Set-NewestContent.ps1 puts each run's build in its place by run id, and
+  # the concurrency group lets one run write at a time, so none writes over
+  # another's.
+  # The run's own token cannot write a variable; the pin robot's can (its
+  # Variables write, records/github-apps.json), and its key is in engine-pin,
+  # main only. It runs when the release kept a build, even if a later step of
+  # the release failed: the build was held whole and is main's newest.
+  name-content:
+    name: Name the kept content build for the checks
+    needs: [content, release]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.outputs.content != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: name-content
+      cancel-in-progress: false
+    environment: engine-pin
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The pin robot's token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.PIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PIN_APP_KEY }}
+
+      - name: Name it
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          KEPT: ${{ needs.release.outputs.content }}
+          BUILT: ${{ needs.content.outputs.merge }}
+        run: |
+          ./scripts/release/Set-NewestContent.ps1 -Server dev -Artifact $env:KEPT -Run $env:GITHUB_RUN_ID -Commit $env:BUILT
+          exit $LASTEXITCODE
+
+  # THE BOARD (6 Dec 2026). Every merge starts a release by itself, and a red
+  # content check or a failed step stops it before Dev gets anything. Nothing
+  # said so: after build-1.3.178 reached Dev at 2:05 PM Mountain on 6 Dec,
+  # four runs stopped on red content checks while about a dozen fixes merged,
+  # and the only sign was each run's own red mark, which nobody reads, so a
+  # stopped release looked like one nobody started. A run that went for a
+  # release (its content job ran, on main) says on the board how it ended:
+  # one "The Dev release stopped" issue while releases stop, added to by each
+  # one that does, closed by the first whose Deployment the box ran on Dev
+  # (Release-Stopped.ps1).
+  # A run whose content is still being built on the box fails nothing and
+  # releases nothing, so it says nothing; the run the box's build starts does.
+  # A build that failed starts no release, so its Deployment's status starts
+  # this job with every other skipped, and it says so (#8395): from 01:29 to
+  # 10:00 UTC on 7 Dec every Content Deployment failed and nothing did.
+  board:
+    name: Say on the board whether the release reached Dev
+    needs: [content, checks-pick, checks, checks-linux, release, name-content]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.content.result != 'skipped' || (github.event_name == 'deployment_status' && github.event.deployment.environment == 'Content' && (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') && !github.event.deployment.payload.queued && !github.event.deployment.payload.hotfix)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      # This run's jobs, to name the ones that failed.
+      actions: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Put a stopped release on the board
+        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' || needs.name-content.result == 'failure' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $jobs = gh api "repos/$($env:REPO)/actions/runs/$($env:GITHUB_RUN_ID)/attempts/$($env:GITHUB_RUN_ATTEMPT)/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | .name'
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::GitHub did not list this run''s jobs'; exit 1 }
+          ./scripts/release/Release-Stopped.ps1 -Result failure -Jobs ($jobs -join "`n")
+
+      # The box did not build this merge's content (#8395). Its Deployment's
+      # description is the build's error line, as the deploy agent wrote it.
+      - name: Put a failed content build on the board
+        if: ${{ needs.content.result == 'skipped' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.deployment_status.log_url || format('{0}/{1}/deployments/Content', github.server_url, github.repository) }}
+          BUILD_ERROR: ${{ github.event.deployment_status.description || 'The Content Deployment failed and said nothing more.' }}
+          BUILD_COMMIT: ${{ github.event.deployment.sha }}
+        run: ./scripts/release/Release-Stopped.ps1 -Result failure
+
+      # Only a release Dev took: a run that released nothing new for Dev
+      # (the site alone, no part changed, or a merge handed on to main's
+      # newest) leaves the issue for the release that does.
+      - name: Close it when the release reached Dev
+        if: ${{ needs.release.result == 'success' && needs.release.outputs.dev != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: ./scripts/release/Release-Stopped.ps1 -Result success

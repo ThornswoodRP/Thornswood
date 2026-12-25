@@ -26,7 +26,7 @@
 
   WHAT IT RUNS. scripts\mods\content-tables.json, top to bottom: every
   builder that reads a load order, with what each reads and writes, and the
-  three that are left out and why. tests\test-2923-own-plugins.js holds that
+  builders that are left out and why. tests\test-2923-own-plugins.js holds that
   list to the builders and its order to what they read. The first builder
   that fails stops the chain; what the ones before it changed is still
   listed. -Data is handed to every builder that takes it; left out, each
@@ -89,6 +89,12 @@
   2026 measured which tables that moved, and each now takes the plugin's
   effect from its own data (the door, cast, recipe and catalogue builders)
   or runs after it (the crime table and the fishing spots).
+
+  PART OF THE CHAIN (-Through <builder>, #7190). The steps up to and with the
+  one named, and none after it, for a run that needs that builder's own output
+  and what it is built from: Build-ContentOnBox.ps1 -Stations -Branch makes the
+  Last plugin this way before it measures a branch's stations. A name that is
+  no step stops the run before any builder.
 #>
 [CmdletBinding()]
 param(
@@ -97,6 +103,8 @@ param(
     # A plugin list to check against the load order the commit records; the
     # builders are given that record's load order either way.
     [string]$PluginsTxt = '',
+    # The last step to run, by its tool in content-tables.json; left out, all.
+    [string]$Through = '',
     [switch]$List
 )
 
@@ -196,6 +204,11 @@ $orderList = Join-Path $orderFolder 'plugins.txt'
 # makes (WITHOUT THE LAST PLUGIN BEFORE IT IS MADE, above); a chain with no
 # such step makes none, so none of its steps reads one.
 $steps = @($chain.steps)
+if ($Through) {
+    $end = [Array]::IndexOf([string[]]@($steps | ForEach-Object { $_.tool }), $Through)
+    if ($end -lt 0) { throw ("-Through $Through is no step of content-tables.json. Nothing was run.") }
+    $steps = @($steps | Select-Object -First ($end + 1))
+}
 $lastPlugin = 'Thornswood-Last.esp'
 $lastAt = $steps.Count
 for ($i = 0; $i -lt $steps.Count; $i++) { if ($steps[$i].tool -eq 'scripts/mods/Build-LastPlugin.py') { $lastAt = $i; break } }

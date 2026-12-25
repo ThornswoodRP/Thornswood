@@ -65,12 +65,27 @@ Write-Host '  THORNSWOOD  -  the build runners'' own logs, kept two weeks' -Fore
 
 if ($Remove) {
   Head 'Taking it off'
+  # The task is looked for by name before it is taken off, so a task that is
+  # not there is no error and any error is a real one. Until #4855 this ran
+  # schtasks /delete and took any exit but 0 for a task that was not there,
+  # and ended 0: schtasks ends 1 for a task it may not delete as well.
   $said = Remote @"
 `$ErrorActionPreference = 'Continue'
-`$null = & schtasks /delete /tn '$Task' /f 2>&1
-if (`$LASTEXITCODE -eq 0) { 'the task is gone' } else { 'there was no task called $Task' }
+`$ProgressPreference = 'SilentlyContinue'
+try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+if (`$there.Count) {
+  try { Unregister-ScheduledTask -TaskName '$Task' -TaskPath '\' -Confirm:`$false -ErrorAction Stop }
+  catch { 'FAILED    Windows would not take $Task off: ' + `$_.Exception.Message; exit 1 }
+  try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+  catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+  if (`$there.Count) { 'FAILED    $Task is still there, although Windows took the removal without an error'; exit 1 }
+  'the task is gone'
+} else { 'there was no task called $Task' }
 "@
-  $null = Show $said
+  $code = $LASTEXITCODE
+  $failed = Show $said
+  if ($code -ne 0 -or $failed) { Die "the task was not shown to be gone (the box ended $code)." }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }
@@ -93,10 +108,29 @@ $(Get-ThornswoodLockedFolderScript $Root)
 # Daily at 4:30 AM, after the nightly checks and the backup, as SYSTEM.
 `$null = & schtasks /create /tn '$Task' /sc daily /st 04:30 /ru SYSTEM /rl HIGHEST /f /tr 'pwsh -NoProfile -ExecutionPolicy Bypass -File $Root\runner-logs.ps1 -Days $Days' 2>&1
 if (`$LASTEXITCODE -eq 0) { 'made      the task, daily at 4:30 AM, keeping $Days days' } else { 'FAILED    schtasks exited with ' + `$LASTEXITCODE }
-# Once now, so the 1.6 GB goes today and any problem shows here.
+# Once now, so the 1.6 GB goes today and any problem shows here. Waited for
+# until that run has ended: the task's last run is this one and it is no
+# longer running, up to ten minutes. Until 30 Nov this slept 20 seconds and
+# read the log whether or not the run had ended (#4147). The start is taken
+# to the second, as the task's last run time is.
+`$now = Get-Date
+`$began = `$now.AddTicks(-(`$now.Ticks % [TimeSpan]::TicksPerSecond))
 `$null = & schtasks /run /tn '$Task' 2>&1
-Start-Sleep -Seconds 20
-if (Test-Path '$Root\runner-logs.log') { Get-Content '$Root\runner-logs.log' -Tail 5 | ForEach-Object { 'log       ' + `$_ } } else { 'FAILED    the first run wrote no runner-logs.log yet' }
+`$ran = `$LASTEXITCODE
+`$ended = `$false
+if (`$ran -ne 0) { 'FAILED    schtasks /run exited with ' + `$ran + ', so the first run did not start' }
+else {
+  `$until = (Get-Date).AddMinutes(10)
+  while (-not `$ended -and (Get-Date) -lt `$until) {
+    `$info = Get-ScheduledTaskInfo -TaskName '$Task' -EA SilentlyContinue
+    `$state = [string](Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).State
+    if (`$info -and `$info.LastRunTime -ge `$began -and `$state -ne 'Running') { `$ended = `$true } else { Start-Sleep -Seconds 1 }
+  }
+  if (-not `$ended) { 'FAILED    the first run had not ended ten minutes after it was started' }
+  elseif (`$info.LastTaskResult -ne 0) { 'FAILED    the first run ended with ' + `$info.LastTaskResult }
+  else { 'ran       the first run, which ended with 0' }
+}
+if (Test-Path '$Root\runner-logs.log') { Get-Content '$Root\runner-logs.log' -Tail 5 | ForEach-Object { 'log       ' + `$_ } } else { 'FAILED    the first run wrote no runner-logs.log' }
 if (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue) { 'task      $Task is registered' } else { 'FAILED    there is no task called $Task after making it' }
 "@
   $failed = Show $said

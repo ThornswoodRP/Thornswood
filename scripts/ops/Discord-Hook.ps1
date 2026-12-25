@@ -7,6 +7,7 @@
       .\scripts\ops\Discord-Hook.ps1 -Name dev             prints the #staff-news webhook (scripts read it this way)
       .\scripts\ops\Discord-Hook.ps1 -Name news -Save       asks for the #news one, not shown, and stores it on the VPS
       .\scripts\ops\Discord-Hook.ps1 -Name dev -Check      says where it is found, never prints it
+      .\scripts\ops\Discord-Hook.ps1 -Name dev -Remove     takes it off the VPS and this machine, so releases post nowhere
 
   WHY THIS EXISTS. Until 25 September each machine that shipped needed its
   own bot\dev-webhook.txt and bot\news-webhook.txt, so every new developer's
@@ -29,6 +30,12 @@
 
   A copy in bot\dev-webhook.txt or bot\news-webhook.txt on this machine is
   still read when the VPS cannot be reached, so a machine set up the old way keeps posting.
+
+  -REMOVE TAKES BOTH (#4174). The file on the VPS and the copy on this
+  machine, since a release reads the copy whenever the VPS cannot be asked.
+  If the VPS cannot be asked, it takes nothing away and says so, so what it
+  says is what happened. It does not revoke the webhook: the address still
+  posts for anyone who has it, until the webhook is deleted in Discord.
 #>
 #Requires -Version 7
 [CmdletBinding()]
@@ -40,6 +47,8 @@ param(
     # SecureString, so it cannot be typed.
     [System.Security.SecureString]$Url,
     [switch]$Check,
+    # Takes the webhook off the VPS and this machine (#4174).
+    [switch]$Remove,
     # For the harness: what runs a script on the VPS.
     [string]$RemoteScript = (Join-Path $PSScriptRoot '..\vps\Remote.ps1')
 )
@@ -71,6 +80,23 @@ function OnVps([string]$body, [System.Security.SecureString]$value) {
 }
 
 if ($Url -and -not $Save) { Write-Host 'STOP. -Url goes with -Save. Nothing was saved.' -ForegroundColor Red; exit 1 }
+if ($Remove -and ($Save -or $Check)) { Write-Host 'STOP. -Remove goes alone, not with -Save or -Check. Nothing was changed.' -ForegroundColor Red; exit 1 }
+if ($Remove) {
+    $r = OnVps ("`$f = '$far'; if (-not (Test-Path -LiteralPath `$f)) { 'NOHOOK'; return }; " +
+                "Remove-Item -LiteralPath `$f -Force; if (Test-Path -LiteralPath `$f) { 'STILL THERE' } else { 'REMOVED' }")
+    $onVps = if ($r.Ok -and ($r.Out -contains 'REMOVED')) { 'removed' } elseif ($r.Ok -and ($r.Out -contains 'NOHOOK')) { 'none' } else { '' }
+    if (-not $onVps) {
+        Write-Host "STOP. The VPS could not be asked to take $far away, so nothing was taken away, here or there. Is this machine's ssh key on it (.\scripts\vps\Setup-SshKey.ps1 -Test)?" -ForegroundColor Red
+        exit 1
+    }
+    if ($onVps -eq 'removed') { Write-Host "  took the $Name webhook off the VPS ($far)" -ForegroundColor Yellow }
+    else { Write-Host "  there was no $Name webhook on the VPS ($far)" -ForegroundColor DarkGray }
+    if (Test-Path -LiteralPath $local) {
+        Remove-Item -LiteralPath $local -Force
+        Write-Host "  took away the copy on this machine ($local)" -ForegroundColor Yellow
+    } else { Write-Host "  there was no copy on this machine ($local)" -ForegroundColor DarkGray }
+    exit 0
+}
 if ($Save) {
     # $webhook, not $url: PowerShell names are not case sensitive, so a $url
     # here would be the -Url parameter itself.

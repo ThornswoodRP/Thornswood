@@ -57,7 +57,7 @@ tree = m.parse(raw, 24 + hs, len(raw))
 have = list(m.every_record(tree))
 by = dict((r.fid, r) for r in have)
 scrap = [by[f] for f, _ in m.DWARVEN_SCRAP_HIDDEN if f in by]
-made = m.thornswood_records(m.clam01(), scrap) + m.seasonal_records()
+made = m.thornswood_records(m.clam01(), scrap) + m.seasonal_records() + m.topic_records()
 off = ['%s 0x%07X %s' % (r.tag.decode(), r.fid, r.editor_id()) for r in made
        if r.fid not in by or by[r.fid].bytes() != r.bytes()]
 order = []
@@ -69,16 +69,24 @@ for g in tree:
     if there != built:
         order.append(tag.decode())
 # Every committed record of the types the tool writes is one it writes or one
-# it copies from a master (house parts, woodworking moves, cooking quality).
+# it copies from a master (house parts, woodworking moves, cooking quality,
+# river water and clean water and their effects, which wear a bottle's look from
+# the masters, #4790 and #9569).
 copied = set(f for f, _ in m.HOUSE_PARTS) | set(f for f, _, _ in m.WOODWORKER_MASTER_RECIPES)
+copied |= {m.RIVER_WATER, m.RIVER_WATER_EFFECT, m.CLEAN_WATER, m.CLEAN_WATER_EFFECT}
 copied |= set(m.quality_fids(list(m.PLUGIN_MASTERS), m.PLUGIN))
 copied |= set(m.seasoned_fids(list(m.PLUGIN_MASTERS), m.PLUGIN))
+copied |= set(m.own_id(e) for t in m.topics().values() for e in getattr(t, 'MASTER_RECORDS', ()))
 kinds = set(r.tag for r in made)
 made_ids = set(r.fid for r in made)
 stray = ['%s 0x%07X %s' % (r.tag.decode(), r.fid, r.editor_id()) for r in have
          if r.tag in kinds and r.fid not in made_ids and r.fid not in copied]
 count = struct.unpack_from('<i', raw, 24 + 6 + 4)[0]
-text, unnamed = m.description_of(['%s %s' % (r.tag.decode(), r.editor_id()) for r in have])
+keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in have]
+# The tool names the dungeon tier copies once, as DUNGEON (#8100): a copied
+# room's editor id is its own with its tier after it.
+keys += ['DUNGEON '] if any(k.startswith('CELL ') and k[-5:-1] == 'Tier' and k[-1] in '2345' for k in keys) else []
+text, unnamed = m.description_of(keys)
 changed = bytearray(raw)
 first = made[0].bytes()
 at = raw.index(first)

@@ -38,6 +38,14 @@ function sandbox(table, cutJson, cutMd, keptJson) {
   fs.mkdirSync(path.join(root, "game", "data"), { recursive: true });
   fs.mkdirSync(path.join(root, "docs", "systems"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts", "dev", "Write-CutItems.js"), SCRIPT);
+  // The layout it gives the page (#6103).
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "DocSections.js"), path.join(root, "scripts", "dev", "DocSections.js"));
+  // The College's book by spell record, which it keeps a staff by (#9612).
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "GamemodeTables.js"), path.join(root, "scripts", "dev", "GamemodeTables.js"));
+  fs.mkdirSync(path.join(root, "game", "gamemode-tables"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode-tables", "SPELL_IDS.json"), path.join(root, "game", "gamemode-tables", "SPELL_IDS.json"));
+  // The ore table, which it reads to sort new rows (#4862). None of these asks for an ore.
+  fs.writeFileSync(path.join(root, "game", "data", "ores.json"), JSON.stringify({ ores: {} }));
   fs.writeFileSync(path.join(root, "game", "data", "recipes.json"), typeof table === "string" ? table : JSON.stringify(table));
   if (cutJson !== null) { fs.writeFileSync(path.join(root, "game", "data", "cut-items.json"), cutJson); }
   if (cutMd !== null) { fs.writeFileSync(path.join(root, "docs", "systems", "cut-items.md"), cutMd); }
@@ -155,6 +163,53 @@ try {
   yes("new rows with no cut-kept.json to tell them apart stop (exit 1) and write nothing",
     rb.code === 1 && /STOP\. There is no game\/data\/cut-kept\.json/.test(rb.out) && readOut(blind, "cut-items.json") === CUT_JSON && readOut(blind, "cut-kept.json") === null);
 
+  // ---- a new recipe that asks for what another new row takes away (#9902) --
+  // The fishing plugin's Ancient Nord Dagger has a temper and no recipe, and
+  // its Nord Hero Dagger is forged out of one. The temper went into the file
+  // and the recipe stayed in the open book, so Build-MerchantRoleTables.py
+  // stopped the content build on it.
+  const daggers = JSON.parse(TABLE);
+  const temper = { fires: false, benchName: "CraftingSmithingSharpeningWheel" };
+  function from(out, name) { return [{ item: out, name: name, type: "WEAP", count: 1 }]; }
+  daggers.recipes["921:New.esp"] = newRow({ name: "Nord Hero Dagger", out: "a21:New.esp", inputItems: from("b21:New.esp", "Ancient Nord Dagger") });
+  daggers.recipes["922:New.esp"] = newRow(Object.assign({ name: "Ancient Nord Dagger", out: "b21:New.esp" }, temper));
+  daggers.recipes["920:New.esp"] = newRow({ name: "Nord Hero Dirk", out: "a20:New.esp", inputItems: from("a21:New.esp", "Nord Hero Dagger") });
+  daggers.recipes["923:New.esp"] = newRow({ name: "Old Steel Dagger", out: "b23:New.esp" });
+  daggers.recipes["924:New.esp"] = newRow(Object.assign({ name: "Old Steel Dagger", out: "b23:New.esp" }, temper));
+  daggers.recipes["925:New.esp"] = newRow({ name: "Fine Steel Dagger", out: "a25:New.esp", inputItems: from("b23:New.esp", "Old Steel Dagger") });
+  const d = box(JSON.stringify(daggers), CUT_JSON, CUT_MD, KEPT_JSON);
+  const rd = run(d);
+  const dWhy = {};
+  let dDoc = null;
+  try { dDoc = JSON.parse(readOut(d, "cut-items.json")); } catch (e) { dDoc = null; }
+  ((dDoc && dDoc.items) || []).forEach(function (i) { dWhy[i.id] = i.why; });
+  yes("#9902: a new recipe that asks for a thing only a new temper names is cut, and says what it asks for",
+    rd.code === 0 && /^Temper/.test(dWhy["922:New.esp"] || "") && /^Asks for Ancient Nord Dagger/.test(dWhy["921:New.esp"] || ""));
+  yes("#9902: and so is one that asks for what that recipe made", /^Asks for Nord Hero Dagger/.test(dWhy["920:New.esp"] || ""));
+  yes("#9902: a new recipe whose input another new row still makes stays, though that input's temper is cut",
+    !!dDoc && /^Temper/.test(dWhy["924:New.esp"] || "") && !dWhy["923:New.esp"] && !dWhy["925:New.esp"]);
+
+  // ---- spell tomes at the writing desk (#8968) -----------------------------
+  // The name rules cut Spell Tome: Dragonhide and Spell Tome: Expel Daedra,
+  // which the Mage writes at the writing desk (#4672), so the makers check
+  // found nobody making them and every content build of 14 Dec stopped. A
+  // tome is named for its spell; the same name at another bench is still cut.
+  const tomes = JSON.parse(TABLE);
+  tomes.recipes["911:New.esp"] = newRow({ name: "Spell Tome: Dragonhide", out: "a11:New.esp", benchName: "ThornswoodCraftingWritingDesk" });
+  tomes.recipes["912:New.esp"] = newRow({ name: "Spell Tome: Expel Daedra", out: "a12:New.esp", benchName: "ThornswoodCraftingWritingDesk" });
+  tomes.recipes["913:New.esp"] = newRow({ name: "Dragonhide Cuirass", out: "a13:New.esp" });
+  const t = box(JSON.stringify(tomes), CUT_JSON, CUT_MD, KEPT_JSON);
+  const rt = run(t);
+  let tCut = null, tKept = null;
+  try { tCut = JSON.parse(readOut(t, "cut-items.json")); tKept = JSON.parse(readOut(t, "cut-kept.json")); } catch (e) { tCut = null; }
+  const tDisp = {};
+  ((tCut && tCut.items) || []).forEach(function (i) { tDisp[i.id] = i; });
+  yes("the two spell tomes at the writing desk stay in the open book and go in cut-kept.json",
+    rt.code === 0 && !tDisp["911:New.esp"] && !tDisp["912:New.esp"] && !!tKept &&
+    tKept.ids.indexOf("911:New.esp") >= 0 && tKept.ids.indexOf("912:New.esp") >= 0);
+  yes("a Dragonhide piece at another bench is still cut by its name",
+    !!tDisp["913:New.esp"] && tDisp["913:New.esp"].disposition === "cut" && /^Dragon, Daedric, or Aetherium/.test(tDisp["913:New.esp"].why));
+
   // ---- a cut table with no cut file ---------------------------------------
   const lost = box(TABLE, null, null);
   const r3 = run(lost);
@@ -175,6 +230,46 @@ try {
   yes("a refused row the cut file names makes the table cut, and the file's list and counts are kept",
     r4.code === 0 && !!kept4 && JSON.stringify(kept4.items) === JSON.stringify(JSON.parse(cutNaming).items) &&
     JSON.stringify(kept4.counts) === JSON.stringify(JSON.parse(cutNaming).counts) && /kept 7/.test(r4.out));
+
+  // ---- plugins added for what they add (#9569) -----------------------------
+  // Patrick, 20 December 2026: Immersive Weapons and three other plugins are
+  // in the collection for the shapes and suits the thinning rules cut. On a
+  // table that is already cut, their thinning rows come out of the file and
+  // are sorted again; the rules about what cannot be had still cut, and three
+  // names stay cut. Another plugin's thinning row stays cut.
+  const SUIT = "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made.";
+  function owned(name, out, inputs) {
+    return { name: name, out: out, family: "Spears", owner: "Smith", half: "Edgewright", rank: "adept", fires: true, book: "cut", inputItems: inputs || [] };
+  }
+  const iw = {
+    recipes: {
+      "a1:Immersive Weapons.esp": owned("Steel Glaive", "o1"),
+      "a2:Immersive Weapons.esp": owned("Wabba Jaxe", "o2"),
+      "a3:Immersive Weapons.esp": owned("Daedric Glaive", "o3"),
+      "a4:Immersive Weapons.esp": owned("Glass Blade", "o4", [{ item: "o3", name: "Daedric Glaive", count: 1 }]),
+      "a5:A.esp": owned("Cutlass", "o5")
+    },
+    unowned: {}, refused: {}
+  };
+  const iwCut = JSON.stringify({ builtFrom: "x", note: "x", counts: { cut: 5, embassy: 0, thalmor: 0, kept: 0 }, rieklingKept: [],
+    items: Object.keys(iw.recipes).map(function (id) {
+      return { id: id, name: iw.recipes[id].name, plugin: id.split(":")[1], half: "Edgewright", owner: "Smith", family: "Spears", rank: "adept", fires: true, disposition: "cut", why: SUIT };
+    }) }, null, 2) + "\n";
+  const pb = box(iw, iwCut, "old\n", JSON.stringify({ builtFrom: "x", note: "x", ids: [] }, null, 2) + "\n");
+  const r6 = run(pb);
+  let pbDoc = null;
+  try { pbDoc = JSON.parse(readOut(pb, "cut-items.json")); } catch (e) { pbDoc = null; }
+  const pbWhy = {};
+  ((pbDoc && pbDoc.items) || []).forEach(function (i) { pbWhy[i.id] = i.why; });
+  yes("#9569: a run on a cut table with Immersive Weapons thinning rows exits 0", r6.code === 0 && !!pbDoc);
+  yes("#9569: Steel Glaive leaves the file and is counted kept", !pbWhy["a1:Immersive Weapons.esp"] && !!pbDoc && pbDoc.counts.kept === 1);
+  yes("#9569: Wabba Jaxe stays cut by name", /does not fit here/.test(pbWhy["a2:Immersive Weapons.esp"] || ""));
+  yes("#9569: the Daedric Glaive is cut again as Daedric", /^Dragon, Daedric/.test(pbWhy["a3:Immersive Weapons.esp"] || ""));
+  yes("#9569: the Glass Blade, which asks for the Daedric Glaive, is cut again for its input", /^Asks for Daedric Glaive/.test(pbWhy["a4:Immersive Weapons.esp"] || ""));
+  yes("#9569: another plugin's thinning row stays cut as it was", pbWhy["a5:A.esp"] === SUIT);
+  const pbJson = readOut(pb, "cut-items.json");
+  const r7 = run(pb);
+  yes("#9569: a second run changes nothing", r7.code === 0 && readOut(pb, "cut-items.json") === pbJson);
 
   // ---- a table with nothing cut is still sorted by the rules --------------
   const uncut = {

@@ -29,6 +29,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
@@ -154,7 +155,7 @@ function world() {
   const store = {};
   const said = [];
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -170,12 +171,12 @@ function world() {
       store[id][key] = v;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   function run(block) {
-    new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
+    new Function('require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
       'JSON', 'isFinite', 'parseInt', 'WORLDSPACES', require('../../tests/fixtures/ordinary-quest-items') + block)(
-      g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
+      require, g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
       function () { return 1; }, function () { }, function (n, f) { return f; },
       function (id, line) { said.push({ to: id, line: line }); },
       function () { },
@@ -302,7 +303,7 @@ if (social && trade && branch && journal) {
   {
     // She logs off between the panel drawing and the press.
     w.gone(B2);
-    delete w.soc.offers[102];
+    w.soc.takeOffer(102);
     const out = w.send(A, '/party 102');
     yes('R1 a friend who is not in the world is refused, honestly',
         out.length === 1 && out[0].to === A && /^Sera is not in the world right now\.$/.test(out[0].line));
@@ -320,7 +321,7 @@ if (social && trade && branch && journal) {
     w.send(A, '/party ff000006');
     yes('R4 P on somebody still asks them by form id, friend or not',
         !!w.soc.standingOffer(103) && w.soc.standingOffer(103).from === 101);
-    delete w.soc.offers[103];
+    w.soc.takeOffer(103);
   }
 
   // ------------------------------------- the name beside her elsewhere

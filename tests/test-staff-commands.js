@@ -27,8 +27,8 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
-const net = require('net');
 const { spawn } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -52,6 +52,7 @@ function slice(from, to) {
 }
 const COMMANDS = slice('const WORDS = [', '// ==== end thornswood chat commands ====');
 const STAFF = slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====');
+const CHARACTER_NUMBER = require('./fixtures/character-number-source')(src);
 yes('the chat command block is in gamemode.js', !!COMMANDS);
 yes('the staff block is in gamemode.js', !!STAFF);
 // From serverRunId, which placeActors asks for the run a temporary spawn
@@ -59,7 +60,7 @@ yes('the staff block is in gamemode.js', !!STAFF);
 const PLACE_ACTORS = slice('\nfunction serverRunId(', '\n  return { made: made, why: why };\n}');
 yes('and placeActors, which /spawn and /spawnat share', !!PLACE_ACTORS);
 yes('handle() hands staff words to the staff block with isStaff and /give\'s, /spawn\'s and /tp\'s lookups',
-    !!COMMANDS && /staffCmd\.command\(cmd, word, parts, profileId, actorId, isStaff,\s*\{ findThing: findThing, findBeast: findBeast,\s*byFormId: byFormId, findPlace: findPlace,\s*beastName: beastName \}\)/.test(COMMANDS));
+    !!COMMANDS && /staffCmd\.command\(cmd, word, parts, profileId, actorId, isStaff,\s*\{ findThing: findThing,\s*searchThings:\s*searchThings,\s*findBeast: findBeast,\s*byFormId: byFormId, findPlace: findPlace,\s*beastName: beastName \}\)/.test(COMMANDS));
 yes('and before the /give, /spawn and /tp branches, so a line aimed at a person reaches it first',
     !!COMMANDS && COMMANDS.indexOf('staffCmd.command(') < COMMANDS.indexOf("if (word === '/give' || word === '/spawn') {") &&
     COMMANDS.indexOf('staffCmd.command(') < COMMANDS.indexOf("if (word === '/tp' || word === '/goto') {"));
@@ -91,7 +92,7 @@ function world() {
 }
 
 function load(w) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -118,7 +119,7 @@ function load(w) {
     callPapyrusFunction: function (kind, cls, fn, self) { (w.papyrus = w.papyrus || []).push(fn); },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     destroyActor: function (id) { (w.destroyed = w.destroyed || []).push(id); }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {
@@ -192,6 +193,7 @@ function load(w) {
   box.__thornswoodIsDev = function (p) { return !!w.staff[p]; };
   box.__thornswoodIsAdmin = function () { return false; };
   box.__thornswoodIsAllowed = function () { return true; };
+  box.__thornswoodStaffGifts = { hold: function () { return ''; } };
   box.__thornswoodPassSeen = { passes: {}, online: {}, said: {} };
   box.__thornswoodSocial = {
     findPerson: function (want) {
@@ -204,7 +206,7 @@ function load(w) {
   // The real placeActors, which /spawn and /spawnat share (#959).
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
+                  '\n' + (CHARACTER_NUMBER || '') + '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
   w.box = box;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];
   w.freeze = w.timers.filter(function (t) { return t.ms === 1000; })[0];
@@ -229,6 +231,46 @@ if (COMMANDS && STAFF) {
   pass10(w, STAFFER);
   pass10(w, NOBODY);
 
+  const ids = load(world());
+  pass10(ids, STAFFER);
+  pass10(ids, NOBODY);
+  ids.name[A_BJORN] = ids.name[A_SERA] = 'Same Name';
+  ids.name[A_NOBODY] = '#9999';
+  const warn = run(ids, STAFFER, '/warn #2002 Keep the way clear');
+  yes('an explicit number identifies one character with a shared name and leaves the reason',
+      to(warn, BJORN).some((line) => line.includes('Keep the way clear')) && to(warn, SERA).length === 0);
+  run(ids, STAFFER, '/give #2002 iron ore 2');
+  yes('a number targets an item grant at that character', ids.given.length === 1 && ids.given[0].actorId === A_BJORN);
+  run(ids, STAFFER, '/tp #2002 #4004');
+  yes('two numbers select the teleport subject and destination', ids.where[A_BJORN].desc === ids.where[A_SERA].desc);
+  ids.name[A_BJORN] = 'Bjorn Iron-Hand';
+  ids.name[A_SERA] = 'Bjorn Iron-Hand #3003';
+  const byName = ids.box.__thornswoodSocial.findPerson;
+  ids.box.__thornswoodSocial.findPerson = (name) => {
+    const actorId = ids.online.find((actor) => ids.name[actor] === name);
+    return actorId ? { actorId } : byName(name);
+  };
+  run(ids, STAFFER, '/tp Bjorn Iron-Hand #3003');
+  yes('a numbered destination is separated from the subject name',
+      ids.where[A_BJORN].desc === ids.where[A_NOBODY].desc && ids.where[A_SERA].desc !== ids.where[A_NOBODY].desc);
+  run(ids, STAFFER, '/goto #4004');
+  yes('goto accepts the character number as its destination', ids.where[A_STAFF].desc === ids.where[A_SERA].desc);
+  ids.box.__thornswoodAccountOf = (pid) => pid === 6789 ? 'account-6789' : '';
+  run(ids, STAFFER, '/silence #6789 10m repeated disruption');
+  yes('a confirmed offline number works for a staff command that accepts offline characters',
+      !!ids.box.__thornswoodStaff.state.silenced[6789] && ids.records.some((row) => JSON.parse(row.text).who === 6789));
+  const before = [ids.given.length, ids.placed.length, ids.set.length, ids.records.length];
+  run(ids, STAFFER, '/give #9999 iron ore');
+  run(ids, STAFFER, '/spawn troll on #9999');
+  run(ids, STAFFER, '/tp #2002 #9999');
+  run(ids, STAFFER, '/goto #0');
+  run(ids, STAFFER, '/warn #9007199254740992 Keep the way clear');
+  run(ids, STAFFER, '/silence #9999 10m repeated disruption');
+  run(ids, NOBODY, '/give #2002 iron ore');
+  run(ids, STAFFER, '/give #2002 iron ore', false);
+  yes('invalid and missing numbers never fall back to names, self actions or places and permissions still apply',
+      String(before) === String([ids.given.length, ids.placed.length, ids.set.length, ids.records.length]));
+
   console.log('\nsomebody who is not staff:');
   const words = ['/kick Bjorn', '/freeze Bjorn', '/unfreeze Bjorn', '/bring Bjorn',
                  '/silence Bjorn', '/unsilence Bjorn', '/warn Bjorn rude'];
@@ -244,22 +286,29 @@ if (COMMANDS && STAFF) {
   const gotoNon = to(run(w, NOBODY, '/goto Bjorn'), NOBODY);
   yes('/goto from somebody not staff is left to the place teleport, not refused as staff',
       gotoNon.every(function (t) { return t !== REFUSED; }));
+  // The place teleport is a tester tool, so its refusal is one row for the
+  // staff channel (#4267).
+  const gotoRows = w.records.map(function (r) { return JSON.parse(r.text); });
+  yes('and the place teleport writes its own refusal for the staff channel, naming /goto',
+      gotoRows.length === 1 && gotoRows[0].did === 'refusedtool' && gotoRows[0].tool === '/goto');
 
   console.log('\nstaff, proven, with a join pass:');
+  const warnFrom = w.records.length;
   let got = run(w, STAFFER, '/warn Bjorn spamming the market');
   yes('/warn tells the moderator in their chat', to(got, STAFFER)[0] === 'Warned Bjorn Iron-Hand.');
   yes('and tells Bjorn what for, in his', /^A warning from staff: spamming the market\./.test(to(got, BJORN)[0] || ''));
-  const rec = w.records.map(function (r) { return JSON.parse(r.text); });
+  const warned = w.records.slice(warnFrom);
+  const rec = warned.map(function (r) { return JSON.parse(r.text); });
   // In for-bot beside private, which the bot reads by a rule on the folder (#2321).
-  yes('one line in moderation.log, in for-bot beside privDir, the folder made first', w.records.length === 1 &&
-      w.records[0].path === path.join('for-bot', 'moderation.log') && (w.dirs || []).indexOf('for-bot') >= 0);
+  yes('one line in moderation.log, in for-bot beside privDir, the folder made first', warned.length === 1 &&
+      warned[0].path === path.join('for-bot', 'moderation.log') && (w.dirs || []).indexOf('for-bot') >= 0);
   yes('which says who did what to whom and why', rec[0] && rec[0].did === 'warn' && rec[0].by === STAFFER &&
       rec[0].who === BJORN && rec[0].whoName === 'Bjorn Iron-Hand' && rec[0].why === 'spamming the market' &&
       rec[0].server === 'main');
   yes('and one line in thornswood.log', w.logged.some(function (l) {
     return l === 'staff: Aela (profile 1001) warn Bjorn Iron-Hand (profile 2002): spamming the market'; }));
   got = run(w, STAFFER, '/warn Bjorn');
-  yes('/warn with no reason asks for one', /Warn them about what/.test(to(got, STAFFER)[0] || '') && w.records.length === 1);
+  yes('/warn with no reason asks for one', /Warn them about what/.test(to(got, STAFFER)[0] || '') && w.records.length === warnFrom + 1);
 
   got = run(w, STAFFER, '/freeze Bjorn');
   yes('/freeze answers the moderator', /^Froze Bjorn Iron-Hand\./.test(to(got, STAFFER)[0] || ''));
@@ -300,14 +349,14 @@ if (COMMANDS && STAFF) {
       Object.keys(last.profiles).join() === String(BJORN) &&
       Math.abs(last.profiles[BJORN] - (Date.now() + 600000)) < 5000);
   yes('and answers both', /^Silenced Bjorn Iron-Hand for 10 minutes/.test(to(got, STAFFER)[0] || '') &&
-      /silenced you for 10 minutes: shouting slurs\./.test(to(got, BJORN)[0] || ''));
+      /Silenced by staff: 10 min\. Reason: shouting slurs\./.test(to(got, BJORN)[0] || ''));
   // /ooc from somebody silenced is the voice service's to hold back: it says
   // /ooc and never sends it here (#4238, voice/tests/test-local-chat.js).
   got = run(w, BJORN, '/roll 20');
   yes('/roll from somebody silenced reaches nobody and says why',
-      got.length === 1 && got[0].to === BJORN && /silenced you for another 10 minutes/.test(got[0].text));
+      got.length === 1 && got[0].to === BJORN && /^Silenced: (10:00|9:5\d) left\. Not sent\.$/.test(got[0].text));
   got = run(w, BJORN, '/r 6');
-  yes('nor does /r', got.length === 1 && /silenced/.test(got[0].text));
+  yes('nor does /r', got.length === 1 && /^Silenced: /.test(got[0].text));
   got = run(w, STAFFER, '/unsilence Bjorn');
   yes('/unsilence clears it at the voice service too',
       JSON.stringify((w.silencedPosts[w.silencedPosts.length - 1] || {}).profiles) === '{}' &&
@@ -390,8 +439,11 @@ if (COMMANDS && STAFF) {
 
   const dids = w.records.map(function (r) { return JSON.parse(r.text).did; }).join(',');
   yes('every action wrote one line for the staff channel: ' + dids,
-      // Three more spawns are the keep checks (#2623).
-      dids === 'warn,freeze,unfreeze,bring,goto,silence,unsilence,kick,give,spawn,spawn,spawn,spawn,spawn,tp,tp');
+      // Three more spawns are the keep checks (#2623). Each tester tool
+      // refused to somebody not staff writes refusedtool (#4267): the place
+      // /goto, /give to somebody else and /tp of somebody else.
+      dids === 'refusedtool,warn,freeze,unfreeze,bring,goto,silence,unsilence,kick,give,refusedtool,' +
+        'spawn,spawn,spawn,spawn,spawn,tp,tp,refusedtool');
 
   /*
     /despawn (#2623): the spawned creature nearest the staff member goes for
@@ -465,7 +517,7 @@ for (const [length, minutes] of [['30m', 30], ['2h', 120], ['1d', 1440],
   const muted = s.box.__thornswoodStaffState.silenced[BJORN];
   yes('/silence ' + length + ' uses ' + minutes + ' minutes and retains its reason',
       !!muted && Math.abs(muted.until - (before + minutes * 60000)) < 5000 &&
-      to(said, BJORN).some(line => line.includes('minutes: repeated noise.')) &&
+      to(said, BJORN).some(line => /min\. Reason: repeated noise\.$/.test(line)) &&
       JSON.parse(s.records[0].text).minutes === minutes);
 }
 for (const length of ['0', '-2h', '2hours', '1.5h', 'forever', '9'.repeat(320)]) {
@@ -485,7 +537,7 @@ for (const length of ['0', '-2h', '2hours', '1.5h', 'forever', '9'.repeat(320)])
   const muted = s.box.__thornswoodStaffState.silenced[BJORN];
   yes('a silence with only a reason retains the default 30 minutes',
       !!muted && Math.abs(muted.until - (Date.now() + 30 * 60000)) < 5000 &&
-      to(said, BJORN).some(line => line.includes('minutes: repeated noise.')));
+      to(said, BJORN).some(line => /min\. Reason: repeated noise\.$/.test(line)));
 }
 
 // ------------------------------------------------------------------ B --
@@ -498,42 +550,28 @@ const KEY = crypto.randomBytes(32).toString('hex');
 fs.writeFileSync(path.join(dir, 'token-key.txt'), KEY);
 fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
 fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -543,18 +581,17 @@ function listening(srv, port) {
 let srv = null;
 let srvLog = '';
 async function startVoice() {
-  PORT = await freePort('0.0.0.0');
-  base = 'http://127.0.0.1:' + PORT;
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_SITE: '',
+      THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CHAT_RANGE: 'off'
     })
   });
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
+  base = 'http://127.0.0.1:' + PORT;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(cond, ms) {
@@ -572,39 +609,40 @@ function token(pid) {
 }
 const sockets = [];
 function join(pid, name, tok) {
-  return new Promise((done, bad) => {
+  return new Promise((done) => {
     // The token goes with the handshake (#1337); with none, there is no socket.
     const ws = tok ? new WebSocket('ws://127.0.0.1:' + PORT + '/', ['thornswood', tok])
                    : new WebSocket('ws://127.0.0.1:' + PORT + '/');
     let welcomed = false;
     const heard = [];
     const hush = [];
-    const who = {};
+    const who = new Map(); // their rows by profile id, as text
     sockets.push(ws);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', profileId: pid, name: name }));
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'welcome') {
         welcomed = true;
-        clearTimeout(late); done({ heard: heard, hush: hush, who: who, say: (text) => ws.send(JSON.stringify({ t: 'chat', text: text })) });
+        done({ heard: heard, hush: hush, who: who, say: (text) => ws.send(JSON.stringify({ t: 'chat', text: text })) });
       }
       if (m.t === 'chat') { heard.push(m); }
       if (m.t === 'hush') { hush.push(m); }
       if (m.t === 'pos') {
-        for (const k of Object.keys(who)) delete who[k];
-        Object.assign(who, m.who || {});
+        who.clear();
+        for (const [id, row] of Object.entries(m.who || {})) who.set(id, row);
       }
       if (m.t === 'moved') {
-        Object.assign(who, m.who || {});
-        for (const id of (m.gone || [])) delete who[id];
+        for (const [id, row] of Object.entries(m.who || {})) who.set(id, row);
+        for (const id of (m.gone || [])) who.delete(String(id));
       }
     };
     // Refused at the handshake (#1303, #1337): no socket, so nothing to say on.
-    ws.onerror = () => { if (!welcomed) { clearTimeout(late); done({ refused: true }); } };
-    ws.onclose = () => { if (!welcomed) { clearTimeout(late); done({ refused: true }); } };
-    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.onerror = () => { if (!welcomed) { done({ refused: true }); } };
+    ws.onclose = () => { if (!welcomed) { done({ refused: true }); } };
   });
 }
+/* The row one person was told about another, empty when there is none. */
+function rowOf(told, pid) { return told.who.get(String(pid)) || {}; }
 async function commands() {
   const r = await fetch(base + '/commands');
   try { return (await r.json()).commands || []; } catch (e) { return []; }
@@ -621,7 +659,8 @@ function python(args) {
   const py = require('./bot-python').find();
   if (!py.cmd) { return { missing: py.why }; }
   return spawnSync(py.cmd, py.args.concat(args), { encoding: 'utf8', cwd: path.join(ROOT, 'bot'),
-    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8' }) });
+    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8',
+                                          THORNSWOOD_BOT_DATA: require('./bot-python').dataFolder() }) });
 }
 
 (async () => {
@@ -657,12 +696,12 @@ function python(args) {
       { profileId: SERA, pos: [100, 0, 0], angleZ: 0, cell: 'Whiterun', name: 'Sera', actor: 2 }
     ] }) });
   yes('a silenced row carries hush and the speaking mark is closed',
-      await until(() => sera.who[BJORN] && sera.who[BJORN].hush === 1 && sera.who[BJORN].talk === 0, 3000));
-  yes('and somebody who is not silenced has no hush on their row', !sera.who[SERA] || sera.who[SERA].hush !== 1);
+      await until(() => rowOf(sera, BJORN).hush === 1 && rowOf(sera, BJORN).talk === 0, 3000));
+  yes('and somebody who is not silenced has no hush on their row', !sera.who.has(String(SERA)) || rowOf(sera, SERA).hush !== 1);
   const seraBefore = sera.heard.length;
   bjorn.say('hello everybody');
   yes('a line from somebody silenced is answered to them alone',
-      await until(() => bjorn.heard.some((m) => /silenced you for another 2 minutes/.test(m.text)), 3000));
+      await until(() => bjorn.heard.some((m) => /^Silenced: (2:00|1:5\d) left\. Not sent\.$/.test(m.text)), 3000));
   sera.say('I am here');
   await until(() => sera.heard.length > seraBefore, 3000);
   yes('and reaches nobody else', !sera.heard.some((m) => m.text === 'hello everybody'));
@@ -682,7 +721,7 @@ function python(args) {
       bjorn.hush.some((m) => m.profileId === BJORN && m.on === false) &&
       sera.hush.some((m) => m.profileId === BJORN && m.on === false));
   yes('and the next row drops hush',
-      await until(() => sera.who[BJORN] && sera.who[BJORN].hush !== 1, 3000));
+      await until(() => sera.who.has(String(BJORN)) && rowOf(sera, BJORN).hush !== 1, 3000));
 
   // ---------------------------------------------------------------- C --
   console.log('\nthe bot:');
@@ -710,7 +749,7 @@ function python(args) {
     yes('on_ready starts the watcher', out[3] === 'True');
     if (py.status !== 0) { console.log(py.stderr); }
   }
-})().catch((e) => { fail++; console.log('FAIL  the harness threw: ' + (e && e.stack ? e.stack : e)); })
+})().catch((e) => { fail++; console.log('FAIL  the harness threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      ')); })
   .then(() => {
     for (const s of sockets) { try { s.close(); } catch (e) { } }
     try { srv.kill(); } catch (e) { }

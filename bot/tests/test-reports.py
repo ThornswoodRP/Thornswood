@@ -322,6 +322,17 @@ try:
                                **{'from': 'the public page, signed in'}))
     yes('R12 a report from the site names the account that sent it',
         'Aela reported Brynjolf on the site' in t and '<@123456>' in t)
+    # The account is the one part as_typed does not escape, so only a number
+    # goes into a mention (#4659): letters or markup in it put none there.
+    # Digits of other scripts are digits to str.isdigit, and none is a
+    # Discord account (#7417): Arabic-Indic, full-width and a superscript.
+    for acct in ('abc', '123abc', '123> <@456', '<@&999>', '@everyone', '12 34',
+                 '\u0661\u0662\u0663', '\uff11\uff12', '\u00b2', '12\u0663'):
+        w = bot.report_text(report(1, kind='report', by='Aela', about='Brynjolf',
+                                   title='harassing people', discordId=acct,
+                                   **{'from': 'the public page, signed in'}))
+        yes('R12 an account that is not a number makes no mention: %r' % acct,
+            'Aela reported Brynjolf on the site' in w and '<@' not in w)
     for w in (bot.report_text(helprow), t):
         if 'player' in w.lower() or '—' in w:
             yes('R12 the words are the site\'s words', False)
@@ -342,6 +353,48 @@ try:
     yes('R11 and by default it reads the inbox beside trouble.json',
         os.path.dirname(bot.REPORTS_FILE) == os.path.dirname(bot.TROUBLE_FILE)
         or 'REPORTS_FILE' in os.environ)
+    prayer_room = Room()
+    member = SimpleNamespace(name='Member')
+    permissions = SimpleNamespace(view_channel=False)
+    prayer_room.name = 'aetherial-prayers'
+    prayer_room.category = SimpleNamespace(name='Gamemasters')
+    prayer_room.permissions_for = lambda role: permissions
+    guild = SimpleNamespace(text_channels=[prayer_room], default_role=object(), roles=[member], me=None)
+    prayer_room.guild = guild
+    fallback = SimpleNamespace(guild=guild)
+    saved = (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client)
+
+    def end_prayer_pass(seconds):
+        raise Stop()
+
+    try:
+        bot.PRAYERS_FILE = os.path.join(WORK, 'prayers.json')
+        bot.PRAYER_POSTS = os.path.join(WORK, 'prayer-posts.json')
+        bot._trouble_channel = lambda: fallback
+        bot.client = FakeClient(prayer_room)
+        bot.asyncio = AsyncioShim(end_prayer_pass)
+        with open(bot.PRAYERS_FILE, 'w', encoding='utf-8') as f:
+            json.dump([{'id': 'prayer-1', 'name': 'Runa', 'deity': 'Kyne',
+                        'said': 'Guide my steps.', 'dev': True}], f)
+        permissions.view_channel = True
+        yes('a prayer channel visible to the default role is rejected', bot.prayer_channel() is None)
+        permissions.view_channel = False
+        yes('a single private Gamemasters destination is accepted', bot.prayer_channel() is prayer_room)
+        for _ in range(2):
+            try:
+                asyncio.run(bot.watch_prayers())
+            except Stop:
+                pass
+        posts = bot.copy_state(bot.PRAYER_POSTS)
+        source = bot.source_key('prayers', bot.PRAYERS_FILE)
+        receipts = posts.get(source, {})
+        yes('the prayer gets exactly one receipt across two deliveries',
+            list(receipts) == [bot.copy_key('prayer-1')] and
+            len(prayer_room.messages) == 1 and
+            'Guide my steps.' in next(iter(prayer_room.messages.values())).content)
+    finally:
+        (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client) = saved
+
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 

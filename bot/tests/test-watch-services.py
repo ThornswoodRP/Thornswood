@@ -393,6 +393,11 @@ try:
         and mentions is not None
         and mentions.everyone is False and mentions.users is False
         and mentions.roles is False and mentions.replied_user is False)
+    # #6589: a link in a notice stays a line, as in the failed-session
+    # post (#4281), and the watchdog's webhook sends the same flag
+    # (tests\test-watch-alerts.ps1).
+    yes('W8 and with link previews suppressed',
+        len(rec.sent) == 1 and rec.sent[0][1].get('suppress_embeds') is True)
 finally:
     bot.client, bot.WATCH_ID = keep_c, keep_id
 

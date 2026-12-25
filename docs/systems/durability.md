@@ -86,6 +86,24 @@ mends to 120% with it.
 | Armour | 5% more of that piece's armour rating |
 | Clothing, robes, cloaks, capes | The higher condition, and no buff |
 
+Below 100%, a worn piece does less (Patrick, 13 December 2026, #8611): a
+weapon loses damage and armour loses armour rating, evenly, down to a
+quarter less at 0%. From 100% up to just under 120% a piece works as
+plain. Clothing, robes, cloaks and capes lose nothing. How fast gear wears
+and when it can break stay as below.
+
+| Condition | Damage or armour rating |
+| --- | --- |
+| 120% | 105% |
+| 100% to 119% | 100% |
+| 85% | 96.25% |
+| 50% | 87.5% |
+| 0% | 75% |
+
+A crude or masterwork piece's 10% less or more is on top of this, so a
+masterwork sword at 50% does 96.25% of a plain sound one. The engine works
+both out from the condition in the piece's name when the hit lands.
+
 ## Wear
 
 Worn gear loses 1% of its condition on each hit that reaches it
@@ -143,8 +161,11 @@ worn, crude or masterwork piece can be enchanted and keeps its
 condition and its make (#4608). Rings, amulets and circlets carry no condition.
 The pickaxe, the woodcutter's axe and the shovel wear out by use
 instead, 50 uses each, and so do the fishing pole and the bench trades'
-hammer, shears, ladle, alembic and rune knife (#3162). A trade hands a piece over at the condition on
-its name, and the pieces left in your pack keep theirs.
+hammer, shears, ladle, alembic and rune knife (#3162). The uses left
+are on the end of the tool's name the same way, "Pickaxe (12 uses
+left)" (#4906). A trade hands a piece over at the condition on
+its name, and a tool with its uses left, and the pieces left in your
+pack keep theirs.
 
 The three kits are records in the plugin, with the recipes above
 (`scripts/mods/Add-ContentRecords.py`). Open the inventory with a kit
@@ -157,7 +178,9 @@ to 120% for the half that makes that kit (at Master, for the two
 smith kits) and to 100% for anyone else. A piece already at or above that number has no button, and the
 row says why. A piece that is not your trade's work, or whose bench
 you are not standing at, has no button either, and the row says where
-it is mended and by whom. The server finds the bench itself: a bench
+it is mended and by whom. Mend all I can mends every piece your kits and the
+bench allow. The chests of yours in the same room are under the pack, with
+what is in them that wears and how long until the next 5% goes. The server finds the bench itself: a bench
 of that kind within a few steps of you, in the same place (#4578). No
 command does any of this.
 
@@ -193,8 +216,8 @@ the pack until the next login. The repair panel always has the number.
 
 Not yet:
 
-- The 5% more damage and armour at 120% is not applied, because the
-  engine works damage out on its own.
+- The loss below 100% is in the engine fork (#8611) and reaches the game
+  with the next engine pin and release.
 - With a plain copy and a worn or masterwork copy of the same piece in
   the pack, an enchantment takes the plain copy whichever one was put on
   the enchanter, because the client names the piece by its record alone

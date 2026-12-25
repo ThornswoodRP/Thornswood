@@ -18,7 +18,8 @@
      the rows the server is asked about.
   2b. PATRICK'S ANSWERS OF 28 SEPTEMBER ARE IN THE TABLES, with the Heart Stone
      moved back to master by the miner page (issue #1380): every Heart Stone
-     deposit is master mining and the miner has 24 master deposits; the 161
+     deposit is master mining and the miner has 30 master deposits (24, and
+     since #4674 the six garnet and diamond geodes); the 161
      Bladebinder staves sit on all four rungs and no half needs the second rule;
      every row held dear by something nobody gathers says in rankFrom that it
      is kept on purpose. With the stone on master, Patrick answered #1622 on
@@ -37,6 +38,13 @@
   5. THE THREE DECISIONS ARE STILL ONE LINE EACH, set as Patrick answered:
      RANK_BY_ORE names the Heart Stone master, CROP_COSTS_THE_FARMERS_RANK is
      off and UNPLACED_INPUT_RULE is 'floor'.
+  0. EVERY TABLE IS THERE, AND CHECK-BALANCE SAYS SO WHEN ONE IS NOT (#4801).
+     Check-Balance used to take a missing table for a note, print its green
+     line and exit 0, so with no ore, harvest, hunt or recipe table at all it
+     passed, and so did this harness, which never read the hunt table. Every
+     table Check-Balance loads (read out of its own Load calls) is in
+     game\data, or this stops there, failed; and Check-Balance, run in a
+     scratch tree with the hunt table taken away, exits 1 naming it.
 
   -Repo points it at another checkout, which is how it was shown to fail on
   main before this change (checks 1 and 4).
@@ -68,6 +76,39 @@ $RANKS = @('novice', 'advanced', 'expert', 'master')
 function At([string]$r) { return [array]::IndexOf($RANKS, $r) }
 
 $data = Join-Path $Repo 'game\data'
+
+# ---- 0. every table is there, and Check-Balance says so when one is not ----
+$cbPath = Join-Path $Repo 'scripts\dev\Check-Balance.ps1'
+$cbText = Get-Content -LiteralPath $cbPath -Raw
+$tables = @([regex]::Matches($cbText, "(?m)^\s*\`$\w+\s*=\s*Load\s+'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+Yes ('Check-Balance.ps1 names the tables it loads ({0})' -f ($tables -join ', ')) ($tables.Count -ge 5)
+$absent = @($tables | Where-Object { -not (Test-Path -LiteralPath (Join-Path $data $_)) })
+foreach ($t in $tables) { Yes ("$t is in game\data") (-not ($absent -contains $t)) }
+
+$scratch = Join-Path ([System.IO.Path]::GetTempPath()) ('thornswood-4801-' + [guid]::NewGuid().ToString('N'))
+try {
+    $sd = Join-Path $scratch 'scripts\dev'
+    $sdata = Join-Path $scratch 'game\data'
+    [void](New-Item -ItemType Directory -Path $sd -Force)
+    [void](New-Item -ItemType Directory -Path $sdata -Force)
+    Copy-Item -LiteralPath $cbPath -Destination $sd
+    foreach ($t in $tables) {
+        $src = Join-Path $data $t
+        if ($t -ne 'hunts.json' -and (Test-Path -LiteralPath $src)) { Copy-Item -LiteralPath $src -Destination $sdata }
+    }
+    $gone = & pwsh -NoProfile -File (Join-Path $sd 'Check-Balance.ps1') -NoPause 2>&1 | Out-String
+    $goneCode = $LASTEXITCODE
+    Yes 'with the hunt table taken away, Check-Balance.ps1 exits 1' ($goneCode -eq 1)
+    Yes 'and a BAD line names hunts.json' ($gone -match '(?m)^\s+BAD\s+hunts\.json')
+    Yes 'and it never prints its green line' ($gone -notmatch 'every ladder has a bottom rung')
+} finally {
+    Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($absent.Count) {
+    Write-Host ("      not built here: {0}. The checks below read them, so they wait for a tree that has them." -f ($absent -join ', '))
+    Done
+}
+
 $recipes = Get-Content -LiteralPath (Join-Path $data 'recipes.json') -Raw | ConvertFrom-Json
 $ores = Get-Content -LiteralPath (Join-Path $data 'ores.json') -Raw | ConvertFrom-Json
 $harv = Get-Content -LiteralPath (Join-Path $data 'harvests.json') -Raw | ConvertFrom-Json
@@ -156,8 +197,10 @@ Yes 'and ores.json says why, under rankNamedOutright' (
     $ores.PSObject.Properties.Name -contains 'rankNamedOutright' -and
     ([string]$ores.rankNamedOutright.DLC2HeartStone).StartsWith('master'))
 $masters = @($ores.ores.PSObject.Properties | Where-Object { [string]$_.Value.rank -eq 'master' }).Count
-Yes ('the miner has 24 master deposits ({0})' -f $masters) ($masters -eq 24)
-$bb = @($recipes.recipes.PSObject.Properties | Where-Object { [string]$_.Value.owner -eq 'Enchanter' -and [string]$_.Value.half -eq 'Bladebinder' } | ForEach-Object { $_.Value })
+Yes ('the miner has 30 master deposits, the six garnet and diamond geodes of #4674 among them ({0})' -f $masters) ($masters -eq 30)
+$bb = @($recipes.recipes.PSObject.Properties | Where-Object { [string]$_.Value.owner -eq 'Enchanter' -and [string]$_.Value.half -eq 'Bladebinder' -and
+        # The staff enchanter for a home (#9255) is a Bladebinder's work and no staff.
+        [string]$_.Value.family -ne 'Crafting stations' } | ForEach-Object { $_.Value })
 $bbBy = @(0, 0, 0, 0); $bbFar = 0; $bbBook = 0
 foreach ($r in $bb) {
     $bbBy[(At ([string]$r.rank))]++

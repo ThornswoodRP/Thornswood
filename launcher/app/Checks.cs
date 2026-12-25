@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace Thornswood
 {
@@ -65,6 +66,40 @@ namespace Thornswood
                           : !buildRight ? "missing for " + build + ", downgrade first"
                           : "missing for " + build + ", install the collection in Vortex";
             return new Check("Address Library", ok, detail, true);
+        }
+
+        /// <summary>
+        /// The Script Extender row on the Play page and Diagnostics: green
+        /// when the script extender's runtime for 1.6.1170 is in the game
+        /// folder, and its detail is the version that file says it is
+        /// (#6448). It said "skse64 2.2.6" whatever was there, while the
+        /// collection installs 2.2.8.
+        /// </summary>
+        public static Check ScriptExtenderRow(string game)
+        {
+            string dll = string.IsNullOrEmpty(game) ? "" : Path.Combine(game, "skse64_1_6_1170.dll");
+            bool ok = dll.Length > 0 && File.Exists(dll);
+            return new Check("Script Extender", ok, ok ? ScriptExtenderVersion(dll) : "skse64_1_6_1170.dll not found")
+                   { Problem = "Script Extender missing" };
+        }
+
+        /// <summary>
+        /// The script extender's version, as "skse64 2.2.8", read from the
+        /// version its runtime file carries. SKSE builds that file with
+        /// skse_version.rc, whose FILEVERSION is 0, then its major, minor and
+        /// beta numbers, the same numbers its log's first line prints. A file
+        /// with no version in it says so rather than naming one.
+        /// </summary>
+        public static string ScriptExtenderVersion(string dll)
+        {
+            try
+            {
+                FileVersionInfo v = FileVersionInfo.GetVersionInfo(dll);
+                if (v.FileMajorPart == 0 && (v.FileMinorPart | v.FileBuildPart | v.FilePrivatePart) != 0)
+                    return "skse64 " + v.FileMinorPart + "." + v.FileBuildPart + "." + v.FilePrivatePart;
+            }
+            catch (Exception ex) { Swallow.Note("Checks.ScriptExtenderVersion", ex); }
+            return "installed, version not readable";
         }
 
         /// <summary>
@@ -139,12 +174,13 @@ namespace Thornswood
         ///
         /// The honest source is Vortex's own state.v2, where it records the
         /// slug and the revision NUMBER against the collection's mod. That is
-        /// independent of the folder name, so it answers for both eras. The
-        /// old folder-name parse stays as a fallback. The same rule as
+        /// independent of the folder name, so it answers for both eras. Use
+        /// the old folder name only when there is no database. The same rule as
         /// Get-CollectionRevision in scripts\mods\LoadOrder.ps1.
         /// </summary>
         public static int CollectionRevision(Config cfg)
         {
+            CollectionStateLocked = false;
             try
             {
                 // Once the modlist installs into Mod Organizer 2 the revision
@@ -161,9 +197,14 @@ namespace Thornswood
                 }
                 string slug = CollectionSlug(cfg);
                 if (slug.Length == 0) return 0;
-                int fromState = CollectionRevisionFromState(slug);
-                if (fromState > 0) return fromState;
-                return CollectionRevisionFromFolder(slug);
+                // Only a missing CURRENT makes this a legacy install. An
+                // unreadable database must leave the revision unconfirmed.
+                try { File.GetAttributes(Path.Combine(VortexStateDir(), "CURRENT")); }
+                catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+                {
+                    return CollectionRevisionFromFolder(slug); // No database pointer, so the legacy folder is the source.
+                }
+                return CollectionRevisionFromState(slug);
             }
             catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevision", ex); return 0; }
         }
@@ -173,6 +214,26 @@ namespace Thornswood
         // time: "not confirmed" on the card with no line saying why was #4690.
         static string lastCollectionWhy;
         static readonly object collectionWhyGate = new object();
+
+        /// <summary>
+        /// True when Vortex was open and holding its database, so the revision
+        /// CollectionRevision read is the one Vortex had when it opened, not
+        /// any change made in Vortex since (VortexProfileState.CurrentValues
+        /// says why that is all another program can read). A revision read
+        /// this way confirms a collection that matches the server's, and
+        /// never calls one behind or ahead (RevisionProblem).
+        /// </summary>
+        public static bool CollectionStateLocked { get; private set; }
+
+        /// <summary>Optional Vortex state.v2 directory override used by isolated tests.</summary>
+        public static string VortexStateDirForTest = null;
+
+        /// <summary>True when Vortex is running on this machine.</summary>
+        public static bool VortexRunning()
+        {
+            try { return Process.GetProcessesByName("Vortex").Length > 0; }
+            catch (Exception ex) { Swallow.Note("Checks.VortexRunning", ex); return false; }
+        }
 
         static void CollectionReadFailed(string where, Exception ex)
         {
@@ -198,16 +259,24 @@ namespace Thornswood
         public static int CollectionRevisionFromState(string slug)
         {
             try {
-                if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
-                return VortexProfileState.CollectionRevision(dir, slug);
+                if (string.IsNullOrEmpty(slug)) { CollectionStateLocked = false; return 0; }
+                string dir = VortexStateDir();
+                bool open;
+                int revision = VortexProfileState.CollectionRevision(dir, slug, out open);
+                CollectionStateLocked = open;
+                return revision;
             }
-            catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevisionFromState, Vortex's state.v2", ex); return 0; }
+            catch (Exception ex)
+            {
+                CollectionStateLocked = false;
+                CollectionReadFailed("Checks.CollectionRevisionFromState, Vortex's state.v2", ex);
+                return 0;
+            }
         }
         /// <summary>
         /// The legacy fallback: the revision out of the old folder name, or 0.
         /// Kept for a machine that still has collection_&lt;slug&gt;_&lt;rev&gt;_&lt;when&gt;
-        /// folders and no readable state. Current Vortex does not write these
+        /// folders and no database. Current Vortex does not write these
         /// any more; see CollectionRevision above.
         /// </summary>
         public static int CollectionRevisionFromFolder(string slug)
@@ -215,9 +284,7 @@ namespace Thornswood
             try
             {
                 if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Vortex\\skyrimse\\mods");
+                string dir = Path.Combine(Path.GetDirectoryName(VortexStateDir()), "skyrimse", "mods");
                 if (!Directory.Exists(dir)) return 0;
 
                 int best = 0;
@@ -386,6 +453,25 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether Vortex is signed in to Nexus Mods, read from its state.v2
+        /// (VortexProfileState.Nexus, #8936): Unknown when there is no state
+        /// to read or it did not read. open and version as there.
+        /// </summary>
+        public static VortexProfileState.NexusSignIn VortexNexusSignIn(out bool open, out string version)
+        {
+            open = false; version = "";
+            try { return VortexProfileState.Nexus(VortexStateDir(), out open, out version); }
+            // What the reader throws: a file it could not open or read, or
+            // bytes that are not the LevelDB it expects.
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
+                open = false; version = "";
+                return VortexProfileState.NexusSignIn.Unknown;
+            }
+        }
+
+        /// <summary>
         /// The command Windows runs for an nxm link, from the classes the
         /// signed-in account sees (HKEY_CLASSES_ROOT, which is the account's
         /// own over the machine's). Empty when nothing handles them.
@@ -418,33 +504,25 @@ namespace Thornswood
         /// </summary>
         public const int MostPluginsWithoutCollection = 40;
 
-        /// <summary>
-        /// Read one Vortex state.v2 file as Latin1 text (every byte one char).
-        /// Same as Get-VortexStateText in scripts\mods\LoadOrder.ps1.
-        /// </summary>
-        static string VortexStateText(string path)
-        {
-            byte[] raw = File.ReadAllBytes(path);
-            var sb = new StringBuilder(raw.Length);
-            foreach (byte b in raw) sb.Append((char)b);
-            return sb.ToString();
-        }
-
         static string VortexStateDir()
         {
+            if (!string.IsNullOrEmpty(VortexStateDirForTest)) return VortexStateDirForTest;
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Vortex\\state.v2");
+                "Vortex", "state.v2");
         }
 
         /// <summary>
-        /// Vortex profile folder named <paramref name="name"/> (default Thornswood),
-        /// or null when Vortex has no such profile. Same as Get-VortexProfileDir
-        /// (#557). Throws when Vortex's state cannot be read, which is not the
-        /// same answer: on 15 November a tester's log said "Vortex profile
-        /// Thornswood was not found" while this had swallowed "MANIFEST-000565
-        /// is being used by another process" from a Vortex that was deploying
-        /// (#6229).
+        /// Vortex profile folder named <paramref name="name"/> (default
+        /// Thornswood), whether or not Vortex has written its plugins.txt yet,
+        /// or null when Vortex has no such profile (VortexProfileState.Profile,
+        /// both shapes of Vortex's state). Throws when Vortex's state cannot be
+        /// read, which is not the same answer: on 15 November a tester's log
+        /// said "Vortex profile Thornswood was not found" while this had
+        /// swallowed "MANIFEST-000565 is being used by another process" from a
+        /// Vortex that was deploying (#6229). Two profiles with the name throw
+        /// DuplicateProfileException, and a profile with no plugins.txt is the
+        /// caller's to say, so none of the three reads as no profile (#4613).
         /// </summary>
         public static string VortexProfileDir(string name)
         {
@@ -453,32 +531,7 @@ namespace Thornswood
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Vortex\\skyrimse\\profiles");
             if (!Directory.Exists(profilesRoot)) return null;
-            string stateDir = VortexStateDir();
-            if (File.Exists(Path.Combine(stateDir, "CURRENT")))
-                return VortexProfileState.Find(stateDir, profilesRoot, name);
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            if (Directory.Exists(stateDir))
-            {
-                var pairRe = new Regex(
-                    "\"profileId\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"profileName\"\\s*:\\s*\"" +
-                    Regex.Escape(name) + "\"");
-                var pairRe2 = new Regex(
-                    "\"profileName\"\\s*:\\s*\"" + Regex.Escape(name) +
-                    "\"\\s*,\\s*\"profileId\"\\s*:\\s*\"([^\"]+)\"");
-                foreach (string f in Directory.GetFiles(stateDir))
-                {
-                    string txt = VortexStateText(f);
-                    foreach (Match m in pairRe.Matches(txt)) ids.Add(m.Groups[1].Value);
-                    foreach (Match m in pairRe2.Matches(txt)) ids.Add(m.Groups[1].Value);
-                }
-            }
-            foreach (string id in ids)
-            {
-                string p = Path.Combine(profilesRoot, id);
-                if (File.Exists(Path.Combine(p, "plugins.txt"))) return p;
-                if (Directory.Exists(p)) return p;
-            }
-            return null;
+            return VortexProfileState.Profile(VortexStateDir(), profilesRoot, name);
         }
 
         public static int EnabledPlugins()
@@ -772,7 +825,10 @@ namespace Thornswood
                 {
                     string n = raw.Trim();
                     if (n.Length == 0 || n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (wanted.Contains(n) || l.Contains(n)) continue;
+                    // A paid one is stray even when a list names it: only the
+                    // four free ones are allowed (LoadOrder.FreeCreation).
+                    bool paid = LoadOrder.IsCreation(n) && !LoadOrder.IsFreeCreation(n);
+                    if ((wanted.Contains(n) && !paid) || l.Contains(n)) continue;
                     if (!File.Exists(Path.Combine(data, n))) continue;
                     if (TakesNoPlace(n) && (!lightCounts || theirs.Contains(n))) continue;
                     l.Add(n);
@@ -787,7 +843,7 @@ namespace Thornswood
         public static bool TakesNoPlace(string name)
         {
             if (name.EndsWith(".esl", StringComparison.OrdinalIgnoreCase)) return true;
-            return IsLight(Path.Combine(Paths.Game, "Data\\" + name));
+            return IsLight(Path.Combine(Paths.Game, "Data", name));
         }
 
         /// <summary>
@@ -914,6 +970,43 @@ namespace Thornswood
         /// above Play judge the same reading (#6944). Left at -1 it is read
         /// here.
         /// </summary>
+        /// <summary>
+        /// Third-party client runtime files (CEF and Node libraries) shipped by
+        /// the Thornswood Client Runtime mod under Data\Platform\Distribution that
+        /// SkyrimPlatformImpl.dll needs to load.
+        /// </summary>
+        public static readonly string[] DistributionFiles = {
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libcef.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libnode.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\chrome_elf.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\d3dcompiler_47.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libEGL.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libGLESv2.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\icudtl.dat",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\snapshot_blob.bin",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\v8_context_snapshot.bin",
+            "Data\\Platform\\Distribution\\CEF\\chrome_100_percent.pak",
+            "Data\\Platform\\Distribution\\CEF\\chrome_200_percent.pak",
+            "Data\\Platform\\Distribution\\CEF\\resources.pak",
+            "Data\\Platform\\Distribution\\CEF\\locales\\en-US.pak",
+        };
+
+        /// <summary>
+        /// Relative paths in DistributionFiles missing from <paramref name="game"/>
+        /// while SkyrimPlatform is installed there.
+        /// </summary>
+        public static List<string> MissingDistribution(string game)
+        {
+            var missing = new List<string>();
+            if (string.IsNullOrEmpty(game)) return missing;
+            bool hasPlatform = File.Exists(Path.Combine(game, "Data\\SKSE\\Plugins\\SkyrimPlatform.dll"))
+                || File.Exists(Path.Combine(game, "Data\\Platform\\Distribution\\RuntimeDependencies\\SkyrimPlatformImpl.dll"));
+            if (!hasPlatform) return missing;
+            foreach (string rel in DistributionFiles)
+                if (!File.Exists(Path.Combine(game, rel))) missing.Add(rel);
+            return missing;
+        }
+
         public static List<Check> All(Config cfg, int collectionRevision = -1)
         {
             // The game these rows are about. With the own folder chosen and not
@@ -929,12 +1022,13 @@ namespace Thornswood
             var l = new List<Check>();
             l.Add(new Check("Game build", bytes == cfg.ExpectedExeBytes, Downgrade.Describe(cfg, exe))
                   { Problem = File.Exists(exe) ? "Wrong Skyrim build" : "Skyrim not found" });
-            l.Add(new Check("Script Extender", File.Exists(Path.Combine(game, "skse64_1_6_1170.dll")), "skse64 2.2.6")
-                  { Problem = "Script Extender missing" });
+            l.Add(ScriptExtenderRow(game));
             // Advisory, so it warns and never shuts Play. See AddressLibraryRow.
             l.Add(AddressLibraryRow(game, bytes == cfg.ExpectedExeBytes));
-            l.Add(new Check("Multiplayer", File.Exists(Paths.MpClient), "SkyMP client")
-                  { Problem = "Multiplayer client missing" });
+            bool mpOk = File.Exists(Paths.MpClient);
+            bool depsOk = Paths.OwnFirst || MissingDistribution(game).Count == 0;
+            l.Add(new Check("Multiplayer", mpOk && depsOk, !mpOk ? "SkyMP client" : !depsOk ? "client dependencies missing" : "SkyMP client")
+                  { Problem = !mpOk ? "Multiplayer client missing" : "Client runtime dependencies missing" });
             // The other half of the client, and the half that connects.
             // See ClientRuntime: every row above this one asks whether a
             // file exists, and a bundle that is present but not ours is
@@ -1040,6 +1134,10 @@ namespace Thornswood
         /// </summary>
         public static string RevisionProblem(int mine, int wants)
         {
+            // Read while Vortex was open, mine is the revision Vortex had when
+            // it opened, and an update made in Vortex since cannot be seen
+            // until it closes, so a different number is not proof of either.
+            if (CollectionStateLocked) return "";
             if (mine > 0 && wants > 0)
             {
                 if (mine < wants) return "stale";
@@ -1213,10 +1311,136 @@ namespace Thornswood
             return inPlay.Any();
         }
 
-        static bool stillAskRefused;
+        // Browser helpers can outlive Skyrim itself. Reuse the same build
+        // detection, but only the game can keep the voice room open.
+        public static bool SkyrimStillRunning()
+        {
+            return skyrimForVoice.Any();
+        }
 
-        static readonly Watched<Process> inPlay = new Watched<Process>(
-            GameProcesses,
+        // Voice needs the actual Skyrim process from this installation. The
+        // broader file-lock checks also recognize games that can block Play.
+        public static Process FindVoiceGame()
+        {
+            if (string.IsNullOrEmpty(Paths.Game)) return null;
+            var expected = Path.GetFullPath(Path.Combine(Paths.Game, "SkyrimSE.exe"));
+            Process owned = null;
+            Process[] candidates = Process.GetProcessesByName("SkyrimSE");
+            try
+            {
+                foreach (Process candidate in candidates)
+                {
+                    try
+                    {
+                        if (candidate.HasExited || !string.Equals(candidate.MainModule?.FileName,
+                            expected, StringComparison.OrdinalIgnoreCase)) continue;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+                    {
+                        continue; // No verified path for this process.
+                    }
+                    if (owned != null) { owned = null; return null; }
+                    owned = candidate;
+                }
+                return owned;
+            }
+            finally
+            {
+                foreach (Process candidate in candidates)
+                    if (candidate != owned) candidate.Dispose();
+            }
+        }
+
+        static bool stillAskRefused;
+        static Process watchedSkyrim;
+        // Held from the moment the watch finds Skyrim until its exit code is
+        // read, because the Process object of a game this launcher did not
+        // start cannot give the code once the game has gone (#8889).
+        static SafeProcessHandle watchedSkyrimHandle;
+        static string skyrimExceptionExit = "";
+
+        static readonly Watched<Process> inPlay = WatchProcesses(WatchGameProcesses, RememberSkyrimExit);
+        static readonly Watched<Process> skyrimForVoice = WatchProcesses(() => GameProcesses(true));
+
+        public static string TakeSkyrimExceptionExit()
+        {
+            string result = skyrimExceptionExit;
+            skyrimExceptionExit = "";
+            return result;
+        }
+
+        static List<Process> WatchGameProcesses()
+        {
+            var processes = GameProcesses();
+            foreach (var process in processes)
+            {
+                try
+                {
+                    // A process with an unreadable path can keep files in use,
+                    // but it cannot establish a crash of this installation.
+                    if (string.Equals(process.ProcessName, "SkyrimSE", StringComparison.OrdinalIgnoreCase) && Where(process) == true)
+                    {
+                        watchedSkyrim = process;
+                        HoldWatchedSkyrim(process.Id);
+                        break;
+                    }
+                }
+                catch (Exception ex) { Swallow.Note("Checks.WatchGameProcesses, identify Skyrim", ex); }
+            }
+            return processes;
+        }
+
+        static string SkyrimExceptionExit(int status)
+        {
+            uint code = unchecked((uint)status);
+            switch (code)
+            {
+                case 0xC0000005: // STATUS_ACCESS_VIOLATION
+                case 0xC000001D: // STATUS_ILLEGAL_INSTRUCTION
+                case 0xC0000094: // STATUS_INTEGER_DIVIDE_BY_ZERO
+                case 0xC00000FD: // STATUS_STACK_OVERFLOW
+                case 0xC0000374: // STATUS_HEAP_CORRUPTION
+                case 0xC0000409: // STATUS_STACK_BUFFER_OVERRUN (also used for fast fail)
+                    return "Skyrim ended with Windows exception 0x" + code.ToString("X8") + ".";
+                default:
+                    return "";
+            }
+        }
+
+        static void HoldWatchedSkyrim(int processId)
+        {
+            watchedSkyrimHandle?.Dispose();
+            watchedSkyrimHandle = ProcessExit.Hold(processId, out string why);
+            if (watchedSkyrimHandle == null) Swallow.Say("Checks.WatchGameProcesses, hold Skyrim", why);
+        }
+
+        static void RememberSkyrimExit(Process process)
+        {
+            if (!ReferenceEquals(process, watchedSkyrim)) return;
+            watchedSkyrim = null;
+            SafeProcessHandle handle = watchedSkyrimHandle;
+            watchedSkyrimHandle = null;
+            // No handle: the watch said why when Windows refused it.
+            if (handle == null) return;
+            using (handle)
+            {
+                // Null while Skyrim still runs (the watch let go of it early
+                // and finds it again on its next look), and then why is empty.
+                int? code = ProcessExit.Code(handle, out string why);
+                if (code == null)
+                {
+                    if (why.Length > 0) Swallow.Say("Checks.GameStillRunning, exit status", why);
+                    return;
+                }
+                string status = SkyrimExceptionExit(code.Value);
+                if (status.Length > 0) skyrimExceptionExit = status;
+            }
+        }
+
+        static Watched<Process> WatchProcesses(Func<List<Process>> find, Action<Process> rememberExit = null)
+        {
+            return new Watched<Process>(
+            find,
             delegate (Process p)
             {
                 // A process that cannot be asked (access refused) is not
@@ -1232,8 +1456,10 @@ namespace Thornswood
             },
             delegate (Process p)
             {
+                if (rememberExit != null) rememberExit(p);
                 try { p.Dispose(); } catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, dispose", ex); }
             });
+        }
 
         /// <summary>
         /// The in game browser's helpers. Each one is started by Skyrim and
@@ -1259,11 +1485,20 @@ namespace Thornswood
         /// </summary>
         public static List<Process> GameProcesses()
         {
+            return GameProcesses(false);
+        }
+
+        static List<Process> GameProcesses(bool skyrimOnly)
+        {
             var l = new List<Process>();
             int mine = Process.GetCurrentProcess().Id;
 
-            var names = new List<string> { "SkyrimSE", "skse64_loader" };
-            names.AddRange(Helpers);
+            var names = new List<string> { "SkyrimSE" };
+            if (!skyrimOnly)
+            {
+                names.Add("skse64_loader");
+                names.AddRange(Helpers);
+            }
 
             // One list of the machine's processes, not one per name. Each
             // GetProcessesByName lists them all and keeps the matches, so

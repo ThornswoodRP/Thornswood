@@ -34,6 +34,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const SITE_SRC = process.argv[2] || path.join(REPO_DIR, 'site', 'server.js');
 const GAME_SRC = process.argv[3] || path.join(REPO_DIR, 'game', 'gamemode.js');
@@ -166,7 +167,7 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
   let doorSaid = false, readAt = 0, listAt = 0;
   const note = (line) => { notes.push(String(line)); };
   // The engine's whole-file write (#2740), as far as the door can tell.
-  const mp = { writeFileWhole: (p, text) => fs.writeFileSync(p, text) };
+  const mp = standInEngine({ writeFileWhole: (p, text) => fs.writeFileSync(p, text) });
   // The scratch site is plain http, so the door's https is http here, with
   // every call written down on the way past.
   const require = (m) => {
@@ -346,7 +347,7 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
     yes('the key is still nowhere in site.log', readLog().indexOf(KEY) < 0);
   } catch (e) {
     fail++;
-    console.log('FAIL  the harness itself threw: ' + (e && e.stack ? e.stack : e));
+    console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));
   }
 
   // Gone before the folder is removed, because Windows will not delete a log

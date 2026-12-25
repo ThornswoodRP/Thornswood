@@ -19,6 +19,7 @@
 // committed plugin and front plugin. Read only.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -41,7 +42,7 @@ function rig() {
   const online = [];
   const clock = { now: 1000000000000 };
   const g = {};
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
@@ -50,11 +51,11 @@ function rig() {
       return store[id];
     },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval', 'guard', 'notify', 'say',
     'var FOODS = { items: { "34c5e:Skyrim.esm": { k: "ale" } } }; function idOf(d) { return parseInt(d, 16); }\n' +
-    block + '\nreturn globalThis.__thornswoodNeeds;')(
+    'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;')(
     g, Fake, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { });
   g.__thornswoodHurt = { exposed: function () { return false; }, careChanged: function () { } };

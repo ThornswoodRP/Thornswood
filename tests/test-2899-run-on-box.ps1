@@ -58,7 +58,9 @@
      limited, with only SeChangeNotifyPrivilege, a SID of its own and a time
      limit; the tool and Make-LastPlugin.py run only in the wrapper, which
      puts itself in a job that ends what it starts; what it said and its zip
-     are read only as files of their own.
+     are read only as files of their own; one limited run at a time holds
+     the box's limited task, from before it takes away a left task until
+     it has removed its own (27 Nov 2026, two runs removed each other's).
   3c. On an elevated Windows runner, as the box's administrator is, the
      limited run runs a tool as LOCAL SERVICE: it reads the store's
      archives and cannot write one, cannot write outside the run's folder,
@@ -109,6 +111,13 @@ $r = Refused @('scripts/mods/..ps1')
 Yes 'and one whose name starts with a dot' ($r.Code -ne 0 -and $r.Text -match 'is not a Python, node or PowerShell tool')
 $r = Refused @('scripts/mods/Add-ContentRecords.py', '--note', 'say "hi"')
 Yes 'an argument with a double quote in it is refused' ($r.Code -ne 0 -and $r.Text -match 'double quote' -and $r.Text -notmatch 'artifact ')
+# An argument '{repo}/<path>' sends that file of the commit up with the run
+# (#4650); one that names no file of the checkout, or climbs out of it, is
+# refused before anything is built.
+$r = Refused @('scripts/dev/List-ArmourMaterials.py', '--categories', '{repo}/game/no-such-file.json')
+Yes 'a {repo}/ argument naming no file of the checkout is refused' ($r.Code -ne 0 -and $r.Text -match 'does not name a file of this checkout' -and $r.Text -match 'Nothing was sent' -and $r.Text -notmatch 'artifact ')
+$r = Refused @('scripts/dev/List-ArmourMaterials.py', '--categories', '{repo}/game/../../outside.json')
+Yes 'and one that climbs out of it' ($r.Code -ne 0 -and $r.Text -match 'does not name a file of this checkout' -and $r.Text -notmatch 'artifact ')
 
 # ---- 1b. the artifact carries what the chain's builders touch -----------
 # Until #2962 it held scripts, game\content, game\data, records and
@@ -117,6 +126,10 @@ Yes 'an argument with a double quote in it is refused' ($r.Code -ne 0 -and $r.Te
 # Since #5191 the list is ContentPaths.ps1's, which Build-ContentOnBox.ps1
 # reads too, run here for the whole chain's tool.
 $runText = [IO.File]::ReadAllText($runOnBox)
+Yes 'a file a {repo}/ argument names is added to what goes up, before the artifact is made' (
+    $runText.Contains("if (-not `$a.StartsWith('{repo}/')) { continue }") -and
+    $runText.IndexOf("`$a.StartsWith('{repo}/')") -lt $runText.IndexOf('$artifact = New-ThornswoodArtifact') -and
+    $runText.IndexOf("`$a.StartsWith('{repo}/')") -gt $runText.IndexOf('$paths = $content.Paths'))
 Yes 'Run-OnBox.ps1 takes what goes up and what comes back from ContentPaths.ps1' (
     $runText.Contains(". (Join-Path `$Here 'ContentPaths.ps1')") -and $runText.Contains('$content = Get-ThornswoodContentPaths -Repo $repo -Tool $tool') -and
     $runText.Contains('$paths = $content.Paths') -and $runText.Contains('$watch = $content.Watch'))
@@ -129,12 +142,17 @@ Yes 'the content-order reader carries its record validator to the box' (
 $defaultContent = Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py'
 Yes 'the initial plugin run also carries the content-order reader dependencies' (
     $defaultContent.Paths -contains 'scripts/release/RecordShape.ps1')
+Yes 'the recipe station reader''s invoked scratch helper goes with both content builders' (
+    ($paths -contains 'scripts/release/Get-ScratchDir.ps1') -and
+    ($defaultContent.Paths -contains 'scripts/release/Get-ScratchDir.ps1'))
 $chain = Get-Content -LiteralPath (Join-Path $Repo 'scripts\mods\content-tables.json') -Raw | ConvertFrom-Json
 $need = @($chain.steps | ForEach-Object { @($_.reads) + @($_.readsBack) + @($_.uses) + @($_.writes) } | Where-Object { $_ } | Sort-Object -Unique)
 $left = @($need | Where-Object { $n = [string]$_; -not @($paths | Where-Object { $n -eq $_ -or $n.StartsWith($_ + '/') }).Count })
 Yes ('every file a builder of the chain reads, uses or writes goes up (' + $need.Count + ')' + $(if ($left.Count) { ': not ' + ($left -join ', ') } else { '' })) (
     $need.Count -gt 0 -and $left.Count -eq 0)
-Yes '  game\gamemode.js among them' ($paths -contains 'game/gamemode.js')
+# Since #5348 the builders read what the parts build, not game\gamemode.js,
+# so the parts go up and the built file does not.
+Yes '  the gamemode''s source, game\gamemode, among them' ($paths -contains 'game/gamemode')
 Yes '  and the K panel''s book Build-SpellTable.ps1 reads, which until #3425 stopped the box run at the spell table' ($paths -contains 'game/ui/thornswood-skills.js')
 Yes '  and the game scripts Build-MerchantTables.js checks its tables with' (($paths -contains 'game/merchant-commissions.js') -and ($paths -contains 'game/quest-eligibility.js'))
 $writes = @($chain.steps | ForEach-Object { @($_.writes) } | Where-Object { $_ } | Sort-Object -Unique)
@@ -210,11 +228,18 @@ Yes 'a watched file outside them is listed too, a file read as itself and a fold
     $farWatch.Contains('Test-Path -LiteralPath $d -PathType Leaf'))
 $bad = @(foreach ($w in @('../outside', 'game/../..', '/etc', 'a b')) { try { [void](Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server-Dev' -Tool 'scripts/mods/Rebuild-ContentTables.ps1' -Watch @($w)); $w } catch { } })
 Yes 'and a watch that is not a plain path inside the repository is refused' ($bad.Count -eq 0)
+# A reader of what the server runs (#7483): no plugin of ours is left out,
+# so the server's Thornswood-Content.esp is copied into the Data folder.
+$farAll = Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server' -Tool 'scripts/dev/List-CellRefs.py' -Arguments @('--data', '{data}') -Own @()
+$errs = $null
+[void][Management.Automation.Language.Parser]::ParseInput($farAll, [ref]$null, [ref]$errs)
+Yes 'with no plugin of ours named (-Own nothing), the far side parses and leaves none of the server''s out (#7483)' (
+    (-not $errs -or $errs.Count -eq 0) -and $farAll.Contains('$ours = @(@() + @(') -and $far.Contains("`$ours = @(@('thornswood-content.esp') + @("))
 $ro = Get-ThornswoodArchiveReadOnlyScript
 $errs = $null
 [void][Management.Automation.Language.Parser]::ParseInput($ro, [ref]$null, [ref]$errs)
 Yes 'the archives'' read-only rule is ASCII and parses' (-not $ro.ToCharArray().Where({ [int]$_ -gt 127 }, 'First') -and (-not $errs -or $errs.Count -eq 0))
-Yes 'thirteen archives: Interface, Meshes0-1 and Textures0-8 (Patrick''s A on #2899) and _ResourcePack.bsa (#3100)' ($ThornswoodGameArchives.Count -eq 13 -and $ThornswoodGameArchives[0] -eq 'Skyrim - Interface.bsa' -and $ThornswoodGameArchives[11] -eq 'Skyrim - Textures8.bsa' -and $ThornswoodGameArchives[12] -eq '_ResourcePack.bsa')
+Yes 'fourteen archives: Interface, Meshes0-1 and Textures0-8 (Patrick''s A on #2899), _ResourcePack.bsa (#3100) and Animations (#8986)' ($ThornswoodGameArchives.Count -eq 14 -and $ThornswoodGameArchives[0] -eq 'Skyrim - Interface.bsa' -and $ThornswoodGameArchives[11] -eq 'Skyrim - Textures8.bsa' -and $ThornswoodGameArchives[12] -eq '_ResourcePack.bsa' -and $ThornswoodGameArchives[13] -eq 'Skyrim - Animations.bsa')
 $recorded = (Get-Content -LiteralPath (Join-Path $Repo 'records\skyrim-files.json') -Raw | ConvertFrom-Json).files
 Yes 'and records\skyrim-files.json holds the size and sha1 of every one of them' (-not @($ThornswoodGameArchives | Where-Object { -not $recorded.('Data\' + $_).sha1 -or -not $recorded.('Data\' + $_).bytes }).Count)
 $farSet = Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server-Dev' -Tool 'scripts/dev/Build-NpcPopulation.py' -Arguments @('--settings', '{settings}')
@@ -234,7 +259,7 @@ Yes 'an order without the store, or a name that is not a plugin''s, is refused' 
 $errs = $null
 [void][Management.Automation.Language.Parser]::ParseInput($keep, [ref]$null, [ref]$errs)
 Yes 'the keeper''s text parses' (-not $errs -or $errs.Count -eq 0)
-$keepLine = 'pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($keep))
+$keepLine = 'pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($keep)) + ' -OutputFormat Text'
 Yes ('and fits on the command line, so nothing is sent ahead of it as a file (' + $keepLine.Length + ' of 6000)') ($keepLine.Length -le 6000)
 Yes 'and reads nothing from its standard input, which on the box never closes (#3063): it waits on its end event' ($keep -notmatch '\[Console\]::In' -and $keep.Contains('while (-not $end.WaitOne(5000))'))
 Yes 'and it learns its caller is gone from a write WriteFile itself makes, not .NET''s console stream, which swallows a broken pipe' (
@@ -255,6 +280,8 @@ Yes 'a plugin the build makes that the commit does not hold yet is left out of t
     $farRec.Contains("`$unmade -notcontains `$_.ToLowerInvariant()") -and $farRec.IndexOf('$unmade = ') -lt $farRec.IndexOf("`$missing = "))
 Yes 'an error the run does not catch ends it on a STOP line (#6351)' ($far.Contains("trap { 'STOP. ' + `$_.Exception.Message"))
 $runSrc = Get-Content -LiteralPath $runOnBox -Raw
+Yes 'Run-OnBox.ps1 -AsTheServerRuns names no plugin of ours, and takes neither -Collection nor -From (#7483)' (
+    $runSrc.Contains('$own = @(if (-not $AsTheServerRuns) {') -and $runSrc.Contains("if (`$AsTheServerRuns -and (`$Collection -or `$From)) { throw"))
 Yes 'and Run-OnBox.ps1 hands that STOP line on when the run ends with no EXIT' ($runSrc.Contains("the run on the box stopped before the tool ended, so nothing was brought back: ") -and $runSrc.Contains("-Own `$own"))
 
 # ---- 2b. the limited run's text (#6879) -----------------------------------
@@ -287,6 +314,15 @@ Yes '2b the tool and Make-LastPlugin.py run in the wrapper only, never in the ad
 Yes '2b the wrapper puts itself in a job that ends what it starts, and says what it could not read' (
     $wrapText.Contains('info.Basic.LimitFlags = 0x2000;') -and $wrapText.Contains('[ThornswoodLimitedJob]::Hold()') -and
     $wrapText.IndexOf('[ThornswoodLimitedJob]::Hold()') -lt $wrapText.IndexOf('Start-Process') -and $wrapText.Contains('cannot be read by the limited account'))
+Yes '2b one limited run at a time holds the task: the lock is taken before a left task is taken away and let go only after its own is removed' (
+    $farLim.Contains("New-Object Threading.Mutex(`$false, 'Global\Thornswood Limited Build')") -and
+    $farLim.IndexOf('$limitedLock.WaitOne(0)') -lt $farLim.IndexOf('$old = @(Get-ScheduledTask') -and
+    $farLim.Contains('catch [Threading.AbandonedMutexException] { $limitedHeld = $true }') -and
+    $farLim.IndexOf('$limitedLock.ReleaseMutex()') -gt $farLim.IndexOf('try { Unregister-ScheduledTask -TaskName $limitedTask') -and
+    $farLim.IndexOf('$limitedLock.ReleaseMutex()') -lt $farLim.IndexOf("if (`$limitedWhy)"))
+Yes '2b the run reads its task through Schedule.Service, whose last run time is the run''s on Server 2022 too (#8058)' (
+    $farLim.Contains('$svc = New-Object -ComObject Schedule.Service') -and $farLim.Contains('$t = $svc.GetFolder(''\'').GetTask($limitedTask)') -and
+    $farLim.Contains('$ran = $t.LastRunTime -ge $started.AddSeconds(-5)') -and -not $farLim.Contains('Get-ScheduledTaskInfo -'))
 Yes '2b what the wrapper said and its zip are read only as files of their own, and a run with no EXIT stops' (
     $farLim.Contains("foreach (`$n in 'said.txt', 'back.zip')") -and $farLim.Contains('$it.LinkType') -and $farLim.Contains('without saying how the tool ended'))
 Yes '2b the archives get a read rule for the task''s SID on the store''s own files' ($farLim.Contains('Get-ChildItem -LiteralPath $store -File -Recurse') -and $farLim.Contains('($fsr::ReadAndExecute -bor $fsr::Synchronize)'))
@@ -371,7 +407,7 @@ if ($OnWindows) {
         $rest = @($p.StandardOutput.ReadToEnd() -split '\r?\n' | Where-Object { $_ })
         $p.WaitForExit()
         $want = @('ARG -o', 'ARG BatchMode=yes', 'ARG -o', 'ARG StrictHostKeyChecking=yes', 'ARG nobody@box.invalid',
-            ('ARG pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("'hi there'"))))
+            ('ARG pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("'hi there'")) + ' -OutputFormat Text'))
         Yes 'ssh is handed its words whole, host key checking on, the script on the command line' (($first -join '|') -eq ($want -join '|'))
         Yes 'and the far side reads its input until it is closed, then ends' (($rest -join '|') -eq 'a line in|EOF' -and $p.ExitCode -eq 0)
     } finally {
@@ -382,6 +418,7 @@ if ($OnWindows) {
 
 # ---- 3. run as on the box, under PowerShell 7 ------------------------------
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 
 # A keeper as the box runs one: PowerShell 7, the script on the
 # command line, its standard input and output pipes, an end event of its own.
@@ -621,6 +658,29 @@ exit 0
         Yes 'and a plugin of the order in neither stops the run before the tool' (
             @($lines | Where-Object { $_ -match '^STOP\. 1 plugin\(s\) of the load order this commit records are in neither .* Mod C\.esp$' }).Count -eq 1 -and -not ($lines -match '^EXIT '))
         $gone = Stop-Keeper $runKeeper
+        # A Skyrim.ccc plugin the recorded order names (docs\LOAD-ORDER-MOVE.md)
+        # is in neither the server's plugins nor the collection's store: it and
+        # its archive come from the store's Creation folder, linked, and only
+        # when the order names it.
+        $cre = Join-Path $store 'Creation'
+        New-Item -ItemType Directory -Force -Path $cre | Out-Null
+        [IO.File]::WriteAllText((Join-Path $cre 'ccBGSSSE001-Fish.esm'), 'the game''s fish')
+        [IO.File]::WriteAllText((Join-Path $cre 'ccBGSSSE001-Fish.bsa'), 'its archive')
+        [IO.File]::WriteAllText((Join-Path $cre 'ccQDRSSE001-SurvivalMode.esl'), 'not in the order')
+        $run5 = Join-Path $work 'thornswood-onbox-ea9876543210'
+        $runKeeper = Start-Keeper $run5
+        [IO.Compression.ZipFile]::CreateFromDirectory($src2, (Join-Path $run5 'tools.zip'))
+        $text = Get-ThornswoodOnBoxScript -Run $run5 -ServerRoot $server -Tool 'scripts/mods/t.ps1' -Arguments @('-Data', '{data}', '-PluginsTxt', '{plugins}') -ArchiveStore $store -Order @('Skyrim.esm', 'ccBGSSSE001-Fish.esm', 'Mod A.esp') -Collection $coll
+        [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($true)))
+        $lines = @(& $boxPs -NoProfile -ExecutionPolicy Bypass -File $file 2>&1 | ForEach-Object { "$_" })
+        foreach ($l in $lines) { Write-Host ('    ' + $l) }
+        $data5 = Join-Path $run5 'data'
+        Yes 'from the record, a Skyrim.ccc plugin the order names comes from the store''s Creation folder with its archive, linked (docs\LOAD-ORDER-MOVE.md)' (
+            ($lines -contains 'PLUGINS *ccBGSSSE001-Fish.esm|*Mod A.esp') -and ($lines -contains 'EXIT 0') -and
+            @($lines | Where-Object { $_ -match '^creation\s+ccBGSSSE001-Fish\.(esm|bsa), ccBGSSSE001-Fish\.(esm|bsa) from ' }).Count -eq 1 -and
+            [IO.File]::ReadAllText((Join-Path $data5 'ccBGSSSE001-Fish.esm')) -eq 'the game''s fish' -and [IO.File]::ReadAllText((Join-Path $data5 'ccBGSSSE001-Fish.bsa')) -eq 'its archive' -and
+            -not (Test-Path -LiteralPath (Join-Path $data5 'ccQDRSSE001-SurvivalMode.esl')))
+        $gone = Stop-Keeper $runKeeper
     } finally {
         if ($runKeeper -and -not $runKeeper.P.HasExited) { $runKeeper.P.Kill() }
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
@@ -644,6 +704,8 @@ if (-not $OnWindows) {
     $boxPs = Get-BoxPowerShell
     $work = Join-Path ([IO.Path]::GetTempPath()) ('ts-2899l-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $runKeeper = $null
+    $limitedLock = $null
+    $farP = $null
     try {
         $server = Join-Path $work 'server'
         $plugins = Join-Path $server 'plugins'
@@ -686,7 +748,26 @@ sys.exit(4)
         $text = Get-ThornswoodOnBoxScript -Run $run -ServerRoot $server -Tool 'scripts/mods/t.py' -Arguments @('--data', '{data}', $outside) -ArchiveStore $store -Limited
         $file = Join-Path $work 'far.ps1'
         [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($true)))
-        $lines = @(& $boxPs -NoProfile -ExecutionPolicy Bypass -File $file 2>&1 | ForEach-Object { "$_".Trim() })
+        # One limited run at a time: while another holds the box's limited
+        # task (this harness, holding its lock), the run waits and makes no
+        # task; it goes on once the lock is let go.
+        $limitedLock = New-Object Threading.Mutex($false, 'Global\Thornswood Limited Build')
+        try { $null = $limitedLock.WaitOne(0) } catch [Threading.AbandonedMutexException] { }
+        $farOut = Join-Path $work 'far.out'
+        $farErr = Join-Path $work 'far.err'
+        $farP = Start-Process -FilePath $boxPs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $file + '"')) -RedirectStandardOutput $farOut -RedirectStandardError $farErr -PassThru -NoNewWindow
+        # It says it waits once it reaches the lock, after laying its folder out.
+        $until = (Get-Date).AddSeconds(90)
+        while (-not $farP.HasExited -and (Get-Date) -lt $until -and -not @(Get-Content -LiteralPath $farOut -ErrorAction SilentlyContinue | Where-Object { $_ -match 'another limited run is going on the box' }).Count) { Start-Sleep -Milliseconds 500 }
+        Start-Sleep -Seconds 3
+        $waited = (-not $farP.HasExited) -and -not (Test-ScratchTask $ThornswoodLimitedTask)
+        $limitedLock.ReleaseMutex()
+        $limitedLock.Dispose()
+        $limitedLock = $null
+        $farP.WaitForExit()
+        $lines = @(@(Get-Content -LiteralPath $farOut, $farErr -ErrorAction SilentlyContinue) | ForEach-Object { "$_".Trim() })
+        Yes '3c while another limited run holds the task, the run waits, makes no task and says so, and goes on once it is let go' (
+            $waited -and @($lines | Where-Object { $_ -match '^limited\s+another limited run is going on the box' }).Count -eq 1)
         Write-Host '  the limited run said:'
         foreach ($l in $lines) { Write-Host ('    ' + $l) }
         if (@($lines | Where-Object { $_ -match 'cannot be read by the limited account' }).Count) {
@@ -698,14 +779,16 @@ sys.exit(4)
             Yes '3c what it wrote under game\ comes back, with its exit code' (($lines -contains 'CHANGED game/data/keep.json') -and ($lines -contains 'EXIT 4') -and (Test-Path -LiteralPath (Join-Path $run 'back.zip')))
             Start-Sleep -Seconds 8
             Yes '3c a process it started ended with the run' (($lines -contains 'CHILD started') -and -not (Test-Path -LiteralPath (Join-Path $run 'data\late.txt')))
-            Yes '3c the task is gone once the run is over' (-not @(Get-ScheduledTask -TaskName $ThornswoodLimitedTask -ErrorAction SilentlyContinue).Count)
+            Yes '3c the task is gone once the run is over' (-not (Test-ScratchTask $ThornswoodLimitedTask))
         }
         $gone = Stop-Keeper $runKeeper
         $runKeeper = $null
         Yes '3c the keeper removes the run''s folder, what the limited account made in it too' (($gone -contains ('GONE ' + $run)) -and -not (Test-Path -LiteralPath $run))
     } finally {
+        if ($limitedLock) { try { $limitedLock.ReleaseMutex() } catch { }; $limitedLock.Dispose() }
+        if ($farP -and -not $farP.HasExited) { $farP.Kill() }
         if ($runKeeper -and -not $runKeeper.P.HasExited) { $runKeeper.P.Kill() }
-        try { Unregister-ScheduledTask -TaskName $ThornswoodLimitedTask -Confirm:$false -ErrorAction SilentlyContinue } catch { }
+        Remove-ScratchTask $ThornswoodLimitedTask
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

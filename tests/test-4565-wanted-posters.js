@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -65,7 +66,7 @@ const P = property.replace(/\btable\('JAIL_NAME'\)/g, JSON.stringify({ whiterun:
 const GOLD = 0xF;
 const HOLD = 'whiterun';
 const CELL = '3c:Skyrim.esm';
-const ALICE = { a: 0xff000303, pid: 303, name: 'Alice Brightwater', gold: 500 };   // puts the poster up
+const ALICE = { a: 0xff000303, pid: 303, name: 'Alice Brightwater', gold: 500 };   // no guard; an old poster of hers
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob Carter', gold: 10 };            // takes the bounty
 const GUARD = { a: 0xff000101, pid: 101, name: 'Hrongar', gold: 0 };             // a guard of Whiterun
 const GUARD2 = { a: 0xff000102, pid: 102, name: 'Irileth', gold: 0 };             // another guard of Whiterun
@@ -92,7 +93,7 @@ function engine() {
   return e;
 }
 function mpOf(e) {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.filter(function (p) { return !e.away[p.pid]; }).map(function (p) { return p.a; }); }
@@ -138,7 +139,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 26, 18, 0, 0) };
@@ -235,233 +236,53 @@ function upAndTaken(dir, reward) {
 function payOut(dir, W, e, who) { settle(dir, W); e.savePack(who.a); settle(dir, W); }
 
 try {
-  // ------------------------------------------------------------------ A
-  {
-    const dir = folder(), e = engine();
-    const W = boot(dir, e);
-    const said = postWanted(dir, W, ALICE, 100);
-    const live = e.gold(ALICE) === 370;
-    const before = posters(register(dir)).length;
-    e.savePack(ALICE.a);
-    settle(dir, W);
-    const doc = register(dir), p = posters(doc);
-    yes('A1 a wanted poster takes the 30 and the 100 reward out of the pack ("' + said.slice(0, 70) + '")', live);
-    yes('A2 it is on the board only once the pack is saved, then once, holding the 100',
-        before === 0 && p.length === 1 && p[0].job === true && p[0].pay === 100 && !p[0].taken);
-    yes('A3 the 130 is on the hold\'s ledger, and the reward is held there', ledger(doc) === 130 && heldOn(doc) === 100);
-    let view = null;
-    inDir(dir, function () { view = W.boardPanel(BOB.a, BOB.pid); });
-    const row = view && view.wall.filter(function (r) { return r.wanted; })[0];
-    yes('A4 the wall shows it as a wanted poster with its reward, and Bob is no guard there',
-        !!row && row.reward === 100 && row.job && view.bountyGuard === false);
-    inDir(dir, function () { view = W.boardPanel(GUARD.a, GUARD.pid); });
-    yes('A5 a guard of the hold is told they confirm bounties there', !!view && view.bountyGuard === true && view.guard === true);
-    inDir(dir, function () { view = W.boardPanel(JARL.a, JARL.pid); });
-    yes('A6 the Jarl takes posters down there but confirms no bounty', !!view && view.guard === true && view.bountyGuard === false);
-
-    const r0 = postWanted(dir, W, ALICE, 0);
-    yes('A7 a bounty of nothing is refused, and nothing is taken ("' + r0.slice(0, 60) + '")',
-        /^A bounty is a whole number of gold, above nothing/.test(r0) && e.gold(ALICE) === 370 && posters(register(dir)).length === 1);
-    const poor = postWanted(dir, W, POOR, 50);
-    e.savePack(POOR.a);
-    settle(dir, W);
-    yes('A8 a poster whose gold is not there is refused, and nothing is taken ("' + poor.slice(0, 60) + '")',
-        /80 gold/.test(poor) && e.gold(POOR) === 40 && posters(register(dir)).length === 1);
-  }
-
-  // ------------------------------------------------------------------ B
+  // New written bounty: posting only charges the board fee, including across restart.
   {
     const dir = folder(), e = engine();
     let W = boot(dir, e);
-    postWanted(dir, W, ALICE, 100);
-    e.restart();   // the server stops before the pack's take is saved
-    W = boot(dir, e);
-    settle(dir, W);
-    settle(dir, W);
-    const doc = register(dir);
-    yes('B1 a restart before the pack is saved: the gold is still in the pack and no poster is up',
-        e.gold(ALICE) === 500 && posters(doc).length === 0 && ledger(doc) === 0);
-  }
-  {
-    const dir = folder(), e = engine();
-    let W = boot(dir, e);
-    postWanted(dir, W, ALICE, 100);
-    e.savePack(ALICE.a);
-    e.restart();   // the pack is saved, and the server stops before the register is written
-    W = boot(dir, e);
-    settle(dir, W);
-    settle(dir, W);
-    const doc = register(dir);
-    yes('B2 a restart after the pack is saved: the gold is out of the pack and the poster is up, once',
-        e.gold(ALICE) === 370 && posters(doc).length === 1 && ledger(doc) === 130 && heldOn(doc) === 100);
-  }
-
-  // ------------------------------------------------------------------ C
-  {
-    const dir = folder();
-    const s = upAndTaken(dir);
-    const e = s.e, W = s.W;
-    const byPoster = command(dir, W, ALICE, '/job done 1');
-    const byJarl = command(dir, W, JARL, '/job done 1');
-    const byBob = command(dir, W, BOB, '/job done 1');
-    let doc = register(dir);
-    yes('C1 the one who put it up cannot confirm it ("' + byPoster.slice(0, 60) + '")',
-        /Only a guard of whiterun confirms/.test(byPoster) && !posters(doc)[0].down);
-    yes('C2 nor can the Jarl, or the one who took it', /Only a guard/.test(byJarl) && /Only a guard/.test(byBob) &&
-        !posters(doc)[0].down && posters(doc)[0].pay === 100);
-    const ok = command(dir, W, GUARD, '/job done 1');
-    payOut(dir, W, e, BOB);
-    doc = register(dir);
-    yes('C3 a guard of the hold confirms it, and the 100 is in Bob\'s pack ("' + ok.slice(0, 60) + '")',
-        /Confirmed/.test(ok) && e.gold(BOB) === 110 && owedTo(doc, BOB) === 0);
-    yes('C4 the poster comes down as done, by that guard, and the fee stays with the hold',
-        !!posters(doc)[0].down && posters(doc)[0].paid === 100 && Number(posters(doc)[0].doneBy) === GUARD.pid &&
-        ledger(doc) === 30 && heldOn(doc) === 0);
-    const again = command(dir, W, GUARD2, '/job done 1');
-    payOut(dir, W, e, BOB);
-    yes('C5 confirming it again pays nothing more', /taken down/.test(again) && e.gold(BOB) === 110 && ledger(register(dir)) === 30);
-  }
-  {
-    const dir = folder(), e = engine();
-    const W = boot(dir, e);
-    postWanted(dir, W, ALICE, 60);
-    e.savePack(ALICE.a);
-    settle(dir, W);
-    command(dir, W, GUARD2, '/take 1');
-    const self = command(dir, W, GUARD2, '/job done 1');
-    yes('C6 a guard who took the bounty cannot confirm it themselves ("' + self.slice(0, 60) + '")',
-        /You took that bounty yourself/.test(self) && !posters(register(dir))[0].down);
-    let view = null;
-    inDir(dir, function () { view = W.boardPanel(GUARD2.a, GUARD2.pid); });
-    const row = view && view.wall.filter(function (r) { return r.wanted; })[0];
-    yes('C7 and their panel marks it as theirs, so it offers them no Confirm', !!row && row.held === true);
-    command(dir, W, GUARD, '/job done 1');
-    payOut(dir, W, e, GUARD2);
-    yes('C8 another guard confirms it, and the guard who earned it is paid', e.gold(GUARD2) === 60);
-  }
-  {
-    const dir = folder(), e = engine();
-    const W = boot(dir, e);
-    postWanted(dir, W, GUARD3, 60);
+    yes('somebody who is not a guard cannot put a poster up, and pays nothing',
+      /Only a Guard/.test(postWanted(dir, W, ALICE, 100)) && e.gold(ALICE) === 500 && !(register(dir).debits || []).length);
+    postWanted(dir, W, GUARD3, 100);
+    yes('posting costs the board fee only', e.gold(GUARD3) === 470 && posters(register(dir)).length === 0);
     e.savePack(GUARD3.a);
-    settle(dir, W);
-    command(dir, W, BOB, '/take 1');
-    const own = command(dir, W, GUARD3, '/job done 1');
-    yes('C8b a guard who put the poster up cannot confirm its bounty ("' + own.slice(0, 60) + '")',
-        /You put that poster up yourself/.test(own) && !posters(register(dir))[0].down && posters(register(dir))[0].pay === 60);
-    command(dir, W, GUARD, '/job done 1');
-    payOut(dir, W, e, BOB);
-    yes('C8c another guard of the hold confirms it, and the taker is paid', e.gold(BOB) === 70);
-  }
-  {
-    const dir = folder();
-    const s = upAndTaken(dir);
-    const e = s.e, W = s.W;
-    e.away[BOB.pid] = true;
-    command(dir, W, GUARD, '/job done 1');
-    settle(dir, W);
-    haulTick(dir, W);
-    let doc = register(dir);
-    yes('C9 confirmed while the taker is away, the 100 stays held for them', e.gold(BOB) === 10 &&
-        posters(doc)[0].owed === 100 && heldOn(doc) === 100);
-    delete e.away[BOB.pid];
-    haulTick(dir, W);
-    payOut(dir, W, e, BOB);
-    doc = register(dir);
-    yes('C10 and it is in their pack when they are back, once', e.gold(BOB) === 110 && !posters(doc)[0].owed &&
-        heldOn(doc) === 0 && owedTo(doc, BOB) === 0 && ledger(doc) === 30);
-  }
-
-  // ------------------------------------------------------------------ D
-  {
-    const dir = folder();
-    const s = upAndTaken(dir);
-    const e = s.e;
-    let W = s.W;
-    command(dir, W, GUARD, '/job done 1');
-    settle(dir, W);   // the bounty is written into Bob's pack, not yet saved
     e.restart();
-    W = boot(dir, e);
+    W = boot(dir, e); settle(dir, W); settle(dir, W);
     let doc = register(dir);
-    const owed = owedTo(doc, BOB);
-    payOut(dir, W, e, BOB);
+    yes('saved posting survives restart once, with a written bounty and no escrow', posters(doc).length === 1 &&
+      posters(doc)[0].bounty === 100 && posters(doc)[0].pay === 0 && ledger(doc) === 0 && doc.courtBook.holds[HOLD].total===15 && heldOn(doc) === 0);
+    command(dir, W, BOB, '/take 1');
+    let view; inDir(dir, () => { view = W.boardPanel(BOB.a, BOB.pid); });
+    yes('regular viewers see Taken and the written bounty', view.wall[0].taken === 'Taken' && view.wall[0].reward === 100);
+    inDir(dir, () => { view = W.boardPanel(GUARD.a, GUARD.pid); });
+    yes('guard sees the taker name', view.wall[0].taken === BOB.name);
+    const outsider = command(dir, W, BOB, '/job done 1');
+    yes('ordinary taker cannot settle the board', /Only a guard/.test(outsider));
+    const ok = command(dir, W, GUARD, '/job done 1');
     doc = register(dir);
-    yes('D1 a restart before Bob\'s pack is saved: the bounty is still owed, then paid once (' + owed + ' owed)',
-        owed === 100 && e.gold(BOB) === 110 && owedTo(doc, BOB) === 0);
-  }
-  {
-    const dir = folder();
-    const s = upAndTaken(dir);
-    const e = s.e;
-    let W = s.W;
+    yes('guard settles the paper without moving gold', /settled in play/.test(ok) && !!posters(doc)[0].down &&
+      e.gold(GUARD3) === 470 && e.gold(BOB) === 10 && ledger(doc) === 0 && doc.courtBook.holds[HOLD].total===15 && heldOn(doc) === 0);
     command(dir, W, GUARD, '/job done 1');
-    settle(dir, W);
-    e.savePack(BOB.a);
-    e.restart();   // Bob's pack is saved with the 100, and the server stops before the register is written
-    W = boot(dir, e);
-    settle(dir, W);
-    settle(dir, W);
-    e.savePack(BOB.a);
-    settle(dir, W);
-    const doc = register(dir);
-    yes('D2 a restart after Bob\'s pack is saved: the 100 is in his pack and owed no more, so it is never paid twice',
-        e.gold(BOB) === 110 && owedTo(doc, BOB) === 0);
+    yes('repeat settlement does nothing', e.gold(BOB) === 10);
   }
-
-  // ------------------------------------------------------------------ E
+  // Old escrow format remains payable after this update. Seed an exact legacy row, holding 100 gold.
   {
-    const dir = folder(), e = engine();
-    const W = boot(dir, e);
-    postWanted(dir, W, ALICE, 100);
-    e.savePack(ALICE.a);
-    settle(dir, W);
-    const own = command(dir, W, ALICE, '/unpin 1');
-    const bob = command(dir, W, BOB, '/unpin 1');
-    let doc = register(dir);
-    yes('E1 the one who put it up cannot take it down, nor can anybody else ("' + own.slice(0, 60) + '")',
-        /Only a guard of whiterun or its Jarl takes a wanted poster down/.test(own) && /Only a guard/.test(bob) &&
-        !posters(doc)[0].down && heldOn(doc) === 100);
-    const jarl = command(dir, W, JARL, '/unpin 1');
-    payOut(dir, W, e, ALICE);
-    doc = register(dir);
-    yes('E2 the Jarl takes it down, and the 100 goes back to whoever put it up ("' + jarl.slice(0, 70) + '")',
-        !!posters(doc)[0].down && e.gold(ALICE) === 470 && heldOn(doc) === 0);
-    yes('E3 the 30 fee stays with the hold', ledger(doc) === 30);
+    const dir = folder(), e = engine(), doc = register(dir);
+    doc.funds[HOLD] = 130;
+    doc.notices[HOLD] = [{by:ALICE.pid, name:ALICE.name, title:'Old bounty', text:'Old work', at:clock.t,
+      wanted:true,job:true,pay:100,taken:BOB.pid,takenName:BOB.name}];
+    fs.writeFileSync(path.join(dir,'private','property.json'),JSON.stringify(doc));
+    let W=boot(dir,e);
+    command(dir,W,GUARD,'/job done 1'); settle(dir,W); e.savePack(BOB.a);
+    e.restart(); W=boot(dir,e); settle(dir,W); settle(dir,W);
+    yes('existing escrow bounty is paid once and remains settled across restart',e.gold(BOB)===110 &&
+      ledger(register(dir))===30 && heldOn(register(dir))===0);
   }
   {
-    const dir = folder();
-    const s = upAndTaken(dir, 80);
-    const e = s.e, W = s.W;
-    command(dir, W, GUARD, '/unpin 1');
-    payOut(dir, W, e, ALICE);
-    let doc = register(dir);
-    let view = null;
-    inDir(dir, function () { view = W.boardPanel(BOB.a, BOB.pid); });
-    yes('E4 a guard takes down a poster somebody has taken, the 80 goes back, and it is off the taker\'s list',
-        !!posters(doc)[0].down && e.gold(ALICE) === 500 - 30 && heldOn(doc) === 0 && !!view && view.jobs.length === 0);
-    const late = command(dir, W, GUARD2, '/job done 1');
-    yes('E5 a poster taken down pays no bounty after', /taken down/.test(late) && e.gold(BOB) === 10);
-  }
-  {
-    const dir = folder(), e = engine();
-    const W = boot(dir, e);
-    postWanted(dir, W, ALICE, 100);
-    e.savePack(ALICE.a);
-    settle(dir, W);
-    e.away[ALICE.pid] = true;
-    command(dir, W, GUARD, '/unpin 1');
-    settle(dir, W);
-    haulTick(dir, W);
-    let doc = register(dir);
-    yes('E6 taken down while the one who put it up is away, the 100 is held for them', e.gold(ALICE) === 370 &&
-        posters(doc)[0].owed === 100 && posters(doc)[0].owedFor === 'wanted');
-    delete e.away[ALICE.pid];
-    haulTick(dir, W);
-    const owedLine = ((register(dir).owing || {})[String(ALICE.pid)] || []).map(function (r) { return r.line; }).join(' ');
-    payOut(dir, W, e, ALICE);
-    doc = register(dir);
-    yes('E7 and back in their pack when they are, with a line that says it was a wanted poster ("' + owedLine.slice(0, 70) + '")',
-        e.gold(ALICE) === 470 && /your wanted poster in whiterun was taken down/.test(owedLine) && heldOn(doc) === 0);
+    const dir = folder(), e = engine(), W=boot(dir,e);
+    postWanted(dir,W,GUARD3,100); e.savePack(GUARD3.a); settle(dir,W);
+    command(dir,W,BOB,'/take 1'); command(dir,W,GUARD,'/unpin 1');
+    yes('taking down a new bounty does not refund the written reward',e.gold(GUARD3)===470 &&
+      ledger(register(dir))===0 && register(dir).courtBook.holds[HOLD].total===15 && !!posters(register(dir))[0].down);
   }
 } catch (err) {
   // A check that throws is a failed check, and the count below still prints.

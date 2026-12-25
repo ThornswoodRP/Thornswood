@@ -17,7 +17,7 @@ function compose(title,text,job){
  p.api=p.win.thornswoodBoard;p.feed=()=>p.api.setData({board:prop().boardPanel(a,1000)});p.feed();p.api.open();
  p.doc.querySelector('[data-do="compose"]').click();
  if(job)p.doc.getElementById('ts-board-k-job').click();
- for(const [id,value]of[['title',title],['text',text],['reward',job?'15':'']]){
+ for(const [id,value]of[['title',title],['text',text],...(job?[['reward','15']]:[])]){
   const field=p.doc.getElementById('ts-board-'+id);field.value=value;p.fire(field,'input');
  }
  p.send=()=>{p.doc.querySelector('[data-do="send"]').click();return p.sent.at(-1)||'';};

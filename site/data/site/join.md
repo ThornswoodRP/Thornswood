@@ -73,8 +73,8 @@ for, no second password, and no form on this site.
 One file, from the [Downloads](/downloads) page. Download it and run it.
 
 It is small because the mods are not in it. It fetches Thornswood's own content
-while you watch, about half a gigabyte, and a connection that drops carries on
-where it stopped rather than starting again. It puts in the launcher, the
+while you watch, and a connection that drops carries on where it stopped rather
+than starting again. It puts in the launcher, the
 script extender and Thornswood's own content, and nothing else.
 
 ## 3. Downgrade, if your Skyrim is on another build
@@ -99,12 +99,17 @@ server was built against and names its number. Install that revision, not a
 newer one Nexus may show first: a newer one keeps Play shut until the server
 catches up.
 
+No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+and install it. Open Vortex, log in to Nexus Mods in it with the same account,
+and let it handle Nexus download links when it offers to. Then press **Add to
+Vortex** on the collection's page, and Nexus hands the collection to Vortex.
+
 A new Nexus account has two stops before Vortex can start. First, some of the
 collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
 asks you to verify your age first. Second, on a free account Vortex opens
 each file's page on Nexus and you press **Slow download** there, once for
-each file: 120 files, from 111 mods. A Premium account downloads them without
+each file: 87 files, from 81 mods. A Premium account downloads them without
 pressing anything.
 
 After that, Vortex takes it from there: it makes a profile for Thornswood,
@@ -139,13 +144,13 @@ says so. For Thornswood's own plugin **Fix** downloads the latest release's
 copy; for another author's mod it names the mod to update or reinstall in
 Vortex.
 
-The first time you press Play, and again after the collection changes, the
-launcher builds Thornswood's animation and body files on your computer before
-the game starts. Its status line reads **Building Thornswood's animation and
-body files** while it works, and it takes a few minutes, so leave it be. If the
-build stops, a box says why and the game does not start. The launcher log on
-the Diagnostics page has each step it took, and the [help](/help) page says
-what to do.
+Thornswood's animation, body and outfit files are built once by the team, so
+nothing is built on your computer. They come from https://thornswood.net once
+you are signed in with Discord: the first Play fetches them, and the first Play
+after an update fetches any that changed, before the game starts. If a box says a body in
+Thornswood's game folder is nude, the game does not start: press **Fix** on the
+Diagnostics page, which puts Thornswood's own files back, and the
+[help](/help) page says more.
 
 Then the game loads to its main menu and lists your characters, with an empty
 slot for a new one. Pick one and you are in. There is no address to type and
@@ -153,18 +158,24 @@ no password to remember.
 
 ## Your first character
 
-A new character arrives in a quiet stone hall in a tunic and boots, and the
+Thornswood starts in 4E 205, shortly after the Skyrim Civil War and the
+Dragon Crisis. Think about where your character was during those events and
+what they need now. The [world guide](https://thornswood.net/world) explains
+the setting.
+
+A new character arrives in the creation cellar in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a
 name that belongs in Skyrim.
 
-When you close it, the panel behind **K** opens on its own. It holds the three
-choices on the [Professions](/classes) page, your class, your profession and
-the half of it you will make your own, and the town you start in: Whiterun,
-Riften, Solitude, Windhelm, Markarth, Falkreath, Morthal, Dawnstar or
-Winterhold.
+When you close it, the panel to make your character opens on its own. It holds the three
+choices on the [Professions](/classes) page: your class, your profession and
+the half of it you will make your own.
 
-Only the town has to be chosen before you leave the hall, and choosing it
-sends you there. You arrive at a quiet spot in or near the town, not in its
+Where you start is the cellar door you open. There are nine, one for each
+hold: Whiterun, Riften, Solitude, Windhelm, Markarth, Falkreath, Morthal,
+Dawnstar and Winterhold. Press **Go to the doors** on the panel's Review page,
+open the door of the hold you want, and the panel asks whether you are ready.
+Press **Begin** and you arrive at a quiet spot in or near that town, not in its
 inn: the stables or the carriage stop at Whiterun, Solitude, Windhelm and
 Riften, Understone Keep in Markarth, and a quiet corner of each of the other
 four. The town cannot be changed afterwards.
@@ -178,7 +189,7 @@ You start with the clothes you stand in and forty gold, once. A Miner, a
 Farmer, a Fisher and a Woodworker are handed the tool their work needs the
 moment they pick it. Everything else you earn, make, buy or are given.
 
-The same panel is behind **K** from then on: your rank, your recipe book and
+The same pages are in the menu on **Escape** from then on: your rank, your recipe book and
 your skill points.
 
 ---

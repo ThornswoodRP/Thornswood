@@ -18,6 +18,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const url = require('url');
 
 function find() {
   const tries = [];
@@ -52,15 +53,33 @@ function version(exe) {
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /* Runs expression in a blank page and gives back its value (returnByValue).
+
+   The page is a file of its own in the temp folder (page.html), opened from
+   a file: address with --allow-file-access-from-files, so an expression
+   reads the files it needs itself, by their fileUrl, with readText's lines
+   in the page. Nothing a harness read from disk is sent over the DevTools
+   socket, only the expression and the addresses in it: CodeQL counted the
+   socket as a network request carrying file data (js/file-access-to-http,
+   alert 334) while the harnesses read each page script in node and put its
+   text in the expression.
+
    ms is the whole run's time, Chrome's start with it: on a runner with every
    core busy, Chrome took more than the 20 s its start once had of its own
-   (gate run 41503513653), and a start that is only slow is no failure. */
-async function evaluate(exe, expression, ms) {
+   (gate run 41503513653), and a start that is only slow is no failure.
+
+   seen, when a harness gives it, is { width, height }: the window's size, and
+   what the page's window.shownAt(points) needs. That hands an expression the
+   colour [r, g, b] the screen shows at each [x, y], off a screenshot, which is
+   the only way to know that nothing is painted over a place. */
+async function evaluate(exe, expression, ms, seen) {
   const limit = ms || 60000;
   const by = Date.now() + limit;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-chrome-'));
+  const blank = path.join(dir, 'page.html');
+  fs.writeFileSync(blank, '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
   const chrome = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
-    '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'],
+    '--no-default-browser-check', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0',
+    '--user-data-dir=' + dir, 'about:blank'],
   { stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   let browserWs = '';
@@ -94,24 +113,98 @@ async function evaluate(exe, expression, ms) {
     if (!page) { throw new Error('Chrome has no page to run in'); }
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('no DevTools socket')); });
-    const answer = new Promise((ok, bad) => {
-      const late = setTimeout(() => bad(new Error('Chrome gave no answer in ' + Math.round(limit / 1000) + ' s')), Math.max(0, by - Date.now()));
-      ws.onmessage = (ev) => {
-        const m = JSON.parse(ev.data);
-        if (m.id !== 1) { return; }
-        clearTimeout(late);
-        if (m.error) { bad(new Error(JSON.stringify(m.error))); return; }
-        if (m.result.exceptionDetails) { bad(new Error('the page threw: ' + JSON.stringify(m.result.exceptionDetails))); return; }
-        ok(m.result.result.value);
-      };
+    // One thing waited for at a time: the answer to a call, by its id, or
+    // the load of the navigation that call started, by its loader id. A load
+    // that comes before the navigation's own answer is kept until asked.
+    let waiting = null;
+    let last = 0;
+    const loads = new Set();
+    function settle(w, error, result) { waiting = null; if (error) { w.bad(error); } else { w.ok(result); } }
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.method === 'Page.lifecycleEvent' && m.params.name === 'load') {
+        loads.add(m.params.loaderId);
+        if (waiting && waiting.loader === m.params.loaderId) { settle(waiting, null, m.params); }
+        return;
+      }
+      if (waiting && m.id !== undefined && m.id === waiting.id) {
+        settle(waiting, m.error ? new Error(JSON.stringify(m.error)) : null, m.result);
+      }
+    };
+    const late = setTimeout(async () => {
+      const w = waiting;
+      if (!w) { return; }
+      waiting = null; // an answer from here on is too late
+      const state = await stillRuns(page.webSocketDebuggerUrl);
+      w.bad(new Error('Chrome gave no answer to ' + w.what + ' in ' + Math.round(limit / 1000) + ' s. ' + state + ' It said:\n' + said));
+    }, Math.max(0, by - Date.now()));
+    const call = (method, params) => new Promise((ok, bad) => {
+      waiting = { id: ++last, what: method, ok: ok, bad: bad };
+      ws.send(JSON.stringify({ id: last, method: method, params: params || {} }));
     });
-    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expression, awaitPromise: true, returnByValue: true } }));
-    const value = await answer;
+    let value;
+    try {
+      await call('Page.enable');
+      await call('Page.setLifecycleEventsEnabled', { enabled: true });
+      const went = await call('Page.navigate', { url: fileUrl(blank) });
+      if (went.errorText) { throw new Error('Chrome did not open its page: ' + went.errorText); }
+      if (!loads.has(went.loaderId)) {
+        await new Promise((ok, bad) => { waiting = { loader: went.loaderId, what: 'the load of its page', ok: ok, bad: bad }; });
+      }
+      const run = async (text) => {
+        const r = await call('Runtime.evaluate', { expression: text, awaitPromise: true, returnByValue: true });
+        if (r.exceptionDetails) { throw new Error('the page threw: ' + JSON.stringify(r.exceptionDetails)); }
+        return r.result.value;
+      };
+      if (seen) {
+        await call('Emulation.setDeviceMetricsOverride', { width: seen.width, height: seen.height, deviceScaleFactor: 1, mobile: false });
+        // One thing is waited for at a time, so the expression stops where it
+        // asks for a picture and goes on once it is handed one.
+        await run('window.shownAt = (points) => new Promise((ok, bad) => { window.__asked({ points, ok, bad }); }); ' +
+          'window.__next = () => new Promise((ok) => { window.__asked = (a) => { window.__ask = a; ok(true); }; window.__over = () => ok(false); }); ' +
+          'window.__step = window.__next(); 0');
+        await run('window.__done = (0, eval)(' + JSON.stringify(expression) + '); Promise.resolve(window.__done).then(() => window.__over(), () => window.__over()); 0');
+        while (await run('window.__step')) {
+          const shot = await call('Page.captureScreenshot', { format: 'png' });
+          await run('window.__step = window.__next(); (' + coloursAt + ')(' + JSON.stringify(shot.data) + ', window.__ask); 0');
+        }
+        value = await run('window.__done');
+      } else {
+        value = await run(expression);
+      }
+    } finally {
+      clearTimeout(late);
+    }
     ws.close();
     return value;
   } finally {
     await close(chrome, exited, browserWs, dir);
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/* What a page that gave no answer is doing, asked over a connection of its
+   own: a page that still runs script waits for something its expression
+   started, and one that does not is stopped itself (#9986). */
+async function stillRuns(pageWs) {
+  let ws = null, over = null;
+  const answer = new Promise((ok, bad) => {
+    over = setTimeout(() => ok(null), 5000);
+    ws = new WebSocket(pageWs);
+    ws.onerror = () => bad(new Error('no DevTools socket'));
+    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true,
+      expression: 'document.readyState + ", " + document.visibilityState + ", " + Math.round(performance.now()) + " ms old"' } }));
+    ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id === 1) { ok(m); } };
+  });
+  try {
+    const m = await answer;
+    if (!m) { return 'Asked again, the page ran no script for 5 s.'; }
+    return 'Asked again, the page still runs script (' + (m.result && m.result.result ? m.result.result.value : JSON.stringify(m.error)) + ').';
+  } catch (e) {
+    return 'The page could not be asked again: ' + e.message + '.';
+  } finally {
+    clearTimeout(over);
+    if (ws) { ws.close(); }
   }
 }
 
@@ -145,4 +238,31 @@ async function close(chrome, exited, browserWs, dir) {
   if (r.status !== 0) { throw new Error('Chrome left processes on its profile after it closed: ' + ((r.stdout || '') + (r.stderr || '')).trim()); }
 }
 
-module.exports = { find: find, version: version, evaluate: evaluate };
+/* In the page: the colours of a screenshot at the points an expression asked for. */
+function coloursAt(png, ask) {
+  const picture = new Image();
+  picture.onerror = () => ask.bad(new Error('the screenshot could not be read'));
+  picture.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = picture.width; c.height = picture.height;
+    const at = c.getContext('2d');
+    at.drawImage(picture, 0, 0);
+    ask.ok(ask.points.map((p) => Array.from(at.getImageData(Math.round(p[0]), Math.round(p[1]), 1, 1).data).slice(0, 3)));
+  };
+  picture.src = 'data:image/png;base64,' + png;
+}
+
+/* The address a page in evaluate reads a file at. */
+function fileUrl(file) {
+  return url.pathToFileURL(path.resolve(file)).href;
+}
+
+/* The page's side of fileUrl: put this in an expression and call
+   readText(address) for the file's text, with any CR taken out, as the
+   harnesses read their sources. A file that cannot be read throws. */
+const readText = 'function readText(address) {' +
+  ' var x = new XMLHttpRequest(); x.open("GET", address, false); x.send();' +
+  ' if (x.status !== 0 && x.status !== 200 || !x.responseText) { throw new Error("the page could not read " + address); }' +
+  ' return x.responseText.split(String.fromCharCode(13)).join(""); }';
+
+module.exports = { find: find, version: version, evaluate: evaluate, fileUrl: fileUrl, readText: readText };

@@ -34,6 +34,8 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('./site-files');
+const hubPage = require('./fixtures/hub-page');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -73,7 +75,7 @@ const ctx = {
   clearInterval: () => { },
   __thornswoodAskSite: (route, body, done) => { asked.push({ route, body: JSON.parse(JSON.stringify(body)) }); done(siteSays.why, siteSays.doc); },
   __thornswoodLedger: { takeBack: (actorId, record, n, by) => { ledgerRows.push({ actorId, record, n, by }); } },
-  mp: {
+  mp: standInEngine({
     makeProperty: (name, opts) => { ctx.made.push({ name, opts }); },
     getActorsByProfileId: (pid) => Object.keys(actors).filter((k) => actors[k].pid === pid).map(Number),
     getIdFromDesc: (d) => ({ 'f:Skyrim.esm': GOLD, '12eb7:Skyrim.esm': SWORD })[d] || 0,
@@ -89,7 +91,7 @@ const ctx = {
       if (prop === 'inventory') actors[id].inv = JSON.parse(JSON.stringify(v));
       else actors[id].props[prop] = JSON.parse(JSON.stringify(v));
     }
-  },
+  }),
   said: [], intervals: [], made: []
 };
 ctx.globalThis = ctx;
@@ -232,7 +234,6 @@ function ask(method, where, headers, bodyText) {
     req.end();
   });
 }
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 (async () => {
   const srv = spawn(process.execPath, ['-r', path.join(sdir, 'stub.js'), 'server.js'], {
@@ -247,15 +248,18 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
+    // Until it says its port or stops, with no clock of its own (#5882).
     let up = false;
-    for (let i = 0; i < 200; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
     const origin = 'http://127.0.0.1:' + PORT;
     const asAdmin = { cookie: cookieFor(OWNER_ID, 'Owner'), 'content-type': 'application/json', origin: origin };
+    const ledgerKey = { 'content-type': 'application/json', 'x-thornswood-key': BOTKEY };
+    const nowLedger = Date.now();
+    for (const [srv, pid] of [['main', 102], ['dev', 7]]) {
+      const pushed = await ask('POST', (srv === 'dev' ? '/dev' : '') + '/api/ledger', ledgerKey, JSON.stringify({ key: BOTKEY, rows: [{ kind: 'take', at: nowLedger, to: { pid, name: 'test' }, gold: 1 }] }));
+      yes('test fixture ledger row accepted', pushed.status === 200);
+    }
     const asLore = { cookie: cookieFor(LORE_ID, 'Lore'), 'content-type': 'application/json', origin: origin };
     const good = { server: 'main', profileId: 102, record: 'gold', count: 5000, why: 'duped through the trade bug' };
 
@@ -274,6 +278,8 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
         r.status === 200 && r.json.row.state === 'waiting' && r.json.row.record === 'f:Skyrim.esm' &&
         r.json.row.name === 'gold' && r.json.row.whoName === 'Bjorn' && r.json.row.byName === 'Owner');
     const id = r.json.row.id;
+    r = await ask('POST', '/api/staff/takeback', asAdmin, JSON.stringify(Object.assign({}, good, { profileId: 45678 })));
+    yes('missing ledger profile refused before ask is created', r.status === 400);
     r = await ask('POST', '/api/staff/takeback', asAdmin, JSON.stringify(Object.assign({}, good, { server: 'dev', profileId: 7, record: '12eb7:Skyrim.esm', count: 1, name: 'Iron Sword' })));
     const devId = r.json.row.id;
 
@@ -283,7 +289,7 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     r = await ask('POST', '/api/takeback', key, JSON.stringify({ done: [] }));
     yes('with it, the main server gets its own ask and not dev\'s',
         r.status === 200 && r.json.waiting.length === 1 && r.json.waiting[0].id === id && r.json.waiting[0].count === 5000 &&
-        r.json.waiting[0].record === 'f:Skyrim.esm');
+        r.json.waiting[0].record === 'f:Skyrim.esm' && r.json.waiting[0].byId === OWNER_ID);
     r = await ask('POST', '/dev/api/takeback', key, JSON.stringify({ done: [{ id: id, ok: true, took: 5000 }] }));
     yes('the dev server cannot close main\'s ask, and gets its own', r.status === 200 &&
         r.json.waiting.length === 1 && r.json.waiting[0].id === devId);
@@ -307,6 +313,24 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
         tb.length === 2 && tb[0].did === 'takeback' && tb[0].byName === 'Owner' && tb[0].whoName === 'Bjorn' && tb[0].who === 102 &&
         /^4200 of the 5000 gold asked, on the main server \(they held 4200\): duped through the trade bug$/.test(tb[0].why) &&
         tb[1].did === 'takebackfailed' && /no character with profile 7/.test(tb[1].why));
+
+    /* The hub asks the ledger for the profile first, so a mistyped number is
+       caught before anybody says yes to it (#9206). */
+    const row = { server: 'main', at: Date.now(), kind: 'trade', from: { pid: 7, name: 'Bjorn' }, to: { pid: 9, name: 'Aela' }, gold: 5, things: [] };
+    const hub = await hubPage({ path: '/ledger', answer: (at) =>
+      at.startsWith('/api/ledger') ? { status: 200, body: { rows: /[?&]q=45678(&|$)/.test(at) ? [] : [row] } } :
+      at === '/api/staff/takeback' ? { status: 200, body: { ok: true, rows: [] } } : undefined }).ready();
+    const fill = (pid) => { hub.type('#tbpid', pid); hub.type('#tbrec', 'gold'); hub.type('#tbn', '5000'); hub.type('#tbwhy', 'duped'); };
+    const asks = () => hub.sent('/api/staff/takeback').filter((c) => c.method === 'POST');
+    fill('45678'); hub.press('#tbgo'); await hub.settle();
+    yes('the hub refuses a profile the ledger does not hold, before it asks anything',
+        hub.text('tbsaid') === 'Profile 45678 is not in the ledger on Main. Nothing was asked.' && !hub.popup() && !asks().length);
+    fill('7'); hub.press('#tbgo'); await hub.settle();
+    yes('and asks for a yes on one it does, with the count, what and whom in it',
+        !!hub.popup() && /Take back 5,000 gold from profile 7\?/.test(hub.popup().textContent) && !asks().length);
+    hub.press('#boxgo'); await hub.settle();
+    yes('the ask goes out on that yes', JSON.stringify(asks().map((c) => c.body)) ===
+        JSON.stringify([{ server: 'main', profileId: 7, record: 'gold', count: 5000, why: 'duped' }]));
   } finally {
     if (srv.exitCode === null && srv.signalCode === null) { await new Promise((ok) => { srv.once('exit', ok); srv.kill(); }); }
     fs.rmSync(sdir, { recursive: true, force: true });
@@ -315,6 +339,6 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness itself stopped: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself stopped: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 });

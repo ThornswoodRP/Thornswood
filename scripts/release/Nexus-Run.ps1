@@ -52,8 +52,9 @@
   them, prints the output and puts the files in nexus-run\<run>\ in the
   scratch folder.
 
-  Exit code: the script's own, or 1 when it was refused or the answer could
-  not be read.
+  Exit code: the script's own; 124 when it ran past its timeoutMinutes in
+  scripts\release\nexus-verbs.json and was ended on the runner; or 1 when it
+  was refused or the answer could not be read.
 #>
 param(
     [string]$Line = '',

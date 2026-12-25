@@ -18,7 +18,9 @@
     hands the launcher the site's why;
     an answer that will not stop is cut off a little past 64 KB, the token
     is not a checked one, it is answered at once, and the service lives;
-    an answer that trickles is given up on at three seconds, unchecked;
+    an answer that trickles is given up on at three seconds, unchecked, and
+    the service says it was its own deadline, due three seconds after it
+    asked (#9962);
     a slow answer that is whole inside the three seconds still counts;
     and (#1339) the service's output never carries the ticket or a token it
     minted.
@@ -35,7 +37,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const net = require('net');
 const { spawn } = require('child_process');
 
 const VOICE = process.env.VOICE || path.join(REPO_DIR, 'voice', 'voice-server.js');
@@ -48,42 +49,28 @@ function yes(what, cond) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -144,8 +131,20 @@ const siteServer = http.createServer((req, res) => {
   });
 });
 
+/*
+  The longest this harness went without running, while it waited for an
+  answer (#9962): a tick every 50 ms, and the widest gap between two. On a
+  machine so busy that a process is not run for seconds, an answer is late
+  for reasons the service has no part in, and this says by how much.
+*/
 async function token(port) {
   const t0 = Date.now();
+  let tick = t0, stalled = 0;
+  const ticker = setInterval(() => { const now = Date.now(); stalled = Math.max(stalled, now - tick - 50); tick = now; }, 50);
+  try { const r = await tokenOnce(port, t0); r.stalled = Math.max(stalled, Date.now() - tick - 50, 0); return r; }
+  finally { clearInterval(ticker); }
+}
+async function tokenOnce(port, t0) {
   try {
     const r = await fetch('http://127.0.0.1:' + port + '/token', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -170,16 +169,15 @@ const checked = (r) => r.status === 200 && !!r.doc && typeof r.doc.token === 'st
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-1352-'));
   fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
-  const PORT = await freePort('127.0.0.1');
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir,
-    env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_VOICE_BIND: '127.0.0.1',
+    env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
                                           THORNSWOOD_SITE: 'http://127.0.0.1:' + SITE_PORT,
                                           THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') }) });
   let srvLog = '';
   let exited = null;
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
-  await listening(srv, PORT);
+  const PORT = await listening(srv, 0);
   srv.on('exit', (code) => { exited = code; });
   const minted = [];
 
@@ -214,9 +212,26 @@ const checked = (r) => r.status === 200 && !!r.doc && typeof r.doc.token === 'st
 
   console.log('\nan answer that trickles:');
   site.mode = 'trickle';
+  const logBefore = srvLog.length;
   r = await token(PORT);
   if (r.doc && r.doc.token) { minted.push(r.doc.token); }
-  yes('/token answers at about three seconds (' + r.ms + ' ms)', r.status !== 0 && r.ms >= 2500 && r.ms < 5000);
+  /*
+    Which was late, the service or the machine (#9962). The service says when
+    its deadline was due and when it gave up, by its own clock from asking: a
+    deadline due later than three seconds, or reset by the bytes that keep
+    arriving, is the service's, and fails. A timer given up after it was due
+    is a process that was not run in time, and so is a gap in this harness's
+    own ticks: the larger of the two is taken off the time /token took, and
+    what is left must be about three seconds.
+  */
+  await wait(100);
+  const said = /ownership request reached its deadline \(due at (\d+) ms, given up at (\d+) ms\)/.exec(srvLog.slice(logBefore));
+  const due = said ? Number(said[1]) : -1, gaveUp = said ? Number(said[2]) : -1;
+  const machine = Math.max(said ? gaveUp - due : 0, r.stalled || 0);
+  yes('the service gave up at its own deadline, due three seconds after asking (due at ' + due + ' ms, given up at ' + gaveUp + ' ms)',
+      !!said && due >= 2500 && due < 5000 && gaveUp >= due);
+  yes('/token answers at about three seconds (' + r.ms + ' ms, ' + machine + ' ms of it the machine not running a process)',
+      r.status !== 0 && r.ms >= 2500 && r.ms - machine < 5000);
   yes('and not with a checked token (' + r.status + ')', !checked(r));
   await wait(200);
   yes('and the service hung up on the site', site.cut);
@@ -237,4 +252,4 @@ const checked = (r) => r.status === 200 && !!r.doc && typeof r.doc.token === 'st
   if (exited === null) { await new Promise((ok) => { srv.once('exit', ok); srv.kill(); }); }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
-})().catch((e) => { console.log('FAIL  the harness itself: ' + (e && e.stack || e)); process.exitCode = 1; });
+})().catch((e) => { console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

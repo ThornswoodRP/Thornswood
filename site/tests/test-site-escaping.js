@@ -4,18 +4,20 @@
 
       node .\site\tests\test-site-escaping.js
 
-  The two markdown renderers that turn staff and player text into HTML, held
-  to the payloads an attacker would try, and the content security policy that
-  backs them up. Found by the escaping pass of 10 October: every place player
+  The markdown renderer that turns staff text into HTML, and the hub's escaping
+  of everybody else's, held to the payloads an attacker would try, and the
+  content security policy that backs them up. Found by the escaping pass of 10 October: every place player
   or Discord text reaches HTML in site\server.js, home.js and hub.js goes
   through one of these renderers or an esc(), and nothing in those three files
   failed; this keeps it that way.
 
     site\server.js makePageRenderer  the public markdown pages (/rules, /join
                                      and the rest), which admins edit.
-    site\public\hub.js hardenMarked  every board cell, board intro and doc on
-                                     the hub, which staff edit and which take
-                                     bug titles and details moved off the inbox.
+    site\public\hub.js               has no markdown (#9206): each payload is
+                                     put in every field a report, an account, a
+                                     session, a picture, a ledger row and a
+                                     server log can carry, and the pages are
+                                     read back for anything that got through.
 
   Each payload must come out with no element that runs script: no <script>,
   <iframe>, <object>, <embed>, <svg> or <style> tag, no on...= handler inside
@@ -29,6 +31,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SERVER = siteFiles.source();
@@ -116,18 +119,61 @@ for (const p of PAYLOADS) {
 yes('a plain https link still renders as a link', /<a href="https:\/\/thornswood\.net\/rules">rules<\/a>/.test(serverRender('[rules](https://thornswood.net/rules)')));
 yes('the empty anchor world.md uses still renders', serverRender('<a id="accord"></a>').indexOf('<a id="accord"></a>') >= 0);
 
-// ---- the hub's renderer ------------------------------------------------------
-console.log('\nsite\\public\\hub.js hardenMarked:');
-const hubCtx = freshMarked();
-vm.runInContext(block(HUB, '(function hardenMarked()') + ')();', hubCtx);
-const hubRender = (s) => hubCtx.marked.parse(s);
-const hubInline = (s) => hubCtx.marked.parseInline(s);
-for (const p of PAYLOADS) {
-  const a = hubRender(p), b = hubInline(p);
-  const why = bad(a).concat(bad(b));
-  yes(JSON.stringify(p).slice(0, 70) + ' renders inert, block and inline' + (why.length ? ' (' + why.join(', ') + ': ' + (a + ' | ' + b).trim().slice(0, 160) + ')' : ''), !why.length);
+// ---- the hub's pages ---------------------------------------------------------
+/* What the hub draws for one payload in every field somebody outside staff can
+   fill, as the HTML it hands the page. */
+async function hubDraws(p) {
+  const ID = '333333333333333333', now = Date.now();
+  const drawn = [];
+  const who = { by: p, at: now, why: p, from: p };
+  const data = {
+    inbox: [{ id: 'i1', kind: 'report', title: p, about: p, by: p, detail: p, state: 'new', at: now, discordId: ID, targetPlace: { cell: p, pos: [p] },
+      nearbyChat: [{ at: now, name: p, profile: 1, kind: p, text: p }], replies: [{ text: p, by: p, at: now, state: p }] }],
+    linked: [{ id: ID, name: p, handle: p, roles: [p], profiles: [1, 2, 3], sharesPc: ['4'], first: now, played: now }],
+    records: { names: { 1: p, 2: p }, notes: { [ID]: [Object.assign({ text: p }, who)] }, pk: { 2: Object.assign({ account: ID, name: p }, who) },
+      bans: { [ID]: Object.assign({ active: true, until: 0 }, who), 'p:1': Object.assign({ active: true, until: 0, name: p }, who), 'p:9': Object.assign({ active: true, until: 0, name: p }, who) } },
+    sessions: [{ session: 'a1', who: ID, name: p, profile: 1, version: p, channel: 'main', start: now - 9, end: now, trouble: p, troubleAt: 'bad', troubleFile: p, troubleLine: p,
+      looked: true, lookedBy: p, lookedAt: now, issues: [{ text: p, plugin: p, blocking: true }], checks: [{ name: p, detail: p }] }]
+  };
+  const ok = (body) => ({ status: 200, body });
+  const answer = (route, o) => {
+    if (o.method === 'POST') return ok({ ok: true, row: { id: 'l1' } });
+    if (route.startsWith('/api/session-logs')) return ok({ session: 'a1', sent: { who: p, at: now, bytes: 1 }, client: { [p]: p }, server: [p], chat: [{ at: now, name: p, text: p, mode: p }] });
+    if (route === '/api/gallery/pending') return ok({ pending: [{ name: p, by: p, alt: p, note: p, at: now }] });
+    if (route === '/api/public') return ok({ gallery: [{ name: p, by: p, alt: p, url: '/shot/a.png' }] });
+    if (route.startsWith('/api/ledger')) return ok({ rows: [{ server: 'main', at: now, kind: p, from: { pid: 1, name: p, account: p }, to: { pid: 2, name: p, account: p },
+      gold: 0, things: [{ n: p, desc: p, c: 1 }], backThings: [{ n: p, desc: p, c: 1 }], source: p, where: p }] });
+    if (route === '/api/staff/takeback') return ok({ rows: [{ at: now, server: 'main', whoName: p, pid: 1, count: 1, name: p, byName: p, why: p, state: 'done', took: 1, answer: p }] });
+    if (route.startsWith('/api/staff/live')) return ok({ server: 'main', at: now, fresh: true, admin: true, actions: ['look', 'kick', 'announce'], speakersOk: true,
+      people: [{ pid: 1, name: p, account: p, accountName: p, place: p, cell: p, health: 1 }], speakers: [{ pid: 1, name: p, mode: p }],
+      asks: [{ id: 'l1', at: now, act: p, name: p, text: p, why: p, byName: p, state: 'done', said: p, answer: p }], log: { ok: true, lines: [p], next: 1 } });
+    if (route === '/api/economy') return ok({ keepDays: 90, servers: { main: { at: now, today: '2026-12-22', names: { wheat: p }, days: { '2026-12-22': { whiterun: { gathered: { wheat: 4, [p]: 2 } } } } } } });
+  };
+  const open = { '/inbox': ['[data-reply="i1"]', '[data-forget="i1"]'], '/linked': ['[data-open="' + ID + '"]', '[data-act="note"]', '[data-act="unban"]'],
+    '/sessions': ['[data-person="' + ID + '"]', '[data-logs="a1"]', '[data-logtab="chat"]'], '/uploads': ['[data-galpend]'], '/ledger': [], '/live': ['[data-liveact]', '[data-livelook]'], '/economy': ['[data-hold]'] };
+  for (const at of Object.keys(open)) {
+    const h = hubPage({ path: at, data, answer, drawn });
+    await h.ready();
+    for (const sel of open[at]) { h.press(sel); await h.settle(); if (h.popup() && at !== '/sessions') h.press('[data-close]'); }
+  }
+  return drawn;
 }
-yes('a mailto link still renders as a link', /href="mailto:a@b\.c"/.test(hubInline('[mail](mailto:a@b.c)')));
+async function hubPart() {
+  console.log('\nsite\\public\\hub.js, every page and popup:');
+  for (const p of PAYLOADS) {
+    const drawn = await hubDraws(p);
+    const why = [], raw = [];
+    drawn.forEach((h) => {
+      // The hub's own folds: a log each, a person's sessions, and the chat near a report.
+      bad(h.replace(/<\/?details( class="(logf|person)")?( open)?>/g, '')).forEach((w) => { if (why.indexOf(w) < 0) why.push(w + ' in ' + h.slice(0, 60)); });
+      // Text that carries markup of its own is nowhere as it was sent.
+      if (/[<"]/.test(p) && h.indexOf(p) >= 0) raw.push(h.slice(Math.max(0, h.indexOf(p) - 60), h.indexOf(p) + 40));
+    });
+    const there = drawn.filter((h) => h.indexOf(hubEsc(p)) >= 0).length;
+    yes(JSON.stringify(p).slice(0, 60) + ' shows as words, in ' + there + ' parts' +
+      (why.length || raw.length ? ' (' + why.concat(raw).slice(0, 3).join(' | ') + ')' : ''), !why.length && !raw.length && there >= 12);
+  }
+}
 
 // ---- the esc helpers the pages build with ------------------------------------
 console.log('\nthe esc helpers:');
@@ -161,6 +207,8 @@ yes('every answer path sends it: send(), the range replies and handle(), each wi
 yes('the nonce goes into script-src only, next to self',
     /CSP_HEADER\.replace\("script-src 'self'", "script-src 'self' 'nonce-" \+ n \+ "'"\)/.test(SERVER));
 
-console.log('');
-console.log(pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+hubPart().catch((e) => yes('the harness ran to the end: ' + (e && e.stack || e), false)).then(() => {
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+});

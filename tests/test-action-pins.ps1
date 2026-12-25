@@ -14,7 +14,8 @@
   nightly.yml were not, and ran actions/checkout@v7 and
   actions/upload-artifact@v7 until this.
 
-  So this reads .github\workflows and fails on any `uses:` that is not a
+  So this reads .github\workflows, and the actions of ours in .github\actions
+  (#8259), and fails on any `uses:` that is not a
   40 character SHA, on a pin with no tag in its comment, and on the same action
   pinned to two different SHAs in two files, which is how one workflow quietly
   stays behind. The same reader is then driven over workflows written out in
@@ -175,10 +176,15 @@ foreach ($want in 'build.yml', 'nightly.yml', 'merge-release.yml', 'drop-claims.
 # out and only prints the report it is given, held by
 # tests\test-3534-clone-report.ps1, and pr-events.yml (#5185) only prints
 # which pull request changed, with no token, held by
-# tests\test-5185-board-sync.js. board-read.yml runs one action since #5185,
+# tests\test-5185-board-sync.js, as pr-dropped.yml (#10168) is by
+# tests\test-10168-drop-branch.js. board-read.yml runs one action since #5185,
 # the board App's token. promote-main.yml (#5181) runs one since #4825, the
 # checkout, for MergeRelease.ps1, which finds main's launcher package.
-$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'engine-pin-aside.yml')
+# engine-pin-forward.yml (#7100) checks out nothing either: it asks GitHub's
+# compare API about the two pins with the job's read token.
+# promote-on-dev.yml (#7548) checks nothing out and starts promote-main.yml
+# with gh and the job's token, held by tests\test-7548-promote-on-dev.ps1.
+$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'pr-dropped.yml', 'engine-pin-aside.yml', 'engine-pin-forward.yml', 'promote-on-dev.yml')
 
 $all = @()
 foreach ($f in $files) {
@@ -193,8 +199,25 @@ foreach ($f in $files) {
     Yes ("{0} has at least one action in it" -f $f.Name) ($n -ge 1)
 }
 
+# The repository's own actions (.github\actions\<name>\action.yml) run
+# actions of their own for the jobs that use them, so their pins are held to
+# the same rule and to the same SHAs as the workflows' (#8259): the harnesses'
+# setup moved out of the workflows into one of them, and its pins would
+# otherwise be read by nothing.
+$ActionDir = Join-Path (Split-Path -Parent $WorkflowDir) 'actions'
+$ours = @(if (Test-Path -LiteralPath $ActionDir) { Get-ChildItem -LiteralPath $ActionDir -Directory | Sort-Object Name | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -File | Where-Object { $_.Name -in 'action.yml', 'action.yaml' } } })
+foreach ($want in 'lay-content', 'harness-tools') {
+    Yes "the action $want is one of them" (@($ours | Where-Object { $_.Directory.Name -eq $want }).Count -eq 1)
+}
+foreach ($f in $ours) {
+    $name = 'actions/' + $f.Directory.Name + '/' + $f.Name
+    $read = @(Read-Uses ([IO.File]::ReadAllText($f.FullName)) $name)
+    Yes ("{0} has at least one action in it ({1})" -f $name, $read.Count) ($read.Count -ge 1)
+    $all += $read
+}
+
 $faults = @(Get-PinFaults $all)
-Yes 'every action in every workflow is pinned to a full length SHA with its tag in the comment' ($faults.Count -eq 0)
+Yes 'every action in every workflow and action of ours is pinned to a full length SHA with its tag in the comment' ($faults.Count -eq 0)
 foreach ($b in $faults) { Write-Host "      $b" }
 
 $unnamed = @(Get-NameFaults $all)

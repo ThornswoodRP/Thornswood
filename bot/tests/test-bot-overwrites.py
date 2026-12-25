@@ -88,7 +88,7 @@ ATTACH_FILES = 1 << 15
 RESTRICTED = ('read', 'staffbump', 'open', 'openread', 'chatread', 'membersread', 'testersread', 'hold', 'holdread',
               'holdcourt', 'holdguard', 'staff', 'staffread', 'council',
               'pathfind', 'space', 'spaceread', 'spacerules', 'faction',
-              'factionread', 'factionlead', 'factionseats')
+              'factionread', 'factionlead')
 # The hold a hold mode is asked about, where one is needed, and the staff
 # space a space mode is asked about (#3317).
 HOLD = 'Whiterun'
@@ -705,8 +705,8 @@ try:
         not before_bot[news])
     yes('  and out of #choose-your-hold, where it posts the hold panel',
         not before_bot[by_name['choose-your-hold']])
-    yes('  and out of #news, where the release webhook and -Posts write',
-        not before_bot[by_name['news']])
+    yes('  and out of #updates (#news until 28 Nov 2026), where the release webhook '
+        'and -Posts write', not before_bot[by_name['updates']])
     yes('  but not out of the Start Here category, which is open to everybody',
         before_bot[by_name['Start Here']])
     # Every ticket desk (#3317, q-3317-ticket-split, A), by its key in PLAN.
@@ -716,7 +716,7 @@ try:
     # behind Member (membersread), which denies @everyone the channel.
     yes('  and out of each of the %d ticket channels, behind Member, even with the '
         'running set on its role' % len(tickets),
-        len(tickets) == 5 and not any(before_bot[t] for t in tickets))
+        len(tickets) == 4 and not any(before_bot[t] for t in tickets))
 
     said = run(g, True)
     yes('-Check writes nothing to any channel',

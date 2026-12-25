@@ -24,8 +24,8 @@
        relay only to this machine;
     4. with no relay set, the roster carries the STUN list and nothing else;
     5. the clients: the game's chat socket keeps no token for anybody once
-       its handshake has spent it, the game's voice overlay takes the list
-       from the roster and asks /ice for nothing, and the launcher's voice
+       its handshake has spent it, the game's voice overlay builds no
+       connection and asks /ice for nothing (#7002), and the launcher's voice
        (C# since #4823, run here by tests\voice-launcher.js) asks the
        roster's relay for its connections, keeps the list when a roster
        carries none, says so once, and asks /ice for nothing.
@@ -53,7 +53,6 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const net = require('net');
 const http = require('http');
 const vm = require('vm');
 const crypto = require('crypto');
@@ -75,34 +74,28 @@ function yes(what, cond, why) {
 const read = (rel) => fs.readFileSync(path.join(REPO_DIR, rel), 'utf8').split(CR).join('');
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-/* A port of this run's own (#1703), handed out by the system. */
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line, or says why it stopped. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -156,17 +149,17 @@ async function start(env) {
   fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
   fs.writeFileSync(path.join(dir, 'token-key.txt'), KEY);
-  const port = await freePort('127.0.0.1');
   const own = {};
   for (const k of Object.keys(process.env)) { if (!/^THORNSWOOD_/i.test(k)) { own[k] = process.env[k]; } }
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir,
-    env: Object.assign(own, { THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_VOICE_BIND: '127.0.0.1',
+    env: Object.assign(own, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
                               THORNSWOOD_SITE: SITE, THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') }, env) });
-  const s = { port: port, srv: srv, log: '' };
+  const s = { port: 0, srv: srv, log: '' };
   running.add(s);
   srv.stdout.on('data', (d) => { s.log += d; });
   srv.stderr.on('data', (d) => { s.log += d; });
-  await listening(srv, port);
+  s.port = await listening(srv, 0);
+  const port = s.port;
   // The pages below are in the world, since only they hold a voice place
   // and are sent a roster (#3570): the gamemode's position feed, stood in for,
   // five times a second as it posts, since a position three seconds old does
@@ -514,21 +507,12 @@ function lift(src, name) {
   yes('and hands no token to anything else on the page', !!win.thornswoodNet && !('token' in win.thornswoodNet) &&
       !/return (TOKEN|SPENT)\b/.test(chat));
 
-  // The game's voice overlay.
+  // The game's voice overlay builds no connection at all since #7002, so it
+  // has no use for the list.
   const overlay = read('game/ui/thornswood-voice.js');
-  const reported = [];
-  const ov = new Function('report', 'var ICE = ' + STUN + ';\n' + lift(overlay, 'takeIce') +
-                          '\nreturn { take: takeIce, ice: function () { return ICE; } };')((st, d) => reported.push(st + ' | ' + d));
-  ov.take(undefined);
-  ov.take([]);
-  yes('the overlay keeps its list when a roster carries none', JSON.stringify(ov.ice()) === STUN);
-  ov.take(second.iceServers);
-  yes('and takes the roster\'s list, relay and all', !!relayOf(ov.ice()) && reported.some((l) => /relay yes/.test(l)));
-  yes('before it builds anything from that roster',
-      /if \(m\.t === 'peers'\) \{ takeIce\(m\.iceServers\); reconcile\(m\.peers\); return; \}/.test(overlay));
-  yes('and it asks /ice for nothing and holds no token', !/\/ice'/.test(overlay) && !/\.token\(\)/.test(overlay) &&
-      !/THORNSWOOD \|\| \{\}\)\.token/.test(overlay));
-  yes('every peer connection is built from that list', /new RTCPeerConnection\(\{ iceServers: ICE \}\)/.test(overlay));
+  yes('the game\'s voice overlay asks /ice for nothing, holds no token and builds no connection',
+      !/\/ice'/.test(overlay) && !/\.token\(\)/.test(overlay) && !/THORNSWOOD \|\| \{\}\)\.token/.test(overlay) &&
+      !/RTCPeerConnection|iceServers/.test(overlay));
 
   // The launcher's voice, run.
   await launcherVoice();
@@ -547,7 +531,7 @@ function lift(src, name) {
   */
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness itself: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
   return Promise.all(Array.from(running, stop));
 });

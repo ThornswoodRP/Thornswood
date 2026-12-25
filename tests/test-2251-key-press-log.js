@@ -45,16 +45,17 @@ function grab(src, name) {
 const cf = grab(CHAT, 'chatFrame');
 yes('A0 chatFrame is in thornswood-chat.js', cf.length > 0);
 const box = {}; vm.runInNewContext(cf + '\nthis.chatFrame = chatFrame;', box);
-yes('A1 a typed line goes as { t: chat, text } with no press', JSON.stringify(box.chatFrame('/journal new')) === '{"t":"chat","text":"/journal new"}');
-yes('A2 a key line goes with press: true', JSON.stringify(box.chatFrame({ text: '/lock 1a2b', press: true })) === '{"t":"chat","text":"/lock 1a2b","press":true}');
-// Since #2732 say() and typed() share send(text, press, notice); say passes
-// press, typed does not. test-2732-press-mark.js runs them.
-const say = CHAT.slice(CHAT.indexOf('function send(text, press, notice) {'), CHAT.indexOf('state: function ()'));
-yes('A3 send() wraps a pressed line as { text, press: true }', /var item = press \? \{ text: text, press: true \} : text;/.test(say));
+yes('A1 a typed line goes as { t: chat, text } with no press', JSON.stringify(box.chatFrame({ text: '/journal new', press: false, at: 1, told: true })) === '{"t":"chat","text":"/journal new"}');
+yes('A2 a key line goes with press: true', JSON.stringify(box.chatFrame({ text: '/lock 1a2b', press: true, at: 1, told: false })) === '{"t":"chat","text":"/lock 1a2b","press":true}');
+// Since #2732 say() and typed() share send(text, press, notice, since); say
+// passes press, typed does not. test-2732-press-mark.js runs them. Since
+// #4884 every queued item is an object that also says when it was said.
+const say = CHAT.slice(CHAT.indexOf('function send(text, press, notice, since) {'), CHAT.indexOf('state: function ()'));
+yes('A3 send() keeps the press on the item it sends and queues', /var item = \{ text: text, press: !!press, /.test(say));
 yes('A4 sends it through chatFrame, and queues the same item', /sendFrame\(ws,\s*chatFrame\(item\)\)/.test(say) && /queue\.push\(item\);/.test(say)
     && /socket\.send\(JSON\.stringify\(obj\)\)/.test(grab(CHAT, 'sendFrame')));
 yes('A5 the queue flush after a reconnect goes through chatFrame too, so the flag survives an outage',
-    /sendFrame\(ws,\s*chatFrame\(queue\.shift\(\)\)\)/.test(CHAT) && !/text: queue\.shift\(\)/.test(CHAT));
+    /var item = queue\.shift\(\);[\s\S]{0,200}sendFrame\(ws,\s*chatFrame\(item\)\)/.test(CHAT) && !/text: queue\.shift\(\)/.test(CHAT));
 
 // B
 const CHAT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-2251-'));
@@ -99,7 +100,7 @@ const out = hbox.chatText([
 ]).split('\n');
 yes('D1 a typed command still reads [command]', /\[command\]/.test(out[0]) && !/key press/.test(out[0]));
 yes('D2 the lock key reads [key press], not [command]: ' + out[1].trim(), /\[key press\]/.test(out[1]) && !/\[command\]/.test(out[1]));
-yes('D3 the session table labels it key press too', /l\.via === 'press' \? '<span class="pill">key press<\/span> '/.test(HUB));
+yes('D3 the Chat tab of a session\'s logs is that same text', /: chatText\(d\.chat \|\| \[\]\);/.test(grab(HUB, 'logPane')));
 
 // E
 const lp = grab(FRONT, 'lockPress');

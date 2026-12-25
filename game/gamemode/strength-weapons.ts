@@ -38,7 +38,7 @@
       (the character block's own test: an object with v 1), or a state with
       no tree yet.
   It reads the record straight off the actor and never calls stateOf, which
-  would migrate, and so write, a character the moment somebody equips. A
+  would write a fresh character the moment somebody equips. A
   missing tree is not Might 0: that would strip a weapon from somebody whose
   character simply is not in yet. Once the character is in, the gate
   applies.

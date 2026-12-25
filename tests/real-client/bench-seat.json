@@ -29,9 +29,9 @@
     },
     {
       "do": "page",
-      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. Until the page says it is joining",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
       "timeout": 120000,
-      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer';})()"
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
     },
     {
       "do": "wait",
@@ -100,17 +100,37 @@
     },
     {
       "do": "page",
-      "why": "after the face the server moves the character on to choosing and opens the K panel; until its answer comes the panel still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the K panel opened after)",
+      "why": "after the face the server moves the character on to choosing and opens the creation panel; until its answer comes the page still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the panel opened after)",
       "timeout": 30000,
       "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
     },
     {
       "do": "page",
-      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
-      "skip": 2,
+      "why": "a character still in the creation cellar, new or made in an earlier run, goes through creation as a person does: profession and class left for later, every skill point placed, then Go to the doors on Review; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 5,
       "skipIf": "placed",
       "timeout": 120000,
-      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/);if(later)later.click();return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings creation back on Review with Whiterun and asks whether they are ready"
+    },
+    {
+      "do": "page",
+      "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
     },
     {
       "do": "shot",

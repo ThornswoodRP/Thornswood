@@ -25,8 +25,14 @@
          - a read only hard link held open by another process so the rename
            is refused even with the mark cleared: the mark is back on, on
            the other name, and SwapNameIn takes next away;
-         - a lock let go after 150 ms is waited out; one never let go is
-           refused within about a second and path is whole;
+         - a lock let go 150 ms after the rename's first refusal is waited
+           out; one never let go is refused once the last try is spent, and
+           path is whole. How long that takes is the runner's (3,544 ms on a
+           busy one, 22 Dec 2026), so what is held is the rename's own
+           waits, read from OwnGame.cs: under a second in all. The 150 ms
+           run from that refusal, not from when the lock is taken: on a busy
+           runner the driver's own start can take longer than 150 ms, and
+           the rename would then meet no lock at all (#9144);
          - DeleteName takes a read only link's name off and the other name
            keeps its bytes and its mark;
          - SwapCopyIn over a stale read only copy from a stopped run: done,
@@ -89,7 +95,7 @@ Yes 'ReplaceName and the record writers, with the MoveFileEx they call, are in O
 Yes 'DeleteName, SwapCopyIn and SwapNameIn are in OwnGame.cs' ($block.Success -and $block.Groups[1].Value -match 'internal static void DeleteName\(' -and $block.Groups[1].Value -match 'internal static void SwapCopyIn\(' -and $block.Groups[1].Value -match 'internal static void SwapNameIn\(')
 Yes 'the records keep their own SwapIn, a different name from ReplaceName' ($og -match 'static void SwapIn\(string next, string path\)' -and $og -notmatch 'static void SwapIn\(string next, string path, bool')
 Yes 'ReplaceName renames with write through and never opens next for writing: a link to the Steam copy is not flushed' ($region.Success -and $region.Groups[1].Value -match 'internal static void ReplaceName\(string next, string path, bool clearReadOnly\)\s*\{\s*int err = MoveOver\(next, path\);' -and $region.Groups[1].Value -match 'fs\.Flush\(true\)' -and $region.Groups[1].Value -match 'MoveReplaceExisting \| MoveWriteThrough')
-Yes 'SwapCopyIn flushes the fresh copy it made before it takes the file''s place' ($block.Success -and $block.Groups[1].Value -match '(?s)internal static void SwapCopyIn\(string path, string aside\).*?File\.Copy\(path, aside, false\);.*?FlushToDisk\(aside\);\s*SwapNameIn\(aside, path, false\);')
+Yes 'SwapCopyIn flushes the fresh copy it made before it takes the file''s place' ($block.Success -and $block.Groups[1].Value -match 'StageCopy\(path, aside\);\s*SwapNameIn\(aside, path, false\);' -and $block.Groups[1].Value -match '(?s)static void StageCopy\(string from, string aside\).*?File\.Copy\(from, aside, false\);.*?FlushToDisk\(aside\);')
 if (-not ($region.Success -and $block.Success)) { Done }
 
 $work = Join-Path $Scratch ('thornswood-2599-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -106,6 +112,13 @@ using System.Threading;
 namespace Thornswood
 {
     static class Swallow { public static void Note(string where, Exception ex) { Console.WriteLine("NOTE " + where + ": " + ex.Message); } }
+    // Stands in for launcher\app\Swallow.cs's log: what MoveOver writes about a lock (#8512).
+    // Refused is set once a rename's first refusal is written, so a lock can be timed from it (#9144).
+    static class LauncherLog
+    {
+        public static readonly ManualResetEvent Refused = new ManualResetEvent(false);
+        public static void Line(string text) { Console.WriteLine("LOG " + text); if (text.Contains(" was refused (")) Refused.Set(); }
+    }
 
     static partial class OwnGame
     {
@@ -117,13 +130,15 @@ __BLOCK__
         static int Try(Action a) { try { a(); return 0; } catch (IOException e) { Console.WriteLine(e.Message); return 3; } catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; } }
 
         // Holds path open without letting anyone delete or rename over it,
-        // the way a scan does, for ms milliseconds (-1: until the process ends).
+        // the way a scan does, until the rename's first refusal is logged and
+        // ms milliseconds after it (-1: until the process ends) (#9144).
         static void Lock(string path, int ms, ManualResetEvent held)
         {
             var t = new Thread(delegate () {
                 using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     held.Set();
+                    if (ms >= 0) LauncherLog.Refused.WaitOne();
                     Thread.Sleep(ms < 0 ? Timeout.Infinite : ms);
                 }
             });
@@ -150,6 +165,7 @@ __BLOCK__
             if (mode == "lockedswap" || mode == "lockednamein")
             {
                 Lock(path, int.Parse(args[3]), new ManualResetEvent(false));
+                Console.WriteLine("PID " + Environment.ProcessId);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 int r = mode == "lockedswap" ? Try(delegate { ReplaceName(args[2], path, false); }) : Try(delegate { SwapNameIn(args[2], path, true); });
                 Console.WriteLine("MS " + sw.ElapsedMilliseconds);
@@ -217,11 +233,23 @@ __BLOCK__
     # Locks.
     $l = Join-Path $work 'locked.ini'; Put $l 'old'; Put $n 'new'
     $code = Run @('lockedswap', $l, $n, '150')
-    Yes ('a lock let go after 150 ms is waited out, and the file replaced ({0})' -f ($script:out -split "`n" | Select-Object -Last 1)) ($code -eq 0 -and (Text $l) -eq 'new')
+    Yes ('a lock let go 150 ms after the first refusal is waited out, and the file replaced ({0})' -f ($script:out -split "`n" | Select-Object -Last 1)) ($code -eq 0 -and (Text $l) -eq 'new')
+    # #8512: the holder is named from Restart Manager, here the driver itself.
+    $pid1 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
+    $said = @($script:out -split "`n" | Where-Object { $_ -like 'LOG *' })
+    Yes ('...the first refusal is logged with the program that holds the file, this driver ({0})' -f ($said -join ' | ')) ($pid1 -and @($said | Where-Object { $_ -match ('^LOG OwnGame: renaming over .*locked\.ini was refused \((32|5)\), held by .*\b' + $pid1 + '\b') }).Count -eq 1)
+    Yes '...and the end says the rename went through and after how long' (@($said | Where-Object { $_ -match '^LOG OwnGame: .*locked\.ini was renamed over after \d+ ms \(try \d+\)$' }).Count -eq 1)
     Put $n 'new2'
     $code = Run @('lockedswap', $l, $n, '-1')
     $ms = [int](([regex]::Match($script:out, 'MS (\d+)')).Groups[1].Value)
-    Yes ('a lock never let go: refused after about {0} ms, and the file is whole' -f $ms) ($code -eq 3 -and (Text $l) -eq 'new' -and $ms -ge 300 -and $ms -lt 3000)
+    Yes ('a lock never let go: refused after about {0} ms, and the file is whole' -f $ms) ($code -eq 3 -and (Text $l) -eq 'new' -and $ms -ge 300)
+    # The waits are 1, 2, ... steps long, one after each try but the last.
+    $tries = [int]([regex]::Match($og, 'if \(tries >= MoveTries\)[\s\S]*?const int MoveTries = (\d+);')).Groups[1].Value
+    $step = [int]([regex]::Match($og, 'if \(tries >= MoveTries\)[\s\S]*?Thread\.Sleep\((\d+) \* tries\);')).Groups[1].Value
+    $waits = $step * $tries * ($tries - 1) / 2
+    Yes ('...its own waits come to {0} ms over {1} tries, under a second' -f $waits, $tries) ($waits -gt 0 -and $waits -lt 1000)
+    $pid2 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
+    Yes '...the log says it was still refused, with the holder, and the refusal names the holder too' ($pid2 -and $script:out -match ('(?m)^LOG OwnGame: .*locked\.ini still refused \((32|5)\) after \d+ ms, held by .*\b' + $pid2 + '\b') -and $script:out -match ('could not be replaced by .*\(.*\b' + $pid2 + '\)'))
     Remove-Item -LiteralPath $n -Force -ErrorAction SilentlyContinue
 
     # DeleteName.

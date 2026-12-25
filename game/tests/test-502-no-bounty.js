@@ -5,8 +5,10 @@
 // removed in its entirety". Nothing Thornswood wrote adds a bounty; Skyrim's
 // own crime system does, in each person's game, through the faction that
 // tracks the crime. The front plugin sets all six ignore flags (murder,
-// assault, stealing, trespass, pickpocket, werewolf) on every faction that
-// tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
+// assault, stealing, trespass, pickpocket, werewolf, which cover crimes
+// against somebody of another crime faction) and "do not report crimes
+// against members" (#6718: without it a theft from a hold's own people was
+// still charged) on every faction that tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
 // the factions and every script out of the load order.
 //
 // This holds together:
@@ -16,11 +18,13 @@
 //   - the client table NO_BOUNTY_FACTIONS and the json, the same factions,
 //     every one of them tracking crime, and every hold's crime faction the
 //     gamemode knows among them, with the ones that carry their own amounts;
-//   - the plugin's noBounty, run against a stand-in Skyrim Platform: all six
+//   - the plugin's noBounty, run against a stand-in Skyrim Platform: all seven
 //     flags on every faction, read back, and the log line naming any faction
 //     that is missing or did not take them; it runs on loadGame, through guard;
 //   - the scripts: none that adds gold or jails somebody can run here, and a
 //     script that can run only reports a crime, which the flags then ignore;
+//     a piece of a quest is held back only by Thornswood-Last.esp stopping
+//     that quest, and the server has no function that adds a bounty (#8866);
 //   - nothing in game\ adds a bounty itself.
 //
 // Read only, apart from one reading of the load order written to the
@@ -39,6 +43,10 @@ function yes(what, cond) {
 
 const IGNORE = { murder: 0x80, assault: 0x100, stealing: 0x200, trespass: 0x400, pickpocket: 0x2000, werewolf: 0x10000 };
 const ALL = Object.keys(IGNORE).reduce(function (a, k) { return a | IGNORE[k]; }, 0);
+// Do not report crimes against members (#6718). The six above are crimes
+// against non-members only.
+const MEMBERS = 0x800;
+const SET = ALL | MEMBERS;
 const ADDS = ['modcrimegold', 'setcrimegold', 'setcrimegoldviolent', 'sendplayertojail'];
 const REPORTS = ['sendassaultalarm', 'sendstealalarm', 'sendtrespassalarm'];
 
@@ -51,7 +59,7 @@ yes('game/data/crime-factions.json is in the repo, written by the script',
     !!table && table.builtBy === 'scripts/dev/Build-CrimeTable.py' && !!table.factions && !!table.scripts);
 yes('scripts/dev/Build-CrimeTable.py is in the repo',
     fs.existsSync(path.join(REPO_DIR, 'scripts', 'dev', 'Build-CrimeTable.py')));
-yes('the json names the six ignore flags the plugin sets',
+yes('the json names the six ignore flags against non-members the plugin sets',
     !!table && !!table.ignoreFlags && Object.keys(table.ignoreFlags).length === 6 &&
     Object.keys(IGNORE).every(function (k) { return table.ignoreFlags[k] === '0x' + IGNORE[k].toString(16); }));
 
@@ -81,7 +89,7 @@ if (fs.existsSync(data) && fs.existsSync(plugins)) {
         }));
   }
 } else {
-  console.log('      no load order on this machine (' + data + '), so the committed reading is what is checked');
+  console.log('SKIP  the factions and scripts read again from the load order: none on this machine (' + data + '), so only the committed reading is checked');
 }
 
 /* -------------------------------------------- the json and the client table */
@@ -176,6 +184,22 @@ yes('the guard dialogue that demands payment or jails somebody is among them, an
       return scripts[n].natives.indexOf('playerpaycrimegold') >= 0 && !scripts[n].canFire.length;
     }));
 
+/* #8866: a piece of a quest is judged by its quest, and the server's half is
+   read too. */
+const pieces = names.filter(function (n) { return scripts[n].fragmentOf === 'quest' && scripts[n].attachedBy.length; });
+yes('every quest stage piece names its quest and how it starts (' + pieces.length + ')',
+    pieces.length > 0 && pieces.every(function (n) {
+      return Array.isArray(scripts[n].quests) && scripts[n].quests.length > 0 &&
+             scripts[n].quests.every(function (q) { return q.quest && q.edid && q.starts; });
+    }));
+yes('a piece cannot run only when Thornswood-Last.esp stops its quest', names.every(function (n) {
+  const q = scripts[n].quests || [];
+  return !q.length || (scripts[n].canFire.length > 0) !== q.every(function (x) { return x.starts === 'stopped' && x.from === 'Thornswood-Last.esp'; });
+}));
+yes('the server runs none that calls a bounty function it has', names.every(function (n) {
+  return Array.isArray(scripts[n].server) && !(scripts[n].server.length && scripts[n].serverHas.length);
+}));
+
 /* The plugin's function, run against a stand-in Skyrim Platform. */
 function run(opts) {
   const flags = {};
@@ -216,7 +240,10 @@ if (r) {
   const every = descs.filter(function (d) { return ((r.flags[d] || 0) & ALL) === ALL; });
   yes('every faction on the list now ignores all six crimes (' + every.length + ' of ' + descs.length + ')',
       every.length === descs.length);
-  yes('no other flag is touched', Object.keys(r.flags).every(function (k) { return r.flags[k] === ALL; }));
+  const members = descs.filter(function (d) { return ((r.flags[d] || 0) & MEMBERS) === MEMBERS; });
+  yes('and reports no crime against its own members either, which the six do not cover (' +
+      members.length + ' of ' + descs.length + ')', members.length === descs.length);
+  yes('no other flag is touched', Object.keys(r.flags).every(function (k) { return r.flags[k] === SET; }));
   yes('the log says all of them took it', r.logged.length === 1 &&
       r.logged[0].indexOf(descs.length + ' of ' + descs.length + ' crime factions now ignore') >= 0 &&
       r.logged[0].indexOf('REFUSED') < 0);

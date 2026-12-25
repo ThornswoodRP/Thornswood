@@ -41,6 +41,11 @@
        the branch's pin; a checkout that never fetched the submodule is left
        alone.
     8. The written step for the shared clone names the script.
+    9. Issue #9714: the fork has a submodule of its own, vcpkg. On 20 Dec a
+       run crossed the fork's move of it, left it at the commit before, and
+       the next run refused that as an uncommitted change. A clone left like
+       that moves on; a run takes both along at once, and -Check names both;
+       a change or a lone commit in vcpkg itself is still refused.
 
   Writes only to a temp folder of its own, and removes it.
 #>
@@ -86,7 +91,7 @@ $envs = @{
     GIT_CONFIG_COUNT = '4'; GIT_CONFIG_KEY_0 = 'protocol.file.allow'; GIT_CONFIG_VALUE_0 = 'always'
     GIT_CONFIG_KEY_1 = 'maintenance.auto'; GIT_CONFIG_VALUE_1 = 'false'; GIT_CONFIG_KEY_2 = 'gc.auto'; GIT_CONFIG_VALUE_2 = '0'
     GIT_CONFIG_KEY_3 = 'commit.gpgsign'; GIT_CONFIG_VALUE_3 = 'false'
-    GIT_CONFIG_NOSYSTEM = '1'; THORNSWOOD_FRESH_CHECKED = ''
+    GIT_CONFIG_NOSYSTEM = '1'
 }
 foreach ($k in $envs.Keys) { $keep[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 
@@ -161,7 +166,7 @@ function Run([string]$dir, [string[]]$more = @()) {
     return [pscustomobject]@{ Code = $c; Out = $out }
 }
 function DevRows([string]$dir) {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     $st = Get-FreshCheckoutState -RepoDir $dir -AnyBranch:(Test-FreshAnyBranch -RepoDir $dir -Channel 'dev')
     return [pscustomobject]@{ State = $st; Verdict = (Get-ShipVerdict @(Get-CheckoutRows $st)) }
 }
@@ -200,7 +205,7 @@ try {
         @($st.Submodules).Count -eq 1 -and $st.Submodules[0].Path -eq 'engine/skymp' -and $st.Submodules[0].Have -eq $s1 -and $st.Submodules[0].Pin -eq $s2 -and
         $st.Message -match ('engine/skymp is at ' + (Short $s1) + ', not the ' + (Short $s2) + ' this commit pins'))
     Yes "1. its fix is Update-Checkout.ps1: $($st.Fix)" ($st.Fix -eq '.\scripts\release\Update-Checkout.ps1' -and $st.Message -match 'Update-Checkout\.ps1 brings it to the pin')
-    $m = ''; try { $env:THORNSWOOD_FRESH_CHECKED = ''; Assert-FreshCheckout -RepoDir $one -What 'Ship' -AnyBranch *> $null } catch { $m = $_.Exception.Message }
+    $m = ''; try { $global:ThornswoodFreshChecked = $null; Assert-FreshCheckout -RepoDir $one -What 'Ship' -AnyBranch *> $null } catch { $m = $_.Exception.Message }
     Yes "1. so Ship refuses it, with the same words: $m" ($m -match '^Ship refused: checkout has 1 uncommitted change\(s\) to tracked files: engine/skymp is at' -and $m -match 'Nothing was sent')
 
     # ---- 2. Check-ShipReady -Channel dev says so ----
@@ -334,6 +339,56 @@ try {
     $r = Run $bare
     Yes "7. a checkout that never fetched engine/skymp: left alone, exit 0 (exit $($r.Code))" (
         $r.Code -eq 0 -and $r.Out -match 'engine/skymp is not fetched in this checkout' -and -not (Test-Path -LiteralPath (Join-Path $bare 'engine\skymp\.git')))
+
+    # ---- 9. the fork's own submodule (#9714) ----
+    $vc = Join-Path $tmp 'vcpkg.git'
+    $null = G $tmp init -q --bare -b main $vc
+    $v1, $v2 = Import $vc '' @(@('v-one.txt', (File 'v-one.txt')), @('v-two.txt', (File 'v-two.txt')))
+    $s4, $s5 = Import $sub $s3 @(
+        @('vcpkg one', (File '.gitmodules' "[submodule `"vcpkg`"]`n`tpath = vcpkg`n`turl = ../vcpkg.git"), "M 160000 $v1 vcpkg"),
+        @('vcpkg two', "M 160000 $v2 vcpkg"))
+    $t6 = Pin $t5 $s4 'pin the fork with vcpkg one'
+    $vcDir = Join-Path $subDir 'vcpkg'
+    $r = Run $one
+    Yes "9. a fork whose vcpkg was never fetched: moves, and leaves vcpkg unfetched (exit $($r.Code))" (
+        $r.Code -eq 0 -and (Rev $one) -eq $t6 -and (Rev $subDir) -eq $s4 -and -not (Test-Path -LiteralPath (Join-Path $vcDir '.git')))
+    $null = G $subDir submodule update -q --init
+
+    # The incident: the move as this script made it until 21 Dec.
+    $t7 = Pin $t6 $s5 'pin the fork with vcpkg two'
+    $null = G $one fetch -q origin
+    $null = G $one checkout -q --detach origin/main
+    $null = G $one submodule update -q --checkout -- engine/skymp
+    Yes '9. moving engine/skymp alone leaves its vcpkg behind, a change in the fork nobody made' (
+        (Rev $subDir) -eq $s5 -and (Rev $vcDir) -eq $v1 -and (@(Status $subDir) -join ',') -match 'vcpkg$')
+    $r = Run $one @('-Check')
+    Yes "9. -Check says vcpkg would go to its pin, and exits 2 (exit $($r.Code))" (
+        $r.Code -eq 2 -and $r.Out -match ('engine/skymp/vcpkg from ' + (Short $v1) + ' to the ' + (Short $v2)) -and (Rev $vcDir) -eq $v1)
+    $r = Run $one
+    Yes "9. a run brings vcpkg to its pin, nothing left changed in the fork (exit $($r.Code))" (
+        $r.Code -eq 0 -and $r.Out -match ('engine/skymp/vcpkg at ' + (Short $v2) + ', the commit engine/skymp pins') -and
+        (Rev $one) -eq $t7 -and (Rev $vcDir) -eq $v2 -and @(Status $subDir).Count -eq 0)
+
+    $t8 = Pin $t7 $s4 'pin the fork with vcpkg one again'
+    Add-Content -LiteralPath (Join-Path $vcDir 'v-one.txt') -Value 'edit'
+    $r = Run $one
+    Yes "9. a change inside vcpkg: refused, nothing moved (exit $($r.Code))" (
+        $r.Code -eq 1 -and $r.Out -match 'engine/skymp/vcpkg has 1 uncommitted change\(s\) of its own' -and (Rev $one) -eq $t7 -and (Rev $subDir) -eq $s5 -and (Rev $vcDir) -eq $v2)
+    $null = G $vcDir checkout -q -- v-one.txt
+    $vLone = Commit $vcDir 'v-local.txt'
+    $r = Run $one
+    Yes "9. vcpkg at a commit no branch holds: refused, nothing moved (exit $($r.Code))" (
+        $r.Code -eq 1 -and $r.Out -match ('engine/skymp/vcpkg is at ' + (Short $vLone) + ', which no branch') -and (Rev $one) -eq $t7 -and (Rev $vcDir) -eq $vLone)
+    $null = G $vcDir checkout -q $v2
+
+    $r = Run $one @('-Check')
+    Yes "9. -Check names engine/skymp and its vcpkg when both would move (exit $($r.Code))" (
+        $r.Code -eq 2 -and $r.Out -match ('engine/skymp from ' + (Short $s5) + ' to the ' + (Short $s4)) -and $r.Out -match ('engine/skymp/vcpkg from ' + (Short $v2) + ' to the ' + (Short $v1)))
+    $r = Run $one
+    Yes "9. and one run takes both along (exit $($r.Code))" (
+        $r.Code -eq 0 -and (Rev $one) -eq $t8 -and (Rev $subDir) -eq $s4 -and (Rev $vcDir) -eq $v1 -and @(Status $subDir).Count -eq 0)
+    $r = Run $one @('-Check')
+    Yes "9. after which there is nothing to move (exit $($r.Code))" ($r.Code -eq 0 -and $r.Out -match 'Nothing to move')
 } finally {
     foreach ($k in $keep.Keys) { [Environment]::SetEnvironmentVariable($k, $keep[$k]) }
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

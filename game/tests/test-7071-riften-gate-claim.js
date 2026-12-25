@@ -3,6 +3,7 @@
 // reciprocal inside leaves are from the SHA-bound Dev 135 door catalogue;
 // positions, people and storage below are an isolated engine fixture.
 const fs = require('fs'), path = require('path'), vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.resolve(__dirname, '../..');
 const doorSource = fs.readFileSync(path.join(ROOT, 'game/gamemode/building-doors.ts'), 'utf8');
 const propertySource = fs.readFileSync(path.join(ROOT, 'game/gamemode/property.ts'), 'utf8');
@@ -46,7 +47,8 @@ function world() {
   const tables = {
     BUILDING_BY_DOOR: byDoor,
     BUILDING_NAME: { [EMBASSY]: 'The Embassy' },
-    WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}, JAIL_SHUT: {}
+    BUILDING_HOLD: { [RIFT]: 'riften', [WHITE]: 'whiterun' },
+    WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}
   };
   for (const [hold, building, door] of jails) {
     byDoor[door] = building;
@@ -54,10 +56,10 @@ function world() {
     tables.JAIL_BUILDING[building] = hold;
     tables.JAIL_DOOR[door] = hold;
     tables.JAIL_NAME[hold] = hold + ' jail';
-    tables.JAIL_SHUT[door] = 1;
   }
   files.set(key(path.join('private', 'law.json')), JSON.stringify({
-    cells: Object.fromEntries(jails.map(row => [row[2], true])), held: {}
+    cells: Object.fromEntries(jails.map(row => [row[2], true])),
+    held: { 'steward:riften': { 'p:501': { pid: 501, name: 'Fixture Steward', at: 1 } } }
   }));
   const ids = new Map(), descs = new Map(), refs = new Map();
   let nextId = 0x05000000;
@@ -75,8 +77,10 @@ function world() {
     ...jails.map(row => row[2]), EMBASSY_DOOR, 'abcdef:Skyrim.esm']) {
     refs.set(idOf(desc), { worldOrCellDesc: '16bb4:Skyrim.esm', pos: [0, 0, 0] });
   }
+  // The cells a guard locked, locked on the server (#9062), as law.json says.
+  for (const row of jails) { refs.get(idOf(row[2])).isLocked = true; }
   const copy = value => value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
-  const mp = {
+  const mp = standInEngine({
     makeProperty() {},
     get(id, name) {
       if (id === 0 && name === 'onlinePlayers') return players.slice();
@@ -87,13 +91,14 @@ function world() {
     getDescFromId: id => descs.get(id) || '',
     lookupEspmRecordById: () => null, getNeighborsByPosition: () => [],
     writeFileWhole(file, text) { fakeFs.writeFileSync(file, text); }
-  };
+  });
   const box = {
     console: { log() {} }, mp, idOf,
     table: name => tables[name] || {},
     require: name => name === 'fs' ? fakeFs : require(name),
     notify() {}, say() {}, log() {}, guard: (name, fn) => fn,
     setInterval: () => 1, clearInterval() {}, BENCH_BY_BASE: {},
+    __thornswoodOffices: pid => pid === 501 ? { steward: ['riften'] } : {},
     __thornswoodEmbassy: { holds: building => building === EMBASSY, CLAIM_REFUSED: 'Reserved embassy' }
   };
   vm.createContext(box);
@@ -106,15 +111,16 @@ function world() {
     return told;
   }
   function look(actor, desc) { return command(actor, '/doorlook', [idOf(desc).toString(16)]); }
-  return { property, refs, players, idOf, command, look };
+  function latched(desc) { return !!refs.get(idOf(desc)) && refs.get(idOf(desc)).lockLatch === true; }
+  return { property, refs, players, idOf, command, look, latched };
 }
 
 for (const desc of [...inside, ...outside]) {
   const w = world(), [a, b] = w.players;
   w.look(a, desc);
   const line = w.refs.get(a).thornswoodDoorLine;
-  yes(desc + ': an unclaimed gate offers Claim from this leaf', line && line.x === 'claim' && line.n === 'Riften Main Gate');
-  yes(desc + ': the line covers every reciprocal gate leaf', line && [...inside, ...outside].every(d => line.d.includes(w.idOf(d).toString(16))));
+  yes(desc + ': the local steward sees Claim from this leaf', line && line.x === 'claim' && line.n === 'Riften Main Gate');
+  yes(desc + ': the line covers every reciprocal gate leaf', line && [...inside, ...outside].every(d => line.d.includes(d)));
   w.command(a, '/claim');
   yes(desc + ': the real claim route records the holder', w.property.holderOf(RIFT)?.by === 501);
   yes(desc + ': the claim hands over the named deed', w.refs.get(a).inventory.entries.some(e => String(e.name).includes('Riften Main Gate')));
@@ -127,9 +133,11 @@ for (const desc of [...inside, ...outside]) {
 {
   const w = world(), [a, b] = w.players;
   w.look(a, outside[0]); w.command(a, '/claim'); w.command(a, '/lock');
-  const locks = w.property.shutFor(b, 502);
-  yes('a locked claim still governs both existing outside leaves', outside.every(d => locks.shut.includes(w.idOf(d))));
-  yes('both inside leaves remain open for safe egress', inside.every(d => w.property.wayOut(d) && locks.open.includes(w.idOf(d)) && !locks.shut.includes(w.idOf(d))));
+  // #9062: the lock is the server's, the same for everybody.
+  yes('a locked claim locks both existing outside leaves on the server, and the other person may not unlock them',
+    outside.every(d => w.property.lockedNow(d)) && !w.property.mayPass(b, 502, RIFT));
+  yes('both inside leaves are ways out, latched for safe egress: anybody inside walks out and the gate stays locked',
+    inside.every(d => w.property.wayOut(d) && w.latched(d)));
   yes('Whiterun keeps its existing shared property', w.property.buildingOf('1b1f1:Skyrim.esm') === WHITE && w.property.buildingOf('1b1f3:Skyrim.esm') === WHITE);
   yes('Whiterun keeps its inside egress leaf', w.property.wayOut('1b1f3:Skyrim.esm'));
 }
@@ -146,7 +154,7 @@ for (const [hold, building, door] of jails) {
   const w = world(), a = w.players[0]; w.look(a, outside[0]); w.command(a, '/claim');
   yes(hold + ': active guard cell control stays separate from the gate claim',
     w.property.buildingOf(door) === building && w.property.jailHoldOf(door) === hold &&
-    w.property.cellLocked(door) && !w.property.mayPassCell(a, 501, door));
+    w.property.cellLocked(door) && !w.property.isGuard(501, hold));
 }
 {
   const w = world();

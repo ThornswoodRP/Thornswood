@@ -75,7 +75,7 @@ yes("a bench with no rows and no halves is shut for everybody before the charact
   /if \(!\(Array\.isArray\(bench\.rows\) && bench\.rows\.length\) && !Object\.keys\(halves\)\.length\) \{\s*return 'There is nothing anybody can make here\.';/.test(gm) &&
   gm.indexOf("There is nothing anybody can make here.") < gm.indexOf("const C = globalThis.__thornswoodCharacter;", gm.indexOf("function benchGate(")));
 yes("benchGate asks craftAnswer of the bench's rows, and the row's trade tool (#3162)",
-  /if \(Array\.isArray\(bench\.rows\)\) \{[\s\S]{0,200}craftRow\(bench\.rows\[i\]\)[\s\S]{0,100}!craftAnswer\(actorId, row\)\.refusal && toolFree\(benchToolKey\(row\)\)\) \{ return null; \}/.test(gm));
+  /if \(Array\.isArray\(bench\.rows\)\) \{[\s\S]{0,200}craftRow\(bench\.rows\[i\]\)[\s\S]{0,120}craftAnswer\(actorId, row\)\.refusal\) \{ continue; \}[\s\S]{0,80}if \(!toolFree\(benchToolKey\(row\)\)\) \{ continue; \}/.test(gm));
 
 // The page's bench table: | Bench | Who |.
 const rows = {};
@@ -101,7 +101,9 @@ const PAGE = {
   "Dawnguard bench": "DLC1CraftingDawnguard", "Forge": "CraftingSmithingForge",
   "Tanning rack": "CraftingTanningRack", "Loom": "MCE_CraftingLoom",
   "Armour table": "CraftingSmithingArmorTable", "Aetherium forge": "DLC1LD_CraftingForgeAetherium",
-  "Smelter": "CraftingSmelter"
+  "Smelter": "CraftingSmelter", "Soul gem bench": "ThornswoodCraftingSoulGem",
+  // The Mage's bench (#4672), named on the page since #9109.
+  "Writing desk": "ThornswoodCraftingWritingDesk"
 };
 yes("every bench on the page is named here", Object.keys(rows).length === Object.keys(PAGE).length &&
   Object.keys(rows).every(function (p) { return !!PAGE[p]; }));
@@ -110,10 +112,12 @@ Object.keys(PAGE).forEach(function (p) {
   yes("the page names who the " + p.toLowerCase() + " opens for, and it is not anybody",
     !!rows[p] && !!b && !("anyone" in b) && !/^Anybody/.test(rows[p]));
 });
-yes("the cookpot is the Hearthcook's at novice and opens for nobody else",
+// Its rows are the Hearthcook's, and the Confectioner opens it too as the
+// sister half (#4899, held by game/tests/test-4899-bench-doors.js).
+yes("the cookpot's rows are the Hearthcook's at novice, and the page names the sister half too",
   !!byName("CraftingCookpot") && !("anyone" in byName("CraftingCookpot")) &&
   JSON.stringify(byName("CraftingCookpot").halves) === '{"hearthcook":"novice"}' &&
-  rows["Cookpot"] === "Hearthcook, from novice");
+  rows["Cookpot"] === "Hearthcook or Confectioner, from novice");
 
 // The table in the gamemode against recipes.json: a bench opens for anybody
 // exactly when it holds a row nobody owns and is neither shut nor a trade's
@@ -140,6 +144,11 @@ if (RECIPES && ACCESS) {
   Object.keys(RECIPES.recipes).forEach(function (d) {
     const r = RECIPES.recipes[d];
     if (r.bench && r.fires !== false) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
+  });
+  // A row one class makes (#4675, classWork): a row of its bench like any other.
+  Object.keys(RECIPES.classWork || {}).forEach(function (d) {
+    const r = RECIPES.classWork[d];
+    if (r.bench) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
   });
   const badRows = Object.keys(ACCESS).filter(function (k) {
     const a = ACCESS[k];

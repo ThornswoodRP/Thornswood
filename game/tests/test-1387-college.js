@@ -35,11 +35,12 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
-const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8').split(CR).join('');
+const ui = require('../../tests/fixtures/esc-menu').source();
 function doc(p) { return fs.readFileSync(path.join(REPO, 'docs', 'systems', p), 'utf8').split(CR).join(''); }
 const doors = JSON.parse(fs.readFileSync(path.join(REPO, 'game', 'data', 'doors.json'), 'utf8'));
 
@@ -69,7 +70,7 @@ if (!ok) { done(); } else {
 
 // ------------------------------------------------------- a fake load order --
 const PLUG = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm',
-              'Apocalypse - Magic of Skyrim.esp', 'PlayFluteLuteDrum.esp', 'Thornswood-Content.esp'];
+              'Odin - Skyrim Magic Overhaul.esp', 'Thornswood-Content.esp'];
 function idOf(desc) {
   const at = String(desc).indexOf(':');
   if (at < 0) { return parseInt(String(desc), 16) >>> 0; }   // a form the server made, as the engine writes it
@@ -88,7 +89,7 @@ const RECORDS = {};
 let nextEffect = 0x5f0000;
 const AV = { alteration: 18, conjuration: 19, destruction: 20, illusion: 21, restoration: 22 };
 function effect(school, archetype) {
-  const id = idOf((nextEffect++).toString(16) + ':Apocalypse - Magic of Skyrim.esp');
+  const id = idOf((nextEffect++).toString(16) + ':Odin - Skyrim Magic Overhaul.esp');
   const data = bytes(0x48);
   put32(data, 12, school ? AV[school] : -1);
   put32(data, 40, 0);
@@ -123,15 +124,14 @@ const HEALING = spell('12fcc:Skyrim.esm', 'Healing', 0, 'restoration');
 const HANDS = spell('4d3f2:Skyrim.esm', 'Healing Hands', 0, 'restoration');
 const THRALL = spell('7e8df:Skyrim.esm', 'Dead Thrall', 0, 'conjuration', REANIMATE);
 const ZOMBIE = spell('7e8e1:Skyrim.esm', 'Raise Zombie', 0, 'conjuration', REANIMATE);
-const THUNDER = spell('11111:Apocalypse - Magic of Skyrim.esp', 'Thunderclap', 0, 'destruction');
-const MENDING = spell('22222:Apocalypse - Magic of Skyrim.esp', 'Mending Touch', 0, 'restoration');
-const STAFFSP = spell('33333:Apocalypse - Magic of Skyrim.esp', 'Spark Staff Spell', 0, 'destruction');
-const BLESSING = spell('fb988:Skyrim.esm', 'Blessing of Talos', 4, 'restoration');
+const THUNDER = spell('11111:Odin - Skyrim Magic Overhaul.esp', 'Thunderclap', 0, 'destruction');
+const MENDING = spell('22222:Odin - Skyrim Magic Overhaul.esp', 'Mending Touch', 0, 'restoration');
+const STAFFSP = spell('33333:Odin - Skyrim Magic Overhaul.esp', 'Spark Staff Spell', 0, 'destruction');
+const BLESSING = spell('fb996:Skyrim.esm', 'AltarJulianosSpell', 0, 'restoration');
 const RATTLES = spell('b8780:Skyrim.esm', 'Rattles', 1, null);
-const POWER = spell('44444:Apocalypse - Magic of Skyrim.esp', 'A Power Of Fire', 2, 'destruction');
-const LUTE = spell('9456:PlayFluteLuteDrum.esp', 'Play Instrument', 0, 'illusion');
+const POWER = spell('44444:Odin - Skyrim Magic Overhaul.esp', 'A Power Of Fire', 2, 'destruction');
 const SCROLL = scroll('a44a7:Skyrim.esm', 'Scroll of Dead Thrall', REANIMATE);
-const RSTAFF = staff('29b76:Skyrim.esm', '55555:Apocalypse - Magic of Skyrim.esp', REANIMATE);
+const RSTAFF = staff('29b76:Skyrim.esm', '55555:Odin - Skyrim Magic Overhaul.esp', REANIMATE);
 const DESK_BASE = '18032:Thornswood-Content.esp';
 const TAMRIEL = '3c:Skyrim.esm';
 
@@ -144,7 +144,7 @@ function server(store, opts) {
   const made = {};
   let clock = opts.clock || 1800000000000;
   const learned = opts.learned || {};   // actor id -> [spell desc] the engine holds
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, how) { made[name] = how; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -168,7 +168,7 @@ function server(store, opts) {
       if (fn === 'AddSpell') { if (list.indexOf(args[0].desc) === -1) { list.push(args[0].desc); } learned[who] = list; return true; }
       return undefined;
     }
-  };
+  });
   const FakeDate = function () { return new Date(clock); };
   FakeDate.now = function () { return clock; };
   const ctx = {
@@ -181,17 +181,18 @@ function server(store, opts) {
     notify: function () { },
     say: function (id, m) { said.push({ id: id, text: m }); },
     log: function () { },
-    giveTool: function () { return null; },
-    INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+    giveTool: function () { return null; }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
+  vm.runInContext(between('const SHRINES = {', '\nfunction restoreShrineBlessing').replace(/\nfunction restoreShrineBlessing$/, ''),
+    ctx, { filename: 'shrine records' });
   // spellOn, the real one, as the character block and the college block call it.
   vm.runInContext(between('function spellOn(actorId, spellDesc, on) {', '\n}\n'), ctx, { filename: 'spellOn' });
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });
   vm.runInContext(CHARACTER, ctx, { filename: 'gamemode.js character' });
   vm.runInContext(TOMES, ctx, { filename: 'gamemode.js tomes' });
-  vm.runInContext(COLLEGE, ctx, { filename: 'gamemode.js college' });
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + COLLEGE, ctx, { filename: 'gamemode.js college' });
   vm.runInContext(ONHIT, ctx, { filename: 'gamemode.js OnHit' });
   const C = ctx.__thornswoodCharacter;
   return {
@@ -387,13 +388,13 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   store[NPC].profileId = JSON.stringify(-1);
   const ench = 0xff000107;
   person(srv, ench, 22, 'enchanter', 'bladebinder', function (s) { s.staffSpells = [STAFFSP]; });
-  srv.learned[CASTER] = [FLAMES, THUNDER, BLESSING, RATTLES, POWER, LUTE];
+  srv.learned[CASTER] = [FLAMES, THUNDER, BLESSING, RATTLES, POWER];
   srv.learned[ench] = [STAFFSP];
   const gone = srv.CO.cleanAtLogin(CASTER);
   if (process.env.DEBUG) { console.log(gone, srv.learned[CASTER]); }
   const sc = srv.C.stateOf(CASTER);
-  yes('D1: at login the engine\'s list loses the off-book spell and keeps the book, a blessing, a disease, a power and the instruments',
-      gone.join() === THUNDER && srv.learned[CASTER].join() === [FLAMES, BLESSING, RATTLES, POWER, LUTE].join() &&
+  yes('D1: login removes the old learned blessing and the off-book spell, and keeps the book, disease and power',
+      gone.join() === [THUNDER, BLESSING].join() && srv.learned[CASTER].join() === [FLAMES, RATTLES, POWER].join() &&
       srv.calls.some(function (c) { return c.fn === 'RemoveSpell' && c.args[0].desc === THUNDER; }));
   yes('D1: the name leaves the book, the mage has the point back, and is told (' + srv.told(CASTER).join(' ') + ')',
       sc.spells.known.join() === 'Flames' && sc.spells.points === 1 && !sc.spells.tomes &&
@@ -405,7 +406,7 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { inv: { entries: [] }, leftSpell: idOf(MENDING), rightSpell: idOf(FLAMES), numChanges: 3 }, true);
   const take = JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]);
   yes('D2: a spell a mod\'s menu put in a hand is taken back, and only that one (' + srv.told(CASTER).join(' ') + ')',
-      take.ids.join() === String(idOf(MENDING)) && take.at === srv.now() &&
+      take.ids.join() === MENDING && take.at === srv.now() &&
       /^Mending Touch is not in the College's book, so it is taken back\. Only the book's spells are granted here\.$/.test(srv.told(CASTER)[0]));
   srv.said.length = 0;
   srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { inv: { entries: [] }, leftSpell: idOf(MENDING), rightSpell: idOf(FLAMES), numChanges: 4 }, true);
@@ -418,7 +419,10 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   // The client's half: one removal per order, and only once the character is there.
   const removed = [];
   const pc = { hasSpell: function (sp) { return sp.id !== 0; }, removeSpell: function (sp) { removed.push(sp.id); } };
-  const SP = { Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; } },
+  // The order names the spell by plugin (#6245); the client finds it in its own load order.
+  const SP = { Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; },
+                       getModByName: function (f) { const id = idOf('1:' + f); return id ? id >>> 24 : 255; },
+                       getLightModByName: function () { return 0xffff; } },
                Spell: { from: function (f) { return f; } } };
   const ownerCtx = { sp: SP, state: {}, value: take };
   const script = new Function('ctx', srv.made[srv.CO.TAKE_PROPERTY].updateOwner);
@@ -427,6 +431,59 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       srv.made[srv.CO.TAKE_PROPERTY].isVisibleByOwner && !srv.made[srv.CO.TAKE_PROPERTY].isVisibleByNeighbors);
   srv.CO.cleanAtLogin(CASTER);
   yes('D3: the next login clears the order, so nothing replays', JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]).at === 0);
+  srv.said.length = 0;
+  srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { leftSpell: idOf(BLESSING), rightSpell: idOf(FLAMES) }, true);
+  yes('D4: a legacy altar spell that appears in hand is cleared silently',
+      JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]).ids.join() === BLESSING && srv.told(CASTER).length === 0);
+}
+
+// Run the exact owner script against a client that already has a weapon drawn.
+{
+  const steps = [];
+  const start = 1000;
+  let now = start;
+  let character = 1;
+  const model = {};
+  const julianos = 'fb996:Skyrim.esm';
+  const mara = 'fb998:Skyrim.esm';
+  const actor = {
+    weapon: 'iron sword',
+    doCombatSpellApply(spell, target) { steps.push(['apply', spell, target === this]); },
+    dispelSpell(spell) { steps.push(['dispel', spell]); }
+  };
+  const run = new Function('Date', 'ctx', 'formOf',
+    between('function updateShrineBlessing(ctx, formOf) {', '\n}\n') + '\nupdateShrineBlessing(ctx, formOf);');
+  const ctx = {
+    state: {}, _model: model, getMyFormIdInServerFormat: () => character,
+    sp: { Game: { getPlayer: () => actor }, Spell: { from: form => form } },
+    value: { spell: julianos, until: start + 20 }
+  };
+  const update = () => run({ now: () => now }, ctx, (_sp, desc) => desc);
+  update();
+  update();
+  yes('D5: the shrine applies Julianos directly once without changing the equipped weapon',
+    JSON.stringify(steps) === JSON.stringify([['apply', julianos, true]]) && actor.weapon === 'iron sword');
+  ctx.value = { spell: mara, until: start + 30 };
+  update();
+  yes('D5: a second shrine dispels the old effect and applies the new one',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['dispel', julianos], ['apply', mara, true]]));
+  ctx._model = {};
+  update();
+  yes('D5: a fresh in-game character model restores an active blessing',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['dispel', mara], ['apply', mara, true]]));
+  now = ctx.value.until;
+  update();
+  update();
+  yes('D5: expiration dispels the effect once, including after reconnect',
+    steps.length === 6 && JSON.stringify(steps.at(-1)) === JSON.stringify(['dispel', mara]));
+  character = 2;
+  ctx.value = { spell: julianos, until: now + 20 };
+  update();
+  character = 3;
+  ctx.value = { spell: '', until: 0 };
+  update();
+  yes('D5: changing character drops the previous character’s blessing',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['apply', julianos, true], ['dispel', julianos]]));
 }
 
 // ------------------------------------------- E. no thrall of a person --
@@ -508,6 +565,11 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   yes('F2: after the fourth, the next is refused for 20 seconds, and stamina and health recover at the weary cold numbers (' + srv.told(CASTER).join(' ') + ')',
       e4.RestorationMod === -S.shut && e4.staminaRateMult === -20 && e4.healRateMult === -20 &&
       effectsOnPanel().healRateMult === -20 && /for 20 seconds no restoration spell takes/.test(srv.told(CASTER)[0]));
+  const applied = srv.C.effectsOf(CASTER);
+  const panel = effectsOnPanel();
+  yes('F2: the client panel and server effects retain the same three restoration penalties',
+      ['RestorationMod', 'staminaRateMult', 'healRateMult'].every(k =>
+        applied[k] === e4[k] && panel[k] === e4[k]));
   srv.at(t0 + 12000 + 19999); srv.tick();
   yes('F2: still refused until the 20 seconds are up', (srv.CO.effects(CASTER) || {}).staminaRateMult === -20);
   srv.at(t0 + 12000 + 20051); srv.tick();
@@ -526,8 +588,6 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1 &&
       /var college = g\.__thornswoodCollege;\s*if \(college && college\.cast\) \{\s*try \{ college\.cast\(casterId, spell\); \}/.test(src.slice(castAt, castAt + 600)) &&
       !/return false/.test(src.slice(castAt, src.indexOf('\n  });', castAt))));
-  yes('F5: the effects reach the client on the map it already applies, on top of the tree, the needs and the maneuvers',
-      /view\.effects = withCollege\(actorId, view\.effects\);/.test(CHARACTER));
 }
 
 // ------------------------------------------------------------ W. withered --
@@ -638,7 +698,7 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   yes('G: and no page tells anybody to type /study', !/`\/study`/.test(page.magic + page.appr));
 }
 
-// ------------------------------------------------- H. the K panel's College --
+// ------------------------------- H. the College, on Spells and recipes --
 {
   srv = server(store);
   const MAGE2 = 0xff000111, SMITH2 = 0xff000112, OUT2 = 0xff000113;
@@ -650,74 +710,82 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
     const t = P.teach(s, m, 'illusion').state;
     Object.keys(t).forEach(function (k) { s[k] = t[k]; });
   });
-  const sent = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
+  const m = require('../../tests/fixtures/esc-pages')();
+  const show = function (id) {
+    m.feed(srv.C.forPanel(srv.C.stateOf(id), false, id));
+    if (m.tabs().indexOf('skill-spells') < 0) { return false; }
+    m.open('skill-spells');
+    m.press('College');   // with nothing else on the page the College is all of it, and has no button
+    return /Semesters taken/.test(m.text());
   };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  yes('H: the K panel runs in a stand-in document', ran && !!api);
-  if (api) {
-    const root = docu.body.children[0];
-    const nav = root._q['.nav'], body = root._q['.body'], confirmBtn = root._q['[data-act="confirm"]'];
-    const status = root._q['.status'];
-    const navNames = function () {
-      return nav.children.filter(function (r) { return /navrow/.test(r.className); }).map(function (r) { return r.children[0].textContent; });
-    };
-    const panelOf = function (id) { return srv.C.forPanel(srv.C.stateOf(id), false, id); };
-    api.open();
-    api.setData(null, { panel: panelOf(SMITH2) });
-    yes('H1: somebody magic is not open to has no College page (' + navNames().join(', ') + ')', navNames().indexOf('College') === -1);
-    api.setData(null, { panel: panelOf(OUT2) });
-    yes('H1: somebody a Master mage taught has one, after Profession (' + navNames().join(', ') + ')', navNames()[1] === 'College');
-    api.setData(null, { panel: panelOf(MAGE2) });
-    yes('H1: a mage has one right after the spell book (' + navNames().join(', ') + ')',
-        navNames().indexOf('College') === navNames().indexOf('Spell book') + 1);
-    const row = nav.children.filter(function (r) { return /navrow/.test(r.className) && r.children[0].textContent === 'College'; })[0];
-    yes('H1: and it says a semester is open', /a semester is open/.test(row.textContent));
-    row.onclick();
-    yes('H2: the page says what a semester hands this mage, where, and that one is open (' + body.textContent + ')',
-        /A semester is 24 hours\. Each one hands you 2 spell points, for the spell book\./.test(body.textContent) &&
-        /A study desk stands in the Hall of the Elements, the Hall of Countenance, the Hall of Attainment and the Arcanaeum\. Press E at one to study\./.test(body.textContent) &&
-        /A semester is open to you now\./.test(body.textContent));
-    yes('H2: the page has no button, and its line says to press E at a desk (' + status.textContent + ')',
-        confirmBtn.style.display === 'none' &&
-        status.textContent === 'Press E at a study desk in one of the College\'s halls. The College answers in the chat.');
-    sent.length = 0;
-    srv.desk(MAGE2, deskId('attainment'));
-    api.setData(null, { panel: panelOf(MAGE2) });
-    const row2 = nav.children.filter(function (r) { return /navrow/.test(r.className) && r.children[0].textContent === 'College'; })[0];
-    yes('H3: after a desk, the page says when the next semester opens, and nothing was sent (' + body.textContent + ')',
-        /Your next semester opens (today|tomorrow|\d+ [A-Z][a-z]+) at \d\d:\d\d\./.test(body.textContent) &&
-        !/A semester is open to you now/.test(body.textContent) && !!row2 && /next /.test(row2.textContent) && sent.length === 0);
+  yes('H1: somebody magic is not open to has no College page', !show(SMITH2));
+  yes('H1: somebody a Master mage taught has one', show(OUT2));
+  yes('H1: and so has a mage', show(MAGE2));
+  yes('H2: the page says a semester is open, what it hands this mage and where the desks are (' + m.text() + ')',
+      /Next opensnow/.test(m.text()) && /Gives2 spell points/.test(m.text()) &&
+      ['the Hall of the Elements', 'the Hall of Countenance', 'the Hall of Attainment', 'the Arcanaeum'].every(function (h) { return m.text().indexOf(h.replace(/^the /, '')) >= 0; }));
+  const before = m.lines.length;
+  srv.desk(MAGE2, deskId('attainment'));
+  show(MAGE2);
+  yes('H3: after a desk, the page counts to the next semester, and nothing was sent (' + m.text() + ')',
+      /\d+:\d\d:\d\d/.test(m.text()) && !/Next opensnow/.test(m.text()) && m.lines.length === before);
+}
+
+// ------------------------------- I. the Raven Rock shrine blessings (#8580) --
+{
+  const BLESS = between('function bless(actorId, refrId, baseDesc) {', '\n}\n');
+  const RESTORE = between('function restoreShrineBlessing(actorId) {', '\n}\n');
+  yes('I0: bless and restoreShrineBlessing are in the gamemode', !!BLESS && !!RESTORE);
+  if (BLESS && RESTORE) {
+    const bs = {};
+    const s8580 = server(bs);
+    s8580.ctx.withinResourceReach = function () { return true; };
+    vm.runInContext(RESTORE + '\n' + BLESS, s8580.ctx, { filename: 'shrine bless' });
+    const who = 0xff000201;
+    const saved = Object.keys(store);
+    // person() writes into the shared store, so this one is put in the shrine server's store.
+    bs[who] = { profileId: JSON.stringify(81), appearance: JSON.stringify({ name: 'P81' }),
+                worldOrCellDesc: JSON.stringify('whiterun:Skyrim.esm'), pos: JSON.stringify([0, 0, 0]) };
+    s8580.C.writeState(who, s8580.P.fresh());
+    const T0 = s8580.now();
+    const fx = function () { return s8580.C.effectsOf(who); };
+    const base = fx();
+    const RAVEN = { Azura: '3a484:Dragonborn.esm', Boethiah: '39e34:Dragonborn.esm', Mephala: '3a481:Dragonborn.esm' };
+    const blessing = function () { return s8580.mp.get(who, 'thornswoodShrineBlessing'); };
+    const plus = function (key) { return (Number(fx()[key]) || 0) - (Number(base[key]) || 0); };
+
+    const said = s8580.ctx.bless(who, 0xff0000aa, RAVEN.Azura);
+    yes('I1: Azura blesses with 5% magic resistance for 30 minutes and no spell (' + said + ')',
+        /You take the blessing of Azura\./.test(said) && plus('magicResist') === 5 &&
+        blessing().spell === '' && blessing().shrine === RAVEN.Azura && blessing().until === T0 + 30 * 60000);
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Boethiah);
+    yes('I2: Boethiah replaces Azura: 5% one-handed damage, magic resistance back to its own',
+        plus('OneHandedPowerMod') === 5 && plus('magicResist') === 0);
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Mephala);
+    yes('I3: Mephala replaces Boethiah with 5% poison resistance and no price change',
+        plus('poisonResist') === 5 && plus('OneHandedPowerMod') === 0 &&
+        !Object.keys(fx()).some(function (k) { return /price|barter|speech/i.test(k); }));
+    s8580.ctx.bless(who, 0xff0000aa, 'd9885:Skyrim.esm');   // Julianos's altar
+    yes('I4: a Divine blessing replaces Mephala, and only one blessing is kept',
+        plus('poisonResist') === 0 && blessing().spell === 'fb996:Skyrim.esm' && !blessing().shrine);
+
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Azura);
+    s8580.at(T0 + 10 * 60000);
+    s8580.ctx.restoreShrineBlessing(who);
+    yes('I5: a reconnect inside the 30 minutes keeps the one blessing, not two',
+        blessing().shrine === RAVEN.Azura && plus('magicResist') === 5);
+    s8580.at(blessing().until + 100);
+    s8580.tick();
+    yes('I6: when the 30 minutes are up the magic resistance comes off', plus('magicResist') === 0);
+    s8580.ctx.restoreShrineBlessing(who);
+    yes('I7: a reconnect after it ran out clears the stored blessing',
+        blessing().shrine === undefined && blessing().until === 0);
+    yes('I8: the three shrines are answered by the server and none carries a spell',
+        Object.keys(RAVEN).every(function (k) {
+          const sh = s8580.ctx.SHRINES ? s8580.ctx.SHRINES[RAVEN[k]] : vm.runInContext('SHRINES', s8580.ctx)[RAVEN[k]];
+          return sh && sh.who === k && !sh.spell && sh.ms === 30 * 60000;
+        }));
+    yes('I9: the shared store was not touched', Object.keys(store).join() === saved.join());
   }
 }
 

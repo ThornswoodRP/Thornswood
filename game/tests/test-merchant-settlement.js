@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {createSettlement} = require('../../game/merchant-settlement');
+const standInEngine = require('../../tests/stand-in-engine');
 const copy = x => JSON.parse(JSON.stringify(x));
 
 function fixture() {
@@ -31,7 +32,7 @@ function fixture() {
       return true;
     }
   };
-  const make=()=>createSettlement({purses,transfer,world:'dev:test-ledger'});
+  const make=stableForm=>createSettlement({purses,transfer,world:'dev:test-ledger',stableForm});
   return {states,purses,transfer,inv,calls,make,
     save:()=>{saved=live;}, live:()=>live,
     profile:n=>{profile=n;}, off:()=>{available=false;},
@@ -39,6 +40,63 @@ function fixture() {
       next:{purse:247,stock:[{baseId:100,count:1,name:'Iron Ingot',entry:{baseId:100,count:1,name:'Tempered iron',health:0.7}}],supply:{}},
       debit:{entries:[{baseId:15,count:40},{baseId:100,count:7,name:'Tempered iron',health:0.7}]},
       credit:[{baseId:15,count:3}],expected:copy(inv),kind:'sell'})};
+}
+
+// Paid purchases must reserve native capacity with the same durable debit
+// receipt. Recovery completes that reservation without charging twice.
+{
+  const f=fixture(), store=f.states.get(1), item={baseId:100,count:1,name:'Tempered iron',health:0.7};
+  store.stock=[{baseId:100,count:1,name:'Iron Ingot',entry:item}];
+  const offer={merchantId:1,humanId:10,profileId:7,previous:f.purses.read(1),
+    next:{purse:253,stock:[],supply:{}},debit:{entries:[{baseId:15,count:37},copy(f.inv.entries[1])]},
+    credit:[item],expected:copy(f.inv),kind:'buy'};
+  let reservation=null, allow=false;
+  f.transfer.admit=()=>allow;
+  f.transfer.casBowReservation=(id,expected,receipt,next,sequence,human,debit)=>{
+    assert.equal(reservation,debit?null:sequence-1);
+    const ok=f.transfer.cas(id,expected,receipt,next,sequence,human.profileId);
+    if(ok)reservation=debit?sequence:null;
+    return ok;
+  };
+  let service=f.make();
+  assert.equal(service.begin(offer).accepted,false,'refused capacity costs no gold and creates no intent');
+  assert.equal(f.states.get(1).pending,undefined);
+  assert.equal(f.inv.entries[0].count,40);
+  allow=true;
+  assert.equal(service.begin(offer).accepted,true);
+  assert.equal(reservation,1);assert.equal(f.states.get(1).pending.reserveBow,true);
+  service.shutdown();f.save();service=f.make();service.tick();
+  assert.equal(reservation,null);assert.equal(f.inv.entries[0].count,37);
+  assert.equal(f.inv.entries[1].count,9);
+  f.save();service.tick();assert.equal(f.states.get(1).pending,null);
+  assert.deepEqual(f.calls,[1,2]);
+}
+
+// Exercise both a full saved debit and a compact credit after form IDs move.
+function remapBase(value, from, to) {
+  return JSON.parse(JSON.stringify(value), (key, id) => key === 'baseId' && id === from ? to : id);
+}
+for (const phase of ['debit', 'credit']) {
+  const trade = fixture();
+  const item = '64:Test.esp';
+  const newId = 0x01000064;
+  const before = trade.make(value => remapBase(value, 100, item));
+  assert.equal(before.begin(trade.offer()).accepted, true);
+  trade.save();
+  if (phase === 'credit') before.tick();
+  assert.equal(trade.states.get(1).pending.phase, phase);
+  before.shutdown();
+
+  trade.states.set(1, remapBase(trade.states.get(1), 100, newId));
+  trade.inv.entries = remapBase(trade.inv.entries, 100, newId);
+  const after = trade.make(value => remapBase(value, newId, item));
+  after.tick();
+  trade.save();
+  after.tick();
+  assert.equal(trade.states.get(1).pending, null);
+  assert.equal(trade.states.get(1).stock[0].baseId, newId);
+  assert.equal(trade.inv.entries[0].count, 43);
+  assert.deepEqual(trade.calls, [1, 2]);
 }
 
 function offlineRecord(id) {
@@ -75,6 +133,82 @@ function offlineRecord(id) {
   assert.throws(()=>full.make().begin(offer),/too large to recover/);
   assert.deepEqual(full.calls,[]);assert.equal(full.inv.entries[1].count,8);
   assert.equal(full.states.get(1).pending,undefined);
+}
+
+// New production sale records share the final inventory CAS, not the ledger
+// acknowledgement. Exercise the real adapter and restart the service at both
+// sides of that acknowledgement, including a published CAS that throws.
+{
+  const { createNativeMerchantTransfer }=require('../../game/merchant-trading');
+  const trade=fixture();
+  let activity={potions:3,sold:2,saleGold:7},propertyCas=0,stage='refuse';
+  const mp=standInEngine({
+    validateInventoryTransaction:()=>true,
+    getNpcAIState:id=>id===10?{isHuman:true,profileId:7,lifeGeneration:2}:null,
+    getDescFromId:()=> '10',getIdFromDesc:()=>10,getActorRuntimeIdentity:()=> '41',
+    getInventoryReceipt:trade.transfer.receipt,getSavedInventoryReceipt:trade.transfer.saved,
+    get:(id,key)=>key==='inventory'?copy(trade.inv):copy(activity),
+    compareAndSetInventory:trade.transfer.cas,
+    compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,profile,change){
+      ++propertyCas;
+      assert.equal(change.name,'thornswoodCommittedActivity');
+      assert.equal(change.expectedRuntimeIdentity,'41');
+      assert.equal(change.expectedLifeGeneration,2);
+      assert.deepEqual(change.expected,activity);
+      if(stage==='refuse')return false;
+      if(!trade.transfer.cas(id,expected,receipt,next,sequence,profile))return false;
+      activity=copy(change.replacement);
+      if(stage==='throw')throw Error('notification after committed credit');
+      return true;
+    }
+  });
+  const transfer=createNativeMerchantTransfer(mp);
+  const make=()=>createSettlement({purses:trade.purses,transfer,world:'dev:test-ledger'});
+  let settle=make();
+  settle.begin(trade.offer());assert.equal(trade.states.get(1).pending.version,5);
+  assert.equal(trade.states.get(1).pending.terms.units,1);
+  assert.equal(propertyCas,0);assert.deepEqual(activity,{potions:3,sold:2,saleGold:7});
+  trade.save();settle.tick();assert.equal(propertyCas,1);
+  assert.equal(trade.states.get(1).pending.phase,'credit');
+  assert.deepEqual(activity,{potions:3,sold:2,saleGold:7});
+  settle.shutdown();stage='throw';settle=make();settle.tick();
+  assert.deepEqual(activity,{potions:3,sold:3,saleGold:10});
+  assert.equal(propertyCas,2);assert.equal(trade.inv.entries[0].count,43);
+  settle.shutdown();settle=make();settle.tick();assert.equal(propertyCas,2);
+  trade.save();settle.tick();settle.tick();
+  assert.equal(trade.states.get(1).pending,null);
+  assert.deepEqual(activity,{potions:3,sold:3,saleGold:10});
+  assert.equal(propertyCas,2);
+}
+// A zero-priced sale still moves the goods but earns no gold. A buy or
+// ordinary supply cannot count as a sale. Both formats can retain promises.
+{
+  const trade=fixture();
+  trade.states.get(1).commissions=require('../../game/merchant-commission-state').empty();
+  const offer=trade.offer();offer.next.commissions=copy(offer.previous.commissions);
+  offer.next.purse=250;offer.credit=[];
+  let tracked=0;
+  trade.transfer.casSale=(id,expected,receipt,next,sequence,human,terms)=>{
+    assert.equal(terms.gold,0);assert.equal(terms.units,1);++tracked;
+    return trade.transfer.cas(id,expected,receipt,next,sequence,human.profileId);
+  };
+  const settle=trade.make();settle.begin(offer);assert.equal(trade.states.get(1).pending.version,6);
+  trade.save();settle.tick();trade.save();settle.tick();settle.tick();
+  assert.equal(tracked,1);assert.equal(trade.states.get(1).pending,null);
+  assert.deepEqual(trade.states.get(1).commissions,offer.next.commissions);
+}
+// New sale terms cannot silently change units in either durable phase.
+for(const phase of ['debit','credit']) {
+  const trade=fixture();
+  trade.transfer.casSale=()=>false;
+  const settle=trade.make();settle.begin(trade.offer());trade.save();
+  if(phase==='credit')settle.tick();
+  settle.shutdown();
+  trade.states.get(1).pending.terms.units+=1;
+  const before=JSON.stringify(trade.inv),calls=trade.calls.length;
+  assert.throws(()=>trade.make().tick(),/verified/);
+  assert.equal(JSON.stringify(trade.inv),before);
+  assert.equal(trade.calls.length,calls);
 }
 
 let f=fixture(), s=f.make();
@@ -259,3 +393,51 @@ for(const phase of ['merchant','clear']) {
 }
 
 console.log('PASS merchant debit quarantine, exact saved receipts, restart, identity, cap, ledger failure and reload');
+
+// These distinct transfer kinds cannot introduce unpaid gold or stock changes.
+{
+  const f=fixture();const start=f.offer();start.kind='fund';start.next={purse:260,stock:[],supply:{}};start.credit=[];
+  start.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};
+  assert.equal(f.make().begin(start).accepted,true);assert.equal(f.inv.entries[0].count,30);
+  f.save();let restored=f.make();restored.tick();assert.equal(f.states.get(1).purse,260);f.save();restored.tick();assert.equal(f.states.get(1).pending,null);
+}
+for(const tamper of ['inflation','mixedStock','refund','restockGold']){
+  const f=fixture(),offer=f.offer();offer.kind=tamper==='restockGold'?'restock':'fund';offer.credit=[];
+  if(offer.kind==='fund'){offer.next={purse:260,stock:[],supply:{}};offer.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};}
+  if(tamper==='inflation')offer.next.purse=270;
+  if(tamper==='mixedStock')offer.next.stock=[{baseId:100,count:1,name:'Iron Ingot'}];
+  if(tamper==='refund')offer.credit=[{baseId:15,count:10}];
+  assert.throws(()=>f.make().begin(offer),/conserv|goods/);assert.equal(f.states.get(1).pending,undefined);assert.equal(f.inv.entries[0].count,40);
+}
+console.log('PASS staff contributions conserve actual inventory, gold and stock across saved recovery');
+
+{
+  const f=fixture(),offer=f.offer();offer.kind='fund';offer.next={purse:260,stock:[],supply:{}};offer.credit=[];offer.debit={entries:[{baseId:15,count:30},copy(f.inv.entries[1])]};
+  const real=f.transfer.cas;f.transfer.cas=()=>false;assert.equal(f.make().begin(offer).accepted,false);assert.equal(f.states.get(1).purse,250);assert.equal(f.inv.entries[0].count,40);
+  f.transfer.cas=real;offer.previous=f.purses.read(1);assert.equal(f.make().begin(offer).accepted,true);assert.equal(f.inv.entries[0].count,30);
+}
+
+// The hold's tax on a sale: out of the price, to the court once, whatever the server stopped between (docs/systems/offices.md).
+for(const gold of [2,0,-1,1.5]){
+  const f=fixture(),offer=f.offer();offer.credit=[{baseId:15,count:2}];offer.tax={hold:'whiterun',gold};
+  assert.throws(()=>f.make().begin(offer),/conserv|tax/,'a tax that is not the rest of the price is refused');
+  assert.equal(f.inv.entries[0].count,40);assert.equal(f.states.get(1).pending,undefined);
+}
+{
+  const court=new Map();let paid=0,down=false,forgot=0;
+  const tax={land:(hold,gold,id)=>{if(down)return false;if(!court.has(id)){court.set(id,hold);paid+=gold;}return true;},done:id=>{court.delete(id);forgot++;}};
+  const f=fixture(),service=()=>createSettlement({purses:f.purses,transfer:f.transfer,world:'dev:test-ledger',tax});
+  const offer=f.offer();offer.credit=[{baseId:15,count:2}];offer.tax={hold:'whiterun',gold:1};
+  let s=service();
+  assert.equal(s.begin(offer).accepted,true);assert.equal(paid,0,'nothing reaches the court before the sale is saved');
+  f.save();s.tick();assert.equal(f.inv.entries[0].count,42,'the person is paid the price without the tax');
+  f.save();down=true;s.tick();
+  assert.notEqual(f.states.get(1).pending,null,'the trade is kept while the court cannot be given its gold');assert.equal(paid,0);
+  down=false;
+  const commit=f.purses.compareAndCommit;f.purses.compareAndCommit=()=>null;s.tick();
+  assert.equal(paid,1);assert.notEqual(f.states.get(1).pending,null);
+  s.shutdown();f.purses.compareAndCommit=commit;s=service();s.tick();
+  assert.equal(paid,1,'a stop between the two gives it once');assert.equal(f.states.get(1).pending,null);assert.equal(forgot,1);
+  assert.equal(f.states.get(1).purse,247,'the trader pays the whole price');
+}
+console.log('PASS a hold\'s tax comes out of the price and reaches its court once');

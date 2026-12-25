@@ -48,6 +48,8 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missing stops here (#3006)
 . (Join-Path $Here '..\vps\Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here '..\vps\Send-Script.ps1')
 . (Join-Path $Here '..\deploy\ServerOrder.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
@@ -105,7 +107,7 @@ function Find-ThornswoodGamemodeText([string]$Path, [string[]]$Needles) {
 # What a gamemode.js that knows about the creation flow mentions.
 $gmNeedles = @(
     @{ Text = "e80039:Thornswood-Content.esp"; What = 'the town passages' }
-    @{ Text = "19bad4:Skyrim Unbound.esp";     What = 'the creation room' }
+    @{ Text = "2a000:Thornswood-Content.esp";  What = 'the creation cellar' }
     @{ Text = "thornswoodChargen";             What = 'the creation state property' }
 )
 
@@ -182,8 +184,8 @@ else { 'GAMEMODE AT ' + `$gm; Find-ThornswoodGamemodeText `$gm @($needleList) }
 'SETTINGS'
 `$raw
 "@
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
-    $text = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1
+    $farLine = Get-ThornswoodFarCommand -Script $remote
+    $text = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" $farLine } 2>&1
     $lines = @($text | ForEach-Object { "$_" })
     $at = [Array]::IndexOf([string[]]$lines, 'SETTINGS')
     if ($at -lt 0) { throw "could not read $settingsPath from $Vps : $($lines -join "`n")" }
@@ -232,17 +234,9 @@ if ($From -eq 'build') {
     if ($boxEngine -contains 'ENGINE True') { $lightTest = { param($n) [bool]$boxLight[$n.ToLowerInvariant()] }.GetNewClosure() }
 }
 $idxContent = Get-ThornswoodFullIndex ([string[]]$order) $lightTest 'Thornswood-Content.esp'
-$idxUnbound = Get-ThornswoodFullIndex ([string[]]$order) $lightTest 'Skyrim Unbound.esp'
 
-if ($idxContent -lt 0) { Bad 'Thornswood-Content.esp is not in the server load order' }
+if ($idxContent -lt 0) { Bad 'Thornswood-Content.esp is not in the server load order, so there is no creation cellar' }
 else { Ok ("Thornswood-Content.esp at index {0} (0x{0:X2})" -f $idxContent) }
-
-if ($idxUnbound -lt 0) {
-    Bad 'Skyrim Unbound.esp is not in the server load order, so there is no creation room'
-    Note 'creation still runs, wherever the start point happens to be'
-} else {
-    Ok ("Skyrim Unbound.esp at index {0} (0x{0:X2})" -f $idxUnbound)
-}
 
 Write-Host ''
 Write-Host 'plugin records' -ForegroundColor Cyan
@@ -298,25 +292,20 @@ Write-Host 'start point' -ForegroundColor Cyan
 $sp = @($s.startPoints)[0]
 if (-not $sp) {
     Bad 'server-settings.json has no startPoints'
-} elseif ($idxUnbound -ge 0) {
-    $want = ($idxUnbound * 0x01000000) + 0x19BAD4
-    $got  = [Convert]::ToUInt32(([string]$sp.worldOrCell -replace '^0[xX]', ''), 16)
-    if ($got -eq $want) {
-        Ok ("start point is the creation room (0x{0:X8})" -f $want)
+} elseif ($idxContent -ge 0) {
+    $want = Get-ThornswoodCreationStart $idxContent
+    if (Test-ThornswoodCreationStart $sp $idxContent) {
+        Ok ("start point is the creation cellar ({0})" -f $want.worldOrCell)
     } else {
-        Bad ("start point is 0x{0:X8}, the creation room is 0x{1:X8}" -f $got, $want)
-        Note ("it names file index {0}; Skyrim Unbound.esp is at {1} in this load order" -f
-              [int]($got -shr 24), $idxUnbound)
-        Note 'a new character cannot spawn at all: the server throws FromFormId failed'
-        Note 'and the client shows a box saying only that there are technical difficulties'
+        Bad ("start point is {0} at {1}, the creation cellar is {2} at {3}" -f $sp.worldOrCell, (@($sp.pos) -join ', '),
+             $want.worldOrCell, ($want.pos -join ', '))
+        Note 'a new character does not start in the creation cellar, or cannot spawn at all'
         if ($From -eq 'build') {
             Note 'run Deploy-Gamemode.ps1 again; it computes this from the load order'
         } else {
             Note 'run Deploy-DevGamemode.ps1; it recomputes this on the box every run'
         }
     }
-} else {
-    Note ("start point is {0}, which is the fallback" -f $sp.worldOrCell)
 }
 
 Write-Host ''

@@ -202,7 +202,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-falkreath-tailor-mourning-thread",
+      "id": "q-falkreath-tailor-mourning-threads",
       "name": "Thread for mourning cloth",
       "text": "The Tailor needs four spools of thread for mourning cloth in Falkreath. Bring the thread as one delivery.",
       "tier": "novice",
@@ -212,8 +212,8 @@
         "half": "haberdasher"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -398,7 +398,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-rift-tailor-northwind-work",
+      "id": "q-rift-tailor-northwind-job",
       "name": "Northwind work clothes",
       "text": "Before I fit out a work party for Northwind, deal with the two marked skeletons inside Northwind Mine.",
       "tier": "advanced",
@@ -407,8 +407,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "31efc3:Riften Expansion.esp",
-        "base": "1d0769:Riften Expansion.esp",
+        "reference": "4e0b3:Skyrim.esm",
+        "base": "136c5:Skyrim.esm",
         "role": "Tailor",
         "hold": "the Rift",
         "bookHold": "riften"
@@ -664,7 +664,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-falkreath-tailor-trail-boots",
+      "id": "q-falkreath-tailor-trail-boot-pair",
       "name": "Boots for the trail",
       "text": "Bring one pair of boots to Falkreath's Tailor for hunters setting out along the forest trails.",
       "tier": "novice",
@@ -673,8 +673,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -851,6 +851,414 @@
         "pricing": "submitted-hold-price"
       },
       "cooldownHours": 6
+    },
+    {
+      "id": "q-novice-bulwark-broken-fang",
+      "name": "Shields in Broken Fang Cave",
+      "text": "Defeat two skeletons in Broken Fang Cave. Bring a shield and keep them in front of you.",
+      "tier": "novice",
+      "gate": {
+        "profession": "warrior",
+        "half": "bulwark",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1a67c:Skyrim.esm",
+        "base": "13bb9:Skyrim.esm",
+        "role": "Smith",
+        "hold": "Whiterun",
+        "bookHold": "whiterun"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 2,
+      "targets": [
+        {
+          "ref": "267b1:Skyrim.esm",
+          "base": "2d1de:Skyrim.esm",
+          "cell": "152b1:Skyrim.esm",
+          "world": null,
+          "pos": [
+            -1127.6383056640625,
+            180.5270538330078,
+            -37.39091491699219
+          ],
+          "leash": 1536,
+          "role": "enemy",
+          "species": "skeleton",
+          "location": "1914d:Skyrim.esm",
+          "locationName": "Broken Fang Cave",
+          "hold": "Whiterun",
+          "habitat": "cave",
+          "tier": 1,
+          "returnMinutes": 30
+        },
+        {
+          "ref": "267b2:Skyrim.esm",
+          "base": "2d1de:Skyrim.esm",
+          "cell": "152b1:Skyrim.esm",
+          "world": null,
+          "pos": [
+            -1176.0350341796875,
+            1007.4556274414062,
+            -47.596221923828125
+          ],
+          "leash": 1536,
+          "role": "enemy",
+          "species": "skeleton",
+          "location": "1914d:Skyrim.esm",
+          "locationName": "Broken Fang Cave",
+          "hold": "Whiterun",
+          "habitat": "cave",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
+    },
+    {
+      "id": "q-novice-berserker-field-work",
+      "name": "Clear the Ratway entrance",
+      "text": "Defeat two skeevers in the Ratway and report to the Riften Smith. A broad swing is useful when both rush you.",
+      "tier": "novice",
+      "gate": {
+        "profession": "warrior",
+        "half": "berserker",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "19df1:Skyrim.esm",
+        "base": "1334c:Skyrim.esm",
+        "role": "Smith",
+        "hold": "the Rift",
+        "bookHold": "riften"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 2,
+      "targets": [
+        {
+          "ref": "1069e5:Skyrim.esm",
+          "base": "b5559:Skyrim.esm",
+          "cell": "3b698:Skyrim.esm",
+          "world": null,
+          "pos": [
+            -119,
+            -7098,
+            -196
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "skeever",
+          "location": "3b698:Skyrim.esm",
+          "locationName": "The Ratway",
+          "hold": "the Rift",
+          "habitat": "sewer",
+          "tier": 1,
+          "returnMinutes": 30
+        },
+        {
+          "ref": "1069f6:Skyrim.esm",
+          "base": "b5559:Skyrim.esm",
+          "cell": "3b698:Skyrim.esm",
+          "world": null,
+          "pos": [
+            -1005.5013427734375,
+            -4960.97998046875,
+            -211.56654357910156
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "skeever",
+          "location": "3b698:Skyrim.esm",
+          "locationName": "The Ratway",
+          "hold": "the Rift",
+          "habitat": "sewer",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
+    },
+    {
+      "id": "q-novice-destruction-field-work",
+      "name": "Light in the Midden Dark",
+      "text": "Defeat two spiders in the Midden Dark. Clear room to cast and keep out of their reach.",
+      "tier": "novice",
+      "gate": {
+        "profession": "mage",
+        "school": "destruction",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1e7d6:Skyrim.esm",
+        "base": "1e7d5:Skyrim.esm",
+        "role": "Enchanter",
+        "hold": "Winterhold",
+        "bookHold": "winterhold"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 2,
+      "targets": [
+        {
+          "ref": "b20e6:Skyrim.esm",
+          "base": "42264:Skyrim.esm",
+          "cell": "ae783:Skyrim.esm",
+          "world": null,
+          "pos": [
+            3583.086669921875,
+            -3906.9248046875,
+            -1070.855224609375
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "spider",
+          "location": "ae783:Skyrim.esm",
+          "locationName": "The Midden Dark",
+          "hold": "Winterhold",
+          "habitat": "dungeon",
+          "tier": 1,
+          "returnMinutes": 30
+        },
+        {
+          "ref": "b20e7:Skyrim.esm",
+          "base": "42264:Skyrim.esm",
+          "cell": "ae783:Skyrim.esm",
+          "world": null,
+          "pos": [
+            3429.47607421875,
+            -4067.82666015625,
+            -1070.855224609375
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "spider",
+          "location": "ae783:Skyrim.esm",
+          "locationName": "The Midden Dark",
+          "hold": "Winterhold",
+          "habitat": "dungeon",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
+    },
+    {
+      "id": "q-novice-restoration-field-work",
+      "name": "Quiet the catacombs",
+      "text": "Defeat one skeleton in the Whiterun Catacombs. Leave space to heal before continuing.",
+      "tier": "novice",
+      "gate": {
+        "profession": "mage",
+        "school": "restoration",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1a672:Skyrim.esm",
+        "base": "13ba1:Skyrim.esm",
+        "role": "Enchanter",
+        "hold": "Whiterun",
+        "bookHold": "whiterun"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 1,
+      "targets": [
+        {
+          "ref": "c7f0b:Skyrim.esm",
+          "base": "bccc7:Skyrim.esm",
+          "cell": "94bab:Skyrim.esm",
+          "world": null,
+          "pos": [
+            -840.82861328125,
+            -1926.446533203125,
+            -231.55120849609375
+          ],
+          "leash": 1536,
+          "role": "enemy",
+          "species": "skeleton",
+          "location": "94bab:Skyrim.esm",
+          "locationName": "Whiterun Catacombs",
+          "hold": "Whiterun",
+          "habitat": "dungeon",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
+    },
+    {
+      "id": "q-novice-alteration-field-work",
+      "name": "Along Mara’s Eye Pond",
+      "text": "Defeat two mudcrabs at Mara’s Eye Pond. A protective spell can help while you hold the shore.",
+      "tier": "novice",
+      "gate": {
+        "profession": "mage",
+        "school": "alteration",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1b132:Skyrim.esm",
+        "base": "14146:Skyrim.esm",
+        "role": "Enchanter",
+        "hold": "Eastmarch",
+        "bookHold": "windhelm"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 2,
+      "targets": [
+        {
+          "ref": "ecf55:Skyrim.esm",
+          "base": "8cacc:Skyrim.esm",
+          "cell": "916b:Skyrim.esm",
+          "world": "3c:Skyrim.esm",
+          "pos": [
+            109133.0390625,
+            11090.8896484375,
+            -9543.4296875
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "mudcrab",
+          "location": "ecf53:Skyrim.esm",
+          "locationName": "Mara's Eye Pond",
+          "hold": "Eastmarch",
+          "habitat": "dungeon",
+          "tier": 1,
+          "returnMinutes": 30
+        },
+        {
+          "ref": "ecf56:Skyrim.esm",
+          "base": "8cacc:Skyrim.esm",
+          "cell": "916b:Skyrim.esm",
+          "world": "3c:Skyrim.esm",
+          "pos": [
+            109105.890625,
+            9896.9931640625,
+            -9539.9169921875
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "mudcrab",
+          "location": "ecf53:Skyrim.esm",
+          "locationName": "Mara's Eye Pond",
+          "hold": "Eastmarch",
+          "habitat": "dungeon",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
+    },
+    {
+      "id": "q-novice-conjuration-field-work",
+      "name": "The wolf of Shrouded Grove",
+      "text": "Defeat the wolf outside Shrouded Grove. A summoned ally can give you room to take a position.",
+      "tier": "novice",
+      "gate": {
+        "profession": "mage",
+        "school": "conjuration",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1a6c3:Skyrim.esm",
+        "base": "1361d:Skyrim.esm",
+        "role": "Enchanter",
+        "hold": "the Pale",
+        "bookHold": "dawnstar"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 1,
+      "targets": [
+        {
+          "ref": "3c2fe:Skyrim.esm",
+          "base": "25d3b:Skyrim.esm",
+          "cell": "907f:Skyrim.esm",
+          "world": "3c:Skyrim.esm",
+          "pos": [
+            58856.1796875,
+            42245.41015625,
+            -8800.494140625
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "wolf",
+          "location": "192a6:Skyrim.esm",
+          "locationName": "Shrouded Grove",
+          "hold": "the Pale",
+          "habitat": "dungeon",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
+    },
+    {
+      "id": "q-novice-illusion-pinemoon",
+      "name": "Quiet in Pinemoon Cave",
+      "text": "Defeat two wolves in Pinemoon Cave. If you can calm or distract one, fight the other first.",
+      "tier": "novice",
+      "gate": {
+        "profession": "mage",
+        "school": "illusion",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "198c5:Skyrim.esm",
+        "base": "132aa:Skyrim.esm",
+        "role": "Enchanter",
+        "hold": "Haafingar",
+        "bookHold": "solitude"
+      },
+      "kind": "kill",
+      "cooldownHours": 6,
+      "count": 2,
+      "targets": [
+        {
+          "ref": "7e281:Skyrim.esm",
+          "base": "23abe:Skyrim.esm",
+          "cell": "15231:Skyrim.esm",
+          "world": null,
+          "pos": [
+            2606.191650390625,
+            -1403.705322265625,
+            42.04078674316406
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "wolf",
+          "location": "19288:Skyrim.esm",
+          "locationName": "Pinemoon Cave",
+          "hold": "Haafingar",
+          "habitat": "cave",
+          "tier": 1,
+          "returnMinutes": 30
+        },
+        {
+          "ref": "7e286:Skyrim.esm",
+          "base": "23abe:Skyrim.esm",
+          "cell": "15231:Skyrim.esm",
+          "world": null,
+          "pos": [
+            2352.799072265625,
+            -1163.8780517578125,
+            31.128372192382812
+          ],
+          "leash": 1536,
+          "role": "animal",
+          "species": "wolf",
+          "location": "19288:Skyrim.esm",
+          "locationName": "Pinemoon Cave",
+          "hold": "Haafingar",
+          "habitat": "cave",
+          "tier": 1,
+          "returnMinutes": 30
+        }
+      ],
+      "rewardGold": 15
     }
   ]
 }

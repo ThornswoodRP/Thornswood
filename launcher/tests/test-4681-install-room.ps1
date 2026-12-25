@@ -111,13 +111,13 @@ static class InstallRoomDriver
 
     static int Main()
     {
-        List<InstallPlace.Room> apart = InstallPlace.Rooms(C, D, true);
+        List<InstallPlace.Room> apart = InstallPlace.Rooms(C, D, true, 0);
         Yes("2a. into the Steam copy on another drive: the install folder's drive needs Needed, Steam's needs NeededOnSteam",
             apart.Count == 2 && apart[0].Drive == C && !apart[0].Steam && apart[0].Need == InstallPlace.Needed &&
             apart[1].Drive == D && apart[1].Steam && apart[1].Need == InstallPlace.NeededOnSteam, apart.Count.ToString());
         Yes("2a. with the own folder, nothing goes into the Steam copy: the install folder's drive alone",
-            InstallPlace.Rooms(C, D, false).Count == 1, null);
-        Yes("2a. Steam on the same drive, in any case: one drive", InstallPlace.Rooms(C, @"c:\", true).Count == 1, null);
+            InstallPlace.Rooms(C, D, false, 0).Count == 1, null);
+        Yes("2a. Steam on the same drive, in any case: one drive", InstallPlace.Rooms(C, @"c:\", true, 0).Count == 1, null);
 
         InstallPlace.Room which;
         string colour;
@@ -128,7 +128,7 @@ static class InstallRoomDriver
         Yes("2b. and the window's line says that same refusal, in the refusing colour",
             colour == "Bad" && refused != null && line.Contains(refused), colour + ": " + line);
 
-        List<InstallPlace.Room> one = InstallPlace.Rooms(C, C, true);
+        List<InstallPlace.Room> one = InstallPlace.Rooms(C, C, true, 0);
         refused = InstallPlace.Short(one, Free(InstallPlace.Needed - 1, 0), out which);
         line = InstallPlace.SayRoom(one, Free(InstallPlace.Needed - 1, 0), out colour);
         Yes("2c. one byte under Needed is refused", refused != null && which != null && !which.Steam, refused);
@@ -153,7 +153,7 @@ static class InstallRoomDriver
                 foreach (long c in amounts)
                     foreach (long d in amounts)
                     {
-                        List<InstallPlace.Room> rooms = InstallPlace.Rooms(C, steam, into);
+                        List<InstallPlace.Room> rooms = InstallPlace.Rooms(C, steam, into, 0);
                         string r = InstallPlace.Short(rooms, Free(c, d), out which);
                         string l = InstallPlace.SayRoom(rooms, Free(c, d), out colour);
                         tried++;

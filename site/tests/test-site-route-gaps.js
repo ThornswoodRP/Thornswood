@@ -203,7 +203,7 @@ const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
     yes('a JSON null body is 400, not a crash', r.status === 400);
     r = await request(P, 'PUT', '/api/session-keep', Object.assign({}, OWN, { cookie: admin }, json), { session: 'bjorn-session-1', who: BJORN_D, keep: true });
     let kept = readJson(sessions, []).find((x) => x.session === 'bjorn-session-1');
-    yes('an admin holds it: 200 keep true', r.status === 200 && r.j.keep === true);
+    yes('an admin holds it: 200 keep true, and by whom, for the row', r.status === 200 && r.j.keep === true && r.j.keptBy === 'Aela');
     yes('and the row says who and when', kept.keep === true && kept.keptBy === 'Aela' && kept.keptAt > 0);
     r = await request(P, 'GET', '/api/session-logs?session=bjorn-session-1&who=' + BJORN_D, { cookie: admin });
     yes('/api/session-logs reports it held', r.status === 200 && r.j.keep === true && r.j.keptBy === 'Aela');
@@ -256,7 +256,7 @@ const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
     r = await request(b.port, 'GET', '/file/files.json');
     yes('with no downloads at all, files.json is 404 and not a server error', r.status === 404);
   } catch (e) {
-    fail++; console.log('FAIL  ' + (e && e.stack || e));
+    fail++; console.log('FAIL  ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   } finally {
     for (const s of [a, b]) if (s) { s.srv.removeAllListeners('close'); s.srv.kill(); }
     await new Promise((ok) => setTimeout(ok, 300));

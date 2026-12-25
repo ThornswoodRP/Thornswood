@@ -10,6 +10,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Server -GamemodeOnly -Build <main's full commit>'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Watch-Services -Install'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Install-AdminService -Commit <main's full commit>'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service dev -Why "swapping the ledger" -Minutes 45'
       pwsh scripts/vps/Box-Run.ps1 -Line 'ping'
       pwsh scripts/vps/Box-Run.ps1 -Run 1234567890     read an earlier run again
@@ -21,7 +22,10 @@
   (Deploy-Server, Publish-Server-Main) names the commit of main Patrick gave
   his word for with -Build, and the box runs it from that commit, also once
   main has moved past it, and refuses a commit that is not on main
-  (Ops #379).
+  (Ops #379). Any other verb may name one the same way with -Commit, the
+  commit a box-step card's yes covers, and the box runs it from that commit
+  in the same way, so a merge between the card and the run does not leave
+  the yes behind (#5620).
 
   HOW. It starts box-run.yml on main of the private ops repository,
   ThornswoodRP/Thornswood-Ops, where the VPS runners are registered since
@@ -32,13 +36,18 @@
   this script's -OnTheBox half. The key logs in as thornswood-deploy and can
   only hand the gate a line (scripts\vps\gate\Gate.ps1).
 
-  A LIVE LINE IS BRAMBLE'S, ON PATRICK'S TAP (#4989). A verb verbs.json
-  marks "build" changes what people play on, so its line goes to the box
-  only when Bramble starts it, on Patrick's tap on its Main card in the
-  Hermes Agents app, which names main's commit and that exact line and is
-  used once. box-run.yml sends a live line on only when Bramble's App
-  started the run. A session works under a person's sign-in, so this
-  refuses a live line before anything starts: ask Bramble for it.
+  A LIVE LINE NEEDS PATRICK'S ANSWER (#4989). A verb verbs.json marks
+  "build" changes what people play on, so its line goes to the box only on
+  Patrick's word. A Claude thread asks him on the report page, on a card
+  naming main's commit and that exact line (22 Dec 2026), and once he has
+  answered yes it runs the line once, naming the card:
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Reset-Npcs-Main -Build <main's full commit>' -Answer q-<card>
+
+  Nothing here can read the page, so -Answer is the thread's own statement
+  of which answer it acts on, and box-run.yml keeps it in the run's log.
+  Without it a live line is refused before anything starts. A Bot's own
+  live line is Bramble's, on Patrick's tap on its Main card.
 
   WHAT COMES BACK, AND TO WHOM. A deploy prints paths and a Get-Logs run
   brings back the servers' logs, and a run's log and files are readable by
@@ -57,6 +66,8 @@
 param(
     [string]$Line = '',
     [long]$Run = 0,
+    # For a live line: the id of the report page card Patrick answered yes.
+    [string]$Answer = '',
     [switch]$OnTheBox,
     # Where box-run.yml and the VPS runners are (#4013).
     [string]$GitHubRepo = 'ThornswoodRP/Thornswood-Ops'
@@ -115,7 +126,10 @@ if ($OnTheBox) {
         Write-ThornswoodPrivateFile -Path $keyFile -Text ($keyText.Replace("`r`n", "`n").TrimEnd() + "`n")
         $keyText = $null
         # The box's own sshd, its host keys held to the checkout's vps.json
-        # pins in a known_hosts of this run's own.
+        # pins in a known_hosts of this run's own. Written from vps.json with
+        # no connection: until #9789 each run asked sshd for them first, and
+        # three runs at once were enough for sshd to turn 127.0.0.1 away
+        # (Vps.ps1, hostKeyLines).
         $pinned = Get-ThornswoodVpsCommitted
         $knownHosts = Join-Path $work 'known_hosts'
         try { $null = Add-ThornswoodKnownHost -Address '127.0.0.1' -KnownHosts $knownHosts -Pinned @($pinned.hostKeys) }
@@ -153,7 +167,9 @@ if ($OnTheBox) {
                 }
                 elseif ($l -match '^@REFUSED (.*)$') { $r.Refused = $Matches[1]; [IO.File]::AppendAllText($out, 'gate: REFUSED ' + $Matches[1] + "`n", $utf8) }
                 elseif ($l -match '^@END (-?[0-9]+)$') { $r.Code = [int]$Matches[1] }
-                elseif ($l -and $l -notmatch 'post-quantum|store now, decrypt later|openssh\.com/pq\.html') { [IO.File]::AppendAllText($out, 'ssh: ' + $l + "`n", $utf8) }
+                # Anything else ssh said goes in the output as it is, a warning
+                # it prints included, so one that starts is seen (#1043, #4385).
+                elseif ($l) { [IO.File]::AppendAllText($out, 'ssh: ' + $l + "`n", $utf8) }
             }
             $sshCode = $LASTEXITCODE
             $ErrorActionPreference = $old
@@ -243,7 +259,8 @@ $minutes = 30
 if (-not $Run) {
     $req = Test-ThornswoodGateRequest -Line $Line -Verbs (Read-ThornswoodGateVerbs (Join-Path $Here 'gate\verbs.json'))
     if (-not $req.Ok) { Die $req.Why }
-    if ($req.Build) { Die ($req.Verb + ' changes what people play on, so only Bramble starts it, on Patrick''s tap on its Main card in the Hermes Agents app naming main''s commit and this exact line. The box run refuses a live line anybody else starts, so ask Bramble for it. Nothing was run.') }
+    if ($req.Build -and $Answer -cnotmatch '\Aq-[a-z0-9][a-z0-9-]{2,79}\z') { Die ($req.Verb + ' changes what people play on, so it runs only on Patrick''s answer. Ask him on the report page, on a card naming main''s commit and this exact line, and once he has answered yes run it with -Answer and that card''s id (q-...). Nothing was run.') }
+    if ($Answer -and -not $req.Build) { Die ($req.Verb + ' needs no answer from Patrick, so -Answer does not go with it. Nothing was run.') }
     if ($req.Minutes) { $minutes = $req.Minutes }
     # A key for this run alone. Its public half goes with the run; its
     # private half stays here.
@@ -251,7 +268,9 @@ if (-not $Run) {
     $pub = $k.Public
     $priv = $k.Private
     Say "  asking the gate for: $Line" 'White'
-    try { $s = Start-ThornswoodWorkflow -Repo $GitHubRepo -Workflow $Workflow -Inputs ([ordered]@{ line = $Line; recipient = $pub }) }
+    $inputs = [ordered]@{ line = $Line; recipient = $pub }
+    if ($req.Build) { $inputs.answer = $Answer }
+    try { $s = Start-ThornswoodWorkflow -Repo $GitHubRepo -Workflow $Workflow -Inputs $inputs }
     catch { Die ($_.Exception.Message + ' Nothing was run.') }
     if (-not $s.Run) { Die ("GitHub started $Workflow but named no run, so its answer cannot be read here. It is under " + $s.Url) }
     $Run = $s.Run

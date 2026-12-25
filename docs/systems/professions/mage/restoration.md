@@ -1,9 +1,6 @@
 # Restoration
 
-Healing, wards, and turning the dead. The school places 1 in Clarity.
-The mage profession also places 1 in Clarity, so a mage who takes
-Restoration starts at 2 in Clarity: +20% magicka recovery. See
-[Skill tree](../../skill-tree.md).
+Healing, wards, and turning the dead.
 
 Healing a person and the strain of casting too often are on
 [Potions and restoration](../../potions.md). This page is which spells
@@ -25,5 +22,5 @@ world placed is the spell.
 
 ## Where this is
 
-The book above shows every name and whether the server has an id for it. The strain numbers on the
-potions page are the plan, and they are not in the server yet.
+The book above shows every name and whether the server has an id for it. Restoration strain is
+in the server, with the numbers on the [potions page](../../potions.md).

@@ -43,6 +43,8 @@
   (load-order.json), the dropped plugins for
   records\collection-dropped.json (dropped.json), the draft's own
   collection.json for collection-permissions.js update (nexus-collection.json),
+  the same collection.json kept for records\collection-published.json, which
+  the next change's pull request runs on (collection-published.json, #9906),
   last-rebuild.txt, the Last plugin's sources whose bytes the new revision
   changes, and the revision's Wabbajack modlist for
   records\collection-modlist.wabbajack (collection-modlist.wabbajack: names,
@@ -186,7 +188,7 @@ Say ("  Nexus has published revision $published of $on, the one the record follo
 Head "What the record changes on revision $published of $on"
 try { $arc = Receive-NexusRevisionArchive $nx $want.game $published (Join-Path $Work 'published') } catch { Stop-Record $_.Exception.Message }
 $sz = Find-SevenZip
-if (-not $sz) { Stop-Record '7-Zip is not on this machine, and the published revision is a 7z archive.' }
+if (-not $sz) { Stop-Record ('7-Zip is not on this machine (it looked for ' + (Get-SevenZipLooked) + '), and the published revision is a 7z archive.') }
 $extract = @('x', '-y', ('-o' + (Join-Path $Work 'published/x')), $arc.Path)
 # A tag repair and a file list are held to the published archive's other
 # files too (checkRepairFiles), so those runs take the whole archive out.
@@ -232,7 +234,7 @@ try {
         # A moved entry that lists its files gets the new archive's list, by
         # its installer with the answers this record gives the new file (#6908).
         $params.CollectionRecord = $Record
-        $params.Mod = [string[]]@($cs.Move | ForEach-Object { [string]$_.modId })
+        $params.Mod = [string[]]@($cs.Move | ForEach-Object { [string]$_.modId + $(if ($_.PSObject.Properties['from'] -and $_.from) { ':' + [string]$_.from } else { '' }) })
         $params.FileId = [string[]]@($cs.Move | ForEach-Object { [string]$_.fileId })
         $params.Archive = [string[]]@($cs.Move | ForEach-Object { $g = Get-NexusFileArchive $want.game ([string]$_.fileId) (Join-Path $Work 'archives'); Say ("  file $($_.fileId): $($g.Name), $($g.Size) bytes"); $g.Path })
         $drops = @($cs.Move | ForEach-Object { $m = $_; @($m.dropPatch) | Where-Object { $_ } | ForEach-Object { [string]$m.modId + ':' + $_ } })
@@ -260,6 +262,8 @@ try {
     }
 } catch { Stop-Record $_.Exception.Message }
 if ($cs.Remove.Count) { $params.Remove = [string[]]@($cs.Remove | ForEach-Object { [string]$_ }) }
+if ($cs.RemoveFile.Count) { $params.RemoveFile = [string[]]@($cs.RemoveFile | ForEach-Object { [string]$_ }) }
+if ($cs.DropPlugin.Count) { $params.DropPlugin = [string[]]@($cs.DropPlugin | ForEach-Object { [string]$_.fileId + ':' + [string]$_.name }) }
 if ($cs.Rule.Count) {
     $params.Rule = Join-Path $Work 'rule.json'
     [IO.File]::WriteAllText($params.Rule, (ConvertTo-Json -InputObject @($cs.Rule | ForEach-Object { [ordered]@{ name = $_.name; after = @($_.after) } }) -Depth 4), $utf8)
@@ -367,6 +371,13 @@ try {
     $da = Receive-NexusRevisionArchive $nx $want.game $draft $na
     & $sz x -y ('-o' + (Join-Path $na 'x')) $da.Path 'collection.json' | Out-Null
     Copy-Item -LiteralPath (Join-Path $na 'x/collection.json') -Destination (Join-Path $Out 'nexus-collection.json')
+    # records\collection-published.json (#9906): the same collection.json,
+    # as Nexus hands it out, under the records' and Nexus's numbers for it
+    # and the record's mods, so a pull request runs its change on it with no
+    # key. New-CollectionPublished.ps1 makes it from this folder, as it makes
+    # one from any run's collection-record artifact (#9922).
+    & (Join-Path $Here 'New-CollectionPublished.ps1') -From $Out -Out (Join-Path $Out 'collection-published.json')
+    if ($LASTEXITCODE -ne 0) { throw 'New-CollectionPublished.ps1 stopped.' }
 } catch { Say ('  the published revision''s collection.json could not be kept for collection-permissions.js update: ' + $_.Exception.Message) 'Yellow' }
 # The Last plugin's sources whose bytes the new revision changes.
 $bytes = @{}

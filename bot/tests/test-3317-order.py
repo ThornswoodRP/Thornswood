@@ -198,7 +198,7 @@ yes('O4   and a build puts General before AFK, as the plan has them',
 # ------------------------------------------------------------------ O5 --
 g = build()
 by = dict((c.name, c) for c in g.categories)
-by['Dev'].position, by['Lore'].position = by['Lore'].position, by['Dev'].position
+by['Dev'].position, by['Loremasters'].position = by['Loremasters'].position, by['Dev'].position
 before = [(p.name, p.position) for p in g.categories]
 out = run(g, True)
 yes('O5 -Check says what would move', 'would move' in out)
@@ -209,7 +209,7 @@ yes('O5 a build sends every position in one request',
     len(g.sent) == 1 and len(g.sent[0]) == len(g.categories) and 'moved' in out)
 g = build()
 by = dict((c.name, c) for c in g.categories)
-by['Dev'].position, by['Lore'].position = by['Lore'].position, by['Dev'].position
+by['Dev'].position, by['Loremasters'].position = by['Loremasters'].position, by['Dev'].position
 g.refuse = True
 out = run(g, False)
 yes('O5 a refused order is a failure the run reports, and the run goes on',

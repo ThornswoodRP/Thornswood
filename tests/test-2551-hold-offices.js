@@ -5,7 +5,8 @@
       node tests/test-2551-hold-offices.js
 
   #2551. Patrick, 15 October: the hold offices are Discord roles.
-    - A Jarl's hold comes from their "Jarl of <Hold>" role.
+    - A Jarl's hold comes from their "Jarl of <Hold>" role. Raven Rock is
+      led by a councilor, so its role is "Councilor of Raven Rock".
     - If two accounts hold the same Jarl role, neither acts as Jarl until staff
       fix it, and staff are told which accounts clash.
     - Each hold has "<Hold> Court", "Steward of <Hold>" and "Guard of <Hold>"
@@ -35,14 +36,42 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { Readable } = require('node:stream');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const site = siteFiles.source();
 const gm = require('./gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
 const builder = read(path.join(REPO_DIR, 'bot', 'Apply-Discord.py'));
 const botSrc = require('./bot-files').source().split(CR).join('');
+
+/*
+  The site's own modules, out of a copy in the temp folder and never out of
+  the checkout. site/lib/http.js loads auth.js, which loads config.js, and
+  config.js writes a config.json beside itself, with a new cookie secret and
+  member password, when it finds none. Required from the checkout, that file
+  landed in site/ itself, and test-site-local.js, running beside this on a
+  gate share, failed its check that the checkout's config.json was not
+  touched. A copy keeps whatever the modules write in the copy.
+*/
+const theirConfig = path.join(REPO_DIR, 'site', 'config.json');
+function configStamp() {
+  try { const s = fs.statSync(theirConfig); return s.size + '/' + s.mtimeMs; } catch (e) { return 'none'; }
+}
+const configBefore = configStamp();
+let siteCopy = '';
+function siteModule(name) {
+  if (!siteCopy) {
+    siteCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-2551-site-'));
+    siteFiles.copy(siteCopy);
+  }
+  return require(path.join(siteCopy, 'lib', name));
+}
+process.on('exit', function () {
+  if (siteCopy) { try { fs.rmSync(siteCopy, { recursive: true, force: true }); } catch (e) { } }
+});
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -72,11 +101,11 @@ function slice(src, start, end) {
 const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
 
 // ======================================================================= S
-// The office block of server.js: from the roles' names to changeOffice.
+// The office block of server.js: from the roles' names to changeOffice and changeFaction.
 const blockAt = site.indexOf('const OFFICE_HOLDS = {');
-const changeAt = site.indexOf('async function changeOffice(');
+const changeAt = site.indexOf('async function changeFaction(');
 const block = (blockAt >= 0 && changeAt > blockAt) ? site.slice(blockAt, toClose(site, changeAt)) : '';
-yes('S0 the office block is in server.js, from the roles to changeOffice', block.length > 0 &&
+yes('S0 the office block is in server.js, from the roles to changeFaction', /async function changeOffice\(/.test(block) &&
     /function officesOf\(/.test(block) && /async function jarlClashes\(/.test(block) &&
     /async function officesForDoor\(/.test(block));
 
@@ -125,6 +154,13 @@ function siteWith(opts) {
       if (opts.memberFails) { return { ok: false, status: 0, why: 'Discord did not answer' }; }
       return m ? { ok: true, status: 200, body: { roles: m.roles.map(idOf) } } : { ok: false, status: 404, code: 10007, why: 'not found' };
     },
+    // The roles with what each may do, and one member, asked straight of Discord (changeFaction).
+    discordGet: async function (p) {
+      if (opts.memberFails) { return { ok: false, status: 0, why: 'Discord did not answer' }; }
+      if (/\/roles$/.test(p)) { return { ok: true, status: 200, body: Object.keys(roleIds).map(function (n) { return { id: roleIds[n], name: n, permissions: (opts.powers || {})[n] || '0' }; }) }; }
+      const m = env.members[p.split('/').pop()];
+      return m ? { ok: true, status: 200, body: { roles: m.roles.map(idOf) } } : { ok: false, status: 404, code: 10007, why: 'not found' };
+    },
     discordWrite: async function (method, p, reason) {
       env.writes.push([method, p, reason]);
       if (opts.writeFails) { return { ok: false, status: opts.writeFails, why: 'Discord answered ' + opts.writeFails }; }
@@ -135,6 +171,7 @@ function siteWith(opts) {
       if (method === 'PUT') { who.roles.push(role); } else { who.roles = who.roles.filter(function (r) { return r !== role; }); }
       return { ok: true, status: 204 };
     },
+    leaderRoles: function (roles) { return roles.filter(function (r) { return /^[^\n]{1,96} Leader$/.test(r); }); },
     cfg: { discord: { guildId: 'G' } },
     membersCache: { at: 1, byId: {} }
   };
@@ -142,7 +179,7 @@ function siteWith(opts) {
   const api = new Function(keys.join(','), block +
     '\nreturn { OFFICE_ROLE: OFFICE_ROLE, officesOf: officesOf, holdsAnOffice: holdsAnOffice, ' +
     'jarlClashes: jarlClashes, officesForDoor: officesForDoor, changeOffice: changeOffice, ' +
-    'accountOfProfile: accountOfProfile };')
+    'accountOfProfile: accountOfProfile, changeFaction: changeFaction };')
     .apply(null, keys.map(function (k) { return deps[k]; }));
   api.env = env;
   api.roleId = idOf;
@@ -162,6 +199,10 @@ function siteWith(opts) {
                           'Jarl of Whiterun\'s dog', 'guard of riften', 'Citizen of Whiterun']);
     yes('S2 the roles a person holds are read by exact name into their offices, and nothing else is',
         same(o, { jarl: ['whiterun'], court: ['whiterun'], steward: ['markarth'], guard: ['riften'] }));
+    yes('S2 Raven Rock\'s seat is read from "Councilor of Raven Rock", and the old "Jarl of Raven Rock" is no office',
+        S.OFFICE_ROLE('jarl', 'ravenrock') === 'Councilor of Raven Rock' &&
+        same(S.officesOf(['Councilor of Raven Rock']).jarl, ['ravenrock']) &&
+        same(S.officesOf(['Jarl of Raven Rock', 'Councilor of Whiterun']).jarl, []));
     yes('S3 nobody with none of them holds an office', !S.holdsAnOffice(S.officesOf(['Playtester', 'Owner'])) &&
         !S.holdsAnOffice(S.officesOf(null)));
   }
@@ -271,10 +312,16 @@ function siteWith(opts) {
     r = await ask(S, { give: false });
     yes('S19 and taking it from somebody without it says so', r.ok === false && /does not hold Guard of Whiterun/.test(r.said));
     r = await ask(S, { hold: 'riften' });
-    yes('S20 the Jarl of Whiterun gives nothing in Riften', r.ok === false && r.said === 'Only the Jarl of Riften gives its offices.' &&
+    yes('S20 the Jarl of Whiterun gives nothing in Riften', r.ok === false && r.said === 'Only the Jarl of Riften or staff give its offices.' &&
         S.env.writes.length === 2);
     r = await ask(S, { by: 21 });
-    yes('S21 nor does somebody with no Jarl role', r.ok === false && r.said === 'Only the Jarl of Whiterun gives its offices.');
+    yes('S21 nor does somebody with no Jarl role', r.ok === false && r.said === 'Only the Jarl of Whiterun or staff give its offices.');
+    S.env.stand.O = { id: 'O', name: 'Other', roles: ['Gamemaster'], staffRole: true, play: true };
+    S.env.linked.O = { profiles: [41], chars: [{ id: 41, slot: 1 }] };
+    r = await ask(S, { by: 41, byName: 'Sam', hold: 'riften' });
+    yes('S21 staff give one in any hold, and the record says staff', r.ok === true && S.env.writes[2][0] === 'PUT' &&
+        S.env.writes[2][2] === 'Given by Sam, staff, in the game' && S.env.modLogged[S.env.modLogged.length - 1].staff === true);
+    S.env.writes.length = 2;
     r = await ask(S, { office: 'jarl' });
     yes('S22 a Jarl gives no Jarl role, and nothing that is not one of the three',
         r.ok === false && /Court, a Steward and Guards/.test(r.said) &&
@@ -309,7 +356,52 @@ function siteWith(opts) {
         S.env.writes.length === 0);
     S = world({ stand: { J: { banned: true, roles: ['Jarl of Whiterun'] } } });
     r = await ask(S);
-    yes('S31 a banned Jarl gives nothing', r.ok === false && r.said === 'Only the Jarl of Whiterun gives its offices.');
+    yes('S31 a banned Jarl gives nothing', r.ok === false && r.said === 'Only the Jarl of Whiterun or staff give its offices.');
+  }
+
+  // --------------------------------- S38. a faction's roles follow the game
+  {
+    const faction = function (more) {
+      return siteWith(Object.assign({ roles: ['Companions', 'Companions Officer', 'Companions Leader'],
+        members: { T: { name: 'Tess', roles: ['Playtester'] } }, linked: { T: { profiles: [21], chars: [{ id: 21, slot: 1 }] } } }, more));
+    };
+    const ask = function (S, o, server) {
+      return S.changeFaction(Object.assign({ leader: 'Companions Leader', who: 21, whoName: 'Tess', rank: 'member' }, o), server || 'main');
+    };
+    const has = function (S) { return S.env.members.T.roles.slice().sort().join(', '); };
+    let S = faction();
+    let r = await ask(S);
+    yes('S38 somebody who joined in the game gets the faction\'s role, and the record says why', r.ok === true &&
+        has(S) === 'Companions, Playtester' && S.env.writes[0][2] === 'Tess is a member of Companions in the game');
+    r = await ask(S);
+    yes('S38 asked again, Discord is not', r.ok === true && S.env.writes.length === 1);
+    r = await ask(S, { rank: 'officer' });
+    yes('S39 an officer gets the Officer role as well', r.ok === true && has(S) === 'Companions, Companions Officer, Playtester');
+    r = await ask(S, { rank: '' });
+    yes('S39 and one who left loses both, and nothing else', r.ok === true && has(S) === 'Playtester');
+    S = faction();
+    for (const o of [{ leader: 'Owner' }, { leader: '' }, { rank: 'leader' }]) {
+      r = await ask(S, o);
+      yes('S40 only a faction\'s member and Officer roles are ever given (' + JSON.stringify(o) + ')', r.ok === false && S.env.writes.length === 0);
+    }
+    S = faction({ powers: { Companions: '8' } });
+    r = await ask(S);
+    yes('S40 and never a role that may do anything in the Discord', r.ok === false && S.env.writes.length === 0);
+    S = faction({ roles: ['Companions', 'Companions Leader'] });
+    r = await ask(S);
+    yes('S40 nor one of a faction whose roles are not all there', r.ok === false && S.env.writes.length === 0);
+    S = faction();
+    r = await ask(S, {}, 'dev');
+    yes('S41 the dev server sets no role', r.ok === true && S.env.writes.length === 0);
+    S = faction({ memberFails: true });
+    r = await ask(S);
+    yes('S42 with Discord down the game is told it did not happen', r.ok === false && S.env.writes.length === 0);
+    S = faction({ writeFails: 403 });
+    r = await ask(S);
+    yes('S42 and so it is when Discord will not take the change', r.ok === false && /did not take the change to Companions/.test(r.said));
+    S = faction({ members: {} });
+    r = await ask(S);
+    yes('S43 somebody who is not in the Discord has nothing to be given', r.ok === true && S.env.writes.length === 0);
   }
 
   // ------------------------------------------------ S32. the two routes
@@ -320,7 +412,7 @@ function siteWith(opts) {
       let sent = null;
       const S = siteWith({ members: null, linked: linked });
       const f = new Function('route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson', 'jsonFile', 'LINKED',
-        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars',
+        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog', 'logosForDoor',
         'return (async function () {\n' + allowed + '\n})();');
       await f('/api/allowed', false, { method: 'GET', headers: { 'x-thornswood-key': 'k' } }, {}, { botKey: 'k' }, null,
         function (a, b) { return a === b; }, function (r, c, b) { sent = JSON.parse(JSON.stringify(b)); },
@@ -328,13 +420,18 @@ function siteWith(opts) {
         async function (ids) { return new Map(ids.map(function (id) { return [id, standings[id]]; })); },
         function () { const b = (extra && extra.bans) || []; if (extra && extra.broken) { b.broken = true; } return b; },
         function () { return (extra && extra.pk) || []; }, S.officesForDoor,
-        require('../site/lib/characters'));
+        require('../site/lib/characters'),
+        // Each account's character slots for the starting purse (#8982).
+        function (st) { return st && st.name === 'Ann' ? 4 : 2; }, function () { return []; }, function () { return []; });
       return sent;
     };
     const linked = { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, B: { profiles: [21], chars: [{ id: 21, slot: 1 }] } };
     const st = { A: { play: true, roles: ['Playtester', 'Jarl of Whiterun'], name: 'Ann' },
                  B: { play: true, roles: ['Playtester', 'Guard of Whiterun'], name: 'Bo' } };
     let out = await run(linked, st);
+    yes('S32b each account on the list carries its character slots for the starting purse (#8982)',
+        out && Array.isArray(out.people) && out.people.some(function (p) { return p.id === 'A' && p.slots === 4; }) &&
+        out.people.some(function (p) { return p.id === 'B' && p.slots === 2; }));
     yes('S32 /api/allowed hands the door each profile\'s offices and the clashes, and no jarlProfiles',
         !!out && same(out.offices['11'].jarl, ['whiterun']) && same(out.offices['21'].guard, ['whiterun']) &&
         Array.isArray(out.jarlClash) && !('jarlProfiles' in out));
@@ -348,10 +445,11 @@ function siteWith(opts) {
     const post = async function (route, headers, text) {
       let sent = null;
       const asked = [];
-      const f = new Function('route', 'req', 'cfg', 'sameSecret', 'sendJson', 'body', 'changeOffice', 'res',
+      const f = new Function('route', 'req', 'cfg', 'sameSecret', 'sendJson', 'bodyObject', 'changeOffice', 'res',
         'return (async function () {\n' + office + '\n})();');
-      await f(route, { method: 'POST', headers: headers }, { botKey: 'k' }, function (a, b) { return a === b; },
-        function (r, c, b) { sent = { code: c, body: b }; }, async function () { return text; },
+      const req = Object.assign(Readable.from([Buffer.from(text)]), { method: 'POST', headers: headers });
+      await f(route, req, { botKey: 'k' }, function (a, b) { return a === b; },
+        function (r, c, b) { sent = { code: c, body: b }; }, siteModule('http.js').bodyObject,
         async function (o, server) { asked.push([o, server]); return { ok: true, said: 'done' }; }, {});
       return { sent: sent, asked: asked };
     };
@@ -364,6 +462,11 @@ function siteWith(opts) {
         p.asked.length === 1 && p.asked[0][1] === 'dev' && p.asked[0][0].office === 'guard');
     p = await post('/api/office', { 'x-thornswood-key': 'k' }, 'not json');
     yes('S37 a body that is not JSON is refused in words', p.sent.code === 400 && p.asked.length === 0 && !!p.sent.body.said);
+
+    const facAt = site.indexOf("if ((route === '/api/faction' || route === '/dev/api/faction') && req.method === 'POST') {");
+    const fac = facAt < 0 ? '' : site.slice(facAt, toClose(site, facAt));
+    yes('S44 /api/faction is the same door: the key first, then which server asked',
+        fac === office.split('/api/office').join('/api/faction').split('changeOffice').join('changeFaction'));
   }
 
   // ===================================================================== D
@@ -381,7 +484,7 @@ function siteWith(opts) {
                  x: { jarl: ['whiterun'] } },
       jarlClash: [{ hold: 'riften', profiles: [31, 32], people: [{ id: 'C', name: 'Cy' }, { id: 'D', name: 'Di' }] },
                   { hold: 'narnia', profiles: [33] }],
-      people: [{ id: 'A', name: 'Ann', profiles: [11, 12] }, { id: 'B', name: 'Bo', profiles: [21, 22] }] });
+      people: [{ id: 'A', name: 'Ann', profiles: [11, 12], roles: ['Milk Drinker','Jarl of Whiterun'], patron: 'Milk Drinker' }, { id: 'B', name: 'Bo', profiles: [21, 22], roles: ['Playtester'], patron: '' }] });
     const sent = { requests: [], gets: [] };
     let answerWith = { ok: true, said: 'Bo holds Guard of Whiterun now.' };
     const fakeFs = {
@@ -420,9 +523,9 @@ function siteWith(opts) {
       require: function (m) { if (m === 'fs') { return fakeFs; } if (m === 'path') { return path; } if (m === 'https') { return fakeHttps; } return {}; },
       Buffer: Buffer, Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON, URL: URL,
       setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { }, clearTimeout: function () { },
-      mp: { getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { },
+      mp: standInEngine({ getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { },
             // The engine's whole-file write (#2740), onto the fake disk.
-            writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } }
+            writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } })
     };
     box.globalThis = box;
     box.__thornswoodPassTrusts = function (pid) { return !!trusted[pid]; };
@@ -439,6 +542,9 @@ function siteWith(opts) {
           same(box.__thornswoodOffices(21).steward, ['whiterun']));
       yes('D3 a profile the pass has not proved has none, though the list names it',
           box.__thornswoodOffices(22).steward.length === 0 && box.__thornswoodOfficesOnRecord(22).steward.join() === 'whiterun');
+      yes('owner facts carry only the proved character roles and Patron tier', same(box.__thornswoodOwnRoleFacts(11).roles,['Milk Drinker','Jarl of Whiterun']) && box.__thornswoodOwnRoleFacts(11).patron==='Milk Drinker' && !box.__thornswoodOwnRoleFacts(22) && !box.__thornswoodOwnRoleFacts(99) && !('account' in box.__thornswoodOwnRoleFacts(11)));
+      box.__thornswoodCommandRoles={staff:p=>p===11};
+      yes('staff role facts require proved staff viewer and expose exact target, ordinary viewer refused',box.__thornswoodStaffRoleFacts(11,21).account==='B'&&box.__thornswoodStaffRoleFacts(11,21).discordName==='Bo'&&!box.__thornswoodStaffRoleFacts(21,11)&&!box.__thornswoodStaffRoleFacts(11,22));
       const h = box.__thornswoodOfficeHolders('steward', 'whiterun');
       yes('D4 the holders of an office are one row an account, with every profile of it',
           h.length === 1 && h[0].account === 'B' && same(h[0].profiles.sort(), [21, 22]) &&
@@ -509,7 +615,7 @@ function siteWith(opts) {
       refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0],
                     inventory: { entries: [{ baseId: GOLD, count: 100 }] } };
     });
-    const mp = {
+    const mp = standInEngine({
       makeProperty: function () { },
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -521,7 +627,7 @@ function siteWith(opts) {
       getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
       lookupEspmRecordById: function () { return null; },
       getNeighborsByPosition: function () { return []; }
-    };
+    });
     const logged = [];
     const box = {
       console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
@@ -594,8 +700,17 @@ function siteWith(opts) {
     yes('T4 Raven Rock\'s Jarl and offices are made, and the game reads them for its board and its drop box',
         /OFFICE_HOLDS = list\(HOLDS\)/.test(builder) && ten.indexOf('Raven Rock') !== -1 && /for _h in OFFICE_HOLDS:/.test(builder) &&
         /ravenrock: 'Raven Rock'/.test(holdTown) && /'ravenrock'/.test(ledger) && /ravenrock: 'Raven Rock'/.test(siteTowns ? siteTowns[1] : ''));
+    // One seat title in four places: the builder, the bot, the site and the game (23 Dec 2026).
+    const titles = function (src) { return (/SEAT_TITLES = \{ ?([^}]*?) ?\}/.exec(src) || [])[1] || ''; };
+    const holdsSrc = fs.readFileSync(path.join(REPO_DIR, 'bot', 'bot_holds.py'), 'utf8');
+    yes('T5 the builder, the bot, the site and the game call Raven Rock\'s seat Councilor and every other one Jarl',
+        titles(builder) === "'Raven Rock': 'Councilor'" && titles(holdsSrc) === titles(builder) &&
+        titles(site) === "ravenrock: 'Councilor'" &&
+        /function seatTitle\(hold\) \{ return hold === 'ravenrock' \? 'Councilor' : 'Jarl'; \}/.test(gm));
     yes('T3 and the game names them the same way to people',
         /return town \+ ' Court';/.test(gm) && /return 'Steward of ' \+ town;/.test(gm) && /return 'Guard of ' \+ town;/.test(gm));
   }
+  yes('the checkout\'s own site/config.json was not made or changed: the site\'s modules ran from a copy (' +
+      configStamp() + ')', configStamp() === configBefore);
   done();
-})().catch(function (e) { console.log('FAIL  the harness threw: ' + (e && e.stack || e)); fail++; done(); });
+})().catch(function (e) { console.log('FAIL  the harness threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); fail++; done(); });

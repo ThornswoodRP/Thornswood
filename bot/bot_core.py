@@ -39,22 +39,21 @@ TICKETS = [n.strip().lower() for n in
 TICKETS_SAID = ' or #'.join(TICKETS)
 
 # THE TICKET DESKS (#3317, Patrick's page card q-3317-ticket-split, A): one
-# channel a kind of ticket, each with a panel offering only its kinds, and the
-# private threads open off it. A Tickets category holds help and reports, an
-# Applications category the three kinds of application; Apply-Discord.py makes
-# them by these names. TICKETS above is the one channel of before the split,
+# channel a kind of application, each with a panel offering only its kinds.
+# The consolidated Tickets desk now serves help, reports and applications;
+# Patrick retired the two dedicated help/report desks on 19 December. The
+# remaining application desks keep their historical fallback. TICKETS above
+# is the one channel of before the split,
 # #tickets-and-applications. It is used only on a server that has none of
 # these, so a server not yet built again keeps working, and where it is still
 # there beside them its panel says where the tickets went.
 TICKET_DESKS = [
-    ('get-help',          ('help',)),
-    ('report-someone',    ('report',)),
     ('apply-to-playtest', ('playtest',)),
-    ('apply-for-a-seat',  ('jarl', 'faction')),
+    ('apply-for-a-seat',  ('highking', 'jarl', 'faction')),
     ('apply-for-staff',   ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 'support')),
 ]
 # Every channel a ticket thread can be off.
-TICKET_NAMES = [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
+TICKET_NAMES = ['tickets'] + [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
                                                   if n not in dict(TICKET_DESKS)]
 
 
@@ -63,14 +62,24 @@ def desk_of(kind):
     for desk, kinds in TICKET_DESKS:
         if kind in kinds:
             return desk
-    return None
+    return 'tickets' if kind in ('help', 'report') else None
+
+
+def unified_ticket_channel(guild):
+    # Do not confuse the previous staff-only #tickets log with the public desk.
+    return next((ch for ch in guild.text_channels
+                 if ch.name.lower() == 'tickets' and
+                 getattr(getattr(ch, 'category', None), 'name', '') == 'Tickets'), None)
 
 
 def ticket_channel(guild, kind):
     """The channel this kind of ticket opens its thread off: its desk, or on a
        server not yet split, the one channel of before."""
+    unified = unified_ticket_channel(guild)
+    if unified is not None:
+        return unified
     desk = desk_of(kind)
-    ch = by_name(guild, [desk]) if desk else None
+    ch = by_name(guild, [desk]) if desk and desk != 'tickets' else None
     if ch is not None:
         return ch
     if any(by_name(guild, [d]) is not None for d, _k in TICKET_DESKS):
@@ -339,8 +348,7 @@ class Thornswood(TrustedClient):
         from bot_uptime import uptime_ping
         from bot_holds import HoldPanel
         from bot_pings import PingPanel
-        from bot_offices import OfficePanel
-        from bot_factions import FactionPanel
+        from bot_logos import LogoButton
         from bot_problems import ProblemPanel
         # First, so a site that is slow to answer below cannot delay it.
         asyncio.create_task(heartbeat())      # for the watchdog, #449
@@ -359,8 +367,7 @@ class Thornswood(TrustedClient):
         self.add_view(TicketTools())          # and so does Close on every old ticket
         self.add_view(HoldPanel())            # and the hold buttons
         self.add_view(PingPanel())            # and the ping buttons in #welcome
-        self.add_view(OfficePanel())          # and a Jarl's office buttons (#2551)
-        self.add_view(FactionPanel())         # and a faction Leader's member buttons (#3317)
+        self.add_dynamic_items(LogoButton)    # and Approve and Refuse on every logo picture (#9838)
         self.add_view(ProblemPanel())         # and Report a problem in #test-findings (#3155)
 
 
@@ -370,6 +377,36 @@ tree = discord.app_commands.CommandTree(client)
 
 def log(*a):
     print('[thornswood-bot]', *a, flush=True)
+
+
+# The parts of the bot that act on a reaction: the rules gate gives Member
+# (bot_rules_gate.py) and a tester's mark on a test task post is written on
+# its issue (bot_marks.py, #8126). discord.py keeps one on_raw_reaction_add
+# per client, and a second @client.event of that name replaces the first, so
+# these two are the only ones, and each part adds its own handler to the
+# list. Every handler hears every reaction, in the order the parts load, and
+# one that fails is logged without stopping the ones after it.
+REACTION_ADDS = []
+REACTION_REMOVES = []
+
+
+async def _each_reaction(handlers, payload, what):
+    for handle in list(handlers):
+        try:
+            await handle(payload)
+        except Exception:
+            log('%s: %s failed:\n%s' % (what, getattr(handle, '__qualname__', handle),
+                                        traceback.format_exc()))
+
+
+@client.event
+async def on_raw_reaction_add(payload):
+    await _each_reaction(REACTION_ADDS, payload, 'a reaction')
+
+
+@client.event
+async def on_raw_reaction_remove(payload):
+    await _each_reaction(REACTION_REMOVES, payload, 'a reaction taken off')
 
 
 def as_typed(v, n=1000):
@@ -392,7 +429,7 @@ def as_typed(v, n=1000):
 
 
 # ------------------------------------------------------------------ site --
-def push(kind, title, detail, by, discord_id, rules=None):
+def push(kind, title, detail, by, discord_id, rules=None, thread=None):
     """Send a ticket to the site. Runs off the event loop.
 
        True means the site confirmed a save. False means the request was not
@@ -405,7 +442,11 @@ def push(kind, title, detail, by, discord_id, rules=None):
        {'said': their words, 'yes': whether it read as a yes}, or None on a
        ticket that does not ask it. The site keeps the latest one against the
        Discord id (#428), because the inbox is trimmed and the record of who
-       accepted the rules should not be."""
+       accepted the rules should not be.
+
+       thread is the id of the ticket's thread as text, '' when it has none.
+       The inbox row keeps it, so the row is done when the ticket closes
+       (bot_inbox.py)."""
     if not KEY:
         # Silent for as long as this has existed, which means a bot with no key
         # set looked exactly like a working one: the thread appeared, the site
@@ -419,10 +460,15 @@ def push(kind, title, detail, by, discord_id, rules=None):
     }
     if rules is not None:
         sent['rules'] = rules
+    if thread is not None:
+        sent['thread'] = thread
     body = json.dumps(sent).encode()
+    # The key in the header lets the site turn a request away before it reads
+    # the body (#7921); the body's key is for a site from before.
     req = urllib.request.Request(
         SITE + '/api/ticket', data=body,
-        headers={'Content-Type': 'application/json'}, method='POST')
+        headers={'Content-Type': 'application/json', 'X-Thornswood-Key': KEY},
+        method='POST')
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
             status = r.status

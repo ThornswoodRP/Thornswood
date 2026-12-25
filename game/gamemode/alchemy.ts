@@ -32,10 +32,9 @@
              made, how many times and when.
 
   At arrival, and whenever it grows, LEARN_PROPERTY hands the owner's game
-  every known slot by form id, and its script teaches them to the game with
+  every known slot by desc, and its script teaches them to the game with
   Ingredient.LearnEffect, so the menu shows at any lab what the character
-  has learned. The form ids are worked out from the descs each time, so a
-  load order that moved a plugin is followed.
+  has learned. The script finds each desc in its own load order (#6245).
 
   YOU MUST HAVE EATEN IT FIRST. brewRefusal names every ingredient in a brew
   this character has never eaten, and recipelessCraft refuses the brew with
@@ -146,8 +145,9 @@
   }
 
   /*
-    What the owner's game is taught: [form id, mask] for every ingredient with
-    a known slot, under a new stamp, so the script runs once for it.
+    What the owner's game is taught: [desc, mask] for every ingredient with
+    a known slot, under a new stamp, so the script runs once for it. By desc,
+    which the script finds in its own game, never the raw id (#6245).
   */
   function push(actorId, rec) {
     var learn = [];
@@ -155,7 +155,7 @@
       if (!own(rec.known, desc)) { continue; }
       var id = idOfDesc(desc);
       var mask = Number(rec.known[desc]) & ((1 << SLOTS) - 1);
-      if (id && mask) { learn.push([id, mask]); }
+      if (id && mask) { learn.push([desc, mask]); }
     }
     try { mp.set(actorId, LEARN_PROPERTY, { at: now(), learn: learn }); }
     catch (e) { alog('could not teach', hex(actorId), 'what they know:', e); }
@@ -182,6 +182,7 @@
     push(id, rec);
     if (first) {
       alog(hex(id), 'ate', desc, 'for the first time');
+      if (typeof handRecipesHidden === 'function') { handRecipesHidden(id); }
       tell(id, 'You know the taste of ' + nameOf(desc) + ' now. It can go in a brew.');
     }
     return first;
@@ -214,8 +215,12 @@
       alog(hex(actorId), 'brewed and the engine named no inputs, so what they have eaten was not asked');
       return '';
     }
+    return tasteRefusal(actorId, ingredientsIn(inputs));
+  }
+
+  function tasteRefusal(actorId, ingredients) {
     var rec = read(actorId);
-    var untasted = ingredientsIn(inputs).filter(function (d) { return !own(rec.eaten, d); });
+    var untasted = ingredients.filter(function (d) { return !own(rec.eaten, d); });
     if (!untasted.length) { return ''; }
     var them = untasted.map(nameOf);
     var one = them.length === 1;
@@ -318,9 +323,9 @@
     A known effect is named when the mixtures list names it, which is every
     effect a brew here can make. The names of the rest are in Skyrim's
     strings files, which the server does not load, and no brew here makes
-    them, so they are counted and not named. effects: null is an ingredient
-    whose record this server cannot find (a plugin taken out of the load
-    order): what was eaten stays, and the page says the rest is not known.
+    them, so they say that. of: 0 is an ingredient whose record this server
+    cannot find (a plugin taken out of the load order): what was eaten stays,
+    with nothing beside it.
   */
   function page(actorId) {
     var id = Number(actorId) || 0;
@@ -331,16 +336,13 @@
       if (!own(rec.eaten, desc)) { continue; }
       var slots = effectsOf(idOfDesc(desc));
       var mask = Number(rec.known[desc]) || 0;
-      var row = { name: nameOf(desc), effects: null, other: 0, known: 0, of: 0 };
+      // slots: each of its effects in the order it carries them, by name, or null while it is not known.
+      var row = { name: nameOf(desc), slots: [], of: 0 };
       if (slots) {
-        row.effects = [];
         row.of = Math.min(slots.length, SLOTS);
         for (var s = 0; s < row.of; s++) {
-          if (!(mask & (1 << s))) { continue; }
-          row.known++;
-          var md = descOf(slots[s]);
-          if (md && typeof MIXTURES !== 'undefined' && own(MIXTURES, md)) { row.effects.push(MIXTURES[md].name); }
-          else { row.other++; }
+          var md = (mask & (1 << s)) ? descOf(slots[s]) : null;
+          row.slots.push(md === null ? null : (typeof MIXTURES !== 'undefined' && own(MIXTURES, md) ? MIXTURES[md].name : 'No mix uses it'));
         }
       }
       eaten.push(row);
@@ -367,8 +369,9 @@
       '    var sp = ctx.sp;',
       '    if (!sp.Game.getPlayer()) { return; }',
       '    st.thornswoodAlchemyAt = v.at;',
+      '    var formOf = ' + clientFormOfDesc() + ';',
       '    for (var i = 0; i < v.learn.length; i++) {',
-      '      var ing = sp.Ingredient.from(sp.Game.getFormEx(v.learn[i][0]));',
+      '      var ing = sp.Ingredient.from(formOf(sp, v.learn[i][0]));',
       '      if (!ing) { continue; }',
       '      for (var s = 0; s < ' + SLOTS + '; s++) {',
       '        if (v.learn[i][1] & (1 << s)) { ing.learnEffect(s); }',
@@ -401,7 +404,7 @@
 
   g.__thornswoodAlchemy = {
     ALCHEMY_PROPERTY: ALCHEMY_PROPERTY, LEARN_PROPERTY: LEARN_PROPERTY,
-    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, brewed: brewed,
+    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, tasteRefusal: tasteRefusal, brewed: brewed,
     arrival: arrival, journal: journal, page: page, read: read, learnScript: learnScript
   };
   alog('ready');

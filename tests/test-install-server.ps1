@@ -1,6 +1,10 @@
 <#
   test-install-server.ps1
 
+  NIGHTLY CLOCK: 600 seconds. This stages and starts several local server
+  copies in sequence. A hosted Windows content run reached 300 seconds
+  while the publish and restore checks were still running.
+
   Install-ThornswoodServer.ps1, and Publish-Server.ps1 that sends it, never
   stop or remove the running server before the new one has checked out, and
   put the old one back when the new one does not answer.
@@ -167,6 +171,7 @@ Yes 'the stop waits for each of the server''s processes to exit, not for its por
 # ---- run, against a scratch folder ------------------------------------------
 $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs need Get-NetUDPEndpoint, Windows ACLs and cmd.exe, which only Windows has, and this is not Windows'
     Done
@@ -177,12 +182,14 @@ if (-not $node -or -not (Get-Command Get-NetUDPEndpoint -EA SilentlyContinue)) {
     Done
 }
 
-$started = Get-Date
+# Every process this run starts from here on is in a job of its own, which
+# is how the end stops them and nothing else (#8130).
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
+$runJob  = Enter-RunJob
 $work    = Join-Path ([IO.Path]::GetTempPath()) ('ts-install-' + [Guid]::NewGuid().ToString('N'))
 $box     = Join-Path $work 'box'          # stands in for C:\ on the VPS
 $tasks   = Join-Path $work 'tasks'        # the stand-in task scheduler's book
 $far     = Join-Path $work 'far'          # the scripts the stand-in ssh runs
-$pidLog  = Join-Path $work 'pids.txt'
 $root    = Join-Path $box 'Thornswood-Server'
 $utf8    = New-Object Text.UTF8Encoding($false)
 $runTag  = [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -236,10 +243,11 @@ function NoRealTask {
     if ($readable -and -not (Test-Path -Path (Join-Path $folder ($TaskPrefix + ' *')))) { return $true }
     $mine = 0
     foreach ($n in $script:ownTasks) {
-        if ($null -eq (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue)) { continue }
+        # By name through the Task Scheduler, not the cmdlets, which walk
+        # every task and miss beside another harness's removal (#7414).
+        if (-not (Test-ScratchTask $n)) { continue }
         $mine++
-        Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-ScratchTask $n
     }
     return ($mine -eq 0)
 }
@@ -254,17 +262,16 @@ try {
     $null = Register-ScheduledTask -TaskName $mine  -Action $act -ErrorAction Stop
     $clean = NoRealTask
     Yes 'a real task under one of this run''s names counts against this run' (-not $clean)
-    Yes 'a task this run did not make is left where it was' ($null -ne (Get-ScheduledTask -TaskName $decoy -ErrorAction SilentlyContinue))
-    Yes 'while a task this run made is removed' ($null -eq (Get-ScheduledTask -TaskName $mine -ErrorAction SilentlyContinue))
+    Yes 'a task this run did not make is left where it was' (Test-ScratchTask $decoy)
+    Yes 'while a task this run made is removed' (-not (Test-ScratchTask $mine))
     Yes 'and with only another run''s task there, this run counts as clean, so runs side by side do not fail each other (#2323)' (NoRealTask)
 } catch {
     Yes ('the decoy scene could register its tasks: ' + $_.Exception.Message) $false
 } finally {
-    foreach ($n in $decoy, $mine) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
+    Remove-ScratchTask $decoy, $mine
 }
 Yes 'and the scene left no task of its own behind' (
-    $null -eq (Get-ScheduledTask -TaskName $decoy -ErrorAction SilentlyContinue) -and
-    $null -eq (Get-ScheduledTask -TaskName $mine -ErrorAction SilentlyContinue))
+    -not (Test-ScratchTask $decoy) -and -not (Test-ScratchTask $mine))
 function Sha([string]$path) { return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 # Every file and folder under a root and its hash, logs left out: a server
 # that ran appends to them, and they are carried across on purpose.
@@ -382,22 +389,20 @@ function Pair([int[]]$avoid) {
     }
     return 0
 }
-# The case measured: a TCP block Windows reserved, with nothing in it for
-# "free" to see. A pair whose resources port is the block's first is not
-# handed out. A machine with no such block has nothing to show it on.
-$blocks = @()
-try {
-    foreach ($l in @(& netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
-        $m = [regex]::Match([string]$l, '^\s*(\d+)\s+(\d+)')
-        if ($m.Success) { $blocks += [int]$m.Groups[1].Value }
+# The machine's socket listings can miss a port that refuses a bind (#2323).
+# Keep the port occupied with an exclusive listener and simulate that listing.
+& {
+    function Free([int]$p) { return $true }
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.ExclusiveAddressUse = $true
+    try {
+        $listener.Start()
+        $port = $listener.LocalEndpoint.Port
+        Yes 'a pair is refused when its resources port will not bind, even if the listing says free (#2323)' (
+            -not (Bindable ($port - 1)))
+    } finally {
+        $listener.Stop()
     }
-} catch { }
-$blockAt = @($blocks | Where-Object { $_ -gt 1025 -and $_ -lt 65535 -and (Free ($_ - 1)) -and (Free $_) } | Select-Object -First 1)
-if ($blockAt.Count) {
-    Yes ("a pair whose resources port is in a block Windows keeps for TCP ({0}) is not handed out, though nothing holds it (#2323)" -f $blockAt[0]) (
-        -not (Bindable ($blockAt[0] - 1)))
-} else {
-    Write-Host 'SKIP  no TCP block is kept on this machine, so the refusal of one is not shown here'
 }
 $probe = Pair @()
 Yes ('a pair is handed out below the range outgoing connections take ports from, which starts at ' + $script:dynamicStart) (
@@ -420,7 +425,9 @@ function New-ScheduledTaskAction { [CmdletBinding()] param([string]$Execute, [st
 function New-ScheduledTaskTrigger { [CmdletBinding()] param([switch]$AtStartup, [switch]$Once, $At, $RepetitionInterval) [pscustomobject]@{ AtStartup = [bool]$AtStartup } }
 function New-ScheduledTaskSettingsSet { [CmdletBinding()] param([switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, [switch]$StartWhenAvailable, $RestartCount, $RestartInterval, $ExecutionTimeLimit, $Priority) [pscustomobject]@{ RestartCount = $RestartCount; ExecutionTimeLimit = 'PT0S'; Priority = $Priority } }
 function New-ScheduledTaskPrincipal { [CmdletBinding()] param([string]$UserId, $LogonType, $RunLevel, $RequiredPrivilege, $ProcessTokenSidType) [pscustomobject]@{ UserId = $UserId; RunLevel = [string]$RunLevel } }
-$env:TS_PIDLOG = '@@PIDLOG@@'
+# A task's process is known by its mark, not its number alone, which Windows
+# gives to the next process once it is free (#8130).
+. '@@OWN@@'
 $TsTasks = '@@TASKS@@'
 function TsTaskFile([string]$n) { Join-Path $TsTasks (($n -replace '[^A-Za-z0-9]', '_') + '.json') }
 function TsRead([string]$n) { $f = TsTaskFile $n; if (Test-Path -LiteralPath $f) { return ([IO.File]::ReadAllText($f) | ConvertFrom-Json) }; return $null }
@@ -435,7 +442,7 @@ function Get-ScheduledTask {
 }
 function Register-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, $Principal, [string]$Xml, [string]$User, [string]$RunLevel)
-  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Pid = 0 }
+  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Mark = '' }
   if ($Xml) {
     $x = [xml]$Xml
     $e = $x.Task.Actions.Exec
@@ -451,8 +458,8 @@ function Set-ScheduledTask {
   process {
     $t = TsRead $InputObject.TaskName
     $a = @($InputObject.Actions)[0]
-    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Pid = 0 }
-    if ($t) { $n.Pid = $t.Pid }
+    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Mark = '' }
+    if ($t) { $n.Mark = [string]$t.Mark }
     TsWrite $InputObject.TaskName $n
   }
 }
@@ -477,14 +484,15 @@ function Start-ScheduledTask {
   $t = TsRead $TaskName
   if (-not $t) { return }
   $p = Start-Process -FilePath $t.Execute -ArgumentList $t.Argument -WorkingDirectory $t.WorkingDirectory -WindowStyle Hidden -PassThru
-  [IO.File]::AppendAllText($env:TS_PIDLOG, [string]$p.Id + "`n")
-  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Pid = $p.Id }
+  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Mark = (Get-ProcessMark $p) }
   TsWrite $TaskName $n
 }
 function Stop-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName)
   $t = TsRead $TaskName
-  if ($t -and $t.Pid) { Stop-Process -Id ([int]$t.Pid) -Force -EA SilentlyContinue }
+  # The process this task started, and only while it is that one: once it
+  # has ended its number may be another harness's process (#8130).
+  if ($t -and $t.Mark) { Stop-MarkedProcess $t.Mark }
   # A case can have something happen at the moment the server is stopped,
   # once: the settings moving under an install between its stage and its swap.
   if ($env:TS_ON_STOP -and (Test-Path -LiteralPath $env:TS_ON_STOP_ONCE)) {
@@ -504,7 +512,7 @@ foreach ($n in 'Get-ScheduledTask', 'Register-ScheduledTask', 'Start-ScheduledTa
 }
 
 '@
-$prelude = $prelude.Replace('@@PIDLOG@@', $pidLog.Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
+$prelude = $prelude.Replace('@@OWN@@', (Join-Path $PSScriptRoot 'OwnProcesses.ps1').Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
 
 # Everything the stand-ins below read is in $global:TsBox, not in a variable
 # of this script: they run inside the script under test, and PowerShell
@@ -536,9 +544,9 @@ function Install([string]$zip, [string[]]$more) {
 # root, with its output going to server.log through cmd.
 $stubJs = @'
 const fs = require('fs');
+const path = require('path');
 const dgram = require('dgram');
 const net = require('net');
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
 const root = process.cwd();
 const gm = fs.readFileSync('gamemode.js', 'utf8');
 if (gm.indexOf('will-not-start') >= 0) { console.log('Error: this gamemode will not start'); process.exitCode = 1; return; }
@@ -548,7 +556,18 @@ const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = gm.indexOf('udp-only') < 0 ? net.createServer(function (c) { c.end(); }).listen(res, '127.0.0.1') : null;
 console.log('listening on ' + s.port);
-setTimeout(function () { udp.close(); if (tcp) tcp.close(); }, 600000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
+const watch = setInterval(function () { if (askedToStop()) { end(); } }, 250);
+const life = setTimeout(end, 600000);
 '@
 
 $script:zipN = 0
@@ -647,7 +666,6 @@ try {
     Put (Join-Path $other 'gamemode.js') '// the other server'
     Put (Join-Path $other 'server-settings.json') ((@{ port = $Q; name = 'other' }) | ConvertTo-Json)
     Put (Join-Path $work 'other-stub.js') $stubJs
-    $env:TS_PIDLOG = $pidLog
     $o = Start-Process -FilePath $node.Source -ArgumentList ('"' + (Join-Path $work 'other-stub.js') + '"') -WorkingDirectory $other -WindowStyle Hidden -PassThru
     $scratch = Join-Path $box 'RestoreTest\server'
     $saveRoot = $root
@@ -674,7 +692,11 @@ try {
     $liveDoor = [ordered]@{ site = 'https://door.harness.invalid'; key = 'harness-door-key-not-a-real-one'; passKey = 'harness-pass-key-not-a-real-one' }
     Put (Join-Path $root 'private\door.json') ($liveDoor | ConvertTo-Json)
     Put (Join-Path $root 'data\book.txt') 'the character book'
+    # Last written a day ago, so the log writer moves it to its dated name at
+    # the next roll or start (#2166) whatever the hour. Written as today's, it
+    # kept its name only while this run did not cross midnight (#10217).
     Put (Join-Path $root 'thornswood.log') 'the gamemode log'
+    [IO.File]::SetLastWriteTime((Join-Path $root 'thornswood.log'), (Get-Date).AddDays(-1))
     $before = Tree $root
     $running = Owner $P
 
@@ -758,7 +780,9 @@ try {
         (Get (Join-Path $root 'world\w.txt')) -eq 'every character' -and (Get (Join-Path $root 'private\door.json')) -match 'site')
     Yes '  and the runtime data came too, while what the payload ships is the new one' (
         (Get (Join-Path $root 'data\book.txt')) -eq 'the character book' -and (Get (Join-Path $root 'data\shipped.txt')) -eq 'shipped v2')
-    Yes '  and the logs were carried, not deleted' ((Get (Join-Path $root 'thornswood.log')) -eq 'the gamemode log')
+    $aged = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $_.Name -match '^thornswood\.log\.\d+$' })
+    Yes ('  and the logs were carried, not deleted, the gamemode''s from an earlier day under one dated name (' + $aged.Count + ' there)') (
+        $aged.Count -eq 1 -and (Get $aged[0].FullName) -eq 'the gamemode log')
     $prev = @(Beside '.prev-*')
     Yes '  and the old root is kept beside it as .prev, with what it shipped' (
         $prev.Count -eq 1 -and (Get (Join-Path $prev[0] 'gamemode.js')) -eq '// v1' -and
@@ -961,8 +985,12 @@ try {
     $failed = $script:fail
     Yes 'a root that cannot be moved aside is INSTALL REFUSED' (($out -contains 'INSTALL REFUSED') -and $script:lastCode -ne 0)
     # Tried once, saying the Windows error and what holds it (#2928): this
-    # harness, which has the file open.
-    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
+    # harness, which has the file open. The refusal names each process
+    # started in the 2 minutes before with its command line as it is, line
+    # breaks kept (#3214), and a harness beside this one can start one that
+    # holds one (Publish-Update's -Notes, test-2308), so the match crosses
+    # lines with (?s), as test-2928-stop-and-move's do since #4961.
+    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('(?s)could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
     Yes '  and the root is as it was, with no stage left' (((Tree $root) -eq $before) -and @(Beside '.stage-*').Count -eq 0)
     Yes '  and the old server was started again' ((WaitUp $P) -and ((Owner $P) -ne $running))
     if ($script:fail -gt $failed) { Show }
@@ -990,7 +1018,14 @@ try {
     if ($D -gt 0) {
         $devRoot = Join-Path $box 'Thornswood-Server-Dev'
         $dist = Join-Path $work 'dist'
-        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json)
+        # A built server's settings, as Publish-Server reads them before it
+        # sends: Thornswood-Content.esp is a full plugin of the order and new
+        # characters start in its creation cellar, or the publish stops at
+        # "Where new characters start" (#9614). The start is ServerOrder.ps1's
+        # own, so the two cannot drift apart.
+        . (Join-Path $Here 'scripts\deploy\ServerOrder.ps1')
+        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm', 'c:/x/Thornswood-Content.esp')
+                                                          startPoints = @(Get-ThornswoodCreationStart 1) }) | ConvertTo-Json -Depth 8)
         Put (Join-Path $dist 'gamemode.js') '// the dist copy'
         $global:TsScpFail = ''
 
@@ -1057,9 +1092,62 @@ try {
         Put (Join-Path $box 'Thornswood-Docs\server.js') '// the site'
         $deploys = Join-Path $box 'Thornswood-Deploys'
         $siteBuild = Join-Path $box 'Thornswood-Docs\data\deployed-build.json'
-        # The gamemode artifact this checkout makes, which Publish-Server
+        # The checkout the publishes below run from (#8879): this one's
+        # scripts, records and gamemode, committed in a scratch repository,
+        # with the content build laid over this checkout laid over it as the
+        # dev build of that commit's own inputs, the way
+        # test-459-publish-dist.ps1 lays one. Publish-Server takes only a
+        # build of its commit's inputs, and the gate lays the newest build the
+        # box kept, which is of older inputs whenever a change to them has
+        # not been built yet. Run from this checkout then, the publish went
+        # to GitHub's Releases for a build of these inputs, which a harness
+        # has no token for and the install it tests does not need.
+        $pubRepo = Join-Path $work 'checkout'
+        $laidHere = & {
+            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
+            $at = Get-ThornswoodLaidBuildFile $Here
+            if (-not (Test-Path -LiteralPath $at -PathType Leaf)) { throw "no content build is laid over $Here (there is no temp\content-laid.json); pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays the newest the box kept" }
+            , [string[]]@(([IO.File]::ReadAllText($at) | ConvertFrom-Json -AsHashtable).files.Keys)
+        }
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
+        foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
+        foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
+        $laidThere = [ordered]@{}
+        foreach ($n in $laidHere) {
+            $from = Join-Path $Here $n
+            if (-not (Test-Path -LiteralPath $from -PathType Leaf)) { throw "the content build laid over $Here names $n, which is not there; pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays it again" }
+            $to = Join-Path $pubRepo $n
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
+            Copy-Item -LiteralPath $from -Destination $to -Force
+            $laidThere[$n] = (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            $null = & git -C $pubRepo init -q 2>&1
+            $null = & git -C $pubRepo -c core.autocrlf=false add -A 2>&1
+            $null = & git -C $pubRepo -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -q -m 'the publishes'' checkout' 2>&1
+            $committed = ($LASTEXITCODE -eq 0)
+        } finally { $ErrorActionPreference = $eap }
+        if (-not $committed) { throw "the publishes' checkout at $pubRepo could not be committed" }
+        $pubLaid = & {
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            $head = (& git -C $pubRepo rev-parse HEAD) -join ''
+            $key = (Get-ThornswoodContentKey -Repo $pubRepo -Commit $head -Server dev -Paths (Get-ThornswoodContentPaths -Repo $pubRepo -Tool 'scripts/mods/Add-ContentRecords.py').Paths).Key
+            Save-ThornswoodLaidBuild -Repo $pubRepo -Server dev -Key $key -Commit $head -From 'the harness' -Files $laidThere
+            Get-ThornswoodLaidBuild -Repo $pubRepo -Server dev
+        }
+        Yes ('the publishes run from a committed copy of this checkout, the content build laid over it as its own ({0} files, #8879)' -f $laidThere.Count) (
+            $laidThere.Count -gt 0 -and $pubLaid.Files.Count -eq $laidThere.Count -and -not @(& git -C $pubRepo ls-files -- game/gamemode-tables).Count)
+        $publish = [IO.Path]::GetFullPath((Join-Path $pubRepo 'scripts\release\Publish-Server.ps1'))
+        # The gamemode artifact that checkout makes, which Publish-Server
         # builds and holds the payload to (#459).
-        $art = & { . (Join-Path $Here 'scripts\deploy\Artifact.ps1'); New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' }
+        $art = & {
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            . (Join-Path $pubRepo 'scripts/deploy/Artifact.ps1')
+            New-ThornswoodArtifact -Component gamemode -RepoDir $pubRepo -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+        }
         $artGm = Join-Path $art.Folder 'game\gamemode.js'
         $script:PayloadGamemodeFrom = $artGm
         $script:PayloadStampFor = 'dev'
@@ -1332,16 +1420,11 @@ catch {
 }
 finally {
     Yes 'no real scheduled task was left behind' (NoRealTask)
-    # Only what this run started: the pids it wrote down, and only processes
-    # that began after it did, so a pid Windows has since handed to something
-    # else is left alone.
-    if (Test-Path -LiteralPath $pidLog) {
-        foreach ($id in @(Get-Content -LiteralPath $pidLog | Where-Object { $_ })) {
-            $p = Get-Process -Id ([int]$id) -EA SilentlyContinue
-            if ($p -and $p.StartTime -ge $started) { Stop-Process -Id $p.Id -Force -EA SilentlyContinue }
-        }
-    }
-    Start-Sleep -Milliseconds 500
+    # Every process this run started and nothing else: the ones in its job,
+    # each asked by its handle whether it is (#8130). Until then it stopped
+    # the numbers it wrote down that began after the run did, which took in
+    # whatever Windows had given a freed number to since.
+    Stop-RunJob $runJob
 }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -EA SilentlyContinue

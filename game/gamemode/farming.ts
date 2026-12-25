@@ -26,42 +26,36 @@
     for FLOR and for TREE. That hour is the free infinite farming: walk a row of
     cabbages, come back in an hour, walk it again, for ever.
 
-  THE ONE HONEST LIMIT, AND THE NEXT PERSON WILL HIT IT, so it is written down
-  in full rather than discovered.
+  THE SERVER OWNS THE LOOK AS WELL AS THE RULE (#7472). The fork's isHarvested
+  binding (skymp5-server property_bindings, IsHarvestedBinding) writes the
+  picked flag on the plot's change form, which the world save keeps, and says
+  it to everybody near it. So every plot looks the same to everybody, through a
+  reload and a restart, and the look follows the plot: a sown plot shows
+  picked while it grows and comes back full when it is ripe. An emptied plot
+  stays full until somebody sows it, and its line says so ('nothing sown in
+  it', and 'Sow a Cabbage' for whoever E would sow it for). Patrick's answer on
+  q-7472-emptied-plot, 29 November 2026: C, "a mix of B and C".
 
-  The server owns the RULE and does not own the LOOK. There is no property
-  binding for isHarvested and none for a per-reference reloot time: the complete
-  list is in skymp5-server\cpp\addon\property_bindings\PropertyBindingFactory.cpp
-  and neither is among them. So this block can decide what a press gives and it
-  cannot touch what the plot looks like or when the engine decides to put the
-  model back. In practice that means two things, both of them visible:
+  WHY AN EMPTIED PLOT IS NOT SHOWN PICKED. Skyrim gives no E on a plant it
+  holds picked, so the press that sows it never leaves the game. Until #7472 a
+  bring-in showed the plot picked on the presser's game alone (showPicked,
+  #3080): nobody else saw it, a reload put it back, and the presser could not
+  sow what they had just emptied. Main's log for 27 November, 6:00 to 6:09 PM,
+  had 19 plots brought in and none sown after; the two sowings were on plots
+  that still looked ripe. So a crop is never shown picked per person
+  (answerFlora leaves crops to this block), and the look is set here, in
+  showLook, only for a plot that is growing.
 
-    A plot that is empty by the rule may still look ripe. Nothing was sown, the
-    cabbage model is standing there, and pressing it says the plot is empty.
+  A PICKED PLOT TAKES NO PRESS, so nothing that has to happen while a crop
+  grows can be a press on it. Spoiled food is worked in at the sowing press
+  instead (sowAt, and 'Sow a Cabbage and work in spoiled food' on the line).
 
-    A plot that was just brought in looks picked for an hour and then the engine
-    grows the model back on its own, with nothing sown in it. It looks ready and
-    it gives nothing.
-
-  The RULE still holds through all of that, which is the part that matters:
-  every press goes through activate() below, an unsown plot gives nothing, and
-  the engine never gets to run its own hand-out because the hook returns false
-  first. Nobody farms infinitely. They just see a plot that is lying to them
-  about which state it is in.
-
-  Two property bindings in the fork would close the gap entirely, isHarvested
-  and relootTime, and then the model would say what the record says. That is a
-  fork change, which is a few lines in the dev channel first: the problem, the
-  approach, what it touches, agreed between Patrick and Djinn before any code.
-  Until then every grow time is kept under the engine's own hour so the look and
-  the rule never drift further apart than that, and it is kept there by
-  arithmetic rather than by care: mergeCrops near the top of the file caps every
-  wait at CROP_GROW_MINUTES_MAX, which is the measured hour less five minutes.
-  That cap is not decoration. The generated half of the crop table carries
-  harvests.json's own grow times, which are 75 minutes for ten of the eleven and
-  135 for Wheat, computed by a rule that is documented never to go under the
-  hour. Without the cap, one run of the crops pass would have put every crop past
-  the reloot and left plots standing ripe and answering 'still growing'.
+  The engine's own reloot never touches a crop: the hook below answers every
+  crop press, so ProcessActivateNormal never sets a crop picked and never asks
+  for a reloot. Every grow time is still kept under that hour (mergeCrops caps
+  every wait at CROP_GROW_MINUTES_MAX), from when the engine's reloot was what
+  the look followed. Lifting it changes how long every crop takes, which is
+  Patrick's to say.
 
   THE ALSO-HARVESTABLE REST OF SKYRIM IS NOT THIS BLOCK'S. tools\harvests.json
   counted 181 FLOR and TREE bases in this load order and CROPS holds fifteen of
@@ -149,9 +143,9 @@
     three where the question and the answer are in the same place.
 
     Invisible to everybody. A plot's state is not something a client needs to
-    draw, because the client cannot draw it anyway (see the note above about the
-    look), and there is no update script for the same reason: a property with no
-    reader does not need a channel to reach it.
+    draw: what it looks like goes out on isHarvested (showLook), and there is
+    no update script for the same reason: a property with no reader does not
+    need a channel to reach it.
   */
   try {
     mp.makeProperty(PLOT_PROPERTY, {
@@ -254,7 +248,7 @@
     var step = Number(v.step) || 0;
     if (step < 0 || step > RANK_STEPS.length - 1) { step = 0; }
     return { by: Number(v.by) || 0, crop: v.crop, at: at, ms: ms, step: step,
-             fed: v.fed === 1 ? 1 : 0 };
+             fed: v.fed === 1 ? 1 : 0, ripe: v.ripe === 1 ? 1 : 0 };
   }
 
   /*
@@ -400,6 +394,8 @@
     sown, and the minutes left are the wait minus the time the clock ran.
   */
   function minutesLeft(plot,strict) {
+    // Ripened by staff: the season's clock has no say in it (Staff, People, Claims).
+    if (plot.ripe) { return 0; }
     var left = plot.ms - grownSoFar(plot,strict);
     return left > 0 ? Math.ceil(left / 60000) : 0;
   }
@@ -454,6 +450,11 @@
     if (!plot || plot.fed || orchardRef(refrId)) { return null; }
     var mine = profileOf(actorId);
     if (!mine || plot.by !== mine) { return null; }
+    return spoiledCarried(actorId);
+  }
+
+  /* The spoiled food in this pack, as compostFor answers it, or null. */
+  function spoiledCarried(actorId) {
     var id = compostId();
     if (!id) { return null; }
     var inv = null;
@@ -699,15 +700,8 @@
     A CLAIM IS KEYED BY THE PROFILE THAT HOLDS IT. One claim per person is the
     rule, so it is the shape of the record: writing a second claim for somebody
     replaces the first by itself, rather than a loop walking every claim in the
-    file deleting the ones that match.
-
-    CLAIMS IN THE OLD SHAPE ARE DROPPED, and the log says how many. They were
-    keyed by a grid square and carried no position, and there is no honest way to
-    turn a square into the plot somebody was standing at: the middle of the
-    square is a guess, and the guess would be wrong by up to 2896 units, which is
-    a farm and a half. So they go, and the holder says /claim again, standing in
-    the farm. This is a dev server in closed playtest and the file has a handful
-    of rows in it.
+    file deleting the ones that match. Every claim carries the cell and the spot
+    it was made at; a row without them is not one this block wrote.
   */
   function loadClaims() {
     var out = {};
@@ -715,7 +709,7 @@
     if (!raw) { return out; }
     var held = (raw && typeof raw === 'object' && raw.claims && typeof raw.claims === 'object')
       ? raw.claims : {};
-    var kept = 0, old = 0;
+    var kept = 0;
     for (var k in held) {
       if (!Object.prototype.hasOwnProperty.call(held, k)) { continue; }
       if (k === '__proto__') { continue; }
@@ -726,13 +720,13 @@
       if (!by || !at) { continue; }
       var cell = String(c.cell || '');
       var x = Number(c.x), y = Number(c.y);
-      if (!cell || !isFinite(x) || !isFinite(y)) { old++; continue; }
+      if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
-                          cell: cell, x: x, y: y };
+                          cell: cell, x: x, y: y, sown: Array.isArray(c.sown) ? c.sown.map(String) : [] };
+      if (typeof c.label === 'string' && c.label) { out[String(by)].label = c.label; }
       kept++;
     }
-    flog('read', kept, 'farm claims from', claimsPath(),
-         old ? '(' + old + ' in the old grid shape were dropped, and whoever held one says /claim again)' : '');
+    flog('read', kept, 'farm claims from', claimsPath());
     return out;
   }
 
@@ -765,15 +759,101 @@
   var claims = g.__thornswoodFarmClaims;
   if (!g.__thornswoodFarmSeeded) { g.__thornswoodFarmSeeded = loadSeeded(); }
   var seeded = g.__thornswoodFarmSeeded;
+  if (!g.__thornswoodFarmShowing) { g.__thornswoodFarmShowing = loadShowing(); }
+  var showing = g.__thornswoodFarmShowing;
 
   function saveClaims() {
     try {
-      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded }), claimsRead);
+      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded,
+                                                showing: showing }), claimsRead);
       return true;
     } catch (e) {
       flog('could not write the claims file, so these claims last until the next restart:', e);
       return false;
     }
+  }
+
+  /*
+    THE PLOTS SHOWN PICKED, by the plot's form by plugin (#6245), so the look
+    can come back full when the crop is ripe (#7472). No call lists references
+    by property (see release below), so the plots this block has shown picked
+    are written down here, in the same file as the claims because it is the
+    same kind of fact: a thing this block remembers across a restart. The
+    plot is the record of what is sown; this is only which plots to look at
+    again, and an entry for a plot that is no longer growing goes the next
+    time it is looked at.
+  */
+  function loadShowing() {
+    var out = {};
+    var raw = claimsRead.doc;
+    var was = (raw && typeof raw === 'object' && raw.showing && typeof raw.showing === 'object')
+      ? raw.showing : {};
+    for (var k in was) {
+      if (!Object.prototype.hasOwnProperty.call(was, k) || k === '__proto__') { continue; }
+      if (typeof k === 'string' && k.indexOf(':') > 0) { out[k] = 1; }
+    }
+    return out;
+  }
+
+  /*
+    WHAT A PLOT LOOKS LIKE, set from what is in it (#7472): picked while a
+    crop grows, full otherwise. Full is an emptied plot too, which Skyrim
+    still lets somebody press, and E on it sows it (see the note at the top).
+
+    Called after every sowing, and by the look below for every plot shown
+    picked, so a plot comes back full within LOOK_EVERY_MS of being ripe,
+    whatever the season did to its clock and whether or not the server
+    restarted in between. The engine keeps the flag in the world save and
+    says it to everybody near the plot, so nothing is sent to anybody here.
+  */
+  var LOOK_EVERY_MS = 20000;
+  // Said once per plot: a plot that will not take the look keeps its entry,
+  // because dropping it would leave the plot picked for good.
+  var lookRefused = {};
+
+  function showLook(refrId) {
+    var desc = '';
+    try { desc = String(mp.getDescFromId(refrId) || ''); } catch (e) { desc = ''; }
+    var plot = readPlot(refrId);
+    var growing = !!plot && minutesLeft(plot) > 0;
+    try {
+      mp.set(refrId, 'isHarvested', growing);
+    } catch (e) {
+      if (!lookRefused[refrId]) {
+        lookRefused[refrId] = 1;
+        flog('could not show', refrId.toString(16), growing ? 'growing' : 'full', e);
+      }
+      return;
+    }
+    delete lookRefused[refrId];
+    if (!desc) { return; }
+    if (growing === P.has(showing, desc)) { return; }
+    if (growing) { showing[desc] = 1; } else { delete showing[desc]; }
+    saveClaims();
+  }
+
+  function lookAgain() {
+    var descs = Object.keys(showing);
+    for (var i = 0; i < descs.length; i++) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(descs[i])) || 0; } catch (e) { id = 0; }
+      if (!id) {
+        flog('no plot', descs[i], 'in this load order, so it is no longer looked at');
+        delete showing[descs[i]];
+        saveClaims();
+        continue;
+      }
+      showLook(id);
+    }
+  }
+  if (g.__thornswoodFarmLook) { clearInterval(g.__thornswoodFarmLook); }
+  g.__thornswoodFarmLook = setInterval(function () {
+    try { lookAgain(); } catch (e) { flog('the look of the sown plots failed:', e); }
+  }, LOOK_EVERY_MS);
+  // The server runs for its own reasons; this never keeps a process up, so
+  // a harness that loads the block ends when its checks do.
+  if (g.__thornswoodFarmLook && typeof g.__thornswoodFarmLook.unref === 'function') {
+    g.__thornswoodFarmLook.unref();
   }
 
   /*
@@ -886,10 +966,15 @@
     line the refresh silently found nothing and the claim lapsed under somebody
     who had worked it every day.
   */
-  function touchClaim(ground, profileId) {
+  function touchClaim(ground, profileId, sownId) {
     var c = claimCovering(ground);
     if (!c || c.by !== profileId) { return; }
     c.at = Date.now();
+    // The plots sown on a farm of their own, for the Claims page (farmOf).
+    if (sownId && c === claims[String(profileId)]) {
+      var sown = descOfForm(sownId);
+      c.sown = stillSown(c).filter(function (d) { return d !== sown; }).concat(sown);
+    }
     saveClaims();
   }
 
@@ -982,7 +1067,7 @@
 
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     if (grant ? !awardQuestCrop(actorId,refrId,baseDesc,crop,1,original,null,grant) : !clearPlot(refrId,original)) {
       return 'The ' + crop.name + ' will not come out of the ground. Try it again in a moment.';
@@ -993,7 +1078,11 @@
       plot they sowed themselves; a row somebody else planted and walked away
       from pays what is on it and no more.
     */
-    if(!grant && addItem(actorId, crop.produce, 1))economyGathered(actorId, crop.produce, 1);
+    if(!grant && addItem(actorId, crop.produce, 1)) {
+      economyGathered(actorId, crop.produce, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
+    }
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
     if(grant && !grant.current())return "The orchard work has changed.";
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1062,7 +1151,8 @@
         }
         return 'Sowing did not complete. Check your pack and this plot.';
       }
-      if(grant.current())touchClaim(ground,mine);
+      if(grant.current())touchClaim(ground,mine,refrId);
+      showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
     if (!takeItem(actorId, crop.produce, 1)) {
@@ -1078,11 +1168,25 @@
              ' is back in your pack.';
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, refrId);
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
-    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.';
+    /*
+      Spoiled food goes in with the seed (#7472): once sown the plot shows
+      picked, and Skyrim takes no press on a picked plant, so this press is
+      the last one the plot gets until it is ripe. The crop is sown either
+      way, and a pack or a plot that would not take the compost leaves the
+      food in the pack, which the sentence says.
+    */
+    var sown = readPlot(refrId);
+    var carried = compostFor(actorId, refrId, sown);
+    var fed = carried ? compost(actorId, refrId, sown, carried) : '';
+    showLook(refrId);
+    var after = fed ? readPlot(refrId) : null;
+    if (after && after.fed) { return 'You sow the ' + crop.name + '. ' + fed; }
+    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.' +
+           (fed ? ' The spoiled food would not go in, and it is still in your pack.' : '');
   }
 
   function activate(actorId, refrId, baseDesc, grant) {
@@ -1196,7 +1300,7 @@
     */
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     /*
       The sower's yield, then the season's share of it (#3144): a quarter more
@@ -1219,7 +1323,11 @@
       keeping the plot's state off whoever is looking at it: a Master walking a
       Novice's row brings in a Novice's crop.
     */
-    if(!grant && addItem(actorId, crop.produce, n))economyGathered(actorId, crop.produce, n);
+    if(!grant && addItem(actorId, crop.produce, n)) {
+      economyGathered(actorId, crop.produce, n);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
+    }
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
     if(grant && !grant.current())return 'The orchard work has changed.';
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1335,7 +1443,7 @@
       return;
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, found.refrId);
     var mins = Math.ceil(ms / 60000);
     toProfile(profileId, 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.');
     flog(actorId.toString(16), 'sowed', crop.name, 'at', found.refrId.toString(16),
@@ -1529,7 +1637,9 @@
       t    what is in the ground and whose farm it is, plotWords
       e    'Sow a Cabbage' when pressing it would sow it: empty, worked
            before, and this person a farmer with the shovel, the rank and
-           the crop in the pack, on ground nobody else holds; 'Work in
+           the crop in the pack, on ground nobody else holds, with 'and
+           work in spoiled food' when they carry some and it is not an
+           orchard tree (#7472, sowAt); 'Work in
            spoiled food' when it would compost it (#3526): their own
            sowing, still growing, not fed yet, spoiled food in the pack;
            else ''
@@ -1547,7 +1657,9 @@
   function plotLine(actorId, profileId, parts, current) {
     var found = plotAt(parts, actorId);
     plotLineStamp = Math.max(plotLineStamp + 1, Date.now());
-    var line = { at: plotLineStamp, hex: String((parts && parts[1]) || '').toLowerCase(),
+    // The crop by its plugin, never the raw id the front sent (#6245).
+    var asked = String((parts && parts[1]) || '').toLowerCase();
+    var line = { at: plotLineStamp, ref: /^[0-9a-f]{1,8}$/.test(asked) ? descOfForm(parseInt(asked, 16)) : '',
                  t: '', e: '', x: '' };
     if (found) {
       line.t = plotWords(actorId, found);
@@ -1558,7 +1670,8 @@
       if (farmer && mine && ground && !toolGate(actorId, 'farmer') && !readPlot(found.refrId) &&
           !neverWorked(found.refrId) && (!held || held.by === mine) &&
           rankOk(rankStep(actorId, 'farmer'), found.base) && carriesSeed(actorId, found.base)) {
-        line.e = 'Sow ' + aOrAn(CROPS[found.base].name);
+        line.e = 'Sow ' + aOrAn(CROPS[found.base].name) +
+                 (!orchardRef(found.refrId) && spoiledCarried(actorId) ? ' and work in spoiled food' : '');
       }
       var sown = readPlot(found.refrId);
       if (farmer && sown && !toolGate(actorId, 'farmer') && minutesLeft(sown) > 0 &&
@@ -1590,8 +1703,10 @@
       '    if (!v || typeof v !== "object") { return; }',
       '    var was = globalThis.thornswoodPlotLine;',
       '    if (was && was.stamp === v.at) { return; }',
+      // The crop comes by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
       '    globalThis.thornswoodPlotLine = { stamp: v.at, seen: Date.now(),',
-      '      hex: String(v.hex || ""), t: String(v.t || ""), e: String(v.e || ""),',
+      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), e: String(v.e || ""),',
       '      x: String(v.x || "") };',
       '  } catch (e) { }',
       '})();'
@@ -1618,12 +1733,21 @@
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
+  function startingSeedGoods() {
+    var t = tuning();
+    return startingSeedCrops().map(function (d) {
+      return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
+    });
+  }
+
   function giveSeeds(actorId) {
     var t = tuning();
     var given = [];
-    for (var i = 0; i < t.startingCrops.length; i++) {
-      var d = t.startingCrops[i];
-      if (!P.has(CROPS, d)) { continue; }
+    for (var d of startingSeedCrops()) {
       if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
         given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
@@ -1668,8 +1792,7 @@
     grepping the ten produce descriptors over this file finds them nowhere but
     the crop table, so no kit, no station and no other verb can hand one over.
     Worse, every Farmer who picked the class before this release is in that state
-    already, because they have a character property so migrate() never runs for
-    them and the pick they made is long past. This release blocks the engine's
+    already, because the pick they made is long past. This release blocks the engine's
     own free pick on every crop base in Skyrim, so without a way back it would
     have taken farming away from the people who already chose it.
 
@@ -1711,7 +1834,20 @@
     if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return null; }
     var lapse = tuning().claimLapseDays;
     var left = lapse > 0 ? lapse * 86400000 - (Date.now() - claims[key].at) : 0;
-    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius };
+    var c = claims[key], economy = g.__thornswoodEconomy;
+    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius,
+             lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, cell: c.cell, pos: [c.x, c.y, 0], sown: stillSown(c).length,
+             hold: economy && economy.holdOfPlace ? economy.holdOfPlace(c.cell, [c.x, c.y, 0]) : '' };
+  }
+
+  /* The plots of a farm that still have its holder's crop in the ground. */
+  function stillSown(c) {
+    return (c.sown || []).filter(function (desc) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(desc)) >>> 0; } catch (e) { return false; }
+      var plot = id ? readPlot(id) : null;
+      return !!plot && plot.by === c.by;
+    });
   }
 
   /*
@@ -1726,7 +1862,8 @@
     var v = null;
     try { v = mp.get(actorId, PLOT_LINE_PROPERTY); } catch (e) { v = null; }
     var hex = (refrId >>> 0).toString(16);
-    if (v && typeof v === 'object' && v.hex === hex && (!grant || grant.current())) {
+    // The line keeps its crop by plugin (#6245), so it is that it is matched by.
+    if (v && typeof v === 'object' && v.ref && v.ref === descOfForm(refrId) && (!grant || grant.current())) {
       plotLine(actorId, profileOf(actorId), ['/plot', hex],grant && grant.current);
     }
     return said;
@@ -1750,6 +1887,113 @@
       report(actorId, profileId, toProfile);
       return;
     }
+  }
+
+  /*
+    A FARM GIVEN UP (#7471): Give it up on the farm's card on the property
+    page of K, or staff's /unclaim, both through the property block. The
+    ground is anybody's to claim again, as a lapsed claim's is, and a crop
+    sown on it stays on its plot, as it does at a lapse. Answers whether
+    there was one and whether the write took; one that did not take is put
+    back, so the farm is still theirs after a restart as it is now.
+  */
+  function giveUp(profileId) {
+    var key = String(Number(profileId) || '');
+    if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return { had: false, saved: true }; }
+    var was = claims[key];
+    delete claims[key];
+    if (!saveClaims()) {
+      claims[key] = was;
+      return { had: true, saved: false };
+    }
+    flog('the farm', was.name, 'held in', was.cell, 'was given up');
+    return { had: true, saved: true };
+  }
+
+  /*
+    THE FARMS, FOR STAFF (Staff, People, Claims). staff-people.ts checks who
+    asks and writes the log; what is here only reads and changes the farms.
+
+    plotsAround answers the crops standing in a farm's circle. A neighbour
+    list is one grid square, so the middle and the four corners of the circle
+    are asked, and a crop is counted once. Which crops stand where is the
+    world's own record and never moves, so it is read once for each farm and
+    kept; what is sown in them is read every time.
+  */
+  var plotsKept = {};
+  function plotsAround(cell, pos) {
+    var r = tuning().claimRadius, key = cell + ' ' + Math.round(pos[0]) + ' ' + Math.round(pos[1]), z = Number(pos[2]) || 0;
+    if (P.has(plotsKept, key)) { return plotsKept[key]; }
+    var found = {}, read = false;
+    [[0, 0], [-r, -r], [-r, r], [r, -r], [r, r]].forEach(function (d) {
+      var near = [];
+      try { near = mp.getNeighborsByPosition(cell, [pos[0] + d[0], pos[1] + d[1], z]) || []; read = true; } catch (e) {
+        flog('could not read the ground around', key, e); return;
+      }
+      near.forEach(function (id) {
+        if (P.has(found, String(id))) { return; }
+        var base = '';
+        try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return; /* gone from the world since the list was made */ }
+        if (!P.has(CROPS, base) || orchardRef(id)) { return; }
+        var at = groundOf(id);
+        if (at && at.cell === cell && flatDistance2(at.pos, pos) <= r * r) { found[id] = base; }
+      });
+    });
+    var out = Object.keys(found).map(function (id) { return { id: Number(id), base: found[id] }; });
+    if (read && out.length) { plotsKept[key] = out; }
+    return out;
+  }
+  function staffFarms() {
+    var lapse = tuning().claimLapseDays;
+    return Object.keys(claims).filter(function (k) { return P.has(claims, k) && !lapsed(k); }).map(function (k) {
+      var c = claims[k], plots = plotsAround(c.cell, [c.x, c.y, 0]), sown = [];
+      plots.forEach(function (row) {
+        var plot = readPlot(row.id);
+        if (!plot) { return; }
+        var left = minutesLeft(plot);
+        sown.push({ id: row.id, crop: CROPS[plot.crop].name, at: plot.at, left: left, by: plot.by });
+      });
+      sown.sort(function (a, b) { return a.left - b.left || a.id - b.id; });
+      return { pid: c.by, name: c.name, label: c.label || '', cell: c.cell, pos: [c.x, c.y], seen: c.at,
+               lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, plots: plots.length, sown: sown };
+    });
+  }
+  function staffRenameFarm(profileId, name) {
+    var c = P.has(claims, String(profileId)) && !lapsed(String(profileId)) ? claims[String(profileId)] : null, was = c && c.label;
+    if (!c) { return { ok: false, said: 'Nobody holds that farm now.' }; }
+    c.label = name;
+    if (!saveClaims()) { if (was) { c.label = was; } else { delete c.label; } return { ok: false, said: 'The farm claims could not be written, so nothing changed.' }; }
+    return { ok: true, said: 'The farm is now ' + name + '.', name: c.name };
+  }
+  function staffAssignFarm(profileId, toPid, toName) {
+    var key = String(profileId), to = String(toPid), c = P.has(claims, key) && !lapsed(key) ? claims[key] : null;
+    if (!c) { return { ok: false, said: 'Nobody holds that farm now.' }; }
+    if (key === to) { return { ok: false, said: c.name + ' holds it already.' }; }
+    if (P.has(claims, to) && !lapsed(to)) { return { ok: false, said: toName + ' holds a farm already. End that claim first.' }; }
+    claims[to] = Object.assign({}, c, { by: toPid, name: toName, at: Date.now() });
+    delete claims[key];
+    if (!saveClaims()) { claims[key] = c; delete claims[to]; return { ok: false, said: 'The farm claims could not be written, so nothing changed.' }; }
+    return { ok: true, said: 'The farm is ' + toName + '\'s now.', name: c.name };
+  }
+  function farmPlot(profileId, refrId) {
+    var c = P.has(claims, String(profileId)) ? claims[String(profileId)] : null;
+    return c && plotsAround(c.cell, [c.x, c.y, 0]).some(function (row) { return row.id === refrId; }) ? readPlot(refrId) : null;
+  }
+  function staffRipen(profileId, refrId) {
+    var plot = farmPlot(profileId, refrId);
+    if (!plot) { return { ok: false, said: 'Nothing is sown there now.' }; }
+    var next = { by: plot.by, crop: plot.crop, at: plot.at, ms: plot.ms, step: plot.step, ripe: 1 };
+    if (plot.fed) { next.fed = 1; }
+    try { setPlotValue(refrId, next); } catch (e) { flog('could not ripen', refrId.toString(16) + ':', e); return { ok: false, said: 'The plot could not be written, so nothing changed.' }; }
+    showLook(refrId);
+    return { ok: true, said: 'The ' + CROPS[plot.crop].name + ' is ripe.', crop: CROPS[plot.crop].name };
+  }
+  function staffClear(profileId, refrId) {
+    var plot = farmPlot(profileId, refrId);
+    if (!plot) { return { ok: false, said: 'Nothing is sown there now.' }; }
+    if (!clearPlot(refrId)) { return { ok: false, said: 'The plot could not be written, so nothing changed.' }; }
+    showLook(refrId);
+    return { ok: true, said: 'The ' + CROPS[plot.crop].name + ' is cleared.', crop: CROPS[plot.crop].name };
   }
 
   /*
@@ -1777,10 +2021,25 @@
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release,
-    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
+    // For answerFlora (#7472): this block sets what a crop looks like, so a
+    // crop is never shown picked to the presser alone.
+    ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
+    // The look of the sown plots, looked at again (#7472): the timer's work,
+    // for a harness to run without waiting on it.
+    lookAgain: lookAgain,
+    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds, startingSeedGoods: startingSeedGoods,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
-    farmOf: farmOf,
+    farmOf: farmOf, plotsAround: plotsAround,
+    holderName: function (pid) { return P.has(claims, String(pid)) ? claims[String(pid)].name : ''; },
+    staff: { farms: staffFarms, rename: staffRenameFarm, assign: staffAssignFarm, ripen: staffRipen, clear: staffClear },
+    // Every farm somebody still holds, for the weekly tax a hold takes on one (countTaxes, the property block).
+    farms: function () {
+      return Object.keys(claims).filter(function (key) { return !lapsed(key); }).map(function (key) {
+        var c = claims[key];
+        return { pid: Number(key), name: c.name, cell: c.cell, x: c.x, y: c.y };
+      });
+    },
     // For the property block's /claim (#2250): is this id a crop plot, and is
     // there one in reach, so a word that is not about a field stays with it.
     isPlotId: function (raw) {

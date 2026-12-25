@@ -11,6 +11,7 @@
   "gamePort": 7777,
   "gameCheckPort": 3000,
   "onlineFile": "C:/Thornswood-Server/data/online.json",
+  "loreFile": "C:/Thornswood-Server/data/lore-timeline.json",
   "open": false,
   "access": {
     "admin": [
@@ -63,10 +64,23 @@
       "Dev"
     ],
     "slots3": [
-      "Thalmor Boot-Licker",
-      "Talos Worshiper",
       "Milk Drinker",
+      "Talos Worshiper",
       "Gamemaster"
+    ],
+    "slots4": [
+      "Thalmor Boot-Licker"
+    ],
+    "slots5": [
+      "Sweetroll Thief"
+    ],
+    "priority": [
+      "Talos Worshiper",
+      "Thalmor Boot-Licker",
+      "Sweetroll Thief"
+    ],
+    "front": [
+      "Sweetroll Thief"
     ],
     "company": [
       "Free Skyrim Trading Company"

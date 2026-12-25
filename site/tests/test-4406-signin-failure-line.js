@@ -188,7 +188,7 @@ function standIn(pathname, search, fetchStub) {
   });
   const win = anything('window');
   win.AbortController = AbortController;
-  win.matchMedia = () => ({ matches: false });
+  win.matchMedia = () => ({ matches: false, addEventListener() { } });
   win.addEventListener = () => { };
   const ctx = {
     window: win, document: doc, fetch: fetchStub, console: { log() { }, error() { } },
@@ -271,7 +271,7 @@ async function hubAt(pathname, word) {
       const g = await hubAt('/hub', w);
       lines.hub[w] = g.line;
       yes('B3 hub.js, signed out, on /hub?discord=' + w + ' shows a line on the gate (' + JSON.stringify(g.line) + ')' +
-        (g.threw ? ' [threw: ' + g.threw.message + ']' : ''), !g.threw && g.line.length > 20 && g.gate === 'grid');
+        (g.threw ? ' [threw: ' + g.threw.message + ']' : ''), !g.threw && g.line.length > 20 && g.gate === 'flex');
       yes('    and takes the word out of the address (' + g.replaced.join(', ') + ')',
         g.replaced.length >= 1 && g.replaced[0] === '/hub');
     }
@@ -280,7 +280,7 @@ async function hubAt(pathname, word) {
     const other = await homeAt('/gallery', '<b>made-up</b>');
     yes('B6 a word that is not one of the three shows nothing', !other.threw && other.line === '');
   } catch (e) {
-    fail++; console.log('FAIL  the harness itself threw: ' + (e && e.stack || e) + '\n' + out);
+    fail++; console.log('FAIL  the harness itself threw: ' + String((e && e.stack || e) + '\n' + out).replace(/\n/g, '\n      '));
   } finally {
     srv.removeAllListeners('close'); srv.kill();
     await new Promise((ok) => setTimeout(ok, 300));

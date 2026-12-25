@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -106,9 +107,10 @@ function rig(opts) {
   const clock = { now: Date.UTC(2026, 9, 4, 20, 0, 0) };
   const bases = {};
   bases[FORGE_REF] = FORGE_BASE; bases[POT_REF] = POT_BASE; bases[KILN_REF] = KILN_BASE;
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
+    getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0].slice(2), 16); },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return [ME]; }
       if (key === 'baseDesc') { return bases[id] || ''; }
       if (key === 'worldOrCellDesc') { return '3c:Skyrim.esm'; }
@@ -124,7 +126,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function () { }
-  };
+  });
   const D = { now: function () { return clock.now; } };
   const common = ['globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
                   'guard', 'notify', 'say', 'Math', 'idOf'];
@@ -153,19 +155,19 @@ function menu(r, bench, recipeId) {
   const said = [];
   const reached = [];
   const writes = [];
-  const mp = {
+  const mp = standInEngine({
     getDescFromId: function () { reached.push('desc'); return 'abc:Skyrim.esm'; },
     set: function (id, key) { writes.push(key); },
     get: function () { return null; }
-  };
+  });
   const handler = new Function('globalThis', 'mp', 'guard', 'notify', 'say', 'log',
-    'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake',
+    'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake', 'unownedRefusal',
     'var onCraft;\n' + CRAFT_SRC.replace('mp.onCraft = guard(', 'onCraft = guard(') + '\nreturn onCraft;')(
     r.G, mp, function (n, f) { return f; },
     function (id, line) { said.push(line); }, function (id, line) { said.push(line); }, function () { },
     function () { reached.push('recipeless'); return undefined; },
     function () { reached.push('row'); return null; },
-    function () { reached.push('answer'); return {}; }, r.gate);
+    function () { reached.push('answer'); return {}; }, r.gate, function () { return null; });
   const out = handler(ME, 0x12, 1, recipeId === undefined ? 0x1234 : recipeId, bench, undefined);
   return { out: out, said: said, made: out !== false && reached.length > 0, took: writes.length };
 }
@@ -182,7 +184,7 @@ function key(r, parts, pressed) {
   const near = { far: 120 };
   const pieces = new Function('mp', 'BENCH_BY_BASE', 'FORGE', 'MOLD_REACH', 'DOOR_MEMORY_MS',
     'BENCH_PROPERTY', 'DOOR_PROPERTY', 'distanceTo', 'nameBenchStock',
-    FORGE_HERE_SRC + AT_FORGE_SRC + TOUCHED_SRC + '\nreturn { forgeHere: forgeHere, touchedBench: touchedBench };')(
+    require('../../tests/fixtures/form-desc-helpers') + FORGE_HERE_SRC + AT_FORGE_SRC + TOUCHED_SRC + '\nreturn { forgeHere: forgeHere, touchedBench: touchedBench };')(
     r.mp, BENCH_BY_BASE, FORGE, MOLD_REACH, DOOR_MEMORY_MS, 'thornswoodBench', 'thornswoodDoor',
     // The bench's chests (#3159) are game/tests/test-3159-bench-stock.js's.
     function () { return near.far; }, function () { });

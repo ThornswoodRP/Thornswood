@@ -5,8 +5,10 @@ leave it as it is. CONTRIBUTING.md says how a change gets here. -->
 ## What changed
 
 <!-- What a person will notice, in plain words, and why. If it fixes a problem, say
-what caused it and how you found that out: a log line, a file, the steps. One
-change per pull request. -->
+what caused it and how you found that out: a log line, a file, the steps. If it
+fixes something that used to work, name the last build where it worked, the
+first where it did not, and the change between them that broke it. One change
+per pull request. -->
 
 ## How you checked it
 
@@ -21,7 +23,14 @@ with "- " directly under it. Plain words: never the banned word, no em dashes, n
 or pull request numbers, no file or code names, no version in the headline.
 "Release note: none" when nobody would notice the change in the game, the
 launcher, the site or Discord. The "Release note" check reads it, and the
-release carries it as written. -->
+release carries it as written.
+Show it: when the change alters what people look at (a page of the game, the
+launcher, the installer or the site), one more line under the headline is a
+picture of it. News-Picture.py in scripts/dev puts the picture in place and
+prints the line (docs/NEWS-PICTURES.md):
+- [What it shows](https://thornswood.net/news-<name>.webp)
+When nothing looks different, write "No picture: <why>" on a line of its own
+below the note instead. The check asks for one of the two. -->
 
 Release note: 
 
@@ -38,13 +47,17 @@ Whose work: mine
 
 <!-- Closes #N when it finishes an issue nobody would notice. A fix people would notice
 says Refs #N and carries its test task, which moves the issue to Merged on merge.
-That issue stays open until a main Ship puts the fix on the main server, and that
-Ship closes it with this test task; never close it at the merge, or testers are
-sent to look for a fix main lacks. Main if any playtester can check it with the
+That issue stays open until a main release puts the fix on the main server, which
+closes it with this test task; never close it at the merge, or testers are
+sent to look for a fix main lacks. Every open issue named with Refs says which
+it is: its test task, or one of these two lines:
+No test task for #N: nobody would notice this fix.
+More to come on #N: <what is left after this pull request> Main if any playtester can check it with the
 normal game (even if a dev command would be quicker); plain words, no numbers,
 links, code or "dev":
 Test task for #N: <title, at most 45 characters>
 Server: Main
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 1. Plain steps.
 What should happen: what the tester sees.
 Dev only if it needs staff or dev commands, the dev server, logs, the box or a
@@ -52,6 +65,7 @@ setup testers cannot make; developer terms, posted for staff as soon as a build
 carries it, and it stays while the fix is on main:
 Test task for #N: <title, at most 45 characters>
 Server: Dev
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 Build: <the dev release or commit it needs>
 1. Steps with the files, commands and log lines.
 What should happen: what each prints or shows.
@@ -75,12 +89,12 @@ docs/guide/the-board.md, "Test tasks and known issues". -->
 ### Which parts it touches, and what runs after the merge
 
 <!-- Tick every part this pull request changes. Each line is one row of the table
-in docs/guide/after-a-merge.md, "After a pull request is merged", and the command for it is
-in that table, the one copy of them. They all run in the same sitting. -->
+in docs/guide/after-a-merge.md, "After a pull request is merged", which says what puts it
+out and the few steps still done by hand. -->
 
 - [ ] The launcher (`launcher\app`), the game plugins (`game\plugins`) or anything else in a pack
 - [ ] The gamemode on the dev server
-- [ ] The gamemode on the live server (`game\gamemode.js`) or the content plugin (`game\content\Thornswood-Content.esp`), whose server command goes before the Ship
+- [ ] The gamemode on the live server (`game\gamemode.js`) or the content plugin (`game\content\Thornswood-Content.esp`)
 - [ ] The live server build, or the live settings
 - [ ] The site's app or `site\public`
 - [ ] The public pages (`site\data\site\*.md`)
@@ -95,4 +109,5 @@ in that table, the one copy of them. They all run in the same sitting. -->
 - [ ] It says what the cause was. No band-aids: nothing that notices the damage and undoes it, no retry that hopes a race comes out right, no layer over an earlier band-aid (docs/guide/rules.md, "Fix the cause, no band-aids").
 - [ ] If it edits Shell.cs, Checks.cs, Keep.cs, Hold.cs, Updater.cs or Publish-Update.ps1 in a way that blocks others' work, a line went in #dev-coordination about it first, as docs/guide/how-work-moves.md, "Signing, the build check, and the six shared files", says. No line anywhere for opening or merging the pull request itself.
 - [ ] If it changes anything in the settled design (docs/guide/settled-design.md), the team agreed it in #staff-updates first.
+- [ ] If it fixes something that used to work, it names the last build where it worked, the first where it did not and the change that broke it, and it carries a harness that fails on that first bad build (docs/guide/rules.md, "Fix the cause, no band-aids").
 - [ ] Anything it found or left unfinished is on the board (GitHub Issues).

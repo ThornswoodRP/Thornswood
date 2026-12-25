@@ -15,13 +15,18 @@
 #     line starts "Box step output:", is opened again with a comment saying
 #     why; a step under deploy/after writes that comment itself when it runs
 #     (scripts/release/After-Deploy.js);
-#   - each day the same for every labelled issue closed in the last two
-#     days, for a close no event reached.
+#   - with each close, and each day, the same for every such issue closed in
+#     the last two days, so one run does many closes and a close no event
+#     reached is caught as well.
 # docs/guide/the-board.md, "Box steps", is the rule.
 #
-# The run's own token, issues write only. No secret, and nothing reaches the
-# box. Every action is named by a full length commit SHA with its tag in the
-# comment, for the reason build.yml gives.
+# The run's own token, issues write only. No secret. Every action is named by
+# a full length commit SHA with its tag in the comment, for the reason
+# build.yml gives.
+#
+# WHERE IT RUNS. GitHub's ubuntu-latest (#3685, #4266): an issue opened,
+# edited or closed starts it, and anyone can open an issue on a public
+# repository, so it never reaches the box. A few seconds an issue.
 name: Box step
 on:
   issues:
@@ -32,8 +37,13 @@ on:
 permissions:
   contents: read
   issues: write
+# Every close shares one line with the daily sweep: GitHub keeps one running
+# and the newest waiting, and each run of a close does the two-day sweep too,
+# so it stands for every close whose run was cancelled. With a run for each,
+# 110 closes in half an hour on 23 Dec 2026 held up a Dev release's runners.
+# An issue opened or edited keeps a line of its own: nothing sweeps those.
 concurrency:
-  group: box-step-${{ github.event.issue.number || 'sweep' }}
+  group: box-step-${{ (github.event.action == 'opened' || github.event.action == 'edited') && github.event.issue.number || 'closes' }}
   cancel-in-progress: false
 jobs:
   hold:
@@ -52,7 +62,7 @@ jobs:
             deploy/after/
           sparse-checkout-cone-mode: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Label, or open again, or sweep

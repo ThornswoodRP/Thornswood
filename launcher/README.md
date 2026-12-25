@@ -13,13 +13,14 @@ theme. The install window is the launcher's own too (`launcher\app\Install*.cs`,
 
 Beside `app` are the icon (`app.ico`), the emblem (`logo.png`), the dev
 build's icon and emblem (`app-dev.ico`, `logo-dev.png`, picked in `Icons.cs`
-and `Art.cs`), the strip of art behind the title (`launcher-header.jpg`) and
-the same strip moving (`launcher-header.webp`, an animated WebP the launcher
-decodes itself with SkiaSharp, made from `launcher-header.mp4`, which stays
-as its source and is not built in), and the key template the launcher writes
-when a machine has none (`Thornswood.ini`). `logo-192.png` is the emblem at
-192 pixels, which the setup program carried until #4824; nothing builds it in
-now. `art` holds the source pictures for the main menu backdrop and its spec
+and `Art.cs`), the full Play backdrop (`launcher-banner.jpg`, copied from `site/public/banner.jpg`) and
+its animation (`launcher-banner.webp`, an animated WebP the launcher
+decodes itself with SkiaSharp, made from `site/public/banner.mp4`), and the key template the launcher writes
+when a machine has none (`Thornswood.ini`). `config.example.json` is an
+example `config.json` with the defaults in `launcher\app\Config.cs`
+(`tests\test-repo-docs.js` holds it to them); it is built into nothing and
+is not a launcher input, so a change to it is no new launcher (#6300).
+`logo-192.png` is the actual emblem embedded for the compact sidebar. `art` holds the source pictures for the main menu backdrop and its spec
 (`BACKDROP-SPEC.md`, `ART-PROMPT.md`), which `scripts\dev\Build-Backdrop.py`
 reads; the launcher does not ship them (#3680).
 

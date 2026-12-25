@@ -81,20 +81,19 @@ trader's location. A transfer waiting for its saved inventory receipt keeps
 its snapshots unchanged; the shelf catches up after that transfer finishes.
 Food that expires becomes Spoiled Food kept privately, never a fresh offer.
 
-Older trader food may have no recorded clock. Its age cannot be reconstructed
-from a name such as "2 days left". Such entries are kept exactly, marked
-`ageUnknown` in the private ledger, and excluded from sale. Ordinary goods
-and newly supplied food still trade; new food never merges with an entry of
-unknown age. A new clock records verified intake from then on. Staff must
-reconcile older entries from evidence, rather than guessing an age or making
-them fresh. A damaged or future clock refuses the aging operation without
-changing goods, the purse or the clock.
-Evidence-based staff reconciliation is tracked in
-[the follow-up](https://github.com/ThornswoodRP/Thornswood/issues/6837).
+A trader's food clock starts the first time the shop opens, before anything
+can be on its shelf, so every piece on a shelf has a known age. A shelf with
+goods and no clock, a damaged clock or a future clock refuses the aging
+operation without changing goods, the purse or the clock.
 
 A day comes off when its place's day turns. A steak put in a chest an
 hour before that chest's day turns loses that day. A day is always a
 whole day, never a share of one.
+
+The preserving panel identifies a cooking pot by its placed furniture
+record. The pot's card shows Hot only when the server measures a nearby
+lit fire, and Cold when the pot lacks that heat. Cooking pots and open
+fires share the same smoking cost.
 
 ## Cold storage
 
@@ -102,7 +101,9 @@ Patrick decided this on his report page on 26 October (B).
 
 A chest in a snowy climate keeps food. That is Winterhold, the Pale,
 and outdoors high in the mountains (the same places
-[Temperature](temperature.md) calls snowy and high). The chest's days
+[Temperature](temperature.md) calls snowy and high). A worldspace with
+its own sky, such as Blackreach or the Soul Cairn, is neither, whatever
+its height. The chest's days
 still turn, so nothing is owed when the food leaves it, but none of
 them come off the food.
 
@@ -123,9 +124,7 @@ and fish are preserved.
 | Salt | 1 Salt Pile a piece |
 | Smoke | A lit fire nearby, and 1 Firewood for every 5 pieces |
 
-One press preserves as much of the stack as the salt or the firewood
-carried covers. The rest of the stack is left as it was. Nothing is
-used when anything is refused.
+Choose a quantity from a stack, or confirm Salt all to use the available salt on the oldest raw food first. Smoking takes 90 seconds, and the Smoking tab shows its remaining time. The rest of the stack is left as it was. Nothing is used when the inventory write is refused.
 
 Patrick decided who preserves on his report page on 26 October (B):
 cooks only. Everybody else sells fresh meat to a cook or buys preserved
@@ -134,12 +133,10 @@ food.
 ### The key and the panel
 
 There is no command to type (Patrick, 4 October). When a cook opens
-the inventory carrying raw food that is not preserved yet, a line at
+the inventory carrying raw, smoking, preserved or spoiled food, a line at
 the bottom reads "Salt or smoke your food" and names the friend key,
 Y. Y closes the inventory and opens the preserving panel. The panel
-lists each stack of raw food, nearest to spoiling first, with a Salt
-button and a Smoke button. A button that cannot work says why: no
-salt, no fire, or no firewood.
+lists each stack of raw food, nearest to spoiling first, with its count and the time it has left, counting down. Smoking and Preserved have their own tabs; spoiled food is marked in Raw. The salt, the firewood and the fire you have are at the top, and Salt all salts every stack the salt you carry covers. A button that cannot work says why: no salt, no fire, or no firewood.
 
 ## Crafting with food that has days on it
 

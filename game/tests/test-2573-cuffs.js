@@ -23,6 +23,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -57,7 +58,7 @@ function rig(src, opts) {
     if (b) { people[b].pos = away || [0, 100, 0]; }
   }
   const strengthAsked = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (k, o) { made[k] = o; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(people).filter(function (id) { return !people[id].npc; }).map(Number); }
@@ -72,7 +73,7 @@ function rig(src, opts) {
     lookupEspmRecordById: function (id) { return id === 0x12eb7 ? { record: { type: 'WEAP' } } : (id === CUFFS ? { record: { type: 'ARMO' } } : null); },
     // The strength gate (#2262) already registered, as it would be on main.
     onEquipItemAttempt: function (a, b) { strengthAsked.push([a, b]); return b !== 0xdead; }
-  };
+  });
   function count(id, b) { return people[id].inv[b] || 0; }
   function addItem(id, desc, n) { const b = idOf(desc); if (!b) { return false; } people[id].inv[b] = count(id, b) + n; return true; }
   function takeItemById(id, b, n) { if (count(id, b) < n) { return false; } people[id].inv[b] -= n; if (!people[id].inv[b]) { delete people[id].inv[b]; } return true; }
@@ -86,7 +87,7 @@ function rig(src, opts) {
   if (opts && opts.before !== undefined) { if (opts.before === null) { delete mp.onEquipItemAttempt; } else { mp.onEquipItemAttempt = opts.before; } }
   function load() {
     return new Function('globalThis', 'mp', 'Date', 'setInterval', 'clearInterval', 'guard', 'notify', 'say', 'log',
-      'idOf', 'addItem', 'takeItemById', 'holdAt', (src || block) + '\nreturn globalThis.__thornswoodCuffs;')(
+      'idOf', 'addItem', 'takeItemById', 'holdAt', require('../../tests/fixtures/form-desc-helpers') + (src || block) + '\nreturn globalThis.__thornswoodCuffs;')(
       g, mp, { now: function () { return clock.now; } }, function (f, ms) { timers.push(ms); return 1; }, function () { },
       function (n, f) { return f; }, function () { }, function (id, line) { said.push([id, line]); }, function () { },
       idOf, addItem, takeItemById, holdAt);
@@ -156,7 +157,7 @@ if (C && typeof C.used === 'function') {
   yes('a guard of the hold, facing somebody, puts a pair on and cuffs them', C.used(G) === true && !!C.cuffedBy(P));
   const rec = r.props[P][PROP];
   yes('...in that hold\'s name, with the cuffs\' id for their game',
-    rec.bound === true && rec.hold === 'whiterun' && rec.item === CUFFS && rec.at > 0);
+    rec.bound === true && rec.hold === 'whiterun' && rec.item === '10e039:Skyrim.esm' && rec.at > 0);
   yes('...and nothing about the guard in the record everybody near sees: bound, hold, at, item only',
     Object.keys(rec).sort().join() === 'at,bound,hold,item');
   yes('...and the pair moves from the guard\'s pack to theirs', r.count(G, CUFFS) === 0 && r.count(P, CUFFS) === 1);
@@ -242,7 +243,7 @@ if (C && typeof C.used === 'function') {
     yes('the first look at somebody after they arrive only remembers, so a pair worn at logout does nothing', !C4.cuffedBy(p));
     C4.equipped(g, bare); C4.equipped(g, worn);
     yes('a pair newly worn, facing somebody, cuffs them through the stored equipment', !!C4.cuffedBy(p));
-    yes('...and the guard\'s own game is told to take the pair back off', !!(r4.props[g][C4.USE_PROPERTY] && r4.props[g][C4.USE_PROPERTY].item === CUFFS));
+    yes('...and the guard\'s own game is told to take the pair back off', !!(r4.props[g][C4.USE_PROPERTY] && r4.props[g][C4.USE_PROPERTY].item === '10e039:Skyrim.esm'));
     C4.equipped(g, worn);
     yes('...and the same equipment again does nothing more', !!C4.cuffedBy(p) && r4.count(p, CUFFS) === 1);
     C4.equipped(p, worn); C4.equipped(p, bare); C4.equipped(p, worn);
@@ -506,12 +507,14 @@ if (C && typeof C.used === 'function') {
     return {
       pc: pc,
       sp: {
-        storage: {},
+        storage: require('../../tests/fixtures/engine-storage')(),
         printConsole: function (line) { log.push('console ' + line); },
         Game: {
           fighting: true,
           isFightingControlsEnabled: function () { return this.fighting; },
           getPlayer: function () { return pc; }, getFormEx: function (id) { return id === CUFFS ? { id: id } : null; },
+          // The cuffs come by plugin (#6245); this game has Skyrim.esm first.
+          getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; }, getLightModByName: function () { return 0xffff; },
           disablePlayerControls: function (m, f) { if (f) { this.fighting = false; } log.push('controls off move=' + m + ' fight=' + f); },
           enablePlayerControls: function (m, f) { if (f) { this.fighting = true; } log.push('controls on move=' + m + ' fight=' + f); }
         },
@@ -525,7 +528,7 @@ if (C && typeof C.used === 'function') {
   yes('both client scripts parse', !!own && !!near);
   if (own && near) {
     const log = [], s = sp(log), st = {};
-    const bound = { bound: true, hold: 'whiterun', at: 5, item: CUFFS };
+    const bound = { bound: true, hold: 'whiterun', at: 5, item: '10e039:Skyrim.esm' };
     own({ value: bound, state: st, sp: s.sp });
     yes('their game: fighting off, walking left on', log.indexOf('controls off move=false fight=true') !== -1);
     yes('...the drawn weapon put away', log.indexOf('sheathe') !== -1);
@@ -559,17 +562,17 @@ if (C && typeof C.used === 'function') {
     {
       const logT = [], sT = sp(logT), stT = {};
       sT.pc.sheatheWeapon = function () { throw new Error('no sheathe'); };
-      own({ value: { bound: true, hold: 'whiterun', at: 40, item: CUFFS }, state: stT, sp: sT.sp });
+      own({ value: { bound: true, hold: 'whiterun', at: 40, item: '10e039:Skyrim.esm' }, state: stT, sp: sT.sp });
       const said = logT.filter(function (x) { return /^console /.test(x); });
       yes('a step that throws is written to the game\'s console with what it was, and the others still run',
         said.length === 1 && /could not put the weapon away: Error: no sheathe/.test(said[0]) && logT.indexOf('equip locked') !== -1 && logT.indexOf('anim OffsetBoundStandingStart') !== -1);
       stT.thornswoodCuffAt = 0;
       logT.length = 0;
-      own({ value: { bound: true, hold: 'whiterun', at: 40, item: CUFFS }, state: stT, sp: sT.sp });
+      own({ value: { bound: true, hold: 'whiterun', at: 40, item: '10e039:Skyrim.esm' }, state: stT, sp: sT.sp });
       yes('...once per record, not each time it is tried', logT.filter(function (x) { return /^console /.test(x); }).length === 0);
     }
     log.length = 0;
-    own({ value: { bound: false, hold: 'whiterun', at: 6, item: CUFFS }, state: st, sp: s.sp });
+    own({ value: { bound: false, hold: 'whiterun', at: 6, item: '10e039:Skyrim.esm' }, state: st, sp: s.sp });
     yes('freed: cuffs off, idle ended, fighting back', log.indexOf('unequip') !== -1 && log.indexOf('anim OffsetStop') !== -1 &&
       log.indexOf('controls on move=false fight=true') !== -1);
     yes('...and fighting no longer named held', !s.sp.storage.thornswoodControlsHeld.fighting);
@@ -577,13 +580,13 @@ if (C && typeof C.used === 'function') {
     try { use = new Function('ctx', C.useScript()); } catch (e) { console.log(e.message); }
     const log4 = [], s4 = sp(log4), ust = {};
     s4.pc.equipped = true;
-    if (use) { use({ value: { at: 7, item: CUFFS }, state: ust, sp: s4.sp }); }
+    if (use) { use({ value: { at: 7, item: '10e039:Skyrim.esm' }, state: ust, sp: s4.sp }); }
     yes('the wearer\'s game takes back off a pair that was used on somebody', !!use && log4.indexOf('unequip') !== -1);
     log4.length = 0; s4.pc.equipped = true;
-    use({ value: { at: 7, item: CUFFS }, state: ust, sp: s4.sp });
+    use({ value: { at: 7, item: '10e039:Skyrim.esm' }, state: ust, sp: s4.sp });
     yes('...once: the same use again leaves what they wear alone', log4.length === 0);
     const log2 = [], s2 = sp(log2);
-    own({ value: { bound: false, at: 9, item: CUFFS }, state: {}, sp: s2.sp });
+    own({ value: { bound: false, at: 9, item: '10e039:Skyrim.esm' }, state: {}, sp: s2.sp });
     yes('a free record in a new session touches nothing', log2.length === 0);
     const log3 = [], s3 = sp(log3), nst = {};
     const body = { loaded: true, is3DLoaded: function () { return this.loaded; } };
@@ -633,7 +636,7 @@ yes('mp.onPutItem does too', /cuffsPut && !cuffsPut\.mayLetGo\(actorId, baseId, 
     gone !== -1 && tick.indexOf('cuffsGone.wentOut(id)') > gone && tick.indexOf('cuffsGone.wentOut(id)') < firstSight);
   const officeAt = gm.indexOf('function officeHoldHere(');
   const office = officeAt < 0 ? '' : gm.slice(officeAt, gm.indexOf('\n  }\n', officeAt));
-  yes('taking a guard office on the Office page of K issues the pair, for the guard office only',
+  yes('taking a guard office on the Office tab of the Esc menu issues the pair, for the guard office only',
     /if \(office === 'guard' && cuffsOffice && cuffsOffice\.guardOffice\) \{/.test(office) && office.indexOf('cuffsOffice.guardOffice(actorId)') > office.indexOf('holdHere(office, hold, profileId, name)'));
   const takeAt = gm.indexOf('  function take(profileId, raw, now) {');
   const take = takeAt < 0 ? '' : gm.slice(takeAt, gm.indexOf('\n  }\n', takeAt));
@@ -667,7 +670,7 @@ if (controlsBlock && pulseControlsSrc) {
    ['activate', 'isActivateControlsEnabled'], ['journal', 'isJournalControlsEnabled']].forEach(function (p) {
     Game[p[1]] = function () { return flags[p[0]] !== false; };
   });
-  const fsp = { storage: {}, Game: Game };
+  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Game: Game };
   const H = new Function('sp', 'Date', 'var seatedInFurniture = false;\n' + controlsBlock.replace('  function pulseControls() {', '') + pulseControlsSrc +
     '\nreturn { heldOff: heldOff, line: pulseControls };')(fsp, { now: function () { return 1000; } });
   yes('nothing held: nothing named', H.heldOff().length === 0 && H.line() === ', controls on');

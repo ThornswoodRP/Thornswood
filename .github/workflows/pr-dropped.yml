@@ -1,0 +1,42 @@
+# Rings drop-branch.yml's bell when a pull request is closed without merging
+# (#10168).
+#
+# WHY. GitHub deletes a branch only when its pull request merges ("Automatically
+# delete head branches"). A pull request closed without merging left its branch
+# until somebody deleted it by hand, which a cloud session's own git may not do
+# (#3107). On 23 Dec 2026 about 70 of Thornswood's 249 branches were left that
+# way.
+#
+# ON pull_request_target, for the reason pr-events.yml gives (#8339): GitHub
+# starts no pull_request run for a pull request with a merge conflict, the
+# closed event included, and one that is dropped most often has one. It is
+# safe here for what the job does not have: no permission at all, no checkout,
+# no action, no secret and no token. drop-branch.yml, which may delete a
+# branch, runs when this completes (workflow_run), on main, with main's code.
+# tests/test-1306-pr-workflow.js holds this file to that.
+#
+# WHAT IT DOES. Nothing but end well. THE RUN'S NAME carries the pull request's
+# number, which GitHub writes and nobody can type, and drop-branch.yml reads it
+# from there. It is a file of its own, not a line in pr-events.yml, so that
+# opening or editing a pull request starts no job that has nothing to delete.
+#
+# A pull request that merged, or one from somebody's own fork, starts no job:
+# GitHub ends the run as skipped, and drop-branch.yml passes over it.
+name: Pull request dropped
+run-name: Pull request ${{ github.event.pull_request.number }} dropped
+on:
+  pull_request_target:
+    types: [closed]
+permissions: {}
+jobs:
+  say:
+    name: Say which pull request was dropped
+    if: ${{ !github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Say it
+        env:
+          PULL: ${{ github.event.pull_request.number }}
+        run: |
+          echo "pull request $PULL was closed without merging"

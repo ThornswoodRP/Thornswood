@@ -12,7 +12,6 @@
 //   nothing -> appearance   beginAppearance: the hall, and the move into it
 //   appearance -> choosing  beginChoosing: the clothes, and what the pick does
 //   choosing -> done        arriveAt: the town's start spot (#2622)
-//   nothing -> done         the returning stamp in chargenTick: welcome back
 //
 // AND ONCE. Patrick, 28 September, on these lines: "Yes I want it, the
 // problem was it kept spamming the same message every like 5 seconds". The
@@ -34,6 +33,7 @@
 // Read only.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -67,7 +67,10 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
+  addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
+  mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
@@ -78,7 +81,8 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(src);
@@ -94,7 +98,7 @@ yes('the chargen tick, every step it calls, tellOnce and the constants are all i
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); } else {
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const PASSAGES = CHARGEN.towns;
 const SHIFT = CHARGEN.shift;
 const TOWN_BY_KEY = {};
@@ -118,7 +122,7 @@ function server(opts) {
     // A record write that does not stick: 'drop' loses it, 'throw' throws.
     chargenWrite: 'ok',
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
       const p = S.props[id] || {};
@@ -131,7 +135,8 @@ function server(opts) {
       S.props[id][key] = JSON.parse(JSON.stringify(v));
     },
     setRaceMenuOpen: function () { S.raceOpens.push(S.clock.now); },
-  };
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+  });
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
     __thornswoodSpoils: { GOLD: 0x0000000F },
@@ -155,7 +160,7 @@ function server(opts) {
   };
   const PARAMS = ['mp', 'Date', 'globalThis', 'HALL', 'SHIFT', 'PASSAGES', 'TOWN_BY_KEY',
     'CHARGEN_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
-  const BODY = 'const firstSeen = new Map();\n' +
+  const BODY = require('../../tests/fixtures/form-desc-helpers') + 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') +
     '\nreturn { chargenTick: chargenTick, arriveAt: arriveAt, chargenOf: chargenOf, firstSeen: firstSeen };';
   const make = Function.apply(null, PARAMS.concat([BODY]));
@@ -200,9 +205,9 @@ function server(opts) {
 
 // Settle plus a margin, in ticks.
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
-const HALL_LINE = /Welcome to Thornswood\. (This is|You are going to) the creation hall/;
+const HALL_LINE = /Welcome to Thornswood\. (This is|You are going to) the creation cellar/;
 const CLOTHES_LINE = /plain clothes/;
-const PANEL_LINE = /Press K/;
+const PANEL_LINE = /starting panel did not open/;
 // The arrival line, Djinn's words since 17 October (test-arrival-line.js holds every town's).
 const INN_LINE = /^Welcome to [A-Z][A-Za-z ]+, Safe Travels\.$/;
 const BACK_LINE = /Welcome back to Thornswood/;
@@ -228,7 +233,7 @@ function clean(line) {
   yes('appearance: 200 more ticks (' + (200 * TICK / 1000) + ' s) and the hall line was said exactly once',
       S.to(ME, HALL_LINE).length === 1 && S.to(ME).length === 1);
   const l1 = S.to(ME)[0];
-  yes('it welcomes them and names the creation hall', !!l1 && /This is the creation hall/.test(l1.text));
+  yes('it welcomes them and names the creation cellar', !!l1 && /This is the creation cellar/.test(l1.text));
   yes('and the log line is still written beside it',
       S.logs.some(function (l) { return /-> appearance \(already in the hall\)/.test(l); }));
 
@@ -240,8 +245,8 @@ function clean(line) {
       Math.floor(400 * TICK / K.CHOOSE_REMIND_MS) + ' reminders) and the clothes line was said exactly once',
       S.to(ME, CLOTHES_LINE).length === 1 && S.to(ME).length === 2);
   const l2 = S.to(ME, CLOTHES_LINE)[0];
-  yes('it says what the town pick does, and not Press K, since the panel is on the screen',
-      !!l2 && /home town/.test(l2.text) && /where you will start/.test(l2.text) && !/\binn\b/.test(l2.text) && !PANEL_LINE.test(l2.text));
+  yes('it says the doors are where to start, and not that the panel failed, since the panel is on the screen',
+      !!l2 && /open the door/.test(l2.text) && /hold you want to start in/.test(l2.text) && !/\binn\b/.test(l2.text) && !PANEL_LINE.test(l2.text));
   yes('the shift was really handed over (the log says so)',
       S.logs.some(function (l) { return /shift: 2 handed over/.test(l); }));
   yes('and the choosing log line is still written',
@@ -290,25 +295,17 @@ function clean(line) {
 
 // ------------------------------------------- the teleport into the hall
 {
+  // No creation record and standing somewhere else is a new character too
+  // (#7487): beginAppearance moves them into the hall.
   const ME = 0xff00005a;
   const S = server();
-  S.join(ME, HALL.desc, 12, []);
-  // In the hall for the new-or-returning decision, somewhere else by the time
-  // beginAppearance looks, which is the only way it moves anybody.
-  const realGet = S.mp.get;
-  let reads = 0;
-  S.mp.get = function (id, key) {
-    if (id === ME && key === 'worldOrCellDesc' && S.mod.chargenOf(ME) === null && ++reads === 2) {
-      return WHITERUN;
-    }
-    return realGet(id, key);
-  };
+  S.join(ME, WHITERUN, 12, []);
   S.run(SETTLE_TICKS + 200);
   const st = S.mod.chargenOf(ME) || {};
   yes('somebody not in the hall when the stage opens is moved there',
-      st.moved === true && (realGet(ME, 'locationalData') || {}).cellOrWorldDesc === HALL.desc);
+      st.moved === true && (S.mp.get(ME, 'locationalData') || {}).cellOrWorldDesc === HALL.desc);
   yes('and told where they are going, exactly once in 200 ticks',
-      S.to(ME).length === 1 && /going to the creation hall/.test(S.to(ME)[0].text));
+      S.to(ME).length === 1 && /going to the creation cellar/.test(S.to(ME)[0].text));
   yes('that line is plain too', clean(S.to(ME)[0]));
 }
 
@@ -321,7 +318,7 @@ function clean(line) {
   S.face(ME, 'made');
   S.run(600);
   yes('the panel not opening: 600 ticks (' + Math.floor(600 * TICK / K.CHOOSE_REMIND_MS) +
-      ' reminders, each finding the panel still shut) and the Press K line said exactly once',
+      ' reminders, each finding the panel still shut) and the did-not-open line said exactly once',
       S.to(ME, PANEL_LINE).length === 1);
   const l = S.to(ME, PANEL_LINE)[0];
   yes('it is the clothes line, with how to open the panel', !!l && CLOTHES_LINE.test(l.text));
@@ -371,26 +368,29 @@ function clean(line) {
       S.logs.filter(function (l) { return /staying unpublished/.test(l); }).length >= 1);
 }
 
-// ------------------------------------------- somebody who has played before
+// ------------------------------------------- no record, carrying things, out of the hall
 {
+  // Every character since the wipe of 29 November 2026 was made through
+  // creation, so a pack and a place are no longer read to guess at an older
+  // one (#7487). No record is a new character, whatever they hold.
   const ME = 0xff00005d;
   const S = server();
   S.join(ME, WHITERUN, 15, [{ baseId: 0x12345, count: 1 }]);
   S.run(SETTLE_TICKS + 200);
   const st = S.mod.chargenOf(ME) || {};
-  yes('a returning character is stamped done and not put through creation',
-      st.stage === 'done' && st.legacy === true);
-  yes('returning: 200 ticks and welcomed back exactly once', S.to(ME, BACK_LINE).length === 1 &&
-      S.to(ME).length === 1);
+  yes('no record is put through creation, not stamped done',
+      st.stage === 'appearance' && st.legacy === undefined && st.moved === true);
+  yes('told where they are going once, and never welcomed back',
+      S.to(ME).length === 1 && S.to(ME, BACK_LINE).length === 0);
   for (let i = 0; i < 3; i++) { S.reconnect(ME); S.run(SETTLE_TICKS + 50); }
   S.load();
   S.run(SETTLE_TICKS + 200);
   yes('three reconnects and a hot reload later, still once', S.to(ME).length === 1);
-  yes('the log still says why creation was skipped',
-      S.logs.filter(function (l) { return /creation is skipped for them/.test(l); }).length === 1);
+  yes('the log never says creation was skipped',
+      S.logs.filter(function (l) { return /creation is skipped for them/.test(l); }).length === 0);
   yes('that line is plain too', clean(S.to(ME)[0]));
 
-  // Gold on its own is no proof of having played, and the hall means new.
+  // The starting purse in the pack changes nothing either.
   const NEW = 0xff00005e;
   S.join(NEW, HALL.desc, 16, [{ baseId: 0x0000000F, count: 40 }]);
   S.run(SETTLE_TICKS + 100);
@@ -441,7 +441,7 @@ function clean(line) {
   S.chargenWrite = 'drop';
   S.join(BACK, WHITERUN, 19, [{ baseId: 0x12345, count: 1 }]);
   S.run(SETTLE_TICKS + 200);
-  yes('the same for a returning character: a lost stamp says nothing', S.to(BACK).length === 0);
+  yes('the same for a new character out of the hall: a lost stamp says nothing', S.to(BACK).length === 0);
   S.chargenWrite = 'ok';
 }
 

@@ -12,9 +12,11 @@ same as the nine (q-3317-raven-rock, A). This proves:
 
   H1 every hold, Raven Rock last, is a category of its own with its
      announcements, its hall, its court and its guard channel, in that order,
-     then its Court voice; the holds sit after In Character and Factions
+     then its Court voice; the holds sit last, after the Kingdom of Skyrim
+     and the factions, as the live sidebar has them
   H2 the hall is today's hold channel, moved out of The Holds by name, and
-     The Holds is retired; #choose-your-hold moved to In Character
+     The Holds is retired; #choose-your-hold moved to In Character, and to
+     Start Here on 28 Nov 2026
   H3 the hall: its Citizen, Jarl and officers talk; another hold's citizen
      gets nothing
   H4 the announcements: its citizens and guards read and cannot post; the
@@ -100,9 +102,10 @@ for h in B.HOLDS:
         and plan[h][-1]['kind'] == 'voice')
 cats = [c for c, _ in B.PLAN]
 last = cats.index(B.FACTIONS[-1])
-yes('H1 the hold categories sit together, after In Character and the factions',
+yes('H1 the hold categories sit together, last, after the Kingdom of Skyrim and the factions',
     cats[last + 1:last + 1 + len(B.HOLDS)] == B.HOLDS
-    and cats.index('In Character') + 1 == cats.index(B.FACTIONS[0]))
+    and cats[-len(B.HOLDS):] == B.HOLDS
+    and cats.index('Kingdom of Skyrim') + 1 == cats.index(B.FACTIONS[0]))
 
 # ------------------------------------------------------------------ H2 --
 yes('H2 every hall is moved out of The Holds by its name',
@@ -110,14 +113,16 @@ yes('H2 every hall is moved out of The Holds by its name',
         == (('The Holds', B.hold_slug(h)),) for h in B.HOLDS))
 yes('H2 The Holds is retired and is no category of the plan',
     'The Holds' in B.RETIRED_CATEGORIES and 'The Holds' not in plan)
-choose = [s for s in plan['In Character'] if s['name'] == 'choose-your-hold']
-yes('H2 #choose-your-hold is in In Character, moved from The Holds',
-    len(choose) == 1 and choose[0].get('was') == (('The Holds', 'choose-your-hold'),)
+choose = [s for s in plan['Start Here'] if s['name'] == 'choose-your-hold']
+yes('H2 #choose-your-hold is in Start Here, where Patrick moved it on 28 Nov 2026, '
+    'found under In Character and The Holds before that',
+    len(choose) == 1 and choose[0].get('was') == (('In Character', 'choose-your-hold'),
+                                                   ('The Holds', 'choose-your-hold'))
     and choose[0]['mode'] == 'testersread')
 
 # ------------------------------------------------------------- H3 to H6 --
-OFFICERS = ('Jarl of %s', '%s Court', 'Steward of %s', 'Guard of %s')
-for h in ('Whiterun', 'Raven Rock'):
+for h, SEAT in (('Whiterun', 'Jarl of %s'), ('Raven Rock', 'Councilor of %s')):
+    OFFICERS = (SEAT, '%s Court', 'Steward of %s', 'Guard of %s')
     slug = B.hold_slug(h)
     places = dict((s['name'], B.spec_overwrites(guild, s, roles)) for s in plan[h])
     hall = places[slug]
@@ -130,19 +135,19 @@ for h in ('Whiterun', 'Raven Rock'):
     yes('H4 %s announcements: its citizens and guards read and cannot post' % h,
         can(ann, 'Citizen of ' + h) == 'read' and can(ann, 'Guard of ' + h) == 'read')
     yes('H4 %s announcements: the Jarl, Steward and Court post' % h,
-        all(can(ann, n % h) == 'talk' for n in ('Jarl of %s', 'Steward of %s', '%s Court')))
+        all(can(ann, n % h) == 'talk' for n in (SEAT, 'Steward of %s', '%s Court')))
     yes('H4 %s announcements: another hold\'s Jarl gets nothing' % h,
         can(ann, 'Jarl of Falkreath') is None)
 
     court = places[slug + '-court']
     yes('H5 %s court: the Jarl, Steward and Court talk' % h,
-        all(can(court, n % h) == 'talk' for n in ('Jarl of %s', 'Steward of %s', '%s Court')))
+        all(can(court, n % h) == 'talk' for n in (SEAT, 'Steward of %s', '%s Court')))
     yes('H5 %s court: not the guards, not its citizens' % h,
         can(court, 'Guard of ' + h) is None and can(court, 'Citizen of ' + h) is None)
 
     guard = places[slug + '-guard']
     yes('H6 %s guard: the Jarl and the guards talk' % h,
-        can(guard, 'Jarl of ' + h) == 'talk' and can(guard, 'Guard of ' + h) == 'talk')
+        can(guard, SEAT % h) == 'talk' and can(guard, 'Guard of ' + h) == 'talk')
     yes('H6 %s guard: not the Court, not the Steward, not its citizens' % h,
         all(can(guard, n % h) is None for n in ('%s Court', 'Steward of %s', 'Citizen of %s')))
 

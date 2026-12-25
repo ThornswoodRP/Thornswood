@@ -50,6 +50,8 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missing stops here (#3006)
 . (Join-Path $Here '..\vps\Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here '..\vps\Send-Script.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 $ssh = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
@@ -83,9 +85,9 @@ if (-not (Test-Path -LiteralPath $p)) {
 }
 '@
     $script = $script.Replace('@@ROOT@@', $r.TrimEnd('\'))
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    $farLine = Get-ThornswoodFarCommand -Script $script
 
-    $out = Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1
+    $out = Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" $farLine } 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Host "  could not ask the VPS: $out" -ForegroundColor Red
         continue

@@ -84,6 +84,8 @@ jobs:
       # kept builds is what actions: read is for.
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       - name: Draft, hold to the record, publish
         id: publish
@@ -117,7 +119,7 @@ jobs:
       # authors' files and never leave the runner.
       - name: Keep what the records follow from
         if: success() && steps.publish.outputs.published != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: collection-record
           path: ${{ runner.temp }}/collection-record

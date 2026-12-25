@@ -75,14 +75,24 @@ namespace Thornswood
 
         /// <summary>
         /// What goes in Profile\accepted.json. shas are in the order of Pages,
-        /// empty for a page the site did not answer for. No name, no account,
-        /// nothing about the machine: when, which pages, which versions.
+        /// empty for a page the site did not answer for, and pagesRead is when
+        /// the site was asked for them. No name, no account, nothing about the
+        /// machine: when, the age statement, which pages, which versions.
+        ///
+        /// The terms page says the installer's age box is kept as a record of
+        /// a statement somebody made (#4417), so the statement is kept here,
+        /// in the words that were ticked. Install is only on with it ticked
+        /// (AllTicked), so a record is only ever written with it. The pages
+        /// are read a moment after Install is pressed, once Skyrim is closed,
+        /// so the record says when they were read rather than claiming the
+        /// time Install was pressed.
         /// </summary>
-        public static string Json(DateTime at, string[] shas)
+        public static string Json(DateTime at, string[] shas, DateTime pagesRead)
         {
             var sb = new StringBuilder();
             sb.Append("{\n");
-            sb.Append("  \"accepted\": \"" + at.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) + "\",\n");
+            sb.Append("  \"accepted\": \"" + Utc(at) + "\",\n");
+            sb.Append("  \"age\": { \"statement\": \"" + AgeWords + "\", \"ticked\": \"" + Utc(at) + "\" },\n");
             sb.Append("  \"pages\": {\n");
             for (int i = 0; i < Pages.Length; i++)
             {
@@ -91,11 +101,17 @@ namespace Thornswood
                           "\", \"sha256\": \"" + sha + "\" }" + (i < Pages.Length - 1 ? "," : "") + "\n");
             }
             sb.Append("  },\n");
-            sb.Append("  \"about\": \"Ticked in Thornswood Setup before Install. sha256 is of each page's text as " +
-                      Site + "/api/page/<name> served it when Install was pressed, and is empty when the site " +
-                      "did not answer.\"\n");
+            sb.Append("  \"pagesRead\": \"" + Utc(pagesRead) + "\",\n");
+            sb.Append("  \"about\": \"Ticked in Thornswood Setup before Install. age is the statement that was ticked, " +
+                      "kept as a record of it, not as proof of age. sha256 is of each page's text as " +
+                      Site + "/api/page/<name> served it at pagesRead, and is empty when the site did not answer.\"\n");
             sb.Append("}\n");
             return sb.ToString();
+        }
+
+        static string Utc(DateTime t)
+        {
+            return t.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -118,12 +134,12 @@ namespace Thornswood
         /// Writes Profile\accepted.json in the install. The site not answering
         /// is not a stop: the boxes were ticked whatever it says, and a page
         /// it did not answer for is recorded with an empty hash. A record that
-        /// cannot be written is said, and the install's own check of the
-        /// record then stops it before anything is installed.
+        /// cannot be written is (Write).
         /// </summary>
         public static void Record(string profileDir, DateTime at, Action<string> say)
         {
             var shas = new string[Pages.Length];
+            DateTime read = DateTime.UtcNow;
             using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("ThornswoodSetup");
@@ -137,14 +153,32 @@ namespace Thornswood
                     }
                 }
             }
+            Write(profileDir, at, shas, read);
+        }
+
+        /// <summary>
+        /// Profile\accepted.json, written, or a stop that says why it was not.
+        ///
+        /// Until #4712 a write that failed was said in one line and setup went
+        /// on, so the steps' own check then stopped it with "Setup found no
+        /// note that you accepted", which blamed answers the person had just
+        /// given and sent them round again into the same failure. The stop is
+        /// here now, before the steps start, and it names the file, what
+        /// Windows refused and what to do.
+        /// </summary>
+        public static void Write(string profileDir, DateTime at, string[] shas, DateTime pagesRead)
+        {
+            string file = Path.Combine(profileDir, AcceptedFile);
             try
             {
                 Directory.CreateDirectory(profileDir);
-                File.WriteAllText(Path.Combine(profileDir, AcceptedFile), Json(at, shas), new UTF8Encoding(false));
+                File.WriteAllText(file, Json(at, shas, pagesRead), new UTF8Encoding(false));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                say("Could not note what you accepted: " + Failure.Say("InstallAgreements, noting what was accepted", e));
+                // The file is named once, in the lead; the reason says "it".
+                throw new InstallStop("Could not save what you accepted to " + file + ", so nothing was installed: " +
+                                      Failure.Say("InstallAgreements, noting what was accepted", e, "it"));
             }
         }
     }

@@ -13,7 +13,7 @@
   The server is sent this file and not game/, so both are copied in between
   the TRADING_COMPANY markers below by
   scripts/dev/Build-TradingCompanyGamemode.js, and
-  tests/test-512-trading-company.js fails when they differ.
+  game/tests/test-512-trading-company.js fails when they differ.
 
   THE TERMS IN FORCE are kept in private/company-terms.json beside war.json
   and season.json, so a restart or a deploy keeps them: the terms, every
@@ -98,7 +98,7 @@
     freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
 
   The file's numbers are today's numbers in gamemode.js, and
-  tests/test-512-trading-company.js fails the day the two differ.
+  game/tests/test-512-trading-company.js fails the day the two differ.
 
   WHAT IT REFUSES. Terms that do not check are refused, never replaced with a
   default: a negative fee, a percent outside 0 to 100, two sale cuts over 100,
@@ -305,7 +305,7 @@ module.exports = {
     return path.join(priv, FILE_NAME);
   }
 
-  // The shipped terms. They check, or this throws at load: tests/test-512-trading-company.js holds that.
+  // The shipped terms. They check, or this throws at load: game/tests/test-512-trading-company.js holds that.
   var SHIPPED = LIB.loadTerms(JSON.stringify(COMPANY_TERMS));
 
   function cleanWho(by) { return typeof by === 'string' ? by.replace(/\s+/g, ' ').trim().slice(0, BY_CHARS) : ''; }
@@ -460,7 +460,7 @@ module.exports = {
 
   function isStaffNow(pid) {
     var f = g['__thornswoodIsStaff'];
-    try { return typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
+    try { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'rules','staff'):typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
   }
 
   function nameOfActor(actorId) {
@@ -479,7 +479,8 @@ module.exports = {
     return changes.map(function (c) { return labelOf(c.term) + ' from ' + c.from + ' to ' + c.to; }).join('; ');
   }
 
-  /** What the staff card on the Office page draws, or null for anybody who is not staff. */
+  var HISTORY_SHOWN = 10;
+  /** What staff's Trading company page draws, or null for anybody who is not staff. */
   function staffView(profileId) {
     if (!isStaffNow(profileId)) { return null; }
     var t = state.terms;
@@ -493,7 +494,7 @@ module.exports = {
       pending: p ? { at: p.at, by: proposedBy, openHaulsKeepTerms: p.openHaulsKeepTerms,
                      changes: p.changes.map(function (c) { return { term: c.term, label: labelOf(c.term), from: c.from, to: c.to }; }) } : null,
       openHauls: openHauls().length,
-      changed: state.history.length ? { at: state.history[state.history.length - 1].at } : null
+      history: state.history.slice(-HISTORY_SHOWN).reverse().map(function (h) { return { at: h.at, changes: h.changes.map(function (c) { return { term: c.term, from: c.from, to: c.to }; }) }; })
     };
   }
 
@@ -597,7 +598,7 @@ module.exports = {
       return true;
     }
 
-    toProfile(profileId, 'The company\'s card on the Office page of K proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'Trading company, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -614,7 +615,7 @@ module.exports = {
     propose: propose,
     confirm: confirm,
     drop: drop,
-    // The staff card on the Office page of K: what it draws, and its lines.
+    // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,
     command: command,
     FIELDS: copy(FIELDS)

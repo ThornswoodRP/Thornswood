@@ -26,7 +26,7 @@ $harness=@'
 using System;
 namespace Thornswood {
  class Config { public string CollectionUrl = "https://example/collections/7essxf"; }
- static class Checks { public const int MostPluginsWithoutCollection=40; public static int Reads, Revision, Plugins=100;
+ static class Checks { public const int MostPluginsWithoutCollection=40; public static int Reads, Revision, Plugins=100; public static bool CollectionStateLocked;
   public static int EnabledPlugins(){return Plugins;} public static int CollectionRevision(Config c){Reads++;return Revision;}
   __REVISIONPROBLEM__ }
  static class Updater { public static int ServerCollectionRevision=2; }

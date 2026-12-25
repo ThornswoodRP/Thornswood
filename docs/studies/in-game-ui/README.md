@@ -18,6 +18,12 @@ Patrick picked both recommendations on the report page on 26 Oct 2026:
 docs/DECIDED.md). The work each pick needs is filed on the board (the last
 section).
 
+**U4 was dropped on 23 Dec 2026**: the menus, the HUD and the chat had been
+rebuilt as browser pages by then and nothing of U4 was built, so Patrick
+answered that the panels stay in the in-game browser
+([#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669)). V3 stands.
+What this page says for U4 is kept as it was written.
+
 ## Contents
 
 - [Where things stand today, measured](#where-things-stand-today-measured)
@@ -470,7 +476,8 @@ For the team:
 
 ### U6. Emotes as lesser powers on the Q menu (#2026)
 
-Already decided (option C on #2026: build the Wave prototype first). It puts
+Already decided (Patrick, 22 Oct, option C on #2026, now #4577: if the one-emote
+prototype, Wave, works, each person picks which emotes become powers). It puts
 emotes in Skyrim's favourites, with a controller, beside whatever the wheel
 becomes. It is not a replacement for the panels.
 

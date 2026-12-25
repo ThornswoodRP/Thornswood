@@ -1,9 +1,6 @@
 # Blightbrewer
 
-Poisons. Harm in a bottle. The half places 1 in Potency (+5 spell
-power, and only in schools you hold, so a Blightbrewer who is not
-also a mage gets nothing from that point until they have a school).
-See [Skill tree](../../skill-tree.md).
+Poisons. Harm in a bottle.
 
 ## What you can do
 
@@ -29,6 +26,7 @@ Master Chemist, at master, is two bottles from one batch.
 ## Where this is
 
 The lab accepts this half from novice. A batch is one piece of work.
-Which poison it was is not checked yet, because the engine does not
-tell the server the effect (see [Mixtures](../../mixtures.md)). The
+The engine tells the server which effects a poison carries, and the
+server refuses one that is off the mixtures list or above your rank
+(see [Mixtures](../../mixtures.md)). The
 ladder for this half is on [Alchemist](../alchemist.md).

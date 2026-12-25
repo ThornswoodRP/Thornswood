@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const gm = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -57,7 +58,7 @@ function rig(startAt, g) {
     writeState: function (id) { redrawn.push(id); }
   };
   g.__thornswoodBeds = { off: function (id) { off.push(id); return ''; } };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number).filter(function (id) { return !gone[id]; }); }
@@ -65,10 +66,10 @@ function rig(startAt, g) {
       return store[id];
     },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { named[n] = f; return f; },
     function () { }, function (id, line) { said.push({ id: id, line: line }); });

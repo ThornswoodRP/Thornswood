@@ -34,6 +34,7 @@ namespace Thornswood
     {
         /// <summary>True from Fix pressed to its report, so neither button starts a second one.</summary>
         static bool fixing;
+        static bool scanning;
 
         /// <summary>
         /// What Fix tried and found still there straight after, by kind and
@@ -59,13 +60,20 @@ namespace Thornswood
 
         static async Task RunScanAsync(bool pressed)
         {
-            if (fixing) return;
+            if (fixing || scanning) return;
+            scanning = true;
+            if (win != null) win.VerifyRows.IsEnabled = false;
+            if (btnScan != null) btnScan.IsEnabled = false;
+            if (btnFix != null) btnFix.IsEnabled = false;
+            if (txtVerifyTitle != null) txtVerifyTitle.Text = "Scanning";
+            if (win != null) { win.TxtVerifyCount.Text = ""; dotVerify.Stroke = Res("Accent"); }
             List<Issue> plugins = null;
-            await OffThread(delegate
+            try { await OffThread(delegate
             {
                 plugins = Verify.Run(cfg);
                 Upkeep.Look(cfg, pressed);
-            });
+            }); }
+            finally { scanning = false; if (win != null) win.VerifyRows.IsEnabled = !fixing; }
             if (pressed) triedByFix.Clear();
             ShowVerify(plugins, true);
         }
@@ -121,66 +129,37 @@ namespace Thornswood
             foreach (Issue i in issues) if (i.VortexFolder != null) elsewhere = true;
             bool tried = triedByFix.Count > 0;
 
+            shownScanIssues = new List<Issue>();
+            foreach (Issue issue in all) if (issue.Blocking) shownScanIssues.Add(issue);
+            foreach (Issue issue in all) if (!issue.Blocking) shownScanIssues.Add(issue);
+            bool notDeployed = CollectionNotDeployed(issues, elsewhere);
+            if (notDeployed)
+            {
+                shownScanIssues.RemoveAll(issue => issue.FileMissing);
+                shownScanIssues.Insert(0, Issue.Of(IssueKind.Plugins, "The collection is not deployed.", null,
+                    "Open the collection in Vortex and deploy it, then Scan.", true, true));
+                shownScanIssues[0].FileMissing = true;
+            }
             if (all.Count == 0)
-            {
-                dotVerify.Fill = Res("Ok");
                 txtVerifyTitle.Text = tried ? "Everything is put right" : "Everything matches";
-                txtVerifyNote.Text = "Your plugin list is identical to the one the server expects" +
-                                     (Verify.BytesChecked
-                                        ? ", and every plugin in it is byte for byte the server's."
-                                        : ". The server could not be asked about the plugin bytes just now, so only the names were compared.") +
-                                     " Nothing else Scan looks at is wrong." +
-                                     "\n\nRead from " + Verify.LiveFile;
-            }
-            else if (CollectionNotDeployed(issues, elsewhere))
-            {
-                // Vortex has not deployed the collection into the folder the
-                // launcher reads, so most of the plugins the server expects are
-                // simply not there. One line per missing plugin is a screenful
-                // of noise with the one fact that matters left out, so say that
-                // fact once and point at Vortex and the collection. The gate is
-                // untouched: Play still counts the blocking issues and refuses
-                // (Shell Play, Verify.Run).
-                dotVerify.Fill = Res("Bad");
-                txtVerifyTitle.Text = "The collection is not deployed";
-                string dataFolder = Path.Combine(Paths.Game, "Data");
-                txtVerifyNote.Text =
-                    "Thornswood's mods are not in " + dataFolder + ", so almost none of the " +
-                    "collection the server expects is installed where the launcher looks. " +
-                    (canFix > 0
-                        ? "Fix brings Thornswood's own folder up to date from what Vortex has deployed. Open Vortex and press Deploy first if the collection is not on yet, then Fix."
-                        : "Open Vortex and press Deploy, and install the collection first if you have not. The collection card above opens it. Then press Scan again.");
-            }
+            else if (notDeployed) txtVerifyTitle.Text = "The collection is not deployed";
             else
             {
-                dotVerify.Fill = Res(blocking > 0 ? "Bad" : "Warn");
                 int rest = all.Count - blocking;
-                txtVerifyTitle.Text = tried
-                    ? (all.Count == 1 ? "1 thing is still wrong after Fix" : all.Count + " things are still wrong after Fix")
-                    : blocking > 0
-                        ? (blocking == 1 ? "1 problem will stop you connecting" : blocking + " problems will stop you connecting") +
-                          (rest > 0 ? ", and " + rest + " more worth putting right" : "")
-                        : (all.Count == 1 ? "1 thing worth putting right" : all.Count + " things worth putting right");
-                var sb = new System.Text.StringBuilder();
-                int shown = 0;
-                foreach (Issue i in all)
-                {
-                    if (shown >= 4) { sb.Append("\nand " + (all.Count - shown) + " more, in the launcher log."); break; }
-                    if (shown > 0) sb.Append("\n");
-                    sb.Append(Says(i));
-                    shown++;
-                }
-                sb.Append("\n\n").Append(canFix == 0
-                    ? "Fix cannot put " + (all.Count == 1 ? "this" : "these") + " right; each line says what will."
-                    : canFix == all.Count
-                        ? "Fix puts " + (all.Count == 1 ? "it" : "all of them") + " right, then scans again and says anything left."
-                        : "Fix puts " + canFix + " of them right, then scans again; for the rest, each line says what will.");
-                // Which file it judged. An hour went into a mismatch nobody
-                // could place, because the page reported problems without ever
-                // saying where it had read the list from.
-                sb.Append("\n\nRead from ").Append(Verify.LiveFile);
-                txtVerifyNote.Text = sb.ToString();
+                txtVerifyTitle.Text = blocking > 0
+                    ? blocking + " will stop you connecting" + (rest > 0 ? ", " + rest + " worth putting right" : "")
+                    : all.Count + " worth putting right";
+                if (canFix > 0) txtVerifyTitle.Text += " · Fix puts " + (canFix == all.Count ? "all" : canFix.ToString()) + " right";
             }
+            var colour = Res(all.Count == 0 ? "Ok" : blocking > 0 ? "Bad" : "Warn");
+            dotVerify.Stroke = colour;
+            win.TxtVerifyCount.Text = all.Count == 0 ? "✓" : all.Count.ToString();
+            bool iconOld = Has(Upkeep.LastIssues, IssueKind.Icon);
+            win.DotIcon.Fill = Res(iconOld ? "Warn" : "Ok");
+            win.TxtIconState.Text = "Shortcut icon · " + (iconOld ? "out of date" : "up to date");
+            Avalonia.Controls.ToolTip.SetTip(txtVerifyTitle, "Read from " + Verify.LiveFile);
+            DrawScanLines();
+            if (logDetail) { scanAt = DateTime.UtcNow; DrawScanAt(); }
             // Whenever there is something Fix can do, and only then (#2627).
             btnFix.IsEnabled = canFix > 0 && !fixing;
             btnScan.IsEnabled = !fixing;
@@ -369,13 +348,13 @@ namespace Thornswood
 
         /// <param name="afterUpdate">True when an update has just gone in or failed (Install now, the automatic update, the first start of a new launcher): the log says so, and FixRest never takes that same update a second time (#3201).</param>
         /// <param name="afterVortex">True when Vortex has just finished the collection revision the card opened (FixAfterVortex, #5200): the log says so, and FixRest leaves a waiting update on the card, where UpdateBySelf already decided about it.</param>
-        /// <param name="afterMake">True on the first start in Thornswood's own folder after it was made (OwnGameAtStart, #5937): the log says so, and Fix runs as a press of it would, so the install's last steps (Thornswood-Last.esp, the plugin order, the animation and body files) need no press.</param>
+        /// <param name="afterMake">True on the first start in Thornswood's own folder after it was made (OwnGameAtStart, #5937): the log says so, and Fix runs as a press of it would, so the install's last steps (Thornswood-Last.esp, the plugin order) need no press.</param>
         static void RunFix(bool afterUpdate, bool afterVortex = false, bool afterMake = false) { Begin(RunFixAsync(afterUpdate, afterVortex, afterMake)); }
 
         /// <summary>Fix, awaited: RunFix's parameters, and what each means is on RunFix.</summary>
         static async Task RunFixAsync(bool afterUpdate, bool afterVortex, bool afterMake)
         {
-            if (fixing) return;
+            if (fixing || scanning) return;
             // Nothing is written into a folder while it is being made or
             // brought up to date. On 11 Oct a new dev build's first Fix ran
             // while its own folder was being made and wrote into the Steam
@@ -398,13 +377,14 @@ namespace Thornswood
 
             fixing = true;
             makeFixRunning = afterMake;
+            if (win != null) win.VerifyRows.IsEnabled = false;
             btnFix.IsEnabled = false;
             btnScan.IsEnabled = false;
             triedByFix.Clear();
             Verify.OwnFolderNext = false;
             Log(afterUpdate ? "The update is done. Scanning everything again, and putting right what the scan finds."
                 : afterVortex ? "Vortex is done. Scanning everything, and putting right what the scan finds."
-                : afterMake ? "Thornswood's own Skyrim folder is made. Scanning everything, and putting right what the scan finds: the files made from your game, the plugin order, and the animation and body files, which Pandora and BodySlide build in their own windows."
+                : afterMake ? "Thornswood's own Skyrim folder is made. Scanning everything, and putting right what the scan finds: the files made from your game and the plugin order."
                 : "Fix: scanning everything first.");
             List<Issue> plugins = null, rest = null;
             try
@@ -439,6 +419,11 @@ namespace Thornswood
             // The folder first: the plugins, the lost files and this build's
             // own files are judged on the folder as Vortex has it now. Fix
             // carries on whether it succeeds or not, and the scan after says.
+            // Before that, Thornswood itself onto the drive Vortex uses, when
+            // its folder can follow Vortex from nowhere else (InstallMove):
+            // the launcher restarts there, so nothing after this runs now.
+            if (StartMove(rest, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
+                return;
             if (Has(rest, IssueKind.Behind) &&
                 StartOwnGame(false, true, delegate { Begin(FixRest(afterUpdate, afterVortex)); }, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
                 return;
@@ -484,10 +469,9 @@ namespace Thornswood
             // desktop and taskbar vanish for a second.
             if (Has(Upkeep.LastIssues, IssueKind.Icon) && Has(found, IssueKind.Icon))
             {
-                bool yes = Ask.YesNo(
-                    "The shortcut icon is still out of date after pointing the shortcuts at the current icon.\n\n" +
-                    "Fix can throw away the pictures Windows has remembered for the shortcuts and redraw them. The desktop and taskbar blink once while Explorer restarts. Nothing is lost.\n\nGo ahead?",
-                    "Thornswood", Ask.Icon.Question);
+                bool yes = await Ask.YesNoAsync(
+                    "The desktop and taskbar blink once while Explorer restarts.",
+                    "Redraw the shortcut icon?", Ask.Icon.Question, yes: "Redraw it", no: "Not now");
                 if (yes)
                 {
                     string repaired = null;
@@ -590,6 +574,8 @@ namespace Thornswood
                     plugins = Verify.Run(cfg);
                     Upkeep.Look(cfg, true);
                 });
+                scanAt = DateTime.UtcNow;
+                DrawScanAt();
             }
             catch (Exception ex) { Log("Fix could not scan again afterwards (" + Failure.Why("ShellScanFix, scanning after Fix", ex) + "). Press Scan."); }
             return plugins ?? Verify.LastIssues ?? new List<Issue>();

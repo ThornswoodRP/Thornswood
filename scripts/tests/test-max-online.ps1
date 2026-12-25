@@ -54,6 +54,8 @@ if (-not $RepoDir) { $RepoDir = $Here }
 . (Join-Path $RepoDir 'scripts\release\Read-JsonFile.ps1')
 . (Join-Path $RepoDir 'scripts\deploy\ServerOrder.ps1')
 $script:fullIndexDef = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
+$script:startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+                   'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
 
 $script:pass = 0
 $script:fail = 0
@@ -234,9 +236,9 @@ if ($from -ge 0 -and $to -gt $from) {
 
     function Invoke-Section([string]$dist, $maxOnline) {
         $Dist = $dist
-        $paths = @('C:/Data/Skyrim.esm', 'C:/Data/Skyrim Unbound.esp')
+        $paths = @('C:/Data/Skyrim.esm', 'C:/Data/Thornswood-Content.esp')
         $ServerName = 'Thornswood'; $Port = 7777; $VoicePort = 7778; $Npcs = 'all'
-        $HitsOnPeople = 1.0; $HitsOnNpcs = 2.0; $Devs = @(); $Playtesters = @()
+        $HitsOnPeople = 1.0; $HitsOnNpcs = 1.0; $Devs = @(); $Playtesters = @()
         . ([scriptblock]::Create($section)) 6>$null
     }
     function Seed-Built([string]$dist) {
@@ -289,6 +291,7 @@ if ($open -ge 0 -and $close -gt $marker) {
         $orderWire = ''
         $remotePlugins = 'C:/Thornswood-Server-Dev/plugins'
         $fullIndexDef = $script:fullIndexDef
+        $startDef = $script:startDef
         $lightDef = ''
         $devRecordLight = $false
         $VoicePort = 7789
@@ -316,7 +319,13 @@ if ($open -ge 0 -and $close -gt $marker) {
              '"equipmentSlotCheckEnabled":false,"equipmentSpellCheckEnabled":false,' +
              '"equipmentInventoryCheckEnabled":false,"equipItemAttemptEnabled":true,"dataDir":"data",' +
              '"npcAllowCrimeFaction":true,"npcAllowEssential":true,"thornswoodServer":"dev",' +
-             '"loadOrder":["C:/Thornswood-Server-Dev/plugins/Skyrim.esm"]}'), $utf8)
+             # The reloot keys the block owns too since #7714 (#4152), as a box has them, so a file
+             # with nothing to change is one the block leaves alone.
+             '"forbiddenReloot":["CONT","WEAP","ARMO","AMMO","MISC","ALCH","INGR","BOOK","SLGM","SCRL","LIGH","KEYM","NOTE"],' +
+             '"forbiddenBaseContainer":["CONT"],' +
+             # Thornswood-Content.esp, and the start point already its creation cellar.
+             '"startPoints":[{"pos":[1568,-224,0],"worldOrCell":"0x0102A000","angleZ":180}],' +
+             '"loadOrder":["C:/Thornswood-Server-Dev/plugins/Skyrim.esm","C:/Thornswood-Server-Dev/plugins/Thornswood-Content.esp"]}'), $utf8)
     }
     function Read-Dev([string]$root) { Get-Content -LiteralPath (Join-Path $root 'server-settings.json') -Raw | ConvertFrom-Json }
 
@@ -366,7 +375,7 @@ if ($capAt -ge 0) { $ifAt = $pubs.LastIndexOf('if ($settingsPath -and (Test-Path
 $capBlock = $null
 if ($ifAt -ge 0) { $capBlock = Get-BlockText $pubs.Substring($ifAt) 'if ($settingsPath -and (Test-Path -LiteralPath $settingsPath)) {' }
 Yes 'Publish-Server.ps1 writes the number into the settings it packs' ($null -ne $capBlock -and $capBlock.Contains('Set-MaxPlayers $capJson $mostOnline'))
-$zipAt = $pubs.IndexOf('-File $export -Dist $Dist -Zip $Zip')
+$zipAt = $pubs.IndexOf('& $export -Dist $Dist -Zip $Zip')
 Yes 'before the zip is made' ($capAt -ge 0 -and $zipAt -gt $capAt)
 if ($null -ne $capBlock) {
     $pdist = Join-Path $tmp 'pub-dist'

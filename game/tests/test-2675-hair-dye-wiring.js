@@ -14,12 +14,16 @@
 //    A relog in the middle keeps the steep, as it keeps a boil (#5047): the
 //    first fire report after the return makes the dye or loses it.
 // T: A TAILOR'S JOB (Patrick, 18 Oct). Only the list's halves may steep, asked
-//    the way a bench asks; anybody else is told whose work it is, nothing is
-//    taken, and their boil still runs. Using a dye stays anybody's.
-// W: THE WATER LEDGER. The bottle a dye takes is spent from n.water by the
-//    rule a drink uses, worst first. With a dye and a boil on one press the
-//    dye takes its bottle first and the boil turns what is left; a boil left
-//    with nothing to turn says nothing; a drink settles the fire the same way.
+//    the way a bench asks; anybody else's press only cooks: nothing about dye
+//    is said (#9499), nothing is taken, and their boil still runs. A steep
+//    whose maker is no longer a tailor when it is done says whose work it is.
+//    Using a dye stays anybody's.
+// W: THE WATER. Where a bottle's water came from is its own record (#4790):
+//    a dye takes a bottle of Clean Water as its inputs say, and nothing
+//    is counted on the person. With a dye and a boil on one press the dye
+//    takes its bottle first and the boil turns the River Water carried into
+//    Clean Water; a boil left with nothing to turn says nothing; a drink
+//    settles the fire the same way.
 // O: THE OFFER. Somebody else's hair is an offer of kind 'dye'. Nothing is
 //    taken or written on the offer; on Accept it is all checked again (the
 //    dye carried, both within reach, the same character) and only then the
@@ -43,6 +47,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('');
@@ -86,35 +91,34 @@ yes('G6 the builder writes what is there', typeof BUILD.region === 'function' &&
 
 // --------------------------------------------------------- the stand-ins
 const blockSrc = lift('// ==== thornswood hair dye ====', '// ==== end thornswood hair dye ====');
-const needsFns = ['  function nearFire(n) {', '  function unboiledHeld(n) {', '  function boilCheck(actorId, n) {',
-  '  function fireSettle(actorId, n) {', '  function boilSay(actorId, n) {', '  function spendBottle(n) {',
-  '  function spendWater(actorId, count) {'].map((h) => lift(h, '\n  }\n'))
+const needsFns = ['  function waterId(which) {', '  function nearFire(n) {', '  function packEntries(actorId) {',
+  '  function riverHeld(actorId) {', '  function boilCarried(actorId, keep) {', '  function boilCheck(actorId, n, keep, done) {',
+  '  function fireSettle(actorId, n, keep) {', '  function boilSay(actorId, n) {'].map((h) => lift(h, '\n  }\n'))
   .concat([(() => { const one = '  function fireNear(actorId) { return nearFire(read(actorId)); }\n'; return gm.indexOf(one) >= 0 ? one : null; })()]);
 const topFns = ['function unfitToMake(actorId, workbenchId) {', 'function mintedBy(owner, test) {', 'function mintedEntry(entry) {', 'function addItem(actorId, itemDesc, count) {',
   'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
 const atomic = lift('function addItemsAtomic(', '\n}\n');
 const bodyConsts = lift('const BODY_APPEARANCE_FIELDS', "'name'];") + '\nconst BODY_WEIGHT_MIN = 0;\nconst BODY_WEIGHT_MAX = 100;\nconst BODY_WEIGHT_DEFAULT = 50;\n';
-const order = /waterOrder: (\[[^\]]*\])/.exec(gm), unboiled = /unboiled: (\[[^\]]*\])/.exec(gm);
-const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+) \}/.exec(gm);
+const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+)[,} ]/.exec(gm);
 yes('S0 the hair dye block and the needs and item helpers are found',
-    !!blockSrc && needsFns.every(Boolean) && topFns.every(Boolean) && !!atomic && !!order && !!unboiled && !!boilSecs && !!fireReach);
+    !!blockSrc && needsFns.every(Boolean) && topFns.every(Boolean) && !!atomic && !!boilSecs && !!fireReach);
 if (fail) done();
 else {
 
 const IDS = {};
 let nextId = 0x5000;
 function idFor(desc) { if (!IDS[desc]) { IDS[desc] = nextId++; } return IDS[desc]; }
-const WATER = '13f598:WindhelmSSE.esp';
+const WATER = '18042:Thornswood-Content.esp', RIVER_WATER = '18040:Thornswood-Content.esp';
 const COOK = DATA.steepAt;
 
 function world() {
   const props = {};
   const W = { clock: 1000000, logs: [], said: [], sets: [], props: props, needs: {} };
-  const mp = {
+  const mp = standInEngine({
     get: (id, k) => { const v = (props[id] || {})[k]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
     set: (id, k, v) => { W.sets.push([id, k]); (props[id] = props[id] || {})[k] = JSON.parse(JSON.stringify(v)); },
     makeProperty: () => {}
-  };
+  });
   const g = {};
   const ctx = {
     mp: mp, console: { log: (s) => W.logs.push(String(s)) },
@@ -124,18 +128,18 @@ function world() {
     log: function () { W.logs.push('[thornswood] ' + Array.prototype.slice.call(arguments).join(' ')); },
     say: (id, line) => W.said.push([id, line]), notify: () => {},
     auditPerson: (id) => 'P' + Number(id).toString(16),
-    NEEDS: { waterOrder: JSON.parse(order[1].replace(/'/g, '"')), unboiled: JSON.parse(unboiled[1].replace(/'/g, '"')),
-             boilSeconds: Number(boilSecs[1]), fire: { reach: Number(fireReach[1]) }, waterItems: { full: WATER } },
-    settle: (id) => { W.needs[id] = W.needs[id] || { water: {}, fire: -1 }; return JSON.parse(JSON.stringify(W.needs[id])); },
-    read: (id) => JSON.parse(JSON.stringify(W.needs[id] || { water: {}, fire: -1 })),
+    NEEDS: { boilSeconds: Number(boilSecs[1]), fire: { reach: Number(fireReach[1]) },
+             waterItems: { empty: 'f2012:Skyrim.esm', full: WATER, river: RIVER_WATER } },
+    settle: (id) => { W.needs[id] = W.needs[id] || { fire: -1 }; return JSON.parse(JSON.stringify(W.needs[id])); },
+    read: (id) => JSON.parse(JSON.stringify(W.needs[id] || { fire: -1 })),
     write: (id, n) => { W.needs[id] = JSON.parse(JSON.stringify(n)); },
     W: W
   };
   ctx.globalThis = g; g.mp = mp;
   vm.createContext(ctx);
   ctx.g = g;
-  vm.runInContext('var globalThis = g;\n' + bodyConsts + topFns.join('\n') + atomic + needsFns.join('\n') +
-    '\ng.__thornswoodNeeds = { spendWater: spendWater, fireNear: fireNear, waterItem: function () { return NEEDS.waterItems.full; } };\n' +
+  vm.runInContext('var globalThis = g;\nvar waterIds = null;\n' + bodyConsts + topFns.join('\n') + atomic + needsFns.join('\n') +
+    '\ng.__thornswoodNeeds = { fireNear: fireNear };\n' +
     'this.boilSay = boilSay; this.fireSettle = fireSettle; this.addItem = addItem; this.takeItem = takeItem;' +
     'this.takeItemById = takeItemById; this.mintedEntry = mintedEntry; this.addItemsAtomic = addItemsAtomic;\n', ctx);
   // The character and social stand-ins.
@@ -154,8 +158,13 @@ function world() {
   const offers = {};
   g.__thornswoodSocial = {
     SOCIAL: { offerFor: 45000 }, offers: offers,
+    standingOffer(pid) { return offers[pid] || null; },
     profileOf: (a) => (W.profiles || {})[a] || 0,
     nameOfPerson: (a) => (W.names || {})[a] || 'Somebody',
+    // Everybody here knows everybody: what a stranger is told is
+    // game/tests/test-7476-stranger-names.js (#7476).
+    nameSeenBy: (viewer, a) => (W.names || {})[a] || 'Somebody',
+    nameInLine: (viewer, a) => (W.names || {})[a] || 'Somebody',
     findPerson: (w) => { const id = parseInt(w, 16); return (W.names || {})[id] ? { actorId: id, why: '' } : { actorId: 0, why: 'Nobody here by that name.' }; },
     offer: (kind, from, to, about) => {
       const f = W.profiles[from], t = W.profiles[to];
@@ -203,7 +212,7 @@ const BOWL = idFor(DATA.item);
   yes('S2 a press with no dye\'s inputs is none of the dye\'s business', W.HD.pressed(A, COOK) === '');
   W.mp.set(A, 'inventory', { entries: packWith(brown) });
   yes('S3 a press at another bench is none of its business', W.HD.pressed(A, 'other:Skyrim.esm') === '');
-  W.needs[A] = { water: { river: 1 }, fire: 10 };
+  W.needs[A] = { fire: 10 };
   const line = W.HD.pressed(A, COOK);
   yes('S4 a press at the cooking spot with the inputs starts a steep', /You set Brown Hair Dye to steep/.test(line), line);
   yes('S5 one steep at a time', W.HD.pressed(A, COOK) === '');
@@ -216,7 +225,7 @@ const BOWL = idFor(DATA.item);
   W.ctx.boilSay(A, W.ctx.read(A));
   yes('S7 leaving the fire early loses the steep', W.said.some((s) => /You left the fire, and Brown Hair Dye did not steep/.test(s[1])));
   const inv = W.mp.get(A, 'inventory').entries;
-  yes('S8 ...and takes nothing', JSON.stringify(inv) === JSON.stringify(packWith(brown)) && W.needs[A].water.river === 1);
+  yes('S8 ...and takes nothing', JSON.stringify(inv) === JSON.stringify(packWith(brown)));
   W.needs[A].fire = 10;
   W.HD.pressed(A, COOK);
   W.clock += DATA.steepSeconds * 1000;
@@ -262,6 +271,8 @@ const BOWL = idFor(DATA.item);
       !/\.steeps\b/.test(gm), String(deletes));
   const v = W.HD.view(A);
   yes('S12 K\'s view lists the dye carried', !!v && v.dyes.length === 1 && v.dyes[0].id === 'brown' && v.dyes[0].count === 2 && v.steeping === null);
+  yes('S12 carried dyes expose authored colour swatches',v.dyes[0].colour === '#4a3020');
+
   W.HD.pressed(A, COOK);
   yes('S13 nothing to steep and nothing carried: no view', world().HD.view(A) === null);
 }
@@ -271,16 +282,16 @@ const BOWL = idFor(DATA.item);
   const NOT = 'Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was taken from your pack.';
   const W = world(); people(W);
   W.ranks[A] = { hearthcook: 'master' };
-  W.mp.set(A, 'inventory', { entries: packWith(brown) });
-  W.needs[A] = { water: { river: 1 }, fire: 10, boilFrom: W.clock, boilFire: true };
+  W.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 1 }]) });
+  W.needs[A] = { fire: 10, boilFrom: W.clock, boilFire: true };
   const line = W.HD.pressed(A, COOK);
-  yes('T1 somebody who is not a tailor pressing E with a dye\'s inputs is told whose work it is', line === NOT, line);
+  yes('T1 somebody who is not a tailor pressing E with a dye\'s inputs is told nothing about dye (#9499)', line === '', line);
   yes('T2 ...no steep starts and nothing is taken', !Object.prototype.hasOwnProperty.call(W.HD.steeps, A) &&
-      JSON.stringify(W.mp.get(A, 'inventory').entries) === JSON.stringify(packWith(brown)));
+      JSON.stringify(W.mp.get(A, 'inventory').entries) === JSON.stringify(packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 1 }])));
   W.clock += 61000; W.said.length = 0;
   W.ctx.boilSay(A, W.ctx.read(A));
   yes('T3 ...and the boil on the same press still runs', W.said.length === 1 && /The water has boiled/.test(W.said[0][1]) &&
-      W.needs[A].water.boiled === 1 && !W.needs[A].water.river, JSON.stringify(W.said));
+      count(W.mp.get(A, 'inventory').entries, idFor(RIVER_WATER)) === 0, JSON.stringify(W.said));
   yes('T4 the onActivate hook runs the boil whatever the dye answered',
       /if \(dLine\) \{ notify\(casterRefrId, dLine\); say\(casterRefrId, dLine\); answeredHere = true; \}\n\s*var wLine = needsW\.activatedWater\(/.test(gm));
   W.ranks[A] = { liverywright: 'novice' };
@@ -292,65 +303,61 @@ const BOWL = idFor(DATA.item);
   W.clock += DATA.steepSeconds * 1000;
   W.said.length = 0;
   W.ctx.boilSay(A, W.ctx.read(A));
+  // T3's boil turned its River Water into Clean Water, which is still carried.
   yes('T7 a steep whose maker is no longer a tailor when it is done takes nothing', W.said.some((s) => s[1] === NOT) &&
-      JSON.stringify(W.mp.get(A, 'inventory').entries) === JSON.stringify(packWith(brown)));
+      JSON.stringify(W.mp.get(A, 'inventory').entries) === JSON.stringify(packWith(brown, [{ baseId: idFor(WATER), count: 1 }])));
   W.mp.set(A, 'inventory', { entries: [{ baseId: BOWL, count: 1, name: 'Brown Hair Dye' }] });
   yes('T8 using a dye is still anybody\'s', W.HD.command(['/hairdye', 'self', 'brown'], A) === 'You dye your hair with Brown Hair Dye.');
   const W2 = world(); people(W2);
   delete W2.g.__thornswoodProgression;
   W2.mp.set(A, 'inventory', { entries: packWith(brown) });
-  yes('T9 without the progression block nobody may steep: the list is closed, not open', W2.HD.pressed(A, COOK) === NOT);
+  yes('T9 without the progression block nobody may steep: the list is closed, not open',
+      W2.HD.pressed(A, COOK) === '' && !Object.prototype.hasOwnProperty.call(W2.HD.steeps, A));
   yes('T10 the line names no half in code: it is built from the list', !/haberdasher|liverywright|tailor'/i.test(
       blockSrc.replace(lift('  // ==== HAIR_DYES ====', '  // ==== end HAIR_DYES ====', blockSrc), '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')));
 }
 
-// -------------------------------------------------------- W: water ledger
+// -------------------------------------------------------- W: the water
 {
   const W = world(); people(W);
-  // Three bottles: two from the river, one from a well. A boil and a dye on one press.
-  W.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(WATER), count: 2 }]) });
-  W.needs[A] = { water: { river: 2, well: 1 }, fire: 10, boilFrom: W.clock, boilFire: true };
+  // Two bottles of River Water and one of Clean Water. A boil and a dye on one press.
+  W.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 2 }]) });
+  const clean = count(W.mp.get(A, 'inventory').entries, idFor(WATER));
+  W.needs[A] = { fire: 10, boilFrom: W.clock, boilFire: true };
   W.HD.pressed(A, COOK);
   W.clock += Math.max(DATA.steepSeconds, Number(boilSecs[1])) * 1000;
   W.said.length = 0;
   W.ctx.boilSay(A, W.ctx.read(A));
-  const w = W.needs[A].water;
-  yes('W1 the dye takes its bottle first, the worst one carried', !w.river && w.well === 1 && w.boiled === 1, JSON.stringify(w));
-  yes('W2 the ledger counts the bottles still carried', (w.well || 0) + (w.boiled || 0) === count(W.mp.get(A, 'inventory').entries, idFor(WATER)));
+  const after = W.mp.get(A, 'inventory').entries;
+  yes('W1 the dye takes a bottle of Clean Water, as its inputs say, and the boil turns both River Water (#4790)',
+      count(after, idFor(RIVER_WATER)) === 0 && count(after, idFor(WATER)) === clean - 1 + 2, JSON.stringify(after));
+  yes('W2 nothing is counted on the person (#4790)', !('water' in W.needs[A]), JSON.stringify(W.needs[A]));
   yes('W3 both are said, the dye first', W.said.length === 2 && /steeped/.test(W.said[0][1]) && /The water has boiled/.test(W.said[1][1]),
       JSON.stringify(W.said));
-  // The dye takes the last unboiled bottle: the boil has nothing to do.
+  // No River Water left when the minute is up: the boil has nothing to do.
   const W2 = world(); people(W2);
   W2.mp.set(A, 'inventory', { entries: packWith(brown) });
-  W2.needs[A] = { water: { sea: 1 }, fire: 10, boilFrom: W2.clock, boilFire: true };
+  W2.needs[A] = { fire: 10, boilFrom: W2.clock, boilFire: true };
   W2.HD.pressed(A, COOK);
   W2.clock += 61000; W2.said.length = 0;
   W2.ctx.boilSay(A, W2.ctx.read(A));
   yes('W4 a boil left with nothing to boil says nothing', W2.said.length === 1 && /steeped/.test(W2.said[0][1]) &&
-      Object.keys(W2.needs[A].water).length === 0 && W2.needs[A].boilFrom === null, JSON.stringify(W2.said) + JSON.stringify(W2.needs[A]));
-  // A bottle the ledger never counted (an inn's) costs the ledger nothing.
-  const W3 = world(); people(W3);
-  W3.mp.set(A, 'inventory', { entries: packWith(brown) });
-  W3.needs[A] = { water: {}, fire: 10 };
-  W3.HD.pressed(A, COOK); W3.clock += 61000; W3.ctx.boilSay(A, W3.ctx.read(A));
-  yes('W5 a bottle the ledger never counted leaves it as it was', Object.keys(W3.needs[A].water).length === 0 &&
-      count(W3.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 1);
+      W2.needs[A].boilFrom === null, JSON.stringify(W2.said) + JSON.stringify(W2.needs[A]));
   // A drink before the next place report settles the fire the same way.
   const W4 = world(); people(W4);
-  W4.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(WATER), count: 1 }]) });
-  W4.needs[A] = { water: { river: 2 }, fire: 10, boilFrom: W4.clock, boilFire: true };
+  W4.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 2 }]) });
+  W4.needs[A] = { fire: 10, boilFrom: W4.clock, boilFire: true };
   W4.HD.pressed(A, COOK); W4.clock += 61000;
-  const fsd = W4.ctx.fireSettle(A, W4.ctx.settle(A));
-  yes('W6 fireSettle takes the dye\'s bottle before the boil', fsd.lines.length === 2 && fsd.n.water.boiled === 1 && !fsd.n.water.river,
-      JSON.stringify(fsd));
-  const drank = lift('  function drankWater(actorId) {', '\n  }\n');
-  yes('W7 a drink settles the fire through fireSettle and spends through spendBottle',
-      !!drank && /fireSettle\(actorId, settle\(actorId\)\)/.test(drank) && /spendBottle\(n\)/.test(drank) &&
-      !/boilCheck\(/.test(drank) && !/n\.water\[src\]--/.test(drank));
-  yes('W8 nothing but spendBottle takes a bottle off the ledger',
-      (gm.match(/n\.water\[[a-zA-Z]+\]--/g) || []).length === 1 && /function spendBottle[\s\S]{0,400}n\.water\[src\]--/.test(gm));
-  yes('W9 the needs block hands spendWater, fireNear and waterItem out', /spendWater: spendWater, fireNear: fireNear,/.test(gm) &&
-      /waterItem: function \(\) \{ return NEEDS\.waterItems\.full; \}/.test(gm));
+  const fsd = W4.ctx.fireSettle(A, W4.ctx.settle(A), 1);
+  const left = W4.mp.get(A, 'inventory').entries;
+  yes('W6 fireSettle takes the dye\'s bottle before the boil, and keeps a drink\'s River Water for the engine',
+      fsd.lines.length === 2 && fsd.boiled === true && count(left, idFor(RIVER_WATER)) === 1, JSON.stringify(fsd) + JSON.stringify(left));
+  const drank = lift('  function drankWater(actorId, baseId) {', '\n  }\n');
+  yes('W7 a drink settles the fire through fireSettle and is judged by the bottle drunk',
+      !!drank && /fireSettle\(actorId, settle\(actorId\), river \? 1 : 0\)/.test(drank) && /baseId === waterId\('river'\)/.test(drank) &&
+      !/boilCheck\(/.test(drank));
+  yes('W8 nothing keeps a count of where water came from (#4790)', !/n\.water\[/.test(gm) && !/spendWater|spendBottle/.test(gm));
+  yes('W9 the steep spends nothing through the needs block', !/spendWater/.test(blockSrc));
   yes('W10 onActivate asks the dye with the cooking reference before the water', /dyeW\.pressed\(casterRefrId, kwW, refrId\)[\s\S]{0,300}needsW\.activatedWater\(casterRefrId/.test(gm));
 }
 
@@ -459,7 +466,10 @@ const BOWL = idFor(DATA.item);
   yes('M3 takeItem never takes a dye for a bowl', W.ctx.takeItem(A, DATA.item, 2) === false && count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
   yes('M4 takeItemById neither', W.ctx.takeItemById(A, BOWL, 2) === false && W.ctx.takeItemById(A, BOWL, 1) === true &&
       count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
-  yes('M5 addItemsAtomic leaves the dye alone', /entry\.baseId===good\.baseId && !mintedEntry\(entry\)/.test(atomic));
+  W.mp.set(A, 'inventory', { entries: [{ baseId: BOWL, count: 2, name: 'Brown Hair Dye' }] });
+  const paid = W.ctx.addItemsAtomic(A, [{ item: DATA.item, count: 3 }]);
+  e = W.mp.get(A, 'inventory').entries;
+  yes('M5 addItemsAtomic leaves the dye alone', paid && count(e, BOWL, 'Brown Hair Dye') === 2 && count(e, BOWL) === 3);
   yes('M6 a named entry nobody registered is still the plain item (condition in a name, #1719)',
       W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Bowl (worn)' }) === false && W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Brown Hair Dye' }) === true);
   yes('M7 the registry is keyed, so a reload replaces the hair dye\'s test', Object.keys(W.g.__thornswoodMinted).join() === 'hair dye');
@@ -478,8 +488,11 @@ const BOWL = idFor(DATA.item);
   try { plain = SET.takeEntries(snap, 7, 4); } catch (e) { plain = null; }
   yes('M9b with no skip it is as it was, by the record', !!plain && plain.entries.length === 2);
   const MT = read('game/merchant-trading.js');
-  yes('M10 the merchant counts, carry and take all ask minted', /if \(minted\(entry\)\) return;/.test(MT) &&
-      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /asked\.count : gold, minted\)/.test(MT) && /minted: minted,/.test(MT));
+  // Goods are counted and taken through offShelf, which asks minted first
+  // and then whether the entry is the plain piece the book prices (#4721).
+  yes('M10 the merchant counts, carry and take all ask minted',
+      /function offShelf\(entry\) \{ return minted\(entry\) \|\| /.test(MT) && /if \(offShelf\(entry\)\) return;/.test(MT) &&
+      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /npcBuys \? offShelf : minted, npcBuys \? deps\.baseDish : undefined\)/.test(MT) && /minted: minted,/.test(MT));
   yes('M11 the gamemode hands merchants mintedEntry, and the bundle matches', /minted: mintedEntry,/.test(gm) &&
       cp.spawnSync(process.execPath, [path.join(REPO, 'scripts', 'dev', 'Build-MerchantGamemode.js'), '--check'], { cwd: REPO }).status === 0);
 }
@@ -488,7 +501,7 @@ const BOWL = idFor(DATA.item);
   const stackSrc = lift('  function stackOf(refrId, baseId, n) {', '\n  }\n');
   const box = { mp: null };
   const inv = { entries: [{ baseId: 7, count: 3, name: 'Brown Hair Dye' }, { baseId: 7, count: 40 }, { baseId: 9, count: 5 }] };
-  box.mp = { get: () => inv };
+  box.mp = standInEngine({ get: () => inv });
   vm.runInNewContext(stackSrc + '\nthis.stackOf = stackOf;', box);
   yes('L1 the take limit finds stackOf by name', !!stackSrc && typeof box.stackOf === 'function');
   yes('L2 taking 10 of the record counts the stack of 40', box.stackOf(1, 7, 10) === 40);
@@ -510,21 +523,33 @@ const BOWL = idFor(DATA.item);
 
 // ------------------------------------------------------------ U: the panels
 {
-  const SK = read('game/ui/thornswood-skills.js'), PA = read('game/ui/thornswood-party.js'), FR = read('game/plugins/thornswood-front.js');
-  yes('U1 K has a Hair dye page, only with the server\'s hairDye', /hairdye: \{\s*title: 'Hair dye'/.test(SK) &&
-      /if \(!creating\(\) && dyeView\(\)\) sections\.push\('hairdye'\)/.test(SK));
-  yes('U2 Dye my hair sends /hairdye self, Offer to dye sends /hairdye offer', /'\/hairdye self ' \+ d\.id/.test(SK) &&
-      /'\/hairdye offer ' \+ who\.id \+ ' ' \+ d\.id/.test(SK));
-  yes('U3 K takes the look prompt\'s person through dyeFor', /dyeFor: function \(who\)/.test(SK) && /dyeTarget = null;   \/\/ and the same/.test(SK));
+  const SK = read('game/ui/thornswood-menu-dye.js'), PA = read('game/ui/thornswood-party.js'), FR = read('game/plugins/thornswood-front.js');
+  const m = require('../../tests/fixtures/esc-pages')();
+  m.show('identity', { hairDye: null });
+  yes('U1 You has a Hair dye page, only with the server\'s hairDye', m.tabs().indexOf('skill-hairdye') < 0 &&
+      !!m.show('skill-hairdye', {}) && m.tabs().indexOf('skill-hairdye') >= 0);
+  const dye = require('../../tests/fixtures/esc-character')(Date.now()).hairDye.dyes[0];
+  const dyeLines = () => m.lines.filter((l) => /^\/hairdye/.test(l));
+  m.press('Dye my hair', 0);
+  yes('U2 Dye my hair asks first, naming what it costs', dyeLines().length === 0 && m.box().indexOf(dye.name + ' is used up') >= 0);
+  m.answer();
+  yes('U2 and sends /hairdye self (' + dyeLines().join(' | ') + ')', dyeLines().join() === '/hairdye self ' + dye.id);
+  yes('U2 with nobody in front of you there is nobody to offer it to', !m.button('Offer to dye'));
+  m.lines.length = 0;
+  m.menu.close();
+  m.menu.inFront({ id: '7', name: 'Brenna', halves: [] }, 'skill-hairdye');
+  yes('U3 the look prompt\'s Hair opens the page on the person in front of you', m.S.tab === 'skill-hairdye' && /In front of you: Brenna/.test(m.text()));
+  m.press('Offer to dye', 0);
+  yes('U3 and Offer to dye sends /hairdye offer, once', dyeLines().join() === '/hairdye offer 7 ' + dye.id && m.all('.dim').some((n) => n.textContent === 'offered'));
   yes('U4 P has Dye hair only with dyes, and its words', /dyeButtons\(nr\.id\)/.test(PA) && /verb === 'dye'\) \{ net\('\/hairdye offer '/.test(PA) &&
-      /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA) && /data\.offer\.kind === 'dye' \? 'offers to dye your hair with '/.test(PA));
-  yes('U5 the look prompt offers Dye their hair on hd, and K is Take on\'s first', /row\.hd && !\(Array\.isArray\(row\.a\)/.test(FR) &&
+      /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA));
+  yes('U5 the look prompt offers Offer hair dye independently of apprentice eligibility', /row\.hd \? keyRow\('Hair',/.test(FR) &&
       /'\|' \+ \(row\.hd \|\| 0\) \+/.test(FR) &&
-      FR.indexOf('apprenticePress()) { return; }') < FR.indexOf('hairDyePress()) { return; }') && /(?:const|let) HAIR_DYE_KEY = SKILLS_KEY;/.test(FR));
+      FR.indexOf("lookMatches('Apprentice',e) && apprenticePress()") < FR.indexOf("lookMatches('Hair',e) && hairDyePress()") && /const LOOK_ACTIONS = \{[^}]*\bHair:1061\b/.test(FR));
   yes('U6 the front does not poll the hair colour: the redraw belongs to the engine fork', !/guard\('hair colour'/.test(FR) &&
       !/hairReadAt|hairSeen/.test(FR));
   // The panels run in a browser; make sure what was added parses.
-  [['game/ui/thornswood-skills.js', SK], ['game/ui/thornswood-party.js', PA], ['game/plugins/thornswood-front.js', FR]].forEach((p) => {
+  [['game/ui/thornswood-menu-dye.js', SK], ['game/ui/thornswood-party.js', PA], ['game/plugins/thornswood-front.js', FR]].forEach((p) => {
     let ok = true; try { new vm.Script(p[1], { filename: p[0] }); } catch (e) { ok = false; }
     yes('U7 ' + p[0] + ' parses', ok);
   });

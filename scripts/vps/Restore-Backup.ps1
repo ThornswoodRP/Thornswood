@@ -24,6 +24,11 @@
   of anyone. That is worth running on a schedule: it is the difference between
   having backups and believing you do.
 
+  A PLAIN ZIP HAS NO SIGNATURE (#4841). It opens one so a copy made for a
+  look can be read, but there is nothing to check it against, and it says so:
+  with -CheckOnly it ends "no signature was checked", never "its signature is
+  good". Fetch-Backups.ps1 brings down only the encrypted ones.
+
   Putting what comes out back onto the server is RESTORING.md in the ops repo. This
   script deliberately does not do that part. Writing over a live world folder
   is not something a script should be able to do by accident.
@@ -68,6 +73,7 @@ catch { Die ("-Work is not a folder: " + $Work + " (" + $_.Exception.Message + "
 
 try {
 if (-not (Test-Path -LiteralPath $Backup)) { Die "There is no file at $Backup" }
+$signed = $false
 $src = (Resolve-Path -LiteralPath $Backup).Path
 Head 'The backup'
 Say ("  {0}" -f (Split-Path -Leaf $src))
@@ -139,6 +145,7 @@ if ($src.ToLower().EndsWith('.enc')) {
       Die 'The signature does not match. Either the passphrase is wrong or the file has been changed or damaged. Nothing was decrypted.'
     }
     Say '  signature matches' 'Green'
+    $signed = $true
     # Only authenticated ciphertext reaches the plaintext file. The old
     # TSBK1 format and KDF remain unchanged; memory use stays bounded.
     $aes = [Security.Cryptography.Aes]::Create()
@@ -168,7 +175,7 @@ if ($src.ToLower().EndsWith('.enc')) {
   }
 } else {
   $zipPath = $src
-  Say '  not encrypted, so there is nothing to check' 'Yellow'
+  Say '  not encrypted, so it has no signature, and none was checked' 'Yellow'
 }
 
 # ------------------------------------------------------ the entry policy ----
@@ -311,7 +318,8 @@ if ($CheckOnly) {
   }
   Say ("  {0} runtime change form(s) name a character" -f $living) 'Green'
   Head 'Checked only'
-  Say '  The backup opens and its signature is good. Nothing was written.' 'Green'
+  if ($signed) { Say '  The backup opens and its signature is good. Nothing was written.' 'Green' }
+  else { Say '  The backup opens. It is not encrypted, so it has no signature and no signature was checked. Nothing was written.' 'Yellow' }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }

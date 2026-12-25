@@ -65,7 +65,7 @@ Yes 'the page coming in is "the ride panel is in"' ($front.Contains("log('the ri
 Yes 'the panel taking the keyboard is "focus claimed by ride"' ($front.Contains("T.claimFocus('ride', true)") -and
     $front.Contains("say('focus ' + (on ? 'claimed by ' : 'released by ') + who +"))
 Yes 'a handler error is "<name> threw:"' ($front.Contains("log(name, 'threw:',") -and $front.Contains("guard('keys',") -and
-    $front.Contains("guard('ride panel waits',") -and $front.Contains("guard('ride panel opens',") -and $front.Contains("guard('ride distance',"))
+    $front.Contains("guard('ride panel waits',") -and $front.Contains("guard('ride distance',"))
 Yes 'E sends "/ride e <id>" first and "/merchant e <id>" for any other person' ($front.Contains("tellServer('/ride e ' + hex);") -and
     $front.Contains("tellServer('/merchant e ' + hex);") -and $front.IndexOf('if (driverPress(e)) return;') -lt $front.IndexOf('if (merchantPress(e)) return;'))
 Yes 'the chat log entry is JSON with at, kind, text and via press' ($voice.Contains('at: at,') -and $voice.Contains("kind: kind,") -and
@@ -116,6 +116,8 @@ try {
     $waits = '[front] 20:10:01.310 the ride panel waits for the Dialogue Menu to close'
     $claimed = '[front] 20:10:03.000 focus claimed by ride (holding: ride)'
     $released = '[front] 20:10:09.000 focus released by ride (holding: nobody)'
+    # 'ride panel opens' is the menuClose hook launchers before #4581's fix
+    # had; their session logs still carry it.
     $threw = '[front] 20:10:05.000 ride panel opens threw: TypeError: x is undefined'
     Set-Logs 'key-one-secret' 'Someone Secret' @{
         'thornswood-front.log' = ($page + "`n[front] 20:09:30.000 door: Whiterun`n" + $drivers + "`n" + $asked + "`n" + $arrived + "`n" + $waits + "`n" + $claimed + "`n" + $threw + "`n[front] 20:10:08.000 focus claimed by journal (holding: ride, journal)`n" + $released)

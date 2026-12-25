@@ -15,7 +15,8 @@
   three things the three kits mend. A ring, an amulet or a circlet is on no
   kit's list, so it carries none. The pickaxe, the woodcutter's axe and the
   shovel wear out by use in the tool block (wearTool) and carry none either,
-  because two clocks on one pickaxe is one too many. Ammunition is not a
+  because two clocks on one pickaxe is one too many: their count of uses
+  left goes on the end of the name the same way (#4906). Ammunition is not a
   piece. Armour or clothing is the record's own armour type in BOD2 (light
   and heavy are armour, clothing is clothing), read once per base and kept.
 
@@ -74,16 +75,22 @@
   onPapyrusEvent:OnHit, whose one handler is at the end of the warrior
   maneuvers block and hands it to onHit here.
 
-  WHAT IS WORN IS MATCHED TO THE PACK BY THE NAME WITHOUT THE CONDITION.
+  WHAT IS WORN IS MATCHED TO THE PACK BY ITS EXACT NAME (#8085).
   What is worn is read off the equipment record, which the client sends
   when something goes on or comes off. Since #1651 the client takes a new
   condition on a piece it holds: its namesEqual (sync/inventory.ts in the
   fork) compares names exactly, and a piece the pack renames is renamed in
   the game where it lies, so a worn piece stays worn. This block renames
   the record's entry in the same step (THE EQUIPMENT RECORD FOLLOWS THE
-  PACK), but the record can still name an older condition for a moment: the
-  client's own report of an equip can cross a rename on the way. So sameName
-  leaves the condition out, and a hit still finds the piece.
+  PACK). The client's own report of an equip can still cross a rename on
+  the way, but the engine stores no report as sent: each entry takes the
+  name of a stack the pack holds of it, and after a crossed rename that is
+  the name the record was just given (Equipment::TakeNamesFromPack in the
+  fork, #4707). So the record always names what the pack holds, and sameName
+  compares names exactly, condition and all. A worn name the pack has no
+  stack by is no piece of the pack: a hit wears nothing for it, rather than
+  wearing another unit of the same base whose name differs only in its
+  number.
 
   THE KITS. A kit is a MISC record and a recipe in Thornswood-Content.esp
   (scripts/mods/Add-ContentRecords.py). KITS says what each one mends,
@@ -140,6 +147,7 @@
   // Patrick, 4 October (#1384): a worn piece loses condition per hit. 1% a
   // hit, written on durability.md.
   var WEAR_PER_HIT = 1;
+  var STARTER_BOW = '3b562:Skyrim.esm';
   // BOD2 slot 39, the shield. A shield blocks for its holder, so a blocked
   // hit reaches it, and it is armour, so every hit already does.
   var SHIELD_SLOT = 1 << 9;
@@ -321,6 +329,7 @@
       if (own(names, baseId)) { return names[baseId]; }
       var name = '';
       try { name = String(api.nameOf(baseId) || ''); } catch (e) { name = ''; }
+      if (!name && api.idOf(STARTER_BOW) === baseId) { name = 'Long Bow'; }
       if (!name) {
         var rec = null;
         try { rec = api.recordOf(baseId); } catch (e) { rec = null; }
@@ -338,7 +347,7 @@
             text += String.fromCharCode(c);
           }
           if (!/[A-Za-z]/.test(text)) { continue; }
-          if (f.type === 'FULL' && !name) { name = text; }
+          if (f.type === 'FULL' && !name && rec.isLocalized === false) { name = text; }
           if (f.type === 'EDID' && !edid) { edid = text; }
         }
         if (!name && edid) { name = edid.replace(/([a-z0-9])([A-Z])/g, '$1 $2'); }
@@ -542,11 +551,13 @@
     /*
       WHY THIS PERSON CANNOT MEND THIS PIECE WHERE THEY STAND, or '' when
       they can. here is the bench keys they stand at (api.benchesHere). The
-      wrong trade is said first, because no bench changes that.
+      wrong trade is said first, because no bench changes that. brief is the
+      same answer in the few words the panel's row has room for.
     */
-    function whereToMend(state, here, p) {
+    function whereToMend(state, here, p, brief) {
       var list = makersOf(p.entry.baseId, p.kind);
       if (!list.length) {
+        if (brief) { return 'Nobody makes it yet'; }
         return 'Nobody makes your ' + p.name + ' or its kit, so nobody can mend it yet.';
       }
       var prof = (state && state.prof) ? String(state.prof).toLowerCase() : '';
@@ -562,12 +573,16 @@
           var theirs = list.filter(function (m) { return m.prof === trades[t]; });
           by.push(aWord(trades[t]) + ' at ' + placesOf(theirs));
         }
+        if (brief) {
+          return trades.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(' or ') + ', at ' + placesOf(list);
+        }
         return 'Your ' + p.name + ' is ' + trades.map(function (x) { return aWord(x) + '\'s'; }).join(' or ') +
                ' work. It is mended by ' + by.join(' or ') + '.';
       }
       for (var k = 0; k < mine.length; k++) {
         if (here.indexOf(mine[k].bench) !== -1) { return ''; }
       }
+      if (brief) { return 'Only at ' + placesOf(mine); }
       return 'Your ' + p.name + ' is mended at ' + placesOf(mine) + '. Stand at one and mend it there.';
     }
 
@@ -660,7 +675,7 @@
     function view(actorId) {
       var entries = api.inventory(actorId);
       if (!entries) {
-        return { open: true, rows: [], kits: [],
+        return { open: true, rows: [], kits: [], chests: [],
                  note: 'The server cannot read your pack right now. Try again in a moment.' };
       }
       var state = null;
@@ -691,8 +706,9 @@
           continue;
         }
         // Where it is mended, and by whom, when it is not here (#4578).
-        var where = whereToMend(state, here, p);
-        var row = { base: p.entry.baseId.toString(16), cond: p.cond, name: p.name, count: n, worn: worn,
+        var where = whereToMend(state, here, p, true);
+        // The item by its plugin, never the raw id, in what the view keeps (#6245).
+        var row = { base: descWord(p.entry.baseId), cond: p.cond, name: p.name, count: n, worn: worn,
                     kind: p.kind, kit: kits[p.kind].name, maker: kits[p.kind].maker, to: to,
                     can: !where && p.cond < to && held[p.kind] > 0 };
         if (where) { row.where = where; }
@@ -700,13 +716,40 @@
         rows.push(row);
       }
       rows.sort(function (a, b) { return a.cond - b.cond; });
-      return { open: true, rows: rows, kits: kitRows };
+      return { open: true, rows: rows, kits: kitRows, benches: here.map(benchWords), breakChance: BREAK_CHANCE,
+               chests: chestsNear(actorId) };
+    }
+
+    /*
+      YOUR OWN CHESTS ROUND YOU, what is in them that wears, and how long
+      until they next lose DULL_PER_DAY. Each is brought up to date first, as
+      an opening does, so the numbers are what is in it now; a chest nobody
+      has opened since it was claimed has its clock started by the same call.
+    */
+    function chestsNear(actorId) {
+      var ids = [];
+      try { ids = api.chestsNear ? api.chestsNear(actorId) || [] : []; } catch (e) { ids = []; }
+      var out = [];
+      for (var i = 0; i < ids.length; i++) {
+        opened(ids[i]);
+        var clock = null;
+        try { clock = api.clockOf(ids[i]); } catch (e) { clock = null; }
+        if (!clock || !(Number(clock.at) > 0)) { continue; }
+        var pieces = piecesIn(api.inventory(ids[i]) || []).map(function (p) {
+          return { name: p.name, cond: p.cond, count: Number(p.entry.count) || 0 };
+        });
+        if (!pieces.length) { continue; }
+        out.push({ place: api.placeOf(ids[i]), lose: DULL_PER_DAY, rows: pieces,
+                   nextMs: Number(clock.at) + ((Number(clock.days) || 0) + 1) * DAY_MS - api.now() });
+      }
+      return out;
     }
 
     /*
       WHAT THE PANEL AND THE INVENTORY KEY SEND, as the words after /repair.
-      Nothing, the key: draw the panel. 'mend <base in hex> <condition>
-      <name>' is retained for old panels. New buttons send mend-name-v1 with
+      Nothing, the key: draw the panel. 'mend <base> <condition>
+      <name>' is retained for old panels. The base is the view's word for
+      the item (descWord, #6245). New buttons send mend-name-v1 with
       one percent-encoded name, keeping every space before the same repair.
       Answers the line to say in the chat, or '' for none.
     */
@@ -716,20 +759,33 @@
       var action = String(words[0] || '').toLowerCase();
       if (action === 'mend-name-v1') {
         var name = null;
-        if (words.length === 4 && /^[0-9a-f]{1,8}$/i.test(String(words[1])) &&
-            parseInt(words[1], 16) > 0 && /^(0|[1-9][0-9]{0,2})$/.test(String(words[2])) &&
+        if (words.length === 4 && idOfWord(words[1]) > 0 && /^(0|[1-9][0-9]{0,2})$/.test(String(words[2])) &&
             Number(words[2]) <= CONDITION.highest && String(words[3]).length <= 8000) {
           try { name = decodeURIComponent(String(words[3])); } catch (e) { name = null; }
         }
         if (!name) { line = 'That repair request could not be read. Open the repair panel again.'; }
         else {
           line = repairWithKit(actorId, {
-            baseId: parseInt(words[1], 16), cond: Number(words[2]), name: name
+            baseId: idOfWord(words[1]), cond: Number(words[2]), name: name
           }).line;
         }
+      } else if (action === 'mend-all') {
+        var done = 0;
+        // Each successful repair writes one piece and consumes its own kit.
+        // Re-read between writes so a stale row cannot spend another kit.
+        while (done < 100) {
+          var available = view(actorId).rows.filter(function (row) { return row.can; });
+          if (!available.length) { break; }
+          var first = available[0];
+          var result = repairWithKit(actorId, { baseId: idOfWord(first.base), cond: first.cond, name: first.name });
+          if (!result.ok) { line = result.line; break; }
+          done++;
+        }
+        line = done + (done === 1 ? ' piece mended. ' : ' pieces mended. ') + line;
+        if (done === 100 && view(actorId).rows.some(function (row) { return row.can; })) { line += 'Select Mend all again for the remaining pieces.'; }
       } else if (action === 'mend') {
         line = repairWithKit(actorId, {
-          baseId: parseInt(String(words[1] || ''), 16) || 0,
+          baseId: idOfWord(words[1]),
           cond: Number(words[2]),
           name: words.slice(3).join(' ')
         }).line;
@@ -823,15 +879,19 @@
     }
 
     /*
-      The same piece by name, the way the client compares: the condition is
-      not part of it, and no name at all is the base's own name (see WHAT IS
-      WORN IS MATCHED TO THE PACK in the block comment).
+      The same piece by name, the way the client compares: exactly, condition
+      and all, and no name at all is the base's own name (see WHAT IS WORN IS
+      MATCHED TO THE PACK in the block comment).
     */
     function sameName(entry, wornName) {
-      var a = String(entry.name || '').replace(SUFFIX, '');
-      var b = String(wornName || '').replace(SUFFIX, '');
+      return sameNameOrPlain(entry.name, wornName, entry.baseId);
+    }
+
+    function sameNameOrPlain(a, b, baseId) {
+      a = String(a || '');
+      b = String(b || '');
       if (a === b) { return true; }
-      var plain = baseName(entry.baseId);
+      var plain = baseName(baseId);
       return (!a && b === plain) || (!b && a === plain);
     }
 
@@ -842,19 +902,14 @@
       those, the one the pack has flagged worn in the same hand, else any
       flagged worn, else the first.
     */
-    function packEntryFor(entries, w, left) {
+    function packEntryFor(entries, w) {
       var at = -1, best = -1;
       var named = typeof w.name === 'string';
       for (var k = 0; k < entries.length; k++) {
         var e = entries[k];
         if (!e || e.baseId !== w.baseId || !(Number(e.count) > 0)) { continue; }
-        if (left && !(left[k] > 0)) { continue; }
         if (named && !sameName(e, w.name)) { continue; }
         var score = (!!e.worn === !!w.worn && !!e.wornLeft === !!w.wornLeft) ? 2 : ((e.worn || e.wornLeft) ? 1 : 0);
-        // The record's own name first, condition and all: the record follows
-        // the pack (#1651), so of two stacks of one base it names the right
-        // one, where the name without the condition names both.
-        if (named && (e.name || '') === w.name) { score += 4; }
         if (score > best) { at = k; best = score; }
       }
       return at;
@@ -914,70 +969,52 @@
     }
 
     /*
-      A RECORD WRITTEN BEFORE #1651, put right as its owner logs in. Until
-      #1651 nothing renamed the record, and the owner's game never took a new
-      condition, so a record can name a worn piece by a condition the pack
-      has since moved on from ("Iron Sword (90%)" worn, the pack holding
-      "Iron Sword (85%)"). The engine asks here just before it hands the
-      character to its owner's game (spawn.ts in the fork). Each worn piece
-      whose name matches no stack in the pack is renamed to the stack a hit
-      on it reaches, by packEntryFor. When two stacks of that base differ
-      only in condition and the pack does not say which is worn, the one
-      nearest the condition the record names is taken: a worn piece moves a
-      percent a hit from the number its record was written at. A stack
-      answers for as many worn entries as it has units, and entries that
-      already match claim theirs first.
+      ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
+      on a unit in the pack: a tool's count of uses left (#4906, wearTool in
+      the tool block). The record's worn entry of that base named from
+      (no name, or the base's own, is a plain one) takes the name to, the
+      way a hit renames a worn piece. Nothing worn by that name, nothing
+      renamed. Answers how many were.
     */
-    function sameNameOrPlain(a, b, baseId) {
-      a = String(a || '');
-      b = String(b || '');
-      if (a === b) { return true; }
-      var plain = baseName(baseId);
-      return (!a && b === plain) || (!b && a === plain);
-    }
-
-    function loading(actorId) {
+    function renameWorn(actorId, baseId, from, to) {
       if (!api.record || !api.setRecord) { return 0; }
       var rec = null;
       try { rec = api.record(actorId); } catch (e) { rec = null; }
       var list = rec && rec.inv && rec.inv.entries;
-      var entries = api.inventory(actorId);
-      if (!list || !entries) { return 0; }
-      var left = entries.map(function (e) { return Number(e && e.count) || 0; });
-      var stale = [];
+      if (!list) { return 0; }
       for (var i = 0; i < list.length; i++) {
-        var w = list[i];
-        if (!w || !(w.worn || w.wornLeft) || !pieceKind(w.baseId)) { continue; }
-        var exact = -1;
-        for (var k = 0; k < entries.length && exact < 0; k++) {
-          var e = entries[k];
-          if (e && e.baseId === w.baseId && left[k] > 0 && sameNameOrPlain(e.name, w.name, w.baseId)) { exact = k; }
+        var e = list[i];
+        if (e && (e.worn || e.wornLeft) && e.baseId === baseId && sameNameOrPlain(e.name, from, baseId)) {
+          return renameInRecord(actorId, [{ worn: e, to: to }]);
         }
-        if (exact >= 0) { left[exact]--; } else { stale.push(w); }
       }
-      var changed = 0;
-      for (var s = 0; s < stale.length; s++) {
-        var at = packEntryFor(entries, stale[s], left);
-        if (at < 0) { continue; }
-        var was = conditionOf(stale[s]);
-        for (var n = 0; n < entries.length; n++) {
-          var other = entries[n];
-          if (n === at || !other || other.baseId !== stale[s].baseId || !(left[n] > 0) ||
-              !sameName(other, stale[s].name || '') ||
-              !!other.worn !== !!entries[at].worn || !!other.wornLeft !== !!entries[at].wornLeft) { continue; }
-          if (Math.abs(conditionOf(other) - was) < Math.abs(conditionOf(entries[at]) - was)) { at = n; }
-        }
-        left[at]--;
-        var to = entries[at].name;
-        if (to) { stale[s].name = to; } else { delete stale[s].name; }
-        changed++;
+      return 0;
+    }
+
+    function normalizeStarterBow(actorId) {
+      if (!api.renameEquipment || !api.record) { return false; }
+      var baseId = api.idOf(STARTER_BOW);
+      if (!baseId) { return false; }
+      var entries = api.inventory(actorId);
+      var rec = api.record(actorId);
+      if (!entries || !rec || !rec.inv || !Array.isArray(rec.inv.entries)) { return false; }
+
+      // The Skyrim.esm string key for Long Bow leaked into old durability names.
+      // All other names and all other forms keep their original stack extras.
+      function corrected(entry) {
+        if (!entry || entry.baseId !== baseId ||
+            !/^h:?(?: \(\d{1,3}%\))?$/.test(entry.name || '')) { return entry; }
+        var normalized = copy(entry);
+        delete normalized.name;
+        return withCondition(normalized, conditionOf(entry));
       }
-      if (changed && !api.setRecord(actorId, rec)) { return 0; }
-      if (changed) {
-        api.log('durability:', actorId.toString(16), 'named', changed,
-                'worn piece(s) in the equipment record as the pack has them');
-      }
-      return changed;
+      var nextEntries = entries.map(corrected);
+      var worn = rec.inv.entries;
+      var nextWorn = worn.map(corrected);
+      if (!nextEntries.some(function (e, i) { return e !== entries[i]; }) &&
+          !nextWorn.some(function (e, i) { return e !== worn[i]; })) { return false; }
+      var nextRecord = Object.assign({}, rec, { inv: Object.assign({}, rec.inv, { entries: nextWorn }) });
+      return api.renameEquipment(actorId, entries, nextEntries, rec, nextRecord);
     }
 
     /*
@@ -1052,7 +1089,8 @@
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed,
+      baseName: baseName, renameWorn: renameWorn, normalizeStarterBow: normalizeStarterBow
     };
   }
 
@@ -1172,9 +1210,27 @@
         return false;
       }
     },
+    renameEquipment: function (id, entries, nextEntries, equipment, nextEquipment) {
+      if (typeof mp.compareAndSetActorInventoryAndEquipment !== 'function' ||
+          typeof mp.getActorRuntimeIdentity !== 'function' || typeof mp.getNpcAIState !== 'function') {
+        return false;
+      }
+      var runtime = mp.getActorRuntimeIdentity(id);
+      var state = mp.getNpcAIState(id);
+      if (!runtime || !state || !state.isHuman || state.profileId <= 0) { return false; }
+      return mp.compareAndSetActorInventoryAndEquipment(id, state.profileId, {
+        expectedInventory: { entries: entries },
+        replacementInventory: { entries: nextEntries },
+        expectedEquipment: equipment,
+        replacementEquipment: nextEquipment,
+        expectedLifeGeneration: state.lifeGeneration,
+        expectedRuntimeIdentity: runtime
+      }) === true;
+    },
     recordOf: function (baseId) {
       var res = mp.lookupEspmRecordById(baseId);
-      return (res && res.record) || null;
+      return res && res.record
+        ? Object.assign({}, res.record, { isLocalized: res.isLocalized }) : null;
     },
     nameOf: displayName,
     idOf: idOf,
@@ -1226,6 +1282,15 @@
       var by = cell ? prop.holderOf(cell) : null;
       return !!(by && Number(by.by) > 0);
     },
+    // The chests of this person's own in the room they stand in, nearest first.
+    chestsNear: function (actorId) {
+      var prop = g.__thornswoodProperty;
+      return prop && prop.stockFor ? prop.stockFor(actorId, actorId) : [];
+    },
+    placeOf: function (id) {
+      var prop = g.__thornswoodProperty;
+      return prop && prop.placeOf ? prop.placeOf(String(mp.get(id, 'worldOrCellDesc') || '')) : '';
+    },
     isContainer: kindIsContainer,
     cellOf: function (id) {
       try { return String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
@@ -1241,6 +1306,18 @@
       var payload = JSON.parse(JSON.stringify(v || { open: false }));
       shownAt = Math.max(Date.now(), shownAt + 1);
       payload.at = shownAt;
+      var roles = g.__thornswoodCommandRoles;
+      try {
+        var pid = Number(mp.get(id, 'profileId')) || 0;
+        payload.staffSelf = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','playtester'):!!(pid && roles && roles.playtester(pid));
+        payload.staffOther = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','admin'):!!(pid && roles && roles.admin(pid));
+      } catch (e) { payload.staffSelf = false; payload.staffOther = false; }
+      // Staff see who was repaired for testing, by whom and how much; nobody else is sent it.
+      var staff = g.__thornswoodStaff;
+      if ((payload.staffSelf || payload.staffOther) && staff && staff.recentRecord) {
+        payload.staffLog = (staff.recentRecord(30).rows || []).filter(function (r) { return r.did === 'repair'; }).slice(0, 20)
+          .map(function (r) { return { at: r.at, who: r.who, by: r.by, items: r.items || 0 }; });
+      }
       try { mp.set(id, PANEL_PROPERTY, payload); } catch (e) {
         log('durability: could not send the repair panel to', Number(id).toString(16) + ':', e);
       }
@@ -1248,19 +1325,6 @@
     say: say,
     log: log
   });
-
-  /*
-    The engine's last word before it hands a character that already exists
-    to its owner's game (spawn.ts in the fork, #1651): see A RECORD WRITTEN
-    BEFORE #1651. A failure here is logged with the actor and the login goes
-    on, since the record is then only as it was before.
-  */
-  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
-  g.__thornswoodSpawn.loading = function (actorId) {
-    try { g.__thornswoodDurability.loading(actorId); } catch (e) {
-      log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
-    }
-  };
 })();
 // ==== end thornswood durability ====
 

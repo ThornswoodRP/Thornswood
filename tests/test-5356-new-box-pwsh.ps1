@@ -70,7 +70,7 @@ $msiexec = $lineSrc.IndexOf('start "" /wait msiexec /i')
 Yes '  checks the hash before msiexec, which runs only on a match (&&), and waits for it' ($hash -gt 0 -and $find -gt $hash -and $msiexec -gt $find -and
     $lineSrc.Substring($find, $msiexec - $find).Contains(' >nul && '))
 Yes '  deletes the file whether it matched or not (&, not &&)' ($lineSrc.Contains("/quiet /norestart & del ' + `$msi + ')"))
-Yes '  runs the key step in pwsh by its full path' ($sc.Contains("`$pwshExe = '`"%ProgramFiles%\PowerShell\7\pwsh.exe`"'") -and $lineSrc.Contains("`$pwshExe + ' -NoProfile -EncodedCommand ' + `$b64"))
+Yes '  runs the key step in pwsh by its full path' ($sc.Contains("`$pwshExe = '`"%ProgramFiles%\PowerShell\7\pwsh.exe`"'") -and $lineSrc.Contains('(Get-ThornswoodFarCommand -Script $remote -Exe $pwshExe)'))
 Yes '  and nothing in it starts Windows PowerShell' ($sc -notmatch '(?i)["'' ]powershell(\.exe)? -NoProfile')
 Yes '  ssh is given that line' ($sc.Contains('Invoke-ThornswoodNative { & ssh -o StrictHostKeyChecking=yes $target $line }'))
 
@@ -82,14 +82,14 @@ $url = "https://github.com/PowerShell/PowerShell/releases/download/v$sv/PowerShe
 $msiPath = '"%TEMP%\thornswood-pwsh.msi"'
 $exe = '"%ProgramFiles%\PowerShell\7\pwsh.exe"'
 $built = 'if not exist ' + $exe + ' (curl.exe -fsSL -o ' + $msiPath + ' ' + $url + ' && certutil -hashfile ' + $msiPath + ' SHA256 | findstr /i /x ' + $ss +
-         ' >nul && start "" /wait msiexec /i ' + $msiPath + ' /quiet /norestart & del ' + $msiPath + ') & ' + $exe + ' -NoProfile -EncodedCommand ' + $b64
+         ' >nul && start "" /wait msiexec /i ' + $msiPath + ' /quiet /norestart & del ' + $msiPath + ') & ' + $exe + ' -NoProfile -EncodedCommand ' + $b64 + ' -OutputFormat Text'
 Yes ('  the whole line is ' + $built.Length + ' characters, under the 8,191 cmd.exe takes') ($here.Success -and $built.Length -lt 8191)
 
 # ---- 4. every later script in pwsh -----------------------------------------
 $rc = Code $remote
 $sd = Code $send
 Yes 'Remote.ps1 asks for no Windows PowerShell, for Bootstrap-VPS.ps1 or anything else' ($rc -notmatch 'NewBox' -and $rc -notmatch "(?i)'powershell'")
-Yes 'Send-Script.ps1 starts pwsh, with no switch back' ($sd.Contains("`$shell = 'pwsh'") -and $sd -notmatch '\[switch\]\$NewBox' -and $sd -notmatch "(?i)`$shell = 'powershell'")
+Yes 'Send-Script.ps1 starts pwsh, with no switch back' ($sd.Contains("[string]`$Exe = 'pwsh')") -and $sd.Contains("return `$Exe + ' -NoProfile' + `$policy + ' -EncodedCommand '") -and $sd -notmatch '\[switch\]\$NewBox' -and $sd -notmatch "(?i)`$shell = 'powershell'")
 
 # ---- 5. Bootstrap-VPS ------------------------------------------------------
 $bc = Code $boot

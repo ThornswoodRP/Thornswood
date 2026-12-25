@@ -31,9 +31,6 @@ any more.
 - `dropped`: the plugins the servers load that this change takes out, each
   with `name`, `mod` and `why` (why every form it added can go from a world
   that keeps running). Empty when nothing goes.
-- `wipe`: only when a change moves a full plugin the servers load to another
-  place. It says whose decision it is that both worlds are wiped for it. Only
-  Patrick makes that decision.
 - `revision`: the newest published revision the record has followed. A
   change leaves it alone.
 
@@ -114,16 +111,42 @@ plugins.
 
 Take out its line under `mods`, its plugins under `plugins`, and every
 `after` that names them. When the servers load one of its plugins, add it
-under `dropped` with why it can go. A whole mod goes or stays: taking out
+under `dropped` with why it can go. A whole file goes or stays: taking out
 some of a file's plugins is refused, because Nexus installs the whole file.
+A mod the collection carries as two files (Engine Fixes, its main file and
+its preloader) can lose one of them: take out that file's line alone, and
+the publisher takes that one entry out by its file id
+(`New-NexusRevision.ps1 -RemoveFile`, #7524).
+
+A file whose entry lists the files it installs (see "Listing the files of a
+patched mod" below) is the exception: it carries no installer answers to
+change, so a patch its installer put in for a mod that goes (Embers XD's for
+Capital Windhelm Expansion) comes off by its line. Take the patch out of the
+file's `plugins`, with its line under `plugins`, and the publisher takes it
+off the entry's list and off the plugin list
+(`New-NexusRevision.ps1 -DropPlugin`, #9569). A plugin taken out takes its
+own load rule with it. A rule of a plugin that stays and names one that goes
+is changed in the same record, by that plugin's `after`.
 
 ## Moving a mod to a new file
 
 Change its `fileId`, and its plugins if the new file brings others. Name
-under `dropPatch` any patch of the old file that has to go with it.
-The publisher gives the moved archive a fresh Vortex reference tag and moves
-its tagged ordering references with it. Keeping the old tag would let Vortex
-accept the old download before it checks the changed file id or hash.
+under `dropPatch` any patch of the old file that has to go with it. A mod the
+collection carries as more than one file can move one of them the same way:
+the files both keep are matched, so the publisher knows which file moves and
+names it (`New-NexusRevision.ps1 -Mod <mod>:<its file id now>`, #9569).
+
+### A fresh tag for every mod that changes
+
+Vortex writes an entry's reference tag on the mod it installs from it, and
+looks for the entry's mod by that tag first. So the publisher gives a mod it
+keeps a new tag, and moves its tagged ordering references with it, whenever
+the revision changes what that mod installs: its file, its file list, its
+installer answers or its patches (#10138). Keeping the tag over a new file
+would let Vortex accept the old download (#6449). Keeping it over a new file
+list leaves two copies with one tag in Vortex, the old one switched off, and
+Vortex then calls the whole collection incomplete although every mod is
+installed and on.
 
 ### Repairing a published reference tag
 
@@ -167,8 +190,8 @@ a new file, as it does not move one with installer answers.
 
 Change the plugin's `after`, or move its line. The check refuses an order a
 rule breaks, a rule that goes round with the order the game sets, and a full
-plugin the servers load that moves to another place, unless `wipe` says
-whose decision that is.
+plugin the servers load that moves to another place. Changing those indices
+requires a migration that preserves existing characters and saved data.
 
 ## What the check holds
 
@@ -182,8 +205,18 @@ in the gate, reads only the repository:
   every full plugin under the one above it;
 - each mod's page reading (`collection-permissions.json`);
 - the servers: a plugin they load that the record takes out is under
-  `dropped`, and no full plugin they load moves without `wipe`;
-- the record and `records/collection-plugins.json` name the same revision.
+  `dropped`, and each remaining full plugin keeps its index;
+- the record and `records/collection-plugins.json` name the same revision;
+- the publish itself: the change the merge asks of Nexus, run by the
+  publisher's own `nexus-collection.js` on the published revision's
+  `collection.json`, which `records/collection-published.json` keeps. What
+  the publish would stop on (a new plugin with no load-after rule or one
+  that misses the end of the list, a rule to a plugin the revision does not
+  install, a mod carried as two files taken out by its number) stops the
+  pull request. What only the mods' own archives say (their md5, their
+  installers' files) is still checked by the merge. A
+  `collection-published.json` of another revision than the record's is a
+  NO; with none, the check says so and does not run the change.
 
 It also says, without failing, which plugins the change adds and takes out,
 and which of them the Last plugin's recipe reads.
@@ -234,7 +267,10 @@ number), and a dev launcher holds an install to Dev's and opens Dev's page.
 
 The records follow the new revision in a pull request of their own:
 `collection-plugins.json`, `collection-dropped.json` (from the record's
-`dropped`), `collection-permissions.json`, the Last plugin's recipe, and the
+`dropped`), `collection-permissions.json`, `collection-published.json`
+(the published revision's own `collection.json`, which the check of the
+next change runs on; `scripts/release/New-CollectionPublished.ps1` makes it
+from the artifact), the Last plugin's recipe, and the
 record's `revision`, in 7essxf's numbers. The run's `collection-record`
 artifact holds what they are made from. The Last plugin is built again on the box, which has the
 base game files. Then a dev release names the new revision.

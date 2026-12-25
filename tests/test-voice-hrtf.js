@@ -165,6 +165,28 @@ function chromePage(input, moves) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const input = new Float32Array(bytes.buffer);
     const moves = ${JSON.stringify(moves)};
+    // Chrome reads its impulse responses on a thread of their own, begun when a
+    // panner is set to HRTF, and an offline render waits for that thread. Up to
+    // Chrome 161 the wait takes the lock the thread needs to begin, so a render
+    // that comes first holds both for good (#10050; HRTFDatabaseLoader's
+    // WaitForLoaderThreadCompletion and LoadTask). A live context never waits:
+    // its panner gives both ears the same until the responses are there. So one
+    // of the same rate is listened to until the ears differ, and it is kept
+    // until the render is done, since the responses go with their last user.
+    const live = new AudioContext({ sampleRate: ${RATE} });
+    const beside = live.createPanner();
+    beside.panningModel = 'HRTF';
+    beside.positionX.value = 1;
+    const steady = live.createConstantSource();
+    const ears = live.createScriptProcessor(256, 2, 1);
+    steady.connect(beside).connect(ears).connect(live.destination);
+    await new Promise((ok) => {
+      ears.onaudioprocess = (e) => {
+        const left = e.inputBuffer.getChannelData(0), right = e.inputBuffer.getChannelData(1);
+        if (left.some((v, i) => v !== right[i])) { ears.onaudioprocess = null; ok(); }
+      };
+      steady.start();
+    });
     const ctx = new OfflineAudioContext(2, ${input.length}, ${RATE});
     const buf = ctx.createBuffer(1, ${input.length}, ${RATE});
     buf.copyToChannel(input, 0);
@@ -184,6 +206,7 @@ function chromePage(input, moves) {
     }
     src.start(0);
     const out = await ctx.startRendering();
+    await live.close();
     const l = out.getChannelData(0), r = out.getChannelData(1);
     const both = new Float32Array(l.length * 2);
     for (let i = 0; i < l.length; i++) { both[2 * i] = l[i]; both[2 * i + 1] = r[i]; }
@@ -314,7 +337,7 @@ function partSeven() {
   partSeven();
 })().catch((e) => {
   fail++;
-  console.log('FAIL  the harness itself: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
 }).then(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('\n' + pass + ' passed, ' + fail + ' failed' + (skip ? ', ' + skip + ' skipped' : ''));

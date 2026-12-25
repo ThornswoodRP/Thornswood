@@ -70,7 +70,7 @@ function ask(port, route, cookie) {
 // What is inside the page's body, as the site sent it: from the body's own
 // tag to the two closing tags just before </main> (home.html).
 function pagebody(html) {
-  const head = '<div class="page" id="page"><div class="wrap" id="pagebody">';
+  const head = '<div id="page"><div class="pgw" id="pagebody">';
   const a = html.indexOf(head);
   const m = a < 0 ? null : /<\/div><\/div>\r?\n<\/main>/.exec(html.slice(a));
   return m ? html.slice(a + head.length, a + m.index) : null;
@@ -112,8 +112,8 @@ async function siteChecks() {
       /id="ageYes"/.test(gateBody));
   yes('A3   with the front hidden, so nothing is drawn under it first', bare.body.indexOf('<div id="landing" hidden>') >= 0 &&
       bare.body.indexOf('id="page" hidden') < 0);
-  yes('A4   and none of the steps or the download button', !!gateBody && gateBody.indexOf('four steps') < 0 &&
-      gateBody.indexOf('Download the installer') < 0);
+  yes('A4   and none of the steps or the download button', !!gateBody && gateBody.indexOf('five steps') < 0 &&
+      gateBody.indexOf('Take the installer') < 0 && gateBody.indexOf('/file/') < 0);
   yes('A5   and one heading, the gate\'s', (bare.body.match(/<h1\b/g) || []).length === 1);
 
   const stated = await ask(port, '/downloads', 'twa=x; tw-age-18=1; other=2');
@@ -121,7 +121,7 @@ async function siteChecks() {
   yes('A6 with tw-age-18 holding the policy, among other cookies, its first response is the page', stated.status === 200 &&
       !!dlBody && /^<h1>Download<\/h1>/.test(dlBody));
   yes('A7   with the steps and the download button', !!dlBody && dlBody.indexOf('then five steps</h2>') > 0 &&
-      dlBody.indexOf('<a class="btn first" href="/file/Thornswood-Tools.exe">Download the installer</a>') > 0 &&
+      dlBody.indexOf('<a class="btn first" href="/file/Thornswood-Tools.exe">Thornswood-Tools.exe</a>') > 0 &&
       dlBody.indexOf(H) > 0 && dlBody.indexOf('11-9-2026 4:31 PM') > 0);
   yes('A8   and no gate', stated.body.indexOf('id="ageGate"') < 0);
   yes('A9   and the invite from the site\'s config', !!dlBody && dlBody.indexOf('href="https://discord.gg/harness"') > 0);
@@ -129,7 +129,7 @@ async function siteChecks() {
   const other = await ask(port, '/downloads', 'tw-age-18=0');
   const lookalike = await ask(port, '/downloads', 'xtw-age-18=1');
   const longer = await ask(port, '/downloads', 'tw-age-18=12');
-  yes('A10 another policy\'s value is the gate', other.body.indexOf('id="ageGate"') > 0 && other.body.indexOf('four steps') < 0);
+  yes('A10 another policy\'s value is the gate', other.body.indexOf('id="ageGate"') > 0 && other.body.indexOf('five steps') < 0);
   yes('A11 a cookie whose name only ends in tw-age-18 is the gate', lookalike.body.indexOf('id="ageGate"') > 0);
   yes('A12 a value that only starts with the policy is the gate', longer.body.indexOf('id="ageGate"') > 0);
 
@@ -222,15 +222,16 @@ async function pageChecks(apiHtml) {
   yes('B3   and its button gets its click, and the focus', typeof gate.els.ageYes.listeners.click === 'function' &&
       gate.els.ageYes.focused === true);
   gate.els.ageYes.listeners.click();
-  yes('B4   and a press keeps the statement, as on /join', /tw-age-18/.test(Object.keys(gate.store).join()));
+  yes('B4   and a press keeps the statement', /tw-age-18/.test(Object.keys(gate.store).join()));
 
   const stored = runPage('gate', 'store', apiHtml);
   await tick();
   yes('B5 a statement kept in localStorage alone asks /api/downloads for the body and shows it',
       stored.fetched.indexOf('/api/downloads') >= 0 && stored.shown.length === 1 && stored.shown[0] === apiHtml);
   yes('B6 home.js no longer builds the Downloads page itself',
-      HOME_JS.indexOf('Download the installer') < 0 && HOME_JS.indexOf('then five steps') < 0);
-  yes('B7 and its own gate is for /join alone', /var AGE_PATHS = \{ '\/join': 1 \};/.test(HOME_JS));
+      HOME_JS.indexOf('Take the installer') < 0 && HOME_JS.indexOf('then five steps') < 0);
+  yes('B7 and draws no gate of its own: the site sends it on /join too (#5624)',
+      HOME_JS.indexOf('function showAgeGate') < 0 && HOME_JS.indexOf('AGE_PATHS') < 0);
 }
 
 (async function main() {
@@ -238,7 +239,7 @@ async function pageChecks(apiHtml) {
     const got = await siteChecks();
     await pageChecks(got.dlBody || '<h1>Download</h1>');
   } catch (e) {
-    fail++; console.log('FAIL  the harness itself threw: ' + (e && e.stack || e));
+    fail++; console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   } finally {
     if (srv && srv.exitCode === null) {
       const gone = new Promise((r) => srv.once('exit', r));

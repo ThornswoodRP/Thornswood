@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -47,14 +48,14 @@ function box(throwOn) {
   const ctx = {
     globalThis: null,
     log: function () { calls.push(['log', Array.prototype.slice.call(arguments).join(' ')]); },
-    mp: {
+    mp: standInEngine({
       getDescFromId: function (id) { return id.toString(16); },
       callPapyrusFunction: function (kind, cls, fn, self, args) {
         calls.push(['papyrus', cls + '.' + fn, self.type, self.desc, args.length]);
         if (throwOn === 'papyrus') { throw new Error('no such method'); }
       },
       destroyActor: function (id) { calls.push(['destroy', id]); }
-    },
+    }),
     __thornswoodNpcPopulation: { release: function (id) { calls.push(['release', id]); } },
     __thornswoodNpcRuntime: { forget: function (id) { calls.push(['forget', id]); } }
   };
@@ -94,7 +95,7 @@ if (runFn && removeFn) {
   yes('isTemporarySpawn is in the gamemode', !!fn);
   if (fn) {
     const marks = {};
-    const ctx = { mp: { get: function (id, p) { if (p !== 'thornswoodNpcCommanded') throw new Error(p); return marks[id]; } } };
+    const ctx = { mp: standInEngine({ get: function (id, p) { if (p !== 'thornswoodNpcCommanded') throw new Error(p); return marks[id]; } }) };
     vm.createContext(ctx); vm.runInContext(fn, ctx);
     marks[1] = { run: 'now' }; marks[2] = { run: 'before' }; marks[3] = true; marks[4] = { keep: true }; marks[5] = undefined;
     yes('a spawn from this run is temporary', ctx.isTemporarySpawn(1) === true);

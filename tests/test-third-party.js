@@ -82,15 +82,15 @@ const C = creditsRaw || '';
 const OURS = {
   'logo.png': 'the emblem, launcher\\logo.png',
   'logo-dev.png': 'the emblem the dev build shows instead, launcher\\logo-dev.png',
-  'launcher-header.jpg': 'a strip of the Thornswood backdrop, launcher\\art',
-  'launcher-header.webp': 'the same strip moving, made from launcher\\launcher-header.mp4',
+  'logo-192.png': 'the full sidebar emblem',
+  'launcher-banner.jpg': 'the full Thornswood site banner',
+  'launcher-banner.webp': 'the same backdrop moving, made from site/public/banner.mp4',
   'app.ico': 'the icon',
   'app-dev.ico': 'the icon the dev build\'s shortcuts carry, launcher\\app-dev.ico',
   'Thornswood.ini': 'the key template, launcher',
   'client-build.json': 'the record of the client runtime',
   'skyrim-files.json': 'the list of the pinned Skyrim build\'s own files, read from Steam\'s depot manifests',
-  'ui-gone.json': 'the Daedric menu set and unused fork assets a refresh must not copy back',
-  'generated.json': 'the build list of the animation and body files the launcher makes on each computer (#3715)'
+  'ui-gone.json': 'the Daedric menu set and unused fork assets a refresh must not copy back'
 };
 
 // What goes into the launcher is written in its project file since #498's
@@ -730,8 +730,11 @@ yes('the frida-gum row gives gum\'s wxWindows Library Licence 3.1 and SkyrimPlat
 yes('THIRD-PARTY.md no longer says this repository has an LGPL-3.0.txt to ship',
     !fs.existsSync(path.join(ROOT, 'LGPL-3.0.txt')) && /It has none, and none is owed/.test(flat(N)));
 // The fork files that use antigo, other than its port and the build files
-// that link it. MpClientPlugin.dll takes server_guest_lib for Inventory.cpp
-// only, so these three put nothing of antigo into it.
+// that link it. MpClientPlugin.dll links no server library: since fork #229
+// (#7444) it takes the four data types its messages carry from
+// server_guest_types, so these three put nothing of antigo into it. Before
+// that it linked server_guest_lib, and once server_guest_lib compiled in
+// batches (#7247) the client took whole batches of server code with them.
 const ANTIGO_USERS = [
   'skymp5-server/cpp/addon/ScampServer.cpp',
   'skymp5-server/cpp/server_guest_lib/MpObjectReference.cpp',
@@ -779,6 +782,14 @@ if (!haveFork) {
     yes('THIRD-PARTY.md names ' + p.split('/').slice(-2).join('\\') + ' as a user of antigo',
         N.indexOf(p.split('/').pop()) >= 0);
   });
+  // #7444: the server library is never linked into the client plugin, so how
+  // the server compiles cannot change what goes into the client.
+  let cpp = '';
+  try { cpp = git(['show', commit + ':skymp5-server/cpp/CMakeLists.txt']); } catch (e) { cpp = ''; }
+  const clientLinks = (cpp.match(/target_link_libraries\(\s*MpClientPlugin\b[^)]*\)/g) || []);
+  yes('MpClientPlugin at ' + commit.slice(0, 8) + ' links mp_common and no server_guest_lib (' + clientLinks.length + ' link lines)',
+      clientLinks.length > 0 && clientLinks.some(function (l) { return /\bmp_common\b/.test(l); }) &&
+      !clientLinks.some(function (l) { return /\bserver_guest_lib\b/.test(l); }));
 }
 // The recorded client files themselves, where the game folder holds them. A
 // string of antigo's own (from its ResolvedContext.cpp at that commit) is in
@@ -831,6 +842,19 @@ try { cl = JSON.parse(read(path.join(REPO, 'records', 'client-licences.json')).r
 yes('records\\client-licences.json reads', !!(cl && cl.forkCommit && cl.files && cl.ports));
 if (cl) {
   yes('records\\client-licences.json is of the client record\'s commit (' + cl.forkCommit + ')', !!cb && String(cl.forkCommit) === String(cb.forkCommit));
+  const associationErrors = [];
+  Object.keys(cl.files).forEach(function (f) {
+    if (!(cb && cb.files && cb.files[f]) || !Array.isArray(cl.files[f])) { associationErrors.push(f); return; }
+    cl.files[f].forEach(function (n) {
+      if (!cl.ports[n] || !Array.isArray(cl.ports[n].in) || cl.ports[n].in.indexOf(f) < 0) associationErrors.push(n);
+    });
+  });
+  Object.keys(cl.ports).forEach(function (n) {
+    const declared = cl.ports[n].in;
+    const measured = Object.keys(cl.files).filter(function (f) { return Array.isArray(cl.files[f]) && cl.files[f].indexOf(n) >= 0; }).sort();
+    if (!Array.isArray(declared) || !declared.length || JSON.stringify(declared.slice().sort()) !== JSON.stringify(measured)) associationErrors.push(n);
+  });
+  yes('every measured port and recorded client file have matching associations', associationErrors.length === 0);
   const HEAD = '| Library | Version | Licence, as its port declares it | In |';
   const lines = N.split('\n');
   const at = lines.indexOf(HEAD);
@@ -1299,18 +1323,19 @@ if (filesTxt === null) {
 
 // ------------------------------------- built here from other people's work
 //
-// Issue #3715. The launcher builds behavior files with Pandora and bodies
-// with BodySlide on each computer (launcher\app\GeneratedBuild.cs, which
-// Build-Generated.ps1 runs too), and Ship-Rules.ps1 names what it builds
-// ($ShipGeneratedBodyFiles, $ShipGeneratedOutfitFiles and the patterns
-// $ShipGeneratedPatterns adds) so that no pack and no installer carries them.
-// Until 27 October every release carried them, 45 files with nothing saying
-// whose they were. They are still other people's work on every computer, and
-// the credits name it: every path and pattern Ship-Rules.ps1 names as built is
-// named by an entry of records\asset-provenance.json, and every file of a
-// generated record matches one: tests\fixtures\3715-generated.txt, the 45 the
-// installer carried on 27 October, and the launcher's own
-// Profile\OwnGame\generated.txt where it is on this machine.
+// Issues #1247 and #4571. The machine that ships builds behavior files with
+// Pandora, and bodies and outfits with BodySlide, in the ship root
+// (launcher\app\GeneratedBuild.cs, run by Build-Generated.ps1 from Ship), and
+// Ship-Rules.ps1 names what it builds ($ShipGeneratedBodyFiles, the patterns
+// $ShipGeneratedPatterns adds, and the outfits records\generated-outfits.txt
+// lists) so that every pack carries them as Thornswood's. From 27 October
+// (#3715) until 14 Dec 2026 every launcher built them instead; before that
+// every release carried 45 of them with nothing saying whose they were. They
+// are other people's work, and the credits name it: every path and pattern
+// Ship-Rules.ps1 names as built, and every outfit file, is named by an entry
+// of records\asset-provenance.json, and every file of a generated record
+// matches one: tests\fixtures\3715-generated.txt, the 45 the installer carried
+// on 27 October, and Profile\OwnGame\generated.txt where it is on this machine.
 const shipRulesText = read(path.join(REPO, 'scripts', 'release', 'Ship-Rules.ps1')) || '';
 function shipPaths(text, name) {
   // @() on one line is an empty list, not the start of one that ends further down.
@@ -1335,10 +1360,10 @@ function generatedAudit(reg, rules, rows) {
   const named = function (p) {
     return entries.filter(function (e) { return e.paths.some(function (q) { return q.toLowerCase() === p.toLowerCase(); }); });
   };
-  const lets = shipPaths(rules, 'ShipGeneratedBodyFiles').concat(shipPaths(rules, 'ShipGeneratedOutfitFiles'), shipPaths(rules, 'ShipGeneratedPatterns'));
+  const lets = shipPaths(rules, 'ShipGeneratedBodyFiles').concat(shipPaths(rules, 'ShipGeneratedPatterns'));
   lets.forEach(function (p) {
     const by = named(p);
-    if (by.length === 0) bad.push(p + ': Ship-Rules.ps1 names it as built on each computer, and no records\\asset-provenance.json entry names it');
+    if (by.length === 0) bad.push(p + ': Ship-Rules.ps1 names it as built, and no records\\asset-provenance.json entry names it');
     by.forEach(function (e) {
       if (!e.licence || !e.status) bad.push(p + ': its entry has no licence or status');
       if (e.status === 'no-licence-found' && !(Number.isInteger(e.issue) && e.issue > 0)) bad.push(p + ': no licence found, and no issue carries the decision');
@@ -1357,7 +1382,11 @@ const standIn = generatedRows(read(path.join(REPO, 'tests', 'fixtures', '3715-ge
 yes('the stand-in generated record lists the 45 files the installer carried (' + standIn.length + ')', standIn.length === 45);
 const gen = generatedAudit(provenance, shipRulesText, standIn);
 gen.bad.forEach(function (b) { console.log('      ' + b); });
-yes('Ship-Rules.ps1 names what the launcher builds (' + gen.lets.length + ' paths and patterns, each once)', gen.lets.length === new Set(gen.lets.map(function (p) { return p.toLowerCase(); })).size && gen.lets.length >= 12);
+yes('Ship-Rules.ps1 names what the ship root builds (' + gen.lets.length + ' paths and patterns, each once)', gen.lets.length === new Set(gen.lets.map(function (p) { return p.toLowerCase(); })).size && gen.lets.length >= 12);
+const outfitRows = String(read(path.join(REPO, 'records', 'generated-outfits.txt')) || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && l[0] !== '#'; });
+const outfitAudit = generatedAudit(provenance, '', outfitRows.map(function (r) { return r; }));
+outfitAudit.bad.slice(0, 5).forEach(function (b) { console.log('      ' + b); });
+yes('every outfit file records\\generated-outfits.txt lists has a provenance entry (' + outfitRows.length + ' files, ' + outfitAudit.bad.length + ' finding(s))', outfitRows.length > 1000 && outfitAudit.bad.length === 0);
 yes('every generated path and pattern, and every file in the stand-in record, has a provenance entry (' + gen.bad.length + ' finding(s))', gen.bad.length === 0);
 const ownGenerated = read(path.join(PROFILE, 'OwnGame', 'generated.txt'));
 if (ownGenerated === null) {
@@ -1368,11 +1397,12 @@ if (ownGenerated === null) {
   yes('every file this machine\'s generated.txt lists has a provenance entry (' + own.bad.length + ' finding(s))', own.bad.length === 0);
 }
 const builtSec = (/\n## Built here from other people's work: behaviors and bodies\n([\s\S]*?)\n## /.exec(N) || [])[1] || '';
-yes('THIRD-PARTY.md has the section on what the launcher builds', builtSec.length > 0);
-['Pandora Behaviour Engine+', 'Precision', 'True Directional Movement', 'CBBE 3BA', 'HIMBO', 'Nexus SE 198'].forEach(function (w) {
+yes('THIRD-PARTY.md has the section on what the ship root builds', builtSec.length > 0);
+['Pandora Behaviour Engine+', 'Precision', 'True Directional Movement', 'CBBE 3BA', 'HIMBO', 'Nexus SE 198', 'Immersive Armours', 'Common Clothes and Armors', 'More Craftable Equipment', 'docs\\DECIDED.md'].forEach(function (w) {
   yes('  it names ' + w, builtSec.indexOf(w) >= 0);
 });
-yes('  and "What is still missing" says the installer already published carries them until a release after #3715 replaces it', /behavior files[\s\S]*#3715[\s\S]*replaces it/.test((/\n## What is still missing\n([\s\S]*?)\n## /.exec(N) || [])[1] || ''));
+yes('  and "What is still missing" says what the installer carried until #3715, and that every pack carries them again since 14 Dec 2026', /behavior files[\s\S]*#3715[\s\S]*replaced it[\s\S]*every pack carries them again/.test((/\n## What is still missing\n([\s\S]*?)\n## /.exec(N) || [])[1] || ''));
+yes('  and that the authors\' yes is not written down yet', /not written down yet/.test((/\n## What is still missing\n([\s\S]*?)\n## /.exec(N) || [])[1] || ''));
 // HIMBO's body goes out under CC BY-SA 4.0, which asks for the credit and the
 // licence wherever it is handed on.
 yes('the public credits page credits HIMBO and gives its licence', /HIMBO/.test(C) && /Kreiste and Novelyst/.test(C) && /creativecommons\.org\/licenses\/by-sa\/4\.0/.test(C));

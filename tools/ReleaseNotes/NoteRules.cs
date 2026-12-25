@@ -40,10 +40,12 @@ namespace Thornswood.ReleaseNotes;
 /// or players; an em dash; an issue or pull request number, "PR", "pull
 /// request"; a code file name; our own shop words (demoting, worktree,
 /// cherry-pick, squash, CI); an environment variable; a code identifier
-/// (camelCase, or three or more joined capitalised words) unless it is one of
+/// (camelCase, or two or more joined capitalised words, such as
+/// EnvironmentOptions or CreateAsync) unless it is one of
 /// <see cref="AllowedNames"/>; a version number in the title, and a four-part
-/// number anywhere; and the same line twice. Each problem is one line saying
-/// what and where.
+/// number anywhere; the same line twice; and a picture line none of the three
+/// would draw (docs/NEWS-PICTURES.md). Each problem is one line saying what and
+/// where.
 ///
 /// The patterns came from PowerShell's -match, which ignores case, except
 /// where it was -cmatch (CI, camelCase, joined capitalised words); each keeps
@@ -55,6 +57,7 @@ public static class NoteRules
     [
         "SkyUI", "SkyMP", "SkyrimPlatform", "GitHub", "YouTube", "TikTok", "VirusTotal",
         "WebView", "NirnLab", "SunHelm", "RaceMenu", "MaxOnline", "PayPal", "JContainers",
+        "BodySlide", "QuickLoot", "SmartScreen",
     ];
 
     const RegexOptions I = RegexOptions.IgnoreCase;
@@ -76,8 +79,7 @@ public static class NoteRules
     static readonly Regex Variable = new(@"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b", I);
     static readonly Regex Word = new(@"\b[A-Za-z][A-Za-z0-9]*\b");
     static readonly Regex Camel = new(@"^[a-z]+[A-Z][A-Za-z0-9]*$");
-    static readonly Regex Hump = new(@"[A-Z][a-z]+");
-    static readonly Regex Pascal = new(@"^[A-Z][a-z]+([A-Z][a-z0-9]+){2,}$");
+    static readonly Regex Pascal = new(@"^[A-Z][a-z]+([A-Z][a-z0-9]+)+$");
 
     /// <summary>A note has a title of three words or more that is not a placeholder, and a "- " line of 12 characters or more.</summary>
     public static string[] ShapeProblems(string? notes)
@@ -85,7 +87,7 @@ public static class NoteRules
         var problems = new List<string>();
         var lines = LineBreak.Split(notes ?? "");
         var title = (lines.FirstOrDefault(l => l.Trim().Length > 0) ?? "").Trim();
-        var bullets = lines.Count(l => Bullet.IsMatch(l) && BulletLead.Replace(l, "").Trim().Length >= 12);
+        var bullets = lines.Count(l => Bullet.IsMatch(l) && !NotePictures.IsPicture(l) && BulletLead.Replace(l, "").Trim().Length >= 12);
         var placeholder = Blank.IsMatch(title) || Placeholder.IsMatch(title);
         if (placeholder || Space.Split(title).Count(w => w.Length > 0) < 3)
             problems.Add($"the title '{title}' is too short to say what changed.");
@@ -110,6 +112,7 @@ public static class NoteRules
 
             if (!seen.Add(line.ToLowerInvariant())) { problems.Add($"{where} repeats an earlier line: '{shortLine}'"); continue; }
 
+            if ((line.Contains("![") || line.Contains("](https://thornswood.net/news-")) && !(n > 1 && NotePictures.IsPicture(raw))) problems.Add($"{where} is a picture line nothing would draw; it is a line of its own under the headline, '- [what it shows](https://thornswood.net/news-<name>.webp)': '{shortLine}'");
             if (n == 1 && Version.IsMatch(line)) problems.Add($"the title names a version; say what changed instead: '{shortLine}'");
             if (FourPart.IsMatch(line)) problems.Add($"{where} has a four-part number, which reads as a server address: '{shortLine}'");
             if (Player.IsMatch(line)) problems.Add($"{where} says player; the people in the world are customers, testers or people: '{shortLine}'");
@@ -126,7 +129,7 @@ public static class NoteRules
                 var w = m.Value;
                 if (AllowedNames.Contains(w, StringComparer.OrdinalIgnoreCase)) continue;
                 var camel = Camel.IsMatch(w);
-                var pascal = Pascal.IsMatch(w) && Hump.Matches(w).Count >= 3;
+                var pascal = Pascal.IsMatch(w);
                 if (camel || pascal) { problems.Add($"{where} names something in the code ({w}): '{shortLine}'"); break; }
             }
         }
@@ -135,6 +138,69 @@ public static class NoteRules
 
     /// <summary>Both: what a release's whole note is held to.</summary>
     public static string[] AllProblems(string? notes) => [.. ShapeProblems(notes), .. Problems(notes)];
+}
+
+/// <summary>
+/// The pictures in a release note, and which pull request needs one.
+///
+/// WHY. Since 17 November 2026 a release can show pictures in Discord, on the
+/// site and in the launcher, and until 23 December one release in 180 did. The new
+/// menus went out on 23 December as thirteen lines of text: nothing where a note is
+/// written said a picture could go in it, and nothing asked for one.
+///
+/// So a pull request that changes a file people look at, and has a note, brings
+/// a picture of what changed, or says on a "No picture:" line why nothing
+/// looks different. A picture the note names is in site/public at that commit:
+/// the news post waits for the site to serve it, so a name with a slip in it
+/// would hold every post after it.
+/// </summary>
+public static class NotePictures
+{
+    /// <summary>Earlier pull requests were written, and many queued, before the rule.</summary>
+    public const int FirstPullRequest = 10250;
+    const int MaxBytes = 4 * 1024 * 1024;   // what the launcher reads of one (NewsPictures.cs)
+
+    // As site/public/news-pictures.js, bot_news.py and NewsPictures.cs read it.
+    // A picture's line is a link to it. The "!" that makes a link a picture on
+    // GitHub is optional: a cloud session's way to GitHub takes it off, so the
+    // first release with pictures, on 23 December, showed four links.
+    static readonly Regex Line = new(@"^\s*-\s+!?\[[^\]\r\n]*[^\]\s\uFEFF][^\]\r\n]*\]\(https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp))\)\s*$");
+    static readonly Regex Caption = new(@"\[([^\]]*)\]");
+    static readonly Regex Comment = new(@"(?s)<!--.*?-->");
+    static readonly Regex Without = new(@"(?m)^[ \t]*No picture:[ \t]*(.*?)[ \t]*\r?$", RegexOptions.IgnoreCase);
+
+    // The files whose own look people see: the game's pages, the launcher's and
+    // the installer's windows, and the site's pages. What a change does to the
+    // world itself is not read off a file's name.
+    static readonly Regex Screen = new(@"^(game/ui/[^/]+\.(js|html|webp)|launcher/app/[^/]+\.axaml(\.cs)?|launcher/app/(Shell\w*|InstallWindow|StartWindow|AskBox|CardGrid|NavButton|MediaStrip|Themes|SystemLook)\.cs|site/public/(?!news-)[^/]+\.(js|css|html))$");
+
+    public static bool IsPicture(string line) => Line.IsMatch(line) && Caption.Match(line).Groups[1].Length <= 160;
+
+    /// <summary>The names of the pictures a note shows, in order.</summary>
+    public static string[] Names(PrNote note) => [.. note.Details.Where(IsPicture).Select(d => Line.Match(d).Groups[1].Value)];
+
+    /// <summary>What is wrong with a pull request's pictures, one line each. files is what it changed, forward
+    /// slashes; sizeOf is a picture's size in bytes by its name in site/public, or -1 when it is not there.</summary>
+    public static string[] Problems(string? body, IEnumerable<string> files, int number, Func<string, long> sizeOf)
+    {
+        var note = PrNote.Read(body);
+        if (!note.Found || note.None) return [];
+        var problems = new List<string>();
+        var names = Names(note);
+        foreach (var name in names)
+        {
+            var size = sizeOf(name);
+            if (size < 0) problems.Add($"the picture {name} is not in site/public, so the news post would wait for it for ever. python scripts/dev/News-Picture.py puts one there.");
+            else if (size > MaxBytes) problems.Add($"the picture {name} is {size:N0} bytes, and the launcher shows none over {MaxBytes:N0}. python scripts/dev/News-Picture.py makes it smaller.");
+        }
+        var why = Without.Match(Comment.Replace(body ?? "", ""));
+        if (names.Length > 0 && why.Success) problems.Add("the note has a picture and a \"No picture:\" line; keep the one that is true.");
+        else if (why.Success && why.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 3) problems.Add("the \"No picture:\" line does not say why.");
+        var screens = files.Where(f => Screen.IsMatch(f)).ToArray();
+        if (number >= FirstPullRequest && screens.Length > 0 && names.Length == 0 && !why.Success)
+            problems.Add($"this changes what people look at ({string.Join(", ", screens.Take(3))}{(screens.Length > 3 ? $" and {screens.Length - 3} more" : "")}) and its note has no picture. Put one under the headline (docs/NEWS-PICTURES.md says how), or, when nothing looks different, a line \"No picture: <why>\".");
+        return [.. problems];
+    }
 }
 
 /// <summary>The "Release note:" line of a pull request body (#5179), outside any HTML comment.</summary>

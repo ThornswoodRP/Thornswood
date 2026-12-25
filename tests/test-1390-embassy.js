@@ -287,24 +287,42 @@ if (block && RECIPES && ADMIN_ITEMS) {
   {
     const env = load({});
     const E = env.E;
-    const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = here(actorId);', '\n  }\n');
-    const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd) {', '\n  }\n');
+    // The lock key acts on the building at the door, or the base behind a public dungeon's door (#9587).
+    const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = keyBuilding(here(actorId));', '\n  }\n');
+    const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
     // A door press is touched(): openedDoor() (the deed and the renewal), then doorLine() (#1637).
     // openedDoor writes the door through noteDoor since #6980, so the two go together.
     const touchedSrc = slice(gm, '  function noteDoor(actorId, doorDesc) {', '\n  }\n') +
                        slice(gm, '  function openedDoor(actorId, doorDesc) {', '\n  }\n');
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
+    // A faction's Legend is asked about first at a claim and at the door (#8110).
+    // A public dungeon's door acts on the base behind it (#9587): test-9587-copy-base.js holds that.
+    // What nobody may hold is asked first (#10188); the embassy is a building, not a gate or the creation room.
+    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       slice(gm, '  function nobodysPlace(building) {', '\n  }\n') +
+                       '\nfunction isCreationRoom() { return false; }\nfunction isDungeonGate() { return false; }\n' +
+                       slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +
+                       slice(gm, '  function keyBuilding(building) {', '\n  }\n') +
+                       slice(gm, '  function isCopyBase(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
+    const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
+                    slice(gm, '  function isCityEntrance(building) {', '\n  }\n') +
+                    // A palace is claimed as a city entrance is (#5969); the embassy is none.
+                    '\nvar PALACE_BUILDING = {};\n' +
+                    slice(gm, '  function isPalace(building) {', '\n  }\n') +
+                    slice(gm, '  function isStewardsClaim(building) {', '\n  }\n') +
+                    slice(gm, '  function stewardsClaimIs(building) {', '\n  }\n');
     yes('B2 claim, evict, the door press and the line at the door are in the property block',
-        !!claimSrc && !!evictSrc && !!touchedSrc && !!lineSrc && !!ownSrc);
+        !!claimSrc && !!evictSrc && !!touchedSrc && !!lineSrc && !!ownSrc && !!dungeonSrc);
     function claimAt(building, held) {
       const told = [];
       const claims = {};
       if (held) claims[building] = held;
-      const fn = new Function('globalThis', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
+      const fn = new Function('g', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
         'giveDeed', 'plog', 'lapseDays', 'issueMaster', 'masterHandedLine',
-        'var deedCut = 0;\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
+        // A claim starts a week of upkeep (#4564): tests/test-4564-upkeep.js holds the rest.
+        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
       const claim = fn({ __thornswoodEmbassy: E }, function () { return building; }, function () { return claims[building] || null; },
         function (b) { return b; }, { get: function () { return { name: 'Bjorn' }; } }, function () { return null; },
         claims, function () { return true; }, function () { }, function () { return true; }, function () { }, function () { return 14; },
@@ -332,12 +350,15 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'isSteward', 'here', 'holderOf', 'nameOf', 'claims', 'save', 'pushAll', 'plog',
         'redrawPanel', 'OFFICE_AT_DOOR', 'notStewardHere', 'isStaffHere', 'settleAs',
         // What an evicted holder owed stays theirs (#3950): tests/test-3893-rent-arrears.js; no rent here.
-        'keepOwed', evictSrc + '\nreturn evict;');
+        'keepOwed',
+        // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
+        'claimEnded', evictSrc + '\nreturn evict;');
       // Staff at any door (settleAs, #2551) is test-2551-building-holds.js's: here the steward settles as steward.
       const evict = fn({ __thornswoodEmbassy: E }, function () { return true; }, function () { return building; },
         function () { return claims[building] || null; }, function (b) { return b; }, claims,
         function () { }, function () { }, function () { }, function () { }, 'Stand at the door.', function () { return null; },
-        function () { return false; }, function () { return { as: 'steward' }; }, function () { });
+        function () { return false; }, function () { return { as: 'steward' }; }, function () { },
+        function () { });
       evict(0x14, STEWARD, function (p, line) { told.push(line); });
       return { told: told.join(' '), claims: claims };
     }
@@ -354,14 +375,19 @@ if (block && RECIPES && ADMIN_ITEMS) {
       if (held) { claims[building] = held; }
       const fn = new Function('globalThis', 'buildingOf', 'g', 'mp', 'DOOR_PROPERTY', 'plog', 'push', 'holderOf', 'holdsDeed',
         'groundHere', 'claims', 'save', 'pushAll', 'nameOf', 'notify', 'say', 'refrIdOfDoor',
-        'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', touchedSrc + '\nreturn openedDoor;');
+        'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil', 'upkeepAtDoor',
+        // A group's hall board (#9838) is game/tests/test-scenario-office.js's.
+        'hallMoved',
+        dungeonSrc + '\n' + touchedSrc + '\nreturn openedDoor;');
       const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
         'thornswoodDoor', function () { }, function () { }, function () { return claims[building] || null; }, function () { return true; },
         function () { return null; }, claims, function () { return true; }, function () { }, function (b) { return b; },
         function () { }, function () { }, function () { return 0; },
         // Master keys and the runner's notice are covered by their own harnesses.
-        function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {});
+        function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {},
+        // The upkeep a deed carries over (#4564) is tests/test-4564-upkeep.js's.
+        function () { return 0; }, function () { }, function () { });
       touched(0x14, 'door');
       return claims;
     }
@@ -376,22 +402,26 @@ if (block && RECIPES && ADMIN_ITEMS) {
     // The line the lock key reads at the door just opened (#1637).
     function lineAt(building, held) {
       let line = null;
-      const fn = new Function('globalThis', 'mp', 'DOOR_PROPERTY', 'DOOR_MEMORY_MS', 'buildingOf', 'holderOf', 'holdsDeed',
+      const fn = new Function('g', 'mp', 'DOOR_PROPERTY', 'DOOR_MEMORY_MS', 'buildingOf', 'holderOf', 'holdsDeed',
         'nameOf', 'doorsOf', 'idOf', 'DOOR_LINE_PROPERTY', 'plog', 'doorLineStamp',
         // No cell door at the embassy (#502).
-        'jailHoldOf', 'isGuard', 'cellLocked', lineSrc + '\nreturn doorLine;');
+        'jailHoldOf', 'isGuard', 'cellLocked', 'ownClaimOf',
+        // The building's lock is the server's one lock (#9062), open here, on its one way in; who may turn it is the holder.
+        'buildingLocked', 'mayTurn', 'waysIn', citySrc + '\n' + dungeonSrc + '\n' + lineSrc + '\nreturn doorLine;');
       const doorLine = fn({ __thornswoodEmbassy: E },
         { get: function () { return { door: 'door', at: Date.now() }; }, set: function (a, p, v) { line = v; } },
         'thornswoodDoor', 60000, function () { return building; }, function () { return held || null; },
         function () { return false; }, function (b) { return b; }, function () { return ['5cb0:The Great City of Solitude.esp']; },
         function () { return 0x5cb0; }, 'thornswoodDoorLine', function () { }, 0,
-        function () { return null; }, function () { return false; }, function () { return false; });
+        function () { return null; }, function () { return false; }, function () { return false; }, function () { return null; },
+        function () { return false; }, function (actorId, pid) { return !!held && held.by === pid; },
+        function (b) { return ['5cb0:The Great City of Solitude.esp']; });
       doorLine(0x14, 50);
       return line;
     }
     yes('B5 an empty embassy offers an ordinary claim', lineAt(EMBASSY, null).x === 'claim');
     yes('B5 and any other door nobody holds offers the claim as before', lineAt(HOUSE, null).x === 'claim');
-    yes('B5 a claim somebody made there before is still theirs to lock', lineAt(EMBASSY, { by: 50, locked: false }).x === 'lock');
+    yes('B5 a claim somebody made there before is still theirs to lock', lineAt(EMBASSY, { by: 50 }).x === 'lock');
   }
 
   // ------------------------------------------- the bench, by the roll --

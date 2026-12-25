@@ -38,6 +38,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 // The fork is the engine/skymp submodule (scripts/release/Where.ps1 has the
 // same rule; the old folder outside the repository went on 28 September).
@@ -69,16 +70,23 @@ function liftThrough(from, anchor, to) {
   return c < 0 ? null : src.slice(a, c + to.length);
 }
 
-// The fifteen events with a fixed name: eleven read out of
+// The eighteen events with a fixed name: eleven read out of
 // skymp5-server/cpp/server_guest_lib/gamemode_events on 24 September,
 // onSpellCast, which skymp #86 added for Overcharge (#2848), onDying,
 // which skymp #101 added to ask before a death (#1626), onCraftWork, which
-// fork #115 added for the time a craft takes (#3161), and
+// fork #115 added for the time a craft takes (#3161),
 // onEquipItemAttempt, which the fork added to ask before an item goes on
-// (#2262). The last two came with the pin at c5e01b53 (#4896).
-const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem',
-                'onEquipItemAttempt', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
+// (#2262), onPickUpItem, which fork #271 added to say what a pickup
+// gave (#6272), and onEffectPlacedActor and onEffectBanish, which fork #450
+// added to say what a magic effect's script placed (#9889) and which summoned
+// creature a Banish landed on (#9919). onCraftWork and onEquipItemAttempt came with the pin at
+// c5e01b53 (#4896).
+const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
+                'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
+const ROBBERY_EVENT = 'onRobberyCompleted';
+// onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
+const LOOT_EVENT = 'onLootTaken';
 // The Papyrus family: the engine calls mp['onPapyrusEvent:' + name] for each
 // of these. They are the server half of the fork's event list,
 // records\papyrus-events.json (issue #503), read out of every
@@ -91,7 +99,7 @@ const CONSOLE = ['additem', 'equipitem', 'placeatme', 'disable', 'mp'];
 // guard() counts its time through countSpent() since #385, so both are lifted.
 const guardSrc = lift('function guard(name, fn) {', '\n}\n') &&
   lift('function guard(name, fn) {', '\n}\n') + '\n' + (lift('function countSpent(name, began) {', '\n}\n') || '');
-const auditSrc = liftThrough('function auditProfile(refrId) {', 'mp.onDropItem = guard(', '\n});');
+const auditSrc = liftThrough('function auditProfile(refrId) {', 'mp.' + ROBBERY_EVENT + ' = guard(', '\n});');
 const handlersSrc = liftThrough('mp.onTakeItem = guard(', 'mp.onDropItem = guard(', '\n});');
 const listSrc = lift('  WHAT A CLIENT CAN ASK THIS SERVER, AND WHAT IT IS TOLD.', '*/');
 // The list with its line breaks and indents folded, so a phrase that wraps
@@ -141,7 +149,7 @@ yes('every one of them is built with guard() under its own name',
     }));
 yes('every one is an event the fork actually raises, so none of them is a handler that never fires',
     registered.every(function (h) {
-      return EVENTS.indexOf(h.name) !== -1 || isFamilyName(h.name);
+      return EVENTS.indexOf(h.name) !== -1 || h.name === ROBBERY_EVENT || h.name === LOOT_EVENT || isFamilyName(h.name);
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
@@ -174,19 +182,24 @@ if (handlersSrc !== null) {
   yes('the cuffs\' refusal is in the drop watcher at most once',
       dropSrc.split(CUFFS_DROP).length <= 2);
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
-      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 && /if\(questItemBlocked\(baseId\)\)return false;/.test(dropSrc));
-  yes('the take watcher refuses quest items and the original take limit',
-      (takeSrc.match(/\breturn\b/g) || []).length === 2 &&
-      /if\(questItemBlocked\(baseId\)\)return false;/.test(takeSrc) &&
+      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 &&
+      /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
+  // And gold out of a group's coffer by a member whose role may not take it (#9838),
+  // and a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
+  yes('the take watcher refuses quest items, a chest being picked up, the original take limit and a coffer\'s gold',
+      (takeSrc.match(/\breturn\b/g) || []).length === 4 &&
+      /if \(furnitureTake && furnitureTake\.leaving\(sourceRefrId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
+      /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&
+      /if \(officeNo\) \{\s*try \{ say\([^\n]*\n\s*catch \(error\) [^\n]*\n\s*return false;\s*\}/.test(takeSrc) &&
       takeSrc.indexOf('__thornswoodTakeLimit') !== -1);
 }
 
 // ---------------------------------------------------------------- the list --
 
 if (listSrc !== null) {
-  yes('the list names all fifteen events with a fixed name',
-      EVENTS.every(function (e) { return listSrc.indexOf(e) !== -1; }));
+  yes('the list names all fixed events and the completed robbery notice',
+      EVENTS.concat(ROBBERY_EVENT, LOOT_EVENT).every(function (e) { return listSrc.indexOf(e) !== -1; }));
   yes('the list names the Papyrus family by the name the engine looks up',
       listSrc.indexOf("mp['" + PAPYRUS_PREFIX + "<Name>']") !== -1);
   yes('the list names every Papyrus event the fork sends',
@@ -317,7 +330,7 @@ if (getNames === null) {
     if (lit) { literal.push(lit[1]); } else { runtime.push(g); }
   });
   literal.sort();
-  yes('the fifteen fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
+  yes('the sixteen fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
       JSON.stringify(literal) === JSON.stringify(EVENTS.slice().sort()));
 
   // The two families whose name is built when they fire, each checked by what
@@ -462,7 +475,7 @@ const BREEZEHOME = '165a7:Skyrim.esm';
 
 function world(opts) {
   opts = opts || {};
-  const lines = [], errors = [], writes = [];
+  const lines = [], errors = [], writes = [], alerts = [];
   const refs = {};
   refs[ALICE] = { profileId: 101, appearance: { name: 'Alice' }, worldOrCellDesc: BREEZEHOME };
   refs[BOB] = { profileId: 202, appearance: { name: 'Bob' }, worldOrCellDesc: BREEZEHOME };
@@ -475,7 +488,7 @@ function world(opts) {
   descs[ORE] = '71cf3:Skyrim.esm';
   descs[GOLD] = 'f:Skyrim.esm';
 
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (opts.everyReadThrows) { throw new Error('no such reference'); }
       if (!Object.prototype.hasOwnProperty.call(refs, id)) { throw new Error('no reference ' + id); }
@@ -486,7 +499,7 @@ function world(opts) {
       return descs[id] || '';
     },
     set: function () { writes.push(Array.prototype.slice.call(arguments)); }
-  };
+  });
   const fakeLog = function () {
     if (opts.logThrows) { throw new Error('disk full'); }
     lines.push(Array.prototype.slice.call(arguments).join(' '));
@@ -498,13 +511,14 @@ function world(opts) {
   const g = {};
   if (opts.prop) { g.__thornswoodProperty = opts.prop; }
   if (opts.takeLimit) { g.__thornswoodTakeLimit = opts.takeLimit; }
-  const make = new Function('mp', 'log', 'console', 'globalThis',
+  const make = new Function('mp', 'log', 'console', 'globalThis', 'alertOne',
                             require('./fixtures/ordinary-quest-items') + guardSrc + '\n' + auditSrc + '\nreturn mp;');
-  make(mp, fakeLog, fakeConsole, g);
+  make(mp, fakeLog, fakeConsole, g, function (...args) { alerts.push(args); });
   return {
     take: function () { return mp.onTakeItem.apply(null, arguments); },
     drop: function () { return mp.onDropItem.apply(null, arguments); },
-    lines: lines, errors: errors, writes: writes
+    robbed: function () { return mp[ROBBERY_EVENT].apply(null, arguments); },
+    lines: lines, errors: errors, writes: writes, alerts: alerts
   };
 }
 
@@ -513,6 +527,17 @@ const whiterunBox = {
 };
 
 if (guardSrc !== null && auditSrc !== null) {
+  const robbery = world({ prop: whiterunBox });
+  robbery.take(BOB, ALICE, GOLD, 3);
+  yes('a take request does not notify the target before the engine commits it', robbery.alerts.length === 0);
+  robbery.robbed(BOB, ALICE, GOLD, 3);
+  yes('a completed robbery alerts only the victim with no robber identity',
+      JSON.stringify(robbery.alerts) === JSON.stringify([[BOB, 'You have been robbed.', 'bad']]));
+  robbery.robbed(CHEST, ALICE, GOLD, 3);
+  robbery.robbed(BANDIT, ALICE, GOLD, 3);
+  robbery.robbed(ALICE, ALICE, GOLD, 3);
+  yes('chests, NPCs and self transfers do not create robbery banners', robbery.alerts.length === 1);
+
   // T1: an ordinary chest, which is what nearly every take is.
   {
     const w = world({ prop: whiterunBox });

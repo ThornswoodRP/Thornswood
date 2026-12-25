@@ -16,6 +16,13 @@
 // the real nativeTag and nativePublished against stand-ins for GitHub's
 // Release answer and the channel's newest setup program (#4825).
 //
+// THE LOCKED FILES (#4571). /api/play/locked sends one of the files the ship
+// root builds, from a channel's locked folder, only to a launcher the pass
+// route would let in: the same launcherLetIn, lifted and run the same way. It
+// is checked with real files in the temp folder: either channel's locked
+// folder answers, nothing in an assets folder does, and each refusal the pass
+// gives is given here too.
+//
 // THE SHARED PASS. One pass is written out below in full. makePass must produce
 // exactly it, and tests\test-join-pass-game.js checks the gamemode accepts
 // exactly it, so the site and the game server cannot drift apart on the format.
@@ -78,10 +85,20 @@ const HELPERS = [
   src.slice(src.indexOf('const PLAY_BODY_MS'), src.indexOf('\n', src.indexOf('const PLAY_BODY_MS'))),
   grab('class BodyFailed'), grab('function passBodyFailure('), grab('function within('), grab('function standingLate('),
   // The one 503 body every launcher door sends when Discord did not answer (#1164).
-  grab('function discordUnasked(')
+  grab('function discordUnasked('),
+  // The launcher and the account, which /api/play/locked asks too (#4571).
+  grab('async function launcherLetIn(')
 ];
 yes('the pass helpers are in server.js where this expects them', HELPERS.every(function (h) { return h.length > 10; }));
 const ROUTE = grab("  if (p === '/api/play/pass' && req.method === 'POST') {");
+const LOCKED = grab("  if (p === '/api/play/locked' && req.method === 'POST') {");
+yes('the /api/play/locked route is in server.js, before the signed in gate for /api/ (#4571)', LOCKED.length > 100 &&
+    src.indexOf("if (p === '/api/play/locked'") < src.indexOf("  if (p.startsWith('/api/')) {"));
+yes('  and it asks launcherLetIn, the pass route\'s own checks', /await launcherLetIn\(t, server, said, by\)/.test(LOCKED) &&
+    /await launcherLetIn\(t, server, said, by\)/.test(ROUTE));
+const ASSETS = grab("  if (feedAsset && req.method === 'GET') {");
+yes('  and the open /feed/assets route never reads a locked folder', ASSETS.length > 100 && !/locked/.test(ASSETS) &&
+    /path\.join\(ROOT, feedAsset\[1\], 'assets'\)/.test(ASSETS));
 yes('the /api/play/pass route is in server.js', ROUTE.length > 100);
 yes('the route sits before the signed in gate for /api/', src.indexOf("if (p === '/api/play/pass'") > 0 &&
     src.indexOf("if (p === '/api/play/pass'") < src.indexOf("  if (p.startsWith('/api/')) {"));
@@ -137,7 +154,8 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 async function ask(o) {
   const env = {
-    p: '/api/play/pass', req: { method: 'POST' }, res: {},
+    p: o.p || '/api/play/pass', req: { method: 'POST' }, res: {},
+    chars: require('../lib/characters'),
     body: async function () { return JSON.stringify(o.body); },
     // The route reads its body as an object (lib/http.js, #4382).
     bodyObject: async function () {
@@ -186,12 +204,14 @@ async function ask(o) {
     newestSetup: function (ch) { return (o.setups && o.setups[ch]) || null; },
     // Which PC asked (#6278, pcs.js): kept here so a check can read it.
     notePc: function (account, pc) { (o.pcs = o.pcs || []).push([account, pc]); return true; },
+    isFile: function (f) { try { return fs.statSync(f).isFile(); } catch (e) { return false; } },
+    streamFile: function (r, f, c, h) { sent = { code: c, file: f, headers: h, obj: {} }; return sent; },
     sendJson: null
   };
   let sent = null;
   env.sendJson = function (r, c, obj) { sent = { code: c, obj: obj }; return sent; };
   const names = Object.keys(env);
-  const fn = new AsyncFunction(names.join(','), HELPERS.join('\n') + '\n' + ROUTE + '\nreturn "fell through";');
+  const fn = new AsyncFunction(names.join(','), HELPERS.join('\n') + '\n' + (o.route || ROUTE) + '\nreturn "fell through";');
   const r = await fn.apply(null, names.map(function (n) { return env[n]; }));
   return sent || { code: 0, obj: { fell: r } };
 }
@@ -317,10 +337,9 @@ async function main() {
   // One character, not the account (#1010).
   const P = { body: { ticket: '111', profileId: 700, version: '1.1.102' }, linked: MINE };
   r = await ask(Object.assign({}, P, { pk: { 700: { at: 1, by: 'Aela', why: 'died in the siege' } } }));
-  yes('a character staff killed for good is refused with why pk, and no pass', r.code === 403 && r.obj.why === 'pk' && !r.obj.pass);
-  yes('and told it cannot be played again and to pick or make another, without staff\'s reason',
-      /died for good and cannot be played again/.test(r.obj.message) && /make a new one/.test(r.obj.message) &&
-      r.obj.message.indexOf('siege') < 0);
+  // Played on in the Soul Cairn (#7475): the dead get a pass, and staff's reason stays theirs.
+  yes('a character staff killed for good gets its pass, for the Soul Cairn', r.code === 200 && readPass(r.obj.pass).p === 700);
+  yes('and the answer carries none of staff\'s reason', JSON.stringify(r.obj).indexOf('siege') < 0);
   r = await ask(Object.assign({}, P, { body: { ticket: '111', profileId: 701, version: '1.1.102' },
                                        pk: { 700: { at: 1 } } }));
   yes('the same account\'s other character still gets a pass', r.code === 200 && readPass(r.obj.pass).p === 701);
@@ -338,6 +357,9 @@ async function main() {
   yes('a character ban that has run out lets it back at once', r.code === 200);
   r = await ask(Object.assign({}, P, { bans: { 'p:700': { until: 0, why: 'for good' } } }));
   yes('a character ban for good holds', r.code === 403 && /for good/.test(r.obj.message));
+  r = await ask(Object.assign({}, P, { pk: { 700: { at: 1 } }, bans: { 'p:700': { until: 0, why: 'haunting' } } }));
+  yes('a dead character banned by itself as well is refused, the ban and its why (#7475)',
+      r.code === 403 && r.obj.why === 'banned character' && !r.obj.pass && /haunting/.test(r.obj.message));
 
   // ---- Velopack launchers (#4825) ----
   const DEVREL = { tag_name: 'build-20261102.3', draft: false, assets: [{ name: 'releases.dev.json', state: 'uploaded' }] };
@@ -382,10 +404,52 @@ async function main() {
                   releases: { 'main-build-1.3.0': Object.assign({}, MAINREL, { tag_name: 'main-build-1.3.0' }) }, setups: SETUP });
   yes('  and on main once main-build-1.3.0 is out with releases.main.json', r.code === 200);
 
+  // ------------------------------------------------ the locked files (#4571)
+  feed('feed', { launcherVersion: '1.1.102', minLauncher: '1.1.102' });
+  feed('feed-dev', { launcherVersion: '1.1.102.3', minLauncher: '1.1.102.3' });
+  const body = Buffer.from('a built body, part Bethesda\'s');
+  const sha = crypto.createHash('sha256').update(body).digest('hex');
+  const open = Buffer.from('an ordinary file of a release');
+  const openSha = crypto.createHash('sha256').update(open).digest('hex');
+  fs.mkdirSync(path.join(FEEDROOT, 'feed-dev', 'locked'), { recursive: true });
+  fs.writeFileSync(path.join(FEEDROOT, 'feed-dev', 'locked', sha), body);
+  fs.mkdirSync(path.join(FEEDROOT, 'feed', 'assets'), { recursive: true });
+  fs.writeFileSync(path.join(FEEDROOT, 'feed', 'assets', openSha), open);
+  const lk = function (b, extra) { return Object.assign({ p: '/api/play/locked', route: LOCKED, body: b }, extra || {}); };
+
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '1.1.102' }));
+  yes('locked: a main launcher let in gets the file from dev\'s locked folder', r.code === 200 &&
+      r.file === path.join(FEEDROOT, 'feed-dev', 'locked', sha) && r.headers['content-length'] === body.length &&
+      /no-store/.test(r.headers['cache-control']) && /private/.test(r.headers['cache-control']));
+  r = await ask(lk({ ticket: '111', sha256: sha.toUpperCase(), channel: 'dev', version: '1.1.102.3' }, { standing: { '111': { dev: true, devBuild: true } } }));
+  yes('locked: a dev launcher with a dev account gets it too, the sha256 in any case', r.code === 200 && !!r.file);
+  r = await ask(lk({ sha256: sha, version: '1.1.102' }));
+  yes('locked: no ticket is 401, not linked', r.code === 401 && r.obj.why === 'link' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: 'abc', version: '1.1.102' }));
+  yes('locked: no sha256 is 400', r.code === 400 && r.obj.why === 'sha256' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '1.1.101' }));
+  yes('locked: a launcher the pass would refuse as too old is refused the same way', r.code === 403 && r.obj.why === 'update' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '9.9.9' }));
+  yes('locked: and one Thornswood never published', r.code === 403 && r.obj.why === 'unknown launcher' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '1.1.102' }, { standing: { '111': { play: false } } }));
+  yes('locked: an account with no role that plays is refused, with the pass\'s sentence', r.code === 403 && r.obj.why === 'role' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '1.1.102' }, { standing: { '111': { banned: true } } }));
+  yes('locked: a banned account is refused', r.code === 403 && r.obj.why === 'banned' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '1.1.102' }, { standing: { '111': { inGuild: false } } }));
+  yes('locked: an account not in the Discord is refused', r.code === 403 && r.obj.why === 'guild' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, channel: 'dev', version: '1.1.102.3' }));
+  yes('locked: dev without a dev build role is refused', r.code === 403 && r.obj.why === 'dev' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: sha, version: '1.1.102' }, { standing: { '111': { lookupFailed: 'down', play: false } } }));
+  yes('locked: Discord not answering is a 503, never the file', r.code === 503 && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: openSha, version: '1.1.102' }));
+  yes('locked: a file in an assets folder is never sent from here: 404', r.code === 404 && r.obj.why === 'missing' && !r.file);
+  r = await ask(lk({ ticket: '111', sha256: '0'.repeat(64), version: '1.1.102' }));
+  yes('locked: a file neither locked folder has is 404, with a sentence', r.code === 404 && /Tell staff/.test(r.obj.message));
+
   try { fs.rmSync(FEEDROOT, { recursive: true, force: true }); } catch (e) { }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 }
 
-main().catch(function (e) { console.log('FAIL  threw: ' + (e && e.stack ? e.stack : e)); process.exitCode = 1; });
+main().catch(function (e) { console.log('FAIL  threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

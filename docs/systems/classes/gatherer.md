@@ -1,9 +1,9 @@
 # Gatherer
 
-Reagents out of the world. Food plants are the farmer's. 46 names,
-105 placed plants.
+Reagents out of the world. Food plants are the farmer's.
 
-Every name: [lists/gatherer.md](../lists/gatherer.md).
+Every name, and how many names and placed plants the current build
+holds: [lists/gatherer.md](../lists/gatherer.md).
 
 ## The rank of a plant
 
@@ -56,14 +56,18 @@ the plant's rank is the same: nothing is taken.
 ## Wheat, nirnroot, and the hive
 
 Wheat (`bb953:Skyrim.esm`, TreeFloraWheat01) is in the reagent table
-at advanced, gold 5, and it is also a crop with a 135 minute grow.
+at advanced, gold 5, and it is also a crop with a 45 minute grow.
 The crop wins. A gatherer who presses it is not handed the wheat.
 See [Farmer](farmer.md).
 
 Nirnroot that the plant table ranked is expert, because the produce
 sells above 12 gold. Red nirnroot (`b6fb9:Skyrim.esm`) is an activator
-the plant pass does not read. It is answered by hand, with no rank:
-any gatherer, 1 red nirnroot, the same ten minutes. The ordinary
+the plant pass does not read. Eight of them in Blackreach are the
+[crimson work](../merchant-crimson-work.md), which the Winterhold
+Alchemist offers a Gatherer: a press on one of those eight is refused
+until that work is taken, and the [quests page](../quests.md) lists it.
+Any other red nirnroot is answered by hand, with no rank: any gatherer,
+1 red nirnroot, the same ten minutes. The ordinary
 nirnroot activator (`e1fb2:Skyrim.esm`) is the same kind of record.
 If the generated table already has that base, the table's rank is
 the one that applies. If it does not, the hand row has no rank and
@@ -72,6 +76,15 @@ any gatherer may take it.
 The beehive this server placed (`dbf8b3:Thornswood-Content.esp`) is
 the farmer's, the same as a world beehive on the harvest list. See
 [Farmer](farmer.md). A press from a gatherer does not take the comb.
+
+## The Sleeping Tree's sap
+
+The spigot the giants tapped into the Sleeping Tree, at Sleeping Tree
+Camp, gives Sleeping Tree Sap to an expert gatherer (Patrick, 22
+December 2026, issue 9760). Press E on it. A lower gatherer is told the
+rank. Like a hunter's rack, it waits by its rank once it is tapped, an
+hour at expert, for every gatherer, and a higher rank takes more at a
+time. Five Apotheus pieces ask for the sap.
 
 ## Torchbugs
 
@@ -102,8 +115,8 @@ deathbell, dragon's tongue, fly amanita, giant lichen, glowing
 mushroom, mora tapinella, scaly pholiota, snowberry, and swamp fungal
 pod are advanced. Bleeding
 crown, blisterwort, and nightshade are expert. Rot scale, screaming
-maw and thorn hook are Creation Club plants, and Thornswood is Special
-Edition only, so nobody gathers them.
+maw and thorn hook are Creation Club plants from Rare Curios, which
+Thornswood allows and does not load, so nobody gathers them.
 
 Cabbage, carrot, gourds, leek, potato, and wheat are the farmer's
 crops, in a homestead's garden planter as much as in a field. A

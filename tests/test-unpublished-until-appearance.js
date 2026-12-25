@@ -25,6 +25,7 @@
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -74,13 +75,13 @@ yes('a blank name is not the gate',
 {
   const faces = {};
   const throws = {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key !== 'appearance') { return null; }
       if (throws[id]) { throw new Error('no appearance property'); }
       return faces[id];
     }
-  };
+  });
   const publishedForOthers = new Function('mp', 'hasStoredAppearance',
     'return ' + pubSrc)(mp, hasStoredAppearance);
   yes('publishedForOthers is false while appearance is missing',
@@ -99,9 +100,9 @@ yes('a blank name is not the gate',
   const states = {};
   let shift = 0, closed = 0, opened = 0, said = 0;
   const faces = {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) { return key === 'appearance' ? (faces[id] || null) : null; }
-  };
+  });
   const beginChoosing = new Function(
     'mp', 'log', 'hasStoredAppearance', 'setChargen', 'giveShift',
     'closeRaceMenu', 'openCreation', 'tellOnce', 'CHOOSE_REMIND_MS', 'Date',
@@ -163,14 +164,14 @@ function tick(opts) {
   const firstSeen = new Map([[actorId, opts.state.seenAt || 1]]);
   const appearance = opts.appearance === undefined ? null : opts.appearance;
   const state = opts.state;
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key === 'pos') { return opts.pos || [0, 0, 0]; }
       if (key === 'angle') { return opts.angle || [0, 0, 0]; }
       return null;
     },
     setRaceMenuOpen: function () { out.asks++; }
-  };
+  });
   const tellOnce = function (id, step, text) {
     if (!state.told) { state.told = {}; }
     if (state.told[step]) { return false; }
@@ -357,7 +358,7 @@ function stuck(at) {
   const store = {};
   const clock = { now: 1700000000000 };
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -370,7 +371,7 @@ function stuck(at) {
       if (!store[id]) { store[id] = {}; }
       store[id][key] = v;
     }
-  };
+  });
   new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'say', 'notify',
@@ -406,6 +407,8 @@ function stuck(at) {
       !((store[0xff000001].thornswoodNear || {}).w || {})['ff000099']);
 
   store[0xff000099].appearance = { name: '' };
+  // A friend, so the row says the name they have (#7476).
+  g.__thornswoodSocial.addFriend(0xff000001, 0xff000099);
   g.__thornswoodSocial.nearTick();
   const shown = ((store[0xff000001].thornswoodNear || {}).w || {})['ff000099'];
   yes('after a face is stored they are on the list', !!shown);

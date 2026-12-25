@@ -38,7 +38,7 @@ stamina and health recovery at -20%. The price moves through the value
 the game's own Fortify Restoration moves. Nobody has yet cast five in a
 row in the game to read the magicka each one asked for. The strain is
 kept in memory, so a restart ends it, and when you come back into the
-world the server sends your K panel as it stands at that moment, so
+world the server sends your Esc menu as it stands at that moment, so
 none of it is left on you (issue #1642).
 
 Withered is in the server. The server hears every potion a person

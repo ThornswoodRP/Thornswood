@@ -204,7 +204,7 @@ $r = OnGitHub @{} @{ envs = $anyBranch }
 Yes 'environments any branch may use: DIFFERS with each' ($r.Code -eq 0 -and $r.Out -match 'Check-GitHubSettings::DIFFERS 5' -and $r.Out -match 'differs: environment board deploys from any, and the record says branch main')
 $r = OnGitHub @{} @{ envCode = 403; envs = '{"message":"Resource not accessible by integration"}' }
 Yes 'environments the run''s token may not list: said as not read, and no environment called missing' ($r.Out -match 'not read: environments: GET environments answered HTTP 403' -and $r.Out -notmatch 'is in the record and not on GitHub')
-$r = OnGitHub @{} @{ content = '{"ok":true,"lines":["records/build-runners.json: GitHub matches it"],"changed":0,"differs":0}' }
+$r = OnGitHub @{} @{ content = '{"ok":true,"lines":["records/pr-build-runners.json: GitHub matches it"],"changed":0,"differs":0}' }
 Yes 'a service older than #3534: exit 1, says to put main''s on the box' ($r.Code -eq 1 -and $r.Out -match 'older than #3534')
 $r = OnGitHub @{} @{ code = 403; content = '{"ok":false,"lines":["refused: the token is from the workflow x"]}' }
 Yes 'the service refusing: exit 1 with its lines' ($r.Code -eq 1 -and $r.Out -match '::error title=Check-GitHubSettings::the box''s admin service said no \(HTTP 403\)%0Arefused')

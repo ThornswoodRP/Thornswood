@@ -300,6 +300,7 @@ $ThornswoodRestartSteps = [ordered]@{
 }
 $ThornswoodRestartFailLines = @(
   '^BOT NOT RESTARTED',
+  '^SITE NOT RESTARTED',
   '^BOT HAS NOT SAID IT IS CONNECTED',
   '^SITE DID NOT COME BACK',
   'CANNOT READ THE SERVER'
@@ -382,8 +383,12 @@ function Restart-ThornswoodSite([string]$Root, [string]$Task, [int]$Port = 3001,
     Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like ('*' + $leaf + '*') } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }
   Start-Sleep -Seconds 1
-  Start-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  # A refusal is said with Windows' answer, and nothing is waited for (#9712).
+  $started = $true
+  try { Start-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { $started = $false; $out += ('SITE DID NOT COME BACK on ' + $Port + ': the task ' + $Task + ' would not start: ' + $_.Exception.Message) }
   $null = Clear-ThornswoodHold -Target $Task
+  if (-not $started) { return $out }
   $said = @()
   for ($i = 0; $i -lt $WaitSeconds; $i += 2) {
     Start-Sleep -Seconds 2

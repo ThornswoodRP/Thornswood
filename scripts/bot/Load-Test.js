@@ -88,7 +88,9 @@ function siteThatSaysYes() {
 }
 
 // The voice service from this checkout, in its own folder under the load
-// copy, with the sampler in it; resolves once it says it listens.
+// copy, with the sampler in it; resolves once it says it listens on port, with
+// the port it said as proc.port. Given port 0 it takes the port the service
+// bound and says (#7364), so no other process can take it first.
 function startVoice(root, port, site, sampler, sampleFile, log) {
   const dir = path.join(root, 'voice-service');
   fs.mkdirSync(dir, { recursive: true });
@@ -110,7 +112,8 @@ function startVoice(root, port, site, sampler, sampleFile, log) {
   return new Promise((ok, bad) => {
     const late = setTimeout(() => { clearInterval(look); bad(new Error('the voice service did not say it listens within 30 s:\n' + said.slice(-2000))); }, 30000);
     const look = setInterval(() => {
-      if (new RegExp('listening on \\S+:' + port).test(said)) { clearTimeout(late); clearInterval(look); ok(proc); }
+      const m = /\[voice\] listening on \S+:(\d+)/.exec(said);
+      if (m && (port === 0 || Number(m[1]) === port)) { clearTimeout(late); clearInterval(look); proc.port = Number(m[1]); ok(proc); }
     }, 50);
     proc.on('exit', (c) => { clearTimeout(late); clearInterval(look); bad(new Error('the voice service stopped (exit ' + c + '):\n' + said.slice(-2000))); });
   });
@@ -509,7 +512,8 @@ async function run(o) {
   } finally {
     for (const w of workers) { try { w.send({ stop: true }); } catch (e) { log('a bot process had ended already: ' + e.message); } }
     if (proxy) { try { proxy.send({ stop: true }); } catch (e) { log('the proxy had ended already: ' + e.message); } }
-    await server.stop(60000);
+    const stopped = await server.stop(60000);
+    if (stopped) { log('the server did not stop cleanly: ' + stopped); }
     if (voice) { voice.kill(); }
     if (site) { site.server.close(); }
     doc.tail = server.tail.slice(-30);

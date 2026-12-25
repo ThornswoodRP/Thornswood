@@ -12,6 +12,8 @@ const people = [101, 102, 103, 104].map((profileId, i) => w.person(0xff004830 + 
 }));
 const [WALKER, RIDER, GUEST, GUIDE] = people;
 yes('the actual gamemode loads', w.boot());
+// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
+if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 people.forEach(w.arrive);
 w.run(30000);
@@ -49,7 +51,12 @@ w.ref(0xff304830, { base: start.base, type: 'NPC_', cell: start.world, pos: star
 seed(RIDER, start.world, [start.pos[0] - 500, start.pos[1], start.pos[2]]);
 const ride = carriages.ride(RIDER, 102, 'Solitude');
 yes('the actual carriage journey succeeds and takes the fare', ride.went && w.count(RIDER, 0xf) === 80);
-yes('the carriage starts a new trail immediately', trail(RIDER).length === 0 && stuck.backSpot(RIDER, here(RIDER)) === null);
+w.run(2000); // Let the actual pack-save receipt settle the ticket.
+const trip = w.box().__thornswoodProperty.rideJourney(102);
+yes('the paid ticket has a durable departure time', !!trip);
+if (!trip) throw new Error('Saved carriage ticket missing');
+w.run(Math.max(0, trip.at + trip.durationMs - w.now()) + 1000);
+yes('the carriage starts a new trail on arrival', trail(RIDER).length === 0 && stuck.backSpot(RIDER, here(RIDER)) === null);
 stuck.command(102, RIDER, w.now());
 yes('escape cannot undo the paid carriage trip', w.row(RIDER).worldOrCellDesc !== start.world ||
   Math.hypot(w.row(RIDER).pos[0] - start.pos[0], w.row(RIDER).pos[1] - start.pos[1]) > 1000);
