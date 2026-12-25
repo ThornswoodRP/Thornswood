@@ -1400,6 +1400,10 @@ issue where the card did.
   public Thornswood lore sites, not private claims.**
   (dec_oAvOcwat73XadyFIRkVLqA) 18 Dec 2026,
   [#4796](https://github.com/ThornswoodRP/Thornswood/issues/4796#issuecomment-7861991750).
+- **The first map marker list also marks Solitude's Abandoned Warehouse as the
+  Imperial Embassy, whether or not someone holds it as property.**
+  (dec_i4h8c2dJ-T8JMHNE3K7pWw) 20 Dec 2026,
+  [#9643](https://github.com/ThornswoodRP/Thornswood/issues/9643#issuecomment-7896925011).
 - **A commit is authored by the person the session works for, never by an
   AI**, so only the team and Dependabot are on the Contributors list
   (q-5231-identity). 1 Nov 2026,
