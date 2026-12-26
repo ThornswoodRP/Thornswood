@@ -144,9 +144,10 @@ WHAT IT PUTS IN THE PLUGIN
      its edit of it undone. Each of those is listed in the manifest
      (floorItems.heldByServer) and in the HELD_BY_SERVER table this
      writes (game/gamemode-tables, #5191), and the server holds it disabled
-     itself, the way it holds the three chopping blocks (#495). A cut actor
-     (1) standing in such a place is held off the same way
-     (refs.heldByServer).
+     itself, the way it holds the three chopping blocks (#495). A cut living
+     actor in such a place is held off the same way (refs.heldByServer).
+     A body placed dead has no server actor, so it uses the checked copy of
+     the place from below, like a kept actor (#8886, #10119).
 
   6. The forge recipes game/data/recost.json re-costs (Patrick, 21 October
      2026, A on #613, and B on #3115): each is the winning record with only
@@ -1527,6 +1528,14 @@ def picked_spot(src, e, base, rn, strings, what):
     pairs = copy_record(src, e, rn, strings, what, raw[:at] + raw[at + 1:])
     pairs.insert(at, (b'NAME', struct.pack('<I', own_or_gid(rn, base))))
     return pairs
+
+
+def actors_held_by_server(actors, in_blocked_place):
+    # A living actor in a never-copied place can be held off by the
+    # server. The engine never makes a reference for a placed corpse
+    # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
+    # step 6 checks the cell or world from below, as for kept actors.
+    return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
 
 
 def kept_off(pairs):
@@ -3852,9 +3861,7 @@ def build(data_dir, tables_dir=None):
                                  'Nothing was written.' % (src.name, e.fid))
         return cg
 
-    # A cut actor standing where a never-copied plugin wins the cell or world
-    # is held off by the server, for the floor items' reason (heldByServer).
-    for e in [e for e in actors if in_blocked_place(e)]:
+    for e in actors_held_by_server(actors, in_blocked_place):
         actors.remove(e)
         refs['disabled'].remove(actor_ref[(e.pi, e.fid)])
         refs['heldByServer'].append(actor_ref[(e.pi, e.fid)])
@@ -5669,8 +5676,7 @@ def verify(data_dir, plugin_bytes, manifest):
                 fails.append('missing or altered quest satchel %x' % fid)
         for (tag, key), entry in win.items():
             if tag == b'ACHR' and entry.flags & 0x200 and not entry.flags & (DISABLED | DELETED):
-                if desc_of(key, canon) not in manifest['refs']['heldByServer']:
-                    fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
+                fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
     found, parents = floor_scan(plugins, win, bases)
     bodies_off = sorted(desc_of(g, canon) for g, (e, kind) in found.items()
                         if kind == CORPSE_KIND and e.pi == last.index)
