@@ -47971,6 +47971,17 @@ module.exports = {
     });
   }
   var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  // #9580: the two marked end chests share a plain chest base. Match
+  // their references, never every small Dwarven chest in the room.
+  var BRONZE_REWARDS = {
+    'c76c9:skyrim.esm': { gold: [4, 8], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace']) },
+    '2a4126:thornswood-content.esp': { gold: [10, 20], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'steel sword', 'steel war axe', 'steel dagger']) }
+  };
+  function rollBronzeReward(tier, reward, rng) {
+    var weapon = reward.weapons[Math.floor(rng() * reward.weapons.length)];
+    return { tier: tier, gold: between(reward.gold, rng),
+      items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
+  }
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -48502,7 +48513,9 @@ module.exports = {
       whose boss is down is what that work asks for, whether or not the chest
       pays this press (its rest is the chest's, not the work's).
     */
-    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    if (boss && !(tier >= 2 && bossStanding(cell))) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
@@ -48517,7 +48530,6 @@ module.exports = {
     var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
-    var boss = BOSS_WORD.test(baseName);
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
     var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
@@ -48568,12 +48580,13 @@ module.exports = {
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
+      : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
     // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
     var freed = {};
     leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
     // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward ? uniqueFor(cell, tier, freed) : null;
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier, freed) : null;
     if (unique) {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
