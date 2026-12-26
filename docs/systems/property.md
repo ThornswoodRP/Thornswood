@@ -90,7 +90,8 @@ holds is refused, and says whose it is.
 
 Nobody claims the cellar where new characters are made, or a chest in it
 (Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
-either, or a gate standing inside one. Those doors offer no Claim, a
+either, or a gate standing inside one. This includes the gates and storage
+in the shared Tribune at the end of Labyrinthian. Those doors offer no Claim, a
 claim sent anyway is refused, and a steward or staff cannot grant them.
 
 ## City entrances
