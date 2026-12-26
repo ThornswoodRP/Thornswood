@@ -20,15 +20,13 @@
 # cannot pass by accident. pr_tasks.py's header says the rest.
 #
 # WHEN. Opened, pushed to, reopened, and edited: an edit to the body is how a
-# refused test task is fixed, so the edit runs it again. A newer event
-# cancels the older run of the same pull request. Started by hand on a
-# branch, it reads the open pull request whose head that branch is.
+# refused test task is fixed, so the edit runs it again. Started by hand on a branch,
+# it reads the open pull request whose head that branch is.
 #
 # WHERE THE BODY COMES FROM (#5900). A pull_request run's first attempt
 # checks the body its own event carries, handed to the step in env as
-# PR_EVENT_BODY, never pasted into its script. The concurrency group below
-# cancels it when a newer event on the pull request arrives, so that is the
-# body as it is now. It used to read the body back from GitHub instead, and
+# PR_EVENT_BODY, never pasted into its script. Each edit starts a new check
+# with its own copy. It used to read the body back from GitHub instead, and
 # when GitHub answered that read with a 503 the check failed the pull
 # request: the newest run on the head, it stood over an earlier run that had
 # passed, and nothing in the pull request had caused it. A re-run keeps its
@@ -72,9 +70,9 @@ permissions:
   contents: read
   issues: read
   pull-requests: read
-concurrency:
-  group: test-tasks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+# Give each required check its own run (#10239). When events arrive together,
+# a shared group can cancel the run GitHub counts as newest, even while it
+# waits for a runner. The merge queue checks the current body again.
 jobs:
   check:
     name: Test tasks in the pull request

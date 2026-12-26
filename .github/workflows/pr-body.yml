@@ -55,9 +55,9 @@ on:
 permissions:
   contents: read
   pull-requests: read
-concurrency:
-  group: pr-body-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+# Give each required check its own run (#10239). When events arrive together,
+# a shared group can cancel the run GitHub counts as newest, even while it
+# waits for a runner. The merge queue checks the current body again.
 jobs:
   release-note:
     name: Release note

@@ -94,10 +94,9 @@ bot/tests/test-5199-pr-tasks.py fails when the two stop matching.
                                         an engine fork pull request's body: its
                                         Thornswood blocks, as the pin carries them
 
-A pull_request run checks the body its own event carries (#5900): the
-workflow's concurrency group cancels it when a newer event on the pull
-request arrives, so that is the body as it is now, and reading it back from
-GitHub only added a read that could fail. When GitHub answered that read
+A pull_request run checks the body its own event carries (#5900). Edits
+start independent checks (#10239). Reading the body back from GitHub on
+every first attempt added a read that could fail. When GitHub answered that read
 with a 503, the check failed the pull request, and as the newest run on the
 head it stood over an earlier run that had passed. A re-run, the merge queue
 and a run started by hand read the body from GitHub, since their event
@@ -622,9 +621,8 @@ def _event_pr_head(repo, number, body):
 def from_event():
     """Whether this run checks the body its pull_request event carries
        (PR_EVENT_BODY) rather than reading it from GitHub (#5900). Only a
-       pull_request run's first attempt: the workflow's concurrency group
-       cancels it when a newer event on the pull request arrives, so its
-       event's body is the body as it is now. A re-run keeps its first
+       pull_request run's first attempt uses that event's snapshot. Each
+       edit starts its own run (#10239). A re-run keeps its first
        attempt's event, which an edit since may have left behind, and the
        merge queue and a run by hand carry no body; each of those reads it
        from GitHub, and fails closed when it cannot."""
