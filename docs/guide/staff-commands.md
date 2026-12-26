@@ -81,6 +81,13 @@ The other needs first account for their elapsed time. The selected value is then
 
 ## For yourself
 
+On Dev, staff with movement permission can use `/testroom` to enter QASmoke.
+Use `/testroom back` inside to return to the same spot and facing. The room
+has a forge, anvil, grindstone, armour bench, smelter, tanning rack, cooking
+spit, alchemy lab and enchanting table. Farming plots, mining, fishing,
+housing and the notice board still need separate fixtures. Use the ordinary
+locations for those checks. The command moves only the staff member using it.
+
 | Command | What it does |
 | --- | --- |
 | `/setneeds` | Set your own hunger, thirst, rest or temperature. Admins may name another character. |
