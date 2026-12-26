@@ -113,6 +113,7 @@ import json
 import os
 import re
 import sys
+import time
 import types
 import urllib.error
 import urllib.parse
@@ -535,13 +536,20 @@ def _get(token, path):
         headers={'Authorization': 'Bearer ' + token,
                  'Accept': 'application/vnd.github+json',
                  'X-GitHub-Api-Version': '2022-11-28'})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.loads(r.read().decode('utf-8'))
-    except urllib.error.HTTPError as e:
-        if e.code in (404, 410):
-            return None
-        raise
+    # #10014: GitHub may be briefly unavailable while reading a named
+    # issue. Retry only the interrupted GET. A final error still fails the
+    # check and a missing issue still has its usual meaning.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            e.close()
+            if e.code in (404, 410):
+                return None
+            if e.code != 503 or attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
 
 
 def github_reader(repo, token):
