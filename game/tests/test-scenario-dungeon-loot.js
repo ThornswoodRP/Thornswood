@@ -131,7 +131,13 @@ w.run(30000);
 const L = w.box().__thornswoodDungeonLoot;
 const GOLD = w.idOf('f:Skyrim.esm');
 function packSize(a) { return (w.row(a).inventory.entries || []).reduce(function (n, e) { return n + e.count; }, 0); }
-function ledger() { return w.readPrivate('dungeon-rewards-ledger.json') || { entries: {} }; }
+function ledger() {
+  const fs = require('fs'), path = require('path');
+  const source = fs.readFileSync(w.SRC, 'utf8');
+  const ctx = {require};
+  require('vm').runInNewContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'), source.indexOf('// NPC MERCHANT PURSES END')), ctx);
+  return ctx.createPrivateEconomyLedger(fs, path, {privDir:path.join(w.dir,'private'), dataDir:path.join(w.dir,'data')}, 'dungeon-rewards', []).load();
+}
 /*
   A press, and when the list of what it holds went up (#8989), its Take all,
   which the list's button sends as /loot all.
@@ -294,10 +300,8 @@ yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length ==
 const E8103 = w.box().__thornswoodDungeonEntry;
 const runsOf = function (a) { const r = ledger().entries['runs:' + (a >>> 0).toString(16)]; return r ? r.runs : []; };
 stand(CARA, CAVE, [40, -40, 0]);
-yes('G0 the door says the designer\'s chest and end chest gold for the tier (#8854) (' + E8103.view(CAVE, CARA, '').chests + ')',
-    /^Its chests hold 2 to 5 gold and supplies, the end chest 5 to 10 gold and a piece of low quality gear, and each fills again 30 minutes after it is opened\.$/.test(E8103.view(CAVE, CARA, '').chests));
-yes('G0 the door says a new character has all three runs (' + E8103.view(CAVE, CARA, '').note + ')',
-    /^You have 3 of 3 tier 1 runs left\./.test(E8103.view(CAVE, CARA, '').note));
+yes('G0 the door leaves chest contents and timing private', !('chests' in E8103.view(CAVE, CARA, '')));
+yes('G0 the door gives a new character three runs', E8103.view(CAVE, CARA, '').runsLeft === 3);
 w.run(31 * 60 * 1000);
 w.dice(0.5);
 const g1 = open(C1, CARA);
@@ -305,7 +309,7 @@ w.run(20 * 60 * 1000);
 const g1b = open(C1B, CARA);
 yes('G1 her first cave chest pays and starts a run, and a second chest there 20 minutes later keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
     g1.gold === 4 && g1b.gold === 4 && runsOf(CARA).length === 1 && runsOf(CARA)[0].chests.length === 2);
-yes('G1 the door says her run is still going', /^Your run here is still going for 30 minutes .* 2 of 3 tier 1 runs left after it\./.test(E8103.view(CAVE, CARA, '').note));
+yes('G1 the door shows two runs left without a chest timer', E8103.view(CAVE, CARA, '').runsLeft === 2 && !E8103.view(CAVE, CARA, '').note);
 w.run(11 * 60 * 1000);
 const g1c = open(C1, CARA);
 yes('G1 the first chest, full again 31 minutes on, does not pay her twice on one run (' + g1c.line + ')',
@@ -324,8 +328,8 @@ yes('G3 and the chest is left as it was', ledger().entries['3a100:Skyrim.esm'].a
 stand(ALDIS, CAVE, [40, 40, 0]);
 const g5 = open(C1, ALDIS);
 yes('G4 Aldis, who has runs left, is paid by it', g5.gold === 4);
-yes('G5 the door tells her they are used (' + E8103.view(CAVE, CARA, '').note + ')',
-    /used your three tier 1 runs/.test(E8103.view(CAVE, CARA, '').note) && E8103.view(T2, CARA, '').note === '');
+yes('G5 the count reaches zero and a higher tier alone has no counter',
+    E8103.view(CAVE, CARA, '').runsLeft === 0 && E8103.view(T2, CARA, '').runsLeft === null);
 w.respawn(DRAUGR);
 w.moveTo(DRAUGR, CAVE, [0, 260, 0]);
 w.dice(0.01);

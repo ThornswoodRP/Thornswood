@@ -2073,17 +2073,16 @@
     var dungeonTier = tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
-    var next = JSON.parse(JSON.stringify(ledger));
-    next.entries[reference] = {
+    var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
       left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
     };
-    try { storage.save(next); } catch (error) {
+    try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       return;
     }
-    ledger = next;
+    ledger.entries[reference] = body;
   }
 
   function onStand(actorId) {
@@ -2092,13 +2091,11 @@
     if (!reference) return;
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
-    var next = JSON.parse(JSON.stringify(ledger));
-    delete next.entries[reference];
-    try { storage.save(next); } catch (error) {
+    try { storage.saveBody(reference,null); } catch (error) {
       console.log('[dungeon] body clear failed: ' + error);
       return;
     }
-    ledger = next;
+    delete ledger.entries[reference];
   }
 
   function onBody(actorId, refrId) {
@@ -2169,6 +2166,14 @@
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
     var seconds = trapRestSeconds(cell);
+    // A worked-out ore seam changes stage too (#9001). Its own clock
+    // governs the new rock even in a room whose traps rest for longer.
+    var base = '';
+    try { base = String(mp.get(refrId, 'baseDesc') || ''); }
+    catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
+    if (typeof isVein === 'function' && isVein(base)) {
+      seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
+    }
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {

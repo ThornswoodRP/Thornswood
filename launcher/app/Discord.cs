@@ -1016,9 +1016,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The game has closed. minutes is how long it ran; why is "quit" when
-        /// the person closed it and "update" when the launcher closed it for a
-        /// release. Make the body before either the session or characters change.
+        /// The game has closed. minutes is how long it ran. A known Windows
+        /// exception is "crash" even if Crash Logger wrote nothing (#9556).
+        /// Keep "update" for releases and "quit" for other exits.
+        /// Make the body before either the session or characters change.
         /// </summary>
         public static string SessionEndBody(int profileId, double minutes, string why)
         {
@@ -1027,7 +1028,7 @@ namespace Thornswood
             if (session.Length == 0) session = Guid.NewGuid().ToString("N");
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
-            string reason = why == "update" ? "update" : "quit";
+            string reason = why == "update" || why == "crash" ? why : "quit";
             return Head(session, profileId) + PlayedJson() +
                    ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
                    ",\"why\":\"" + reason + "\"}";

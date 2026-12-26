@@ -56,7 +56,10 @@ function rig(random, seed, extraKeep, themes, rumours) {
   const ids = {};
   let nextId = 0x200;
   let saved=seed ? JSON.parse(JSON.stringify(seed)) : {version:1,entries:{}};
-  const storage={load:()=>JSON.parse(JSON.stringify(saved)),save:next=>{saved=JSON.parse(JSON.stringify(next));}};
+  const storage={saveBody(key,body) {
+    if(body) saved.entries[key]=JSON.parse(JSON.stringify(body));
+    else delete saved.entries[key];
+  },load:()=>JSON.parse(JSON.stringify(saved)),save:next=>{saved=JSON.parse(JSON.stringify(next));}};
 
   function idOf(desc) {
     if (!ids[desc]) { ids[desc] = nextId++; }
@@ -94,6 +97,9 @@ function rig(random, seed, extraKeep, themes, rumours) {
     'globalThis', 'mp', 'console', 'idOf', 'addItem', 'say',
     'Math', 'Date', 'Number', 'String', 'Object', 'Array', 'RegExp',
     'require','createPrivateEconomyLedger','withinResourceReach','addItemsAtomic','STAFF_DATA',
+    'const ORES_BY_BASE = {"10db60:Skyrim.esm":{name:"Iron Ore"}};\n' +
+    'function isVein(base) { return Object.prototype.hasOwnProperty.call(ORES_BY_BASE,base); }\n' +
+    'function depositBackMs(name) { return name === "Iron Ore" ? 900000 : 1800000; }\n' +
     'function isCarcass(desc){ return String(desc).indexOf("wolf")>=0; }\n' +
     'function raceEdidOf(id){ return (globalThis.__races || {})[id] || ""; }\n' +
     block + '\nreturn globalThis.__thornswoodDungeonLoot;');
@@ -622,6 +628,10 @@ if (block) {
     setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
   yes('the room is read with its case ignored, as the chests read it',
     setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.putActor(0x10ea9e, '3e908:Skyrim.esm');
+  api.store(0x10ea9e).baseDesc = '10db60:Skyrim.esm';
+  yes('the ore vein in Chillwind Depths rests for its own iron clock, not the room clock',
+    api.onDestructionStage(0x10ea9e, 0) && back(0x10ea9e) === 15 * 60);
   api.putActor(0x504, '142f0:Dragonborn.esm');
   yes('a later stage is not timed again (the engine asks for the reloot once)',
     api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);

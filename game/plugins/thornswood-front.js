@@ -8461,15 +8461,22 @@
     for (const key in tags) {
       if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
       const id = Number(key);
-      const ac = sp.Actor.from(sp.Game.getFormEx(id));
+      // Name tags carry server ids. As for the voice mark, read the
+      // copy actually drawn here, or there is no movement to measure.
+      const ref = localRef(id);
+      if (!ref) { continue; }
+      const ac = sp.Actor.from(ref);
       if (!ac) { continue; }
       const hex = id.toString(16);
       seen[hex] = true;
       const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
       const was = floatLast[hex];
-      floatLast[hex] = at;
-      if (!was) { continue; }
-      const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
+      const localId = ac.getFormID();
+      floatLast[hex] = { localId, at };
+      // A teleport can replace the copy between samples. It did not
+      // glide from the old copy's last spot to the new one's first.
+      if (!was || was.localId !== localId) { delete floatSaid[hex]; continue; }
+      const moved = Math.hypot(at[0] - was.at[0], at[1] - was.at[1], at[2] - was.at[2]);
       if (!(moved > 100)) { continue; }
       const speedRead = readFloat(ac, 'Speed');
       const speed = speedRead.value;

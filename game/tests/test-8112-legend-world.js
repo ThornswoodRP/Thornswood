@@ -269,7 +269,7 @@ let sealedView = null;
   const v = W.view();
   sealedView = v;
   yes('B: a waiting Legend\'s door says it is sealed, with no Enter', v.open === true && v.status === 'This place is sealed' &&
-    v.tier === 5 && v.canEnter === false && v.enemies === 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.');
+    v.tier === 5 && v.canEnter === false && v.access === 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.');
   const said = [];
   W.api.command(['/dungeon', 'enter', '5'], ME, 100, (p, line) => said.push(line));
   yes('B: and Enter there is refused, with the same words', !W.calls.length && said[0] === 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.');
@@ -277,15 +277,15 @@ let sealedView = null;
   W.api.pressed(ME, 0xd3, 'd3:Skyrim.esm');
   const c = W.view();
   yes('B: a cleared Legend says so, with the date, and that its chests do not fill again', c.status === 'This place is cleared' &&
-    c.enemies === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it.' &&
-    c.chests === 'Its chests do not fill again.' && c.canEnter !== false);
+    c.access === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it.' &&
+    !('chests' in c) && c.canEnter !== false);
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
   yes('B: and lets people in', W.calls.length === 1 && W.calls[0].self.desc === 'd3:Skyrim.esm');
 
   W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const o = W.view();
   yes('B: an open Legend is as before', !o.status && o.canEnter !== false &&
-    o.enemies === 'Its enemies have two and a half times the health and hit half again as hard.');
+    !('enemies' in o));
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
   yes('B: and its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
 }
