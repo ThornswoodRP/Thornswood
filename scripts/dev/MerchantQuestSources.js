@@ -31,7 +31,7 @@ function needsVanillaQuest(needs) {
 // job or another good on the same job must have an ungated source.
 function checkCommissionSources(rows,source) {
  const available=producerMinimum(source,true);
- const known=require('./CommissionQuestGates.json');
+ const known=source.commissionQuestGates;
  for(const row of rows) {
   if(row.kind!=='commission')continue;
   for(const good of row.goods) {

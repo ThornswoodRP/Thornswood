@@ -42,6 +42,7 @@ const activation = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchan
 const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).validateRankedQuests(
   JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-ranked-quests.json'),'utf8')),
   {legacy:quests.quests,roster:roster.merchants,roles,gates,
+   commissionQuestGates:require(path.join(root,'scripts/dev/CommissionQuestGates.json')),
    published:Object.fromEntries((Array.isArray(activation.commissions)?activation.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
