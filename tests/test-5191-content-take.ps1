@@ -86,13 +86,22 @@ try {
     try { TGit $tmp @('rev-parse', '--verify', '--quiet', 'no-such-revision-8700') | Out-Null } catch { $why = $_.Exception.Message }
     Check '0 a git step that fails stops with the step, its folder and how it ended' ($why -like "git rev-parse --verify --quiet no-such-revision-8700 in $tmp ended *")
 
-    # A copy of this checkout's commit, with a working tree to write over.
+    # A copy of this checkout's files, with a working tree to write over.
+    # Its history is the harness's own, two commits of the checkout's tree,
+    # so it is whole whatever checkout the harness runs in (#9959): a clone
+    # of a shallow checkout is shallow too, holds no parent of its commit,
+    # and Get-ContentBuild.ps1 reads a shallow checkout another way. The
+    # files come from the checkout's own object store, read in place.
     $repo = Join-Path $tmp 'repo'
-    TGit $tmp @('clone', '--quiet', '--shared', '--no-checkout', $root, $repo) | Out-Null
-    TGit $repo @('checkout', '--quiet', '--detach', (TGit $root @('rev-parse', 'HEAD'))[0]) | Out-Null
+    TGit $tmp @('init', '--quiet', $repo) | Out-Null
+    $objects = (TGit $root @('rev-parse', '--path-format=absolute', '--git-path', 'objects'))[0]
+    [IO.File]::WriteAllText((Join-Path $repo '.git/objects/info/alternates'), $objects + "`n")
     TGit $repo @('config', 'user.name', 'Test') | Out-Null
     TGit $repo @('config', 'user.email', 'test@thornswood.invalid') | Out-Null
-    $head = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    $tree = (TGit $root @('rev-parse', 'HEAD^{tree}'))[0]
+    $base = (TGit $repo @('commit-tree', $tree, '-m', 'the checkout before this branch'))[0]
+    $head = (TGit $repo @('commit-tree', $tree, '-p', $base, '-m', 'the checkout'))[0]
+    TGit $repo @('checkout', '--quiet', '--detach', $head) | Out-Null
 
     # ------------------------------------------------------------ 1. the key
     . (Join-Path $root 'scripts\mods\ContentPaths.ps1')
