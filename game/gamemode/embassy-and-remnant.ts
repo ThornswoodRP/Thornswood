@@ -9,9 +9,8 @@
   ("The Empire wanted the province and got a warehouse. This is that
   warehouse") and names none. EMBASSY_BUILDING is the answer suggested on
   #1390, the Abandoned Warehouse: the one warehouse in Solitude that is
-  not a shop and not the East Empire Company's, which the trading company
-  replaces. If Patrick names another building, that one line changes. The
-  property block uses ordinary saved ownership there (#7071); the embassy
+  neither a shop nor a Free Skyrim Trading Company warehouse.
+  If Patrick names another building, that one line changes. The property block uses ordinary saved ownership there (#7071); the embassy
   identity does not manufacture a claim after a reset. It is not a hold:
   nothing here makes a box, a board, a ledger or a mint, and Solitude's box
   and board stay Haafingar's.

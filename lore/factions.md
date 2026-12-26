@@ -43,11 +43,10 @@ only sleeping.
 
 ### The Free Skyrim Trading Company
 
-The Company rents its old East Empire warehouses from the Jarls, owns no pier
+The Company rents warehouses from the Jarls, owns no pier
 and no ship, and carries goods for anybody who pays. It takes its cut when a
-load arrives. Some of its doors still carry the old East Empire signs. Its
-carriers include the Salt-Sage line, the Brine Hall, and the Karth Mouth
-pilots. The [world guide](https://thornswood.net/world#trading-company)
+load arrives. Its carriers include the Salt-Sage line, the Brine Hall, and
+the Karth Mouth pilots. The [world guide](https://thornswood.net/world#trading-company)
 describes their routes and how the Company operates.
 
 *Playing here:* haulers, buyers, factors and guards for hire. Its head is

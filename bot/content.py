@@ -272,7 +272,7 @@ Ulfric Stormcloak died at the siege of Whiterun. The Imperial Legion withdrew, a
 
 ## Factions and trade
 
-The Free Skyrim Trading Company rents old East Empire warehouses and hires ships from the Salt-Sage line, the Brine Hall, and the Karth Mouth pilots.
+The Free Skyrim Trading Company rents warehouses from the Jarls and hires ships from the Salt-Sage line, the Brine Hall, and the Karth Mouth pilots.
 
 The [White Harbour Accord](<https://thornswood.net/world#accord>) is in force. It gives the Empire one embassy in Solitude. Skyrim's law holds outside its gate, and visitors inside have the protections of Imperial law. Neither side can seize someone across the gate.
 
