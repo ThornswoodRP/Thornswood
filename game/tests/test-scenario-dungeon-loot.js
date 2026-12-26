@@ -131,7 +131,13 @@ w.run(30000);
 const L = w.box().__thornswoodDungeonLoot;
 const GOLD = w.idOf('f:Skyrim.esm');
 function packSize(a) { return (w.row(a).inventory.entries || []).reduce(function (n, e) { return n + e.count; }, 0); }
-function ledger() { return w.readPrivate('dungeon-rewards-ledger.json') || { entries: {} }; }
+function ledger() {
+  const fs = require('fs'), path = require('path');
+  const source = fs.readFileSync(w.SRC, 'utf8');
+  const ctx = {require};
+  require('vm').runInNewContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'), source.indexOf('// NPC MERCHANT PURSES END')), ctx);
+  return ctx.createPrivateEconomyLedger(fs, path, {privDir:path.join(w.dir,'private'), dataDir:path.join(w.dir,'data')}, 'dungeon-rewards', []).load();
+}
 /*
   A press, and when the list of what it holds went up (#8989), its Take all,
   which the list's button sends as /loot all.
