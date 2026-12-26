@@ -418,7 +418,7 @@ if (HURT_SRC && DYING_SRC) {
   function client(storage) {
     const log = [];
     const sp = {
-      storage: storage || {},
+      storage: require('../../tests/fixtures/engine-storage')(storage),
       printConsole: function (s) { log.push('console ' + s); },
       Game: {
         getPlayer: function () { return pc; },

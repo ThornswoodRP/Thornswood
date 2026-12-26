@@ -111,7 +111,10 @@ try {
     fragments.length === 2 && fragments.reduce((total, fragment) => total + fragment.length, 0) === W.MAX_BYTES + 19);
   for (const [width, character] of [[2, '\u00a2'], [3, '\u96ea'], [4, '\u{1f600}']]) {
     const unicodeLog = path.join(dir, 'unicode-' + width + '.log'), unicode = 'U' + character.repeat(Math.ceil((W.MAX_BYTES + 300000) / width));
-    fs.writeFileSync(program, 'process.stdout.write(' + JSON.stringify(unicode) + ' + "\\n");');
+    // Write the same bytes to the pipe without writing a four-megabyte
+    // source file for the Windows runner to scan and Node to parse.
+    fs.writeFileSync(program, 'process.stdout.write("U" + ' + JSON.stringify(character) +
+      '.repeat(' + Math.ceil((W.MAX_BYTES + 300000) / width) + ') + "\\n");');
     const ranUnicode = cp.spawnSync(process.execPath, ['--require', preload, writer, '--log', unicodeLog, program], {
       cwd: dir, encoding: 'utf8', timeout: 15000, env: { ...process.env, TZ: 'UTC', CLOCK_FILE: clock }
     });
@@ -119,6 +122,12 @@ try {
     const unicodeText = unicodeFiles.flatMap(f => fs.readFileSync(f, 'utf8').split('\n'))
       .map(line => (/^\[2026-11-01T08:25:00\.000Z\] (.*)$/.exec(line) || [])[1])
       .filter(value => value !== undefined && !value.startsWith('[server-log]')).join('');
+    if (ranUnicode.status !== 0 || unicodeText !== unicode || unicodeFiles.length !== 2 ||
+        unicodeFiles.some(file => fs.statSync(file).size > W.MAX_BYTES)) {
+      console.error({ width, status: ranUnicode.status, error: ranUnicode.error && ranUnicode.error.code,
+        signal: ranUnicode.signal, stderr: ranUnicode.stderr.slice(-500), sizes: unicodeFiles.map(file => fs.statSync(file).size),
+        expectedBytes: Buffer.byteLength(unicode), actualBytes: Buffer.byteLength(unicodeText) });
+    }
     yes('an over-limit ' + width + '-byte Unicode record stays readable within the file-size bound', ranUnicode.status === 0 && unicodeText === unicode
       && unicodeFiles.length === 2 && unicodeFiles.every(file => fs.statSync(file).size <= W.MAX_BYTES));
   }

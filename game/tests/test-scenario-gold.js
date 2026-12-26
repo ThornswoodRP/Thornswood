@@ -45,6 +45,12 @@ const w = standIn.world({ name: 'gold', files: {
   'private/allowed.json': { profiles: [1000, 1002], people: [
     { id: 'acct-brenna', profiles: [1000], retired: [], slots: 2 }, { id: 'acct-corvin', profiles: [1002], retired: [], slots: 2 }] }
 } });
+// Both days run every timer on Main settings. Keep all the traders the
+// merchant ledger needs. Neither player interacts with the other placed NPCs.
+const catalogue = standIn.npcCatalogue();
+const population = catalogue.population;
+const traders = Object.assign({}, population, { keep: population.keep.filter(function (r) { return r[6] === 'trader'; }) });
+w.cast({ population: traders, types: catalogue.types });
 const WINDHELM = '3c:Skyrim.esm';
 const FRONT = w.idOf('11aeda:WindhelmSSE.esp');   // the front door of Jorn's Home, a way in
 const HOUSE = '115c21:WindhelmSSE.esp';            // Jorn's Home, the room behind it

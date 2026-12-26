@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-harmugstahl-tier-choices-remaining-runs-c5223aa8.webp",
+  "sha256": "c5223aa82f710c010f272936d53dacced16f5a42c71eed9515eb895c9be55783",
+  "what": "Harmugstahl tier choices, remaining runs and possible enemies",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

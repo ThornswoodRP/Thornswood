@@ -93,5 +93,34 @@ if (w.loaded()) {
   yes('a trader with no work rows also explains there is no work at the moment', /I have nothing for you at the moment\./.test(html));
   yes('ordinary buying and selling remain present when there is no guild work',
     (page.doc.querySelector('[data-mode="trade"]').click(), /Buy/.test(page.doc.getElementById('ts-merchant-body').innerHTML) && /Sell/.test(page.doc.getElementById('ts-merchant-body').innerHTML)));
+
+  // #9551: visit two actual cooks at entry rank. The previous positive case
+  // relied on a Master Hunter. This path presses the rendered commission
+  // button and sends its real quote back to the server.
+  w.box().mp.set(actor, 'thornswoodCharacter', { ...standing, ranks: { ...standing.ranks, hunter: 'novice' } });
+  const local = visit();
+  yes('the Whiterun Cook tells this novice when all work is locked or unavailable',
+    local.quests.length > 0 && !local.quests.some(q => q.canTake) &&
+    /I have nothing for you at the moment\./.test(render(local)));
+  const other = roster.merchants.find(row => row.role === 'Cook' && row.bookHold === 'solitude');
+  const spot = catalogue.population.keep.find(row => row[0] === other.reference);
+  w.box().mp.set(actor, 'locationalData', { cellOrWorldDesc: spot[2], pos: spot[3], rot: [0, 0, 0] });
+  w.activate(w.idOf(other.reference), actor); w.run(500);
+  const next = w.prop(actor, 'thornswoodMerchantView');
+  render(next);
+  const take = page.doc.querySelector('[data-action="take"]');
+  const offered = next.quests.find(q => q.canTake && q.kind === 'commission');
+  yes('a novice can take a quoted commission from the Cook in Solitude',
+    next.hold === 'solitude' && offered && take && take.getAttribute('data-quest') === offered.id);
+  if (take && offered) {
+    take.click();
+    const line = page.sent.at(-1);
+    yes('the button sends the price shown for that job', line === '/merchant quest take ' + offered.id + ' @' + offered.quotedUnit);
+    say(line);
+    const taken = w.prop(actor, 'thornswoodMerchantView');
+    yes('the trader accepts the quoted job and lists it as taken',
+      taken.quests.some(q => q.id === offered.id && q.state === 'open' && !q.canTake) &&
+      /data-work-page="taken" aria-pressed="true"/.test(render(taken)));
+  }
 }
 t.done(w);

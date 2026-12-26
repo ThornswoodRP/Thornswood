@@ -338,15 +338,19 @@ function rig(opts) {
 
   // The view's owner script holds the body, by name.
   {
-    const calls = [], state = {}, storage = { thornswoodControlsHeld: { fighting: 'cuffed' } };
+    const calls = [], state = {}, storage = require('../../tests/fixtures/engine-storage')();
     let dead = false, seen = 0;
     const made = world().props.thornswoodFishingView;
     const sp = { storage, browser: { executeJavaScript() {} }, Game: { getPlayer: () => ({ isDead: () => dead }),
       disablePlayerControls: (...a) => calls.push('off ' + a.map(Number).join('')), enablePlayerControls: (...a) => calls.push('on ' + a.map(Number).join('')) } };
     const c = vm.createContext({ Thornswood: { fishingView() { seen++; } } });
     const run = (value) => { c.ctx = { sp, state, value }; vm.runInContext(made.updateOwner, c); };
-    run({ at: 1, open: true, stage: 'waiting' }); run({ at: 1, open: true, stage: 'waiting' }); run({ at: 2, open: true, stage: 'playing' });
-    yes('E13 the body is held once while the line is out, and each control named (' + calls.join() + ')', calls.join() === 'off 111110100' && storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'cuffed,fishing' && seen === 2);
+    run({ at: 1, open: true, stage: 'waiting' });
+    yes('E13 casting first creates a record the plugins read', typeof storage.thornswoodControlsHeld === 'object' &&
+      storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'fishing');
+    storage.thornswoodControlsHeld.fighting += ',cuffed';
+    run({ at: 1, open: true, stage: 'waiting' }); run({ at: 2, open: true, stage: 'playing' });
+    yes('E13 the body is held once while the line is out, and each control named (' + calls.join() + ')', calls.join() === 'off 111110100' && storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'fishing,cuffed' && seen === 2);
     dead = true; run({ at: 3, open: false });
     yes('E14 a dead body is given nothing back', calls.length === 1);
     dead = false; run({ at: 3, open: false });

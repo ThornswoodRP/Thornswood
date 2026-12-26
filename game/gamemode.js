@@ -8659,10 +8659,9 @@ function depositBackMs(name) {
  * How many are left in this deposit right now, refilling it when its time is up.
  *
  * Reading is what refills it, the same choice the property lapse and the farm
- * claims made: there is no tick that would notice sooner and nothing in the
- * world changes until somebody asks.
+ * claims made. The rock itself comes back on the engine clock (#9001).
  */
-function depositLeft(refrId, backMs) {
+function depositLeft(refrId, backMs, striking = false) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
@@ -8671,18 +8670,41 @@ function depositLeft(refrId, backMs) {
   if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) {
+    if (striking) { showDepositStage(refrId, false); }
+    return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE;
+  }
   return 0;
+}
+
+/*
+  #9001. MineOreScript normally changes the rock with DamageObject and
+  ClearDestruction. We block that script and keep the count on the server.
+  Skyrim's 556 ore bases all have 100 health and one capped stage at half
+  health that ignores weapon damage. Script damage reaches that stage and
+  the engine sends it to people nearby and to anyone entering later.
+  The first strike after a refill also mends a rock if the saved state
+  outlasted its timer. Furniture and other bases with no stage ignore damage.
+*/
+function showDepositStage(refrId, empty) {
+  try {
+    const ref = { type: 'form', desc: mp.getDescFromId(refrId) };
+    mp.callPapyrusFunction('method', 'ObjectReference', empty ? 'DamageObject' : 'ClearDestruction',
+      ref, empty ? [100] : []);
+  } catch (e) {
+    log('could not show the seam at', refrId.toString(16), 'empty=' + empty, e);
+  }
 }
 
 /** Take one out, and stamp the moment it ran dry. */
 function takeFromDeposit(refrId, backMs) {
-  const left = depositLeft(refrId, backMs);
+  const left = depositLeft(refrId, backMs, true);
   if (left <= 0) { return 0; }
   const now = left - 1;
   try {
     mp.set(refrId, DEPOSIT_PROPERTY, { left: now, at: now === 0 ? Date.now() : 0 });
     delete DEPOSIT_UNWRITABLE[refrId];
+    if (now === 0) { showDepositStage(refrId, true); }
   } catch (e) {
     /*
       ONCE PER SEAM, NOT ONCE PER SWING, AND NEVER SILENTLY.
@@ -16144,7 +16166,8 @@ function createFishing(env) {
         '      var pc = sp.Game.getPlayer();',
         '      if (pc && (hold || !pc.isDead())) {',
         '        st.thornswoodFishingHeld = hold;',
-        '        var held = sp.storage.thornswoodControlsHeld || {};',
+        '        var held = sp.storage.thornswoodControlsHeld;',
+        '        if (!held || typeof held !== "object") { held = {}; }',
         '        var f = ["movement", "fighting", "camera", "looking", "sneaking", "", "activate", ""].map(function (c) {',
         '          if (!c) { return false; }',
         '          var why = String(held[c] || "").split(",").filter(function (r) { return !!r && r !== "fishing"; });',
@@ -33803,7 +33826,7 @@ module.exports = {
     var world = '';
     try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
     if (!world) { return false; }
-    gateInDungeon[building] = loot.tierOf(world) > 0;
+    gateInDungeon[building] = isPublicDungeonSpace(world);
     return gateInDungeon[building];
   }
 
@@ -43316,11 +43339,13 @@ module.exports = {
     return dungeonRooms[String(cell || '').toLowerCase()] === true;
   }
 
-  function isPublicDungeonStorage(cell) {
+  function isPublicDungeonSpace(cell) {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    return isDungeonRoom(cell);
+    // The Tribune is shared beyond the tier-five door (#10189). It has no
+    // loot tier and the population table lists only interiors, not worlds.
+    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -43330,7 +43355,7 @@ module.exports = {
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonSpace(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -43388,7 +43413,7 @@ module.exports = {
       out.why = CREATION_ROOM_CLAIM;
       return out;
     }
-    if (isPublicDungeonStorage(cell)) {
+    if (isPublicDungeonSpace(cell)) {
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -43722,7 +43747,7 @@ module.exports = {
     var claimed = storageHolder(at.desc), house = holderOf(at.cell);
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
-    if (!ours || isPublicDungeonStorage(at.cell)) {
+    if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
     return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
@@ -48975,6 +49000,14 @@ module.exports = {
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
     var seconds = trapRestSeconds(cell);
+    // A worked-out ore seam changes stage too (#9001). Its own clock
+    // governs the new rock even in a room whose traps rest for longer.
+    var base = '';
+    try { base = String(mp.get(refrId, 'baseDesc') || ''); }
+    catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
+    if (typeof isVein === 'function' && isVein(base)) {
+      seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
+    }
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {
@@ -49127,9 +49160,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // Patrick, 6 Dec 2026: "we also need a gui popup or whatever when you try to
 // enter a dungeon that warns you that it is active and which tier". E on a
 // door into a cave, a dungeon or a sewer that has a dungeon tier does not open
-// it. It opens a panel that names the place, says its tier and what that tier
-// means for its enemies and its chests, and how many people are inside now
-// (and how many of them are in your party). Enter goes in; Turn back, or
+// it. It opens a panel that names the place, says its tier, possible enemies
+// and the remaining tier 1 runs. Enter goes in; Turn back, or
 // Escape, leaves the door shut. Nobody types a line (Patrick, 4 Oct: buttons,
 // not commands).
 //
@@ -49161,7 +49193,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // only while somebody is in it. A door that is one of a place's ways in, in
 // game/data/dungeon-tiers.json (read through the dungeon loot block's
 // TIER_PLACES), offers every tier the place has: a button for each, the
-// picked tier's enemies, chests and who is inside its rooms, and one Enter. The
+// picked tier's possible enemies, and one Enter. The
 // lowest tier is the place as Skyrim has it and is entered by the door, as
 // above. A higher tier is its copy in Thornswood-Content.esp
 // (scripts/mods/dungeon_copies.py): Enter puts the person in that tier's copy
@@ -49213,19 +49245,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   'use strict';
   var g = globalThis;
 
-  /*
-    What a tier does to the enemies there, from the fork's
-    MpActor::GetNpcHealthMultiplier and GetNpcDamageMultiplier (health
-    1, 1.25, 1.5, 2, 2.5; damage 1, 1.1, 1.2, 1.35, 1.5 for tiers 1 to 5),
-    in words. Tier 5 is the Legend tier (#8102).
-  */
-  var ENEMIES = {
-    1: 'Its enemies have the health and hits Skyrim gives them.',
-    2: 'Its enemies have a quarter more health and hit a tenth harder.',
-    3: 'Its enemies have half again as much health and hit a fifth harder.',
-    4: 'Its enemies have twice the health and hit about a third harder.',
-    5: 'Its enemies have two and a half times the health and hit half again as hard.'
-  };
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
   // The fewest people of a party going in together, by tier (#8107).
   var GROUP_MIN = { 4: 3 };
@@ -49323,29 +49342,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     try { return lower(mp.get(actorId, 'worldOrCellDesc')); } catch (e) { return ''; }
   }
 
-  /* Who is inside the place now, and how many of them are in this person's party. */
-  function inside(place, actorId) {
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    var mine = {};
-    var soc = g.__thornswoodSocial;
-    var pid = profileOf(actorId);
-    if (soc && soc.partyOf && pid) {
-      var party = soc.partyOf(pid);
-      var members = (party && party.members) || [];
-      for (var m = 0; m < members.length; m++) mine[members[m]] = true;
-    }
-    var out = { people: 0, party: 0 };
-    for (var i = 0; i < online.length; i++) {
-      if (online[i] === actorId) continue;
-      if (!place[cellOfActor(online[i])]) continue;
-      out.people++;
-      var other = profileOf(online[i]);
-      if (other && mine[other]) out.party++;
-    }
-    return out;
-  }
-
   /*
     The places with a pick of tiers, by each of their ways in: lower-case door
     desc to { place, way }. Read once from the dungeon loot block's table.
@@ -49410,25 +49406,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return name || 'This place';
   }
 
-  function chestLine(tier) {
-    var l = loot();
-    var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
-    if (!rest) return '';
-    var again = ', and each fills again ' + rest + ' minutes after it is opened.';
-    // Every tier pays the designer's piles (#8854).
-    var piles = l && l.PILES ? l.PILES[tier] : null;
-    if (!piles) return '';
-    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
-      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
-  }
-
-  /*
-    WHO STANDS THERE (#8854, Patrick's answer A on q-dungeon-15-boss-on-door,
-    13 Dec 2026): the kinds a tier holds, the boss that guards its end chest
-    and that chest's lock, as game/data/dungeon-tiers.json gives them to the
-    content build that places them. A place the table gives none says nothing.
-  */
-  var LOCK_WORD = { 1: 'a Novice', 25: 'an Apprentice', 50: 'an Adept', 75: 'an Expert', 100: 'a Master' };
   function listed(words) {
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
@@ -49443,23 +49420,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var base = table.bases && table.bases[kinds[i]];
       if (base && base.word) words.push(base.word);
     }
-    var out = [];
-    if (words.length) {
-      var who = listed(words);
-      out.push(who.charAt(0).toUpperCase() + who.slice(1) + ' stand here.');
-    }
-    var boss = (place.bosses || {})[tier];
-    if (boss && boss.word) out.push(boss.word.charAt(0).toUpperCase() + boss.word.slice(1) + ' guards the end chest.');
-    // The build locks the boss chest of every tier the table gives a boss,
-    // from tier 2; a tier with no boss has no boss chest to lock.
-    var lock = boss && table.endChestLock && table.endChestLock[tier];
-    if (lock && LOCK_WORD[lock]) out.push('The end chest has ' + LOCK_WORD[lock] + ' lock, so bring a lockpick.');
-    return out.join(' ');
-  }
-
-  function insideLine(who) {
-    if (!who.people) return 'Nobody else is inside now.';
-    return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
+    return words.length ? 'Possible enemies: ' + listed(words) + '.' : '';
   }
 
   /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
@@ -49520,7 +49481,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   var WAITING = 'Your party\'s leader picks the tier and takes the party in. Press Ready and wait for them at the door.';
   function followLine(tier) {
-    return 'Your party\'s leader is inside, in ' + TIER_WORD[tier] + '. Enter takes you to them.';
+    return 'Your party chose ' + TIER_WORD[tier] + '. Press Enter to join.';
   }
 
   function isReady(actorId, ask) {
@@ -49581,23 +49542,21 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   function standingOn(out, legend) {
     if (!legend) return;
+    if (legend.state === 'cleared' || legend.state === 'waiting') out.enemyKinds = '';
     if (legend.state === 'waiting') {
-      out.enemies = SEALED;
-      out.chests = '';
+      out.access = SEALED;
       out.canEnter = false;
       out.status = 'This place is sealed';
     } else if (legend.state === 'cleared') {
-      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
+      out.access = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
         (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
-      out.chests = 'Its chests do not fill again.';
       out.status = 'This place is cleared';
     } else if (legend.factions && legend.factions.length && !legend.member) {
-      out.enemies = factionOnly(legend.factions);
-      out.chests = '';
+      out.access = factionOnly(legend.factions);
       out.canEnter = false;
       out.status = 'This place is for its factions';
     } else if (legend.factions && legend.factions.length) {
-      out.chests = (out.chests ? out.chests + ' ' : '') + 'Whichever of ' + eitherWords(legend.factions) +
+      out.access = 'Whichever of ' + eitherWords(legend.factions) +
         ' clears it takes it as its base.';
     }
   }
@@ -49637,9 +49596,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   /*
     What the panel shows for this door: a button for each tier it offers,
-    and the picked tier's enemies, chests and who is inside its rooms. A
-    table place counts the picked tier's own rooms, its copy for a higher
-    tier; anywhere else the whole place.
+    the possible enemy types, remaining runs and party controls.
   */
   function view(building, actorId, note, doorDesc) {
     var cell = lower(building);
@@ -49656,34 +49613,42 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
     if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
-    var copies = found && (!engine || engine.copies);
-    var rooms = copies ? roomsOfTier(found.place, tier) : placeOf(cell);
-    var who = inside(rooms, actorId);
+    var place = found && (!engine || engine.copies) ? found.place : null;
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
-    var room = found && !engine ? Object.keys(rooms)[0] : cell;
-    var runs = tier === 1 && room && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, room) : '';
     var members = partyAtDoor(actorId, ask);
     // Ready counts the members the leader takes in: everybody but the leader.
     var leadAsk = rule && rule.leader ? ask : member ? rule.leaderAsk : ask;
     var others = members.filter(function (id) { var r = partyRule(id, state.asked[id]); return !(r && r.leader); });
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
+    function refusal(t) {
+      if (coolingDown(engine, t)) return 'This tier is resting.';
+      if (engine && engine.runs && engine.runs[t] && engine.runs[t].status === 'faulted') return 'This run needs a staff reset.';
+      if (t === 1 && engine && l && l.canEnterManaged && !l.canEnterManaged(actorId, cell, engine.runId)) {
+        return 'No tier 1 runs left.';
+      }
+      return '';
+    }
+    var selectedReason = refusal(tier);
     var out = {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemies: ENEMIES[tier], foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier,
+      offered: (member ? choices.filter(function (t) { return t === tier; }) : choices).map(function (t) {
+        var reason = t === tier ? selectedReason : refusal(t);
+        return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
+      }), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      enemyKinds: foesLine(place, tier),
+      runsLeft: limit, note: note || selectedReason || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
+      canEnter: !selectedReason && (!member || !!rule.follow)
     };
     if (tier === TOP_TIER && !engine) {
       var legendHere = found ? String(found.place.name) : legendName(cell);
       standingOn(out, legendOf(legendHere, actorId));
       if (baseShut(legendHere, actorId)) {
-        out.enemies = baseShutLine(legendHere);
-        out.chests = '';
+        out.access = baseShutLine(legendHere);
         out.canEnter = false;
         out.status = 'This base is locked';
       }
@@ -49999,7 +49964,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
-    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
@@ -51814,7 +51779,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return next;
   }
   function offeredTiers(def) {
-    return (def.offeredTiers||[def.tier]).filter(function(tier){
+    // Older builds saved only the starting tier. Honour explicit staff choices,
+    // otherwise use the approved copies for this place (#9535).
+    var place = !def.offeredTiers && tierPlaceOf(def);
+    var choices = def.offeredTiers || (place ? place.tiers.map(Number) : [def.tier]);
+    return choices.filter(function(tier){
       try { definitionForTier(def,tier);return true; } catch(e){return false;}
     });
   }
@@ -75017,7 +74986,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       '      }',
       '      st.thornswoodCuffBound = true;',
       '      st.thornswoodCuffWhere = where;',
-      '      step("name fighting held", function () { var held = sp.storage.thornswoodControlsHeld || {}; var r = String(held.fighting || "").split(",").filter(function (x) { return !!x; }); if (r.indexOf("cuffed") < 0) { r.push("cuffed"); } held.fighting = r.join(","); sp.storage.thornswoodControlsHeld = held; });',
+      '      step("name fighting held", function () {',
+      '        var held = sp.storage.thornswoodControlsHeld;',
+      '        if (!held || typeof held !== "object") { held = {}; }',
+      '        var r = String(held.fighting || "").split(",").filter(function (x) { return !!x; });',
+      '        if (r.indexOf("cuffed") < 0) { r.push("cuffed"); }',
+      '        held.fighting = r.join(",");',
+      '        sp.storage.thornswoodControlsHeld = held;',
+      '      });',
       '      step("turn fighting off", function () { sp.Game.disablePlayerControls(false, true, false, false, false, false, false, false, 0); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
       '      step("lock the cuffs on", function () { if (cuffs && pc.getItemCount(cuffs) > 0) { pc.equipItem(cuffs, true, true); } });',
@@ -88776,12 +88752,18 @@ module.exports = {
       '    }',
       '  }',
       '  var HELD = ["fighting", "sneaking", "activate"];',
+      // An unset storage key returns a function. The front and talking
+      // plugins both need a record, even when this is the first hold (#10237).
+      '  function heldControls() {',
+      '    var held = sp.storage.thornswoodControlsHeld;',
+      '    return held && typeof held === "object" ? held : {};',
+      '  }',
       '  function reasons(c) {',
-      '    var held = sp.storage.thornswoodControlsHeld || {};',
+      '    var held = heldControls();',
       '    return String(held[c] || "").split(",").filter(function (r) { return !!r; });',
       '  }',
       '  function name(c, list) {',
-      '    var held = sp.storage.thornswoodControlsHeld || {};',
+      '    var held = heldControls();',
       '    if (list.length) { held[c] = list.join(","); } else { delete held[c]; }',
       '    sp.storage.thornswoodControlsHeld = held;',
       '  }',
