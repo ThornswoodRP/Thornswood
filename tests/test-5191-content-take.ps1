@@ -73,9 +73,31 @@ function TGit([string]$Dir, [string[]]$Words) {
     return , $o
 }
 function Sha([byte[]]$B) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
+# The script runs in this process, as pwsh -File would run it: every stream
+# as its output, its exit as the code, and a stop it does not catch as code
+# 1 with its words (#5191). A pwsh of its own for each of the 64 runs took
+# most of the harness's time, and on the Windows runners that put it at and
+# past its 300 s clock (the Merge release of 26 Dec 2026, #10285).
 function Run([string[]]$Words) {
-    $o = @(& pwsh -NoProfile -File $script @Words 2>&1 | ForEach-Object { "$_" })
-    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o; Text = ($o -join "`n") }
+    $global:LASTEXITCODE = 0
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        # Its words as pwsh -File binds them: -Name value, -Name:value, or a
+        # -Name alone, which is a switch.
+        $named = @{}; $at = @()
+        for ($i = 0; $i -lt $Words.Count; $i++) {
+            if ($Words[$i] -match '^-([A-Za-z]\w*)(?::(.*))?$') {
+                $name = $Matches[1]; $value = $Matches[2]
+                if ($null -ne $value) { $named[$name] = $value }
+                elseif ($i + 1 -lt $Words.Count -and -not $Words[$i + 1].StartsWith('-')) { $named[$name] = $Words[++$i] }
+                else { $named[$name] = $true }
+            } else { $at += $Words[$i] }
+        }
+        $o = @(& $script @at @named *>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE
+    } catch {
+        $o = @($o) + @("$_"); $c = 1
+    } finally { $ErrorActionPreference = $was }
+    return [pscustomobject]@{ Code = $c; Out = $o; Text = ($o -join "`n") }
 }
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-5191-take-' + [Guid]::NewGuid().ToString('n').Substring(0, 10))
