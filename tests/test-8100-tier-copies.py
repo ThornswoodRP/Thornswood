@@ -1132,6 +1132,156 @@ class TheRealCast(unittest.TestCase):
         self.assertEqual([lock[str(t)] for t in (1, 2, 3, 4, 5)], [0, 1, 25, 50, 75])
 
 
+# Kilkreath's shape (#8635): a second set of rooms (0x102, the Temple) joined to
+# the first by no door of its own, entered from the world door 0x302, a cell of
+# the same location no door leads into (0x103), and the end chest 0x303
+# standing outdoors with a lock and a key of its own.
+TEMPLE_IN = ([5.0, 6.0, 7.0], [0.0, 0.0, 3.0])
+CHEST_SPOT = ([13190.0, 2330.0, 896.0], [0.0, 0.0, 3.1415927410125732])
+HERE = sub(b'XLCN', struct.pack('<I', 0x60))
+TWO_SETS = dict(FILES, **{'Skyrim.esm': FILES['Skyrim.esm'] + [
+    Entry(b'CELL', 0x102, cell(b'TestTemple') + HERE),
+    Entry(b'CELL', 0x103, cell(b'TestMaze') + HERE),
+    Entry(b'REFR', 0x207, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x302), (None, 0x102, 8, None, None)),
+    Entry(b'REFR', 0x208, sub(b'NAME', struct.pack('<I', 0x44)), (None, 0x103, 9, None, None)),
+    Entry(b'REFR', 0x302, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x207, TEMPLE_IN[0] + TEMPLE_IN[1]),
+          (WORLD, 0x900, 8, None, None)),
+    Entry(b'REFR', 0x303, sub(b'NAME', struct.pack('<I', 0x45)) + sub(b'XLOC', struct.pack('<B3xIB3x8x', 75, 0x99, 0))
+          + sub(b'DATA', struct.pack('<6f', 1, 2, 3, 0, 0, 0.25)), (WORLD, 0x900, 9, None, None)),
+]})
+
+
+class TwoSetsPlugin(FakePlugin):
+    def __init__(self, path, name, index):
+        FakePlugin.__init__(self, path, name, index)
+        self.entries = TWO_SETS[name]
+
+
+class TwoSetsLast(FakeLast):
+    Plugin = TwoSetsPlugin
+
+
+def two_sets_table():
+    t = table(cells=('100:Skyrim.esm', '101:Skyrim.esm', '102:Skyrim.esm'))
+    t['places'] = t['places'][:1]
+    t['enemies'] = dict(cast_table()['enemies'], bases={})
+    place = t['places'][0]
+    place['location'] = '60:Skyrim.esm'
+    place['waysIn']['302:Skyrim.esm'] = {'room': '102:Skyrim.esm', 'pos': list(TEMPLE_IN[0]), 'rot': list(TEMPLE_IN[1])}
+    place['endChest'] = {'ref': '303:Skyrim.esm', 'room': '101:Skyrim.esm', 'pos': list(CHEST_SPOT[0]),
+                         'rot': list(CHEST_SPOT[1]), 'why': 'it stands outdoors'}
+    return t
+
+
+def build_two_sets(t=None):
+    def records(fids):
+        return dict(((b'CELL', e.fid), (0, e.data, 'Skyrim.esm', None))
+                    for e in TWO_SETS['Skyrim.esm'] if e.tag == b'CELL' and e.fid in fids)
+    # No kinds, so nobody's base changes: the actor here names no base of the masters.
+    return DC.build(TwoSetsLast, 'masters', MASTERS, 5, fid_of, records, t or two_sets_table(), {})
+
+
+class KilkreathsShape(unittest.TestCase):
+    """A place of two sets of rooms, each with its way in, and its end chest
+    outdoors (THE END CHEST OUTDOORS, #8635)."""
+
+    @classmethod
+    def setUpClass(cls):
+        TWO_SETS['Skyrim.esm'].append(npc(0x77, b'EncSkeever'))
+
+    @classmethod
+    def tearDownClass(cls):
+        TWO_SETS['Skyrim.esm'].pop()
+
+    def setUp(self):
+        self.by = dict((c[0], kids) for c, kids in build_two_sets()[0])
+
+    def test_both_sets_of_rooms_are_copied(self):
+        self.assertEqual(sorted(self.by), [0x5200000, 0x5200001, 0x5200002, 0x5204000, 0x5204001, 0x5204002])
+        temple = dict((fid, d) for fid, _, _, d, _ in self.by[0x5200002])
+        self.assertEqual(struct.unpack_from('<I', dict(fields(temple[0x5200008]))[b'XTEL'])[0], 0x302)
+
+    def test_each_copy_holds_its_own_end_chest_with_its_tiers_lock(self):
+        for room, chest, lock in ((0x5200001, 0x5200009, 1), (0x5204001, 0x5204009, 25)):
+            kids = dict((fid, (tag, d, p)) for fid, tag, _, d, p in self.by[room])
+            tag, data, persistent = kids[chest]
+            got = dict(fields(data))
+            self.assertEqual((tag, persistent), (b'REFR', False))
+            self.assertEqual([t for t, _ in fields(data)], [b'NAME', b'XLRT', b'XLOC', b'DATA'])
+            self.assertEqual(got[b'DATA'], struct.pack('<6f', *(CHEST_SPOT[0] + CHEST_SPOT[1])))
+            self.assertEqual(struct.unpack('<I', got[b'NAME'])[0], 0x45)
+            self.assertEqual(struct.unpack('<I', got[b'XLRT'])[0], DC.BOSS_CHEST_TYPE)
+            self.assertEqual(got[b'XLOC'], struct.pack('<B3xIB3x8x', lock, 0, 0))
+
+    def test_the_one_outdoors_gets_the_lowest_tiers_lock_where_it_stands(self):
+        def lock(first):
+            t = two_sets_table()
+            t['places'][0]['tiers'] = [first] + [n for n in (4, 5)]
+            (w, c, persistent, ((f, tag, flags, data),)), = DC.outside(TwoSetsLast, 'masters', MASTERS, fid_of, t)
+            self.assertEqual((w, c, persistent, f, tag, flags), (WORLD, 0x900, False, 0x303, b'REFR', 0))
+            return fields(data)
+        spot = (b'DATA', struct.pack('<6f', 1, 2, 3, 0, 0, 0.25))
+        base = (b'NAME', struct.pack('<I', 0x45))
+        self.assertEqual(lock(1), [base, spot])
+        self.assertEqual(lock(3), [base, (b'XLOC', struct.pack('<B3xIB3x8x', 25, 0, 0)), spot])
+
+    def test_the_copy_map_names_each_copys_end_chest(self):
+        # dungeons.ts finds a copy's end chest by the original's id, like every chest it names.
+        TWO_SETS['Skyrim.esm'].append(Entry(b'CONT', 0x45, sub(b'EDID', b'TestChestBoss\x00')))
+        try:
+            got = DC.ref_map(TwoSetsLast, 'masters', MASTERS, 5, fid_of, two_sets_table(), {})
+        finally:
+            TWO_SETS['Skyrim.esm'].pop()
+        self.assertEqual([(t, m.get(0x303), w[m[0x303]]) for _, t, m, w in got],
+                         [(2, 0x5200009, (b'REFR', 0x45)), (3, 0x5204009, (b'REFR', 0x45))])
+
+    def test_a_set_of_rooms_left_out_stops_it(self):
+        t = two_sets_table()
+        place = t['places'][0]
+        place['cells'] = place['cells'][:2]
+        for copy in place['copies'].values():
+            copy['cells'] = dict(list(copy['cells'].items())[:2])
+        del place['waysIn']['302:Skyrim.esm']
+        with self.assertRaisesRegex(ValueError, 'has the rooms 100, 101, 102, and'):
+            build_two_sets(t)
+
+    def test_the_second_set_needs_its_way_in(self):
+        t = two_sets_table()
+        del t['places'][0]['waysIn']['302:Skyrim.esm']
+        with self.assertRaisesRegex(ValueError, 'ways in 300, 302'):
+            build_two_sets(t)
+
+    def test_an_end_chest_the_place_cannot_hold_stops_it(self):
+        for key, value, says in (('room', '500:Skyrim.esm', 'not one of its rooms'),
+                                 ('ref', '201:Skyrim.esm', 'stands in its rooms'),
+                                 ('ref', '999:Skyrim.esm', 'not a placed thing'), ('why', '', 'does not say why')):
+            t = two_sets_table()
+            t['places'][0]['endChest'][key] = value
+            with self.assertRaisesRegex(ValueError, says):
+                build_two_sets(t)
+
+    def test_the_plugins_harnesses_hold_the_one_outdoors_to_its_lock(self):
+        said = subprocess.run(['node', '-e',
+            'const p = require("./tests/dungeon-tier-placements.js");'
+            'const t = p.placements(".", d => parseInt(d, 16));'
+            'const chest = {fid: 0xf8b48, flags: 0, groups: [[0x92a1, 9]]};'
+            'const wrong = lock => t.wrongOutside([chest], () => lock).includes(0xf8b48);'
+            'console.log(JSON.stringify([t.declares(chest), wrong(undefined), wrong(p.SHUT)]))'],
+            cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [True, False, True])
+
+    def test_kilkreath_joins_its_temple_and_keeps_an_end_chest_in_each_copy(self):
+        # Patrick's answer A on 13 Dec 2026 (question 11): the Temple is part
+        # of Kilkreath's pick. Its two doors from outside are ways in, as the
+        # masters' teleports have them (measured 14 Dec 2026).
+        kilk = [p for p in DC.load()['places'] if p['name'] == 'Kilkreath Ruins'][0]
+        self.assertEqual(kilk['cells'], ['4624f:Skyrim.esm', '27d1c:Skyrim.esm', '15255:Skyrim.esm'])
+        self.assertEqual({d: w['room'] for d, w in kilk['waysIn'].items()},
+                         {'465a1:Skyrim.esm': '4624f:Skyrim.esm', '26cfa:Skyrim.esm': '15255:Skyrim.esm',
+                          '27eef:Skyrim.esm': '15255:Skyrim.esm'})
+        self.assertEqual((kilk['endChest']['ref'], kilk['endChest']['room']), ('f8b48:Skyrim.esm', '27d1c:Skyrim.esm'))
+
+
 class TheThingsOutside(unittest.TestCase):
     """THINGS OUTSIDE ITS ROOMS: Labyrinthian's tier 5 takes the ward before
     Morokei's chamber out of the world (Patrick's answer A, 13 Dec 2026)."""

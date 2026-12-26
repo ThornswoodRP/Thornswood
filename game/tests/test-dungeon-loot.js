@@ -205,11 +205,12 @@ if (block) {
   }));
   yes('the block hands the places to the door panel', api.TIER_PLACES.length === TIERS.places.length);
   const kilkreath = rig(() => 0);
-  // The Temple keeps the catalogue's tier 3. The Ruins and Catacombs are the
-  // place with a pick of tiers, whose own rooms are its tier 1 (#8100).
-  // Each room has a person of its own, so the tier 1 rooms don't spend one
-  // character's three runs (#8103) before the last check.
-  for (const [cell, chest, tier, who] of [['15255:Skyrim.esm', 0x462ce, 3, 1], ['4624f:Skyrim.esm', 0xc89bb, 1, 2], ['27d1c:Skyrim.esm', 0xc89bd, 1, 3]]) {
+  // The Temple, the Ruins and the Catacombs are the place with a pick of
+  // tiers, whose own rooms are its tier 1 (#8100); the Temple joined them on
+  // Patrick's answer A of 13 Dec 2026 (#8635), where it kept the catalogue's
+  // tier 3 before. Each room has a person of its own, so the tier 1 rooms
+  // don't spend one character's three runs (#8103) before the last check.
+  for (const [cell, chest, tier, who] of [['15255:Skyrim.esm', 0x462ce, 1, 1], ['4624f:Skyrim.esm', 0xc89bb, 1, 2], ['27d1c:Skyrim.esm', 0xc89bd, 1, 3]]) {
     kilkreath.putActor(who, cell);
     kilkreath.putChest(chest, 'TreasDraugrChest');
     const first = kilkreath.onChest(who, chest);
@@ -218,9 +219,10 @@ if (block) {
     kilkreath.advance(60 * 60 * 1000);
     yes(cell + ' chest pays again once the dungeon has rested', !!kilkreath.onChest(who, chest));
   }
-  // #8628: Kilkreath's end chest stands on the balcony, out in Tamriel, and
-  // pays as the Temple room it belongs to (the Codex lane's harness, with
-  // the gold the designer's tier 3 end pile now gives).
+  // #8628: Kilkreath's end chest stands out in Tamriel, by the Ruins door,
+  // and pays as the Catacombs, where its boss is (#8635): the place as
+  // Skyrim has it, tier 1, with the designer's tier 1 end pile. Each tier
+  // copy has its own end chest inside (dungeon-tiers.json endChest).
   const balcony = rig(() => 0);
   const balconyChest = 0xf8b48;
   balcony.putActor(1, '3c:Skyrim.esm');
@@ -231,22 +233,30 @@ if (block) {
   yes('an unrelated wilderness chest with the same base earns no loot',
       balcony.onChest(1, 0xf8b49) === null && balcony.given.length === 0);
   const balconyFirst = balcony.onChest(1, balconyChest);
-  yes('the Kilkreath balcony chest earns the Temple\'s Tier 3 end pile',
-      balconyFirst && balconyFirst.tier === 3 && balconyFirst.gold === balcony.PILES[3].end.gold[0] &&
+  yes('the end chest outside is the table\'s, in the Catacombs', balcony.CHEST_ROOMS['f8b48:skyrim.esm'] === '27d1c:skyrim.esm');
+  yes('the Kilkreath end chest outside earns the Catacombs\' tier 1 end pile',
+      balconyFirst && balconyFirst.tier === 1 && balconyFirst.gold === balcony.PILES[1].end.gold[0] &&
       /^You take .* from the end chest of this dungeon\.$/.test(balcony.said[0]));
   yes('the balcony chest has one shared rest, including for a different character',
       balcony.onChest(2, balconyChest) === null);
-  balcony.advance(60 * 60 * 1000 - 1);
-  yes('the chest waits for a full Tier 3 hour', balcony.onChest(2, balconyChest) === null);
+  balcony.advance(30 * 60 * 1000 - 1);
+  yes('the chest waits for a full tier 1 rest', balcony.onChest(2, balconyChest) === null);
   balcony.advance(1);
   const balconyNext = balcony.onChest(2, balconyChest);
-  yes('the balcony chest pays again after just the normal Tier 3 hour',
-      balconyNext && balconyNext.tier === 3);
+  yes('the end chest outside pays again after just the normal tier 1 rest',
+      balconyNext && balconyNext.tier === 1);
   yes('every chest outside its rooms names a room with a tier', Object.keys(balcony.CHEST_ROOMS).every(function (k) {
     return balcony.tierOf(balcony.CHEST_ROOMS[k]) > 0;
   }));
+  // The Bleak Falls tables are the template for every dungeon (Patrick, 13
+  // Dec 2026), and their urns pay: Kilkreath's urns that Skyrim leaves
+  // empty pay the urn pile as every other place's do (#8635).
+  kilkreath.putActor(4, '27d1c:Skyrim.esm');
   kilkreath.putChest(0x47087, 'TreasRuinsUrnLarge02EMPTY');
-  yes('authored empty urns in Kilkreath remain scenery', kilkreath.onChest(1, 0x47087) === null);
+  const kilkreathUrn = kilkreath.onChest(4, 0x47087);
+  yes('an urn Skyrim leaves empty in Kilkreath pays the tier 1 urn pile',
+    !!kilkreathUrn && kilkreathUrn.tier === 1 && kilkreathUrn.gold >= kilkreath.PILES[1].urn.gold[0] &&
+    kilkreathUrn.gold <= kilkreath.PILES[1].urn.gold[1]);
   yes('more than a hundred interiors are on the table', (function () {
     const n = (block.match(/': [1-4],/g) || []).length;
     return n > 100;

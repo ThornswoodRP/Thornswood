@@ -264,19 +264,6 @@
     2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
-  var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
-  /*
-    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
-    to, which is the room of the person who opens it, save where Skyrim
-    stands a place's chest out in a worldspace: Kilkreath's end chest
-    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
-    through Kilkreath Temple's second door (27eee to 27eef), so it took
-    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
-    chest names its room here, and pays that room's tier and its rest like
-    any chest inside it; another chest of the same base out in the world
-    still pays nothing.
-  */
-  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -478,6 +465,22 @@
       : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   })();
   var TIER_PLACES = TIER_DOC.places || [];
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's end chest out in a worldspace: Kilkreath's (f8b48, a
+    TreasDraugrChestBoss) is in Tamriel, 1,374 units from the Ruins door
+    (465a1) the Catacombs are reached through, so it took Tamriel's tier,
+    which is none, and paid nothing (Dev, 9 Dec). The tier table names each
+    such chest and its room (endChest), and it pays that room's tier and its
+    rest like any chest inside it; another chest of the same base out in the
+    world still pays nothing. Kilkreath's room is the Catacombs, where its
+    boss stands (#8635). Each tier copy holds an end chest of its own.
+  */
+  var CHEST_ROOMS = {};
+  TIER_PLACES.forEach(function (place) {
+    if (place.endChest) CHEST_ROOMS[String(place.endChest.ref).toLowerCase()] = String(place.endChest.room).toLowerCase();
+  });
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
@@ -1658,7 +1661,6 @@
     if (!baseId) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
       var banditId = idOf(PINEWATCH_BANDIT);

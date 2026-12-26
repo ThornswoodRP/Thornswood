@@ -19,8 +19,13 @@ const SHUT = Buffer.from([255].concat(new Array(19).fill(0)));
 // is {fid, flags, groups: [[label, type]]}.
 function placements(root, toId) {
   const rooms = new Set(), copies = new Set(), out = new Set(), shut = new Set(), open = new Set(), back = new Set();
+  // An end chest Skyrim stands outdoors (endChest), with the lock its place's
+  // lowest tier has: written over where it stands (THE END CHEST OUTDOORS).
+  const ends = new Map();
   const sets = { out, shut, open };
-  for (const place of JSON.parse(fs.readFileSync(path.join(root, 'game/data/dungeon-tiers.json'), 'utf8')).places) {
+  const table = JSON.parse(fs.readFileSync(path.join(root, 'game/data/dungeon-tiers.json'), 'utf8'));
+  for (const place of table.places) {
+    if (place.endChest) { ends.set(toId(place.endChest.ref), table.enemies.endChestLock[String(place.tiers[0])]); }
     for (const c of place.cells || []) { rooms.add(toId(c)); }
     for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { copies.add(toId(c)); } }
     for (const key of Object.keys(OUTSIDE)) { for (const d of Object.keys(place[key] || {})) { sets[OUTSIDE[key]].add(toId(d)); } }
@@ -33,15 +38,15 @@ function placements(root, toId) {
   const inCell = (r, cells) => r.groups.some(g => (g[1] === 1 || g[1] === 8 || g[1] === 9) && cells.has(g[0]));
   const mastersOwn = r => (r.fid >>> 24) < 5;
   return {
-    rooms, copies, out, shut, open, back, inCell,
+    rooms, copies, out, shut, open, ends, back, inCell,
     // A thing in a copied room, a thing of Skyrim's written over in a place's
-    // own rooms (its lowest tier), one outside that a place names, or a way
-    // back into a tier.
-    declares: r => inCell(r, copies) || out.has(r.fid) || shut.has(r.fid) || open.has(r.fid) ||
+    // own rooms (its lowest tier), one outside that a place names, its end
+    // chest outdoors, or a way back into a tier.
+    declares: r => inCell(r, copies) || out.has(r.fid) || shut.has(r.fid) || open.has(r.fid) || ends.has(r.fid) ||
       (mastersOwn(r) && (back.has(r.fid) || inCell(r, rooms))),
     // The things outside that are not as the table says: missing, not the
-    // masters' record, not switched off, without the lock, or opened and
-    // still off or locked. lockOf gives a record's XLOC, or undefined.
+    // masters' record, not switched off, without the lock, opened and still
+    // off or locked, or an end chest without its tier's lock. lockOf gives a record's XLOC, or undefined.
     wrongOutside(records, lockOf) {
       const by = new Map(records.map(r => [r.fid, r]));
       const right = (fid, how) => {
@@ -49,11 +54,15 @@ function placements(root, toId) {
         if (!r || !mastersOwn(r)) { return false; }
         if (how === 'out') { return !!(r.flags & INITIALLY_DISABLED); }
         const lock = lockOf(r);
+        if (how === 'end') {
+          const level = ends.get(fid);
+          return !(r.flags & INITIALLY_DISABLED) && (level ? !!lock && lock[0] === level : !lock);
+        }
         if (how === 'open') { return !(r.flags & INITIALLY_DISABLED) && !lock; }
         return !(r.flags & INITIALLY_DISABLED) && !!lock && lock.equals(SHUT);
       };
       return [...out].filter(f => !right(f, 'out')).concat([...shut].filter(f => !right(f, 'shut')),
-        [...open].filter(f => !right(f, 'open')));
+        [...open].filter(f => !right(f, 'open')), [...ends.keys()].filter(f => !right(f, 'end')));
     },
   };
 }

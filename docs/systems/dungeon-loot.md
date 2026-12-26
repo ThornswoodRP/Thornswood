@@ -115,8 +115,15 @@ shows locked until it is ready. The way out of a copy leads to the place's own d
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
-A place is every room with a tier joined to it by doors. A door between
-two rooms of one place never asks, and neither does the way out. A
+A place is every room with a tier joined to it by doors, and every room
+Skyrim puts in the same location. A door between two rooms of one place
+never asks, and neither does the way out. Kilkreath is two sets of rooms:
+the Temple opens onto the mountainside at both ends, and the Ruins, with
+the Catacombs beyond them, through a door of their own outside. Its pick
+is offered at all three doors from outside, so a tier picked at the
+Temple's front door is picked again at the Ruins door (Patrick's answer A
+on 13 December 2026, #8635). The Temple kept a tier 3 of its own before,
+which no pick led to. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
 
@@ -220,14 +227,20 @@ traders'.
 
 A container pays by the room it belongs to: the room of the person who
 opens it, save a place's chest that Skyrim stands outside, out in the
-world. Kilkreath's end chest is on the balcony in Tamriel, reached through
-Kilkreath Temple's second door, and pays as the Temple, its tier and its
-rest the Temple's, whoever opens it (#8628). It paid nothing before,
-because Tamriel has no tier. Another chest of the same kind out in the
-world still pays nothing.
+world. Kilkreath's end chest stands in Tamriel by the Ruins door, the way
+out of the Catacombs, and pays as the Catacombs, where its boss is: the
+place as Skyrim has it, tier 1, its rest the Catacombs', whoever opens it
+(#8628, #8635). Like every tier 1 end chest it opens with no lockpick.
+Another chest of the same kind out in the world still pays nothing. A
+chest outdoors is one chest for every tier, so each of Kilkreath's tier
+copies has an end chest of its own instead, on the floor beside the
+pedestal at the end of its Catacombs, with its tier's lock, and it waits
+for Malkoran (`endChest` in the table).
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
-safe, or a knapsack. A barrel, a sack, a cupboard, a dresser, a
+safe, or a knapsack. An urn pays even where Skyrim left it empty, in
+Kilkreath as everywhere: the designer's tables give every urn gold and
+ingredients (#8635). A barrel, a sack, a cupboard, a dresser, a
 shelf, or a crate does not pay. A burnt body left in the world is a
 person, not an urn, and does not pay. A container somebody placed does
 not pay. The world's copy of that container does.

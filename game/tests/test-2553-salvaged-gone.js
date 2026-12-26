@@ -298,7 +298,7 @@ const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), c
 const hallDoors = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/chargen.json'), 'utf8')).hallDoors || {})
   .map(d => localFid(d.ref)));
 const wrongOutside = tier.wrongOutside(allRefs, r => (r.subs.find(x => x.tag === 'XLOC') || {}).body);
-yes('3 what a dungeon names outside its rooms is there, taken out of the world (' + tier.out.size + '), locked (' + tier.shut.size + ') or opened (' + tier.open.size + ')',
+yes('3 what a dungeon names outside its rooms is there, taken out of the world (' + tier.out.size + '), locked (' + tier.shut.size + '), opened (' + tier.open.size + ') or an end chest with its lock (' + tier.ends.size + ')',
     tier.out.size > 0 && tier.shut.size > 0 && wrongOutside.length === 0);
 for (const f of wrongOutside) { console.log('      ' + hex(f)); }
 const roomIds = new Set(allRefs.filter(r => tier.declares(r) ||
