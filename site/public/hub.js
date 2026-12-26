@@ -1218,7 +1218,7 @@ function sessionTable(rows) {
       cell('Where', sessionWhere(s)) +
       cell('Started', esc(s.start ? whenUtc(s.start) : 'not sent')) +
       cell('Stopped', on ? '<span class="said">playing</span>' : sessionOpen(s) ? '<span class="dim">not sent</span>'
-        : esc(whenUtc(s.end)) + (s.why === 'update' ? ' <span class="pill">update</span>' : '')) +
+        : esc(whenUtc(s.end)) + (s.why === 'update' || s.why === 'crash' ? ' <span class="pill">' + esc(s.why) + '</span>' : '')) +
       cell('For', (on ? '<span class="said">' + esc(forMins((Date.now() - s.start) / 60000)) + '</span>'
         : sessionOpen(s) ? '' : esc(forMins(s.minutes))), 'n') +
       cell('', '<span class="acts"><button class="btn small" data-logs="' + esc(s.session) + '" data-w="' + esc(s.who) + '" aria-label="Logs: ' + name + '">Logs</button>' +
