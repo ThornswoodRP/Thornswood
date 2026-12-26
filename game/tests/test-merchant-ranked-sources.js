@@ -7,7 +7,8 @@ const gates=require('../../game/quest-eligibility').createQuestEligibility({tabl
  spellIds:progression.__thornswoodProgression.SPELL_IDS});
 const {validateRankedQuests,needsVanillaQuest}=require('../../scripts/dev/MerchantQuestSources');
 const load=name=>require('../../game/data/'+name+'.json'),copy=value=>JSON.parse(JSON.stringify(value));
-const doc=load('merchant-ranked-quests'),source={legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
+const doc=load('merchant-ranked-quests'),source={
+ commissionQuestGates:require('../../scripts/dev/CommissionQuestGates.json'),legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
  roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,harvests:load('harvests').harvests,ores:load('ores').ores,
  published:Object.fromEntries(load('merchant-quest-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
 // A published job whose recipe is cut is refused, pinned or not: nothing keeps
