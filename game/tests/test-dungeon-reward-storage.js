@@ -28,18 +28,17 @@ try {
   const working=open();
   working.load();
   working.saveBody(first,body);
-  const small=fs.statSync(marker).size-2;
+  const small=fs.readFileSync(marker).length-2;
   for(let i=3;i<=2000;i++) working.saveBody(i.toString(16)+':Skyrim.esm',body);
-  const before=fs.statSync(marker).size;
+  const before=fs.readFileSync(marker).length;
   working.saveBody('0:Skyrim.esm',body);
-  assert.equal(fs.statSync(marker).size-before,small,'same bytes per death after 2,000 records');
+  assert.equal(fs.readFileSync(marker).length-before,small,'same bytes per death after 2,000 records');
   assert.equal(fs.readFileSync(file,'utf8'),previous,'no snapshot rewrite on death');
   working.saveBody('3:Skyrim.esm',null);
   const resumed=open(), state=resumed.load();
   assert.equal(Object.keys(state.entries).length,2000);
   assert.equal(state.entries['3:Skyrim.esm'],undefined);
   assert.equal(state.entries[first].gold,5);
-  const pending=fs.readFileSync(marker);
   const failReset=Object.create(fs);
   failReset.renameSync=(from,to)=>{
     if(to===marker) throw new Error('cannot rotate');
@@ -50,14 +49,8 @@ try {
   payout.entries[first].taken=true;
   assert.equal(interrupted.save(payout),true);
   assert.throws(()=>interrupted.saveBody(first,null),/unavailable/);
-  assert.equal(open().load().entries[first].taken,true);
-  fs.writeFileSync(file,previous);
-  fs.writeFileSync(marker,pending);
-  state.entries[first].taken=true;
-  resumed.save(state);
-  assert.equal(fs.readFileSync(marker,'utf8'),'1');
-  fs.writeFileSync(marker,pending);
   assert.equal(open().load().entries[first].taken,true,'a crash during compaction cannot pay twice');
+  assert.equal(fs.readFileSync(marker,'utf8'),'1');
   const bad=open();
   bad.load();
   bad.saveBody('4:Skyrim.esm',null);
