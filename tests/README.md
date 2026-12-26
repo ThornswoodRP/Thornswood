@@ -241,7 +241,7 @@ node game/tests/test-502-no-bounty.js
 node game/tests/test-516-woodworking-benches.js
 node game/tests/test-other-server-name-gone.js
 node game/tests/test-papyrus-events.js
-node tests/test-2468-last-plugin.js
+node game/tests/test-2468-last-plugin.js
 node tests/test-2551-building-holds.js
 node tests/test-2679-furniture.js
 node tests/test-3077-floor-items.js

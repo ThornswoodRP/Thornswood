@@ -29,7 +29,7 @@ says how. From Nexus to a release it goes like this:
    (`game/data/npc-population.json`) and the Last plugin's recipe and record
    (`game/data/last-plugin.recipe`, `game/data/last-plugin.json`), through
    the content tables chain (`scripts/mods/content-tables.json`).
-   `tests/test-2468-last-plugin.js` stays red until they name every plugin the
+   `game/tests/test-2468-last-plugin.js` stays red until they name every plugin the
    record does. When the revision changes the order, the stations are measured
    again over it (`Build-Content -Stations`, docs/systems/station-placement.md)
    and their `game/data/station-sites.json` goes in a pull request of its own:

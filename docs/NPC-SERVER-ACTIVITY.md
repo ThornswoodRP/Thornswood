@@ -20,7 +20,7 @@ addon: 5,038 actors made with the plugin at the end of the load order, none
 of them a cut one, against 11,273 without it and without the cut list). The
 plugin is the servers' last plugin and ships from this repository like the
 content plugin (#2486), so the gamemode no longer hands the server a cut list
-of its own (`tests/test-2468-last-plugin.js` holds the two together). The
+of its own (`game/tests/test-2468-last-plugin.js` holds the two together). The
 native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
