@@ -76,6 +76,24 @@ yes('1 a service\'s files, which the verb puts on the box, do not count',
 yes('1 a file that is not code does not count', !got.has('records/collection.json'));
 yes('  and that is all it found: ' + keys.join(' '), keys.length === 7);
 
+// #9769. Files sent as a bundle include the data read alongside the code.
+const payload = new Set([...have, 'bot/live.py', 'bot/settings.json', 'site/help.md',
+  'bot/not-sent.py', 'scripts/mods/entry.ps1', 'scripts/deploy/mods/entry.ps1']);
+const transfer = V.named('scripts/deploy/Entry.ps1', [
+  '# $send = @("bot/not-sent.py")',
+  'Write-Host "$send = @(\'bot/not-sent.py\')"',
+  '$send = @("bot/live.py", # "bot/not-sent.py"',
+  '    "bot/settings.json",',
+  '    "site/help.md")',
+  '$other = @("bot/not-sent.py")',
+  "& (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'mods') 'entry.ps1')"
+].join('\n'), payload);
+yes('1 the sent files include code and the data that travels with it, not comments or other lists',
+  transfer.has('bot/live.py') && transfer.has('bot/settings.json') && transfer.has('site/help.md') &&
+  !transfer.has('bot/not-sent.py'));
+yes('1 a parent Join-Path uses the parent even if a nearer name also exists',
+  transfer.has('scripts/mods/entry.ps1') && !transfer.has('scripts/deploy/mods/entry.ps1'));
+
 const js = [
   '// helper.js is named in a comment: require(\'./notes\')',
   '/* and require(\'./notes\') here too */',
@@ -103,6 +121,17 @@ yes('1 it follows each file it finds to what that one runs, and leaves the scrip
 
 // ---- 2. every verb's reads names what it runs
 const rows = V.compare(REPO);
+for (const [verb, expected] of [
+  ['Apply-Discord', ['bot/Apply-Discord.py', 'bot/content.py', 'bot/trust.py', 'bot/staff-channel.txt',
+    'bot/factions.json', 'site/data/site/join.md', 'site/data/site/rules.md', 'lore/factions.md']],
+  ['Install-Backup', ['scripts/release/Get-ScratchDir.ps1']],
+  ['Count-WorldByPlugin', ['scripts/release/Get-ScratchDir.ps1']]
+]) {
+  const row = rows.find((r) => r.name === verb);
+  yes('2 ' + verb + ' discovers its box inputs and holds each under reads',
+    !!row && expected.every((p) => row.runs.includes(p) && row.reads.includes(p) &&
+      row.want.filter((q) => q === p).length === 1));
+}
 let files = 0;
 const inRepo = new Set(require('child_process').execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean));
 for (const row of rows) {

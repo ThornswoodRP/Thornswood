@@ -1171,6 +1171,7 @@
         "records/collection.json",
         "scripts/deploy/World.ps1",
         "scripts/ops/CountWorldByPlugin.js",
+        "scripts/release/Get-ScratchDir.ps1",
         "scripts/vps/world.js"
       ],
       "timeoutMinutes": 10,
@@ -1721,11 +1722,19 @@
     "Apply-Discord": {
       "script": "scripts/deploy/Apply-Discord.ps1",
       "reads": [
+        "bot/Apply-Discord.py",
+        "bot/content.py",
+        "bot/factions.json",
+        "bot/staff-channel.txt",
+        "bot/trust.py",
+        "lore/factions.md",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/vps/Remote.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Send-Secret.ps1",
-        "scripts/vps/Vps.ps1"
+        "scripts/vps/Vps.ps1",
+        "site/data/site/join.md",
+        "site/data/site/rules.md"
       ],
       "timeoutMinutes": 20,
       "fixed": ["-OnBox"],
@@ -1807,6 +1816,7 @@
       "reads": [
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/deploy/World.ps1",
+        "scripts/release/Get-ScratchDir.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1",
         "scripts/vps/vps-nightly-backup.ps1",
