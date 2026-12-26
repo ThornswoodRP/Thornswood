@@ -139,12 +139,28 @@ function Test-NexusRunPath([string]$Rel) {
     return $true
 }
 
+# Use the machine installation, never a search along PATH.
+function Resolve-NexusRunGit([string]$ProgramFiles) {
+    if (-not [IO.Path]::IsPathFullyQualified($ProgramFiles)) { throw 'The Git installation root must be absolute. Nothing was run.' }
+    $path = [IO.Path]::Combine($ProgramFiles, 'Git', 'cmd', 'git.exe')
+    if (-not [IO.File]::Exists($path)) { throw "Trusted Git is missing at $path. Nothing was run." }
+    return $path
+}
+
+function Get-NexusRunGit {
+    if ($IsWindows) { return (Resolve-NexusRunGit ([Environment]::GetFolderPath('ProgramFiles'))) }
+    # The local harness also runs on Linux.
+    if ($IsLinux -and [IO.File]::Exists('/usr/bin/git')) { return '/usr/bin/git' }
+    throw 'Trusted Git is missing. Nothing was run.'
+}
+
 # Ordinary files git tracks at $Rel (a file, or every file under a folder),
 # as paths from the repository's root. A link is refused: its bytes would be
 # whatever it points at.
 function Get-NexusRunTracked([string]$RepoRoot, [string]$Rel) {
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& git -C $RepoRoot ls-files -s -- $Rel 2>&1 | ForEach-Object { "$_" })
+    $gitExe = Get-NexusRunGit
+    $o = @(& $gitExe -C $RepoRoot ls-files -s -- $Rel 2>&1 | ForEach-Object { "$_" })
     $c = $LASTEXITCODE
     $ErrorActionPreference = $old
     if ($c -ne 0) { throw ('git could not list ' + $Rel + ': ' + ($o -join ' ')) }
@@ -205,6 +221,9 @@ function New-NexusRunPack([string]$RepoRoot, [string]$Root, [string[]]$Items, [s
 
 # ===================================================== the runner's half ====
 if ($OnTheRunner) {
+    try { $gitExe = Get-NexusRunGit } catch { Die $_.Exception.Message }
+    # Helpers loaded in this process also use the same machine Git.
+    Set-Alias -Name git -Value $gitExe -Scope Script
     $verbs = Read-ThornswoodGateVerbs $VerbsPath
     try { $req = Test-NexusRunLine ([string]$env:NEXUS_LINE) $verbs } catch { Die $_.Exception.Message }
     if (-not $env:THORNSWOOD_NEXUS_API_KEY -and -not $env:THORNSWOOD_NEXUS_STANDIN) {
@@ -220,9 +239,12 @@ if ($OnTheRunner) {
     $utf8 = New-Object Text.UTF8Encoding($false)
     $main = ''
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $main = [string](& git -C $Repo rev-parse HEAD 2>$null)
-    $when = [string](& git -C $Repo log -1 --format=%ct 2>$null)
+    $main = [string](& $gitExe -C $Repo rev-parse HEAD 2>$null)
+    $headCode = $LASTEXITCODE
+    $when = [string](& $gitExe -C $Repo log -1 --format=%ct 2>$null)
+    $timeCode = $LASTEXITCODE
     $ErrorActionPreference = $old
+    if ($headCode -ne 0 -or $timeCode -ne 0 -or $main -notmatch '^[a-f0-9]{40}$' -or $when -notmatch '^\d+$') { Die 'Trusted Git could not read the checkout commit and time. Nothing was run.' }
     $code = 1
     try {
         New-Item -ItemType Directory -Path $filesDir -Force | Out-Null
@@ -233,7 +255,7 @@ if ($OnTheRunner) {
             $p = $cv.Params
             $game = if ($p.Contains('Game')) { [string]$p['Game'] } else { 'skyrimspecialedition' }
             if ($cv.Own.Count) {
-                $at = if ($when -match '^\d+$') { [DateTimeOffset]::FromUnixTimeSeconds([long]$when) } else { [DateTimeOffset]::new(2020, 1, 1, 0, 0, 0, [TimeSpan]::Zero) }
+                $at = [DateTimeOffset]::FromUnixTimeSeconds([long]$when)
                 $pack = New-NexusRunPack $Repo $cv.Own['PackRoot'] ($cv.Own['Pack'] -split ',') $cv.Own['PackName'] (Join-Path $work 'pack') $at
                 $sha = ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($pack.Path)))).Replace('-', '').ToLowerInvariant()
                 Tell ('packed ' + $cv.Own['PackName'] + ' from ' + $cv.Own['PackRoot'] + ' of main at ' + $main + ': ' + ($pack.Entries -join ', ') + '; ' + (Get-Item -LiteralPath $pack.Path).Length + ' bytes, sha256 ' + $sha)
@@ -278,13 +300,14 @@ if ($OnTheRunner) {
             # command line a shell or PowerShell would read.
             $b64 = [Convert]::ToBase64String($utf8.GetBytes(($p | ConvertTo-Json -Depth 5 -Compress)))
             $scriptPath = (Join-Path $Repo $req.Script).Replace("'", "''")
-            $cmd = "`$p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64')) | ConvertFrom-Json -AsHashtable; & '$scriptPath' @p; exit `$LASTEXITCODE"
+            $cmd = "Set-Alias -Name git -Value `$env:THORNSWOOD_DESK_GIT -Scope Global; `$p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64')) | ConvertFrom-Json -AsHashtable; & '$scriptPath' @p; exit `$LASTEXITCODE"
             $psi = New-Object Diagnostics.ProcessStartInfo
             $psi.FileName = (Get-Process -Id $PID).Path
             foreach ($a in @('-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd)))) { $psi.ArgumentList.Add($a) }
             $psi.WorkingDirectory = $Repo
             $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
             $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+            $psi.EnvironmentVariables['THORNSWOOD_DESK_GIT'] = $gitExe
             $psi.EnvironmentVariables['NO_COLOR'] = '1'
             Say ('  running ' + $req.Verb + ' from main at ' + $main) 'White'
             $proc = [Diagnostics.Process]::Start($psi)
