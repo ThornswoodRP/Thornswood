@@ -101,6 +101,8 @@
   and the rows whose mark changed, names them all in the run's summary and
   a warning, and writes decided=<paths> to -Output. Committing the build's
   copy puts those decisions in git, where a person can read and change them.
+  With -Newest from another commit, differing decision files stay as they
+  are in the checkout and their paths stay out of the laid record (#9974).
 
   THE LAID RECORD. Every lay (TAKE, KEPT, NEWEST) writes temp\content-laid.json
   in this checkout: the build's server, key and commit, and each file it wrote
@@ -226,7 +228,7 @@ function Get-DecidedRows([byte[]]$Bytes) {
 # Says which of the committed sources a build writes differ from this
 # checkout's copy, with the rows, before the lay writes over them. Returns
 # the paths that differ.
-function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [string]$Commit) {
+function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [string]$Commit, [switch]$KeepSources) {
     $tables = Join-Path $Repo 'scripts/mods/content-tables.json'
     if (-not (Test-Path -LiteralPath $tables)) { return @() }
     $doc = [IO.File]::ReadAllText($tables) | ConvertFrom-Json -AsHashtable
@@ -264,10 +266,15 @@ function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [stri
     }
     if ($differ.Count) {
         $why = "the build of $Commit decided cut rows git does not hold yet, in " + ($differ -join ', ') + ': commit the build''s copies so they are in git (#6330)'
+        $intro = "The build from $From decided cut rows that git does not hold yet (#6330). Commit the build's copies of these files:"
+        if ($KeepSources) {
+            $why = "the build of $Commit differs in " + ($differ -join ', ') + ". Kept the checkout's decisions. Review the differences before carrying any new rows over (#9974)."
+            $intro = "The build from $From differs. Kept the checkout's decisions. Review these rows before carrying any over:"
+        }
         Write-Host ('::warning title=Cut decisions to commit::' + $why)
         Write-Host ('DECIDED: ' + $why)
         if ($env:GITHUB_STEP_SUMMARY) {
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value (@("The build from $From decided cut rows that git does not hold yet (#6330). Commit the build's copies of these files:") + $summary.ToArray())
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value (@($intro) + $summary.ToArray())
         }
     }
     Say-Output ('decided=' + ($differ -join ','))
@@ -332,9 +339,14 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
         foreach ($n in $left) { $got.Remove($n) }
         if ($left.Count) { Write-Host ("left $($left.Count) file(s) of the build that this checkout's chain does not write: " + (@($left | Select-Object -First 5) -join ', ') + $(if ($left.Count -gt 5) { ', ...' } else { '' })) }
     }
-    # Before the lay writes over them: the cut decisions this build made
-    # that this checkout's copy does not hold (#6330, THE CUT DECISIONS).
-    $null = Show-DecidedSources $got $From ([string]$rec.commit)
+    # A fallback build supplies generated tables. Its cut decisions may
+    # predate the checkout's. Compare before excluding changed sources from
+    # both the write and its receipt. The exact build still supplies new rows.
+    $keepSources = $Newest -and [string]$rec.commit -ne $sha
+    $decided = Show-DecidedSources $got $From ([string]$rec.commit) -KeepSources:$keepSources
+    if ($keepSources) {
+        foreach ($n in $decided) { $got.Remove($n) }
+    }
     foreach ($n in $got.Keys) {
         $to = Join-Path $Repo $n
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null

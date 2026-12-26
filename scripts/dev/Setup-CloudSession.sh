@@ -155,6 +155,8 @@ if [ "$register" = 0 ]; then
   if ! command -v pwsh >/dev/null; then
     echo "Setup-CloudSession.sh: no pwsh here, so the content build was not laid and the harnesses that read a table will say it is missing (#5191)." >&2
   elif out="$(cd "$repo" && pwsh -NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest 2>&1)"; then
+    # Surface decision differences even when the rest of the build laid cleanly.
+    printf '%s\n' "$out" | grep '^DECIDED' || true
     key="$(printf '%s\n' "$out" | grep -oE '^(SAME|OTHER) KEY' | head -n 1)"
     # Over a build of other inputs, the tables that need no game are built
     # from this clone's own sources, as the gate's shares build them (#9629).

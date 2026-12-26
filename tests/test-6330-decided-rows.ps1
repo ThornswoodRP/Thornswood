@@ -105,6 +105,20 @@ try {
     Check '2 and it still lays the build' ($r.Code -eq 0 -and (Sha (Here $kept)) -eq (Sha $more[$kept]) -and (Sha (Here $esp)) -eq (Sha $base[$esp]))
     Reset-Repo
 
+    # An older artifact can both lack our decision and bring one of its own.
+    $older = Plant $more
+    TGit $repo @('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'newer checkout') | Out-Null
+    $out = Join-Path $tmp 'older.txt'; $sum = Join-Path $tmp 'older.md'
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $older, '-Output', $out) $sum
+    Check '2b an older build leaves our cut decisions intact, and still lays the plugin' (
+        $r.Code -eq 0 -and (Sha (Here $kept)) -eq (Sha $base[$kept]) -and (Sha (Here $esp)) -eq (Sha $base[$esp]))
+    Check '2b it still names the new row without asking for the old file to be committed' (
+        $r.Text -match '154c8:NewPlugin\.esp' -and (Get-Content -LiteralPath $out) -contains "decided=$kept" -and
+        (Get-Content -LiteralPath $sum -Raw) -match 'kept the checkout')
+    $laid = Get-Content -LiteralPath (Join-Path $repo 'temp/content-laid.json') -Raw | ConvertFrom-Json -AsHashtable
+    Check '2b the receipt names only the bytes actually laid' ($laid.files.Contains($esp) -and -not $laid.files.Contains($kept))
+    Reset-Repo
+
     # ---------------------------------------- 3. a row marked another way
     $doc = $enc.GetString($base[$items]) | ConvertFrom-Json -AsHashtable
     $first = $doc['items'][0]
@@ -131,7 +145,7 @@ try {
     Check '5 content-tables.json''s committed holds the three cut files' ($c -contains $kept -and $c -contains $items -and $c -contains $page)
     $code = [IO.File]::ReadAllText($script)
     Check '5 and the lay reads that list, before it writes over the checkout' ($code -match "\`$doc\['committed'\]" -and
-        $code.IndexOf('$null = Show-DecidedSources') -lt $code.IndexOf('[IO.File]::WriteAllBytes($to, $got[$n])') -and $code.IndexOf('$null = Show-DecidedSources') -gt 0)
+        $code.IndexOf('$decided = Show-DecidedSources') -lt $code.IndexOf('[IO.File]::WriteAllBytes($to, $got[$n])') -and $code.IndexOf('$decided = Show-DecidedSources') -gt 0)
 } catch {
     $script:fail++
     Write-Host ('FAIL  the run itself threw: ' + $_.Exception.Message)
