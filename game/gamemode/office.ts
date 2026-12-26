@@ -256,6 +256,18 @@ function thornswoodOffice(env) {
     else { note(key, 'Gold missing', '', 0, -count); }
     refresh(key);
   }
+  /*
+    The group robbed when this person takes out of this chest (#9080): its
+    name, or ''. Nobody is robbed by somebody whose role has its storage, nor
+    by a member at the coffer while it stands open to them: what they may not
+    have of it, refuseTake keeps from them. Past a picked lock a member is a
+    thief like anybody.
+  */
+  function robbed(refrId, actorId) {
+    var key = chestKey(refrId), pid = env.pidOf(actorId);
+    if (!key || can(key, pid, 'Storage') || (inGroup(key, pid) && !forced[rowOf(key).coffer.desc])) { return ''; }
+    return providerOf(key).name(key);
+  }
   function lockOpened(refrId, how) {
     var key = chestKey(refrId);
     if (key && String(how) === 'lockpick') { forced[rowOf(key).coffer.desc] = true; }
@@ -606,7 +618,7 @@ function thornswoodOffice(env) {
 
   return {
     provide: provide, nameOf: nameOf, command: command, sayTo: sayTo, view: view, refresh: refresh, forget: forget, release: release,
-    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, robbed: robbed, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }

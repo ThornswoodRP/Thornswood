@@ -356,7 +356,7 @@ attempt('moveById and saleById with a piece', function () {
   const w = tradeWorld();
   const A = w.person(0xff000001, [BREEZEHOME, HONEYSIDE, { baseId: GOLD, count: 10 }]);
   const B = w.person(0xff000002, []);
-  const piece = JSON.stringify([KEY, null, null, null, null, null, 'Key to Honeyside', null, null, null]);
+  const piece = JSON.stringify([KEY, null, null, null, null, null, 'Key to Honeyside', null, null, null, null]);
   yes('a pair with a piece moves that piece', w.trade.moveById(A, B, [[KEY, 1, piece], [GOLD, 5]]) === true &&
       !!entry(w.pack(B), HONEYSIDE) && !!entry(w.pack(A), BREEZEHOME));
   yes('and refuses when that piece is not there, though another of its record is',

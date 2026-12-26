@@ -139,7 +139,9 @@
     the same extra.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {

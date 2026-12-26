@@ -5829,9 +5829,11 @@ function clientHexOfDesc() {
   Coming in, what came from a plugin in forgetPlugins is dropped, and so is
   whatever holds it, up to the nearest list: a stock row goes from the
   stock, a line from the stall. A plugin neither loaded nor forgotten throws,
-  naming where. The engine's notes go to the server log.
+  naming where. The engine's notes go to the server log. A stolen item's
+  owner (#9080) is an id the engine keeps too; one from a forgotten plugin
+  is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -14681,6 +14683,17 @@ function kindIsContainer(baseDesc) {
   try { return sp.kindOf(idOf(baseDesc)) === 'CONT'; } catch (e) { return false; }
 }
 
+/*
+  What can be owned and taken (#9080): a container, and an item lying in the
+  world, by its record. A person, an NPC, a door or a plant is not.
+*/
+var OWNED_KINDS = ['CONT', 'ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'LIGH', 'MISC', 'SCRL', 'SLGM', 'WEAP'];
+function ownedKind(baseDesc) {
+  var sp = globalThis.__thornswoodSpoils;
+  if (!sp || !sp.kindOf) { return false; }
+  try { return OWNED_KINDS.indexOf(sp.kindOf(idOf(baseDesc))) >= 0; } catch (e) { return false; }
+}
+
 mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if([0x33fa6,0x846ea,0x846eb].includes(refrId)) {
     if(!casterRefrId)return false;
@@ -14962,6 +14975,19 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       notify(casterRefrId, storageNo);
       say(casterRefrId, storageNo);
       return false;
+    }
+  }
+  /*
+    WHOSE WHAT IS TAKEN HERE IS (#9080). A claimed chest, and every chest
+    and item in a held building, is its holder's (the property block's
+    ownerOfPlace), written on the reference before the engine gives or opens
+    anything, so what is taken is marked stolen exactly when it is not the
+    taker's. null is no claim, and the plugins' owner stands again.
+  */
+  if (prop && prop.ownerOfPlace && ownedKind(baseDesc)) {
+    const owner = prop.ownerOfPlace(refrId);
+    if (mp.get(refrId, 'owner') !== owner) {
+      mp.set(refrId, 'owner', owner);
     }
   }
   /*
@@ -22079,7 +22105,8 @@ log('gamemode loaded:',
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
   picked up off the ground, dropped, and put into a container (cuffs.ts's
-  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()), and
+  every theft of anything, from whom (theft(), #9080). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -22322,6 +22349,39 @@ log('gamemode loaded:',
   }
 
   /*
+    A THEFT (#9080). The engine works out whose an item is when it is taken
+    and keeps the stolen mark on it (fork MpObjectReference::OwnerOfTaken),
+    and says who it was taken from: onTakeItem's 5th argument and
+    onPickUpItem's 6th, 0 when it is no theft. Every theft is a row, of
+    anything, so staff can see who took what from whom. how is 'take' (out
+    of sourceRefrId, a container or a body) or 'pickup' (off the ground).
+    owner is a character's id (a person, then named by profile, name and
+    account) or an NPC or faction of the load order (named by its record).
+    group is the name of the group whose coffer it came out of, which has no
+    owner's id.
+    Not flagged: a theft is a thing that happens in the world, and staff
+    search for it; gold handed over is flagged by gold() as before.
+  */
+  function theft(how, actorId, baseId, count, sourceRefrId, owner, group) {
+    var n = Math.floor(Number(count) || 0);
+    var o = Number(owner) || 0;
+    if (!(n > 0) || (!o && !group) || (how !== 'take' && how !== 'pickup')) { return null; }
+    var from = o ? person(o) : { pid: 0, name: String(group), account: '' };
+    if (!from) { from = { pid: 0, name: descOf(o) || ('0x' + o.toString(16)), account: '' }; }
+    var src = Number(sourceRefrId) || 0;
+    var body = how === 'take' ? person(src) : null;   // a body is a person's
+    var base = '';
+    if (how === 'take' && !body) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = how === 'pickup' ? 'the ground'
+      : body ? 'the body of ' + (body.name || 'somebody')
+      : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
+    var isGold = (Number(baseId) || 0) === GOLD;
+    return add({ kind: 'theft', from: from, to: person(actorId), gold: isGold ? n : 0,
+                 things: isGold ? [] : [{ n: '', desc: descOf(baseId), c: n }],
+                 source: source, where: cellOf(actorId), flagged: false });
+  }
+
+  /*
     Gold or a thing an admin took back out of a character (#6271, the take
     back block), so a search of the person shows it beside what it undid.
     Gold is told by the base id the take back resolved, as every other row
@@ -22421,7 +22481,7 @@ log('gamemode loaded:',
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, theft: theft, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();
@@ -32561,8 +32621,9 @@ module.exports = {
     try {
       var decoded = packIds(mp, [entry], 'in', 'property register')[0];
       if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       var complete = PACK_ID_KEYS.every(function (key) {
-        return entry[key] === undefined || decoded[key] !== undefined;
+        return key === 'owner' || entry[key] === undefined || decoded[key] !== undefined;
       });
       return complete ? decoded : null;
     } catch (e) { /* A missing plugin means this entry stays in the register. */ }
@@ -43785,6 +43846,46 @@ module.exports = {
   }
 
   /*
+    WHOSE WHAT LIES HERE IS (#9080). Patrick, 13 Dec 2026: "sometimes Items
+    are listed wrongly as stolen or not listed as stolen". The engine marks
+    an item stolen when it is taken from somebody, and asks the reference
+    whose it is (fork MpObjectReference::OwnerOfThis): who the gamemode says,
+    else the owner the plugins write on the reference or its room. The
+    plugins know nothing of claims, so a held house's own chests were its
+    old NPC owner's, and taking from them stole from somebody who is not
+    there. This says who it is: the holder of storage claimed at the chest,
+    else the holder of the building the reference is in, as the character
+    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    plugins' owner stands. A press on a container or an item asks it, and
+    onActivate writes the answer on the reference before anything is taken
+    (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
+    anybody else who takes it steals it from them. What a person dropped is
+    theirs wherever it lies: the engine asks that before this.
+
+    A group's coffer is 0, nobody's own: its members put in and take out by
+    their role, so neither the house's holder nor whoever put a thing in is
+    robbed by one of them. Somebody the group does not let at its storage is
+    a thief there, and the office block says so (robbed).
+  */
+  function characterOf(profileId) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId) || 0) || []; } catch (e) { actors = []; }
+    return actors.length ? (Number(actors[0]) >>> 0) || null : null;
+  }
+
+  function ownerOfPlace(refrId) {
+    var desc = containerDesc(refrId);
+    if (desc && cofferOf(desc)) { return 0; }
+    var held = desc && Object.prototype.hasOwnProperty.call(storage, desc) ? storageHolder(desc) : null;
+    if (!held) {
+      var cell = '';
+      try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      held = cell ? holderOf(cell) : null;
+    }
+    return held ? characterOf(held.by) : null;
+  }
+
+  /*
     GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
     asks twice and sends /giveup property <building>, /giveup farm or
     /giveup storage <container>. Only what this character holds is theirs
@@ -44734,7 +44835,7 @@ module.exports = {
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
-    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.
@@ -55998,8 +56099,9 @@ return module.exports;
       piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
       // The inventory decoder can keep a base item while dropping its
       // poison or enchantment. A paid debit must keep the whole stack.
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       if (!piece || PACK_ID_KEYS.some(function (k) {
-        return row.taken[0][k] !== undefined && piece[k] === undefined;
+        return k !== 'owner' && row.taken[0][k] !== undefined && piece[k] === undefined;
       })) {
         throw new Error('the complete item in the debit is unavailable in this load order');
       }
@@ -69397,6 +69499,18 @@ function thornswoodOffice(env) {
     else { note(key, 'Gold missing', '', 0, -count); }
     refresh(key);
   }
+  /*
+    The group robbed when this person takes out of this chest (#9080): its
+    name, or ''. Nobody is robbed by somebody whose role has its storage, nor
+    by a member at the coffer while it stands open to them: what they may not
+    have of it, refuseTake keeps from them. Past a picked lock a member is a
+    thief like anybody.
+  */
+  function robbed(refrId, actorId) {
+    var key = chestKey(refrId), pid = env.pidOf(actorId);
+    if (!key || can(key, pid, 'Storage') || (inGroup(key, pid) && !forced[rowOf(key).coffer.desc])) { return ''; }
+    return providerOf(key).name(key);
+  }
   function lockOpened(refrId, how) {
     var key = chestKey(refrId);
     if (key && String(how) === 'lockpick') { forced[rowOf(key).coffer.desc] = true; }
@@ -69747,7 +69861,7 @@ function thornswoodOffice(env) {
 
   return {
     provide: provide, nameOf: nameOf, command: command, sayTo: sayTo, view: view, refresh: refresh, forget: forget, release: release,
-    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, robbed: robbed, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }
@@ -75541,7 +75655,37 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
+/*
+  A THEFT (#9080), said in thornswood.log and the gold and trade log. The
+  engine works out whose an item is when it is taken (fork
+  MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
+  when it is no theft. The item keeps the stolen mark in the taker's pack.
+  A group's coffer has no one owner for the engine to name, so the office
+  block says when it is the group that is robbed.
+*/
+function auditOwner(owner) {
+  var id = Number(owner) || 0;
+  if (auditProfile(id)) { return auditPerson(id); }
+  var desc = '';
+  try { desc = String(mp.getDescFromId(id) || ''); } catch (e) { desc = ''; }
+  return desc || '0x' + id.toString(16);
+}
+
+function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
+  var officeTheft = globalThis.__thornswoodOffice;
+  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId) : '';
+  if (!(Number(owner) > 0) && !group) { return; }
+  log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
+      'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),
+      'in', auditCell(actorId));
+  var ledgerTheft = globalThis.__thornswoodLedger;
+  if (ledgerTheft && typeof ledgerTheft.theft === 'function') {
+    try { ledgerTheft.theft(how, actorId, baseId, count, sourceRefrId, owner, group); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a theft: ' + String((e && e.message) || e)); }
+  }
+}
+
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -75583,6 +75727,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     try { ledgerTake.gold('take', actorId, baseId, count, sourceRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a take: ' + String((e && e.message) || e)); }
   }
+  noteTheft('take', actorId, baseId, count, sourceRefrId, owner);
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
@@ -75630,20 +75775,22 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
   PickUpItemEvent) says what a pickup gave and to whom, once it is in the
   pack: (the reference picked up, who took it, what, how many, the character
-  who dropped it there or 0). onActivate, raised before, has no item or
+  who dropped it there or 0, and who it was stolen from or 0, #9080).
+  onActivate, raised before, has no item or
   count, so until it gold picked up off the ground never reached the gold
   and trade log. It reports and cannot refuse: the items are already given,
   so this never answers false, and a pickup is refused at onActivate. Not in
   guard()'s ACTS_AS for the same reason: a session still waiting on its
   join pass is refused the activation, so it never gets here.
 */
-mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy, owner) {
   // Gold into the gold and trade log (#6270), as a take from the ground.
   var ledgerPick = globalThis.__thornswoodLedger;
   if (ledgerPick && typeof ledgerPick.gold === 'function') {
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  noteTheft('pickup', actorId, baseId, count, refrId, owner);
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
@@ -76301,7 +76448,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     when they are missing, as the engine reads them.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -77538,7 +77687,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     the same extra.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -92668,7 +92819,9 @@ module.exports = {
     Being worn belongs to whoever wears it, so a piece arrives not worn.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
 
   /* One stack to the engine: the same base and extra, worn the same way. */
   function sameStack(a, b) {

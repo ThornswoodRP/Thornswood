@@ -174,6 +174,9 @@ c = row(YSOLDA).coffer;
 yes('D4 the history says gold is missing, and nobody\'s name (' + JSON.stringify(c.history[0]) + ')',
     c.history[0].what === 'Gold missing' && c.history[0].who === '' && c.history[0].gold === -200 && c.gold === 50 &&
     !/Kodlak|1001/.test(JSON.stringify(w.readPrivate('office.json'))));
+const thefts = w.logged(/theft: /);
+yes('D4 staff\'s log says who robbed The Bee, once, and no member\'s own take is a theft (' + thefts.join(' | ') + ')',
+    thefts.length === 1 && /Kodlak.* stole 200 .* from The Bee out of /.test(thefts[0]));
 yes('D5 nor to him: his pages have no group in them', view(KODLAK).rows.length === 0);
 w.say(AELA, '/storage lock ' + CHEST.toString(16));
 

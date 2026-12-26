@@ -249,9 +249,12 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
   yes('the built gamemode sets mp.onPickUpItem through guard()', !!HANDLER);
   if (HANDLER) {
     const calls = [];
+    const thefts = [];
     const hctx = {
       mp: standInEngine({}), console: { log: () => { } }, String,
       guard: (name, fn) => fn,
+      // A theft goes on through noteTheft (#9080, test-9080-theft-log.js).
+      noteTheft: function () { thefts.push(Array.prototype.slice.call(arguments)); },
       __thornswoodLedger: { gold: function () { calls.push(Array.prototype.slice.call(arguments)); return null; } }
     };
     hctx.globalThis = hctx;
@@ -260,6 +263,10 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
     yes('a pickup goes to the ledger as a pickup with its reference and dropper, and the handler answers true',
         answer === true && calls.length === 1 &&
         JSON.stringify(calls[0]) === JSON.stringify(['pickup', 0xff000000, 0xf, 1500, 0xff000300, 0xff000200]));
+    yes('and its theft goes to noteTheft with who it was stolen from (#9080)',
+        thefts.length === 1 && thefts[0][0] === 'pickup' && thefts[0][5] === undefined &&
+        hctx.mp.onPickUpItem(0xff000301, 0xff000000, 0xf, 2, 0, 0x1a67e) === true &&
+        JSON.stringify(thefts[1]) === JSON.stringify(['pickup', 0xff000000, 0xf, 2, 0xff000301, 0x1a67e]));
     hctx.__thornswoodLedger.gold = () => { throw new Error('boom'); };
     yes('a ledger that throws still leaves the answer true', hctx.mp.onPickUpItem(1, 2, 0xf, 3, 0) === true);
   }
