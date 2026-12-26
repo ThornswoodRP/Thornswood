@@ -302,6 +302,19 @@ yes('F3 Thornswood-Last.esp has a never-copied plugin as a master only for the p
   const fs2 = server();
   const ctx = { F: ['7ad7:Hothtrooper44_ArmorCompilation.esp', '7ad8:Hothtrooper44_ArmorCompilation.esp'] };
   const fn = new Function('mp', 'idOf', 'log', 'HELD_BY_SERVER', PARTS[3] + '\nreturn holdNeverCopiedOff();');
+  // #10119: the engine skips placed corpses. Run the actual startup list
+  // against that rule, including the cell with the giant and the body.
+  const world = server(), read = world.mp.get, disabled = [];
+  world.mp.get = function (id, key) {
+    if (key === 'isDisabled') {
+      disabled.push(id);
+      if (id === idOf('e1aa0:Skyrim.esm')) { throw Error('no actor placed dead'); }
+    }
+    return read.call(this, id, key);
+  };
+  const first = fn(world.mp, idOf, function () { }, box.F);
+  yes('F4a startup holds the whole list without asking the server to load a corpse',
+      first === box.F.length && !disabled.includes(idOf('e1aa0:Skyrim.esm')));
   const took = fn(fs2.mp, idOf, function () { }, ctx.F);
   const again = fn(fs2.mp, idOf, function () { }, ctx.F);
   yes('F4 holdNeverCopiedOff holds each disabled on the server, and once held, leaves it',
