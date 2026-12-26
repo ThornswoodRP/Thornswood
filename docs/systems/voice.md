@@ -15,7 +15,9 @@ Invisibility do not change these distances.
 | Yell | 5.3 metres | 30 metres | Amber |
 
 A yell is louder than a whisper at the same spot. Past the far
-number, the level is nothing.
+number, the level is nothing. When forwarding is on, the service sends
+audio only to listeners in the same cell closer than the Gone at distance.
+Captions and speaking marks keep their separate ranges.
 
 ## The mark above the head
 
@@ -163,7 +165,7 @@ Staff can tune it without a release:
 `/health` on the voice service shows whether it is on, how many lines
 went out and how many were dropped, and each setting.
 
-Patrick's updated choice makes both caption switches start on. Speech recognition must stay on your PC, captions are never saved, they reach as far as voice, and a Voice or Text mute hides someone's words. The launcher recognizes bounded chunks locally in memory and sends only the resulting text to the voice relay.
+Patrick's updated choice makes both caption switches start on. Speech recognition must stay on your PC, captions are never saved, they reach as far as the speaking mark, and a Voice or Text mute hides someone's words. The launcher recognizes bounded chunks locally in memory and sends only the resulting text to the voice relay.
 
 ## Where this is
 
