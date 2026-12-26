@@ -56,7 +56,10 @@ function rig(random, seed, extraKeep, themes, rumours) {
   const ids = {};
   let nextId = 0x200;
   let saved=seed ? JSON.parse(JSON.stringify(seed)) : {version:1,entries:{}};
-  const storage={load:()=>JSON.parse(JSON.stringify(saved)),save:next=>{saved=JSON.parse(JSON.stringify(next));}};
+  const storage={saveBody(key,body) {
+    if(body) saved.entries[key]=JSON.parse(JSON.stringify(body));
+    else delete saved.entries[key];
+  },load:()=>JSON.parse(JSON.stringify(saved)),save:next=>{saved=JSON.parse(JSON.stringify(next));}};
 
   function idOf(desc) {
     if (!ids[desc]) { ids[desc] = nextId++; }
