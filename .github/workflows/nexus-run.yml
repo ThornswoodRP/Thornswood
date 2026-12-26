@@ -88,7 +88,11 @@ jobs:
           builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       - name: Run the script
-        shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
+        # The Actions custom-shell executable cannot contain spaces. Use the
+        # system shell to launch PowerShell 7 from its machine installation.
+        # An absolute custom shell token also gives the temporary step file
+        # no extension, so read it as script text instead of using -File.
+        shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; & ([scriptblock]::Create([IO.File]::ReadAllText('{0}'))); exit $LASTEXITCODE"
         env:
           THORNSWOOD_NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
           NEXUS_LINE: ${{ inputs.line }}
@@ -96,7 +100,14 @@ jobs:
           NEXUS_RUN_SEALED: ${{ runner.temp }}/nexus-run-sealed/nexus-run.sealed
         run: |
           $ErrorActionPreference = 'Stop'
-          & (Join-Path $env:GITHUB_WORKSPACE 'scripts/release/Nexus-Run.ps1') -OnTheRunner
+          function Resolve-DeskPowerShell([string]$ProgramFiles) {
+            if (-not [IO.Path]::IsPathRooted($ProgramFiles) -or [IO.Path]::GetFullPath($ProgramFiles) -ne $ProgramFiles) { throw 'The PowerShell installation root must be absolute. Nothing was run.' }
+            $path = [IO.Path]::Combine($ProgramFiles, 'PowerShell', '7', 'pwsh.exe')
+            if (-not [IO.File]::Exists($path)) { throw "Trusted PowerShell is missing at $path. Nothing was run." }
+            return $path
+          }
+          $deskPowerShell = Resolve-DeskPowerShell ([Environment]::GetFolderPath('ProgramFiles'))
+          & $deskPowerShell -NoProfile -NonInteractive -File (Join-Path $env:GITHUB_WORKSPACE 'scripts/release/Nexus-Run.ps1') -OnTheRunner
           exit $LASTEXITCODE
 
       - name: Upload the sealed output
