@@ -979,8 +979,20 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         List<string>? changed = null;
         if (since != "")
         {
-            try { changed = await gh.ChangedPaths(since, commit, ct); }
-            catch (Exception e) when (e is GitHubException or HttpRequestException) { logf("load order: the change since " + Short(since) + " could not be read (" + e.Message + "), so it is moved to be sure"); }
+            try
+            {
+                changed = await gh.ChangedPaths(since, commit, ct);
+                // #10127. A compare stops at 300 files. Two small listings
+                // still prove whether the committed order inputs are identical.
+                if (changed == null)
+                {
+                    var before = await gh.RecordBlobs(since, ct);
+                    var after = await gh.RecordBlobs(commit, ct);
+                    changed = LoadOrderPaths.Where(p => !before.TryGetValue(p, out var oldBlob) ||
+                        !after.TryGetValue(p, out var newBlob) || oldBlob != newBlob).ToList();
+                }
+            }
+            catch (Exception e) when (e is GitHubException or HttpRequestException or JsonException or InvalidDataException) { logf("load order: the change since " + Short(since) + " could not be read (" + e.Message + "), so it is moved to be sure"); }
         }
         var touched = changed?.Where(p => LoadOrderPaths.Contains(p, StringComparer.Ordinal)).Distinct().ToList();
         if (touched != null && touched.Count == 0)
