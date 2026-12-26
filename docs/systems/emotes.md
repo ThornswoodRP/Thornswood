@@ -36,6 +36,8 @@ up and closes the wheel. A right click on it plays the last emote
 again. Escape closes it without playing anything.
 Walking ends an emote too, the same as a jump or an attack: the
 first step with the movement keys or the stick stands you up.
+Dance repeats until you move, stand up or start another action. It says
+you danced once, when you start it.
 
 Sixty emotes.
 
