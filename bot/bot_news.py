@@ -209,10 +209,9 @@ def is_main_server_change(files):
 # at its build or a later one, read from those files, and not on whichever of
 # the build's Deployments the bot happened to read first. What each part
 # carries is scripts/release/App-Part.ps1's list. A file under the bot or the
-# site that rides no part (the Discord plan, content.py and the images
-# Apply-Discord.ps1 sets, the site's documents Deploy-Docs.ps1 sends) goes
-# live by a box run that leaves the bot nothing to read, so a change with one
-# waits rather than be said live before it is. Tests and READMEs beside them
+# site that rides no part (the plan Apply-Discord.ps1 sets or a document
+# Deploy-Docs.ps1 sends) needs its own receipt (#9798). Files with no such
+# proof still wait. Tests and READMEs beside them
 # change nothing anybody sees.
 SITE_PART = ('site/server.js', 'site/lib/', 'site/public/', 'site/data/site/')
 BOT_PART = ('bot/bot.py', 'bot/_pyguard.py', 'bot/trust.py', 'bot/card.py',
@@ -243,6 +242,10 @@ def deployment_of(path, modules=None):
         return None
     if path == SITE_PART[0] or path.startswith(SITE_PART[1:]):
         return 'site'
+    if path in ('bot/content.py', 'bot/Apply-Discord.py'):
+        return 'plan'
+    if re.fullmatch(r'site/data/[a-z0-9_-]+\.(md|json)', path):
+        return 'document:' + path.split('/')[-1]
     if path in BOT_PART:
         return 'discord'
     if re.fullmatch(r'bot/bot_[a-z0-9_]+\.py', path):
@@ -269,6 +272,48 @@ def deployed_builds(docs):
         if env in ('site', 'discord') and m and int(m.group(1)) > out.get(env, (-1, None))[0]:
             out[env] = (int(m.group(1)), doc.get('deployedUtc'))
     return out
+
+
+def box_receipts(folder):
+    """Only box runs with a complete revision and UTC time can confirm a change."""
+    out = {}
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return out
+    for name in names:
+        match = re.fullmatch(r'applied-(plan|[a-z0-9_-]+\.(?:md|json))\.json', name)
+        if not match:
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding='utf-8-sig') as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(rec, dict) and re.fullmatch('[a-f0-9]{40}', str(rec.get('commit'))):
+            part = match.group(1)
+            if _github_time(rec.get('deployedUtc')) is not None:
+                out[part if part == 'plan' else 'document:' + part] = (rec['commit'], rec['deployedUtc'])
+    return out
+
+
+def box_builds(tag, rides, receipts, cache, get=None):
+    """A box can run a different branch. Prove it includes the tagged build
+       by ancestry, once per pair, rather than ordering commits by time."""
+    m = TAG_NUMBER.fullmatch(tag)
+    built = {}
+    for part in rides:
+        if not m or part not in receipts:
+            continue
+        sha, when = receipts[part]
+        key = (tag, sha)
+        if key not in cache:
+            url = '%s/repos/%s/compare/%s...%s?per_page=1' % (GITHUB_API, KNOWN_REPO, tag, sha)
+            result = (get or _github_get)(url)
+            cache[key] = result.get('status') in ('identical', 'ahead')
+        if cache[key]:
+            built[part] = (int(m.group(1)), when)
+    return built
 
 
 def live_since(tag, rides, built):
@@ -635,7 +680,7 @@ async def _release_parts(channel, doc, about=None, ranges=None):
     return range_news_parts(channel, doc, history, areas)
 
 
-async def news_once(state, docs, send, save, now=None, about=None, ranges=None):
+async def news_once(state, docs, send, save, now=None, about=None, ranges=None, box=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
     state is news-said.json's dict, changed in place; save(state) after each
@@ -722,7 +767,11 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None):
         for pr, note, areas, rides in info.get('live') or []:
             if str(pr) in prs:
                 continue
-            since = live_since(tag, rides, built) if rides else (at or now)
+            present = built
+            if box and any(r == 'plan' or r.startswith('document:') for r in rides):
+                extra = await box(tag, rides)
+                present = {**built, **extra}
+            since = live_since(tag, rides, present) if rides else (at or now)
             if since is None:
                 whole = False
                 told = waits[tag].setdefault('told', [])
@@ -732,7 +781,7 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None):
                     done.append(('main-server', '#%d' % pr, 'waits on ' + (
                         'a box run no Deployment records' if NO_DEPLOYMENT in rides
                         else 'the %s Deployment of %s or later' % (
-                            ' and '.join(r for r in rides if built.get(r, (-1,))[0] < build_of(tag)), tag))))
+                            ' and '.join(r for r in rides if present.get(r, (-1,))[0] < build_of(tag)), tag))))
                 continue
             if now - since > NEWS_MAX_AGE:
                 prs[str(pr)] = {'at': int(now), 'tag': tag, 'how': 'old'}
@@ -1008,6 +1057,18 @@ async def watch_release_news():
     first = not os.path.exists(NEWS_SAID)
     known = {}
     edits_at = 0
+    comparisons = {}
+
+    async def box(tag, rides):
+        try:
+            result = await loop.run_in_executor(None, box_builds, tag, rides, receipts, comparisons)
+            said_once.discard('box')
+            return result
+        except Exception as e:
+            if 'box' not in said_once:
+                log('news: cannot confirm a box run (%s), its changes wait' % pass_failure(e))
+                said_once.add('box')
+            return {}
 
     async def about(tag):
         """release_about for a tag, kept once read; None when GitHub could
@@ -1062,9 +1123,10 @@ async def watch_release_news():
                     % NEWS_SAID)
             else:
                 said_once.discard('folder')
+                receipts = await loop.run_in_executor(None, box_receipts, DATA_DIR)
                 done = await news_once(
                     state, docs, lambda c, p: _news_send(c, p, said_once),
-                    lambda s: _state_write(NEWS_SAID, s), about=about, ranges=ranges)
+                    lambda s: _state_write(NEWS_SAID, s), about=about, ranges=ranges, box=box)
                 for channel, tag, how in done:
                     log('news: %s %s (%s)' % (tag, 'posted' if how == 'post' else
                                               'not posted: ' + how, channel))

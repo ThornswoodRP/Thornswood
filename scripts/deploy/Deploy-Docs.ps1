@@ -493,6 +493,7 @@ else { 'backed up ' + `$n + ' document(s) to .bak before overwriting' }
 $there = @((Remote "Get-ChildItem '$rootWin\data' -File -EA SilentlyContinue | ForEach-Object Name") |
            Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $sent = 0
+$sentDocs = @()
 Get-ChildItem (Join-Path $App 'data') | Where-Object { $_.Extension -in '.md','.json' } |
   ForEach-Object {
     $force = $SeedDocs -or ($docNames -contains $_.Name)
@@ -500,6 +501,7 @@ Get-ChildItem (Join-Path $App 'data') | Where-Object { $_.Extension -in '.md','.
       Push $_.FullName "$Root/data/$($_.Name)"
       Write-Host "  sent $($_.Name)"
       $sent++
+      $sentDocs += $_.Name
     }
   }
 if (-not $sent) {
@@ -1150,6 +1152,26 @@ if ($PutBack) { Restore-SwapRecord "$User@$Vps" $ssh $Root $swapOut '' 'site' }
 else {
   Save-SwapPreviousRecord "$User@$Vps" $ssh $Root $prevName
   $null = Set-ThornswoodArtifactCurrent -Artifact $artifact -Target "$User@$Vps" -SshArgs $ssh -Root $Root
+  # #9798. Only the documents actually copied reached this site. Keep a
+  # separate receipt for each, including runs with no app swap.
+  if ($sentDocs.Count -and $rootWin -eq 'C:\Thornswood-Docs') {
+    $receiptFiles = @($sentDocs | Where-Object { $_ -cmatch '^[a-z0-9_-]+\.(md|json)$' })
+    if ($receiptFiles.Count -and $artifact.Commit -cmatch '^[a-f0-9]{40}$') {
+      $names = $receiptFiles -join ','
+      Remote @"
+`$ErrorActionPreference = 'Stop'
+`$folder = 'C:\Thornswood-Bot\data'
+if (Test-Path -LiteralPath `$folder -PathType Container) {
+  foreach (`$name in '$names'.Split(',')) {
+    `$path = Join-Path `$folder ('applied-' + `$name + '.json')
+    `$receipt = @{ commit = '$($artifact.Commit)'; deployedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    [IO.File]::WriteAllText(`$path + '.new', (`$receipt | ConvertTo-Json -Compress))
+    Move-Item -LiteralPath (`$path + '.new') -Destination `$path -Force
+  }
+}
+"@ | Out-Null
+    }
+  }
 }
 }
 

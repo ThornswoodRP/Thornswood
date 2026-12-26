@@ -183,7 +183,8 @@ if ($OnBox) {
   $dirty = @(& git -C $Repo status --porcelain -- @send 2>$null)
   if ($LASTEXITCODE -ne 0) { throw 'git could not say whether the build''s files are committed. Nothing was sent.' }
   if ($dirty.Count) { throw ('Commit these first, nothing was sent: ' + (($dirty | ForEach-Object { "$_".Trim() }) -join ', ')) }
-  $commit = "$(& git -C $Repo rev-parse --short=12 HEAD)".Trim()
+  $commit = "$(& git -C $Repo rev-parse --verify HEAD)".Trim()
+  if ($LASTEXITCODE -ne 0 -or $commit -cnotmatch '^[a-f0-9]{40}$') { throw 'Cannot identify the Discord plan commit.' }
   $files = ''
   foreach ($rel in $send) {
     $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $Repo $rel)))

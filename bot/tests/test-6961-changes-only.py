@@ -395,7 +395,12 @@ try:
     lead_dev = next(r for r in g.roles if r.name == 'Lead Dev')
     del lore.ow[lead_dev]
     before = dict(lore.ow)
+    B.COMMIT = 'a' * 40
+    receipt = os.path.join(TMP, 'applied-plan.json')
     out = run(g, old)
+    yes('a changed live plan leaves its full revision and UTC time (#9798)',
+        os.path.isfile(receipt) and read_json(receipt)['commit'] == B.COMMIT
+        and read_json(receipt)['deployedUtc'].endswith('Z'))
     edits = [c for c in g.calls]
     yes('one overwrite the plan changed: only #lore is asked for',
         [(c[0], c[1]) for c in edits] == [('edit', 'lore')])
@@ -414,7 +419,10 @@ try:
 
     # ---- 5 ----------------------------------------------------------------
     del lore.ow[lead_dev]
+    B.COMMIT = 'b' * 40
     out = run(g, old, check=True)
+    yes('a check cannot advance the live receipt', read_json(receipt)['commit'] == 'a' * 40)
+    B.COMMIT = ''
     yes('-Check asks nothing', g.calls == [])
     yes('  and says it would change that overwrite', 'would change' in out and '#lore, Lead Dev' in out)
     yes('  and leaves the record', not os.path.exists(RECORD))
