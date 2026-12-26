@@ -119,6 +119,19 @@ const iron = G.professions.smith.materials.filter(function (x) { return x[0] ===
 yes('B6 a Smith\'s Iron Ingot is smelted at the smelter from Iron Ore, a Miner\'s at Novice, with the mines that hold it (' + JSON.stringify(iron) + ')',
     !!iron && iron[2] === 'miner' && iron[3] === 'novice' && iron[4] === 'Smelter' && iron[5].join() === 'Iron Ore' &&
     iron[6].length === 3 && iron[6].indexOf('Halted Stream Camp') >= 0);
+// Dungeon tiers can repeat the same mine. Count destinations, including
+// those behind the guide's "more", rather than tier instances (#7731).
+const mineList = require('../data/mine-buildings.json').buildings;
+for (const page of Object.values(G.professions)) {
+  for (const row of page.materials) {
+    if (row[2] !== 'miner' || !row[6].length || row[5].length > 1) continue;
+    const names = new Set(Object.values(mineList)
+      .filter(b => b.ores[row[5][0] || row[0]]).map(b => b.name));
+    yes('B6 distinct mining destinations for ' + row[0],
+        new Set(row[6]).size === row[6].length && row[6].every(n => names.has(n)) &&
+        row[6].length + row[7] === names.size);
+  }
+}
 const fat = G.professions.tailor.materials.filter(function (x) { return x[0] === 'Troll Fat'; })[0];
 yes('B6 a Tailor\'s Troll Fat names kinds of troll and no troll with a name of its own (' + JSON.stringify(fat) + ')',
     !!fat && fat[2] === 'hunter' && fat[6].length > 0 && fat[6].every(function (n) { return /Troll/.test(n); }));
