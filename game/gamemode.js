@@ -33803,7 +33803,7 @@ module.exports = {
     var world = '';
     try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
     if (!world) { return false; }
-    gateInDungeon[building] = loot.tierOf(world) > 0;
+    gateInDungeon[building] = isPublicDungeonSpace(world);
     return gateInDungeon[building];
   }
 
@@ -43316,11 +43316,13 @@ module.exports = {
     return dungeonRooms[String(cell || '').toLowerCase()] === true;
   }
 
-  function isPublicDungeonStorage(cell) {
+  function isPublicDungeonSpace(cell) {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    return isDungeonRoom(cell);
+    // The Tribune is shared beyond the tier-five door (#10189). It has no
+    // loot tier and the population table lists only interiors, not worlds.
+    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -43330,7 +43332,7 @@ module.exports = {
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonSpace(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -43388,7 +43390,7 @@ module.exports = {
       out.why = CREATION_ROOM_CLAIM;
       return out;
     }
-    if (isPublicDungeonStorage(cell)) {
+    if (isPublicDungeonSpace(cell)) {
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -43722,7 +43724,7 @@ module.exports = {
     var claimed = storageHolder(at.desc), house = holderOf(at.cell);
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
-    if (!ours || isPublicDungeonStorage(at.cell)) {
+    if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
     return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
