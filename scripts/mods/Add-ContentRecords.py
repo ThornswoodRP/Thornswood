@@ -2829,6 +2829,24 @@ def quest_records():
     return records
 
 
+# #9643. The exterior arrival at the Abandoned Warehouse, measured from
+# 5cb0:The Great City of Solitude.esp. Its grid is (-15, 24), but map
+# markers live in Tamriel's persistent cell, like the exterior door.
+EMBASSY_MARKER = 'ThornswoodImperialEmbassyMapMarker'
+TAMRIEL_PERSISTENT = 0xD74
+
+
+def embassy_marker():
+    ref = own_record(b'REFR', own_id(EMBASSY_MARKER), [
+        (b'EDID', zstr(EMBASSY_MARKER)), (b'NAME', struct.pack('<I', 0x10)),
+        (b'XMRK', b''), (b'FNAM', bytes([1])),  # visible, no fast travel
+        (b'FULL', zstr('Imperial Embassy')), (b'TNAM', bytes([2, 0])),  # town
+        (b'DATA', struct.pack('<6f', -60633.6367, 101518.7344, -13609.4014,
+                              0.0, 0.0, math.radians(66.63)))])
+    ref.flags = 0x400
+    return ref
+
+
 def placement(fid, base, pos, angle, edid=None):
     """A placed station: its base and where it stands, turned angle degrees."""
     x, y, z = pos
@@ -3075,7 +3093,7 @@ def claimed_ids():
     def fid(desc):
         return local_fid(desc, PLUGIN_MASTERS, PLUGIN)
 
-    out = []
+    out = [(own_id(EMBASSY_MARKER), EMBASSY_MARKER)]
     for r in thornswood_records(clam01(), []) + seasonal_records() + topic_records():
         if r.fid >> 24 == len(PLUGIN_MASTERS):
             if not r.editor_id().startswith('Thornswood'):
@@ -4072,6 +4090,8 @@ def main():
     outside_world = {}
     for w, c, _, _ in tier_outside:
         outside_world[c] = w
+    marker = embassy_marker()
+    outside_world[TAMRIEL_PERSISTENT] = 0x3C
     outside_need = outside_needs(outside_world, copies)
     outside_cells = (bethesdas_world_records(args.masters, plugin_masters, outside_need, persistent=True)
                      if outside_need else {})
@@ -4131,11 +4151,12 @@ def main():
     for w, c, persistent, kids in tier_outside:
         for f, tag, flags, data in kids:
             put_placement(tree, Rec(tag, flags, f, FORM_TAIL, data), c, GROUP_STAMP, persistent)
+    put_placement(tree, marker, TAMRIEL_PERSISTENT, GROUP_STAMP, persistent=True)
     put_world_copies(tree, world_copies, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
-    holds = records + ferry_cells + [want[f] for f in sorted(want)]
+    holds = records + ferry_cells + [want[f] for f in sorted(want)] + [marker]
     left = [(r, w) for r in holds for w in other_server_names(r)]
     if left:
         print('')
@@ -4221,7 +4242,7 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records + outside_records:
+    for r in records + ferry_cells + tier_records + outside_records + [marker]:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
@@ -4230,6 +4251,7 @@ def main():
     # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
     # OF THE WORLD (#8854), each in its cell, and no other.
     due = {f: (want[f], want_cell[f]) for f in want}
+    due[marker.fid] = (marker, TAMRIEL_PERSISTENT)
     due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
     problems += ['a placement is wrong: ' + line
                  for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]
