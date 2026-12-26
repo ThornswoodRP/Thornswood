@@ -205,11 +205,19 @@
  },
  "recipesHidden": {
   "issue": 4509,
+  "missingInputs": "Issue #9133. Hide both fishing net repairs because no damaged nets drop. The recipe using a horker tusk stays available. The Aetherium Crest, bone hawk parts, torch and filled soul gems have no source for the crown, two pieces of jewellery and two fishing explosives.",
   "why": "Patrick, 9 Nov 2026, option A on the instruments card (issue 4509): the flute, lute and drum people own are Skyrim's own, which cannot be equipped, not PlayFluteLuteDrum.esp's weapons, whose equip and playing are record scripts our client never runs. These three recipes turn Skyrim's instruments into those weapons, and PlayFluteLuteDrum.esp loads after Thornswood-Content.esp, so each is copied here with the condition that is never true, and no bench lists it. The Woodwright makes Skyrim's own three from Thornswood-Content.esp's recipes instead.",
   "recipes": [
    {"recipe": "1838:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponFlute"},
    {"recipe": "2de4:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponLute"},
-   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"}
+   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"},
+   {"recipe": "10d87:Dawnguard.esm", "edid": "DLC1RecipeBoneHawkAmulet"},
+   {"recipe": "5763:Dawnguard.esm", "edid": "DLC1LD_RecipeAetherialCrown"},
+   {"recipe": "8f2:MoreCraftableEquipment.esp", "edid": "MCERecipeJewelryDLC1BoneHawkRing"},
+   {"recipe": "8d6e:FishingInSkyrim.esp", "edid": "RecipieFishingDynamite"},
+   {"recipe": "92d2:FishingInSkyrim.esp", "edid": "RecipieFishingDynamiteBomb"},
+   {"recipe": "24e3e:FishingInSkyrim.esp", "edid": "RecipieFishingNetRepair"},
+   {"recipe": "26fd0:FishingInSkyrim.esp", "edid": "RecipieFishingNetRepair2"}
   ]
  },
  "holdOnly": {
