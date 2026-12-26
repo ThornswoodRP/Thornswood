@@ -77,8 +77,23 @@ Start-Sleep -Seconds 1
 'cpu       ' + `$cpu + '%   memory  ' + (`$totMb - `$freeMb) + ' / ' + `$totMb + ' MB used'
 
 `$want = 'skymp','SkyrimSE','node','python','nginx','caddy'
+# #9718. Use the same game listeners as vps-load.ps1. Names, memory and
+# process order cannot distinguish the two servers. Never print arguments.
+`$servers = @{ '3000' = 'Main'; '7788' = 'Dev' }
+`$byPid = @{}
+try {
+  foreach (`$row in @(& netstat.exe -ano -p TCP 2>`$null)) {
+    # The remote port is zero on a listener, whatever the local language.
+    if (`$row -notmatch '^\s*TCP\s+\S+:(3000|7788)\s+\S+:0\s+\S+\s+(\d+)\s*`$') { continue }
+    `$label = `$servers[`$Matches[1]]
+    `$owner = [int]`$Matches[2]
+    if (`$byPid.ContainsKey(`$owner) -and `$byPid[`$owner] -ne `$label) { `$label = 'Main + Dev' }
+    `$byPid[`$owner] = `$label
+  }
+} catch { `$byPid.Clear() }
 foreach (`$p in (Get-Process -EA SilentlyContinue | Where-Object { `$want -contains `$_.ProcessName })) {
-  '  ' + `$p.ProcessName.PadRight(12) + [math]::Round(`$p.WorkingSet64 / 1MB, 0).ToString().PadLeft(6) + ' MB   pid ' + `$p.Id
+  `$where = if (`$byPid.ContainsKey(`$p.Id)) { '   ' + `$byPid[`$p.Id] } else { '' }
+  '  ' + `$p.ProcessName.PadRight(12) + [math]::Round(`$p.WorkingSet64 / 1MB, 0).ToString().PadLeft(6) + ' MB   pid ' + `$p.Id + `$where
 }
 
 # Who is actually on. The gamemode publishes this every few seconds.
