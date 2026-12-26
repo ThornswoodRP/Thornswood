@@ -88,7 +88,7 @@ $said = foreach ($body in @($connect, $codeFrom, $exchange)) {
 Yes ('no line puts the code or the sign-in into a log, a page or a message (' + (@($said) -join ' | ') + ')') (@($said).Count -eq 0)
 
 # ---- the requests, from the real launcher ----------------------------------------
-. (Join-Path $repo 'tests/Launcher-Csc.ps1')
+. (Join-Path (Join-Path $repo 'tests') 'Launcher-Csc.ps1')
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-4701-' + [Guid]::NewGuid().ToString('n'))
 [void][IO.Directory]::CreateDirectory($work)
 $load = [Runtime.Loader.AssemblyLoadContext]::new('Thornswood4701', $true)
@@ -112,7 +112,7 @@ try {
     $folder = $dt.GetProperty('Folder')
     $folder.SetValue($null, $work)
     $ticketFile = Join-Path $work 'discord.txt'
-    if ($IsWindows) {
+    if ($OnWindows) {
         # Save is called under AccountLock in the launcher. This fixture is
         # single-threaded and runs it only against its own scratch profile.
         $dt.GetMethod('Save', $all).Invoke($null, @($T, 'Fixture', ''))
@@ -146,25 +146,28 @@ try {
     Yes '  and not in its address' (-not $req.RequestUri.AbsoluteUri.Contains($T))
     $req.Dispose()
 
-    $Q = { param($pairs) $c = New-Object System.Collections.Specialized.NameValueCollection; foreach ($k in $pairs.Keys) { $c.Add($k, $pairs[$k]) }; , $c }
     $N = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6'
     $C = 'one-time-code_' + ('x' * 30)
     $codeFrom = $dt.GetMethod('CodeFrom')
-    function Answer($q, [bool]$local, [string]$nonce) {
-        $a = [object[]]@($q, $local, $nonce, $false, '')
+    function Answer([Collections.IDictionary]$pairs, [bool]$local, [string]$nonce) {
+        # Build the collection here, not through PowerShell's output stream.
+        # MethodInfo.Invoke needs the .NET object, not a PSObject wrapper.
+        $query = [Collections.Specialized.NameValueCollection]::new()
+        foreach ($key in $pairs.Keys) { $query.Add($key, $pairs[$key]) }
+        $a = [object[]]@($query, $local, $nonce, $false, '')
         $got = $codeFrom.Invoke($null, $a)
         return [pscustomobject]@{ Code = $got; Ours = [bool]$a[3]; Why = [string]$a[4] }
     }
-    $old = Answer (& $Q ([ordered]@{ ticket = $T; name = 'Lydia'; avatar = 'abc'; nonce = $N })) $true $N
+    $old = Answer @{ ticket = $T; name = 'Lydia'; avatar = 'abc'; nonce = $N } $true $N
     Yes 'an answer in the old shape, the sign-in in the address, is not taken' ($null -eq $old.Code -and $old.Ours)
     Yes '  and what it says carries no sign-in' (-not $old.Why.Contains($T) -and $old.Why.Length -gt 0)
-    $new = Answer (& $Q ([ordered]@{ code = $C; nonce = $N })) $true $N
+    $new = Answer @{ code = $C; nonce = $N } $true $N
     Yes 'an answer with a code and this attempt''s nonce gives the code' ($new.Code -ceq $C -and $new.Ours)
-    $other = Answer (& $Q ([ordered]@{ code = $C; nonce = 'someone-elses' })) $true $N
+    $other = Answer @{ code = $C; nonce = 'someone-elses' } $true $N
     Yes 'another nonce is ignored, and the listener keeps waiting' ($null -eq $other.Code -and -not $other.Ours)
-    $far = Answer (& $Q ([ordered]@{ code = $C; nonce = $N })) $false $N
+    $far = Answer @{ code = $C; nonce = $N } $false $N
     Yes 'so is an answer that did not come from this machine' ($null -eq $far.Code -and -not $far.Ours)
-    $short = Answer (& $Q ([ordered]@{ code = 'abc'; nonce = $N })) $true $N
+    $short = Answer @{ code = 'abc'; nonce = $N } $true $N
     Yes 'and a code that is not one ends the attempt with why' ($null -eq $short.Code -and $short.Ours -and $short.Why.Length -gt 0)
 
     $ex = $dt.GetMethod('ExchangeRequest').Invoke($null, @($C, $N))
