@@ -26,9 +26,15 @@ function read(rel) { return fs.readFileSync(path.join(__dirname, '..', '..', rel
 const discord = read('launcher/app/Discord.cs');
 const chars = read('launcher/app/ShellChars.cs');
 
-const send = /public static int Send\(string method, string url, string json, out string reply\)\s*\{[\s\S]*?\n        \}\n/.exec(discord);
+const door = /public static int Send\(string method, string url, string json, out string reply\)\s*\{[\s\S]*?\n        \}\n/.exec(discord);
+yes('Send keeps its signature, so nothing that calls it changes', !!door);
+// Since #4701 Send comes with and without the sign-in in a header, and both
+// hand the request to the one Send that asks and records why.
+const signedDoor = /public static int Send\(string method, string url, string json, bool signed, out string reply\)\s*\{[\s\S]*?\n        \}\n/.exec(discord);
+yes('and both ways in reach the one that asks', !!door && !!signedDoor &&
+    /return Send\(method, url, json, false, out reply\);/.test(door[0]) && /return Send\(req, out reply\);/.test(signedDoor[0]));
+const send = /static int Send\(HttpRequestMessage req, out string reply\)\s*\{[\s\S]*?\n        \}\n/.exec(discord);
 const body = send ? send[0] : '';
-yes('Send keeps its signature, so nothing that calls it changes', !!send);
 yes('the reason is kept per thread, since check ins run side by side on pool threads',
     /\[ThreadStatic\] public static string LastFailure;/.test(discord));
 yes('Send clears it and starts a clock before it asks', /LastFailure = "";\s*var took = System\.Diagnostics\.Stopwatch\.StartNew\(\);/.test(body));
