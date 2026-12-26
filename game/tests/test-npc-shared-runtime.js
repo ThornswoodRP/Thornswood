@@ -207,7 +207,7 @@ function fixture(options = {}) {
         }
       }
       if (Math.hypot(...pos.map((v,i) => v-state.pos[i])) > 0.001) moved.add(id);
-      moves.push({id, pos:pos.slice(), from:state.pos.slice(), at:time, speed});
+      moves.push({id, pos:pos.slice(), from:state.pos.slice(), at:time, speed, rot:rot.slice()});
       snapshots.push({id,pos:pos.slice(),at:time,speed,
         runMode:speed > state.walkSpeed ? 'Running' : speed > 0 ? 'Walking' : 'Standing',reliable:false});
       state.pos = pos.slice(); state.rot = rot.slice();
@@ -335,6 +335,24 @@ function grid() {
   }
   return geometry(vertices, triangles);
 }
+test('Madena faces into White Hall at rest and follows her route while walking (#9511)', () => {
+  const id=0x1a6c3, home=[300,300,0], cell=0x13a80;
+  const f=fixture({ids:[id],start:12*HOUR,meshes:new Map([[cell,grid()]]),
+    humans:[100],human:{100:{pos:[310,310,0],cellOrWorld:cell}},
+    npc:{[id]:{cellOrWorld:cell,pos:home.slice(),rot:[0,0,260]}},
+    populationData:{version:1,plugins:['Skyrim.esm'],cut:[],
+      merchantRoles:{'1a6c3:Skyrim.esm':'Enchanter'},
+      keep:[['1a6c3:Skyrim.esm','a:Skyrim.esm','13a80:Skyrim.esm',home,512,360,
+        'trader','city',null,null,null,4,'breton','Enchanter']]}});
+  f.advance(30000);
+  const pauses=f.moves.filter(m=>m.speed===0), walks=f.moves.filter(m=>m.speed>0);
+  assert.ok(pauses.length && walks.length,JSON.stringify(f.errors));
+  assert.ok(pauses.every(m=>m.rot[2]===90));
+  for(const m of walks)
+    assert.equal(m.rot[2],Math.atan2(m.pos[0]-m.from[0],m.pos[1]-m.from[1])*180/Math.PI);
+  f.stop();
+});
+
 const POST = [300, 300, 0];
 const trader = work => () => Object.assign({home:POST.slice(), cell:60, leash:512, swims:false, ambush:false},
   work ? {work:{from:8, to:20, radius:128}} : {});

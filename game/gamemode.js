@@ -101895,6 +101895,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // place it was set to trade from, and the runtime walks it back there
     // when the hours start.
     if(rule.row[6]==='trader') policy.work={from:SHOP_HOURS.from,to:SHOP_HOURS.to,radius:SHOP_HOURS.post};
+    // Madena's placed heading looks west into the end wall. Look east
+    // into the White Hall when she stops at her post (#9511).
+    if(rule.row[0]==='1a6c3:Skyrim.esm' && rule.row[2]==='13a80:Skyrim.esm' && policy.work)
+      policy.work.facing=90;
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
@@ -103526,7 +103530,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
-    const rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot;
+    let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot;
+    if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
+      rot=[0,0,a.policy.work.facing];
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
     if(speed) moved++;
     a.pos=pos;a.node=node;indexActor(a);
