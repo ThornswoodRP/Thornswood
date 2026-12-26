@@ -27,7 +27,7 @@
   holds the plugin since #2791 step 3, so Q1 to Q6 read it made from its
   recipe out of the game's plugins (tests/last-plugin-made.js), and print
   SKIP without the game; the rest still run. A machine with the game also
-  rebuilds the plugin (tests/test-2468-last-plugin.js R1).
+  rebuilds the plugin (game/tests/test-2468-last-plugin.js R1).
 */
 const fs = require('fs');
 const path = require('path');

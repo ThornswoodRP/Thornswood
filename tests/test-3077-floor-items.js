@@ -43,7 +43,7 @@
     G  the gamemode refuses nothing off the floor: no "put here by the world"
        line, no coin purse rule, no jail key floor line
 
-  On a machine with the game, tests/test-2468-last-plugin.js R1 rebuilds the
+  On a machine with the game, game/tests/test-2468-last-plugin.js R1 rebuilds the
   plugin and reads it back in the load order, which finds every floor item of
   every plugin switched off.
 */

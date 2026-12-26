@@ -426,7 +426,7 @@ WHAT IT WRITES
   stops and every quest it keeps, and every place it gives a hold, with the
   parent or location it had before, and the floor items it switches off,
   counted by type and by the plugin that won each, with the cells only they
-  needed (#2791 reads those). tests/test-2468-last-plugin.js holds the two
+  needed (#2791 reads those). game/tests/test-2468-last-plugin.js holds the two
   together on every build, without the game, game/tests/test-2551-place-holds.js
   the place holds and tests/test-3077-floor-items.js the floor items, each
   reading the plugin's records where a machine has the game to make it from
@@ -458,7 +458,7 @@ HOW IT REACHES PEOPLE
              running this again, never shipping a plugin that would undo it.
 
   The catalogue lists it in the servers' load order and the gamemode no longer
-  hands the server a cut list of its own; tests/test-2468-last-plugin.js holds
+  hands the server a cut list of its own; game/tests/test-2468-last-plugin.js holds
   that coupling both ways.
 
 Usage:
@@ -4426,7 +4426,7 @@ def build(data_dir, tables_dir=None):
         # (#2486). The plugin copies their winning records, so it is only
         # right for these bytes: a release (Ship-Rules.ps1,
         # Get-ShipLastPluginProblem) and the build check
-        # (tests/test-2468-last-plugin.js, against the collection's record)
+        # (game/tests/test-2468-last-plugin.js, against the collection's record)
         # refuse it for any other.
         'builtAgainst': [{'name': p.name, 'size': len(p.buf),
                           'sha256': hashlib.sha256(p.buf).hexdigest()} for p in plugins],
