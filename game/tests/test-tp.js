@@ -169,11 +169,14 @@ const MEASURED = {
   '3dc45:Skyrim.esm': { to: '3dc3f:Skyrim.esm', pos: [1405.970703125, 543.5809936523438, -578.9304809570312], rot: -71.436 },
   '3dc3f:Skyrim.esm': { to: '3dc45:Skyrim.esm', pos: [666.6171264648438, -1323.0211181640625, 598.3553466796875], rot: -46.615 },
   // The Hall of Valor's door out to Sovngarde, and the one back in (#9175).
+  '16f0:Solitude Arena.esp': { to: '23e6:Solitude Arena.esp', pos: [3801, 2919, 1496], rot: 90 },
   '227c9:Skyrim.esm': { to: 'bd061:Skyrim.esm', pos: [63392, 93568, 8866.9775390625], rot: -180 },
   'bd061:Skyrim.esm': { to: '227c9:Skyrim.esm', pos: [-592, -512, -296.95263671875], rot: 0 }
 };
 // The arrival marker in Pelagius' Mind (#9767), where it stands; the facing is this fixture's.
 const MARKERS = {
+  '16e2e:Dragonborn.esm': { pos: [2617.95, 33.91, 1192.59], rot: 15 },
+  '1a18d:Dawnguard.esm': { pos: [-9381.98, -9707.95, 8770.67], rot: 80 },
   '85c53:Skyrim.esm': { pos: [1326.1, 1250.4, 1024.0], rot: 40 }
 };
 const CELL_OF = {
@@ -463,6 +466,21 @@ function near(a, b) { return Array.isArray(a) && a.every(function (v, i) { retur
   yes('/tp with no place lists Sovngarde', !!api.places()['sovngarde']);
   const none = rig({ noDoors: true });
   yes('a load order without the hall\'s door offers no Sovngarde, and says so', !none.findPlace('sovngarde').where && !!none.findPlace('sovngarde').why);
+}
+
+{
+  const none = rig({ noDoors: true });
+  for (const [key, desc, ref] of [
+    ['apocrypha', '1c0b2:Dragonborn.esm', '16e2e:Dragonborn.esm'],
+    ['forgotten vale', 'bb5:Dawnguard.esm', '1a18d:Dawnguard.esm'],
+    ['solitude arena floor', '1a654:Solitude Arena.esp', '16f0:Solitude Arena.esp']
+  ]) {
+    const spot = api.findPlace(key.toUpperCase()).where;
+    const record = MARKERS[ref] || MEASURED[ref];
+    yes(key + ' reads the placement and facing in its own world',
+      spot?.desc === desc && near(spot.pos, record.pos) && Math.abs(spot.rot[2] - record.rot) < 0.01);
+    yes(key + ' is absent without the placement', !none.places()[key]);
+  }
 }
 
 console.log('');
