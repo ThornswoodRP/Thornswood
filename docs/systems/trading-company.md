@@ -161,6 +161,23 @@ pays for a sale or moves with one. Decided by Patrick on 4 Oct
 (#1646): "Most of these can only be got from the trading company, so
 the hold's ledger makes no sense."
 
+## Freight
+
+The company charges a freight, a number of gold staff set on the Office
+page of K. It is 0 in the shipped terms, so nothing is charged until
+staff confirm one. Decided by Patrick on 22 Dec 2026 (#4627), it is
+charged at three points, each time from the person named, and the gold
+leaves the server:
+
+- **A sale out of Skyrim**: from the seller's share, after the worker's
+  cut and the cut that leaves. A price whose share is less than the
+  freight is refused, and the panel says why.
+- **A load into a ship's hold**: from the person loading, out of their
+  pack in the same save as the goods. Without the gold, nothing is taken.
+- **A sail**: from the person who charters the sail, once for each load
+  aboard. The Sail tab shows each route's freight. Without the gold, the
+  ship stays and nothing is taken. A cart's load pays no freight.
+
 ## What is not a haul
 
 A sale across a counter in the same town is a trade. Rent is rent. A

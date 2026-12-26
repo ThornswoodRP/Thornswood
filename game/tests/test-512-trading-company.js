@@ -6,7 +6,7 @@
 //
 // #2695, Patrick, 18 Oct 2026: staff change the terms on an in-game staff
 // panel where staff confirm a proposal; the Trading Company role charters by
-// default; no freight fee by default, with a ledger fee as a setting; the haul
+// default; no freight fee by default; the haul
 // fee stays apart from the board's job fee. So gamemode.js carries the two
 // files in its company terms block (scripts/dev/Build-TradingCompanyGamemode.js),
 // keeps the terms in force in private/company-terms.json, posts and pays hauls
@@ -66,7 +66,25 @@ ok('the shipped terms are the numbers the company had: a tenth of a haul and of 
 ok('the shipped defaults: charter by the company, no freight', () => {
   assert.equal(terms.charter, 'company');
   assert.equal(terms.freightPerLoad, 0);
-  assert.deepEqual(tc.freightFor(terms), { gold: 0, to: 'ledger' });
+  assert.equal(tc.freightFor(terms), 0);
+});
+
+// #4627, Patrick, 22 Dec 2026: the freight is charged on a sale out of the
+// world from the seller's share, on a load into a ship's hold and on a sail,
+// and the gold leaves the server. The sale's part: the freight is in gone.
+ok('a sale pays the freight out of the seller\'s share, or is refused with why', () => {
+  const t = Object.assign({}, terms, { freightPerLoad: 7 });
+  assert.equal(tc.freightFor(t), 7);
+  for (let p = 0; p <= 3000; p++) {
+    const c = p < 10 ? 0 : Math.floor(p / 10);
+    const s = tc.saleCuts(p, t);
+    if (p - c - c < 7) {
+      assert.equal(s.seller, undefined, 'price ' + p);
+      assert.match(s.why, /freight on a sale out of Skyrim is 7 gold, more than the seller's share of /, 'price ' + p);
+    } else {
+      assert.deepEqual(s, { price: p, worker: c, gone: c + 7, seller: p - c - c - 7 }, 'price ' + p);
+    }
+  }
 });
 
 function bad(change, why) {
@@ -81,7 +99,7 @@ ok('bad terms are refused, never defaulted', () => {
   bad({ haulCutPercent: 101 }, 'over 100');
   bad({ saleWorkerPercent: 60, saleGonePercent: 41 }, 'sale cuts over the price');
   bad({ charter: 'jarl' }, 'unknown charter rule');
-  bad({ freightTo: 'pocket' }, 'unknown freight destination');
+  bad({ freightTo: 'ledger' }, 'the freight has no destination: it leaves the server (#4627)');
   bad({ extra: 1 }, 'unknown key');
   bad({ v: 2 }, 'version');
   const missing = Object.assign({}, terms); delete missing.saleCutFrom;
@@ -200,7 +218,7 @@ ok('the trade block refuses a sale when the terms are not loaded', () => {
   const swap = modeLf.indexOf('if (!saleById(', finalCheck);
   assert.ok(terms >= 0 && finalCheck > terms && swap > finalCheck);
   assert.match(modeLf.slice(terms, finalCheck), /if \([^\n]*typeof pr\.saleCuts !== 'function'\) \{ return null; \}/);
-  assert.match(modeLf.slice(finalCheck, swap), /if \(!cuts \|\| !sameSaleCuts\(cuts, t\.saleCuts\)\) \{[\s\S]*?return 'The company payout changed or is unavailable\./);
+  assert.match(modeLf.slice(finalCheck, swap), /if \(!cuts \|\| !sameSaleCuts\(cuts, t\.saleCuts\)\) \{[\s\S]*?return saleShort\(t\) \|\| 'The company payout changed or is unavailable\./);
 });
 
 const api = fixture.companyApi(mode);
@@ -210,7 +228,7 @@ ok('the block\'s API reads the shipped terms: answers 3 and 4 by default', () =>
   assert.equal(api.mayCharter({ company: true }), true, 'the Trading Company role charters');
   assert.equal(api.mayCharter({}), false, 'anybody else does not, by default');
   assert.equal(api.mayCharter({ staff: true }), true);
-  deq(api.freightFor(), { gold: 0, to: 'ledger' }, 'no freight, and a ledger fee when staff set one');
+  assert.equal(api.freightFor(), 0, 'no freight by default');
   deq(api.saleCuts(125), { price: 125, worker: 12, gone: 12, seller: 101 });
   const h = api.stampHaul({ pay: 100 });
   deq(h.cut, { percent: 10, from: 10 });
@@ -286,7 +304,7 @@ ok('a staff member proposes on the card; nothing changes until a confirm; a rest
   assert.equal(s2.c.haulFee(), 30, 'a stale confirm changed nothing');
   assert.match(s2.line(7, '/companyterms confirm ' + p.at), /terms change/);
   assert.equal(s2.c.haulFee(), 40);
-  deq(s2.c.freightFor(), { gold: 5, to: 'ledger' }, 'a ledger fee, set by staff');
+  assert.equal(s2.c.freightFor(), 5, 'the freight, set by staff');
   assert.equal(s2.c.pending(), null);
   assert.equal(s2.records[0][0], 'companyconfirm');
   const s3 = server(d);
@@ -365,7 +383,6 @@ ok('the card is drawn for staff only, with every term but the version', () => {
   const v = s.c.staffView(7);
   deq(v.fields.map((x) => x.key), tc.KEYS.filter((k) => k !== 'v'));
   deq(v.fields.find((x) => x.key === 'charter').choices, tc.CHARTER);
-  deq(v.fields.find((x) => x.key === 'freightTo').choices, tc.FREIGHT_TO);
   assert.equal(v.pending, null);
   s.line(7, '/companyterms propose charter=anyone');
   deq(s.c.staffView(7).pending.changes, [{ term: 'charter', label: 'Who charters a ship hold', from: 'company', to: 'anyone' }]);

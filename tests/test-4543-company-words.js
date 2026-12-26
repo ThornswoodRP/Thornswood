@@ -14,8 +14,9 @@
   yet"). This holds the words to the code:
     1 neither stale line is in the module, the block or gamemode.js
     2 the dock does ask the company, so saying it is wired in is true
-    3 nothing calls freightFor, and the comments say so; the day something
-      does, this fails and the comments are put right with it
+    3 since #4627 (Patrick, 22 Dec 2026) the dock charges freightFor on a
+      load and on a sail, and the sale pays it in saleCuts; the comments
+      say so, and no longer that nothing calls it
 
   Read only.
 */
@@ -45,12 +46,10 @@ const STALE = [/not wired in yet/, /Nothing loads a ship yet/];
 yes('2 the trade ship dock asks the company before a load or a sail', /charterOf\(g\.__thornswoodCompany/.test(dock));
 yes('2 and the module\'s header says the gamemode reads it through __thornswoodCompany', /__thornswoodCompany/.test(lib.slice(0, lib.indexOf('*/'))));
 
-/* Lines that call freightFor: not its definition, the handle's pass-through to the module, or the comment that lists it. */
-const callers = gm.split('\n').filter(function (l) {
-  return /freightFor\(/.test(l) && !/function freightFor\(|LIB\.freightFor\(|freightFor\(\)\s+\{ gold/.test(l);
-});
-yes('3 nothing in the gamemode calls freightFor (' + callers.length + ' line(s)' + (callers.length ? ': ' + callers.join(' | ').trim() : '') + ')', callers.length === 0);
-yes('3 and both comments say no freight is charged on a load', /Nothing calls freightFor yet/.test(lib) && /Nothing calls freightFor yet/.test(terms));
+yes('3 the dock reads the freight from the company', /c\.freightFor\(\)/.test(dock) && /c\.freightFor\(\)/.test(gm));
+yes('3 and the sale pays it out of the seller\'s share', /p - w - g < f/.test(lib));
+yes('3 and neither comment says nothing calls freightFor', !/Nothing calls freightFor yet/.test(lib) && !/Nothing calls freightFor yet/.test(terms) && !/Nothing calls freightFor yet/.test(gm));
+yes('3 and both say where the freight is charged', /charged at three points/.test(lib) && /freightFor from the loader on a load/.test(terms));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
