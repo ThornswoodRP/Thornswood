@@ -75,7 +75,8 @@ const SERVER_CPP = 'skymp5-server/cpp';
 const BOUNTY_NATIVES = ['ModCrimeGold', 'PayCrimeGold', 'PlayerPayCrimeGold', 'SendAssaultAlarm',
   'SendPlayerToJail', 'SendStealAlarm', 'SendTrespassAlarm', 'SetCrimeGold', 'SetCrimeGoldViolent'];
 // Where a native is registered: a script class by AddMethod or AddStatic,
-// which IPapyrusClass.h hands to RegisterFunction, and the gamemode's own.
+// which IPapyrusClass.h hands to RegisterFunction, a script class that calls
+// RegisterFunction itself (registeredDirectly), and the gamemode's own.
 const REGISTERS = ['AddMethod(', 'AddStatic(', 'RegisterFunction('];
 const REGISTER_FILES = {
   helper: 'skymp5-server/cpp/server_guest_lib/script_classes/IPapyrusClass.h',
@@ -522,6 +523,37 @@ function readServer(src) {
   };
 }
 
+// The names a script class hands to RegisterFunction itself, as PapyrusActor.cpp
+// does for the CritStage properties (fork #450). The name is written out in the
+// call, or it is the variable of a for loop round the call that goes over a
+// list of names written out in the loop. Any other name stops the reader.
+function registeredDirectly(code, file) {
+  const loops = [];
+  const head = /\bfor\s*\(\s*(?:const\s+)?(?:auto|char)\s*(?:const\s*)?[*&]*\s*(\w+)\s*:\s*\{((?:\s*"[^"\\]*"\s*,?)+)\s*\}\s*\)\s*\{/g;
+  let m;
+  while ((m = head.exec(code)) !== null) {
+    const open = m.index + m[0].length - 1;
+    const body = braceBody(code, open);
+    if (body === null) { throw new Error(file + ': a loop over script function names does not close'); }
+    loops.push({ variable: m[1], names: literals(m[2]), from: open, to: open + body.length });
+  }
+  const names = [];
+  const call = /\bRegisterFunction\s*\(/g;
+  while ((m = call.exec(code)) !== null) {
+    const start = m.index + m[0].length;
+    const script = firstArg(code, start);
+    const comma = script === null ? -1 : code.indexOf(',', code.indexOf(script, start) + script.length);
+    const name = comma < 0 ? null : firstArg(code, comma + 1);
+    const written = /^"([^"\\]+)"$/.exec(name || '');
+    if (written) { names.push(written[1]); continue; }
+    // The innermost loop with that variable is the one the name comes from.
+    const from = loops.filter(function (l) { return l.variable === name && m.index > l.from && m.index < l.to; }).pop();
+    if (!from) { throw new Error(file + ': a script function is registered under a name this cannot read'); }
+    from.names.forEach(function (n) { names.push(n); });
+  }
+  return names;
+}
+
 // Which of BOUNTY_NATIVES the server has registered. A registration whose name
 // is not written out, or one made somewhere new, stops the reader.
 function readBountyNatives(src) {
@@ -532,14 +564,15 @@ function readBountyNatives(src) {
   files.forEach(function (file) {
     if (file === REGISTER_FILES.helper) { return; }
     const code = stripComments(src.show(file));
-    if (/\bRegisterFunction\s*\(/.test(code) && file !== REGISTER_FILES.addon) {
-      throw new Error(file + ': registers a script function in a way this does not know');
+    if (file !== REGISTER_FILES.addon) {
+      registeredDirectly(code, file).forEach(function (n) { registered.push(n.toLowerCase()); });
     }
     const re = /\bAdd(?:Method|Static)\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,/g;
     const calls = (code.match(/\bAdd(?:Method|Static)\s*\(/g) || []).length;
     let m, read = 0;
     while ((m = re.exec(code)) !== null) {
-      const name = /^"(\w+)"$/.exec(m[2]);
+      // A property is registered as "get Value", with a space in it.
+      const name = /^"([^"\\]+)"$/.exec(m[2]);
       if (!name) { break; }
       read++;
       registered.push(name[1].toLowerCase());
