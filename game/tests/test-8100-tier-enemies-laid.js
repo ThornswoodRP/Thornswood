@@ -79,6 +79,15 @@ function main() {
       if (gone) { notServed.push(name + ' lacks ' + gone + ' of ' + here.length); }
     }
   }
+  const bronze = places.find(place => place.name === 'Bronze Water Cave');
+  const residents = cells => cells.flatMap(cell => kept.get(low(cell)) || []);
+  const skeletons = residents(bronze.cells);
+  const trolls = residents(Object.values(bronze.copies['2'].cells));
+  yes('#9580 the first tier has one to three skeletons per occupied room and at most fourteen total',
+    skeletons.length >= 1 && skeletons.length <= 14 && skeletons.every(row => row.species === 'skeleton') &&
+      bronze.cells.every(cell => residents([cell]).length <= 3) ? [] : ['found ' + skeletons.length + ': ' + skeletons.map(row => row.ref).join(', ')]);
+  yes('#9580 a single frost troll guards the second tier chest',
+    trolls.length === 1 && trolls[0].boss && low(trolls[0].base) === '23abb:skyrim.esm' ? [] : ['found ' + trolls.length + ': ' + trolls.map(row => row.ref).join(', ')]);
   yes('E1 each of the ' + tiers + ' tiers the table offers keeps somebody to fight', empty);
   yes('E2 each of the ' + bosses + ' tiers with a boss keeps one', noBoss);
   yes('E3 the server holds all ' + inCopies + ' NPCs of the tier copies', notServed);

@@ -70,7 +70,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     getNpcAIState: function (id) {
       return (store[id] && store[id].ai) ? store[id].ai : {isHuman:true,profileId:1,isDead:false,isDisabled:false};
     },
-    getDescFromId:id=>id.toString(16)+':Skyrim.esm',
+    getDescFromId:id=>id.toString(16)+(id === 0x2a4126 ? ':Thornswood-Content.esp' : ':Skyrim.esm'),
     get: function (id, key) {
       const row = store[id] || {};
       return row[key];
@@ -395,6 +395,32 @@ if (block) {
     !!reloaded.onChest(1, 0x2002));
   yes('the reloaded ledger keeps the boss chest resting',
     reloaded.onChest(1, 0x2000) === null);
+
+  // #9580: both end chests use TreasDwarvenChestSmall. The placed
+  // reference distinguishes them from another chest of the same make.
+  for (const high of [false, true]) {
+    const water = rig(() => high ? 0.9999 : 0);
+    water.putActor(1, '54226:Skyrim.esm');
+    water.putChest(0xc76c9, 'TreasDwarvenChestSmall');
+    const first = water.onChest(1, 0xc76c9);
+    yes('#9580 the first chest opens with skeletons alive and has one iron weapon',
+      first && first.gold === (high ? 8 : 4) && first.items.length === 1 &&
+      /^iron (sword|war axe|mace|dagger|greatsword)$/.test(first.items[0].name) && first.items[0].count === 1);
+    yes('#9580 taking the weapon leaves nothing to take again', !water.onChest(1, 0xc76c9));
+    const cell = '2a4000:Thornswood-Content.esp';
+    const guard = '2a405d:Thornswood-Content.esp';
+    const cave = rig(() => high ? 0.9999 : 0, null, [[guard, '23abb:Skyrim.esm', cell, [0,0,0], 1536, 45, 'animal', 'cave', 2, 1, 'x', 4, 'troll']]);
+    cave.putActor(1, cell);
+    cave.putChest(0x2a4126, 'TreasDwarvenChestSmall');
+    cave.putChest(0x2605, 'TreasDwarvenChestSmall');
+    cave.setAi(cave.idOf(guard), { isHuman:false, isDead:false, isDisabled:false });
+    yes('#9580 only the marked chest waits for the frost troll', !cave.onChest(1, 0x2a4126) && !!cave.onChest(1, 0x2605));
+    cave.setAi(cave.idOf(guard), { isHuman:false, isDead:true, isDisabled:false });
+    const second = cave.onChest(1, 0x2a4126);
+    yes('#9580 the guard releases ten to twenty gold and a single iron or steel weapon',
+      second && second.gold === (high ? 20 : 10) && second.items.length === 1 &&
+      second.items[0].name === (high ? 'steel dagger' : 'iron sword') && second.items[0].count === 1);
+  }
 
   // #8105: from tier 2 up the end chest waits for its room's boss. Bleak
   // Falls Sanctum's tier 2 copy, with its Draugr Overlord (a keep row with
