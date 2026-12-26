@@ -43,6 +43,7 @@ public sealed partial class AgentTests
         Directory.CreateDirectory(Path.Combine(store, "7essxf-8"));
         File.WriteAllBytes(Path.Combine(store, "7essxf-8", Eyes), EyesEsp);
         cfg.CollectionStore = store;
+        GivePart(cfg);
         gh.Contents[ServerOrder.Record + "@" + Commit] = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp")), (Eyes, EyesEsp));
         return (a, gh, s, bp, store, () => copy);
     }
@@ -482,6 +483,7 @@ public sealed partial class AgentTests
     {
         var (a, gh, s, _, _, seen) = MakeOrder();
         gh.Contents.Clear();
+        gh.AnyRecord = null;
         BotRelease(gh, "build-4", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-4\"}");
         await a.Pass("dev", default);

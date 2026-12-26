@@ -137,6 +137,7 @@
         "scripts/dev/OwnPlugins.js",
         "scripts/mods/Audit-ModMenus.js",
         "scripts/mods/Check-SkyUIMenus.js",
+        "scripts/mods/New-ScriptPack.py",
         "scripts/mods/PluginRuleLoops.ps1",
         "scripts/mods/Read-PexCalls.js",
         "scripts/release/Build-Launcher.ps1",
@@ -164,6 +165,7 @@
         "GameDomain": "^[a-z0-9]{1,40}$",
         "KeepPlugins": "switch",
         "Modlist": "switch",
+        "KeepScripts": "switch",
         "Scripts": "switch"
       }
     },
