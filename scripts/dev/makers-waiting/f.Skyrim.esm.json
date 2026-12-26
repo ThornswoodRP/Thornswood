@@ -1,5 +1,5 @@
 {
   "name": "gold",
-  "issue": "#9133",
+  "issue": "#10302",
   "why": "The Seadog earrings require 110 gold and nothing else. The shared recipe policy excludes the winning record (#2454), so the forge cost pass cannot remove it."
 }
