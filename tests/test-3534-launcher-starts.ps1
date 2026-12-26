@@ -112,6 +112,36 @@ try {
     Yes 'a start before the window and a set written before it are left out' ($text -notmatch '1\.2\.5' -and $text -notmatch '1\.2\.4')
     Yes 'no account is printed' ($text -notmatch '1111111' -and $text -notmatch '2222222')
 
+    # Keep these reader fixtures separate from #7259's writer assertions above.
+    $split = Join-Path $tmp 'split'
+    New-Item -ItemType Directory -Path $split | Out-Null
+    $fixtureNow = $now.ToUniversalTime()
+    $splitLines = @(for ($i = 1; $i -le 10; $i++) {
+        $t = $fixtureNow.AddMinutes(-$i).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+        "$t  Launcher start: the window was on screen 1.0 s after the launcher started, on launcher 2.0.0."
+        $scan = ($i * 0.5).ToString('F1', [Globalization.CultureInfo]::InvariantCulture)
+        "$t  Launcher start: the first status was on screen $i.0 s after the launcher started, $scan s of it the mod check, on launcher 2.0.0."
+    })
+    $splitLines += @(
+        "$utc  Launcher start: the first status was on screen 20.0 s after the launcher started, 0.0 s of it the mod check, on launcher 2.1.0."
+        ((& $stamp 6) + '  Launcher start: the first status was on screen 30.0 s after the launcher started, on launcher 2.1.0.')
+        ((& $stamp 400) + '  Launcher start: the first status was on screen 90.0 s after the launcher started, on launcher 2.2.0.')
+    )
+    $hereSet = @{ who = '555555555555555555'; logs = @{ 'launcher.log' = $splitLines -join "`r`n" } }
+    $json = $hereSet | ConvertTo-Json -Depth 4
+    [IO.File]::WriteAllText((Join-Path $split 'copy1.json'), $json)
+    [IO.File]::WriteAllText((Join-Path $split 'copy2.json'), $json)
+    $hereSet.who = '666666666666666666'
+    $hereSet.logs['launcher.log'] = $splitLines[-3]
+    [IO.File]::WriteAllText((Join-Path $split 'other.json'), ($hereSet | ConvertTo-Json -Depth 4))
+    $splitOut = @(& $reader -Folder $split -Days 7 6>&1 2>&1 | ForEach-Object { "$_" })
+    $splitText = $splitOut -join "`n"
+    Yes 'the window count is unchanged when status shares the same timestamp' ($splitText -match '(?m)^2\.0\.0\s+10\s+1\.0 s\s+1\.0 s\s+1\.0 s\s+not written$')
+    Yes 'first status has its own table' ($splitText -match 'First status on screen')
+    Yes 'first status: repeats count once, with middle 5, nine in ten 9, slowest 10 and scan middle 2.5' ($splitText -match '(?m)^2\.0\.0\s+10\s+5\.0 s\s+9\.0 s\s+10\.0 s\s+2\.5 s$')
+    Yes 'a second version keeps two accounts apart, counts status without a window and keeps the zero scan' ($splitText -match '(?m)^2\.1\.0\s+3\s+20\.0 s\s+30\.0 s\s+30\.0 s\s+0\.0 s$')
+    Yes 'status outside the window is not counted, and no account is printed' ($splitText -notmatch '2\.2\.0|5555555|6666666')
+
     $empty = Join-Path $tmp 'empty'
     New-Item -ItemType Directory -Path $empty | Out-Null
     $out = @(& $reader -Folder $empty 6>&1 2>&1 | ForEach-Object { "$_" })

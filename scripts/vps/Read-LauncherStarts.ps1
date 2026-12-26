@@ -7,9 +7,9 @@
       .\scripts\vps\Read-LauncherStarts.ps1 -Folder <a folder of session log sets>              anywhere, for the harness
 
   Says how long the launcher took to start on the machines of the people who
-  played, per launcher version: how many starts, the middle one, the one
-  slower than nine in ten, the slowest, and how much of the middle start the
-  mod check took. Issue #3534.
+  played, per launcher version: the count, middle, nine in ten and slowest
+  for the window and first status separately, plus the middle of the mod
+  check times written with each. Issues #3534 and #7257.
 
   WHY THIS EXISTS. The weekly review measures the launcher's start time
   (its Performance area), and the 25 Oct 2026 review could not: "the
@@ -25,10 +25,14 @@
   the starts testers really had are on the box, from their own machines,
   which is the number that matters, and this reads them there.
 
+  Since #4726 the window line carries no mod check time. A separate first
+  status line from Shell.cs LogFirstStatus carries it instead. Either line
+  counts on its own when only one survived in the log.
+
   HOW IT COUNTS. Every set written in the window is read, and every start line
   in its launcher.log whose own time is in the window. One launcher.log runs
   across several sessions, so the same line comes in more than one set; a
-  line is counted once per account and time. Sets that will not read are
+  line is counted once per kind, account and time. Sets that will not read are
   counted and skipped. No account, name or address is printed: only counts
   and seconds.
 
@@ -58,6 +62,9 @@ Set-StrictMode -Version Latest
 
 # The launcher's words, Shell.cs LogStartTime. Change both together.
 $StartLine = '^(\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\dZ| \d\d:\d\d:\d\d))  Launcher start: the window was on screen (\d+(?:\.\d+)?) s after the launcher started(?:, (\d+(?:\.\d+)?) s of it the mod check)?, on launcher ([^\s,]+?)\.\s*$'
+
+# Shell.cs LogFirstStatus writes a separate measurement after the scan (#4726).
+$FirstStatusLine = '^(\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\dZ| \d\d:\d\d:\d\d))  Launcher start: the first status was on screen (\d+(?:\.\d+)?) s after the launcher started(?:, (\d+(?:\.\d+)?) s of it the mod check)?, on launcher ([^\s,]+?)\.\s*$'
 
 # The value at a share of a sorted list, nearest rank.
 function Get-Rank([double[]]$sorted, [double]$share) {
@@ -92,8 +99,13 @@ foreach ($f in @(Get-ChildItem -LiteralPath $Folder -Filter '*.json' -File | Whe
     $who = ''
     if ($set.PSObject.Properties['who']) { $who = [string]$set.who }
     foreach ($line in ([string]$p.Value -split "`r?`n")) {
+        $kind = 'Window'
         $m = [regex]::Match($line, $StartLine)
-        if (-not $m.Success) { continue }
+        if (-not $m.Success) {
+            $kind = 'FirstStatus'
+            $m = [regex]::Match($line, $FirstStatusLine)
+            if (-not $m.Success) { continue }
+        }
         $stamp = $m.Groups[1].Value
         $at = [DateTime]::MinValue
         if ($stamp.EndsWith('Z')) {
@@ -106,12 +118,13 @@ foreach ($f in @(Get-ChildItem -LiteralPath $Folder -Filter '*.json' -File | Whe
             if (-not [DateTime]::TryParseExact($stamp, 'yyyy-MM-dd HH:mm:ss', $inv, [Globalization.DateTimeStyles]::None, [ref]$at)) { continue }
             if ($at -lt $since -or $at -gt $until.AddDays(1)) { continue }
         }
-        $key = $who + '|' + $stamp
+        # A window and its first status can land in the same second.
+        $key = $kind + '|' + $who + '|' + $stamp
         if ($seen.ContainsKey($key)) { continue }
         $seen[$key] = $true
         $scan = $null
         if ($m.Groups[3].Success) { $scan = [double]::Parse($m.Groups[3].Value, $inv) }
-        $starts.Add([pscustomobject]@{ Version = $m.Groups[4].Value; Window = [double]::Parse($m.Groups[2].Value, $inv); Scan = $scan })
+        $starts.Add([pscustomobject]@{ Kind = $kind; Version = $m.Groups[4].Value; Seconds = [double]::Parse($m.Groups[2].Value, $inv); Scan = $scan })
     }
 }
 
@@ -120,13 +133,22 @@ if (-not $starts.Count) {
     Write-Host 'No starts in the window. Either nobody played, or nobody had a launcher that writes the start line yet (#3534).'
     exit 0
 }
-Write-Host ''
-Write-Host 'launcher    starts   middle   9 in 10   slowest   mod check (middle)'
-foreach ($g in @($starts | Group-Object Version | Sort-Object Name)) {
-    $w = [double[]]@($g.Group | ForEach-Object { $_.Window } | Sort-Object)
-    $s = [double[]]@($g.Group | Where-Object { $null -ne $_.Scan } | ForEach-Object { $_.Scan } | Sort-Object)
-    $scan = if ($s.Count) { (Get-Rank $s 0.5).ToString('F1', $inv) + ' s' } else { 'not written' }
-    Write-Host ('{0,-10}  {1,6}   {2,5} s   {3,6} s   {4,6} s   {5}' -f $g.Name, $g.Count,
-        (Get-Rank $w 0.5).ToString('F1', $inv), (Get-Rank $w 0.9).ToString('F1', $inv), $w[$w.Count - 1].ToString('F1', $inv), $scan)
+foreach ($kind in @('Window', 'FirstStatus')) {
+    $groups = @($starts | Where-Object Kind -eq $kind | Group-Object Version | Sort-Object Name)
+    if (-not $groups.Count) { continue }
+    Write-Host ''
+    if ($kind -eq 'FirstStatus') {
+        Write-Host 'First status on screen'
+        Write-Host 'launcher   samples   middle   9 in 10   slowest   mod check (middle)'
+    } else {
+        Write-Host 'launcher    starts   middle   9 in 10   slowest   mod check (middle)'
+    }
+    foreach ($g in $groups) {
+        $times = [double[]]@($g.Group | ForEach-Object { $_.Seconds } | Sort-Object)
+        $scans = [double[]]@($g.Group | Where-Object { $null -ne $_.Scan } | ForEach-Object { $_.Scan } | Sort-Object)
+        $scan = if ($scans.Count) { (Get-Rank $scans 0.5).ToString('F1', $inv) + ' s' } else { 'not written' }
+        Write-Host ('{0,-10}  {1,6}   {2,5} s   {3,6} s   {4,6} s   {5}' -f $g.Name, $g.Count,
+            (Get-Rank $times 0.5).ToString('F1', $inv), (Get-Rank $times 0.9).ToString('F1', $inv), $times[$times.Count - 1].ToString('F1', $inv), $scan)
+    }
 }
 exit 0
