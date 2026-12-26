@@ -47,6 +47,7 @@ d = tempfile.mkdtemp(prefix='thornswood-2758-bot-')
 bot.JOINS = os.path.join(d, 'joins.json')
 bot.OPEN_TICKETS = os.path.join(d, 'open-tickets.json')
 bot.DELETION_REQUESTS = os.path.join(d, 'deletion-requests.json')
+bot.LEGACY_WELCOME_DELETIONS = os.path.join(d, 'legacy-welcome-deletions.json')
 
 
 def put(p, v):
