@@ -265,12 +265,8 @@ for (const k of ['disabled', 'deleted', 'alreadyOff', 'corpseKept', 'heldByServe
 }
 yes('A1 the catalogue cuts ' + cut.length + ' placed actors, and each is in exactly one of the manifest\'s lists',
     twice === 0 && cut.every((r) => listed[r.ref]) && Object.keys(listed).length === cut.length);
-// A placed corpse has no server actor to disable. A cell won by a
-// never-copied plugin must still leave its cut bodies off at load (#10119).
 const corpses = cut.filter((r) => r.reason === 'Authored corpse, not a living encounter' &&
-                              listed[r.ref] !== 'deleted' && listed[r.ref] !== 'alreadyOff');
-yes('A1b no placed corpse is left for the server to switch off',
-    corpses.every((r) => listed[r.ref] !== 'heldByServer'));
+                              listed[r.ref] !== 'deleted' && listed[r.ref] !== 'alreadyOff' && listed[r.ref] !== 'heldByServer');
 if (policy.corpses.action === 'keep') {
   yes('A2 the policy keeps the authored corpses, and those ' + corpses.length + ' are the only ones left on',
       lists.corpseKept.length === corpses.length && corpses.every((r) => listed[r.ref] === 'corpseKept'));

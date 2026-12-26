@@ -1530,6 +1530,14 @@ def picked_spot(src, e, base, rn, strings, what):
     return pairs
 
 
+def actors_held_by_server(actors, in_blocked_place):
+    # A living actor in a never-copied place can be held off by the
+    # server. The engine never makes a reference for a placed corpse
+    # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
+    # step 6 checks the cell or world from below, as for kept actors.
+    return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
+
+
 def kept_off(pairs):
     """A kept placed actor's override (#8886): its copied fields without its
     enable parent. The record itself is written initially disabled."""
@@ -3853,11 +3861,7 @@ def build(data_dir, tables_dir=None):
                                  'Nothing was written.' % (src.name, e.fid))
         return cg
 
-    # A living actor in a never-copied place can be held off by the
-    # server. The engine never makes a reference for a placed corpse
-    # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
-    # step 6 checks the cell or world from below, as for kept actors.
-    for e in [e for e in actors if not e.flags & 0x200 and in_blocked_place(e)]:
+    for e in actors_held_by_server(actors, in_blocked_place):
         actors.remove(e)
         refs['disabled'].remove(actor_ref[(e.pi, e.fid)])
         refs['heldByServer'].append(actor_ref[(e.pi, e.fid)])
