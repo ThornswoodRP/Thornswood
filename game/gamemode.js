@@ -71254,10 +71254,18 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     Pelagius' Mind the heading marker made with the quest's teleport trigger
     (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
     staff send. Nothing opens a door to either.
+
+    SOVNGARDE (#9175). It is a world of its own (2ee41) that the game enters
+    only through the end of the main quest, so `/tp sovngarde` found no
+    place: no town, ride stop or building is called that. Its one building,
+    the Hall of Valor, is entered from it, and the hall's door 227c9 leads
+    out onto the steps in front of the hall (its XTEL: door bd061 in 2ee41,
+    measured on the box 26 Dec 2026), so that is where /tp stands people.
   */
   var REALMS = [
     { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
-    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' },
+    { key: 'sovngarde', name: 'Sovngarde', desc: '2ee41:Skyrim.esm', door: '227c9:Skyrim.esm' }
   ];
 
   /** Where somebody arrives in a realm, or null when the records do not say. */
