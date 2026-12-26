@@ -14,9 +14,13 @@
            the run and the jobs that failed; with none open, one is opened.
            With -Build it is the box's content build that failed, so no
            release job ran at all: the comment names the commit, the
-           Deployment's error line and where the Deployment is.
+           Deployment's error line and where the Deployment is. Each
+           comment records the commit that stopped (-Commit, else the
+           run's GITHUB_SHA) in a line nobody reads: <!-- tw:stopped <sha> -->.
   success  every open "The Dev release stopped" issue is closed, naming the
-           tag that reached Dev, so nobody closes it by hand.
+           tag that reached Dev, so nobody closes it by hand: but only when
+           the tag's commit holds every commit recorded there as stopped.
+           A release of an older commit says so and leaves it open.
 
   WHY (6 Dec 2026). Every merge that changes what Thornswood ships starts a
   Dev release by itself, and a red content check stops it before anything
@@ -34,8 +38,22 @@
   stopped release like any other, and the release the next build starts
   closes it once it reaches Dev.
 
-  The token is the workflow's own GITHUB_TOKEN (issues: write). Nothing here
-  prints it. tests\test-release-stopped.ps1 runs this against a stand-in
+  AN OLDER RELEASE (#10177). Until 23 Dec any release that reached Dev
+  closed the issue. Run 51438876027 of 9104bab stopped on a content check
+  and opened #10174 at 2:21 PM Mountain; run 51436516096 of 3609529, two
+  merges older and started 12 minutes before it, put build-1.3.278 on Dev
+  and closed #10174 at 2:30 PM, while main still could not reach Dev. So a
+  stopped run records its commit, and a release closes the issue only when
+  GitHub's compare says its tag is that commit or ahead of it.
+
+  A run started by a Content Deployment's success releases the merge the box
+  built, which can be older than the run's GITHUB_SHA (main when the status
+  came, #7050), never newer. Recording GITHUB_SHA when no -Commit is given
+  can only keep the issue open until a release that holds it, never close
+  it early.
+
+  The token is the workflow's own GITHUB_TOKEN (issues: write, contents:
+  read for the compare). Nothing here prints it. tests\test-release-stopped.ps1 runs this against a stand-in
   GitHub.
 #>
 [CmdletBinding()]
@@ -88,6 +106,32 @@ function Get-StoppedIssues {
     return @($found | Sort-Object { [int]$_.number })
 }
 
+# The commits recorded as stopped on an issue, in its body and every comment,
+# from every page of comments.
+function Get-StoppedCommits($Issue) {
+    $texts = @([string]$Issue.body)
+    $page = 1
+    while ($true) {
+        $batch = @(Invoke-StoppedApi 'GET' "issues/$($Issue.number)/comments?per_page=100&page=$page")
+        $texts += @($batch | ForEach-Object { [string]$_.body })
+        if ($batch.Count -lt 100) { break }
+        $page++
+        if ($page -gt 50) { throw "More than 5,000 comments on #$($Issue.number): stopped reading pages." }
+    }
+    $shas = @()
+    foreach ($t in $texts) {
+        foreach ($m in [regex]::Matches($t, '<!-- tw:stopped ([0-9a-f]{40}) -->')) { $shas += $m.Groups[1].Value }
+    }
+    return @($shas | Select-Object -Unique)
+}
+
+# Whether the released tag holds the commit: the tag is that commit, or
+# ahead of it. Behind or beside it (diverged) does not.
+function Test-StoppedHeld([string]$Stopped, [string]$Tag) {
+    $c = Invoke-StoppedApi 'GET' ("compare/{0}...{1}" -f $Stopped, [uri]::EscapeDataString($Tag))
+    return ([string]$c.status -in @('ahead', 'identical'))
+}
+
 function Close-StoppedIssue([int]$Number, [string]$Why) {
     [void](Invoke-StoppedApi 'POST' "issues/$Number/comments" @{ body = $Why })
     [void](Invoke-StoppedApi 'PATCH' "issues/$Number" @{ state = 'closed'; state_reason = 'completed' })
@@ -119,17 +163,32 @@ function Update-StoppedIssue {
             $line = "A Merge release stopped before Dev got it: $Run"
             if ($names.Count) { $line += "`n`nWhat failed: " + ($names -join '; ') + '. Each failed job names the harnesses that failed in its annotations.' }
         }
+        # The commit that stopped: the one given, else the run's own.
+        $at = $(if ($Commit) { $Commit } else { [string]$env:GITHUB_SHA })
+        if ($at -match '^[0-9a-f]{40}$') { $line += "`n`n<!-- tw:stopped $at -->" }
         if ($open.Count) {
             [void](Invoke-StoppedApi 'POST' "issues/$($open[0].number)/comments" @{ body = $line })
             $said += "added to #$($open[0].number)"
         } else {
-            $body = $line + "`n`nEvery merge since the last build on Dev waits for the next release that passes. Fix what failed at its cause; the next merge's release carries all of them.`n`nDone when: a Merge release reaches Dev, which closes this by itself."
+            $body = $line + "`n`nEvery merge since the last build on Dev waits for the next release that passes. Fix what failed at its cause; the next merge's release carries all of them.`n`nDone when: a Merge release of this commit or a newer one reaches Dev, which closes this by itself."
             $i = Invoke-StoppedApi 'POST' 'issues' @{ title = $script:StoppedTitle; body = $body }
             $said += "opened #$($i.number)"
         }
     } else {
         $what = $(if ($Tag) { "$Tag reached Dev" } else { 'A Merge release reached Dev' })
         foreach ($o in $open) {
+            $stopped = @(Get-StoppedCommits $o)
+            if ($stopped.Count -and -not $Tag) {
+                $said += "left #$($o.number) open: no tag was given to hold to the stopped commits"
+                continue
+            }
+            $missing = @($stopped | Where-Object { -not (Test-StoppedHeld $_ $Tag) })
+            if ($missing.Count) {
+                $short = ($missing | ForEach-Object { $_.Substring(0, 10) }) -join ', '
+                [void](Invoke-StoppedApi 'POST' "issues/$($o.number)/comments" @{ body = "$what, but it does not hold $short, which stopped here, so this stays open: $Run" })
+                $said += "left #$($o.number) open, $Tag does not hold $short"
+                continue
+            }
             Close-StoppedIssue ([int]$o.number) ("${what}: $Run")
             $said += "closed #$($o.number), $what"
         }
