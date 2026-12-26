@@ -171,8 +171,17 @@
   each account's list back as it was, slots and play time included, and
   keeps what the fresh world made the way a wipe does. Only the newest
   world set aside on that server can come back, and only within the 30
-  days it is kept. There is no gate verb for it yet: one would be a change
-  to verbs.json, which merges on Patrick's Main card.
+  days it is kept. The deploy gate runs it as Undo-Wipe-Dev and
+  Undo-Wipe-Main (#9766), each with -Yes, -NoPause and -UndoOnly fixed and
+  -Undo the only thing a caller gives. Undo-Wipe-Main is a live verb, like
+  Wipe-Main, so it runs only on Patrick's answer to a card:
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Undo-Wipe-Dev -Undo 20261213-140500'
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Undo-Wipe-Main -Undo 20261213-140500 -Build <main's full commit>' -Answer q-<card>
+
+  -UndoOnly stops before anything is touched when no -Undo stamp is given,
+  so an undo line that leaves the stamp out can never run as a wipe, whatever
+  the gate that reads it checks.
 
   It does NOT delete anything. It stops the server, renames the storage out of
   the way with today's date on it, and starts the server again on an empty one.
@@ -257,7 +266,10 @@ param(
   # under a stamp of its own and the one it set aside is put back. Needs
   # -Server, and only the newest world set aside on that server. See the header.
   [ValidatePattern('^(\d{8}-\d{6})?$')]
-  [string]$Undo = ''
+  [string]$Undo = '',
+  # This run only undoes (#9766): with no -Undo stamp it stops before anything
+  # is touched, rather than running as a wipe. The gate's undo verbs fix it.
+  [switch]$UndoOnly
 )
 
 
@@ -473,6 +485,7 @@ function Restore-ThornswoodWipeAside([string]$Root, [string]$Undo, [string]$Stam
 Write-Host ''
 Write-Host '  THORNSWOOD  -  wipe the characters' -ForegroundColor White
 Say "  on $Vps" 'DarkGray'
+if ($UndoOnly -and -not $Undo) { Die '-UndoOnly runs only an undo, and no -Undo stamp was given, so this would be a wipe. Nothing was touched.' }
 if ($Undo -and -not $Server) { Die '-Undo puts one server''s world back, so it needs -Server dev or -Server main. Nothing was touched.' }
 if ($Undo -and $Survey) { Die '-Undo and -Survey are two different runs. Nothing was touched.' }
 if ($Undo) { Say "  undoing the wipe of $Undo on $Server" 'Yellow' }

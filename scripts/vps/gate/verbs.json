@@ -1105,6 +1105,35 @@
       "fixed": ["-Survey", "-NoPause"],
       "params": {"Server": "^(dev|main)$"}
     },
+    "Undo-Wipe-Dev": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-Server", "dev", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
+    "Undo-Wipe-Main": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "build": true,
+      "fixed": ["-Server", "main", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
     "Reset-Npcs-Dev": {
       "script": "scripts/ops/Reset-Npcs.ps1",
       "reads": [
