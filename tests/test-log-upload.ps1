@@ -392,7 +392,7 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
     $play -match '(?s)static async Task PlayAsync\(\).*?await sessionLogCapture;.*?Process.Start\(psi\);' -and
     $play -match '(?s)static async Task SendCapturedSessionLogs\(Task<Action> capture\).*?await capture\.ConfigureAwait\(false\).*?await Task\.Run\(send\)')
   Yes 'the end snapshots its session id, character list and logs before scheduling the post' (
-    $shell -match '(?s)string endBody = Discord\.SessionEndBody\(playedAs, ranFor, "quit"\);.*?string endedSession = Discord\.SessionId;.*?sessionLogCapture = capture;.*?ThreadPool\.QueueUserWorkItem.*?Discord\.SessionEnd\(endBody\);.*?SendCapturedSessionLogs\(capture\)')
+    $shell -match '(?s)string endBody = Discord\.SessionEndBody\(playedAs, ranFor, exceptionExit\.Length > 0 \? "crash" : "quit"\);.*?string endedSession = Discord\.SessionId;.*?sessionLogCapture = capture;.*?ThreadPool\.QueueUserWorkItem.*?Discord\.SessionEnd\(endBody\);.*?SendCapturedSessionLogs\(capture\)')
   Yes 'the deferred log post receives only captured file data and handles readiness checks itself' (
     !$body.Contains('IssuesJson()') -and !$body.Contains('ChecksJson()') -and
     $body.Contains('return () => SendSessionLogs(id, ticket, logs);') -and

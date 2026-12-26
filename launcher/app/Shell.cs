@@ -2857,7 +2857,7 @@ namespace Thornswood
             // nothing here is worth a wait on a network.
             double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
             int playedAs = chosenId;
-            string endBody = Discord.SessionEndBody(playedAs, ranFor, "quit");
+            string endBody = Discord.SessionEndBody(playedAs, ranFor, exceptionExit.Length > 0 ? "crash" : "quit");
             string endedSession = Discord.SessionId;
             Task<Action> capture = Task.Run(() => Discord.CaptureSessionLogs(endedSession));
             sessionLogCapture = capture;

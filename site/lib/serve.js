@@ -3098,7 +3098,7 @@ async function handle(req, res) {
       let m = Number(o.minutes);
       if (!isFinite(m) || m < 0) m = 0;
       m = Math.round(m * 10) / 10;
-      const why = String(o.why || '') === 'update' ? 'update' : 'quit';
+      const why = o.why === 'update' || o.why === 'crash' ? o.why : 'quit';
       /* Every character played in the run, in the order first picked
          (#4643). Change character brings the menu back without closing the
          game, so profile alone, the last one, filed the whole run under it
