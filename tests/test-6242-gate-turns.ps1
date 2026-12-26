@@ -36,6 +36,13 @@
        into line, then runs again from the beginning once that build ends.
        A queued merge's build whose group has left the queue does not end it.
 
+  WHAT HELD IT (#10006). On 23 Dec 2026 one clone here took 1.8 s and the
+  next 20.3 s, and 16 s passed in no step gate.log names. So git's own trace
+  times every git process the broker starts, those gate.log does not name
+  among them, and every 2 s a sample says which processes had the processor
+  and how the disk did. A run that fails prints both; one that passes prints
+  how long the first verb took to start and git's slowest process.
+
   Windows only: the broker's pipes carry an access list of Windows
   accounts. Elsewhere it says SKIP and passes. It uses the gate's real pipe
   names, which only a broker on the box holds, and writes only under the
@@ -88,6 +95,64 @@ function Read-Text([string]$path) {
     $fs = [IO.FileStream]::new($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
     try { return ([IO.StreamReader]::new($fs)).ReadToEnd() } finally { $fs.Dispose() }
 }
+
+# Git's trace (GIT_TRACE2_EVENT) as one row a process, in the order they
+# began: when, for how long by git's own clock, how deep under the git the
+# broker started, and its words without this run's folders. A child's row
+# (Child) is how long its parent had it, so the time Windows took to start
+# it is that less the child's own row.
+function Get-GitTimes([string]$text) {
+    $rows = [ordered]@{}
+    foreach ($l in $text -split "`r?`n") {
+        if ($l -notmatch '^\{.*\}$') { continue }
+        $e = $l | ConvertFrom-Json
+        $key = [string]$e.sid
+        $child = $e.event -in 'child_start', 'child_exit'
+        if ($child) { $key += '#' + $e.child_id }
+        if ($e.event -in 'start', 'child_start') {
+            $words = (@($e.argv) -join ' ').Replace('\', '/').Replace($scratch.Replace('\', '/') + '/', '')
+            $rows[$key] = [pscustomobject]@{ At = ([DateTime]$e.time).ToUniversalTime(); Ms = $null; Depth = ([string]$e.sid).Split('/').Count - 1; Child = $child; What = $words }
+        }
+        elseif ($e.event -eq 'atexit' -and $rows.Contains($key)) { $rows[$key].Ms = [int](1000 * $e.t_abs) }
+        elseif ($e.event -eq 'child_exit' -and $rows.Contains($key)) { $rows[$key].Ms = [int](1000 * $e.t_rel) }
+    }
+    return @($rows.Values | Sort-Object At)
+}
+function Format-GitTime($r) { return ('{0} {1}{2} {3}{4}' -f $r.At.ToString('HH:mm:ss.fff'), ('  ' * $r.Depth), $(if ($null -ne $r.Ms) { '' + $r.Ms + ' ms' } else { 'not ended' }), $(if ($r.Child) { 'waited on: ' } else { '' }), $r.What) }
+
+# Every 2 s: the processors' time each process took since the last sample,
+# the five that took most, and the disk's queue and time a transfer. It runs
+# in a runspace of its own, since thread jobs run five at a time and the
+# callers need them.
+$sampler = {
+    param($machine)
+    $disk = @()
+    try { $disk = @('Current Disk Queue Length', 'Avg. Disk sec/Transfer' | ForEach-Object { [Diagnostics.PerformanceCounter]::new('PhysicalDisk', $_, '_Total', $true) }) }
+    catch { $machine.Lines.Enqueue('the disk''s counters could not be read: ' + $_.Exception.Message) }
+    $was = $null
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $machine.Stop) {
+        $now = @{}
+        $unread = 0
+        foreach ($p in [Diagnostics.Process]::GetProcesses()) {
+            if ($p.Id -eq 0) { $p.Dispose(); continue }   # Idle
+            try { $now['' + $p.Id + ' ' + $p.ProcessName] = $p.TotalProcessorTime.TotalMilliseconds } catch { $unread++ } finally { $p.Dispose() }
+        }
+        $ms = [Math]::Max(1, $clock.ElapsedMilliseconds)
+        $clock.Restart()
+        if ($was) {
+            $took = @(foreach ($k in $now.Keys) { [pscustomobject]@{ Name = $k.Split(' ', 2)[1] + ' ' + $k.Split(' ', 2)[0]; Cores = ($now[$k] - [double]$was[$k]) / $ms } }) | Sort-Object Cores -Descending
+            $line = '{0} {1:N1} of {2} cores: {3}' -f [DateTime]::UtcNow.ToString('HH:mm:ss.fff'), ($took | Measure-Object Cores -Sum).Sum, [Environment]::ProcessorCount, (@($took | Select-Object -First 5 | ForEach-Object { '{0} {1:N2}' -f $_.Name, $_.Cores }) -join ', ')
+            if ($disk) { $line += '; disk queue {0:N0}, {1:N1} ms a transfer' -f $disk[0].NextValue(), (1000 * $disk[1].NextValue()) }
+            $machine.Lines.Enqueue($line + '; ' + $unread + ' processes not read')
+        }
+        $was = $now
+        Start-Sleep -Seconds 2
+    }
+}
+$machine = [hashtable]::Synchronized(@{ Stop = $false; Lines = (New-Object 'Collections.Concurrent.ConcurrentQueue[string]') })
+$watching = $null
+$gitTrace = Join-Path $scratch 'git-trace.txt'
 
 # One caller through Gate.ps1, as sshd's forced command starts it, in the
 # background: each line it prints goes to <name>.out as it comes, its
@@ -199,13 +264,19 @@ try {
     foreach ($a in '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'GateBroker.ps1'), '-Root', $root) { $bsi.ArgumentList.Add($a) }
     $bsi.UseShellExecute = $false
     $bsi.CreateNoWindow = $true
+    $bsi.Environment['GIT_TRACE2_EVENT'] = $gitTrace
+    $watching = [powershell]::Create()
+    [void]$watching.AddScript($sampler.ToString()).AddArgument($machine)
+    $watched = $watching.BeginInvoke()
     $broker = [Diagnostics.Process]::Start($bsi)
     $up = Wait-Until { (Read-Text $log) -match 'BROKER takes callers in turn' -and (Read-Text $log) -match 'BROKER read lane started' } 40
     Must 'the broker starts, with its read lane and the lane that takes callers in turn' $up
 
     # ---- 1. a verb holds the lane --------------------------------------------
+    $asked = [Diagnostics.Stopwatch]::StartNew()
     [void](Start-Caller 'a' 'Hold -Name a')
     $aRuns = Wait-Until { (Order) -contains 'a started' } 60
+    $firstVerb = $asked.ElapsedMilliseconds
     Must 'a verb that holds the lane runs' $aRuns
     $p = Ping
     $pinged = $p.Out -join "`n"
@@ -241,6 +312,11 @@ try {
     Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
     Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
     Yes 'gate.log says how long each git step and each verb took (#8859)' ((Read-Text $log) -match '(?m)^\S+ STEP git fetch --quiet --depth 1 --no-tags origin \S+ ended 0 after \d+ ms\r?$' -and (Read-Text $log) -match '(?m)^\S+ STEP pwsh .*Hold\.ps1 -Name a ended 0 after \d+ ms\r?$')
+    $times = @(Get-GitTimes (Read-Text $gitTrace))
+    $own = @($times | Where-Object { -not $_.Child -and $_.Depth -eq 0 -and $null -ne $_.Ms })
+    Yes 'git''s trace times the git steps gate.log does not name too (#10006)' (@($own | Where-Object { $_.What -match ' rev-parse refs/remotes/origin/main$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' cat-file blob \S+verbs\.json$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' clone ' }).Count -eq 2)
+    Yes '  and the samples say which processes had the processor' (@($machine.Lines.ToArray() | Where-Object { $_ -match ' of \d+ cores: \S+ \d+ ' }).Count -gt 0)
+    Write-Host ('the first verb started ' + $firstVerb + ' ms after it was asked; git''s slowest of ' + $own.Count + ' until the line was through: ' + (Format-GitTime ($own | Sort-Object Ms -Descending | Select-Object -First 1)))
 
     # ---- 4. nothing runs -----------------------------------------------------
     $p = Ping
@@ -373,6 +449,18 @@ finally {
     # Its next request, answered or not, lets the stand-in see it is to stop.
     $hub.Stop = $true
     if ($hub.Ready) { try { [void](Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://localhost:$port/") } catch { Write-Host ('the stand-in for GitHub: ' + $_.Exception.Message) } }
+    $machine.Stop = $true
+    if ($watching) {
+        try { [void]$watching.EndInvoke($watched) } catch { Write-Host ('the samples stopped: ' + $_.Exception.Message) }
+        foreach ($e in $watching.Streams.Error) { Write-Host ('the samples: ' + $e) }
+        $watching.Dispose()
+    }
+    if ($script:fail) {
+        Write-Host '--- every git process the broker ran, by git''s own trace (UTC)'
+        try { foreach ($r in Get-GitTimes (Read-Text $gitTrace)) { Write-Host (Format-GitTime $r) } } catch { Write-Host ('git''s trace could not be read: ' + $_.Exception.Message) }
+        Write-Host '--- what had the machine, every 2 s (UTC)'
+        foreach ($l in $machine.Lines.ToArray()) { Write-Host $l }
+    }
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
     if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
