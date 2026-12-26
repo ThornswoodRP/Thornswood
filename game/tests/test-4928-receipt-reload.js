@@ -103,7 +103,8 @@ const box = {
   __thornswoodIsCompany: function (pid) { return pid === PID_A; },
   __thornswoodCompany: {
     terms: function () { return { charter: 'company' }; },
-    mayCharter: function (who) { return who.company === true; }
+    mayCharter: function (who) { return who.company === true; },
+    freightFor: function () { return 0; }   // no freight, the shipped terms (#4627)
   },
   mp: standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.

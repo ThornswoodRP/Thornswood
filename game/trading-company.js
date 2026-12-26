@@ -10,9 +10,8 @@
   globalThis.__thornswoodCompany (game/gamemode/company-terms.ts): the property
   block posts and pays hauls by it, the trade block splits sales out of the
   world by it, and the trade ship dock asks mayCharter before every load and
-  sail (#2700). Nothing calls freightFor yet, so no freight is charged on a
-  load. The design and Patrick's questions are on #512
-  (issuecomment-6245906394).
+  sail (#2700) and charges freightFor on both. The design and Patrick's
+  questions are on #512 (issuecomment-6245906394).
 
   THE TERMS are one object, kept in game/data/trading-company.json:
 
@@ -23,8 +22,16 @@
     saleGonePercent    on a sale out of the world, the percent that leaves the server
     saleCutFrom        a price under this takes neither cut
     charter            who may charter a trade ship hold (#511): 'company', 'anyone' or 'staff'
-    freightPerLoad     gold one load into a ship hold costs; 0 is no freight
-    freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
+    freightPerLoad     the freight on one load, in gold; 0 is no freight
+
+  FREIGHT (Patrick, 22 Dec 2026, #4627, dec_fUqqvE_DRcuNrvpqZzrMVQ). One
+  load's freight is charged at three points, each time from the person named:
+  on a sale out of the world, from the seller's share (saleCuts); on each load
+  put into a ship's hold, from the loader; and when a ship sails, from its
+  charterer, once for each load aboard (the trade ship dock, through
+  freightFor). The gold leaves the server, a coin sink (22 Oct, #512), so it
+  is nobody's income. A sale whose seller's share is less than the freight is
+  refused, never cut to fit: saleCuts says why.
 
   The file's numbers are today's numbers in gamemode.js, and
   game/tests/test-512-trading-company.js fails the day the two differ.
@@ -49,9 +56,8 @@
 */
 
 var KEYS = ['v', 'haulFee', 'haulCutPercent', 'haulCutFrom', 'saleWorkerPercent', 'saleGonePercent',
-            'saleCutFrom', 'charter', 'freightPerLoad', 'freightTo'];
+            'saleCutFrom', 'charter', 'freightPerLoad'];
 var CHARTER = ['company', 'anyone', 'staff'];
-var FREIGHT_TO = ['ledger', 'gone'];
 var MAX_GOLD = 100000;
 
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -84,7 +90,6 @@ function checkTerms(t) {
     why.push('The two sale cuts come to more than the price.');
   }
   if (CHARTER.indexOf(t.charter) < 0) { why.push('charter must be one of ' + CHARTER.join(', ') + '.'); }
-  if (FREIGHT_TO.indexOf(t.freightTo) < 0) { why.push('freightTo must be one of ' + FREIGHT_TO.join(', ') + '.'); }
   return why;
 }
 
@@ -124,13 +129,22 @@ function haulCut(haul, terms) {
   return p < c.from ? 0 : Math.floor(p * c.percent / 100);
 }
 
-/** A sale out of the world: the worker's cut, the cut that leaves, and the seller's rest. */
+/*
+  A sale out of the world: the worker's cut, the gold that leaves, and the
+  seller's rest. gone is the sale's cut that leaves plus its freight (freight,
+  taken from the seller's share); a price under saleCutFrom takes no cut, and
+  still its freight. When the seller's share is less than the freight there
+  is no sale: why says so, and the other numbers are left out.
+*/
 function saleCuts(price, terms) {
   must(terms);
-  var p = whole(price);
-  if (p < terms.saleCutFrom) { return { price: p, worker: 0, gone: 0, seller: p }; }
-  var w = Math.floor(p * terms.saleWorkerPercent / 100), g = Math.floor(p * terms.saleGonePercent / 100);
-  return { price: p, worker: w, gone: g, seller: p - w - g };
+  var p = whole(price), f = terms.freightPerLoad;
+  var w = p < terms.saleCutFrom ? 0 : Math.floor(p * terms.saleWorkerPercent / 100);
+  var g = p < terms.saleCutFrom ? 0 : Math.floor(p * terms.saleGonePercent / 100);
+  if (p - w - g < f) {
+    return { price: p, freight: f, why: 'The company\'s freight on a sale out of Skyrim is ' + f + ' gold, more than the seller\'s share of ' + (p - w - g) + ' at this price.' };
+  }
+  return { price: p, worker: w, gone: g + f, seller: p - w - g - f };
 }
 
 /*
@@ -147,10 +161,10 @@ function mayCharter(who, terms) {
   return w.company === true || w.staff === true;
 }
 
-/** What one load into a ship hold costs, and where the gold goes. */
+/** The freight on one load, in gold. It leaves the server. */
 function freightFor(terms) {
   must(terms);
-  return { gold: terms.freightPerLoad, to: terms.freightTo };
+  return terms.freightPerLoad;
 }
 
 /*
@@ -188,7 +202,7 @@ function adoptTerms(state, proposal, at) {
 }
 
 module.exports = {
-  KEYS: KEYS, CHARTER: CHARTER, FREIGHT_TO: FREIGHT_TO,
+  KEYS: KEYS, CHARTER: CHARTER,
   checkTerms: checkTerms, loadTerms: loadTerms, stampHaul: stampHaul, cutOf: cutOf, haulCut: haulCut,
   saleCuts: saleCuts, mayCharter: mayCharter, freightFor: freightFor,
   proposeTerms: proposeTerms, adoptTerms: adoptTerms
