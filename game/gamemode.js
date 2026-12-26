@@ -49071,12 +49071,18 @@ module.exports = {
     players.forEach(function (p) {
       var room = here.get(p.id);
       var armed = room && armedRune(room, now) ? room : '';
-      if ((runeShown.get(p.id) || '') === armed) return;
+      // A disconnected character can still carry the old mark after someone
+      // else spent it. Check their saved view on the first visit back.
+      if (!armed && !runeShown.has(p.id)) {
+        if (!room) return;
+        var saved = mp.get(p.id, RUNE_PROPERTY);
+        if (!saved || !saved.room) { runeShown.set(p.id, ''); return; }
+      } else if (runeShown.get(p.id) === armed) return;
       var rune = copyRunes[armed];
       mp.set(p.id, RUNE_PROPERTY, rune ? {
         room: parseInt(room, 16), model: rune.model, xyz: rune.xyz, angles: rune.angles, scale: rune.scale
       } : {});
-      if (armed) runeShown.set(p.id, armed);
+      if (room) runeShown.set(p.id, armed);
       else runeShown.delete(p.id);
     });
     runeShown.forEach(function (_, id) { if (!here.has(id)) runeShown.delete(id); });

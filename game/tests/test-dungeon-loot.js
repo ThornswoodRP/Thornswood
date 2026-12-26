@@ -649,6 +649,10 @@ if (block) {
     r.blasts.length === 1 && r.blasts[0][2] === 'PlaceAtMe' && r.blasts[0][3].desc === '1:Skyrim.esm' &&
     r.blasts[0][4][0].desc === '44089:Skyrim.esm' && !mark(1).room && !mark(2).room && mark(3).room === 0x264000);
   const again = rig(null, r.ledger());
+  again.putActor(3, '260000:Thornswood-Content.esp');
+  again.store(3).thornswoodDungeonRune = { room: 0x260000 };
+  again.checkRunes([at(3, '260000', near)], again.clock());
+  yes('#10158 reconnect clears a mark spent while away', !again.store(3).thornswoodDungeonRune.room);
   again.advance(45 * 60000 - 1);
   again.checkRunes([a, b], again.clock());
   yes('#10158 the wait survives a restart', !again.blasts.length);
