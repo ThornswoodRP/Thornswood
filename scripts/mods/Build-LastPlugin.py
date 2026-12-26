@@ -4056,6 +4056,7 @@ def build(data_dir, tables_dir=None):
     # 11. The recipes the policy hides (#4509): PlayFluteLuteDrum.esp's three
     # that turn Skyrim's instruments into its weapons. That plugin loads after
     # Thornswood-Content.esp, so only a copy here can keep them off a bench.
+    ordinary = ordinary_commission_entries(policy, plugins, win, blocked)
     hidden = hidden_entries(policy, plugins, win, canon, blocked)
     # Stable five-master Content shells acquire their real, full-load-order
     # inputs only here. Their source row is the kept recipe, never an upgrade
@@ -4347,6 +4348,8 @@ def build(data_dir, tables_dir=None):
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[1] = row
         for e, kw, row in moves:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[2] = kw
+        for key, e in ordinary.items():
+            cobjs.setdefault(key, [e, None, None, False, False, None])
         for e in perk_recipes:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[3] = True
         for e, row in hidden:
@@ -4363,6 +4366,8 @@ def build(data_dir, tables_dir=None):
                 pairs = rebench(pairs, struct.pack('<I', rn.gid(kw)), what)
             if perks:
                 pairs = without_perks(pairs, what)
+            if (e.pi, e.fid) in ordinary:
+                pairs = without_quest_groups(pairs, what)
             if hide:
                 pairs = hide_recipe(pairs, what)
             if add is not None:
@@ -5047,6 +5052,38 @@ def hide_recipe(pairs, what):
     return pairs[:at] + [(b'CTDA', NEVER_TRUE)] + pairs[at:]
 
 
+def without_quest_groups(pairs, what):
+    # These reviewed recipes have no remaining checks apart from quest
+    # progress. Refuse a new ingredient, race or other unrelated condition.
+    checks = [data for tag, data in pairs if tag == b'CTDA']
+    if not checks or any(len(data) < 12 or struct.unpack_from('<H', data, 8)[0] not in
+                         (58, 59, 543, 629) for data in checks):
+        raise SystemExit('STOP. Unreviewed conditions on %s (#4208).' % what)
+    out = []
+    for tag, data in pairs:
+        if tag != b'CTDA' and tag not in CTDA_TRAILERS:
+            out.append((tag, data))
+    return out
+
+
+def ordinary_commission_entries(policy, plugins, win, blocked):
+    result = {}
+    for row in policy.get('ordinaryCommissionRecipes', {}).get('recipes', []):
+        key = ref_key(row['recipe'])
+        entry = win.get((b'COBJ', key))
+        if not entry or entry.flags & DELETED or key[0] in blocked:
+            raise SystemExit('STOP. Missing or blocked commission recipe %s.' % row['recipe'])
+        src = plugins[entry.pi]
+        fields = dict(subrecords(src.data(entry)))
+        output = fields.get(b'CNAM', b'')
+        if (src.name.lower() in blocked or len(output) != 4 or
+                src.gid(struct.unpack('<I', output)[0]) != ref_key(row['item']) or
+                fields.get(b'EDID', b'').rstrip(b'\0').decode('latin1') != row['edid']):
+            raise SystemExit('STOP. Commission recipe %s changed.' % row['recipe'])
+        result[entry.pi, entry.fid] = entry
+    return result
+
+
 def hidden_entries(policy, plugins, win, canon, blocked):
     """(winning entry, row) for every recipe the policy hides (recipesHidden,
     #4509), each checked to be the record the policy names: one a plugin
@@ -5569,6 +5606,12 @@ def verify(data_dir, plugin_bytes, manifest):
         if e is None or e.pi != last.index or not bnam or \
                 plugins[e.pi].gid(struct.unpack_from('<I', bnam, 0)[0]) != ref_key(row['to']):
             fails.append('recipe %s %s is not at %s' % (row['recipe'], row['editorId'], row['to']))
+    for row in policy.get('ordinaryCommissionRecipes', {}).get('recipes', []):
+        key = (b'COBJ', ref_key(row['recipe']))
+        entry = win.get(key)
+        if not entry or entry.pi != last.index or entry.flags & DELETED or any(
+                tag == b'CTDA' for tag, _ in subrecords(last.data(entry))):
+            fails.append('ordinary commission recipe %s is still gated or missing' % row['recipe'])
     # No winning recipe tests a perk (#4826), but one a never-copied plugin
     # has or wins whose perk recipes are not copied, which the manifest counts.
     kept = 0
