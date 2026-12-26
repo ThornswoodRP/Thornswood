@@ -18,10 +18,10 @@
   uses, and a 400 {"why":"code"} from the exchange (a code spent, run out or
   lost to a site restart) asks the person to sign in again.
 
-  The first half reads launcher\app and runs anywhere. The second compiles the
-  real launcher (tests\Launcher-Csc.ps1) and needs the .NET SDK: it builds the
-  requests and reads them, and sends nothing. The sign-in is a made-up one in
-  a temp folder. No browser, launcher, game or site is started.
+  The first half reads launcher\app and runs anywhere. The second compiles
+  the real launcher assembly and calls its request builders without starting
+  it. It uses a made-up sign-in in a temp folder and sends nothing. No
+  browser, launcher, game or site is started.
 
   On main before #4701 both halves fail: Gallery.cs builds ?ticket= addresses,
   Connect reads q["ticket"], and Discord.Signed, CodeFrom and ExchangeRequest
@@ -91,8 +91,16 @@ Yes ('no line puts the code or the sign-in into a log, a page or a message (' + 
 . (Join-Path $repo 'tests/Launcher-Csc.ps1')
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-4701-' + [Guid]::NewGuid().ToString('n'))
 [void][IO.Directory]::CreateDirectory($work)
+$load = [Runtime.Loader.AssemblyLoadContext]::new('Thornswood4701', $true)
 try {
-    $asm = Add-LauncherAssembly
+    $dll = Build-LauncherProject
+    $bin = Split-Path -Parent $dll
+    [ThornswoodHarness.BuildFolders]::Add($bin)
+    # In the default context, PowerShell's ProtectedData can hide the newer
+    # assembly Discord was built against. The ticket reader catches the load
+    # failure and reports no sign-in. Load the fixture with its own dependency.
+    $null = $load.LoadFromAssemblyPath((Join-Path $bin 'System.Security.Cryptography.ProtectedData.dll'))
+    $asm = $load.LoadFromAssemblyPath($dll)
     $dt = $asm.GetType('Thornswood.Discord', $true)
     $gt = $asm.GetType('Thornswood.Gallery', $true)
     $all = [Reflection.BindingFlags]'Public, NonPublic, Static'
@@ -101,10 +109,22 @@ try {
     $end = [DateTimeOffset]::UtcNow.AddDays(1).ToUnixTimeMilliseconds()
     $bodyB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"d":"100000000000000001","x":' + $end + '}')).TrimEnd('=').Replace('+', '-').Replace('/', '_')
     $T = 'tk1.' + $bodyB64 + '.fixture-signature-not-real'
-    # A property since #5960; setting it also drops a sign-in read before.
-    $dt.GetProperty('Folder').SetValue($null, $work)
-    [IO.File]::WriteAllText((Join-Path $work 'discord.txt'), $T)
-    Yes 'the made-up sign-in is read back as this copy''s' ([string]$dt.GetProperty('Ticket').GetValue($null) -ceq $T)
+    $folder = $dt.GetProperty('Folder')
+    $folder.SetValue($null, $work)
+    $ticketFile = Join-Path $work 'discord.txt'
+    if ($IsWindows) {
+        # Save is called under AccountLock in the launcher. This fixture is
+        # single-threaded and runs it only against its own scratch profile.
+        $dt.GetMethod('Save', $all).Invoke($null, @($T, 'Fixture', ''))
+        Yes 'Save writes a protected sign-in to the scratch profile' (
+            [IO.File]::Exists($ticketFile) -and [IO.File]::ReadAllText($ticketFile).StartsWith('dpapi:', [StringComparison]::Ordinal))
+    } else {
+        # Windows alone has DPAPI. Other hosts exercise the legacy read path.
+        [IO.File]::WriteAllText($ticketFile, $T)
+    }
+    # Save also fills the cache. Set the folder again to force a disk read.
+    $folder.SetValue($null, $work)
+    Yes 'the made-up sign-in is read back from this copy''s disk' ([string]$dt.GetProperty('Ticket').GetValue($null) -ceq $T)
 
     $site = [string]$dt.GetField('Site').GetValue($null)
     $up = [string]$gt.GetMethod('UpUrl', $all).Invoke($null, @('shot one.png', 0))
@@ -118,8 +138,11 @@ try {
         $sub.StartsWith($site + '/api/gallery/submit?credit=1&name=') -and $cp -ceq ($site + '/api/gallery/copy?name=shot.png&w=800'))
 
     $req = $dt.GetMethod('Signed').Invoke($null, @([Net.Http.HttpMethod]::Get, $up))
-    $auth = @($req.Headers.GetValues('Authorization'))
-    Yes 'a signed request carries the sign-in in Authorization: Bearer' ($auth.Count -eq 1 -and $auth[0] -ceq ('Bearer ' + $T))
+    $auth = $null
+    $hasAuth = $req.Headers.TryGetValues('Authorization', [ref]$auth)
+    $auth = @($auth)
+    Yes 'a signed request carries exactly one Authorization: Bearer value with the sign-in' (
+        $hasAuth -and $auth.Count -eq 1 -and $auth[0] -ceq ('Bearer ' + $T))
     Yes '  and not in its address' (-not $req.RequestUri.AbsoluteUri.Contains($T))
     $req.Dispose()
 
@@ -151,6 +174,7 @@ try {
         -not $ex.RequestUri.AbsoluteUri.Contains($C) -and $exBody -ceq ('{"code":"' + $C + '","nonce":"' + $N + '"}'))
     $ex.Dispose()
 } finally {
+    $load.Unload()
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 }
 Write-Host "$pass passed, $fail failed"
