@@ -226,6 +226,22 @@ try {
   const ids = t.seams.map(s => s.id);
   check(ids.length && ids[0] === 0x800 && new Set(ids).size === ids.length, 'I  ids start at 0x800, none twice');
   // Measured again with the table beside it: every id stays.
+  // With every id to 0xDFF used, a new seam goes on past them (#10186).
+  const used = table + '.used';
+  const all = [];
+  for (let i = 0x800; i <= 0xDFF; i++) { all.push(i); }
+  fs.writeFileSync(used, JSON.stringify({ seams: [], retired: all }));
+  const own = table + '.first';
+  fs.copyFileSync(table, own);
+  try { run(used); } catch (e) { void e; }
+  const past = JSON.parse(fs.readFileSync(table, 'utf8')).seams.map(s => s.id);
+  check(past.length === ids.length && past.every((id, i) => id === 0x100000 + i),
+    'I  with every id to 0xDFF used, the next are 0x100000 and up');
+  fs.copyFileSync(own, table);
+  const blocks = /NEW_SEAM_IDS = \(\((\w+), (\w+)\), \((\w+), (\w+)\)\)/.exec(
+    fs.readFileSync(path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py'), 'utf8'));
+  check(!!blocks && blocks.slice(1).map(Number).join() === [0x800, 0xDFF, 0x100000, 0x1FFFFF].join(),
+    'I  and the builder takes the same ids');
   fs.copyFileSync(table, table + '.before');
   const before = JSON.parse(fs.readFileSync(table + '.before', 'utf8'));
   try { run(table + '.before'); } catch (e) { void e; }
@@ -260,8 +276,8 @@ if (!fs.existsSync(committed)) {
 } else {
   const t = JSON.parse(fs.readFileSync(committed, 'utf8'));
   const ids = t.seams.map(s => s.id);
-  check(ids.every(i => Number.isInteger(i) && i >= 0x800 && i <= 0xFFF) && new Set(ids).size === ids.length,
-    'T  every id is a light plugin\'s own (0x800 to 0xFFF), none twice');
+  check(ids.every(i => Number.isInteger(i) && ((i >= 0x800 && i <= 0xDFF) || (i >= 0x100000 && i <= 0x1FFFFF))) && new Set(ids).size === ids.length,
+    'T  every id is one of the seams\' own (0x800 to 0xDFF, 0x100000 up), none twice');
   check(!(t.retired || []).some(i => ids.includes(i)), 'T  no retired id is in use');
   const gidRe = /^[0-9a-f]+:.+\.(esm|esp|esl)$/i;
   check(t.seams.every(s => gidRe.test(s.cell) && gidRe.test(s.host) && gidRe.test(s.hostBase) && gidRe.test(s.from) &&

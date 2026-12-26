@@ -215,17 +215,17 @@ function Invoke-ThornswoodRemote {
     # light list, and in its whole order after the full plugins. The client's
     # check walks the full plugins against mods and the light ones against
     # light, so this compares each with each: a correct client with
-    # Thornswood-Last.esp light, last, is told nothing is missing.
-    foreach ($l in 'Small.esp', 'Thornswood-Last.esp') {
+    # Tiny.esp light, last, is told nothing is missing.
+    foreach ($l in 'Small.esp', 'Tiny.esp') {
         $h = [byte[]]::new(24); [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($h, 0); [BitConverter]::GetBytes([uint32]0x200).CopyTo($h, 8)
         W (Join-Path $Client "Game\Data\$l") ''; [IO.File]::WriteAllBytes((Join-Path $Client "Game\Data\$l"), $h)
     }
-    $light = 'Small.esp', 'Thornswood-Last.esp'
-    W $plugFile "*A.esp`r`n*B.esp`r`n*Small.esp`r`n*Thornswood-Last.esp`r`n"
+    $light = 'Small.esp', 'Tiny.esp'
+    W $plugFile "*A.esp`r`n*B.esp`r`n*Small.esp`r`n*Tiny.esp`r`n"
     Reset
     Server 'Thornswood-Server' $order '' $light
     $r = Run @()
-    Yes 'light: a correct client with Thornswood-Last.esp light is told it has every plugin the server wants' ($r.Out -match 'you have every plugin the server wants' -and $r.Out -notmatch 'DO NOT have')
+    Yes 'light: a correct client with Tiny.esp light is told it has every plugin the server wants' ($r.Out -match 'you have every plugin the server wants' -and $r.Out -notmatch 'DO NOT have')
     Yes '  and nothing the server does not list' ($r.Out -match 'you have nothing the server does not list')
     Yes '  and the full plugins match position by position' ($r.Out -match 'POSITION BY POSITION: identical')
     Yes '  and the light plugins match in order too' ($r.Out -match 'LIGHT PLUGINS, IN ORDER: identical')
@@ -233,14 +233,14 @@ function Invoke-ThornswoodRemote {
 
     W $plugFile "*A.esp`r`n*B.esp`r`n*Small.esp`r`n"
     $r = Run @()
-    Yes 'light: a client without Thornswood-Last.esp is told the server wants it' ($r.Out -match 'DO NOT have' -and $r.Out -match '(?m)^\s+Thornswood-Last\.esp\s*$')
+    Yes 'light: a client without Tiny.esp is told the server wants it' ($r.Out -match 'DO NOT have' -and $r.Out -match '(?m)^\s+Tiny\.esp\s*$')
     Yes '  and its full plugins still match' ($r.Out -match 'POSITION BY POSITION: identical')
 
-    W $plugFile "*A.esp`r`n*B.esp`r`n*Thornswood-Last.esp`r`n*Small.esp`r`n"
+    W $plugFile "*A.esp`r`n*B.esp`r`n*Tiny.esp`r`n*Small.esp`r`n"
     $r = Run @()
-    Yes 'light: light plugins in another order are named where they part' ($r.Out -match 'LIGHT PLUGINS, IN ORDER: they part company at light slot 1' -and $r.Out -match 'server: Small\.esp' -and $r.Out -match 'you:\s+Thornswood-Last\.esp')
+    Yes 'light: light plugins in another order are named where they part' ($r.Out -match 'LIGHT PLUGINS, IN ORDER: they part company at light slot 1' -and $r.Out -match 'server: Small\.esp' -and $r.Out -match 'you:\s+Tiny\.esp')
 
-    W $plugFile "*A.esp`r`n*B.esp`r`n*Small.esp`r`n*Thornswood-Last.esp`r`n"
+    W $plugFile "*A.esp`r`n*B.esp`r`n*Small.esp`r`n*Tiny.esp`r`n"
     Reset
     Server 'Thornswood-Server' $order
     $r = Run @()

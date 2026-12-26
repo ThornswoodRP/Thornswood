@@ -100,17 +100,20 @@ function masters(file) {
 // it can never be last (#6313). It only names the plugin: the order is made
 // by the one rule, ServerOrder.ps1's Get-ThornswoodServerOrder, which takes
 // it out of the running order and puts it back on the end of the full
-// plugins (Rehearse-OnBox.ps1, Set-RehearsalOrder). paths are where
-// loadOrder's entries are. Returns { moved, from, to }, the full slot it
+// plugins (Rehearse-OnBox.ps1, Set-RehearsalOrder). Thornswood-Last.esp is
+// last after it as before, as every deploy puts it, so it is never the one
+// moved and the slot the plugin takes is the one before it (#10186). paths
+// are where loadOrder's entries are. Returns { moved, from, to }, the full slot it
 // leaves and the one it takes, or throws when no plugin may move.
+const LAST_PLUGIN = 'thornswood-last.esp';
 function pick(paths) {
   const names = paths.map((p) => path.basename(p.replace(/\\/g, '/')).toLowerCase());
   const needed = new Set();
   for (const p of paths) { for (const m of masters(p)) { needed.add(m.toLowerCase()); } }
-  const fulls = paths.filter((p) => !isLight(p)).length;
+  const fulls = paths.filter((p, i) => names[i] !== LAST_PLUGIN && !isLight(p)).length;
   let full = -1;
   for (let i = 0; i < paths.length; i++) {
-    if (isLight(paths[i])) { continue; }
+    if (names[i] === LAST_PLUGIN || isLight(paths[i])) { continue; }
     full++;
     if (full === fulls - 1 || needed.has(names[i]) || loadsAsMaster(paths[i])) { continue; }
     return { moved: path.basename(paths[i].replace(/\\/g, '/')), from: full, to: fulls - 1 };

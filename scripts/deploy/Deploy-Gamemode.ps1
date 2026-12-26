@@ -586,16 +586,13 @@ $keep  = @($wanted | Where-Object { $info[$_] -and -not $drop.Contains($_) })
 # the checkout holds its recipe, it is the server's last plugin whatever the
 # list says, and the deploy makes it on the box from the recipe (#2791,
 # LastPluginOnBox.ps1); its header is read out of the recipe, which holds it
-# as Thornswood wrote it. It is light, so it needs an engine that loads light
-# plugins (#1715).
+# as Thornswood wrote it. It is a full plugin since #10186, and the last of
+# them, so the index it takes moves no other plugin's.
 . (Join-Path $Here 'LastPluginRecipe.ps1')
 $lastName = $ThornswoodLastPlugin
 $lastHead = Get-ThornswoodLastRecipeHead (Join-Path $Here '..\..')
 $lastHeld = $null -ne $lastHead
 if ($lastHeld) {
-    if (-not $loadsLight) {
-        throw "$lastName is a light plugin and the server build records\server-build.json names does not load light plugins, so it cannot be in this load order."
-    }
     $info[$lastName] = Read-PluginHeaderBytes $lastHead $lastName
     $keep = @($keep | Where-Object { $_ -ine $lastName }) + $lastName
 }

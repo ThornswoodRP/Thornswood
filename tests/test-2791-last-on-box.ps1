@@ -12,7 +12,7 @@
     W  Get-ThornswoodLastPluginWant reads the plugin game\data\last-plugin.json
        names, and the recipe names the same size and sha256.
     H  Get-ThornswoodLastRecipeHead hands back the recipe's first step, the
-       plugin's own file header: TES4, whole, light, with the masters the
+       plugin's own file header: TES4, whole, not light (#10186), with the masters the
        manifest names.
     R  Read-ThornswoodLastMade takes what the box said: the plugin the manifest
        names, made; and stops on a make that failed, a make that said nothing
@@ -71,7 +71,7 @@ Yes 'W3 a checkout with no manifest wants nothing' ($null -eq (Get-ThornswoodLas
 # ---------------------------------------------------------------- H
 $head = Get-ThornswoodLastRecipeHead $Repo
 Yes 'H1 the recipe starts with the plugin''s file header, whole' ($head -is [byte[]] -and $head.Length -ge 24 -and [Text.Encoding]::ASCII.GetString($head, 0, 4) -eq 'TES4' -and ([BitConverter]::ToUInt32($head, 4) + 24) -eq $head.Length)
-Yes 'H2 and it is light (flags 0x200), as the game must load it' (($head.Length -ge 12) -and (([BitConverter]::ToUInt32($head, 8) -band 0x200) -ne 0))
+Yes 'H2 and it is a full plugin (no 0x200 flag), so its own records can take more than 2,048 ids (#10186)' (($head.Length -ge 12) -and (([BitConverter]::ToUInt32($head, 8) -band 0x200) -eq 0))
 $masters = @()
 $at = 24
 while ($at + 6 -le $head.Length) {

@@ -27,6 +27,7 @@ the game:
 
 Prints PASS or FAIL per check and exits 1 when any fails.
 """
+import collections
 import importlib.util
 import os
 import struct
@@ -263,11 +264,31 @@ yes('5 a head that takes everything from its list keeps nothing, so the spot pla
 yes('5 an NPC that owns only what the head already owns is left out of the chain',
     [x.fid for x in bl.spot_kept(plugins, bl.spot_layers(plugins, win, sk(H2), sk(P)))] == [H2])
 yes('5 a pick the chain cannot reach is none', bl.spot_layers(plugins, win, sk(H), sk(0x12345)) is None)
-ids = bl.spot_head_ids({('b',), ('a',), ('c',)}, {0xFFF, 0xFFD})
+ids, left = bl.spot_head_ids({('b',), ('a',), ('c',)}, {0xFFF, 0xFFD})
 yes('5 the copies take the plugin\'s own ids from the top down, past the taken ones, in key order',
     ids == {('a',): 0xFFE, ('b',): 0xFFC, ('c',): 0xFFB})
-yes('5 more copies than a light plugin has ids stop the build',
-    'ids left' in stops(bl.spot_head_ids, set(range(3000)), set()))
+# The plugin was light until #10186, and a light plugin has 2,048 ids.
+held = set(range(0x800, 0xB57)) | set(range(0xFF0, 0xFF4))
+few = bl.spot_head_ids(set(range(1000)), held)[0]
+many, many_left = bl.spot_head_ids(set(range(5000)), held)
+yes('5 past 0x800 they go on from 0x1000 up, each id once and none of them taken (#10186)',
+    len(set(many.values())) == 5000 and not held & set(many.values()) and
+    sorted(i for i in many.values() if i > 0xFFF) == list(range(0x1000, 0x1000 + 5000 - (2048 - len(held)))))
+yes('5 and the ones that fitted in a light plugin keep the ids they had there (#10186)',
+    all(many[k] == i for k, i in few.items()) and max(few.values()) == 0xFFF and min(few.values()) > 0xB56)
+yes('5 it says how many ids are left', many_left == 2048 - len(held) + 0xFF000 - 5000)
+yes('5 more copies than there are ids for stop the build',
+    'ids left' in stops(bl.spot_head_ids, set(range(0x100000)), set()))
+blocks = [(0xFF0, 0xFF3), (bl.SPOT_HEAD_MORE[0], bl.SPOT_HEAD_MORE[-1])] + list(bl.NEW_SEAM_IDS + bl.DWEMER_WRECKAGE_IDS)
+yes('5 no two kinds of its own records share an id: the fixed ones, the copies past 0xFFF, the seams, the wreckage',
+    all(a[1] < b[0] for a, b in zip(sorted(blocks), sorted(blocks)[1:])) and max(b[1] for b in blocks) <= 0xFFFFFF)
+empty = bl.Renumber()
+empty.masters = ['skyrim.esm']
+high = bl.own_or_gid(empty, (bl.PLUGIN.lower(), 0x1234))
+made = collections.defaultdict(list, cell={}, wrld={}, npc_=[(high, 0, npc(0, 0), None)])
+file = bl.write_plugin(made, ['Skyrim.esm'], [], empty)
+yes('5 the plugin is written full, not light, and holds a record of its own past 0xFFF (#10186)',
+    struct.unpack_from('<I', file, 8)[0] & 0x200 == 0 and struct.pack('<I', 0x01001234) in file)
 rn3 = bl.Renumber()
 rn3.masters = ['skyrim.esm']
 head_copy = dict(bl.spot_head(masters, win[(b'NPC_', sk(H))], (bl.PLUGIN.lower(), 0xFFE), rn3, None, 'H'))

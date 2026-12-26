@@ -140,6 +140,29 @@ Yes 'step 8 stops node inside its own try, so the folders are deleted whatever i
 
 # The character counters read hex names (#5168): the engine names a runtime
 # form with FormDesc::ToString, %x, so slot 10 is a.json.
+# Set-RehearsalOrder run on a folder with Thornswood-Last.esp in it, a full
+# plugin since #10186: the picked plugin goes on the end of the others, and
+# Thornswood-Last.esp stays last, as a deploy would have it.
+. (Join-Path $Root 'scripts\deploy\ServerOrder.ps1')
+function Fail([string]$why) { throw $why }
+. ([scriptblock]::Create(($fns | Where-Object { $_.Name -eq 'Set-RehearsalOrder' }).Extent.Text))
+foreach ($kind in @(@{ Flags = 0; Say = 'full' }, @{ Flags = 0x200; Say = 'light' })) {
+  $o = Join-Path ([IO.Path]::GetTempPath()) ('t10186-' + [Guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path (Join-Path $o 'data') -Force | Out-Null
+  try {
+    $flagsOf = [ordered]@{ 'Skyrim.esm' = 1; 'Small.esp' = 0x200; 'Moves.esp' = 0; 'Sword.esp' = 0; 'Thornswood-Last.esp' = $kind.Flags }
+    foreach ($n in $flagsOf.Keys) {
+      $b = [byte[]]::new(24); [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($b, 0); [BitConverter]::GetBytes([uint32]$flagsOf[$n]).CopyTo($b, 8)
+      [IO.File]::WriteAllBytes((Join-Path (Join-Path $o 'data') $n), $b)
+    }
+    [IO.File]::WriteAllText((Join-Path $o 'server-settings.json'), (@{ dataDir = 'data'; loadOrder = @($flagsOf.Keys) } | ConvertTo-Json))
+    $line = Set-RehearsalOrder $o 'Moves.esp'
+    $got = @(([IO.File]::ReadAllText((Join-Path $o 'server-settings.json')) | ConvertFrom-Json).loadOrder) -join '|'
+    Yes ('  with Thornswood-Last.esp ' + $kind.Say + ', it stays last behind the plugin that moved') ($got -eq 'Skyrim.esm|Small.esp|Sword.esp|Moves.esp|Thornswood-Last.esp' -and $line -eq 'REORDERED Moves.esp from slot 0x01 to 0x02')
+    if ($got -ne 'Skyrim.esm|Small.esp|Sword.esp|Moves.esp|Thornswood-Last.esp') { Write-Host "      $got  $line" }
+  } finally { Remove-Item -LiteralPath $o -Recurse -Force }
+}
+
 $rs = Join-Path $Root 'scripts\vps\Restore-Server.ps1'
 $rast = [Management.Automation.Language.Parser]::ParseFile($rs, [ref]$null, [ref]$null)
 $people = $rast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'People' }, $false) | Select-Object -First 1
