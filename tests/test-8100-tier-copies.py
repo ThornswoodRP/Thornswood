@@ -1572,6 +1572,24 @@ class TheCatalogue(unittest.TestCase):
         self.assertEqual(rooms['2f8000:thornswood-content.esp'], 5)  # and its Legend copy
         self.assertIn(5, self.pop.TIERS)
 
+    def test_bronze_water_cave_has_one_troll_and_keeps_both_skeletons(self):
+        # Exercise the builder itself, including on a gate with pre-change tables.
+        rows = []
+        for tier, cell, refs, base, species in (
+                (1, '54226:Skyrim.esm', ('54615', '54616'), '2d1de:Skyrim.esm', 'skeleton'),
+                (2, '2a4000:Thornswood-Content.esp', ('2a405d', '2a405e'), '23abb:Skyrim.esm', 'troll')):
+            for ref in refs:
+                rows.append({'ref': ref + ':' + cell.split(':')[1], 'base': base, 'cell': cell,
+                             'keep': True, 'habitat': 'cave', 'role': 'animal' if tier == 2 else 'enemy',
+                             'location': '46bac:Skyrim.esm', 'boss': True, 'tier': tier,
+                             'dungeonTier': tier, 'species': species})
+        self.pop.assign_caps(rows)
+        self.assertEqual([r['ref'] for r in rows if r['keep']],
+                         ['54615:Skyrim.esm', '54616:Skyrim.esm', '2a405d:Thornswood-Content.esp'])
+        rows[-1]['base'] = '2d1de:Skyrim.esm'
+        with self.assertRaisesRegex(ValueError, 'second troll placement changed'):
+            self.pop.assign_caps(rows)
+
     def test_each_copy_has_an_encounter_cap_of_its_own(self):
         rows = []
         for tier, cell in ((1, '15268:Skyrim.esm'), (2, '218000:Thornswood-Content.esp')):

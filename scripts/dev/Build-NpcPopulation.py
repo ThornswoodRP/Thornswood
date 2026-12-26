@@ -701,6 +701,13 @@ def cap_bucket(row):
 
 
 def assign_caps(rows, quest_targets=()):
+    # Bronze Water Cave (#9580). Both adjacent placements in the copy
+    # carry the boss flag. Keep just one so only one kill unlocks the chest.
+    for row in rows:
+        if row['ref'] == '2a405e:Thornswood-Content.esp':
+            if row['cell'] != '2a4000:Thornswood-Content.esp' or row['base'] != '23abb:Skyrim.esm':
+                raise ValueError('Bronze Water Cave tier 2 second troll placement changed')
+            row.update(keep=False, reason='Bronze Water Cave tier 2 has one frost troll')
     counts = collections.Counter()
     def quest(row):
         return row['ref'] in quest_targets
@@ -1034,13 +1041,6 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         r['leash'] = 512 if r['habitat'] in {'city', 'farm'} else 2048 if 'camp' in r['habitat'] else 1536
     # Before the caps, so a place nobody reaches takes no share of them.
     cut_unreachable(context, rows, dungeon_ways_in(dungeon_tiers))
-    # Bronze Water Cave (#9580). Both adjacent placements in the copy
-    # carry the boss flag. Keep just one so only one kill unlocks the chest.
-    for row in rows:
-        if row['ref'] == '2a405e:Thornswood-Content.esp':
-            if row['cell'] != '2a4000:Thornswood-Content.esp' or row['base'] != '23abb:Skyrim.esm':
-                raise ValueError('Bronze Water Cave tier 2 second troll placement changed')
-            row.update(keep=False, reason='Bronze Water Cave tier 2 has one frost troll')
     assign_caps(rows, targets)
     grouped = collections.defaultdict(list)
     for row in rows:
