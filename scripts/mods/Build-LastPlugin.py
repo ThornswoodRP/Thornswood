@@ -2080,6 +2080,30 @@ def set_field(pairs, tag, body, before):
     return pairs[:at] + [(tag, body)] + pairs[at:]
 
 
+# #5040. Keep the editor ids that scripts use. The doors, map and
+# settlement list read FULL from different forms for the same two sites.
+COMPANY_PLACES = {
+    (b'CELL', ('skyrim.esm', 0x16777)): 'WindhelmEastEmpireCompany',
+    (b'WRLD', ('skyrim.esm', 0x4f838)): 'EastEmpireWarehouse',
+    (b'LCTN', ('skyrim.esm', 0x4fef1)): 'SolitudeEastEmpireWarehouseLocation',
+    (b'LCTN', ('skyrim.esm', 0x209ec)): 'WindhelmEastEmpireCompanyLocation',
+    (b'LCTN', ('skyrim.esm', 0x2008e)): 'EastEmpireWarehouseLocation',
+}
+
+
+def company_name(tag, key, pairs):
+    expected = COMPANY_PLACES.get((tag, key))
+    if not expected:
+        return pairs
+    fields = dict(pairs)
+    if fields.get(b'EDID') != expected.encode('ascii') + b'\0' or b'FULL' not in fields:
+        raise SystemExit('STOP. The trading company record %s has changed.' % expected)
+    name = b'Free Skyrim Trading Company'
+    if 'Warehouse' in expected:
+        name += b' Warehouse'
+    return [(t, name + b'\0' if t == b'FULL' else data) for t, data in pairs]
+
+
 def place_holds(policy, plugins, win, canon):
     """The policy's placeHolds checked against the load order: [(location
     entry, its new parent's entry, manifest row)] and {cell gid: (cell entry,
@@ -4002,6 +4026,19 @@ def build(data_dir, tables_dir=None):
     # like any other cell, with nothing placed under it unless an actor here
     # stands in it too.
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
+    company_locs = {}
+    for (tag, key), editor in COMPANY_PLACES.items():
+        entry = win.get((tag, key))
+        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() in blocked:
+            raise SystemExit('STOP. No permitted winning record for ' + editor)
+        if tag == b'CELL':
+            cells[key] = entry
+        elif tag == b'WRLD':
+            worlds[key] = entry
+        else:
+            if any(ref_key(row['location']) == key for _, _, row in hold_locs):
+                raise SystemExit('STOP. Apply the company name in the hold override for ' + editor)
+            company_locs[key] = entry
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
     cells[HARMUGSTAHL] = chest_light_cell
@@ -4306,7 +4343,13 @@ def build(data_dir, tables_dir=None):
                                   CELL_BEFORE_XLCN)
             if g in public:
                 pairs = made_public(pairs)
+            pairs = company_name(b'CELL', g, pairs)
             out['cell'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
+        for key, e in company_locs.items():
+            src = plugins[e.pi]
+            what = COMPANY_PLACES[(b'LCTN', key)]
+            pairs = company_name(b'LCTN', key, copy_record(src, e, rn, strings, what))
+            out['lctn'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e))
         for e, pe, row in hold_locs:
             src = plugins[e.pi]
             what = '%s LCTN 0x%08X' % (src.name, e.fid)
@@ -4317,8 +4360,8 @@ def build(data_dir, tables_dir=None):
         for g, e in worlds.items():
             src = plugins[e.pi]
             what = '%s WRLD 0x%08X' % (src.name, e.fid)
-            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-                              pack_subrecords(copy_record(src, e, rn, strings, what)), e)
+            pairs = company_name(b'WRLD', g, copy_record(src, e, rn, strings, what))
+            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for e in qentries:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -4436,7 +4479,7 @@ def build(data_dir, tables_dir=None):
                    'modQuestsStopped': len(mod_stopped), 'talkQuestsStopped': len(talk_stopped),
                    'topicsSilenced': len(silent_topics),
                    'questsKept': len(quests_kept), 'gatesUnlocked': len(gates),
-                   'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
+                   'placeLocations': len(hold_locs), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
                    'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
