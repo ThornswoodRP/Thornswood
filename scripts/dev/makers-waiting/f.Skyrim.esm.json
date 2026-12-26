@@ -1,5 +1,5 @@
 {
   "name": "gold",
   "issue": "#9133",
-  "why": "Read on the box, 14 Dec 2026: an open recipe (the Seadog earrings, at 110 gold) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+  "why": "The Seadog earrings require 110 gold and nothing else. The shared recipe policy excludes the winning record (#2454), so the forge cost pass cannot remove it."
 }
