@@ -73,9 +73,31 @@ function TGit([string]$Dir, [string[]]$Words) {
     return , $o
 }
 function Sha([byte[]]$B) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
+# The script runs in this process, as pwsh -File would run it: every stream
+# as its output, its exit as the code, and a stop it does not catch as code
+# 1 with its words (#5191). A pwsh of its own for each of the 64 runs took
+# most of the harness's time, and on the Windows runners that put it at and
+# past its 300 s clock (the Merge release of 26 Dec 2026, #10285).
 function Run([string[]]$Words) {
-    $o = @(& pwsh -NoProfile -File $script @Words 2>&1 | ForEach-Object { "$_" })
-    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o; Text = ($o -join "`n") }
+    $global:LASTEXITCODE = 0
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try {
+        # Its words as pwsh -File binds them: -Name value, -Name:value, or a
+        # -Name alone, which is a switch.
+        $named = @{}; $at = @()
+        for ($i = 0; $i -lt $Words.Count; $i++) {
+            if ($Words[$i] -match '^-([A-Za-z]\w*)(?::(.*))?$') {
+                $name = $Matches[1]; $value = $Matches[2]
+                if ($null -ne $value) { $named[$name] = $value }
+                elseif ($i + 1 -lt $Words.Count -and -not $Words[$i + 1].StartsWith('-')) { $named[$name] = $Words[++$i] }
+                else { $named[$name] = $true }
+            } else { $at += $Words[$i] }
+        }
+        $o = @(& $script @at @named *>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE
+    } catch {
+        $o = @($o) + @("$_"); $c = 1
+    } finally { $ErrorActionPreference = $was }
+    return [pscustomobject]@{ Code = $c; Out = $o; Text = ($o -join "`n") }
 }
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-5191-take-' + [Guid]::NewGuid().ToString('n').Substring(0, 10))
@@ -86,13 +108,22 @@ try {
     try { TGit $tmp @('rev-parse', '--verify', '--quiet', 'no-such-revision-8700') | Out-Null } catch { $why = $_.Exception.Message }
     Check '0 a git step that fails stops with the step, its folder and how it ended' ($why -like "git rev-parse --verify --quiet no-such-revision-8700 in $tmp ended *")
 
-    # A copy of this checkout's commit, with a working tree to write over.
+    # A copy of this checkout's files, with a working tree to write over.
+    # Its history is the harness's own, two commits of the checkout's tree,
+    # so it is whole whatever checkout the harness runs in (#9959): a clone
+    # of a shallow checkout is shallow too, holds no parent of its commit,
+    # and Get-ContentBuild.ps1 reads a shallow checkout another way. The
+    # files come from the checkout's own object store, read in place.
     $repo = Join-Path $tmp 'repo'
-    TGit $tmp @('clone', '--quiet', '--shared', '--no-checkout', $root, $repo) | Out-Null
-    TGit $repo @('checkout', '--quiet', '--detach', (TGit $root @('rev-parse', 'HEAD'))[0]) | Out-Null
+    TGit $tmp @('init', '--quiet', $repo) | Out-Null
+    $objects = (TGit $root @('rev-parse', '--path-format=absolute', '--git-path', 'objects'))[0]
+    [IO.File]::WriteAllText((Join-Path $repo '.git/objects/info/alternates'), $objects + "`n")
     TGit $repo @('config', 'user.name', 'Test') | Out-Null
     TGit $repo @('config', 'user.email', 'test@thornswood.invalid') | Out-Null
-    $head = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    $tree = (TGit $root @('rev-parse', 'HEAD^{tree}'))[0]
+    $base = (TGit $repo @('commit-tree', $tree, '-m', 'the checkout before this branch'))[0]
+    $head = (TGit $repo @('commit-tree', $tree, '-p', $base, '-m', 'the checkout'))[0]
+    TGit $repo @('checkout', '--quiet', '--detach', $head) | Out-Null
 
     # ------------------------------------------------------------ 1. the key
     . (Join-Path $root 'scripts\mods\ContentPaths.ps1')

@@ -44,7 +44,7 @@ sits in the launcher.
     Byte for byte LICENSE.TXT in the Microsoft.NETCore.App.Runtime.NativeAOT.win-x64
     10.0.15 package (MIT, the .NET Foundation). Covers the .NET runtime and
     libraries compiled into Thornswood.exe, and
-    System.Security.Cryptography.ProtectedData 11.0.0, whose package names
+    System.Security.Cryptography.ProtectedData 11.0.1, whose package names
     the same licence.
 
   dotnet-THIRD-PARTY-NOTICES.txt
@@ -53,8 +53,8 @@ sits in the launcher.
 
   Avalonia-LICENSE.txt
     Byte for byte licence.md in https://github.com/AvaloniaUI/Avalonia at
-    commit 5d9e6d1b, the commit the Avalonia 12.2.0 packages name (MIT).
-    Covers Avalonia and the rest of its 12.2.0 packages the launcher restores
+    commit f82550b9, the commit the Avalonia 12.2.1 packages name (MIT).
+    Covers Avalonia and the rest of its 12.2.1 packages the launcher restores
     (Desktop, Win32, Skia, HarfBuzz, the Fluent theme and the others),
     compiled into the launcher.
 

@@ -324,7 +324,7 @@ if (HURT_SRC && DYING_SRC) {
     const log = [];
     const anim = { bSprintOK: true };
     const sp = {
-      storage: storage || {},
+      storage: require('../../tests/fixtures/engine-storage')(storage),
       printConsole: function (s) { log.push('console ' + s); },
       Game: {
         getPlayer: function () { return pc; },
@@ -355,7 +355,8 @@ if (HURT_SRC && DYING_SRC) {
       c.log.indexOf('off 01001010') !== -1);
     yes('M1 ...the bleedout pose, not a crouch, and the jump left alone', c.log.indexOf('anim BleedoutStart') !== -1 &&
       !c.log.some(function (l) { return /crouch|fJumpHeightMin|Sneak/.test(l); }));
-    const held = c.sp.storage.thornswoodControlsHeld || {};
+    const held = c.sp.storage.thornswoodControlsHeld;
+    yes('M1 the first hold creates a record the input and talking plugins read', held && typeof held === 'object');
     yes('M1 ...each named held for being down, and walking not', held.fighting === 'down' &&
       held.sneaking === 'down' && held.activate === 'down' && !held.movement);
     yes('M1 ...and the front plugin is told, so it refuses what would stand them up', c.sp.storage.thornswoodDown === true);

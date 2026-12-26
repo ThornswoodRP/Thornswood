@@ -13,10 +13,12 @@ anything.
 """
 import contextlib
 import io
+import json
 import os
 import sys
 import types
 import urllib.error
+from unittest.mock import patch
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'bot'))
@@ -71,6 +73,24 @@ def fake_get(token, path):
     return None
 
 
+# #10014: run the real HTTP reader as well as the body checker. The
+# stand-in only replaces the transport and clock, so no GitHub call is made.
+def read_after(statuses, issue_state='open'):
+    replies = iter(statuses)
+    def answer(req, timeout):
+        if not req.full_url.endswith('/issues/101'):
+            raise AssertionError('Unexpected request: ' + req.full_url)
+        status = next(replies)
+        if status != 200:
+            raise urllib.error.HTTPError(req.full_url, status, 'fixture', {}, None)
+        return io.BytesIO(json.dumps({'number': 101, 'state': issue_state}).encode())
+
+    with patch('urllib.request.urlopen', side_effect=answer) as fetch, patch('time.sleep') as pause:
+        code, out = run(GITHUB_EVENT_NAME='pull_request', GITHUB_RUN_ATTEMPT='1', PR_EVENT_BODY=MAIN)
+        return code, out, fetch.call_count, [call.args[0] for call in pause.call_args_list]
+
+
+original_get = pr_tasks._get
 pr_tasks._get = fake_get
 KEYS = ('GITHUB_TOKEN', 'GITHUB_REPOSITORY', 'PR_NUMBER', 'HEAD_REF', 'PR_BODY',
         'PR_EVENT_BODY', 'GITHUB_EVENT_NAME', 'GITHUB_RUN_ATTEMPT', 'GITHUB_ACTIONS')
@@ -93,6 +113,18 @@ def run(**env):
 def asked_pr():
     return any(p.startswith('repos/o/r/pulls') for p in calls)
 
+
+# Exercise the production issue reader only in this section.
+with patch.object(pr_tasks, '_get', original_get):
+    code, out, reads, waits = read_after([503, 200])
+    yes('a service outage followed by a readable issue passes', code == 0 and reads == 2 and waits == [1])
+    code, out, reads, waits = read_after([503, 503, 200], 'closed')
+    yes('recovery still rejects a closed issue', code == 1 and reads == 3 and waits == [1, 2] and 'closed' in out)
+    code, out, reads, waits = read_after([503, 503, 503])
+    yes('a persistent outage fails closed after three reads', code == 1 and reads == 3 and waits == [1, 2] and '503' in out)
+    for status in (403, 404, 410):
+        code, out, reads, waits = read_after([status])
+        yes('HTTP %d still refuses the task on the first read' % status, code == 1 and reads == 1 and not waits)
 
 # ---- 1. a pull_request run checks the body its event carries
 state['down'] = True

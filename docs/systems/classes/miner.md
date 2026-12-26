@@ -75,7 +75,10 @@ A seam holds 20. One swing takes 1, and sometimes 1 more, and is one
 piece of work. Five full seams of 20 is the 100 to advanced. Expert
 is 250 swings after that, master 600 after that.
 
-The seam comes back for everybody at once, not per person.
+The seam comes back for everybody at once, not per person. The last
+piece leaves the rock bare for everyone who can see it. A vein with a
+second model returns to its full look on that seam's clock, even inside
+a dungeon with a different wait for its traps.
 
 | Seams | Back in |
 | --- | --- |

@@ -130,7 +130,7 @@ function NoKey([string]$what, $r) {
 # /ping is how the case below knows it is up, and neither of those two is
 # counted or written down.
 $Listener = {
-    param([int]$port, [string]$mode, [string]$log, [string]$expectKey, [string]$ready)
+    param([int]$port, [string]$mode, [string]$log, [string]$expectKey)
     $ErrorActionPreference = 'Stop'
 
     # Latin-1 maps every byte to one character, so a multipart body of file
@@ -142,8 +142,9 @@ $Listener = {
         # Keep the OS-assigned endpoint bound while publishing it. Selecting
         # a free port in the parent and releasing it races other fixtures.
         $port = $l.LocalEndpoint.Port
-        [IO.File]::WriteAllText(($ready + '.pending'), [string]$port)
-        [IO.File]::Move(($ready + '.pending'), $ready)
+        # Publish the port over the job's output stream. Even a closed,
+        # renamed file can be locked by another process on Windows (#9720).
+        Write-Output $port
         for ($served = 0; $served -lt 20; $served++) {
             $client = $l.AcceptTcpClient()
             $path = ''
@@ -290,25 +291,24 @@ function Test-Knock([string]$url) {
 
 # One case against the stand-in: start it, run the script, ask it to stop, and
 # hand back what was printed and what arrived.
-function Invoke-Against([string]$mode, [string]$file, [string]$outcomePath = '') {
-    $case = Join-Path $work ([Guid]::NewGuid().ToString('N'))
+function Invoke-Against([string]$mode, [string]$file, [string]$outcomePath = '',
+                        [string]$case = (Join-Path $work ([Guid]::NewGuid().ToString('N')))) {
     $log = $case + '.requests'
-    $ready = $case + '.ready'
     $root = ''
-    $job = Start-Job -ScriptBlock $Listener -ArgumentList 0, $mode, $log, $FakeKey, $ready
+    $job = Start-Job -ScriptBlock $Listener -ArgumentList 0, $mode, $log, $FakeKey
     try {
         # The listener is a child PowerShell and is not up the instant the job
         # is. The script's own first call would fail on a refused connection.
         $up = $false
         for ($i = 0; $i -lt 150 -and -not $up; $i++) {
             if ($job.State -in @('Failed', 'Completed', 'Stopped')) { break }
-            if (Test-Path -LiteralPath $ready) {
-                $port = 0
-                if ([int]::TryParse([IO.File]::ReadAllText($ready), [ref]$port) -and $port -gt 0) {
+            if (-not $root) {
+                $port = $job.ChildJobs[0].Output[0]
+                if ($port -is [int] -and $port -gt 0 -and $port -le 65535) {
                     $root = 'http://127.0.0.1:' + $port + '/'
-                    $up = Test-Knock ($root + 'ping')
                 }
             }
+            if ($root) { $up = Test-Knock ($root + 'ping') }
             if (-not $up) { Start-Sleep -Milliseconds 100 }
         }
         if (-not $up) {
@@ -423,8 +423,22 @@ try {
 
     # ==================================================== against a stand-in
 
-    $r = Invoke-Against 'present' $small
-    Yes 'the stand-in came up' $r.Up
+    # Reproduce #9720 with the former handoff path held exclusively while
+    # the listener starts and the client discovers its bound port.
+    $lockedCase = Join-Path $work 'locked'
+    $locked = $lockedCase + '.ready'
+    $held = [IO.File]::Open($locked, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    try {
+        if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+            $sharingViolation = $false
+            try { $null = [IO.File]::ReadAllText($locked) }
+            catch [IO.IOException] { $sharingViolation = (($_.Exception.GetBaseException().HResult -band 0xffff) -eq 32) }
+            Yes 'Windows refuses the old port read with ERROR_SHARING_VIOLATION' $sharingViolation
+        }
+        $r = Invoke-Against 'present' $small -case $lockedCase
+        Yes 'the stand-in came up with its old ready file locked' $r.Up
+    }
+    finally { $held.Dispose() }
     Yes 'when VirusTotal already has the build it exits 0' ($r.Code -eq 0)
     Yes '  and says so, with the report address' (
         $r.Out -match '(?m)VirusTotal: already has this build' -and
