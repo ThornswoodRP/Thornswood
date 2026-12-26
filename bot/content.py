@@ -721,6 +721,7 @@ CHANGES = {
         ('2026-12-04', 'The world guide includes the trading company, its shipping houses, and the Thalmor Remnant. The White Harbour Accord and the hold laws are in force.', '5d08f531a462'),
         ('2026-12-04', 'Lore paragraphs now wrap naturally at your screen width.', '1bbadec0d656'),
         ('2026-12-21', 'The Aldmeri Dominion never signed the White Harbour Accord and has made no peace with Skyrim.', 'b01acc9b6f8f'),
+        ('2026-12-26', 'The warehouse signs now match the Free Skyrim Trading Company charter in the world guide.', '9014be950d5c'),
     ],
     'FACTIONS': [
         ('2026-10-22', 'The sixteen factions of 4E 252, each with who they are, where they keep and who leads them.', '8ba2250523f8'),
@@ -729,6 +730,7 @@ CHANGES = {
         ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', '9c59b3de9426'),
         ('2026-12-21', 'The Thalmor: the Dominion never signed the Accord and has made no peace with Skyrim, so the war with the Thalmor is not over.', '5e997d4c04a1'),
         ('2026-12-21', 'A Leader takes people into their faction and lets them go in the game, and Discord follows.', 'cfa7ec0acf6b'),
+        ('2026-12-26', 'The Free Skyrim Trading Company rents its warehouses from the Jarls. The old signs have come down.', 'f8478fb96bd0'),
     ],
 }
 
