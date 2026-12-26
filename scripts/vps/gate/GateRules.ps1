@@ -22,7 +22,7 @@
 #>
 
 # The line, in words. Throws a sentence when it is not one the gate reads.
-function Split-ThornswoodGateLine([string]$Line) {
+function Split-ThornswoodGateLine([string]$Line, [System.Collections.Generic.HashSet[int]]$Quoted = $null) {
     if ($null -eq $Line) { $Line = '' }
     if ($Line.Length -gt 600) { throw 'the line is over 600 characters. Nothing was run.' }
     if ($Line -match '[^\x20-\x7E]') { throw 'the line holds a character outside plain printable ASCII. Nothing was run.' }
@@ -37,6 +37,7 @@ function Split-ThornswoodGateLine([string]$Line) {
             if ($end -lt 0) { throw 'a value opens a double quote and never closes it. Nothing was run.' }
             $after = $end + 1
             if ($after -lt $Line.Length -and $Line[$after] -ne ' ') { throw 'a closing double quote is followed by more than a space. Nothing was run.' }
+            if ($null -ne $Quoted) { [void]$Quoted.Add($words.Count) }
             $words.Add($Line.Substring($i + 1, $end - $i - 1))
             $i = $after
             continue
@@ -83,7 +84,8 @@ function Read-ThornswoodGateVerbs([string]$Path = '') {
 function Test-ThornswoodGateRequest {
     param([string]$Line, $Verbs)
     $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Commit = ''; Lane = 'change' }
-    try { $words = Split-ThornswoodGateLine $Line }
+    $quoted = New-Object 'System.Collections.Generic.HashSet[int]'
+    try { $words = Split-ThornswoodGateLine $Line $quoted }
     catch { $r.Why = $_.Exception.Message; return $r }
     if ($words.Count -eq 0) { $r.Why = 'the line is empty: it names no verb. Nothing was run.'; return $r }
     $name = $words[0]
@@ -143,6 +145,11 @@ function Test-ThornswoodGateRequest {
         if ($val.StartsWith('-') -or $val -cnotmatch $pattern) {
             $r.Why = ('the value given for -' + $p + ' is not one ' + $name + ' takes through the gate (' + $pattern + '). Nothing was run.')
             return $r
+        }
+        # #9648. Only this parser still knows whether the operator quoted
+        # a comma. Keep the verb's existing pattern and argument checks.
+        if ($name -ceq 'Get-Logs' -and $p -ceq 'Match' -and $quoted.Contains($i + 1) -and $val.Contains(',')) {
+            $given.Add('-LiteralMatch')
         }
         $given.Add('-' + $p); $given.Add($val)
         $i += 2
