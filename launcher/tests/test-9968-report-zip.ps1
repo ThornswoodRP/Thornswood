@@ -1,7 +1,8 @@
 # #9968. Compile the whole launcher, including the real Diag.LeftOut.
 # This entry point only reads a synthetic archive. It never opens the UI or sends a report.
-. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests/Launcher-Csc.ps1')
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests/Launcher-Csc.ps1')
 $driver = @"
 using System;
 using System.IO;
