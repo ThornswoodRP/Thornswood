@@ -130,16 +130,17 @@ __BLOCK__
         static int Try(Action a) { try { a(); return 0; } catch (IOException e) { Console.WriteLine(e.Message); return 3; } catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; } }
 
         // Holds path open without letting anyone delete or rename over it,
-        // the way a scan does, until the rename's first refusal is logged and
+        // without delete sharing, until the rename's first refusal is logged and
         // ms milliseconds after it (-1: until the process ends) (#9144).
-        static void Lock(string path, int ms, ManualResetEvent held)
+        static void Lock(string path, FileAccess access, int ms, ManualResetEvent held)
         {
             var t = new Thread(delegate () {
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var fs = new FileStream(path, FileMode.Open, access, FileShare.ReadWrite))
                 {
                     held.Set();
                     if (ms >= 0) LauncherLog.Refused.WaitOne();
                     Thread.Sleep(ms < 0 ? Timeout.Infinite : ms);
+                    GC.KeepAlive(fs);
                 }
             });
             t.IsBackground = true;
@@ -164,10 +165,20 @@ __BLOCK__
             }
             if (mode == "lockedswap" || mode == "lockednamein")
             {
-                Lock(path, int.Parse(args[3]), new ManualResetEvent(false));
+                // A read-only target still needs a reader. For the replace test,
+                // hold a writable handle, as an editor would, without delete sharing.
+                // Restart Manager must name this process and the wait must span the hold.
+                int delay = int.Parse(args[3]);
+                Lock(path, mode == "lockedswap" ? FileAccess.ReadWrite : FileAccess.Read,
+                     delay, new ManualResetEvent(false));
                 Console.WriteLine("PID " + Environment.ProcessId);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 int r = mode == "lockedswap" ? Try(delegate { ReplaceName(args[2], path, false); }) : Try(delegate { SwapNameIn(args[2], path, true); });
+                if (delay >= 0 && r == 0 && sw.ElapsedMilliseconds < delay)
+                {
+                    Console.WriteLine("Rename went through before this driver released its lock.");
+                    return 6;
+                }
                 Console.WriteLine("MS " + sw.ElapsedMilliseconds);
                 return r;
             }
