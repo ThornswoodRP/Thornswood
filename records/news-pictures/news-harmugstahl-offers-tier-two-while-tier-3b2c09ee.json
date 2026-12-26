@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-harmugstahl-offers-tier-two-while-tier-3b2c09ee.webp",
+  "sha256": "3b2c09eea9f5700fc1f25f666aef3f231a35de7d85a87e9e7801b488ba1618c7",
+  "what": "Harmugstahl offers tier two while tier one rests",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}
