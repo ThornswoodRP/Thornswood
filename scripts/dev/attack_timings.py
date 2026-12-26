@@ -32,9 +32,10 @@ people's attackStart plays 1HM_AttackRight with a sword in the right hand
 (iRightHandType 1) and 2HM_AttackRightNPC with a greatsword (5), each with
 walking and running forms of the same timing, and an attack within the
 combo window of the one before plays its left-handed follow-up. A server
-NPC's swing is a first swing by a third person NPC, not sneaking, with
-nothing in its left hand (NPC_VALUES), for what is in its right hand
-(HANDS). So the graph is walked from its root with those values: a selector
+NPC's swing is a first swing by a third person NPC, not sneaking
+(NPC_VALUES), for what is in its right hand (HANDS) and nothing in its left,
+unless the weapon takes both hands: the game then sets iLeftHandType to that
+weapon as well (hand_values). So the graph is walked from its root with those values: a selector
 or a state machine's start state bound to one of them takes that child or
 state, any other state machine may be in any of its states. The attack's
 transitions are those of the machines the walk reaches (from a state the
@@ -45,6 +46,15 @@ race's claws has none), and their hit frames must agree to within a frame.
 A clip whose playback speed is bound to weaponSpeedMult plays at the
 weapon's speed (a greatsword's 0.75 makes its 2 s swing 2.67 s), so its
 timing is in seconds at speed 1 and marked as the weapon's.
+
+THE SHOT (shot). An archer's shot is two events: the draw, which the server
+sends first (DRAWS: bowAttackStart, and crossbowAttackStart with a
+crossbow), and attackRelease, on which the arrow goes. The draw is over when
+its clip says bowDrawn, and its arrow is in the hand at arrowAttach; the
+release looses at arrowRelease and is over at attackStop. The people's graph
+answers attackRelease in every weapon's swing as well, so the release is
+looked for only in what the draw started. Measured on 23 Dec 2026: a
+draugr draws for 1.79 s and a Falmer for 1.5 s (#10192).
 
 THE LAYOUTS. A Havok packfile (hk_2010.2.0-r1, Skyrim Special Edition's) is
 read as far as the file format goes, as List-AttackAnimations.py read it:
@@ -67,6 +77,15 @@ its triggers ("HitFrame:0.633333"), then each animation's length. A clip's
 length is the animation's, less the crops, over the speed; a trigger's time
 is from the clip's start, over the speed.
 
+For a clip that does not play at speed 1 the file cannot be read that way
+alone: a trigger its behaviour sets from the clip's end is written there in
+seconds of play already, and one past the length in seconds of play is
+written as that length (the riekling's bowDrawn, 0.537 s into a clip played
+at 1.5 times, is written as 0.4). So for those the clip generator's own
+triggers are read (own_triggers, clips_of): an hkbClipTriggerArray's 32-byte
+entries, each with its time at +0, its event id at +8 and at +24 whether the
+time counts from the end (read off the box's data on 23 Dec 2026, #10192).
+
 THE TABLE (event_rows, find_projects, Archives). Build-AttackTimings.py
 reads every project this way and writes, for each attack event, a row per
 hand the engine looks up (or "any" when every hand plays it alike).
@@ -88,14 +107,29 @@ ATTACK_EVENT = re.compile(r'^(?!attackwin)(attack|bash)[a-z0-9_]*start', re.IGNO
 TO_NESTED = 0x2000
 DISABLED = 0x20
 # How the game's graph sees a server NPC swinging: third person, not the
-# player, not sneaking, not a beast race, nothing in its left hand.
-NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0}
+# player, not sneaking, not a beast race, and nothing in its left hand until
+# hand_values puts a weapon that takes both there. bPerkQuickDraw is the Quick
+# Shot perk, with which the people draw a bow in 0.42 s and not 1.67; an archer
+# who has it has the bow drawn for the rest of that time.
+NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0,
+              'bPerkQuickDraw': 0}
 # iRightHandType, as the game sets it for what is in the right hand. The
 # engine's weapon kinds (WEAP DNAM) are the same numbers up to the bow and
 # the staff; its crossbow (9) is the game's 12.
 HANDS = {0: 'fists', 1: 'sword', 2: 'dagger', 3: 'waraxe', 4: 'mace', 5: 'greatsword', 6: 'battleaxe',
          7: 'bow', 8: 'staff', 12: 'crossbow'}
+# The weapons held in both hands. The game notes a worn item under each hand
+# its equip slot (WEAP ETYP) contains, and sets iLeftHandType and
+# iRightHandType from the two, so one of these is in both (Actor's graph
+# variables, SkyrimSE.exe 1.6.1170). Every greatsword, battleaxe, bow and
+# crossbow of the game's masters has the slot BothHands; no staff has. The
+# people's bash picks its clip by iLeftHandType, so read with nothing there an
+# archer's bash was the one-handed 0.27 s, not the bow's 0.83 s (#10192).
+BOTH_HANDS = {5, 6, 7, 12}
 WEAPON_SPEED = 'weaponSpeedMult'
+# The event each weapon that shoots is drawn on, and the one that looses it.
+DRAWS = {7: 'bowAttackStart', 12: 'crossbowAttackStart'}
+RELEASE = 'attackRelease'
 # Hit frames of the forms of one attack (standing, walking, running) agree
 # to within a frame at 30 frames a second.
 FRAME = 1 / 30
@@ -329,6 +363,21 @@ class Behaviour:
                     out.append(key)
         return out
 
+    def own_triggers(self, i):
+        """[(event, seconds of the animation, whether from its end)] of the
+        triggers a clip generator sets itself."""
+        out = []
+        for _off, j in self.outgoing.get(i, []):
+            if self.cls[j] != 'hkbClipTriggerArray':
+                continue
+            data = self.local.get(self.objects[j][0] + 16)
+            for k in range(self.i32(j, 24) if data is not None else 0):
+                at = data + 32 * k
+                event = struct.unpack_from('<i', self.body, at + 8)[0]
+                if 0 <= event < len(self.events) and self.events[event]:
+                    out.append((self.events[event], struct.unpack_from('<f', self.body, at)[0], bool(self.body[at + 24])))
+        return out
+
     def children(self, i):
         """The objects i points to past its variable bindings, in the order
         it holds them (a selector's generators by index)."""
@@ -509,49 +558,126 @@ def _first(project, graph, event, values, live):
     return out
 
 
+def starts(project, places, event, values):
+    """[(graph, state, nested)] the event goes to from what the places, each
+    a graph and an object in it, can be doing under values."""
+    live, graphs = set(), {}
+
+    def visit(g, k):
+        live.add((g.name, k))
+        graphs[g.name] = g
+
+    for graph, i in places:
+        walk(project, graph, i, values, visit)
+    return [(graphs[name], state, nested) for name in sorted(graphs)
+            for state, nested in _first(project, graphs[name], event, values, live)]
+
+
+def played(project, begun, event, values):
+    """[(clip name, speed variable or None)] that what starts() found plays."""
+    out = []
+    for g, state, nested in begun:
+        out += [c for c in play(project, g, state, event, values, nested) if c not in out]
+    return out
+
+
 def first_swing(project, root, event, values):
     """[(clip name, speed variable or None)] the event plays as a first
     swing from what root (a project's root behaviour) can be doing under
     values."""
-    live = set()
-    walk(project, root, root.find('hkbBehaviorGraph'), values, lambda g, k: live.add((g.name, k)))
-    graphs = {root.name: root}
-    graphs.update((name, g) for name, g in project.read.items() if g is not None)
-    out = []
-    for name in sorted({name for name, _k in live}):
-        g = graphs.get(name)
-        for state, nested in (_first(project, g, event, values, live) if g is not None else []):
-            out += [c for c in play(project, g, state, event, values, nested) if c not in out]
+    return played(project, starts(project, [(root, root.find('hkbBehaviorGraph'))], event, values), event, values)
+
+
+def agreed(clips_played, clips, read, one, many):
+    """The timing the clips played give, {'length', 'hits', 'speed',
+    'clips'}, or the reason they give none. clips is the project's from
+    single_file; read(clip) is a clip's {'length', 'hits', 'marks'}, or None
+    for a clip that is only a layer of what plays. The marks of the others must
+    agree to within a frame and their speeds be bound alike; it is over when
+    the last of them is."""
+    rows = []
+    for name, speed in clips_played:
+        for c in clips.get(name, []):
+            t = read(c)
+            if t is not None:
+                rows.append((name, speed, t))
+    if not rows:
+        return 'no clip with %s among %s' % (one, '|'.join(sorted({n for n, _s in clips_played})) or 'nothing')
+    marks = rows[0][2]['marks']
+    for name, _speed, t in rows:
+        if len(t['marks']) != len(marks) or any(abs(a - b) > FRAME for a, b in zip(t['marks'], marks)):
+            return '%s disagree: %s' % (many, ', '.join('%s at %s' % (n, ','.join(map(str, t['marks'])))
+                                                         for n, _s, t in rows))
+    speeds = {s for _n, s, _t in rows}
+    if len(speeds) != 1 or not speeds <= {None, WEAPON_SPEED}:
+        return 'played at %s' % ' and '.join(sorted(s or 'its own speed' for s in speeds))
+    return {'length': round(max(t['length'] for _n, _s, t in rows), 4), 'hits': rows[0][2]['hits'],
+            'speed': 'weapon' if speeds == {WEAPON_SPEED} else 'clip',
+            'clips': sorted({n for n, _s, _t in rows})}
+
+
+def swing(clips_played, clips):
+    """The timing of a swing that plays these clips (agreed). Of the clips,
+    those with a HitFrame are the swing, and it is over at its attackStop,
+    or at its end when it has none."""
+    def read(clip):
+        t = timing(clip)
+        if isinstance(t, str) or not t['hits']:
+            return None
+        return {'length': t['stop'] if t['stop'] is not None else t['length'], 'hits': t['hits'], 'marks': t['hits']}
+    return agreed(clips_played, clips, read, 'a blow', 'blows')
+
+
+def draw(clips_played, clips):
+    """The timing of a draw that plays these clips (agreed): of those that say
+    bowDrawn, as long as it takes to, with the arrow in the hand at its one
+    hit when the clip says so (the people's crossbow is drawn loaded)."""
+    def read(clip):
+        drawn, attached = times(clip, 'bowDrawn'), times(clip, 'arrowAttach')
+        if not drawn or not drawn[0] > 0:
+            return None
+        hits = [t for t in attached[:1] if t <= drawn[0]]
+        return {'length': drawn[0], 'hits': hits, 'marks': hits + [drawn[0]]}
+    return agreed(clips_played, clips, read, 'a draw', 'draws')
+
+
+def release(clips_played, clips):
+    """The timing of a release that plays these clips (agreed): of those that
+    say arrowRelease, the arrow gone at its one hit, and over at its
+    attackStop, or at its end when it has none."""
+    def read(clip):
+        loosed, t = times(clip, 'arrowRelease'), timing(clip)
+        if isinstance(t, str) or not loosed:
+            return None
+        end = t['stop'] if t['stop'] is not None else t['length']
+        return {'length': end, 'hits': loosed[:1], 'marks': [loosed[0], end]}
+    return agreed(clips_played, clips, read, 'a release', 'releases')
+
+
+def shot(project, root, hand, clips):
+    """(draw, release) of a server NPC's shot with the weapon in hand (one of
+    DRAWS), each a timing or the reason there is none."""
+    values, event = hand_values(hand), DRAWS[hand]
+    begun = starts(project, [(root, root.find('hkbBehaviorGraph'))], event, values)
+    drawn = draw(played(project, begun, event, values), clips)
+    loosed = starts(project, [(g, state) for g, state, _nested in begun], RELEASE, values)
+    return drawn, release(played(project, loosed, RELEASE, values), clips)
+
+
+def shots(project, root, clips):
+    """{event: {hand name: a timing or a reason}} of the shot with each
+    weapon in DRAWS."""
+    out = {}
+    for hand, event in DRAWS.items():
+        drawn, loosed = shot(project, root, hand, clips)
+        out.setdefault(event, {})[HANDS[hand]] = drawn
+        out.setdefault(RELEASE, {})[HANDS[hand]] = loosed
     return out
 
 
-def swing(played, clips):
-    """The timing of a swing that plays these clips, {'length', 'hits',
-    'speed', 'clips'}, or the reason it has none. clips is the project's
-    from single_file. Of the clips, those with a HitFrame are the swing; their
-    hit frames must agree to within a frame and their speeds be bound alike;
-    the swing is over when the last of them is (its attackStop, or its end
-    when it has none)."""
-    swings = []
-    for name, speed in played:
-        for c in clips.get(name, []):
-            t = timing(c)
-            if isinstance(t, dict) and t['hits']:
-                swings.append((name, speed, t))
-    if not swings:
-        return 'no clip with a blow among %s' % ('|'.join(sorted({n for n, _s in played})) or 'nothing')
-    hits = swings[0][2]['hits']
-    for name, _speed, t in swings:
-        if len(t['hits']) != len(hits) or any(abs(a - b) > FRAME for a, b in zip(t['hits'], hits)):
-            return 'blows disagree: %s' % ', '.join('%s at %s' % (n, ','.join(map(str, t['hits'])))
-                                                    for n, _s, t in swings)
-    speeds = {s for _n, s, _t in swings}
-    if len(speeds) != 1 or not speeds <= {None, WEAPON_SPEED}:
-        return 'played at %s' % ' and '.join(sorted(s or 'its own speed' for s in speeds))
-    length = max(t['stop'] if t['stop'] is not None else t['length'] for _n, _s, t in swings)
-    return {'length': round(length, 4), 'hits': hits,
-            'speed': 'weapon' if speeds == {WEAPON_SPEED} else 'clip',
-            'clips': sorted({n for n, _s, _t in swings})}
+def hand_values(hand):
+    """The graph's variables for a server NPC holding hand (HANDS)."""
+    return dict(NPC_VALUES, iRightHandType=hand, iLeftHandType=hand if hand in BOTH_HANDS else 0)
 
 
 def swings(project, root, event, clips):
@@ -559,8 +685,7 @@ def swings(project, root, event, clips):
     HANDS, as a server NPC swings it."""
     out = {}
     for hand in HANDS:
-        values = dict(NPC_VALUES, iRightHandType=hand)
-        out[hand] = swing(first_swing(project, root, event, values), clips)
+        out[hand] = swing(first_swing(project, root, event, hand_values(hand)), clips)
     return out
 
 
@@ -607,6 +732,36 @@ def single_file(text):
     return out
 
 
+def clips_of(project, info):
+    """The project's clips from single_file, those that do not play at speed 1
+    with the triggers their clip generators set ('own')."""
+    for f in behaviour_files(info['files']):
+        graph = project.behaviour(f)
+        for i, cls in enumerate(graph.cls if graph is not None else []):
+            if cls == 'hkbClipGenerator':
+                for clip in info['clips'].get(graph.name_of(i), []):
+                    if clip['speed'] != 1:
+                        clip['own'] = graph.own_triggers(i)
+    return info['clips']
+
+
+def length_of(clip):
+    """How long the clip plays, in seconds."""
+    return (clip['duration'] - clip['cropStart'] - clip['cropEnd']) / clip['speed']
+
+
+def times(clip, event):
+    """When the clip says event, in seconds of play, in order."""
+    if not clip['speed'] > 0:
+        return []
+    own = [(t, from_end) for ev, t, from_end in clip.get('own', ()) if ev.lower() == event.lower()]
+    if own and clip.get('duration') is not None:
+        return sorted(round(length_of(clip) + t if from_end else (t - clip['cropStart']) / clip['speed'], 4)
+                      for t, from_end in own)
+    return sorted(round((t - clip['cropStart']) / clip['speed'], 4)
+                  for ev, t in clip['triggers'] if ev.lower() == event.lower())
+
+
 def timing(clip):
     """{'length', 'hits', 'stop'} of a clip, in seconds of play, or a reason
     it has none."""
@@ -614,11 +769,8 @@ def timing(clip):
         return 'no animation length for index %d' % clip['index']
     if not clip['speed'] > 0:
         return 'playback speed %s' % clip['speed']
-    speed, start = clip['speed'], clip['cropStart']
-    length = (clip['duration'] - clip['cropStart'] - clip['cropEnd']) / speed
-    hits = [round((t - start) / speed, 4) for ev, t in clip['triggers'] if ev.lower() == 'hitframe']
-    stops = [round((t - start) / speed, 4) for ev, t in clip['triggers'] if ev.lower() == 'attackstop']
-    return {'length': round(length, 4), 'hits': hits, 'stop': min(stops) if stops else None}
+    stops = times(clip, 'attackStop')
+    return {'length': round(length_of(clip), 4), 'hits': times(clip, 'HitFrame'), 'stop': stops[0] if stops else None}
 
 
 class Archives:
@@ -721,6 +873,11 @@ def attack_events(project, files):
     return events
 
 
+def row(r):
+    """A timing as the table holds it, without its clips."""
+    return {'length': r['length'], 'hits': r['hits'], 'speed': r['speed']}
+
+
 def event_rows(by_hand):
     """The rows of an event the engine looks up, from swings(): {hand name:
     {'length', 'hits', 'speed'}} for each hand with a swing, or {'any': ...}
@@ -728,10 +885,6 @@ def event_rows(by_hand):
     with none."""
     timed = {h: r for h, r in by_hand.items() if not isinstance(r, str)}
     untimed = {HANDS[h]: r for h, r in by_hand.items() if isinstance(r, str)}
-
-    def row(r):
-        return {'length': r['length'], 'hits': r['hits'], 'speed': r['speed']}
-
     rows = [row(r) for r in timed.values()]
     if len(timed) == len(HANDS) and all(r == rows[0] for r in rows):
         return {'any': rows[0]}, untimed

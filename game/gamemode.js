@@ -102391,7 +102391,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   let stopped=false,running=!options || options.suspended!==true,cursor=kept.cursor,total=kept.total,loaded=kept.loaded,nearCursor=0;
   const ready=[];
-  let humans=new Map(),near=new Set(),nearOrder=[],moved=0,attacks=0,background=0,failed=0,lastReport=now();
+  let humans=new Map(),near=new Set(),nearOrder=[],moved=0,attacks=0,shots=0,background=0,failed=0,lastReport=now();
   function schedule(fn, delay) {
     if (stopped) return;
     const callback=()=>{
@@ -102618,7 +102618,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const {id,state,saved,bank,near}=h;
     const a={id,cell:state.cellOrWorld,pos:state.pos.slice(),state,node:near.node,
       lift:liftOf(state,near.node,near.pos),bank,approach:near.pos.slice(),
-      path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
+      path:[],dwell:0,shotUntil:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
       mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
     actors.set(id,a);queue(a,now());indexActor(a);
     nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
@@ -102735,7 +102735,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const policy=policies.get(id);
         if(outsideHome(policy,state.cellOrWorld,state.pos) && settleHome(id,bank,policy,state)) continue;
         const a={id,cell:state.cellOrWorld,pos:state.pos.slice(),state,node,lift:liftOf(state,node,state.pos),bank,
-          path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
+          path:[],dwell:0,shotUntil:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
           mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
         actors.set(id,a);queue(a,now());indexActor(a);
         nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
@@ -103025,6 +103025,42 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
+  /*
+    WHETHER AN ARCHER HAS A CLEAR SHOT (#10192). The server has no walls, only
+    the navmesh, and the navmesh ends at them. So a shot is clear when the
+    straight line to the target runs over triangles joined edge to edge all
+    the way, past no shut gate, and no floor on the way stands higher than the
+    line from the archer's chest to the target's. Without that the archer
+    walks towards its target as any other fighter does, until it has one. It
+    is stricter than the eye: over a gap in the floor, or off a ledge, there
+    is a shot this does not see, and the archer walks round for it. What the
+    arrow then meets on its way is for the game of whoever it is shot at.
+  */
+  const CHEST=64;
+  function clearShot(a,targetNode,to) {
+    const from=a.pos,dx=to[0]-from[0],dy=to[1]-from[1],eye=from[2]+CHEST,rise=to[2]+CHEST-eye;
+    const passed=new Set();
+    let n=a.node,reached=0;
+    while(n!==targetNode) {
+      passed.add(n);
+      const points=n.points;
+      let next=null,at=-1;
+      for(const link of n.links) {
+        if(passed.has(link.node)) continue;
+        const p=points[link.edge],q=points[(link.edge+1)%3],ex=q[0]-p[0],ey=q[1]-p[1],across=dx*ey-dy*ex;
+        if(Math.abs(across)<0.000001) continue;
+        const px=p[0]-from[0],py=p[1]-from[1];
+        // How far along the line, and along the edge, the two cross.
+        const t=(px*ey-py*ex)/across,u=(px*dy-py*dx)/across;
+        if(u<-0.00001 || u>1.00001 || t<reached-0.00001 || t>1.00001 || t<=at) continue;
+        if(p[2]+u*(q[2]-p[2])>eye+t*rise) continue;
+        next=link.node;at=t;
+      }
+      if(!next || !passable(a,next)) return false;
+      n=next;reached=at;
+    }
+    return true;
+  }
   // The way back into the home circle after a fight carried the actor out
   // of it (#8985): the fewest triangles from where it stands to one whose
   // point it would stand on is inside the circle, through the middle of each
@@ -103279,7 +103315,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,why='';
+    let target=0,targetState=null,retaliation=false,engaged=false,why='',facing=null;
     const docile=!!(a.policy && a.policy.docile);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
@@ -103360,8 +103396,28 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       const flee=s.confidence===0;
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=flee || tn && reachable && pathTo(a,tn,destination,room);
-      if(route) {
+      /*
+        AN ARCHER SHOOTS FROM WHERE IT STANDS (#10192). s.shotRange is how
+        far the bow in its hands carries, 0 when it holds none, has no arrows
+        for it, or its race has no draw in the attack timings. Until 23 Dec
+        2026 the server had no shot at all, so an archer ran up to whoever it
+        fought and hit them with its bow. Now it stands, faces them and
+        shoots while it has a clear shot, and the engine says how long each
+        shot keeps it busy. Within reach of a blow it uses the bow as before.
+      */
+      const shooting=!flee && a.mode==='combat' && a.target===target && at<a.shotUntil;
+      const far=distance(a.pos,targetState.pos);
+      const shoots=shooting || !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && tn &&
+        clearShot(a,tn,targetState.pos);
+      const route=!shoots && (flee || tn && reachable && pathTo(a,tn,destination,room));
+      if(shoots) {
+        a.mode='combat';a.target=target;a.path=[];
+        facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
+        if(!shooting) {
+          const busy=nativeCall('serverNpcShoot',a.id,target);
+          if(busy>0) {a.shotUntil=at+busy;shots++;}
+        }
+      } else if(route) {
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -103453,7 +103509,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
-    const rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot;
+    const rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : facing!==null ? [0,0,facing] : s.rot;
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
     if(speed) moved++;
     a.pos=pos;a.node=node;indexActor(a);
@@ -103521,12 +103577,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     if(now()-lastReport>=60000) {
       report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
-        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+navigation.pending()+' mesh jobs pending; '+
+        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending; '+
         'background work continues without connections');
       const merchantStatus=population && population.merchantStats && population.merchantStats();
       if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
         ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
-      moved=0;background=0;attacks=0;lastReport=now();
+      moved=0;background=0;attacks=0;shots=0;lastReport=now();
       heightsReport();
     }
   }

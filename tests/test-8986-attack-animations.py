@@ -44,7 +44,18 @@ in the layouts read off the box's dumps on 22 Dec 2026:
   A14 a project's behaviour files are every file it lists but its character
       files, whatever their folder is called;
   A15 the attacks the engine swings: left ones unarmed and not with a weapon
-      in the right hand, rotating ones always, never a power attack.
+      in the right hand, rotating ones always, never a power attack;
+  A16 a weapon held in both hands is in the left one too, as the game sets
+      its graph, so an archer's bash is the bow's and not the shorter
+      one-handed one (#10192);
+  A17 a shot is the draw, until its clip says bowDrawn, and the release that
+      the draw's own states answer: a bow's not mixed with the crossbow's, no
+      Quick Shot, and no melee swing let go on the same event; the builder
+      writes them for the hand that draws, and nothing for a graph that draws
+      no bow (#10192);
+  A18 a clip that does not play at speed 1 has the triggers its generator
+      sets, from its start in seconds of the animation and from its end in
+      seconds of play, not the file's, which mixes the two (#10192).
 
 Read only, apart from its own temporary folder.
 """
@@ -119,9 +130,15 @@ def one_handed():
     sword's machine), the sword's attack machine has its right swing (a
     standing and a walking form of the same timing, at the weapon's speed,
     over an arm layer with no blow) and, entered from it by attackStart, the
-    combo's left swing."""
+    combo's left swing. Its bash plays a selector driven by iLeftHandType:
+    the one-handed bash with nothing there, the bow's with a bow, and none
+    here for a crossbow. A bow and a crossbow are drawn and let go in a state
+    of their own each, the bow's draw picked by the Quick Shot perk, and a
+    sword's charged swing is let go on the same event."""
     p = H.Pack()
-    H.string_data(p, ['attackStop', 'attackStart'], ['iRightHandType', 'weaponSpeedMult', 'iIsPlayer'])
+    H.string_data(p, ['attackStop', 'attackStart', 'bashStart', 'bowAttackStart', 'attackRelease', 'crossbowAttackStart',
+                      'bowDrawn'],
+                  ['iRightHandType', 'weaponSpeedMult', 'iIsPlayer', 'iLeftHandType', 'bPerkQuickDraw'])
     root = H.machine(p, '1HM_Behavior')
     H.graph(p, root)
     hand = p.add('hkbManualSelectorGenerator', 96)
@@ -137,12 +154,33 @@ def one_handed():
         p.pointer(c, 16, H.bindings(p, [('playbackSpeed', 1)]))
         p.pointer(right, 64 + 8 * k, c)
     p.pointer(right, 80, H.clip(p, 'ArmLayer'))
-    combo = H.transitions(p, [(1, 1, None, 0)])
+    combo = H.transitions(p, [(1, 1, None, 0), (4, 1, None, 0)])
     H.state(p, sword, 0, 'AttackRight_State', 0, right, combo)
     H.state(p, sword, 1, 'AttackLeft_State', 1, H.clip(p, '1HM_AttackLeft'))
-    out = H.transitions(p, [(1, 1, None, 0)])
+    bash = p.add('hkbManualSelectorGenerator', 128)
+    p.string(bash, 56, 'BashMSG')
+    p.pointer(bash, 16, H.bindings(p, [('selectedGeneratorIndex', 3)]))
+    for k in range(8):
+        p.pointer(bash, 64 + 8 * k, H.clip(p, 'Bow_BlockBash' if k == 7 else '1HM_BlockBash'))
+    quick = p.add('hkbManualSelectorGenerator', 96)
+    p.string(quick, 56, 'BowDrawMSG')
+    p.pointer(quick, 16, H.bindings(p, [('selectedGeneratorIndex', 4)]))
+    p.pointer(quick, 64, H.clip(p, 'Bow_DrawNock'))
+    p.pointer(quick, 72, H.clip(p, 'Bow_DrawNock_QuickShot'))
+    for sid, name, drawing, loosing in ((3, 'Bow', quick, 'Bow_Release'),
+                                        (4, 'CrossBow', H.triggers(p, H.clip(p, 'CrossBow_Aim'), [(6, 0.8, False)]),
+                                         'CrossBow_Release')):
+        aim = H.machine(p, name + '_AttackBehavior')
+        H.state(p, aim, 0, name + 'Draw', 0, drawing, H.transitions(p, [(4, 1, None, 0)]))
+        loosed = H.clip(p, loosing)
+        if name == 'CrossBow':
+            H.triggers(p, loosed, [(0, -0.04, True)])
+        H.state(p, aim, 1, name + '_Release', 1, loosed)
+        H.state(p, root, sid, name + '_AttackState', sid, aim)
+    out = H.transitions(p, [(1, 1, None, 0), (2, 2, None, 0), (3, 3, None, 0), (5, 4, None, 0)])
     H.state(p, root, 0, 'Idle1HM', 0, H.clip(p, 'Idle1HM'), out)
     H.state(p, root, 1, 'AttackState', 1, hand)
+    H.state(p, root, 2, 'BashState', 2, bash)
     return p.build()
 
 
@@ -155,7 +193,7 @@ ADS = '\r\n'.join([
     # its motion data: each animation's length
     '10', '0', '1.166667', '0', '0', '', '1', '1.5', '0', '0', '',
     # DefaultMale.txt
-    '65', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
+    '127', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
     '1HM_AttackA', '0', '1', '0', '0', '1', 'HitFrame:0.5', '',
     '1HM_AttackB', '1', '1', '0', '0', '2', 'HitFrame:0.4', 'HitFrame:0.8', '',
     'H2H_Hook', '2', '1', '0', '0', '2', 'HitFrame:0.533333', 'attackStop:1.033333', '',
@@ -163,8 +201,20 @@ ADS = '\r\n'.join([
     '1HM_WalkAttackRight', '4', '1', '0', '0', '2', 'HitFrame:0.366667', 'attackStop:1.3', '',
     'ArmLayer', '5', '1', '0', '0', '0', '',
     '1HM_AttackLeft', '6', '1', '0', '0', '1', 'HitFrame:0.2', '',
-    '35', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '', '2', '1.133333', '0', '0', '',
+    '1HM_BlockBash', '7', '1', '0', '0', '2', 'HitFrame:0.099', 'bashExit:0.266667', '',
+    'Bow_BlockBash', '8', '1', '0', '0', '2', 'HitFrame:0.267', 'bashExit:0.833333', '',
+    'Bow_DrawNock', '9', '1', '0', '0', '2', 'arrowAttach:0.3', 'bowDrawn:1.666667', '',
+    'Bow_DrawNock_QuickShot', '10', '2', '0', '0', '2', 'arrowAttach:0.3', 'bowDrawn:0.833333', '',
+    'Bow_Release', '11', '1', '0', '0', '2', 'arrowRelease:0.033333', 'attackStop:0.76', '',
+    # Played at twice the speed: what its behaviour sets is written cut to the
+    # clip's length in play, or from its end (A18).
+    'CrossBow_Aim', '12', '2', '0', '0', '1', 'bowDrawn:0.5', '',
+    'CrossBow_Release', '13', '2', '0', '0', '2', 'arrowRelease:0.133333', 'attackStop:1.376667', '',
+    '70', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '', '2', '1.133333', '0', '0', '',
     '3', '1.3', '0', '0', '', '4', '1.3', '0', '0', '', '5', '2', '0', '0', '', '6', '1', '0', '0', '',
+    '7', '0.266667', '0', '0', '', '8', '0.833333', '0', '0', '',
+    '9', '1.666667', '0', '0', '', '10', '1.666667', '0', '0', '', '11', '0.8', '0', '0', '',
+    '12', '1', '0', '0', '', '13', '2.833333', '0', '0', '',
     # BucketProject.txt: no data
     '4', '1', '1', 'Behaviors\\Bucket.hkx', '0',
     ''])
@@ -237,6 +287,17 @@ with tempfile.TemporaryDirectory() as tmp:
     yes('A7 a hand the selector has no generator for plays nothing, and the hands alike are one line',
         'UNTIMED DefaultMale.txt attackStart dagger,waraxe,mace,greatsword,battleaxe,bow,staff,crossbow '
         'no clip with a blow among nothing' in out)
+    yes('A16 a bash with a bow is the bow\'s own, which the graph picks by the left hand',
+        'SWING DefaultMale.txt bashStart bow length 0.8333 hits 0.267 speed clip clips Bow_BlockBash' in out)
+    yes('A16 a bash with nothing in the left hand is the one-handed one, a staff\'s with it',
+        'SWING DefaultMale.txt bashStart fists,sword,dagger,waraxe,mace,greatsword,battleaxe,staff length 0.2667 hits 0.099 speed clip '
+        'clips 1HM_BlockBash' in out)
+    shots = sorted(l for l in out if l.startswith(('SHOT ', 'UNSHOT ')))
+    yes('A17, A18 a bow\'s and a crossbow\'s draw and release, each its own, and no shot for the spider (%s)' % shots, shots == [
+        'SHOT DefaultMale.txt attackRelease bow length 0.76 hits 0.0333 speed clip clips Bow_Release',
+        'SHOT DefaultMale.txt attackRelease crossbow length 1.3767 hits 0.0667 speed clip clips CrossBow_Release',
+        'SHOT DefaultMale.txt bowAttackStart bow length 1.6667 hits 0.3 speed clip clips Bow_DrawNock',
+        'SHOT DefaultMale.txt crossbowAttackStart crossbow length 0.4 hits - speed clip clips CrossBow_Aim'])
     yes('A7 the whole dumps are gone', not any(l.startswith(('HKX ', 'HEX ')) for l in out))
     empty = os.path.join(tmp, 'Empty')
     os.makedirs(empty)
@@ -309,6 +370,13 @@ with tempfile.TemporaryDirectory() as tmp:
     yes('A10 the people\'s attackStart has a row for each hand that swings, at the weapon\'s speed where it plays so (%s)'
         % people, people == {'fists': {'length': 1.0333, 'hits': [0.5333], 'speed': 'clip'},
                              'sword': {'length': 1.3, 'hits': [0.3667], 'speed': 'weapon'}})
+    male = table.get('actors\\character\\defaultmale.hkx', {})
+    yes('A17 the builder writes the shot\'s two events for the hand that draws (%s)' % sorted(male),
+        male.get('bowAttackStart') == {'bow': {'length': 1.6667, 'hits': [0.3], 'speed': 'clip'}} and
+        male.get('crossbowAttackStart') == {'crossbow': {'length': 0.4, 'hits': [], 'speed': 'clip'}} and
+        male.get('attackRelease') == {'bow': {'length': 0.76, 'hits': [0.0333], 'speed': 'clip'},
+                                      'crossbow': {'length': 1.3767, 'hits': [0.0667], 'speed': 'clip'}} and
+        'attackRelease' not in spider_rows and 'bowAttackStart' not in spider_rows)
     yes('A10 the clips of each row and the hands with no swing are in the data file',
         built.get('projects', {}).get('actors\\character\\defaultmale.hkx', {}).get('clips', {}).get('attackStart', {})
         .get('sword') == ['1HM_AttackRight', '1HM_WalkAttackRight'] and
@@ -324,9 +392,9 @@ with tempfile.TemporaryDirectory() as tmp:
         {'graph': 'actors\\character\\defaultmale.hkx', 'hand': 'dagger', 'event': 'attackStart',
          'why': 'no swing of attackStart with dagger'} in nord and
         not any(g['hand'] in ('fists', 'sword') and g['graph'].endswith('defaultmale.hkx') for g in nord))
-    yes('A11 with a bow the engine swings the race\'s bash, not a power bash nor attackStart',
-        any(g['hand'] == 'bow' and g['event'] == 'bashStart' for g in nord) and
-        not any(g['hand'] == 'bow' and g['event'] != 'bashStart' for g in nord))
+    yes('A11 with a crossbow the engine swings the race\'s bash, not a power bash nor attackStart',
+        any(g['hand'] == 'crossbow' and g['event'] == 'bashStart' for g in nord) and
+        not any(g['hand'] == 'crossbow' and g['event'] != 'bashStart' for g in nord))
     yes('A11 a graph the animation data has no project for is said so; the skeleton before NAM3 is no graph',
         any(g['graph'] == 'actors\\character\\defaultfemale.hkx' and g['why'].startswith('no project') for g in nord)
         and not any('skeleton' in g['graph'] for g in nord))
