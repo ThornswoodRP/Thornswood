@@ -402,6 +402,20 @@ try {
       whole.run.indexOf(books) >= 0 && /names lists in a path, which the build writes/.test(whole.why[books]));
   yes('  and it is a content check, so the release runs it', A.contentChecks(cmap, [books, other], [...head.keys()], ['docs/systems/lists']).run.indexOf(books) >= 0);
   yes('  one that names no such folder is not', whole.run.indexOf(other) < 0);
+  // The trace saw yesterday's books. A new page can link a new one
+  // without changing any of the files that made those books (#10068).
+  const lists = 'docs/systems/lists', page = 'docs/systems/professions/wardweaver.md';
+  const traced = { format: 1, commit: BASE, harnesses: {} };
+  traced.harnesses[books] = { seconds: 1, reads: [books, lists + '/cook.md'], lists: [] };
+  traced.harnesses[other] = { seconds: 1, reads: [other, lists + '-old/cook.md'], lists: [] };
+  const linked = tree({ 'scripts/dev/Build-X.py': '100644 4', [page]: '100644 6' });
+  const link = A.staleChecks(traced, [books, other], base, linked, [lists], ['scripts/dev'], [lists]);
+  yes('a passing check that read a generated book waits when a page can link a new one (' + (link.why[books] || 'not held') + ')',
+      link.run.includes(books) && link.why[books].includes(lists));
+  yes('  a similarly named neighbour stays in the gate', !link.run.includes(other));
+  yes('  the release runs that passing check over its own books', A.contentChecks(traced, [books], [...linked.keys()], [lists]).run.includes(books));
+  yes('  a page change alone can still use books built from the same inputs',
+      !A.staleChecks(traced, [books], base, linked, [lists], ['scripts/mods'], [lists]).run.includes(books));
   const held = A.staleChecks(cmap, [books], tree({ 'docs/systems/lists/a.md': '100644 5' }), tree({ 'scripts/dev/Build-X.py': '100644 4', 'docs/systems/lists/a.md': '100644 5' }), ['docs/systems/lists'], ['scripts/dev']);
   yes('  nor is it when git holds files in that folder', held.run.indexOf(books) < 0);
   const says = ['tests/test-9531-movie-actions.py', 'bot/tests/test-testing-channels.py'];
