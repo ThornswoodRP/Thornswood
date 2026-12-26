@@ -316,7 +316,9 @@ if (-not ((`$ns + '.Signature') -as [type])) { Add-Type -TypeDefinition ([regex]
 `$t = (`$ns + '.Signature') -as [type]
 foreach (`$f in `$cat, `$new) {
   `$said = ''
-  `$why = `$t::Refusal(`$f, '$signer', [ref]`$said)
+  `$unopened = `$null
+  `$why = `$t::Refusal(`$f, '$signer', [ref]`$said, [ref]`$unopened)
+  if (`$why -and `$unopened) { `$why = `$why.TrimEnd('.') + ': ' + `$unopened.Message }
   if (`$why) { Refuse ((Split-Path -Leaf `$f) + ' ' + `$why) }
 }
 `$st = [string](Test-FileCatalog -CatalogFilePath `$cat -Path (Join-Path `$stage 'files'))

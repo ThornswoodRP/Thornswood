@@ -161,9 +161,14 @@ function Get-PublishSignRefusal {
     # installed launcher accepts.
     $said = ''
     $why = ''
+    # Refusal hands back the exception when the file would not open, and
+    # leaves Windows' words out of its sentence for the launcher (#6168); a
+    # Ship log keeps them, as it always did.
+    $unopened = $null
     try {
         $t = Get-LauncherSignatureType
-        $why = $t::Refusal($Path, $ExpectedSigner, [ref]$said)
+        $why = $t::Refusal($Path, $ExpectedSigner, [ref]$said, [ref]$unopened)
+        if ($why -and $unopened) { $why = $why.TrimEnd('.') + ': ' + $unopened.Message }
     } catch {
         return ((Split-Path -Leaf $Path) + ' could not be put through the launcher''s signature check ' +
                 '(launcher\app\Signature.cs): ' + $_.Exception.Message + ' Nothing was published.')

@@ -118,7 +118,7 @@ namespace Thornswood
                         try
                         {
                             e.ExtractToFile(tmp, true);
-                            string why = Signature.Refusal(tmp, expectedSigner, out signerSaid);
+                            string why = SignatureSaid.Refusal(tmp, expectedSigner, name, out signerSaid);
                             if (why.Length > 0) return "carries the program " + name + ", which " + why;
                         }
                         finally

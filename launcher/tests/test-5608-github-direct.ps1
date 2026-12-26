@@ -111,7 +111,7 @@ $apply = Body $vu 'public static void ApplyLauncher(LauncherUpdate u)'
 Yes 'FetchLauncher and ApplyLauncher are in VeloUpdate.cs' ($fetch.Length -gt 0 -and $apply.Length -gt 0)
 $iDown = $fetch.IndexOf('DownloadUpdatesAsync(')
 $iPkg = $fetch.IndexOf('VeloPackage.Refusal(pkg, list, setup, ExpectedSigner,')
-$iExe = $fetch.IndexOf('Signature.Refusal(updateExe, ExpectedSigner,')
+$iExe = $fetch.IndexOf('SignatureSaid.Refusal(updateExe, ExpectedSigner,')
 $iCatch = $fetch.IndexOf('catch (Exception ex)')
 $iDel = $fetch.IndexOf('File.Delete(pkg)')
 $iChecked = $fetch.IndexOf('u.Checked = true;')
