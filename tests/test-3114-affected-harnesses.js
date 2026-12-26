@@ -394,6 +394,18 @@ try {
         req.run.indexOf(through) >= 0 && new RegExp('names game/gamemode-tables through ' + rel + '/tables\\.js').test(req.why[through]));
     yes('  one that requires only a data file naming it is not', req.run.indexOf(data) < 0);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  // #7244: these three load the gamemode through joined(). A table added
+  // since the last content build is read even by an unrelated perks test.
+  const joined = ['game/tests/test-1385-perks.js', 'game/tests/test-513-world-stage.js', 'game/tests/test-1398-weaver.js'];
+  for (const file of joined) { cmap.harnesses[file] = { always: 'did not pass when traced (exit 1)' }; }
+  const output = ['game/gamemode-tables/STATIONS_THE_SERVER_STANDS.json'];
+  const stale = A.staleChecks(cmap, joined.concat(other), base, head, output, ['scripts/dev']);
+  const fresh = A.contentChecks(cmap, joined.concat(other), [...head.keys()], output);
+  for (const file of joined) {
+    yes(file + ' is left for the release when a table is missing through joined()',
+      stale.run.includes(file) && stale.why[file].includes('through tests/gamemode-tables.js') && fresh.run.includes(file));
+  }
+  yes('the older build can still judge the letters check', !stale.run.includes(other));
   // A folder the chain writes whole names no file of its own (#10028).
   const books = 'tests/test-4443-profession-counts.js';
   cmap.harnesses[books] = { always: 'did not pass when traced (exit 1)' };
