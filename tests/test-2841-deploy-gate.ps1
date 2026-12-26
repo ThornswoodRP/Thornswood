@@ -340,9 +340,26 @@ Yes 'Wipe-Main wipes the main server alone, takes nothing, and is a live verb' (
     $verbs.verbs.'Wipe-Main'.build -eq $true -and $verbs.verbs.'Wipe-Main'.script -eq 'scripts/ops/Wipe-Saves.ps1')
 Yes 'Wipe-Survey only surveys the one server named, and never with -Yes' ((Words 'Wipe-Survey -Server main') -eq '-Survey|-NoPause|-Server|main' -and
     (Words 'Wipe-Survey -Server all') -eq 'REFUSED' -and (Words 'Wipe-Survey -Yes') -eq 'REFUSED' -and -not $verbs.verbs.'Wipe-Survey'.build)
+# A wipe's undo (#9766): one verb a server, each given only the stamp it
+# undoes, with -UndoOnly fixed so a line without a stamp never runs a wipe;
+# Main's is a live verb like Wipe-Main.
+$undoStamp = '20261213-140500'
+Yes 'Undo-Wipe-Dev undoes one wipe on dev, given only its stamp' ((Words "Undo-Wipe-Dev -Undo $undoStamp") -eq "-Server|dev|-Yes|-NoPause|-UndoOnly|-Undo|$undoStamp" -and
+    (Words "Undo-Wipe-Dev -Undo $undoStamp -Server main") -eq 'REFUSED' -and (Words 'Undo-Wipe-Dev -Undo 2026-12-13') -eq 'REFUSED' -and
+    (Words 'Undo-Wipe-Dev -Undo 20261213-1405') -eq 'REFUSED' -and (Words "Undo-Wipe-Dev -Undo $undoStamp -Survey") -eq 'REFUSED' -and
+    -not $verbs.verbs.'Undo-Wipe-Dev'.build -and $verbs.verbs.'Undo-Wipe-Dev'.script -eq 'scripts/ops/Wipe-Saves.ps1')
+Yes 'Undo-Wipe-Main undoes one wipe on main, and is a live verb' ((Words "Undo-Wipe-Main -Undo $undoStamp -Build $sha") -eq "-Server|main|-Yes|-NoPause|-UndoOnly|-Undo|$undoStamp" -and
+    (Words "Undo-Wipe-Main -Undo $undoStamp") -eq 'REFUSED' -and (Words "Undo-Wipe-Main -Undo $undoStamp -Build $sha -Server dev") -eq 'REFUSED' -and
+    $verbs.verbs.'Undo-Wipe-Main'.build -eq $true -and $verbs.verbs.'Undo-Wipe-Main'.script -eq 'scripts/ops/Wipe-Saves.ps1')
+# Run for real on an address nothing answers on: it has to stop at its first
+# check, before it reaches for the box, and say so.
+$undoOnlyOut = @(& pwsh -NoProfile -File (Join-Path $Repo 'scripts/ops/Wipe-Saves.ps1') -Vps 192.0.2.1 -User nobody -Server dev -Yes -NoPause -UndoOnly 2>&1 | ForEach-Object { [string]$_ })
+$undoOnlyExit = $LASTEXITCODE
+Yes '  and Wipe-Saves with -UndoOnly and no stamp stops before it touches anything' ($undoOnlyExit -eq 1 -and
+    ($undoOnlyOut -join "`n") -match 'no -Undo stamp was given, so this would be a wipe\. Nothing was touched\.')
 Yes '  and no verb wipes every server, or main without being a live verb' (@($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.script -eq 'scripts/ops/Wipe-Saves.ps1' -and
-    @('-Server dev -Yes -NoPause', '-Survey -NoPause') -notcontains (@($_.Value.fixed) -join ' ') -and
-    -not ((@($_.Value.fixed) -join ' ') -eq '-Server main -Yes -NoPause' -and $_.Value.build -eq $true) }).Count -eq 0)
+    @('-Server dev -Yes -NoPause', '-Survey -NoPause', '-Server dev -Yes -NoPause -UndoOnly') -notcontains (@($_.Value.fixed) -join ' ') -and
+    -not (@('-Server main -Yes -NoPause', '-Server main -Yes -NoPause -UndoOnly') -contains (@($_.Value.fixed) -join ' ') -and $_.Value.build -eq $true) }).Count -eq 0)
 # Updates and a restart of the box in the wipe window (Patrick, 29 Nov 2026,
 # #7496): the restart is a live verb, so only Bramble starts it on his Main
 # card, and the read of what waits changes nothing.
