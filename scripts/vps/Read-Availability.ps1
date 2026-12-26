@@ -1,20 +1,20 @@
 <#
   Read-Availability.ps1
 
-      .\scripts\vps\Read-Availability.ps1                     reads C:\Thornswood-Watch\alerts.jsonl, the last 28 days
+      .\scripts\vps\Read-Availability.ps1                     reads C:\Thornswood-Watch\availability.jsonl, the last 28 days
       .\scripts\vps\Read-Availability.ps1 -Path x.jsonl       reads a copy brought down from the box instead
       .\scripts\vps\Read-Availability.ps1 -Days 7             a shorter window, ending now
       .\scripts\vps\Read-Availability.ps1 -From 2026-10-01 -To 2026-10-29   a window of its own
 
   Says how many minutes each service was down over a window, and what share
   of the window it was up, from the down and back lines the watchdog writes
-  into alerts.jsonl. Issue #2183.
+  into availability.jsonl, kept for 120 days. Issue #2183.
 
   WHY THIS EXISTS. SERVICE-OBJECTIVES.md in the ops repo proposes 99% a month for the
   site and has no baseline, because nothing turned the outbox into a figure.
   The data was already there: Watch-Services.ps1 writes one JSON line each
-  time a thing goes down and one when it is back (id, at, service, kind,
-  text, with at in Unix seconds), and Watch-Outside.ps1 wrote lines of the
+  time a thing goes down and one when it is back (id, at, service and kind,
+  with at in Unix seconds), and Watch-Outside.ps1 wrote lines of the
   same shape for what it saw from outside, as "outside <name>". This pairs
   them.
 
@@ -53,8 +53,8 @@
 #>
 [CmdletBinding()]
 param(
-  # The watchdog's outbox, or a copy of it.
-  [string]$Path = 'C:\Thornswood-Watch\alerts.jsonl',
+  # The watchdog's history, or a copy. Older alert outboxes also work.
+  [string]$Path = 'C:\Thornswood-Watch\availability.jsonl',
   # How long the window is, ending at -To. Ignored when -From is given.
   [int]$Days = 28,
   # The window's start and end, as dates or ISO times. -To is now when left out.
@@ -207,6 +207,8 @@ if ($read.Rows.Count) {
   $oldest = [DateTimeOffset]::FromUnixTimeSeconds($read.Rows[0].At)
   $newest = [DateTimeOffset]::FromUnixTimeSeconds($read.Rows[$read.Rows.Count - 1].At)
 }
+if (-not $oldest) { [void]$notes.Add('There are no down or back lines to establish coverage for this window.') }
+elseif ($oldest -gt $start) { [void]$notes.Add('The oldest down or back line is after the window starts. Before it the file says nothing either way.') }
 $report = [pscustomobject]@{
   Path          = $Path
   From          = $start
@@ -230,7 +232,6 @@ Say ('  file      ' + $Path)
 Say ('  window    ' + (Shown $start) + ' to ' + (Shown $end) + ' (' + (Num ($span / 86400) '0.##') + ' days, ' + (Num ($span / 60) '0') + ' minutes)')
 Say ('  lines     ' + $read.Lines + ' read: ' + $read.Rows.Count + ' down or back, ' + $read.Other + ' of other kinds, ' + $read.Skipped + ' skipped (not JSON, or no time, service or kind)')
 if ($oldest) { Say ('  oldest    ' + (Shown $oldest) + '   newest ' + (Shown $newest)) }
-if ($oldest -and $oldest -gt $start) { Say ('  The oldest down or back line is after the window starts. Before it the file says nothing either way.') Yellow }
 
 Head 'Down per service'
 if (-not $result.Count) {
