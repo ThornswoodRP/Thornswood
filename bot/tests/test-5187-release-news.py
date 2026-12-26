@@ -303,7 +303,8 @@ yes('release_about reads the merges since the published build before it, not a d
 yes('  the build changes touched the game server, the launcher, voice and Discord',
     info['areas'] == ['game server', 'launcher', 'voice', 'Discord'])
 yes('  the change that touched only the bot, the site, docs and tests is a Main Server change, with its note',
-    info['live'] == [(5934, ('React to the rules to get in', ['- Reacting gives Member.']), ['site', 'Discord'])])
+    info['live'] == [(5934, ('React to the rules to get in', ['- Reacting gives Member.']), ['site', 'Discord'],
+                      ['discord', 'site'])])
 if shutil.which('pwsh'):
     notes = bot.pr_release_notes([
         'release note: Lower case counts\n- As the check reads it.',
@@ -352,7 +353,9 @@ def about_of(table):
 
 
 state, w = {}, World()
-done = asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', body='Voice\n- A line.', at=NOW - 30)],
+# #5934 rides the site and the bot, so it is said once both have put it in.
+BOTH = [doc('discord', 'build-1.3.50', at=NOW - 30), doc('site', 'build-1.3.50', at=NOW - 20)]
+done = asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', body='Voice\n- A line.', at=NOW - 30)] + BOTH,
                                  w.send, w.save, now=NOW, about=about_of({'build-1.3.50': info})))
 yes('a pass posts the dev release with its areas, and its Main Server change in #news',
     [c for c, _p in w.posts] == ['dev', 'main'] and 'game server' in w.posts[0][1]['footer']
@@ -363,15 +366,18 @@ yes('  and posts neither again', len(w.posts) == 2)
 state, w = {}, World()
 asyncio.run(bot.news_once(state, [doc('site', 'build-1.3.50', at=NOW - 20)], w.send, w.save, now=NOW,
                           about=about_of({'build-1.3.50': info})))
-yes('a release only the site took still posts its Main Server change', [c for c, _p in w.posts] == ['main'])
+yes('a change of the site and the bot is not said while only the site has it', w.posts == [])
+asyncio.run(bot.news_once(state, BOTH, w.send, w.save, now=NOW, about=about_of({'build-1.3.50': info})))
+yes('  and is once the bot has it too, though dev never took the release', [c for c, _p in w.posts] == ['main'])
 state, w = {}, World()
 w.down.add('main')
-asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', at=NOW - 30)], w.send, w.save, now=NOW,
+ALL = [doc('dev', 'build-1.3.50', at=NOW - 30)] + BOTH
+asyncio.run(bot.news_once(state, ALL, w.send, w.save, now=NOW,
                           about=about_of({'build-1.3.50': info})))
 yes('a Main Server post that fails is tried again next pass',
     'build-1.3.50' not in state['said'].get('live', {}))
 w.down.clear()
-asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', at=NOW - 30)], w.send, w.save, now=NOW,
+asyncio.run(bot.news_once(state, ALL, w.send, w.save, now=NOW,
                           about=about_of({'build-1.3.50': info})))
 yes('  and goes when it can', [c for c, _p in w.posts] == ['dev', 'main'] and 'build-1.3.50' in state['said']['live'])
 state, w = {}, World()
