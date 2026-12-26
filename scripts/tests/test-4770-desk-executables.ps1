@@ -1,7 +1,7 @@
 # Exercises path selection and, on Windows, the actual desk launcher with
 # an inert stand-in. No Nexus script or workflow runs.
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
+$repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $src = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Nexus-Run.ps1'))
 $workflow = [IO.File]::ReadAllText((Join-Path $repo '.github/workflows/nexus-run.yml'))
 $failed = 0
@@ -61,7 +61,7 @@ function Check-DeskLaunch {
             $process.WaitForExit()
             $ok = $process.ExitCode -eq $code -and $out.Result.Trim() -ceq 'inert desk launched'
             Check "Windows desk launches its inert PowerShell 7 child and returns $code" $ok
-            if (-not $ok) { Write-Host "    got exit $($process.ExitCode): $($err.Result.Trim())" }
+            if (-not $ok) { Write-Host "    got exit $($process.ExitCode); stdout: $($out.Result.Trim()); stderr: $($err.Result.Trim())" }
         } finally { $process.Dispose() }
     }
 }
@@ -71,7 +71,7 @@ try {
     $block = [regex]::Match($workflow, '(?m)^          function Resolve-DeskPowerShell[^\r\n]*\r?\n(?s:.*?)^          }').Value
     Check-Resolver 'Resolve-DeskPowerShell' $block @('PowerShell', '7', 'pwsh.exe')
     Check 'Nexus-Run does not call git by name' ($src -notmatch '(?m)&\s+git\s')
-    Check 'the desk step starts from the system shell and invokes the resolved executable' ($workflow.Contains('shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe ') -and $workflow.Contains('& $deskPowerShell -NoProfile -NonInteractive -File '))
+    Check 'the desk step starts from the system shell and takes the exit code from the resolved child' ($workflow.Contains('shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe ') -and $workflow.Contains('$start.FileName = $deskPowerShell') -and $workflow.Contains('exit $child.ExitCode'))
     Check-DeskLaunch
 } finally {
     if ([IO.Directory]::Exists($scratch)) { [IO.Directory]::Delete($scratch, $true) }

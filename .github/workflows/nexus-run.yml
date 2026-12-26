@@ -107,8 +107,18 @@ jobs:
             return $path
           }
           $deskPowerShell = Resolve-DeskPowerShell ([Environment]::GetFolderPath('ProgramFiles'))
-          & $deskPowerShell -NoProfile -NonInteractive -File (Join-Path $env:GITHUB_WORKSPACE 'scripts/release/Nexus-Run.ps1') -OnTheRunner
-          exit $LASTEXITCODE
+          $script = Join-Path $env:GITHUB_WORKSPACE 'scripts/release/Nexus-Run.ps1'
+          $start = New-Object Diagnostics.ProcessStartInfo
+          $start.FileName = $deskPowerShell
+          $start.Arguments = '-NoProfile -NonInteractive -File "' + $script + '" -OnTheRunner'
+          $start.UseShellExecute = $false
+          # Use the child's process handle, not the shell's native-command
+          # classification, to join it and read its actual exit code.
+          $child = [Diagnostics.Process]::Start($start)
+          try {
+            $child.WaitForExit()
+            exit $child.ExitCode
+          } finally { $child.Dispose() }
 
       - name: Upload the sealed output
         if: always()
