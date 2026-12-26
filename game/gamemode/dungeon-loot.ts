@@ -2169,6 +2169,14 @@
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
     var seconds = trapRestSeconds(cell);
+    // A worked-out ore seam changes stage too (#9001). Its own clock
+    // governs the new rock even in a room whose traps rest for longer.
+    var base = '';
+    try { base = String(mp.get(refrId, 'baseDesc') || ''); }
+    catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
+    if (typeof isVein === 'function' && isVein(base)) {
+      seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
+    }
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {

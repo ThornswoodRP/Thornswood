@@ -8659,10 +8659,9 @@ function depositBackMs(name) {
  * How many are left in this deposit right now, refilling it when its time is up.
  *
  * Reading is what refills it, the same choice the property lapse and the farm
- * claims made: there is no tick that would notice sooner and nothing in the
- * world changes until somebody asks.
+ * claims made. The rock itself comes back on the engine clock (#9001).
  */
-function depositLeft(refrId, backMs) {
+function depositLeft(refrId, backMs, striking = false) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
@@ -8671,18 +8670,41 @@ function depositLeft(refrId, backMs) {
   if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) {
+    if (striking) { showDepositStage(refrId, false); }
+    return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE;
+  }
   return 0;
+}
+
+/*
+  #9001. MineOreScript normally changes the rock with DamageObject and
+  ClearDestruction. We block that script and keep the count on the server.
+  Skyrim's 556 ore bases all have 100 health and one capped stage at half
+  health that ignores weapon damage. Script damage reaches that stage and
+  the engine sends it to people nearby and to anyone entering later.
+  The first strike after a refill also mends a rock if the saved state
+  outlasted its timer. Furniture and other bases with no stage ignore damage.
+*/
+function showDepositStage(refrId, empty) {
+  try {
+    const ref = { type: 'form', desc: mp.getDescFromId(refrId) };
+    mp.callPapyrusFunction('method', 'ObjectReference', empty ? 'DamageObject' : 'ClearDestruction',
+      ref, empty ? [100] : []);
+  } catch (e) {
+    log('could not show the seam at', refrId.toString(16), 'empty=' + empty, e);
+  }
 }
 
 /** Take one out, and stamp the moment it ran dry. */
 function takeFromDeposit(refrId, backMs) {
-  const left = depositLeft(refrId, backMs);
+  const left = depositLeft(refrId, backMs, true);
   if (left <= 0) { return 0; }
   const now = left - 1;
   try {
     mp.set(refrId, DEPOSIT_PROPERTY, { left: now, at: now === 0 ? Date.now() : 0 });
     delete DEPOSIT_UNWRITABLE[refrId];
+    if (now === 0) { showDepositStage(refrId, true); }
   } catch (e) {
     /*
       ONCE PER SEAM, NOT ONCE PER SWING, AND NEVER SILENTLY.
@@ -48978,6 +49000,14 @@ module.exports = {
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
     var seconds = trapRestSeconds(cell);
+    // A worked-out ore seam changes stage too (#9001). Its own clock
+    // governs the new rock even in a room whose traps rest for longer.
+    var base = '';
+    try { base = String(mp.get(refrId, 'baseDesc') || ''); }
+    catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
+    if (typeof isVein === 'function' && isVein(base)) {
+      seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
+    }
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {
