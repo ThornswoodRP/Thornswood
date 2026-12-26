@@ -608,7 +608,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return next;
   }
   function offeredTiers(def) {
-    return (def.offeredTiers||[def.tier]).filter(function(tier){
+    // Older builds saved only the starting tier. Honour explicit staff choices,
+    // otherwise use the approved copies for this place (#9535).
+    var place = !def.offeredTiers && tierPlaceOf(def);
+    var choices = def.offeredTiers || (place ? place.tiers.map(Number) : [def.tier]);
+    return choices.filter(function(tier){
       try { definitionForTier(def,tier);return true; } catch(e){return false;}
     });
   }

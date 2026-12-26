@@ -133,7 +133,7 @@
     if(Array.isArray(d.offered)&&d.offered.length>1){
       out+='<div class="tiers">'+d.offered.map(function(choice){
         var marks='';for(var k=1;k<=5;k++)marks+='<span class="pip'+(k<=choice.tier?' on':'')+'"></span>';
-        return '<button data-tier="'+esc(choice.tier)+'" aria-pressed="'+(d.tier===choice.tier)+'"'+(choice.locked?' disabled':'')+'><b>Tier '+esc(choice.tier)+'</b><span class="pips">'+marks+'</span>'+(choice.locked?'<span>Locked</span>':'')+'</button>';
+        return '<button data-tier="'+esc(choice.tier)+'" aria-pressed="'+(d.tier===choice.tier)+'"'+(choice.locked?' disabled':'')+'><b>Tier '+esc(choice.tier)+'</b><span class="pips">'+marks+'</span>'+(choice.locked?'<span>'+esc(choice.reason || 'Locked')+'</span>':'')+'</button>';
       }).join('')+'</div>';
     } else out += '<div class="tier"><b>' + esc(d.tierWord || ('Tier ' + d.tier)) + '</b>' +
       '<span class="pips" aria-label="' + esc((d.tierWord || ('Tier ' + d.tier)) + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';

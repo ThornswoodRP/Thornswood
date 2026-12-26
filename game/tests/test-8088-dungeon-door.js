@@ -477,7 +477,7 @@ if (block) {
   yes('H1 the door asks even while the lowest tier\'s run cools down, and offers every tier at once',
       asked === 'asked' && (v.offered || []).map(function (c) { return c.tier; }).join() === '1,2,3' && v.tier === 1);
   yes('H2 a tier whose run is cooling down is shut, and the others are open',
-      v.offered[2].locked === true && !v.offered[1].locked && !v.offered[0].locked);
+      v.offered[2].locked === true && /resting/.test(v.offered[2].reason) && !v.offered[1].locked && !v.offered[0].locked);
   api.command(['/dungeon', 'tier', '2'], ME, 100, function () { });
   api.command(['/dungeon', 'enter'], ME, 100, function () { });
   const moved = W.sets.filter(function (x) { return x.id === ME && x.name === 'locationalData'; });
@@ -544,6 +544,13 @@ if (block) {
   const ways = [];
   tiers.places.forEach(function (p) {
     Object.keys(p.waysIn || {}).forEach(function (d) { ways.push({ door: d, way: p.waysIn[d], place: p }); });
+  });
+  // Test the actual ways in, including both doors of Serpent's Bluff (#9535).
+  ways.filter(w => w.place.name === 'Harmugstahl' || w.place.name === "Serpent's Bluff Redoubt").forEach(function (w) {
+    const d = world({ __thornswoodDungeonLoot: { TIER_PLACES: tiers.places, tierOf: () => 1 } });
+    const pick = d.api.view(w.way.room, ME, '', w.door);
+    yes(w.place.name + ' ' + w.door + ' offers its table with tier 2 open',
+        pick.offered.map(c => c.tier).join() === w.place.tiers.join() && pick.offered.some(c => c.tier === 2 && !c.locked));
   });
   const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
   yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
@@ -613,10 +620,13 @@ if (block) {
   yes('D14 a pick of tiers shows a button for each tier, the picked one pressed, and its words',
       buttons.length === 3 && /Enemies 3\./.test(more) && /aria-pressed="true"[^>]*><b>Tier 3/.test(more) &&
       p.doc.querySelectorAll('[data-do="enter"]').length === 1);
+  picks.offered[1] = {tier: 2, locked: true, reason: 'This tier is resting.'};
   api.setData(Object.assign({}, picks, { at: 6, group: 'Group 3.' }));
+  yes('D16 a shut tier says why', /This tier is resting/.test(root.innerHTML));
   yes('D17 the picked tier shows its group size (#8107)', (root.innerHTML.match(/Group 3\./g) || []).length === 1);
   const buttonsAgain = p.doc.querySelectorAll('[data-tier]');
-  buttonsAgain[1].click();
+  api.setData(Object.assign({}, picks, { at: 7, offered: [{tier: 1}, {tier: 2}, {tier: 3}] }));
+  p.doc.querySelectorAll('[data-tier]')[1].click();
   yes('D15 a tier button sends /dungeon tier 2, and the server sends the view back', p.sent[p.sent.length - 1] === '/dungeon tier 2');
   api.setData({ open: false, at: 6 });
 }

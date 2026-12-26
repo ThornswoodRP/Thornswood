@@ -497,6 +497,17 @@ if (r && r.D) {
     const doc = JSON.parse(r.files[FILE]);
     doc.runs = [];
     doc.definitions.forEach((d) => { if (d.id === id) { d.offeredTiers = [1, 2]; d.enabled = true; } });   // P10 turned it off
+    const old = JSON.parse(JSON.stringify(doc));
+    delete old.definitions.find(d => d.id === id).offeredTiers;
+    const original = rig({ [FILE]: JSON.stringify(old) }, { props: {}, placed: 0 }, { copies: true });
+    yes('T0 a saved dungeon without a staff override inherits the tier copies at the door',
+        original.D.entryState(CAVE).offered.join() === '1,2' && !!original.D.selectEntryTier(CAVE, 2));
+    original.D.shutdown();
+    old.definitions.find(d => d.id === id).offeredTiers = [1];
+    const limited = rig({ [FILE]: JSON.stringify(old) }, { props: {}, placed: 0 }, { copies: true });
+    yes('T0 an explicit staff restriction still excludes the copy',
+        limited.D.entryState(CAVE).offered.join() === '1' && !limited.D.selectEntryTier(CAVE, 2));
+    limited.D.shutdown();
     const rt = rig({ [FILE]: JSON.stringify(doc) }, { props: {}, placed: 0 }, { copies: true });
     const T = rt.D;
     const st = T.entryState(CAVE);

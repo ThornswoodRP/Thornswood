@@ -546,14 +546,27 @@
     var others = members.filter(function (id) { var r = partyRule(id, state.asked[id]); return !(r && r.leader); });
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
+    function refusal(t) {
+      if (coolingDown(engine, t)) return 'This tier is resting.';
+      if (engine && engine.runs && engine.runs[t] && engine.runs[t].status === 'faulted') return 'This run needs a staff reset.';
+      if (t === 1 && engine && l && l.canEnterManaged && !l.canEnterManaged(actorId, cell, engine.runId)) {
+        return 'No tier 1 runs left.';
+      }
+      return '';
+    }
+    var selectedReason = refusal(tier);
     var out = {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier,
+      offered: (member ? choices.filter(function (t) { return t === tier; }) : choices).map(function (t) {
+        var reason = t === tier ? selectedReason : refusal(t);
+        return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
+      }), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || selectedReason || runs || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
+      canEnter: !selectedReason && (!member || !!rule.follow)
     };
     if (tier === TOP_TIER && !engine) {
       var legendHere = found ? String(found.place.name) : legendName(cell);
