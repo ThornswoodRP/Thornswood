@@ -1,7 +1,8 @@
 # #9970. Run the shipped Prepare against a fake account and scratch folders.
 # No launcher window, game, real saves, sign-in or network.
-. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests/Launcher-Csc.ps1')
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests/Launcher-Csc.ps1')
 $driver = @"
 using System;
 using System.IO;
