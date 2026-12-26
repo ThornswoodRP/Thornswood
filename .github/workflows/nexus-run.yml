@@ -90,7 +90,9 @@ jobs:
       - name: Run the script
         # The Actions custom-shell executable cannot contain spaces. Use the
         # system shell to launch PowerShell 7 from its machine installation.
-        shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -File {0}
+        # An absolute custom shell token also gives the temporary step file
+        # no extension, so read it as script text instead of using -File.
+        shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; & ([scriptblock]::Create([IO.File]::ReadAllText('{0}'))); exit $LASTEXITCODE"
         env:
           THORNSWOOD_NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
           NEXUS_LINE: ${{ inputs.line }}
