@@ -1,6 +1,6 @@
 {
-  "_note": "The fork's Papyrus event list, both halves, read out of the fork's source at readAt by scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each person's machine, where a script that runs is seen by that one machine only. server: the event names the server's own Papyrus machine is sent, and which scripts it can load and what it attaches them to (attachesTo: placed references and, since fork #282, quests, their aliases and magic effects on actors; objectSends: the events each of those is sent by name; forwards: the kinds a reference's or an actor's events are passed on to, all but the names in except). loads.foldersSetting says whether the fork reads the \"scriptFolders\" setting (folders of loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork's: they are the \"archives\" and \"scriptFolders\" settings Thornswood writes. exterior.on false with nothing else: the fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.",
-  "readAt": "295a80032880e94e3dbbb88303067524a5187804",
+  "_note": "The fork's Papyrus event list, both halves, read out of the fork's source at readAt by scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each person's machine, where a script that runs is seen by that one machine only. server: the event names the server's own Papyrus machine is sent, and which scripts it can load and what it attaches them to (attachesTo: placed references and, since fork #282, quests, their aliases and magic effects on actors; objectSends: the events each of those is sent by name; forwards: the kinds a reference's or an actor's events are passed on to, all but the names in except). bountyNatives: the game's functions that add, report or pay off a crime (asked), and which of them the server has (registered); a script that calls one it does not have does nothing there (issue #8866). loads.foldersSetting says whether the fork reads the \"scriptFolders\" setting (folders of loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork's: they are the \"archives\" and \"scriptFolders\" settings Thornswood writes. exterior.on false with nothing else: the fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.",
+  "readAt": "d7591b325a8c9c2b4b87d421519e5884568dbe23",
   "client": {
     "blockerOn": true,
     "letsThrough": [
@@ -30,7 +30,11 @@
       "OnLoad",
       "OnMagicEffectApply",
       "OnObjectEquipped",
+      "OnReset",
       "OnSpellCast",
+      "OnTrapHit",
+      "OnTrapHitStart",
+      "OnTrapHitStop",
       "OnTrigger",
       "OnTriggerEnter",
       "OnTriggerLeave",
@@ -71,6 +75,20 @@
     "dropsByName": [],
     "exterior": {
       "on": false
+    },
+    "bountyNatives": {
+      "asked": [
+        "ModCrimeGold",
+        "PayCrimeGold",
+        "PlayerPayCrimeGold",
+        "SendAssaultAlarm",
+        "SendPlayerToJail",
+        "SendStealAlarm",
+        "SendTrespassAlarm",
+        "SetCrimeGold",
+        "SetCrimeGoldViolent"
+      ],
+      "registered": []
     },
     "loads": {
       "builtIn": [
@@ -217,7 +235,9 @@
       ],
       "foldersSetting": true,
       "archives": [],
-      "scriptFolders": []
+      "scriptFolders": [
+        "game-scripts"
+      ]
     },
     "storageFingerprint": "b3e4ce7a20f595f858c18cb121f9197d9d5339fe48f2749547ffc784a1cc7a55",
     "attachFingerprint": "40c64e28c1a4057e3fe2bc50538a8e37aff56bfdcacfca1b8b829bdc8e08f6c2"

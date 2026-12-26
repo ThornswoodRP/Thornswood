@@ -56,19 +56,10 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:image" content="https://thornswood.net/og.png">
-<meta name="theme-color" content="#0B0E0A">
+<meta name="theme-color" content="#0C140F">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
-<!-- The two faces every page sets its first words in, asked for with the
-     page rather than after the stylesheet has come back and been read
-     (#3218): the font files hung off the stylesheet, which put about 850 ms
-     before the text was in its own face. The addresses are the ones
-     home.css names, ?v= and all, which send() writes into both
-     (versionAssets). crossorigin because a font is always fetched that way,
-     and a preload without it is fetched twice. -->
-<link rel="preload" href="/cinzel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/spectral-400.woff2" as="font" type="font/woff2" crossorigin>
 <!-- ONE STYLESHEET (#4334). The faces are in home.css; they had a sheet of
      their own, fonts.css, and a page draws nothing until every stylesheet in
      the head is in, so the first paint waited on both. -->
@@ -79,48 +70,36 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <header>
-  <div class="wrap bar">
+  <div class="bar">
     <!-- alt="" because the link says Thornswood in words beside it, and a
          screen reader read the name twice (#3218). -->
-    <a class="mark" href="/"><img src="/logo-28.webp" srcset="/logo-28.webp 1x, /logo-56.webp 2x, /logo-84.webp 3x" width="28" height="28" alt="">Thornswood</a>
+    <a class="mark" href="/"><img src="/logo-28.webp" srcset="/logo-28.webp 1x, /logo-56.webp 2x, /logo-84.webp 3x" width="36" height="36" alt=""><span>Thornswood</span></a>
     <a class="mobile-cta" href="/downloads">Download</a>
     <button class="burger" id="burger" aria-label="Open menu" aria-controls="nav" aria-expanded="false">&#9776;</button>
     <nav class="top" id="nav" aria-label="Main navigation">
+      <a href="/world">The World</a>
       <a href="/rules">Rules</a>
       <a href="/classes">Professions</a>
       <a href="/roadmap">Roadmap</a>
+      <a href="/known">Known issues</a>
       <a href="/gallery">Gallery</a>
       <a href="/news">News</a>
       <a href="https://www.patreon.com/thornswood" id="navPatreon"
          target="_blank" rel="noopener">Patreon</a>
       <a href="DISCORD_URL" target="_blank" rel="noopener">Discord</a>
+      <!-- Shown by home.js to staff and admins only. -->
+      <a id="navHub" href="/hub" hidden>Hub</a>
       <!-- The one gold button in the bar is Download, because that is what a
-           stranger came for. It was Admin login, a door only staff can use;
-           that link is in the footer now. It stays last, where the narrow
-           screen rule for .enter sets it apart from the list. -->
+           stranger came for. -->
       <a class="enter" href="/downloads">Download</a>
+      <div class="nav-account" id="navAccount"><a id="navSignIn" href="/auth/discord?back=/">Sign in</a></div>
     </nav>
   </div>
 </header>
 
-<div class="notice">
-  <div class="wrap">
-<!-- alpha -->
-    <b>Alpha, eighteen and over.</b> Anyone can download and install Thornswood.
-    Playing is locked until you apply in the Discord and are given the role.
-    <a href="DISCORD_URL" target="_blank" rel="noopener">Apply &rarr;</a>
-<!-- /alpha -->
-<!-- open -->
-    <b>Open, eighteen and over.</b> Anyone can download Thornswood, and anyone
-    in the Discord can play.
-    <a href="DISCORD_URL" target="_blank" rel="noopener">Join the Discord &rarr;</a>
-<!-- /open -->
-  </div>
-</div>
-
 <!-- What a Discord sign in that did not finish says (#4406). home.js fills
      it from the address; it stays empty, and takes no room, otherwise. -->
-<p class="signin-said wrap" id="signinSaid" role="status"></p>
+<p class="signin-said" id="signinSaid" role="status"></p>
 
 <!-- motion prefers-reduced-motion: folded into /home.js -->
 
@@ -176,10 +155,9 @@
     reason as the video (#2193, below).
   -->
   <!--
-    The frame both pictures sit in (#2767). Wide, it lies under the words; on
-    a narrow screen it is a band of its own above them, the whole painting at
-    16:9, and the words follow on the dark page. Its overflow keeps the slow
-    drift inside the painting either way.
+    The frame both pictures sit in (#2767): a band of its own above the words
+    at every width. Its overflow keeps the slow drift inside the painting, and
+    the button that stops the motion sits in its bottom corner.
   -->
   <div class="paint">
     <img class="art" src="/banner-1600.webp"
@@ -191,200 +169,94 @@
            disablepictureinpicture disableremoteplayback>
       <source src="/banner.mp4" type="video/mp4">
     </video>
+    <button class="hero-motion" type="button" id="bannerMotion" aria-label="Play background animation" hidden><span aria-hidden="true">&#9654;</span></button>
   </div>
-  <div class="wrap">
+  <div class="words">
     <!-- The painting carries the title and the emblem; the page's h1 stays
          for readers and search, unseen. -->
     <h1 class="sr">Thornswood</h1>
-    <div class="era">Fourth Era &middot; Year 205</div>
+    <span class="kick">Fourth Era &middot; Year 205</span>
     <p class="pitch">Skyrim in the aftermath of the Civil War and the Dragon Crisis.</p>
-    <div class="acts">
+    <div class="row">
       <a class="btn first" href="/downloads">Download</a>
-      <a class="btn ghost" href="#world">Read the world</a>
+      <a class="btn" href="/world">Read the world</a>
     </div>
-    <div class="live" id="live"><span class="dot" id="dot"></span><span id="livetext">Checking the server</span></div>
-    <button class="hero-motion" type="button" id="bannerMotion" hidden>Play background animation</button>
+    <!-- The first two are filled by home.js, and asked again every five
+         seconds while the page is open. -->
+    <div class="chips" id="live">
+      <span class="chip"><span class="dot" id="dot"></span><span id="livetext">Main</span></span>
+      <span class="chip" id="figOnlineWrap" hidden><b id="figOnline">0</b> in the world now</span>
+      <span class="chip" id="figFull" hidden></span>
+      <span class="chip" id="figEmpty" hidden></span>
+      <span class="chip">4E 205</span>
+      <span class="chip">Free</span>
+    </div>
   </div>
 </div>
 
-<div class="figures">
-  <div class="wrap">
-    <div class="fig" id="figOnlineWrap" hidden><b id="figOnline">0</b><span>in the world now</span></div>
-    <div class="fig"><b>4E 205</b><span>after the war and the Dragon Crisis</span></div>
-    <div class="fig"><b>Free</b><span>and always will be</span></div>
-  </div>
-</div>
-
-<section id="what">
-  <div class="wrap">
-    <div class="eyebrow">What this is</div>
-    <h2>A world run by the people in it</h2>
-    <p class="lede">The towns are yours to fill. The game's own guards, courts and
-      wandering townsfolk are gone, so the guard on the wall, the Jarl in the
-      hall and the smith at the forge are other people playing.
-      <strong>Thornswood keeps a chosen few.</strong> The traders, the
-      drivers and the ferrymen stay, so a hold still works when two of you are
-      online, and you are still the reason anything happens.</p>
-
-    <div class="three">
-      <div>
-        <div class="num">01</div>
-        <h3>Fewer, and worth talking to</h3>
-        <p>What stays is what a hold needs from somebody who is not a person:
-          six guild traders in each, the Smith, the Woodworker, the Tailor, the
-          Enchanter, the Cook and the Alchemist, who buy, sell and hand out
-          work, and the drivers who carry you between the holds. The
-          <a href="/known">known issues</a> say what is broken right now.</p>
-      </div>
-      <div>
-        <div class="num">02</div>
-        <h3>No paperwork once you are in</h3>
+<div class="pgw">
+  <div class="band">
 <!-- alpha -->
-        <p>Getting in is a short Discord apply while we are in Alpha. After that
-          there is no character sheet to have approved, no lore exam, and no
-          waiting on somebody to bless your backstory.</p>
+    <span class="grow">Alpha, eighteen and over. Playing is locked until you apply in the Discord.</span>
+    <a href="DISCORD_URL" target="_blank" rel="noopener">Apply &rarr;</a>
 <!-- /alpha -->
 <!-- open -->
-        <p>Getting in is joining the Discord. After that there is no character
-          sheet to have approved, no lore exam, and no waiting on somebody to
-          bless your backstory.</p>
+    <span class="grow">Open, eighteen and over. Anyone in the Discord can play.</span>
+    <a href="DISCORD_URL" target="_blank" rel="noopener">Join the Discord &rarr;</a>
 <!-- /open -->
-      </div>
-      <div>
-        <div class="num">03</div>
-        <h3>The server owns the world</h3>
-        <p>Your character and shared world records live on the server.
-          The launcher and game files stay on your PC. This is an alpha:
-          bugs and announced wipes can still lose progress.</p>
-      </div>
-    </div>
   </div>
-</section>
 
-<section id="world">
-  <div class="wrap split">
+  <span class="kick">What this is</span>
+  <h2>A world run by the people in it</h2>
+  <div class="tri">
+    <div class="card"><span class="num">01</span><h3>Fewer, and worth talking to</h3>
+      <span class="dim">Six guild traders in each hold, and the drivers between them.</span></div>
+    <div class="card"><span class="num">02</span><h3>No paperwork once you are in</h3>
+      <span class="dim">No character sheet to approve, no lore exam.</span></div>
+    <div class="card"><span class="num">03</span><h3>The server owns the world</h3>
+      <span class="dim">Characters and the world live on the server.</span></div>
+  </div>
+
+  <span class="kick">The World</span>
+  <h2>Skyrim in 4E 205</h2>
+  <div class="two">
     <div>
-      <div class="eyebrow">The World</div>
-      <h2>Skyrim in 4E 205</h2>
-      <p class="lede">The Civil War and the Dragon Crisis have ended. The
-        Greybeards have disappeared, and the holds are rebuilding after the war.
-        High King Eirik Ravensgard died after six months on the throne.
-        The Jarls are still choosing who will follow him. The Free Skyrim
-        Trading Company carries cargo between the holds, and Solitude's
-        Imperial Embassy operates under the White Harbour Accord.</p>
-      <p class="mt-28"><a href="/world">Read the world guide &rarr;</a></p>
-    </div>
-    <div>
+      <p class="dim">The Civil War and the Dragon Crisis have ended. The holds are rebuilding.
+        The Jarls are still choosing who follows High King Eirik Ravensgard.
+        <a href="/world">Read the world guide &rarr;</a></p>
       <blockquote class="chron" id="loreLine" hidden></blockquote>
-      <div class="play-box">
-        <h3>You can play</h3>
-        <p>
-          A Nord of any hold. An Imperial citizen or embassy staff, legal and
-          watched. A Thalmor remnant, hunted by everyone including the Empire.
-          A Jarl, a steward, a housecarl, a guard, a priest, a smith, a thief.
-          <br><br>
-          <span class="faint">Not the Dragonborn. Not the Listener.
-          Not the last of anything important. Those slots belong to the world.</span>
-        </p>
-      </div>
     </div>
+    <div class="card"><h3>You can play</h3>
+      <span>A Nord of any hold. An Imperial citizen. A Thalmor remnant. A Jarl, a guard, a priest, a smith, a thief.</span>
+      <span class="dim">Not the Dragonborn. Not the Listener.</span></div>
   </div>
-</section>
 
-<section id="life">
-  <div class="wrap">
-    <div class="eyebrow">What you do</div>
-    <h2>A place to live in, not a lobby</h2>
-    <p class="lede">All of it server side, so it is the same world for everyone
-      and none of it can be edited away on somebody's own machine.</p>
-
-    <div class="feats">
-      <div class="feat">
-        <svg aria-hidden="true" focusable="false" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-        <h3>Voice that carries</h3>
-        <p>Proximity voice in the launcher, not a separate call. Whisper to the
-          person beside you, shout down the length of a hall, and hear the room
-          the way your character would.</p>
-      </div>
-      <div class="feat">
-        <svg aria-hidden="true" focusable="false" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="10" width="16" height="11" rx="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
-        <h3>Real locks and real keys</h3>
-        <p>A house is locked because there is a lock on it. The key is a thing
-          you carry, hand over, have copied by a smith, or lose to a
-          pickpocket. Anybody can try the lock. Most people should not.</p>
-      </div>
-      <div class="feat">
-        <svg aria-hidden="true" focusable="false" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 5h16v13H4z"/><path d="M7 9h7M7 12.5h10M7 16h5"/></svg>
-        <h3>Notice boards in every hold</h3>
-        <p>Pay coin to pin a notice, a job with its reward held, or a sealed
-          letter for somebody to carry. Anyone can read what is up, and J reads
-          every town's board from anywhere. Take a job and it goes on your
-          list.</p>
-      </div>
-      <div class="feat">
-        <svg aria-hidden="true" focusable="false" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3v18M5 8l7-5 7 5M5 8v8l7 5 7-5V8"/></svg>
-        <h3>Nobody can do everything</h3>
-        <p>You pick a profession, one half of it, and a class. An Edgewright
-          cannot make steel armour. Only a hunter can loot an animal, only a
-          miner can mine. So the leather in your armour came off somebody, and
-          they remember. <a href="/classes">Professions and classes</a>.</p>
-      </div>
-      <div class="feat">
-        <svg aria-hidden="true" focusable="false" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 20h18M6 20V9l6-5 6 5v11"/><path d="M10 20v-6h4v6"/></svg>
-        <h3>Property worth owning</h3>
-        <p>Claim a door for free, carry the deed, and a steward sets the rent
-          and can evict. The house is yours because you hold the paper, not
-          because a menu sold you a plot.</p>
-      </div>
-      <div class="feat">
-        <svg aria-hidden="true" focusable="false" class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3 4 7v6c0 4.4 3.4 7.4 8 8 4.6-.6 8-3.6 8-8V7l-8-4Z"/><path d="M9 12l2 2 4-4"/></svg>
-        <h3>Law with people behind it</h3>
-        <p>Every guard is somebody, named by the Jarl of their hold, and the
-          cells are theirs to keep. Nothing in the game puts a price on your
-          head, so getting caught is not a fine and a loading screen. Somebody
-          has to decide what happens to you.</p>
-      </div>
-    </div>
-
-    <div class="being-built">
-      <p class="built-lead">What is being added next is on the
-        <a href="/roadmap">roadmap</a>.</p>
-    </div>
+  <span class="kick">What you do</span>
+  <h2>A place to live in, not a lobby</h2>
+  <div class="six">
+    <div class="card"><h3>Voice that carries</h3><span class="dim">Proximity voice in the launcher.</span></div>
+    <div class="card"><h3>Real locks and real keys</h3><span class="dim">Keys you carry, copy, hand over or lose.</span></div>
+    <div class="card"><h3>Notice boards in every hold</h3><span class="dim">Notices, jobs with the reward held, sealed letters.</span></div>
+    <div class="card"><h3>Nobody can do everything</h3><span class="dim">One profession, one half of it, one class. <a href="/classes">Professions and classes</a></span></div>
+    <div class="card"><h3>Property worth owning</h3><span class="dim">Claim a door, carry the deed, pay the steward.</span></div>
+    <div class="card"><h3>Law with people behind it</h3><span class="dim">Every guard is a person named by their Jarl.</span></div>
   </div>
-</section>
 
-<section id="gallerySection" hidden>
-  <div class="wrap">
-    <div class="eyebrow">From the world</div>
-    <h2>What has happened here so far</h2>
-    <p class="lede">Every picture here was taken by somebody playing.
-      The gallery is open to anyone.</p>
+  <section class="shown" id="gallerySection" hidden>
+    <div class="row"><h2 class="kick grow">From the world</h2><a href="/gallery">Gallery &rarr;</a></div>
     <!-- Not a live region (#4127): it was aria-live, so every turn read the
          next caption aloud wherever a screen reader was. -->
     <div class="gal-show" id="galleryShow"></div>
     <div class="gal-dots" id="galleryDots" hidden></div>
-    <p class="gal-more"><a href="/gallery">See the gallery &rarr;</a></p>
-  </div>
-</section>
+  </section>
 
-<section id="news">
-  <div class="wrap">
-    <div class="eyebrow">Lately</div>
-    <h2>What changed</h2>
-    <div id="releases" class="mt-34"></div>
-    <p class="mt-26"><a href="/news">Every release &rarr;</a></p>
-  </div>
-</section>
+  <section class="lately">
+    <div class="row"><h2 class="kick grow">Lately</h2><a href="/news">Every release &rarr;</a></div>
+    <div id="releases"></div>
+  </section>
 
-</div><!-- /landing -->
-
-<div class="page" id="page" hidden><div class="wrap" id="pagebody"></div></div>
-</main>
-
-<div class="call">
-  <div class="wrap">
+  <div class="band last">
     <h2>The road is open</h2>
-    <p class="lede">Bring a name and a reason to be walking it.</p>
 <!-- alpha -->
     <a class="btn first" href="DISCORD_URL" target="_blank" rel="noopener">Apply in the Discord</a>
 <!-- /alpha -->
@@ -394,8 +266,12 @@
   </div>
 </div>
 
+</div><!-- /landing -->
+
+<div id="page" hidden><div class="pgw" id="pagebody"></div></div>
+</main>
+
 <footer>
-  <div class="wrap">
     <div class="cols">
       <div>
         <h2>The World</h2>
@@ -431,13 +307,8 @@
         <a href="/cookies">Cookies</a>
       </div>
     </div>
-    <div class="base">
-      Thornswood is a free fan project. It is not affiliated with or endorsed by
-      Bethesda Softworks. The Elder Scrolls and Skyrim are their trademarks.<br>
-      Built on SkyMP, SKSE and Skyrim Platform, and on the work of every mod
-      author in the list. You need your own copy of the game.
-    </div>
-  </div>
+    <div class="base">Thornswood is a free fan project, not affiliated with or endorsed by Bethesda Softworks. The Elder Scrolls and Skyrim are their trademarks. You need your own copy of the game.<br>
+      Built on SkyMP, SKSE and Skyrim Platform, and on the work of every mod author in the list.</div>
 </footer>
 
 <script src="/copies.js"></script>

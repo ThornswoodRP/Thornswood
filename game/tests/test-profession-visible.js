@@ -16,6 +16,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GAMEMODE ||
             path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -49,7 +50,7 @@ else {
 
 const made = {};
 const propBox = {
-  mp: { makeProperty: function (name, opts) { made[name] = opts; } },
+  mp: standInEngine({ makeProperty: function (name, opts) { made[name] = opts; } }),
   CHARGEN_PROPERTY: 'thornswoodChargen',
   DEPOSIT_PROPERTY: 'thornswoodDeposit', SWING_PROPERTY: 'thornswoodSwing',
   PUTBACK_PROPERTY: 'thornswoodPutBack',
@@ -95,13 +96,13 @@ let room = {};
 let said = [];
 let logged = [];
 const box = {
-  mp: {
+  mp: standInEngine({
     get: function (id, what) {
       if (id === 0 && what === 'onlinePlayers') return Object.keys(room).map(Number);
       if (what === 'isDead') return false;
       return undefined;
     }
-  },
+  }),
   CHARGEN_ENABLED: true,
   SETTLE_MS: 10000,
   firstSeen: new Map(),

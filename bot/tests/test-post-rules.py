@@ -119,10 +119,9 @@ yes('Dev is not held to the Main shape rules',
 yes('Main lets /helpme through', P('main', 'Help', '1. Type /helpme in chat.\nWhat should happen: staff hear from you.', server='Main', fix_in_main=True) == [])
 
 
-# What main runs (fix_in_main): the newest published main Release. Main goes
-# out on main-<build> through promote-main.yml since 3 Nov 2026, and the
-# release/main/ tags stopped on 2 Nov, so reading the tags refused every Main
-# test task build-1.3.55 closed on 15 Nov.
+# What main runs (fix_in_main): the build the box's agent says it put there.
+# Until #9810 it was the newest Release main-<build>, which only a build with
+# a new launcher package gets, so a server fix alone was never on main.
 def fake(routes):
     calls = []
 
@@ -135,26 +134,39 @@ def fake(routes):
     return get, calls
 
 
-RELS = [{'tag_name': 'content-dev-1', 'draft': True},
-        {'tag_name': 'build-1.3.60', 'draft': False, 'prerelease': True},
-        {'tag_name': 'main-build-1.3.60', 'draft': True},
-        {'tag_name': 'main-build-1.3.55', 'draft': False},
-        {'tag_name': 'release/main/20261102-121621', 'draft': False}]
-get, calls = fake({'/releases?per_page=100&page=1': RELS})
-yes('the newest published main Release is what main runs, not a draft, a build or an old release/main tag',
-    bot.latest_main_release(get) == 'main-build-1.3.55')
-yes('  and it reads no tags to find it', not any('matching-refs' in c for c in calls))
-get, calls = fake({'/releases?per_page=100&page=1': RELS, '/pulls/5': {'merge_commit_sha': 'abc'},
-                   '/compare/main-build-1.3.55...abc': {'status': 'behind'}})
-yes('a fix the newest main Release carries is in main',
+import json  # noqa: E402
+import tempfile  # noqa: E402
+news = tempfile.TemporaryDirectory()
+
+
+def left(env, tag):
+    with open(os.path.join(news.name, 'news-%s.json' % env), 'w', encoding='utf-8') as f:
+        json.dump({'environment': env, 'tag': tag, 'deployedUtc': '2026-12-22T07:00:00Z'}, f)
+
+
+bot.bot_news.NEWS_DIR = news.name
+yes('with nothing left by the agent, whether main has a fix is unknown',
+    bot.main_runs() is None and bot.fix_in_main([], ['def'], fake({})[0]) is None)
+left('dev', 'build-1.3.60')
+yes('what dev runs is not what main runs', bot.main_runs() is None)
+left('main', 'build-1.3.55')
+yes('what main runs is the build the agent put there, with or without a launcher package of its own',
+    bot.main_runs() == 'build-1.3.55')
+get, calls = fake({'/pulls/5': {'merge_commit_sha': 'abc'}, '/compare/build-1.3.55...abc': {'status': 'behind'}})
+yes('a fix the build carries is in main',
     bot.fix_in_main([{'number': 5, 'merged_at': '2026-11-12T00:32:54Z'}], [], get) is True)
-get, calls = fake({'/releases?per_page=100&page=1': RELS, '/compare/main-build-1.3.55...def': {'status': 'ahead'}})
+yes('  and no Release is asked for', not any('/releases' in c for c in calls))
+get, calls = fake({'/compare/build-1.3.55...def': {'status': 'ahead'}})
 yes('a fix merged after it is not', bot.fix_in_main([], ['def'], get) is False)
-page1 = [{'tag_name': 'build-1.3.%d' % i, 'draft': False} for i in range(100)]
-get, calls = fake({'/releases?per_page=100&page=1': page1, '/releases?per_page=100&page=2': RELS[3:]})
-yes('a main Release on the second page of Releases is found', bot.latest_main_release(get) == 'main-build-1.3.55')
-get, calls = fake({'/releases?per_page=100&page=1': [{'tag_name': 'build-1.3.1', 'draft': False}]})
-yes('with no main Release at all, whether main has it is unknown', bot.fix_in_main([], ['def'], get) is None)
+# A hotfix holds the fix's change in a commit of its own, beside main's.
+FIX, LATER, UNDER = 'a' * 40, 'b' * 40, 'c' * 40
+left('main', 'build-1.3.61')
+ON = [{'commit': {'message': "Hotfix on cccccccccccc: main's workflow files\n\nHotfix-Live: %s\nHotfix-Flows: %s\nHotfix-Base: %s 1" % (UNDER, LATER, UNDER)}},
+      {'commit': {'message': 'The wolf is back (#9)\n\nHotfix-Fix: %s\nHotfix-Base: %s 1\n' % (FIX, UNDER)}}]
+get, calls = fake({'/compare/build-1.3.61...' + FIX: {'status': 'diverged'}, '/compare/%s...build-1.3.61' % FIX: {'commits': ON}})
+yes('the fix a hotfix carries is in main', bot.fix_in_main([], [FIX], get) is True)
+get, calls = fake({'/compare/build-1.3.61...' + LATER: {'status': 'diverged'}, '/compare/%s...build-1.3.61' % LATER: {'commits': ON}})
+yes('one it does not carry is not', bot.fix_in_main([], [LATER], get) is False)
 
 # Known issues
 yes('Known refuses a closed issue', has(P('known', 'X', 'y', issue={'state': 'closed'}), 'Known issues: the issue is closed'))
@@ -220,16 +232,15 @@ yes('the comment does not start "Test task:" or "Known issue:"',
 
 
 # Main release check
+left('main', 'build-1.3.55')
+
+
 def fake(status):
     def get(url):
-        if '/releases?' in url:
-            return [{'tag_name': 'build-1.3.60', 'draft': False},
-                    {'tag_name': 'main-build-1.3.55', 'draft': False},
-                    {'tag_name': 'release/main/20261102-121621', 'draft': False}]
         if '/pulls/' in url:
             return {'merge_commit_sha': 'abc'}
         if '/compare/' in url:
-            yes('compares against the newest main Release', 'main-build-1.3.55...abc' in url)
+            yes('compares against the build main runs', 'build-1.3.55...abc' in url)
             return {'status': status}
         raise AssertionError(url)
     return get
@@ -238,7 +249,9 @@ def fake(status):
 prs = [{'number': 9, 'merged_at': '2026-10-10T00:00:00Z'}]
 yes('fix in the release: behind counts', bot.fix_in_main(prs, [], fake('behind')) is True)
 yes('fix not in the release: ahead does not', bot.fix_in_main(prs, [], fake('ahead')) is False)
-yes('no Releases read: unknown', bot.fix_in_main(prs, [], lambda u: (_ for _ in ()).throw(OSError())) is None)
+yes('no answer from GitHub: unknown', bot.fix_in_main(prs, [], lambda u: (_ for _ in ()).throw(OSError())) is None)
+# From here on nothing says what main runs, so that rule refuses nothing.
+os.remove(os.path.join(news.name, 'news-main.json'))
 
 # A dev pass refuses: nothing posted, one comment, and none on the next pass
 ISSUE = {'number': 41, 'title': 'Log', 'state': 'open', 'updated_at': '2026-10-22T10:00:00Z',

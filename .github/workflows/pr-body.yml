@@ -29,6 +29,16 @@
 # the pull request the queue's branch names
 # (gh-readonly-queue/main/pr-<number>-<commit>), as test-tasks.yml does.
 #
+# PICTURES. A note goes out with a picture when the change alters what people
+# look at (docs/NEWS-PICTURES.md). The paths the pull request changed are read
+# through the API, and the pictures its note names are looked for in the
+# checked out tree, so the note never names one the site will not have.
+#
+# A MERGE THAT WOULD START NOTHING (#10242). The same job fails a pull request
+# whose title or commits hold one of GitHub's skip instructions, and in the
+# queue one whose merge commit does: main's push workflows, the release first,
+# would not start for it. scripts/dev/Skip-Words.js says why and reads them.
+#
 # A PULL REQUEST THE WORKFLOW TOKEN OPENED (plan part 8). engine-pin.yml opens
 # and updates engine-pin/next's pull request with the run's own token, which
 # starts no pull_request run, so it starts this one by name on the branch
@@ -58,7 +68,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: tools/ReleaseNotes
+          sparse-checkout: |
+            /tools/ReleaseNotes/
+            /site/public/news-*
+            /scripts/dev/Skip-Words.js
+          sparse-checkout-cone-mode: false
+      - name: Check that the merge starts its workflows
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.ref_name }}
+          QUEUED: ${{ github.event_name == 'merge_group' }}
+          QUEUE_MESSAGE: ${{ github.event.merge_group.head_commit.message }}
+        run: node scripts/dev/Skip-Words.js
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -75,6 +98,7 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.ref_name }}
           QUEUE_REF: ${{ github.event.merge_group.head_ref }}
@@ -84,6 +108,7 @@ jobs:
           $f = Join-Path $env:RUNNER_TEMP 'pr-body.md'
           $body = [string]$env:PR_BODY
           $author = [string]$env:PR_AUTHOR
+          $num = [string]$env:PR_NUMBER
           if ($env:GITHUB_EVENT_NAME -eq 'merge_group') {
             # The pull request the queue's branch names, its body as it is now.
             if ($env:QUEUE_REF -notmatch '^(refs/heads/)?gh-readonly-queue/[^/]+/pr-(\d+)-[0-9a-f]{40}$') { Write-Host "STOP  the merge queue's branch names no pull request: $env:QUEUE_REF"; exit 1 }
@@ -102,10 +127,15 @@ jobs:
             if ($prs.Count -ne 1) { Write-Host "STOP  $env:HEAD_REF heads $($prs.Count) open pull requests, not one, so there is no one body to check"; exit 1 }
             $body = [string]$prs[0].body
             $author = [string]$prs[0].user.login
+            $num = [string]$prs[0].number
             Write-Host "pull request #$($prs[0].number), opened by $author"
           }
           [IO.File]::WriteAllText($f, $body)
-          $with = @('pr', '--body-file', $f)
+          $changed = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/pulls/$num/files?per_page=100" --jq '.[] | select(.status != "removed") | .filename')
+          if ($LASTEXITCODE -ne 0) { Write-Host "STOP  the files pull request #$num changed could not be read"; exit 1 }
+          $list = Join-Path $env:RUNNER_TEMP 'pr-files.txt'
+          [IO.File]::WriteAllLines($list, [string[]]$changed)
+          $with = @('pr', '--body-file', $f, '--files-from', $list, '--root', $env:GITHUB_WORKSPACE, '--number', $num)
           if ($author) { $with += @('--author', $author) }
           dotnet (Join-Path $env:RUNNER_TEMP 'notes/thornswood-notes.dll') @with
           exit $LASTEXITCODE

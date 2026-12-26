@@ -127,7 +127,7 @@ const TOOLS = {
     name: 'crude fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
-    use: 'Press E on a salmon or a clam in the water to fish it. Plain water has nothing to catch.'
+    use: 'Press E on a set of fishing supplies by the water to cast.'
   },
   /*
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
@@ -1364,6 +1364,7 @@ function swinging(actorId) { return (SWING_IN_AIR[actorId] || 0) > Date.now(); }
 */
 const MINE_SESSION = {};   // actorId -> the stamp of the spell they are on
 const MINE_TOOL = {};      // actorId -> the pickaxe that went into their hands
+const MINE_NEXT = {};      // actorId -> when their last strike's swing ends (#9512)
 const MINE_GAP_MS = 350;   // between the end of one swing and the next
 const MINE_MOST = 60;      // a hard stop, never reached by a real seam
 
@@ -1420,7 +1421,9 @@ const DEPOSIT_UNWRITABLE = {};
   The miner page's own table (docs/systems/classes/miner.md, "The seam"),
   issue #1380: iron fifteen minutes, gold twenty, corundum and silver ten, and
   thirty for clay, quarried stone, orichalcum, quicksilver, moonstone,
-  malachite and shellbug chitin. Until then it was Patrick's two numbers of
+  malachite and shellbug chitin, and thirty for the Large Dwemer Plate Metal
+  a Miner breaks off the Dwemer wreckage (#8415), the same as the other
+  expert seams but gold. Until then it was Patrick's two numbers of
   21 September, ten for iron, gold, corundum and silver and thirty for the
   rest. Ebony, the gems, stalhrim and heart stone are not on it: each is one
   place, opened by a scarce quest, and never reaches the deposit.
@@ -1442,7 +1445,8 @@ const DEPOSIT_BACK_MIN = {
   'quicksilver ore': 30,
   'moonstone ore': 30,
   'malachite ore': 30,
-  'shellbug chitin': 30
+  'shellbug chitin': 30,
+  'large dwemer plate metal': 30
 };
 if(globalThis.__thornswoodMiningRules)globalThis.__thornswoodMiningRules.renew=DEPOSIT_BACK_MIN;
 const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).map(function (k) {
@@ -1537,7 +1541,8 @@ function depositBackIn(refrId, backMs) {
   each name is an equal chance. Ebony, the gems, stalhrim and heart stone are
   never an extra, so a roll that would go past the third tier gives nothing,
   and the same-ore roll still stands. Shellbug chitin is in no tier: its own
-  seam can give a second one, and no other seam ever gives it.
+  seam can give a second one, and no other seam ever gives it. Nor is the
+  Dwemer wreckage's plate (#8415), for the same reason.
 
   The extra comes out of the same seam of twenty, so a seam still holds twenty
   ore in all, and it is the same swing and the same one piece of work.
@@ -1561,7 +1566,10 @@ const ORE_TIERS = [
   than falling through to the ordinary deposit, because a seam of twenty ebony
   at every vein in the province is the one thing the plan rules out.
 */
-const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'];
+// Garnet and diamond (#4674) are the gem quest's too: their geodes are
+// Thornswood-Content.esp's, standing only in their one places.
+const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim',
+  'Heart Stone'];
 let ORE_DESC_BY_NAME = null;
 
 /* The ore a name gives, read off the seam table once, so no form id is typed here. */
@@ -1682,6 +1690,19 @@ function mineOre(actorId, refrId, baseDesc) {
     return 'You put the pick down.';
   }
   if (swinging(actorId)) { return ''; }
+  /*
+    A NEW SPELL WAITS FOR THE LAST SWING TO END (#9512). A tester took 11
+    iron ore in 6 seconds, one a swing by the rule but four swings a
+    second. Putting the pick down ends the hold at once (swingEnd clears
+    the swing in the air), while the strike already on its way still lands
+    and pays, as a swing in the air always has. So pressing again to stop
+    and again to start began a new strike, with its own ore, a moment
+    after the last one, and a quick finger outran the pick. One ore a
+    swing means a swing is SWING_MS long, so a press before the last strike
+    of this person's has had its swing starts nothing, the same as a press
+    in the middle of one.
+  */
+  if (Date.now() < (MINE_NEXT[actorId] || 0)) { return ''; }
 
   const backMs = depositBackMs(seam.name);
   const took = takeFromDeposit(refrId, backMs);
@@ -1757,6 +1778,7 @@ function mineOre(actorId, refrId, baseDesc) {
   };
 
   const strike = function (took) {
+  MINE_NEXT[actorId] = Date.now() + SWING_MS;
   const lands = function () {
     // One a swing, not the whole pile. The rank still decides WHICH seams are
     // workable at all, which is what seam.yield's pair of zeroes says.

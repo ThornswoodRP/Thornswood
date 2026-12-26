@@ -34,14 +34,15 @@ import urllib.request
 #   staff-notices.json      which staff notice became which message
 #   public-notices.json     which notice for everybody became which messages
 #   problems-filed.json     the Report a problem issues it has filed
-#   see-all-panel.json      which message is the See every faction and hold
-#                           button in #staff-updates (#7535)
+#   see-all-panel.json      which message was the See every faction and hold
+#                           panel, until the bot takes it down (bot_see_all.py)
 #   forum-posts.json        which #suggestions or #test-findings post is
 #                           which issue, and what each was told (#8125)
 #   post-files\             a copy of each file on those posts, a folder an
 #                           issue (#8937), read by Read-PostFiles.ps1
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
+#   office-roles.json       which Discord role is which hold's seat or office
 #   test-marks.json         which test task marks it has written on the board
 #   staff-messages.txt      the watchdog's messages it has said
 #   staff-unsaid.txt        what it did with each ask to take one back

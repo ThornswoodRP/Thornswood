@@ -43,7 +43,7 @@ yes('the frame pulse calls it every frame', /logCleanerRemoval\(\);/.test(pulseB
 
 if (reader) {
   const lines = [];
-  const sp = { storage: {} };
+  const sp = { storage: require('../../tests/fixtures/engine-storage')() };
   const run = new Function('sp', 'log',
     "let lastCleanerNote = '';\n" + reader + '\nreturn logCleanerRemoval;')(sp, function () {
       lines.push(Array.prototype.slice.call(arguments).join(' '));

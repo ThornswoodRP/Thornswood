@@ -127,6 +127,14 @@ namespace Thornswood
         /// its title is the one merge-release.yml gives a Release with notes,
         /// "Release " and the tag; the gamemode-only builds from before
         /// #5313 carried no notes and are left out by that title.
+        ///
+        /// A hotfix (#9810) is the build Main ran plus one fix, and its Release
+        /// is titled "Hotfix &lt;tag&gt; on &lt;that build&gt;". While Main is
+        /// on one, on and main name it: its note is first, then the notes of the
+        /// build it stands on and before. The builds of main numbered between the
+        /// two are not on Main, so there they are left out, and on dev marked
+        /// dev. It is not in the list of any other build, which has the fix with
+        /// the change's own note.
         /// </summary>
         internal static NewsItem[] NewsOf(List<GitHubRelease> releases, string on, string main)
         {
@@ -134,6 +142,14 @@ namespace Thornswood
             long mainTop = BuildKey(main);
             var picked = new List<KeyValuePair<long, NewsItem>>();
             if (releases == null || top < 0) return new NewsItem[0];
+            var hotfixes = new Dictionary<string, GitHubRelease>(StringComparer.Ordinal);
+            top = UnderHotfixes(releases, on, hotfixes);
+            mainTop = UnderHotfixes(releases, main, null);
+            foreach (GitHubRelease h in hotfixes.Values)
+            {
+                NewsItem n = NoteOf(h.Body, h.PublishedAt);
+                picked.Add(new KeyValuePair<long, NewsItem>(BuildKey(h.TagName), n));
+            }
             var seen = new HashSet<long>();
             foreach (GitHubRelease r in releases)
             {
@@ -152,10 +168,32 @@ namespace Thornswood
             return items;
         }
 
+        static readonly Regex HotfixName = new Regex(@"^Hotfix (build-1\.3\.\d{1,5}) on (build-1\.3\.\d{1,5})$", RegexOptions.CultureInvariant);
+
+        /// <summary>The key of the build of main tag is or, for a hotfix,
+        /// stands on in the end; each hotfix on the way goes in found.</summary>
+        static long UnderHotfixes(List<GitHubRelease> releases, string tag, Dictionary<string, GitHubRelease> found)
+        {
+            long at = BuildKey(tag);
+            while (at >= 0)
+            {
+                GitHubRelease r = releases.Find(x => x != null && !x.Draft && string.Equals(x.TagName, tag, StringComparison.Ordinal));
+                Match m = r == null ? null : HotfixName.Match(r.Name ?? "");
+                if (m == null || !m.Success || m.Groups[1].Value != tag) break;
+                long under = BuildKey(m.Groups[2].Value);
+                if (under >= at) break;
+                if (found != null) found[tag] = r;
+                tag = m.Groups[2].Value;
+                at = under;
+            }
+            return at;
+        }
+
         /// <summary>
         /// One Release's body as a note, in the shape Collect-ReleaseNotes.ps1
         /// joins it: the first line is the title, each "- " line after it is
-        /// one line of what changed (later pull requests' headlines among
+        /// one line of what changed (later pull requests' headlines and
+        /// each one's captioned screenshots among
         /// them), and any other line is the note's text. A body with nothing in
         /// it, or the old nothing-to-tell line, is QuietNote. The date is when
         /// the Release was published, in this machine's time.
@@ -167,6 +205,7 @@ namespace Thornswood
             var n = new NewsItem();
             var details = new List<string>();
             var lines = new List<string>();
+            var pictures = new List<NewsPicture>();
             foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
             {
                 string line = raw.Trim();
@@ -174,14 +213,15 @@ namespace Thornswood
                 bool bullet = line.StartsWith("- ", StringComparison.Ordinal);
                 string said = bullet ? line.Substring(2).Trim() : line;
                 if (said.Length == 0) continue;
-                NewsPicture picture = bullet && n.title.Length > 0 && n.image == null ? NewsPictures.Parse(said) : null;
-                if (picture != null) { n.image = picture; continue; }
+                NewsPicture picture = bullet && n.title.Length > 0 ? NewsPictures.Parse(said) : null;
+                if (picture != null) { if (!pictures.Exists(p => p.Url == picture.Url)) pictures.Add(picture); continue; }
                 if (n.title.Length == 0) n.title = said;
                 else if (bullet) details.Add(said);
                 else lines.Add(said);
             }
             n.body = string.Join("\n", lines);
             n.details = details.Count > 0 ? details.ToArray() : null;
+            n.images = pictures.Count > 0 ? pictures.ToArray() : null;
             n.date = published.HasValue ? published.Value.ToLocalTime().ToString("M-d-yyyy h:mm tt", CultureInfo.InvariantCulture) : "";
             return n;
         }

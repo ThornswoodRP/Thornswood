@@ -17,6 +17,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const src = fs.readFileSync(GM, 'utf8').split(String.fromCharCode(13)).join('');
@@ -39,10 +40,10 @@ if (a >= 0 && b > a) {
     opts = opts || {};
     const disabled = {}, logs = [], sets = [];
     (opts.already || []).forEach(function (id) { disabled[id] = true; });
-    const mp = {
+    const mp = standInEngine({
       get: function (id, key) { if (opts.throwOn === id) { throw new Error('no such form'); } return key === 'isDisabled' ? !!disabled[id] : undefined; },
       set: function (id, key, v) { sets.push([id, key, v]); if (key === 'isDisabled') { disabled[id] = !!v; } }
-    };
+    });
     const idOf = function (d) { return opts.missing === d ? 0 : (IDS[d] || 0); };
     const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
     const fn = new Function('mp', 'idOf', 'log', text + '\nreturn { disableBlocksOff: disableBlocksOff, BLOCKS_OFF_REFS: BLOCKS_OFF_REFS };');

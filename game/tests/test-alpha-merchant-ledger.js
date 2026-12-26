@@ -2,10 +2,11 @@
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const {createAlphaMerchantLedger}=require('../../scripts/ops/New-AlphaMerchantLedger');
 const roster=require('../../game/data/merchant-roster.json'),population=require('../../game/data/npc-population.json');
+const standInEngine = require('../../tests/stand-in-engine');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const before=JSON.stringify([roster,population]),doc=createAlphaMerchantLedger(roster,population);
 assert.equal(JSON.stringify([roster,population]),before);
-assert.equal(Object.keys(doc.entries).length,249);assert.equal(Object.values(doc.entries).filter(Boolean).length,60);
+assert.equal(Object.keys(doc.entries).length,roster.history.length);assert.equal(Object.values(doc.entries).filter(Boolean).length,60);
 assert.equal(Object.values(doc.entries).filter(Boolean).reduce((sum,row)=>sum+row.purse,0),15000);
 assert.equal(doc.version,2,'the generated ledger is the one-shape version from #2870');
 assert.equal(doc.sha256,crypto.createHash('sha256').update(JSON.stringify([2,doc.entries])).digest('hex'));
@@ -17,9 +18,9 @@ const data={keep:roster.merchants.map(row=>[row.reference,row.base,null,null,nul
 const mirrors=new Map();let writes=0;
 for(const row of roster.merchants)mirrors.set(ids.get(row.reference),{version:1,reference:row.reference,base:row.base,
   revision:999,purse:0,stock:[{baseId:100,count:10}],supply:{old:1},pending:{old:true}});
-const native={makeProperty(){},getIdFromDesc:desc=>ids.get(desc),getNpcAIState:()=>({isHuman:false,profileId:0}),
+const native=standInEngine({makeProperty(){},getIdFromDesc:desc=>ids.get(desc),getNpcAIState:()=>({isHuman:false,profileId:0}),
   get:(id,key)=>key==='baseDesc'?roster.merchants.find(row=>ids.get(row.reference)===id).base:mirrors.get(id),
-  set:(id,key,value)=>{writes++;mirrors.set(id,copy(value));}};
+  set:(id,key,value)=>{writes++;mirrors.set(id,copy(value));}});
 const disk={load:()=>copy(doc),durable:true,namespace:{},save(){throw Error('reset admission must not grant again');}};
 const service=context.createNpcMerchantPurses(native,data,disk);
 for(const row of roster.merchants) {
@@ -43,6 +44,29 @@ assert.equal(service.stats().initialized,0,'reset is not a recurring grant');ser
   assert.equal(admitted.prepare(ids.get(retired[0])),null,'retired merchants never get an alpha grant');
   assert.equal(saved,1);admitted.shutdown();
 }
+{
+  // The roster grows (#9606 named eight townspeople after Dev's ledger held
+  // 249): a trader the history names and the saved ledger does not starts
+  // as null, a trader nobody has traded with, and its first trade grants it
+  // the starting purse. An entry the history does not name is still refused,
+  // and so is a missing one under a roster that is not alpha.
+  const joined=roster.merchants[1].reference,id=ids.get(joined);
+  let saved=0,ledger={version:2,entries:Object.fromEntries(roster.history.filter(([ref])=>ref!==joined).map(([ref])=>[ref,null]))};
+  mirrors.clear();
+  const storage={load:()=>copy(ledger),durable:true,namespace:{},save:next=>{saved++;ledger=copy(next);return true;}};
+  const grown=context.createNpcMerchantPurses(native,copy(data),storage);
+  assert.equal(saved,0,'a trader joining the history is not written until it trades');
+  assert.equal(grown.prepare(id).purse,250,'a trader new to the history starts with the starting purse');
+  assert.equal(saved,1);assert.equal(Object.keys(ledger.entries).length,roster.history.length,'the next save names every trader of the history');
+  grown.shutdown();
+  const extra={version:2,entries:Object.fromEntries(roster.history.map(([ref])=>[ref,null]).concat([['dead:Skyrim.esm',null]]))};
+  assert.throws(()=>context.createNpcMerchantPurses(native,copy(data),{load:()=>copy(extra),durable:true,namespace:{},save:()=>true}),
+    /manifest cannot be verified/,'a saved trader the history does not name is refused');
+  const notAlpha=copy(data);delete notAlpha.merchantRoster;
+  const short={version:2,entries:Object.fromEntries(roster.history.filter(([ref])=>ref!==joined).map(([ref])=>[ref,null]))};
+  assert.throws(()=>context.createNpcMerchantPurses(native,notAlpha,{load:()=>copy(short),durable:true,namespace:{},save:()=>true}),
+    /manifest cannot be verified/,'only the alpha roster lets a trader join with no purse');
+}
 for(const change of [r=>r.history.pop(),r=>r.merchants.pop(),r=>r.merchants[0].role='Merchant',
   r=>r.merchants[0].base='dead:Skyrim.esm',r=>r.merchants[0].bookHold='riften']) {
  const bad=copy(roster);change(bad);assert.throws(()=>createAlphaMerchantLedger(bad,population),/cannot be verified/);
@@ -59,7 +83,7 @@ for(const change of [r=>r.history.pop(),r=>r.merchants.pop(),r=>r.merchants[0].r
  bad.history[index]=new Array(2);delete row.ref;delete row.base;delete merchant.reference;delete merchant.base;
  assert.throws(()=>createAlphaMerchantLedger(bad,rows),/cannot be verified/,'programmatic sparse pairs cannot bypass identity checks');
 }
-console.log('PASS alpha reset data, finite starting purses and ledger authority over stale NPC mirrors');
+console.log('PASS alpha reset data, finite starting purses, a trader new to the history starts empty, and ledger authority over stale NPC mirrors');
 
 // A stopped process cannot replay its discarded intent. The human's native
 // receipt remains authoritative and new work continues after that sequence.

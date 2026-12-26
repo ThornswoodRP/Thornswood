@@ -25,6 +25,10 @@
 #
 #   gh workflow run harnesses.yml --ref main -f harnesses=gate -f throttle=3
 #
+# A branch pushed only to be measured this way is named measure/<issue>-<what>:
+# drop-branch.yml deletes one of that name when its last run here has ended
+# (#10168).
+#
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
 name: Run named harnesses
@@ -67,6 +71,8 @@ jobs:
       # the newest content build"), since nothing it writes is committed.
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       # Node, Python, .NET, eslint and the bot's libraries, set up as every
       # job that runs harnesses sets them up (the action says why, #8259).

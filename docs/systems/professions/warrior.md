@@ -8,7 +8,7 @@ there is nothing at a workbench for either of them to own.
 
 The sister half is still novice and no further, unless a Warlord
 teaches it. There is no recipe for that teaching to unlock. What it
-changes is the placed point and which maneuvers you are allowed.
+changes is which maneuvers you are allowed.
 
 ## How a warrior climbs
 
@@ -25,7 +25,7 @@ A person killing a person counts for nothing. See [Death](../death.md).
 
 A block, a hit taken and the armour you wear count for nothing either.
 The Bulwark is the half of shields and heavy armour, but it climbs on
-kills like the Berserker. The K panel says so under each bar.
+kills like the Berserker. The Esc menu says so under each bar.
 
 No other profession is credited for a kill. Killing is not a way to
 become a tailor.
@@ -90,11 +90,25 @@ conjures, from any of the magic mods, is 1: the world never places one.
 Every race in the load order is on one of these three tables. A race a
 new plugin brings is 1 until it is placed here.
 
+## What a Dwemer machine leaves you
+
+A Warrior who brings down a Dwemer machine pulls its scrap out of the
+wreck: Large Dwemer Plate Metal, one plate for every two pieces the
+kill is worth. It goes into your pack as the machine falls.
+
+- A dwarven spider: 1 plate.
+- A dwarven sphere or a dwarven ballista: 2 plates.
+- A dwarven centurion: 4 plates.
+
+Anybody else who brings one down takes nothing off it. A Smith smelts
+the plate into a Dwarven Metal Ingot, or draws dwarven oil from it at
+the smelter. A Miner at expert breaks the same scrap off the wreckage
+in the Dwemer ruins (see [Miner](../classes/miner.md)).
+
 ## What you are handed
 
-The profession places 1 in Vitality (+10 health) and 1 in Might
-(+0.05 melee damage). The half places one more, on its own page.
-A class places one on top of those. See [Skill tree](../skill-tree.md).
+The profession, its half and a class place no skill points: everybody
+starts with the same 5 to place. See [Skill tree](../skill-tree.md).
 
 ## Maneuvers
 
@@ -165,7 +179,7 @@ cold take off it (Patrick, 4 Oct). So 15 stamina is 15 off the bar you
 see. Stamina a potion or a piece of enchanted gear adds is not counted,
 because the server does not see it. The waits are kept in memory, so a
 restart of the server clears them. A restart ends a running Rush too, and
-when you come back into the world the server sends your K panel as it
+when you come back into the world the server sends your Esc menu as it
 stands at that moment, so the speed is not left on you (issue #1642).
 
 ## Warlord
@@ -180,11 +194,11 @@ of your half.
 
 ## Where this is
 
-The profession, the two halves, the placed points, the strength
+The profession, the two halves, the strength
 table with every body placed, and the maneuver table are in the
 server, and the maneuver key and its panel are in the game. A chicken
 is 1 piece and a dragon is 16. A kill between people counts for
-nothing. The stamina scales with the skill tree. What the game still
+nothing. A Dwemer machine gives its Warrior its scrap. The stamina scales with the skill tree. What the game still
 has to do for the maneuvers is the second table under Maneuvers. A
 sister half's novice maneuver opens when a Master of that half takes
 you on, and stays once that half is past novice.

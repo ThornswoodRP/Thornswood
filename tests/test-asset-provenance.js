@@ -46,6 +46,11 @@
 //      waited on a closed issue), and the check catches a file added to the
 //      table with no entry.
 //
+// A picture for the News has its entry in a file of its own in
+// records\news-pictures, which scripts\dev\News-Picture.py writes: with
+// every entry at the end of the register, two pull requests that each bring
+// a picture could not both merge.
+//
 // Read only.
 'use strict';
 const fs = require('fs');
@@ -181,6 +186,10 @@ function audit(reg, files, hash, uiGone, shipRules) {
 // ---- 1 to 5: the register against the files -------------------------------------
 let reg = null;
 try { reg = JSON.parse(fs.readFileSync(REGISTER, 'utf8')); } catch (e) { console.log('  ' + e.message); }
+// The News pictures' entries, a file each.
+const PICTURES = path.join(ROOT, 'records', 'news-pictures');
+const pictureFiles = fs.existsSync(PICTURES) ? fs.readdirSync(PICTURES).filter((f) => f.endsWith('.json')) : [];
+if (reg && Array.isArray(reg.assets)) reg.assets = reg.assets.concat(pictureFiles.map((f) => JSON.parse(fs.readFileSync(path.join(PICTURES, f), 'utf8'))));
 yes('records\\asset-provenance.json reads as JSON', reg !== null);
 let uiGone = null;
 try { uiGone = JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'ui-gone.json'), 'utf8')); } catch (e) { }
@@ -205,6 +214,11 @@ if (reg) {
     (reg.notInRepo || []).filter((a) => a.status === 'made-from-game' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromGame')
       .reduce((n, a) => n + (Array.isArray(a.paths) ? a.paths.length : 0), 0) === 3 &&
     shipList(shipRules, 'ShipMadeFromGame').length === 3);
+  const loops = (reg.notInRepo || [])
+    .filter((a) => a.status === 'made-from-game' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeGameLoops')
+    .flatMap((a) => a.paths || []);
+  yes('so is every weapon the launcher gives a left-hand belt loop (#9742)',
+    loops.length > 0 && loops.join('|') === shipList(shipRules, 'ShipMadeGameLoops').join('|'));
   const madeModMenus = (reg.notInRepo || [])
     .filter((a) => a.status === 'made-from-mods' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromMods')
     .flatMap((a) => a.paths || []);
@@ -235,6 +249,17 @@ if (reg) {
     (reg.assets || []).some((a) => a.path === 'game/content/Thornswood-Content.esp' && a.status === 'built-on-the-box' &&
       a.record === BOX_BUILD && a.sha256 === undefined) && /\$Plugin = 'game\/content\/Thornswood-Content\.esp'/.test(boxBuild));
   yes('community uploads and the collection\'s mods are dispositioned', (reg.dispositions || []).length >= 2 && (reg.dispositions || []).some((d) => /gallery/i.test(d.what)) && (reg.dispositions || []).some((d) => /collection/i.test(d.what)));
+  // Patrick, 20 Dec 2026 (#9481): art made for Thornswood with image
+  // generation is Thornswood's own and goes out under CC BY-NC-SA 4.0.
+  const boards = ['job', 'ledger', 'notice', 'vellum', 'wanted', 'wood'].map((n) => (reg.assets || []).find((a) => a.path === 'game/ui/thornswood-board-' + n + '.webp'));
+  yes('the six generated notice board pictures are ours under CC BY-NC-SA 4.0 (#9481)',
+    boards.every((a) => a && a.status === 'ours' && /CC BY-NC-SA 4\.0/.test(a.licence) && /#9481/.test(a.approved)));
+}
+{
+  const lg = (() => { try { return fs.readFileSync(path.join(ROOT, 'LICENSING.md'), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return ''; } })();
+  const from = lg.indexOf('## Lore, art and music');
+  const covers = from >= 0 ? lg.slice(from, lg.indexOf('It does not cover:', from)) : '';
+  yes('LICENSING.md names generated art among what CC BY-NC-SA 4.0 covers (#9481)', /image generation/.test(covers.replace(/\s+/g, ' ')) && /#9481/.test(covers));
 }
 
 // ---- 6: operator only --------------------------------------------------------------

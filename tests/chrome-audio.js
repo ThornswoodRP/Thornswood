@@ -65,15 +65,20 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
    ms is the whole run's time, Chrome's start with it: on a runner with every
    core busy, Chrome took more than the 20 s its start once had of its own
-   (gate run 41503513653), and a start that is only slow is no failure. */
-async function evaluate(exe, expression, ms) {
+   (gate run 41503513653), and a start that is only slow is no failure.
+
+   seen, when a harness gives it, is { width, height }: the window's size, and
+   what the page's window.shownAt(points) needs. That hands an expression the
+   colour [r, g, b] the screen shows at each [x, y], off a screenshot, which is
+   the only way to know that nothing is painted over a place. */
+async function evaluate(exe, expression, ms, seen) {
   const limit = ms || 60000;
   const by = Date.now() + limit;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-chrome-'));
   const blank = path.join(dir, 'page.html');
   fs.writeFileSync(blank, '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
   const chrome = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
-    '--no-default-browser-check', '--allow-file-access-from-files', '--remote-debugging-port=0',
+    '--no-default-browser-check', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0',
     '--user-data-dir=' + dir, 'about:blank'],
   { stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
@@ -126,11 +131,15 @@ async function evaluate(exe, expression, ms) {
         settle(waiting, m.error ? new Error(JSON.stringify(m.error)) : null, m.result);
       }
     };
-    const late = setTimeout(() => {
-      if (waiting) { settle(waiting, new Error('Chrome gave no answer in ' + Math.round(limit / 1000) + ' s')); }
+    const late = setTimeout(async () => {
+      const w = waiting;
+      if (!w) { return; }
+      waiting = null; // an answer from here on is too late
+      const state = await stillRuns(page.webSocketDebuggerUrl);
+      w.bad(new Error('Chrome gave no answer to ' + w.what + ' in ' + Math.round(limit / 1000) + ' s. ' + state + ' It said:\n' + said));
     }, Math.max(0, by - Date.now()));
     const call = (method, params) => new Promise((ok, bad) => {
-      waiting = { id: ++last, ok: ok, bad: bad };
+      waiting = { id: ++last, what: method, ok: ok, bad: bad };
       ws.send(JSON.stringify({ id: last, method: method, params: params || {} }));
     });
     let value;
@@ -140,11 +149,29 @@ async function evaluate(exe, expression, ms) {
       const went = await call('Page.navigate', { url: fileUrl(blank) });
       if (went.errorText) { throw new Error('Chrome did not open its page: ' + went.errorText); }
       if (!loads.has(went.loaderId)) {
-        await new Promise((ok, bad) => { waiting = { loader: went.loaderId, ok: ok, bad: bad }; });
+        await new Promise((ok, bad) => { waiting = { loader: went.loaderId, what: 'the load of its page', ok: ok, bad: bad }; });
       }
-      const r = await call('Runtime.evaluate', { expression: expression, awaitPromise: true, returnByValue: true });
-      if (r.exceptionDetails) { throw new Error('the page threw: ' + JSON.stringify(r.exceptionDetails)); }
-      value = r.result.value;
+      const run = async (text) => {
+        const r = await call('Runtime.evaluate', { expression: text, awaitPromise: true, returnByValue: true });
+        if (r.exceptionDetails) { throw new Error('the page threw: ' + JSON.stringify(r.exceptionDetails)); }
+        return r.result.value;
+      };
+      if (seen) {
+        await call('Emulation.setDeviceMetricsOverride', { width: seen.width, height: seen.height, deviceScaleFactor: 1, mobile: false });
+        // One thing is waited for at a time, so the expression stops where it
+        // asks for a picture and goes on once it is handed one.
+        await run('window.shownAt = (points) => new Promise((ok, bad) => { window.__asked({ points, ok, bad }); }); ' +
+          'window.__next = () => new Promise((ok) => { window.__asked = (a) => { window.__ask = a; ok(true); }; window.__over = () => ok(false); }); ' +
+          'window.__step = window.__next(); 0');
+        await run('window.__done = (0, eval)(' + JSON.stringify(expression) + '); Promise.resolve(window.__done).then(() => window.__over(), () => window.__over()); 0');
+        while (await run('window.__step')) {
+          const shot = await call('Page.captureScreenshot', { format: 'png' });
+          await run('window.__step = window.__next(); (' + coloursAt + ')(' + JSON.stringify(shot.data) + ', window.__ask); 0');
+        }
+        value = await run('window.__done');
+      } else {
+        value = await run(expression);
+      }
     } finally {
       clearTimeout(late);
     }
@@ -153,6 +180,31 @@ async function evaluate(exe, expression, ms) {
   } finally {
     await close(chrome, exited, browserWs, dir);
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/* What a page that gave no answer is doing, asked over a connection of its
+   own: a page that still runs script waits for something its expression
+   started, and one that does not is stopped itself (#9986). */
+async function stillRuns(pageWs) {
+  let ws = null, over = null;
+  const answer = new Promise((ok, bad) => {
+    over = setTimeout(() => ok(null), 5000);
+    ws = new WebSocket(pageWs);
+    ws.onerror = () => bad(new Error('no DevTools socket'));
+    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true,
+      expression: 'document.readyState + ", " + document.visibilityState + ", " + Math.round(performance.now()) + " ms old"' } }));
+    ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id === 1) { ok(m); } };
+  });
+  try {
+    const m = await answer;
+    if (!m) { return 'Asked again, the page ran no script for 5 s.'; }
+    return 'Asked again, the page still runs script (' + (m.result && m.result.result ? m.result.result.value : JSON.stringify(m.error)) + ').';
+  } catch (e) {
+    return 'The page could not be asked again: ' + e.message + '.';
+  } finally {
+    clearTimeout(over);
+    if (ws) { ws.close(); }
   }
 }
 
@@ -184,6 +236,20 @@ async function close(chrome, exited, browserWs, dir) {
     'if ($left.Count) { \'still running on the profile: \' + (($left | ForEach-Object { $_.Name + \' \' + $_.ProcessId }) -join \', \'); exit 1 }'],
   { encoding: 'utf8', env: Object.assign({}, process.env, { TS_CHROME_DIR: path.basename(dir) }) });
   if (r.status !== 0) { throw new Error('Chrome left processes on its profile after it closed: ' + ((r.stdout || '') + (r.stderr || '')).trim()); }
+}
+
+/* In the page: the colours of a screenshot at the points an expression asked for. */
+function coloursAt(png, ask) {
+  const picture = new Image();
+  picture.onerror = () => ask.bad(new Error('the screenshot could not be read'));
+  picture.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = picture.width; c.height = picture.height;
+    const at = c.getContext('2d');
+    at.drawImage(picture, 0, 0);
+    ask.ok(ask.points.map((p) => Array.from(at.getImageData(Math.round(p[0]), Math.round(p[1]), 1, 1).data).slice(0, 3)));
+  };
+  picture.src = 'data:image/png;base64,' + png;
 }
 
 /* The address a page in evaluate reads a file at. */

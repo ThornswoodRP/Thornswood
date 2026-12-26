@@ -188,7 +188,7 @@ changes the files Thornswood hands out, not their code.
 Velopack also puts programs of its own in the install, which the launcher's
 build does not compile: `Update.exe` and the small `Thornswood.exe` that
 starts the launcher from `current\`, which `vpk` 1.2.161 packs
-(`.github\workflows\merge-release.yml`, `VPK_VERSION`), and `Setup.exe`, the
+(`.github\actions\build-release\action.yml`, `VPK_VERSION`), and `Setup.exe`, the
 download that installs it. They are Velopack's own, written in Rust, under
 the same MIT licence as the package, and built with Rust crates of others
 (221, counting the ones used only while building). Velopack's repository carries no notices file for those, so
@@ -267,8 +267,8 @@ needs no WebView2 Runtime on the machine.
 | Package | Version | What voice uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
 | Concentus | 2.2.3 | Opus, the voice codec, written in C# | Opus's three-clause BSD licence, the package's `LICENSE` file | `48a1a1201fac2d277c3bb7f2c1be360b4183b8cc02b9d0c99bda6a93b6492907` |
-| SharpSRTP | 0.6.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `e90c6b2649ed71f6e0f09c6ee62bb7e4b9c260b187133af06a70f8bf5d42fc28` |
-| SharpDTLS | 0.0.2 | A DTLS dependency of SharpSRTP | MIT | `b257e9af8939e7ce7175b8aa2b79d564df28c4b2f78ec7fec87b49b24e867a68` |
+| SharpSRTP | 0.7.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `88c16e007d5c05245db14b5b9f9ff3a3ecb1d531e09cce5181da807ce46d15cb` |
+| SharpDTLS | 0.1.0 | A DTLS dependency of SharpSRTP | MIT | `4e4e3a5b77d2216ca7867547dc3b2445e54a69f49ed3e330855284ad4b6cd23a` |
 | BouncyCastle.Cryptography | 2.7.0 | The DTLS and cipher code SharpSRTP is built on | MIT | `f091ffccab4d03993e660bace277659a79dee0972f54d7f1f4bd46d680966241` |
 
 The build takes these assemblies out of them:
@@ -276,8 +276,8 @@ The build takes these assemblies out of them:
 | File | Where it sits in the package | sha256 |
 |---|---|---|
 | `Concentus.dll` | `lib\net8.0` | `67e934432758c6418de02463cd2a582f788efd460f2aaa60d5ee08c706fd7915` |
-| `SharpSRTP.dll` | `lib\net10.0` | `5bed555309453dccec0398b7499f3bc158001d2fe515d556ab06aa2ccfe040e5` |
-| `SharpDTLS.dll` | `lib\net10.0` | `8d93adf1c2d00d53b89a4c6b502ee8b309d283c4f31a955d9d2994f55e8bcb87` |
+| `SharpSRTP.dll` | `lib\net10.0` | `8d1b178c974fa8d87cc8279959df2fc25597990e21849100a2061cae58d91035` |
+| `SharpDTLS.dll` | `lib\net10.0` | `728aefb370d7e4d688d7680f6ba6a1dd3582df277a8b1bb0e42d44a9f422b35c` |
 | `BouncyCastle.Cryptography.dll` | `lib\net6.0` | `ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5` |
 
 The sources from the packages’ nuspec files:
@@ -290,9 +290,9 @@ The sources from the packages’ nuspec files:
   `VoicePeer.cs` and `VoiceSession.cs` turn off Concentus's search for a
   native Opus on the machine, so the launcher runs no Opus but this one.
 - SharpSRTP, by Lukas Volf: https://github.com/jimm98y/SharpSRTP at commit
-  `4a7015bc` (in full, `4a7015bc8b1fa198bf0f25a4f46651d0022af899`).
+  `342c74c9` (in full, `342c74c95b6d1b6e4d087057adde783a4f7c9e7d`).
 - SharpDTLS, by Lukas Volf: https://github.com/jimm98y/SharpDTLS at commit
-  `2d9ce3c5` (in full, `2d9ce3c5a849f3d79fdce5545a31af9c6a996e58`).
+  `d99c5bf7` (in full, `d99c5bf78abe47057dc639df72e1c980ec142a9a`).
 - BouncyCastle.Cryptography, by the Legion of the Bouncy Castle:
   https://github.com/bcgit/bc-csharp at commit `4007498b` (in full,
   `4007498b13582d90ee1eda5d9920c324428b98b3`). SharpSRTP and SharpDTLS require
@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `fb505720` (in full, `fb505720f40dc715cf8a742539b095b16a33699f`). That
+commit `fea6ecdc` (in full, `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...fb505720.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -711,11 +711,11 @@ and the fonts, sounds and pictures beside it from the fork's `skymp5-front`
 at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
-67 files, 8,672,783 bytes, from commit
-`fb505720`, the commit the client record names.
-Its build.js is 2,441,338
+67 files, 8,672,722 bytes, from commit
+`fea6ecdc`, the commit the client record names.
+Its build.js is 2,441,277
 bytes, sha256
-`aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b`, and every
+`57ab3d6a699024565bfff8e6e5694feed2a336b300244f744da76037ee512663`, and every
 <!-- /engine-pin:front -->
 font in it is one the record names. From `b21c4eb9` to `befb8364` the one
 change in what webpack builds is fork pull request 41: Big Shoulders in
@@ -812,7 +812,7 @@ full text.
 
 Thornswood publishes this itself, as its own mod: Nexus Mods mod 192762,
 https://www.nexusmods.com/skyrimspecialedition/mods/192762, by EvilPatrick06.
-Revision 16, the newest published revision in the repository's numbering and
+Revision 18, the newest published revision in the repository's numbering and
 the one `records\collection.json` follows, carries version 1.0.1, file
 823485, uploaded on 20 October, and it is not optional. Revision 3 was the
 first to carry that file, and none since has moved it
@@ -1010,11 +1010,11 @@ collection and Vortex's staging folder on the shipping machine:
   (docs\COLLECTION-REVISION-2.md), so nothing in the collection reads this
   file now.
 - `SKSE\Plugins\OpenAnimationReplacer.ini`: the settings file Open Animation
-  Replacer (mod 92109, in the collection) writes, holding the values Thornswood
-  wants. It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
+  Replacer (mod 92109) writes, holding the values Thornswood
+  wanted. Patrick took the mod out of the collection on 20 Dec 2026 (#9569). It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
   Nexus file 798222, in revision 5) hold only `OpenAnimationReplacer.dll` and
-  its `.pdb`. The two values Thornswood needs the launcher writes into it on
-  every Play (`launcher\app\Enforce.cs`).
+  its `.pdb`. Until the mod left, the launcher wrote the two values Thornswood
+  needed into it on every Play.
 - The four face files: the face meshes and face tints the Creation Kit exports
   for two people Fishing In Skyrim Special Edition (mod 47618, in the
   collection) adds, Rybek Kupiecski (`FishingVendorPolish`, 00025905) and
@@ -1279,10 +1279,19 @@ Thornswood's own collision (`FromGameBoard.cs`). `Ship-Rules.ps1`
 `$ShipMadeFromGame` keeps the three out of every pack, release record and
 installer, and the terms page says Thornswood ships no game files.
 
+The launcher makes Skyrim's one-handed weapons that hang from a belt loop the
+same way (#9742). A model only carries a loop for the right hip, so one held in
+the left hand left its loop floating beside the left one. Each model is the
+game's own with that loop put in a second time, turned over for the left hip,
+which is where Simple Dual Sheath looks for it. The repository holds the paths,
+sizes and sha256s (`FromGameLoopList.cs`, written by
+`scripts\mods\Build-HandLoops.py`) and the code that adds the loop
+(`FromGameLoops.cs`), and `$ShipMadeGameLoops` keeps the models out the same way.
+
 Bethesda's terms for Skyrim Special Edition mods are the Creation Kit End User
 License Agreement (https://store.steampowered.com/eula/1946180_eula_0, Steam
 app 1946180), read on 19 October 2026 for #2792. What it says that bears on
-these three files:
+these files:
 
 - Its preamble: "Any rights not granted to You in this Agreement are reserved
   by ZeniMax."
@@ -1364,9 +1373,10 @@ expired6978's RaceMenu SE 0.4.20 (Nexus Mods mod 19080) draws the character
 creation menu, `interface\racesex_menu.swf` in `RaceMenu.bsa`. Its page
 says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
-way, without its four tabs, its ALL, COLORS, MAKEUP and paint categories, and
-the sliders Papyrus adds other than Height (#7087). `$ShipMadeFromMods` keeps
-the movie out of packs.
+way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
+the sliders Papyrus adds other than Height (#7087), and with each color slider
+in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
 settings file (Nexus Mods mod 120075, file 806802, which revisions 4 and 5
@@ -1583,15 +1593,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `fb505720f40dc715cf8a742539b095b16a33699f` on the public fork. The
+  name `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...fb505720. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `e97c0cac10cbbbe94f54ac931f5c2af38c9a50794e08eadd257ff723f194a918`, built
-  2026-12-21T02:45:06Z. This is the recorded next release, not a deployment
+  is `b1f609f626c004a68d6c68f83b61012be7597c4bd0a20481b4a55955f4e2971a`, built
+  2026-12-24T05:23:56Z. This is the recorded next release, not a deployment
   claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1669,7 +1679,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/fb505720f40dc715cf8a742539b095b16a33699f
+https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08
 
 For the engine Main runs until then:
 
@@ -1872,7 +1882,7 @@ redistributed to you under the same terms of the general Opus license dictated a
 ## SharpSRTP licence
 
 The text of `LICENSE` in https://github.com/jimm98y/SharpSRTP at commit
-`4a7015bc`, the commit SharpSRTP 0.6.0's nuspec names.
+`342c74c9`, the commit SharpSRTP 0.7.0's nuspec names.
 
 ```
 MIT License
@@ -1900,7 +1910,8 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The text of `LICENSE` in https://github.com/jimm98y/SharpDTLS at commit
+`d99c5bf7`, the commit SharpDTLS 0.1.0's nuspec names.
 
 ```text
 MIT License

@@ -83,7 +83,7 @@ Yes 'C  and the check throws when it names no build, rather than expanding an em
 Yes 'C  and an empty build line counts as a problem' ($check.Contains('-match "^\`$wantBuild\s*=\s*' + "''" + '"'))
 
 # ---- D ----------------------------------------------------------------------
-foreach ($v in 'AsSystem', 'mostSet', 'expectBuild') {
+foreach ($v in 'AsSystem', 'mostSet', 'expectBuild', 'forwardSet') {
     $lines = $check -split "`n" | Where-Object { $_ -notmatch ('^\$' + $v + '\s*=') }
     $m2 = @(Missing ($lines -join "`n"))
     Yes ("D  with `$$v taken out, A names it") ($m2 -contains $v)

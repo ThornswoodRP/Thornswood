@@ -108,6 +108,7 @@
     <Compile Include="$(ThornswoodApp)Downgrade.cs" />
     <Compile Include="$(ThornswoodApp)Failure.cs" />
     <Compile Include="$(ThornswoodApp)FromGameArchive.cs" />
+    <Compile Include="$(ThornswoodApp)FromGameLoopList.cs" />
     <Compile Include="$(ThornswoodApp)GitHub.cs" />
     <Compile Include="$(ThornswoodApp)Http.cs" />
     <Compile Include="$(ThornswoodApp)Icons.cs" />
@@ -126,6 +127,7 @@
     <Compile Include="$(ThornswoodApp)Progress.cs" />
     <Compile Include="$(ThornswoodApp)ReleaseManifest.cs" />
     <Compile Include="$(ThornswoodApp)Secrets.cs" />
+    <Compile Include="$(ThornswoodApp)Reach.cs" />
     <Compile Include="$(ThornswoodApp)Signature.cs" />
     <Compile Include="$(ThornswoodApp)SkyMp.cs" />
     <Compile Include="$(ThornswoodApp)Steam.cs" />

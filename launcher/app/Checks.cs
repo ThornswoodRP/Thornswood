@@ -843,7 +843,7 @@ namespace Thornswood
         public static bool TakesNoPlace(string name)
         {
             if (name.EndsWith(".esl", StringComparison.OrdinalIgnoreCase)) return true;
-            return IsLight(Path.Combine(Paths.Game, "Data\\" + name));
+            return IsLight(Path.Combine(Paths.Game, "Data", name));
         }
 
         /// <summary>

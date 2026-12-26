@@ -36,7 +36,7 @@ from bot_restarts import announcements_channel
 # The body is the notice. A line holding only <!-- next message --> starts
 # another message, so one issue can be a flyer's text in several parts, each
 # under Discord's 2,000 characters. A message may start with one picture
-# line, ![its description](https://thornswood.net/news-<name>.png), a
+# line, [its description](https://thornswood.net/news-<name>.png), a
 # picture the site serves (docs/NEWS-PICTURES.md has the names): the bot
 # fetches it and sends it as a file with that description, which Discord
 # reads out to screen readers, and the message's words under it. Until the
@@ -84,8 +84,10 @@ PUBLIC_MESSAGES_MAX = 10
 PUBLIC_DESCRIPTION_MAX = 1024
 PUBLIC_PICTURE_BYTES = 8 * 1024 * 1024
 NEXT_MESSAGE = re.compile(r'^[ \t]*<!--\s*next message\s*-->[ \t]*$', re.M | re.I)
+# With or without a "!" in front: a cloud session's way to GitHub takes it off
+# (#10144).
 PICTURE_LINE = re.compile(
-    r'!\[([^\]\r\n]+)\]\((https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp)))\)')
+    r'!?\[([^\]\r\n]+)\]\((https://thornswood\.net/(news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp)))\)')
 PICTURE_TYPES = ('image/png', 'image/jpeg', 'image/webp')
 
 
@@ -126,12 +128,12 @@ def notice_messages(body):
             continue
         first, _, rest = part.partition('\n')
         picture = None
-        if first.strip().startswith('!['):
-            m = PICTURE_LINE.fullmatch(first.strip())
+        m = PICTURE_LINE.fullmatch(first.strip())
+        if m or first.strip().startswith('!['):
             description = m.group(1).strip() if m else ''
             if not m or not description:
                 problems.append('Message %d starts with a picture line that is not '
-                                '![its description](https://thornswood.net/news-<name>.png).'
+                                '[its description](https://thornswood.net/news-<name>.png).'
                                 % n)
                 continue
             if len(description) > PUBLIC_DESCRIPTION_MAX:
@@ -140,7 +142,7 @@ def notice_messages(body):
                                 % (n, len(description), PUBLIC_DESCRIPTION_MAX))
             picture = {'url': m.group(2), 'name': m.group(3), 'description': description}
             part = rest.strip()
-        if PICTURE_LINE.search(part):
+        if any(PICTURE_LINE.fullmatch(line.strip()) for line in part.split('\n')):
             problems.append('Message %d has a picture line below its first line; '
                             'a picture goes on the first line of its message.' % n)
         if len(part) > PUBLIC_MESSAGE_MAX:

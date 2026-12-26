@@ -348,9 +348,7 @@ class Thornswood(TrustedClient):
         from bot_uptime import uptime_ping
         from bot_holds import HoldPanel
         from bot_pings import PingPanel
-        from bot_see_all import SeeAllPanel
-        from bot_offices import OfficePanel
-        from bot_factions import FactionPanel
+        from bot_logos import LogoButton
         from bot_problems import ProblemPanel
         # First, so a site that is slow to answer below cannot delay it.
         asyncio.create_task(heartbeat())      # for the watchdog, #449
@@ -369,9 +367,7 @@ class Thornswood(TrustedClient):
         self.add_view(TicketTools())          # and so does Close on every old ticket
         self.add_view(HoldPanel())            # and the hold buttons
         self.add_view(PingPanel())            # and the ping buttons in #welcome
-        self.add_view(SeeAllPanel())          # and staff's see-all button (#7535)
-        self.add_view(OfficePanel())          # and a Jarl's office buttons (#2551)
-        self.add_view(FactionPanel())         # and a faction Leader's member buttons (#3317)
+        self.add_dynamic_items(LogoButton)    # and Approve and Refuse on every logo picture (#9838)
         self.add_view(ProblemPanel())         # and Report a problem in #test-findings (#3155)
 
 
@@ -433,7 +429,7 @@ def as_typed(v, n=1000):
 
 
 # ------------------------------------------------------------------ site --
-def push(kind, title, detail, by, discord_id, rules=None):
+def push(kind, title, detail, by, discord_id, rules=None, thread=None):
     """Send a ticket to the site. Runs off the event loop.
 
        True means the site confirmed a save. False means the request was not
@@ -446,7 +442,11 @@ def push(kind, title, detail, by, discord_id, rules=None):
        {'said': their words, 'yes': whether it read as a yes}, or None on a
        ticket that does not ask it. The site keeps the latest one against the
        Discord id (#428), because the inbox is trimmed and the record of who
-       accepted the rules should not be."""
+       accepted the rules should not be.
+
+       thread is the id of the ticket's thread as text, '' when it has none.
+       The inbox row keeps it, so the row is done when the ticket closes
+       (bot_inbox.py)."""
     if not KEY:
         # Silent for as long as this has existed, which means a bot with no key
         # set looked exactly like a working one: the thread appeared, the site
@@ -460,6 +460,8 @@ def push(kind, title, detail, by, discord_id, rules=None):
     }
     if rules is not None:
         sent['rules'] = rules
+    if thread is not None:
+        sent['thread'] = thread
     body = json.dumps(sent).encode()
     # The key in the header lets the site turn a request away before it reads
     # the body (#7921); the body's key is for a site from before.

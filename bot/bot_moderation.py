@@ -59,6 +59,7 @@ _MOD_DID = {
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',
+    'watchtrade': 'watched a trade %s was in',
     # From the site's live page (#9079): a line to one person, and one to
     # everybody in the world, said in why. Kick, warn, silence and unsilence
     # from there are the rows above, marked from the site.
@@ -71,8 +72,10 @@ _MOD_DID = {
     'gameclock': 'changed the realm game clock',
     'worldnpcrules': 'changed a World NPC rule',
     'habitat': 'changed an outdoor habitat rule',
-    'merchantcontribution': 'submitted a funded merchant contribution',
+    'trader': 'changed a guild trader',
+    'quest': 'changed a staff quest',
     'dungeonpopulation': 'changed a dungeon population',
+    'dungeonrest': 'opened a dungeon or started its cooldown',
     'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
@@ -93,9 +96,13 @@ _MOD_DID = {
     'pk': 'killed %s for good (PK), quietly',
     # An admin undoing a PK made by mistake (#1010, 29 September).
     'unpk': 'undid the PK of %s, so the character can be played again',
+    # Held in a realm for a set time (#9812); the why names the realm, until
+    # when and the reason.
+    'banish': 'banished %s',
+    'unbanish': 'ended the banishment of %s',
     'note': 'wrote a note on %s',
     'docsave': 'saved page %s',
-    'inboxdismiss': 'marked inbox report not doing this: %s',
+    'inboxdone': 'marked inbox report %s done',
     'inboxreopen': 'reopened inbox report %s',
     'inboxdelete': 'deleted inbox report %s',
     'uploaddelete': 'deleted upload %s',
@@ -129,6 +136,19 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    # Staff on Staff, People in the Esc menu (#9837): the why names the claim,
+    # the board, the plot or the gift, with what it was and what it is now.
+    'rename claim': 'renamed a claim of %s',
+    'assign claim': 'gave a claim to %s',
+    'extend claim': 'gave more days to a claim of %s',
+    'change locks': 'changed the locks on a claim of %s',
+    'forgive rent': 'forgave rent owed by %s',
+    'ripen plot': 'ripened a farm plot of %s',
+    'clear plot': 'cleared a farm plot of %s',
+    'change progression': 'changed the progression of %s',
+    'refuse gift': 'said no to a gift for %s',
+    'board post': 'posted on the notice boards',
+    'board takedown': 'took a notice down from a board',
     'event': 'managed a roleplay event',
     'resetprogression': 'reset progression settings for %s',
     'shiproutes': 'confirmed changes to the ship routes',

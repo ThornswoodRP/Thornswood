@@ -192,7 +192,8 @@ import bot_rules_gate  # noqa: E402,F401
 import bot_pings  # noqa: E402,F401
 import bot_see_all  # noqa: E402,F401
 import bot_offices  # noqa: E402,F401
-import bot_factions  # noqa: E402,F401
+import bot_panels_down  # noqa: E402,F401
+import bot_logos  # noqa: E402,F401
 import bot_test_filters  # noqa: E402,F401
 import bot_testing  # noqa: E402,F401
 import bot_github  # noqa: E402,F401
@@ -208,6 +209,8 @@ import bot_game_announcements  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
+import bot_inbox  # noqa: E402,F401
+import bot_inbox_backlog  # noqa: E402,F401
 import bot_marks  # noqa: E402,F401
 import bot_posts  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401

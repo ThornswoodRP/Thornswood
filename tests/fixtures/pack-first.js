@@ -1,4 +1,5 @@
 'use strict';
+const { answers } = require('../stand-in-engine');
 /*
   tests/fixtures/pack-first.js
 
@@ -11,7 +12,8 @@
   save that keeps up with every write, so a move lands as it is made. That
   is the world these harnesses test, where nobody restarts mid-move. What
   a held back save and a restart do is tests/test-4901-pack-first.js.
-  It keeps what the pretend engine already has, and reads the person's
+  It keeps what the harness's engine answers itself, takes the place of a
+  quiet answer (stand-in-engine.js, #9753), and reads the person's
   profile from mp.get(id, 'profileId') unless it answers getNpcAIState.
 
   pieces(prop) is the source a harness that lifts single functions out of
@@ -21,6 +23,8 @@
   what it needs for is never called. A harness that pays somebody calls
   packTick after the move, as the server's tick does.
 */
+
+const COURT_GOLD = require('./court-gold');
 
 function receipts(mp) {
   const live = new Map();
@@ -32,17 +36,17 @@ function receipts(mp) {
     return /^thornswood[A-Za-z]+Debit$/.test(String(key))
       ? markers.get(id + ':' + key) ?? null : get(id, key);
   };
-  if (typeof mp.makeProperty !== 'function') { mp.makeProperty = function () {}; }
-  const descOf = typeof mp.getDescFromId === 'function' ? mp.getDescFromId.bind(mp) : null;
+  if (!answers(mp, 'makeProperty')) { mp.makeProperty = function () {}; }
+  const descOf = answers(mp, 'getDescFromId') ? mp.getDescFromId.bind(mp) : null;
   mp.getDescFromId = function (id) {
     const d = descOf ? descOf(id) : (Number(id) >>> 0).toString(16);
     ids.set(String(d), Number(id) >>> 0);
     return d;
   };
-  if (typeof mp.getIdFromDesc !== 'function') {
+  if (!answers(mp, 'getIdFromDesc')) {
     mp.getIdFromDesc = function (desc) { return ids.get(String(desc)) || 0; };
   }
-  if (typeof mp.getNpcAIState !== 'function') {
+  if (!answers(mp, 'getNpcAIState')) {
     mp.getNpcAIState = function (id) {
       let pid = 0;
       try { pid = Number(mp.get(id, 'profileId')) || 0; } catch (e) { pid = 0; }
@@ -104,6 +108,8 @@ function pieces(prop) {
   return [
     cut(prop, '  // -- pack first (#4901), begin --', '  // -- pack first (#4901), end --'),
     cut(prop, '  function goldCut(', '\n  }\n'),
+    // The court's share of a board fee, and what its history calls it (#9846).
+    cut(prop, '  var HOLD_TOWN = {', '};'), cut(prop, '  function boardFeeWhat(', '\n  }\n'), COURT_GOLD.pieces(prop),
     LANDINGS.map(function (n) { return cut(prop, '  function ' + n + '(', '\n  }\n'); }).join('\n'),
     OWING.map(function (n) { return cut(prop, '  function ' + n + '(', '\n  }\n'); }).join('\n'),
     'var debits = [];',

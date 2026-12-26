@@ -55,6 +55,40 @@
   asked from the cloud while the deploy agent's content build ran (about
   six minutes after each merge to main) was refused, not run after it.
 
+  A TRIAL STEPS BEHIND A RELEASE'S BUILD (#10053). Build-Content -Stations
+  measures the crafting stations for a pull request, takes about 20 minutes,
+  and no release waits for it. When its turn comes while a release waits for
+  its content build (main's, or a hotfix's), it steps behind that build, is
+  told so, and has the next turn once that build's has ended. It is held to
+  the same question again then, so a newer ask goes before it too. What a
+  release waits for is read in two places: the callers in line here, and,
+  because the deploy agent brings its asks here one at a time, the newest
+  Deployments to Content on GitHub that have no status yet. When GitHub does
+  not say, the trial is refused with that reason: whether it would hold up a
+  release is then not known.
+  WHY. On 22 Dec 2026 a trial came 11 seconds after main asked for its build,
+  while a queued merge's build ran. The agent could bring main's ask here only
+  a minute after that build ended, behind the trial, so the release waited 18
+  minutes for a measurement.
+  A MERGE GROUP WAITS TOO, AND A RUNNING TRIAL GIVES WAY (#9130). A merge
+  group's checks wait for the box's build of that merge (#6879), so the build
+  of a merge the queue holds now goes before a trial as a release's does: its
+  ask on GitHub, while its commit heads a branch of the merge queue, and its
+  caller in line here. A trial that runs when a release's build, or such a
+  merge's, comes into line here is ended with everything it started, told
+  why, and has the next turn once that build has ended; it starts again from
+  the beginning, since it keeps nothing until its end. The line is looked at
+  every five seconds while it runs.
+  WHY. On 23 Dec 2026 a trial took the lane at 12:15 PM Mountain and held it
+  for 45 minutes. Four queued merges' builds waited behind it, a merge group
+  waited 50 minutes for its build and was dropped from the queue, and the
+  build at the head of that line was refused three seconds after its turn
+  came, its group having left the queue meanwhile.
+  WHAT IS LEFT. The agent says in_progress on GitHub a moment before it
+  connects here. A trial whose turn comes inside that moment sees an ask that
+  is taken and no caller for it, as it does while a finished build is put up,
+  and runs; once the agent's caller is in line, it gives way as above.
+
   TWO LANES (#6231). Beside that pipe the read lane listens on \\.\pipe\thornswood-gate-read, in a
   runspace of this same process, with a checkout of its own,
   C:\Thornswood-Gate\repo-read. It answers a ping, saying what the
@@ -113,9 +147,9 @@ $LaneTag = if ($Lane -eq 'read') { ' read' } else { '' }
 # What the lanes share: whether the process is handing over, what the change
 # lane runs now (a ping says it), the callers in line for it, how many
 # callers it has taken and not yet answered (Owed, under TurnLock), the same
-# three for the read lane (ReadHolds, ReadLine, ReadOwed), and one lock for
-# gate.log.
-if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); ReadHolds = ''; ReadOwed = 0; ReadLine = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
+# three for the read lane (ReadHolds, ReadLine, ReadOwed), how many trials
+# stand behind a release's build (Behind), and one lock for gate.log.
+if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); Behind = 0; ReadHolds = ''; ReadOwed = 0; ReadLine = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
 # One change to Owed (or ReadOwed), under its lock; returns what it was before.
 function Step-Owed([int]$By, [string]$Key = 'Owed') {
     [Threading.Monitor]::Enter($Shared.TurnLock)
@@ -223,10 +257,27 @@ function Invoke-Short([string]$File, [string[]]$Words) {
     return [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE }
 }
 
+# A child the gate ends, with everything it started: its own tree, and the
+# limited run's scheduled task (scripts/mods/OnBox.ps1, THE LIMITED RUN),
+# which runs outside that tree and whose own run would have taken it away
+# had it ended by itself. Only the change lane runs a content tool, so a
+# limited run left when its child is ended is that child's.
+function Stop-Child($Process) {
+    Invoke-Short "$env:SystemRoot\System32\taskkill.exe" @('/T', '/F', '/PID', [string]$Process.Id) | Out-Null
+    $Process.WaitForExit(30000) | Out-Null
+    if ($Lane -ne 'change') { return }
+    foreach ($t in @(Get-ScheduledTask -TaskName 'Thornswood Limited Build' -ErrorAction SilentlyContinue)) {
+        try { Stop-ScheduledTask -InputObject $t -ErrorAction Stop } catch { <# one not running cannot be stopped; it is taken away next #> }
+        Unregister-ScheduledTask -InputObject $t -Confirm:$false
+        Send '| and the limited run it had started'
+    }
+}
+
 # One program to its end, its output sent line by line as it comes and its
 # errors after it. Returns its exit code; -1 when it outlived $Minutes and
 # was ended with everything it started.
-function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Minutes) {
+function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Minutes, [scriptblock]$Yield = $null) {
+    $script:Yielded = ''
     $si = New-Object Diagnostics.ProcessStartInfo
     $si.FileName = $File
     $si.Arguments = Join-ThornswoodGateArgs $Words
@@ -251,13 +302,26 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     # The clock is read on every pass, a line or no line: a verb that prints
     # at least once a second never left the read without a line, so it was
     # never stopped and held the pipe for as long as it ran (#4868).
+    $looked = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
         if ((Get-Date) -gt $until) {
             Send ('| the gate ended it: it ran past its ' + $Minutes + ' minutes')
-            Invoke-Short "$env:SystemRoot\System32\taskkill.exe" @('/T', '/F', '/PID', [string]$p.Id) | Out-Null
-            $p.WaitForExit(30000) | Out-Null
+            Stop-Child $p
             Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended -1, past its ' + $Minutes + ' minutes, after ' + $clock.ElapsedMilliseconds + ' ms')
             return -1
+        }
+        # A trial gives the lane to a build a release or a merge group waits
+        # for (#9130), looked for every five seconds.
+        if ($Yield -and $looked.Elapsed.TotalSeconds -ge 5) {
+            $looked.Restart()
+            $to = & $Yield
+            if ($to) {
+                Send ('| the gate ended it: ' + $to + ' goes first')
+                Stop-Child $p
+                Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended -2, for ' + $to + ', after ' + $clock.ElapsedMilliseconds + ' ms')
+                $script:Yielded = $to
+                return -2
+            }
         }
         if ($next.Wait(1000)) {
             if ($null -eq $next.Result) { break }
@@ -375,7 +439,89 @@ function Send-File([string]$Path, [string]$Name) {
     Send ('@FILEEND ' + $Name + ' ' + $sha)
 }
 
-function Invoke-Request($Pipe, [bool]$Waited = $false) {
+# How the gate asks GitHub: the repository's API and the headers. gate.json
+# names no api on the box; a harness names its own. The repository is
+# public, so this carries no sign in.
+function Get-GateApi {
+    if ($Cfg.PSObject.Properties['api']) { return [string]$Cfg.api }
+    if ([string]$Cfg.remote -match '^ssh://git@ssh\.github\.com:443/([A-Za-z0-9-]+/[A-Za-z0-9._-]+?)(?:\.git)?$') { return 'https://api.github.com/repos/' + $Matches[1] }
+    throw ('gate.json''s remote is no GitHub repository: ' + $Cfg.remote)
+}
+$GateAsk = @{ UseBasicParsing = $true; TimeoutSec = 30; Headers = @{ 'User-Agent' = 'thornswood-gate'; Accept = 'application/vnd.github+json' } }
+
+# The commits of the merge groups the queue holds now. Throws when GitHub does
+# not answer.
+function Get-QueueHeads {
+    return @(Get-ThornswoodGateQueueHeads (Invoke-RestMethod @GateAsk -Uri ((Get-GateApi) + '/git/matching-refs/heads/gh-readonly-queue/main/')))
+}
+
+# What a caller in line here asks for that goes before a trial, in words, or
+# '' when none does: a release's content build, or the build of a merge the
+# queue holds, $Heads (#9130). A queued merge's build whose group has left
+# the queue is refused unbuilt, so it holds nothing up.
+function Get-LineBuildWait([string[]]$Heads) {
+    foreach ($t in $Shared.Line.ToArray()) {
+        if ($t.Read.Status -ne 'RanToCompletion') { continue }
+        $line = Read-RequestLine $t.Read.Result
+        $part = Get-ThornswoodGateContentPart $line
+        if ($part -ceq 'release') { return 'the content build a release waits for, which is in line here' }
+        if ($part -ceq 'queued' -and $Heads -ccontains (Get-ThornswoodGateQueuedCommit $line)) { return 'the content build of a merge the merge queue holds, which is in line here' }
+    }
+    return ''
+}
+
+# What goes before a trial, in words, or '' when nothing does (A TRIAL STEPS
+# BEHIND above): a content build a release or a merge group waits for.
+# GitHub is asked before the line is read, so an ask the agent takes between
+# the two is seen in line. Throws when GitHub does not answer.
+function Get-ReleaseWait {
+    $api = Get-GateApi
+    $heads = Get-QueueHeads
+    $asks = Invoke-RestMethod @GateAsk -Uri ($api + '/deployments?environment=Content&per_page=100')
+    foreach ($d in @(Get-ThornswoodGateReleaseAsks $asks $heads)) {
+        $said = Invoke-RestMethod @GateAsk -Uri ($api + '/deployments/' + [long]$d.id + '/statuses?per_page=1')
+        if (-not @($said | Where-Object { $_.state }).Count) {
+            $p = $d.payload
+            if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
+            $what = if ($p -and $p.queued) { 'the content build of a merge the merge queue holds' } else { 'the content build a release asked for' }
+            return ($what + ' (Deployment ' + [long]$d.id + '), which the deploy agent has yet to bring here')
+        }
+    }
+    return (Get-LineBuildWait $heads)
+}
+
+# While a trial runs: what in line goes before it, or ''. The queue's heads
+# are read from GitHub at most every 30 seconds, and only while a queued
+# merge's build is in line; when GitHub does not answer, that build goes
+# first, since a merge group may be waiting for it.
+function Get-YieldTo {
+    $queuedInLine = $false
+    foreach ($t in $Shared.Line.ToArray()) {
+        if ($t.Read.Status -ne 'RanToCompletion') { continue }
+        $part = Get-ThornswoodGateContentPart (Read-RequestLine $t.Read.Result)
+        if ($part -ceq 'release') { return 'the content build a release waits for, which is in line here' }
+        if ($part -ceq 'queued') { $queuedInLine = $true }
+    }
+    if (-not $queuedInLine) { return '' }
+    if (-not $script:HeadsAt -or ((Get-Date) - $script:HeadsAt).TotalSeconds -ge 30) {
+        try { $script:Heads = @(Get-QueueHeads) } catch { return ('the content build of a merge the merge queue may hold, which is in line here (GitHub did not say which merges it holds: ' + $_.Exception.Message + ')') }
+        $script:HeadsAt = Get-Date
+    }
+    return (Get-LineBuildWait $script:Heads)
+}
+
+# The line a caller's request holds, or $null when it is not one LINE.
+function Read-RequestLine([string]$First) {
+    if ($First -notmatch '^LINE ([A-Za-z0-9+/=]{0,1200})$') { return $null }
+    try { return $Utf8.GetString([Convert]::FromBase64String($Matches[1])) } catch { return $null }
+}
+
+# One caller's turn: $Turn is its pipe, whether it waited, and the read of
+# its request, begun as it came in line. Sets $Turn.Behind when it is a
+# trial that steps behind a release's content build.
+function Invoke-Request($Turn) {
+    $Pipe = $Turn.Pipe
+    $Waited = $Turn.Waited
     $script:Gone = $false
     $script:Transcript = $null
     $script:Writer = New-Object IO.StreamWriter($Pipe, $Utf8, 4096, $true)
@@ -388,12 +534,7 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
         Send '| its turn has come'
         if ($script:Gone) { Log 'GONE a caller went away while it waited its turn; nothing was run for it'; return }
     }
-    $reader = New-Object IO.StreamReader($Pipe, $Utf8, $false, 4096, $true)
-    $first = $reader.ReadLine()
-    $line = ''
-    if ($first -match '^LINE ([A-Za-z0-9+/=]{0,1200})$') {
-        try { $line = $Utf8.GetString([Convert]::FromBase64String($Matches[1])) } catch { $line = $null }
-    } else { $line = $null }
+    $line = Read-RequestLine $Turn.Read.GetAwaiter().GetResult()
     if ($null -eq $line) { Send '@REFUSED the request was not one LINE.'; Send '@END 64'; Log 'REFUSED a request that was not one LINE'; return }
 
     # The line's shape first, before git is asked anything; which verbs there
@@ -417,7 +558,7 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
         # finds it busy knows what for and since when (#6231).
         $holds = [string]$Shared.Holds
         $inLine = $Shared.Line.Count
-        Send ('| GATE RUNS ' + $(if ($holds) { $holds } else { 'nothing that changes the box now' }) + $(if ($inLine) { ', and ' + $inLine + ' more wait their turn' } else { '' }))
+        Send ('| GATE RUNS ' + $(if ($holds) { $holds } else { 'nothing that changes the box now' }) + $(if ($inLine) { ', and ' + $inLine + ' more wait their turn' } else { '' }) + $(if ($Shared.Behind) { ', and ' + $Shared.Behind + ' behind a release''s content build' } else { '' }))
         Send '@END 0'
         Log ('PING' + $LaneTag)
         return
@@ -475,6 +616,18 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
         Send ('| main at ' + $commit + ', the named commit')
     }
 
+    # A trial steps behind the content build a release waits for (#10053).
+    if ($Lane -eq 'change' -and (Get-ThornswoodGateContentPart $line) -ceq 'trial') {
+        try { $before = Get-ReleaseWait }
+        catch { Send ('@REFUSED GitHub did not say whether a release waits for its content build, which goes before this measurement: ' + $_.Exception.Message + ' Nothing was run.'); Send '@END 66'; Log ('END ' + $id + ' 66 GitHub did not say what a release waits for: ' + $_.Exception.Message); return }
+        if ($before) {
+            Send ('| steps behind ' + $before + '; it has the next turn once that build has ended')
+            Log ('BEHIND ' + $id + ' steps behind ' + $before)
+            $Turn.Behind = $true
+            return
+        }
+    }
+
     $script = Join-Path $Repo ($req.Script.Replace('/', '\'))
     if (-not (Test-Path -LiteralPath $script)) { Send ('@REFUSED main has no ' + $req.Script + ' now. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 no script'); return }
     $words = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script) + @($req.Args)
@@ -484,7 +637,14 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
         New-Item -ItemType Directory -Path $outDir -Force | Out-Null
         $words += @($req.Out, $outDir)
     }
-    $code = Invoke-Child ([string]$Cfg.pwsh) $words $Repo $req.Minutes
+    $yield = if ($Lane -eq 'change' -and (Get-ThornswoodGateContentPart $line) -ceq 'trial') { { Get-YieldTo } } else { $null }
+    $code = Invoke-Child ([string]$Cfg.pwsh) $words $Repo $req.Minutes $yield
+    if ($code -eq -2) {
+        Send ('| steps behind ' + $script:Yielded + '; it has the next turn once that build has ended, and starts again from the beginning')
+        Log ('BEHIND ' + $id + ' ended for ' + $script:Yielded)
+        $Turn.Behind = $true
+        return
+    }
     if ($outDir) {
         $all = @(Get-ChildItem -LiteralPath $outDir -Recurse -File)
         $size = ($all | Measure-Object -Property Length -Sum).Sum
@@ -542,7 +702,10 @@ if ($Lane -eq 'accept' -or $Lane -eq 'readaccept') {
                     $w.Flush()
                 } catch { [void](Step-Owed -1 $OwedKey); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); $came = $null; continue }
             }
-            $InLine.Add([pscustomobject]@{ Pipe = $came; Waited = $busy })
+            # Its request is read as it comes, so the change lane knows what
+            # those still in line ask for (#10053).
+            $read = (New-Object IO.StreamReader($came, $Utf8, $false, 4096, $true)).ReadLineAsync()
+            $InLine.Add([pscustomobject]@{ Pipe = $came; Waited = $busy; Read = $read; Behind = $false })
             $came = $null
         }
     }
@@ -583,7 +746,7 @@ if ($Lane -eq 'read') {
         $turn = $null
         if (-not $Shared.ReadLine.TryTake([ref]$turn, 1000)) { continue }
         $pipe = $turn.Pipe
-        try { Invoke-Request $pipe $turn.Waited }
+        try { Invoke-Request $turn }
         catch { Log ('ERROR read lane: ' + $_.Exception.Message) }
         finally {
             $Shared.ReadHolds = ''
@@ -629,10 +792,15 @@ $readAcceptLane.Runspace = $readAcceptSpace
 $readAcceptRun = $readAcceptLane.BeginInvoke()
 function Why-Ended($lane) { ((@($lane.Streams.Error | ForEach-Object { $_.ToString() }) -join ' ') + ' ' + $(if ($lane.InvocationStateInfo.Reason) { $lane.InvocationStateInfo.Reason.Message })).Trim() }
 $exit = 0
+# The trials that stepped behind a release's content build, in the order they
+# came (A TRIAL STEPS BEHIND above). Each is Behind until such a build's turn
+# has ended, however it ended, and then goes before the line.
+$Trials = New-Object 'Collections.Generic.List[object]'
 while ($true) {
     # The next caller in line, as it came.
-    $turn = $null
-    while (-not $Shared.Line.TryTake([ref]$turn, 1000)) {
+    $turn = $Trials | Where-Object { -not $_.Behind } | Select-Object -First 1
+    if ($turn) { [void](Step-Owed 1) }
+    while (-not $turn -and -not $Shared.Line.TryTake([ref]$turn, 1000)) {
         # A lane that takes no callers leaves every caller at Gate.ps1's
         # connect, so the broker ends and its task starts it again. Every
         # line comes to the read lane's pipe first, so the same holds for
@@ -649,13 +817,21 @@ while ($true) {
         break
     }
     $pipe = $turn.Pipe
-    try { Invoke-Request $pipe $turn.Waited }
+    try { Invoke-Request $turn }
     catch { Log ('ERROR ' + $_.Exception.Message) }
     finally {
         $Shared.Holds = ''
         [void](Step-Owed -1)
-        try { if ($pipe.IsConnected) { $pipe.WaitForPipeDrain(); $pipe.Disconnect() } } catch { Log ('HUNG UP before the answer was read: ' + $_.Exception.Message) }
-        $pipe.Dispose()
+        if ($turn.Behind) {
+            $turn.Waited = $true
+            if (-not $Trials.Contains($turn)) { $Trials.Add($turn) }
+        } else {
+            [void]$Trials.Remove($turn)
+            if ($turn.Read.Status -eq 'RanToCompletion' -and (Get-ThornswoodGateContentPart (Read-RequestLine $turn.Read.Result)) -cin 'release', 'queued') { foreach ($t in $Trials) { $t.Behind = $false } }
+            try { if ($pipe.IsConnected) { $pipe.WaitForPipeDrain(); $pipe.Disconnect() } } catch { Log ('HUNG UP before the answer was read: ' + $_.Exception.Message) }
+            $pipe.Dispose()
+        }
+        $Shared.Behind = $Trials.Count
     }
     # A read lane that ended on its own leaves the callers its lane takes
     # waiting for ever, so the broker ends and its task starts it again.
@@ -671,8 +847,10 @@ if (-not $acceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 
 if (-not $readAcceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 'the read lane''s lane that takes callers had not stopped 30 seconds after the hand over, so it ends with the broker' }
 # Callers still in line were never started. The files that would have
 # answered them are gone from disk, so nothing old runs for them: each is
-# told so and asks the new broker, which Gate.ps1's connect reaches.
+# told so and asks the new broker, which Gate.ps1's connect reaches. So are
+# the trials behind a release's build.
 $left = $null
+foreach ($t in $Trials) { $Shared.Line.Add($t) }
 while ($Shared.Line.TryTake([ref]$left)) {
     $p = $left.Pipe
     try {

@@ -3,6 +3,7 @@
 // trader, and nobody else, work hours on the server's game clock and a post
 // around its home; test-npc-shared-runtime.js holds the runtime to them.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8'),ctx={};
 vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('// NPC POPULATION POLICY BEGIN'),source.indexOf('// NPC POPULATION POLICY END')),ctx);
@@ -11,8 +12,8 @@ function check(name,fn) {
   try {fn();console.log('PASS '+name);passed++;} catch(e) {console.error('FAIL '+name+': '+e.message);failed++;}
 }
 function configure(role,title,extra) {
-  const api={makeProperty(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=>'1:Skyrim.esm',
-    get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction(){}};
+  const api=standInEngine({makeProperty(){},setServerMadeNpcPlacements(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=>'1:Skyrim.esm',
+    get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction(){}});
   const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],512,360,role,'city',null,4,'shop',0,'nord'];
   if(title) row[13]=title;
   const data=Object.assign({version:1,plugins:['Skyrim.esm'],keep:[row]},extra||{});

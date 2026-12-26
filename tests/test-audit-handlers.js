@@ -38,6 +38,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 // The fork is the engine/skymp submodule (scripts/release/Where.ps1 has the
 // same rule; the old folder outside the repository went on 28 September).
@@ -69,16 +70,18 @@ function liftThrough(from, anchor, to) {
   return c < 0 ? null : src.slice(a, c + to.length);
 }
 
-// The sixteen events with a fixed name: eleven read out of
+// The eighteen events with a fixed name: eleven read out of
 // skymp5-server/cpp/server_guest_lib/gamemode_events on 24 September,
 // onSpellCast, which skymp #86 added for Overcharge (#2848), onDying,
 // which skymp #101 added to ask before a death (#1626), onCraftWork, which
 // fork #115 added for the time a craft takes (#3161),
 // onEquipItemAttempt, which the fork added to ask before an item goes on
-// (#2262), and onPickUpItem, which fork #271 added to say what a pickup
-// gave (#6272). onCraftWork and onEquipItemAttempt came with the pin at
+// (#2262), onPickUpItem, which fork #271 added to say what a pickup
+// gave (#6272), and onEffectPlacedActor and onEffectBanish, which fork #450
+// added to say what a magic effect's script placed (#9889) and which summoned
+// creature a Banish landed on (#9919). onCraftWork and onEquipItemAttempt came with the pin at
 // c5e01b53 (#4896).
-const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem',
+const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
                 'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
@@ -181,10 +184,14 @@ if (handlersSrc !== null) {
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
       (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
-  yes('the take watcher refuses quest items and the original take limit',
-      (takeSrc.match(/\breturn\b/g) || []).length === 2 &&
+  // And gold out of a group's coffer by a member whose role may not take it (#9838),
+  // and a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
+  yes('the take watcher refuses quest items, a chest being picked up, the original take limit and a coffer\'s gold',
+      (takeSrc.match(/\breturn\b/g) || []).length === 4 &&
+      /if \(furnitureTake && furnitureTake\.leaving\(sourceRefrId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&
+      /if \(officeNo\) \{\s*try \{ say\([^\n]*\n\s*catch \(error\) [^\n]*\n\s*return false;\s*\}/.test(takeSrc) &&
       takeSrc.indexOf('__thornswoodTakeLimit') !== -1);
 }
 
@@ -481,7 +488,7 @@ function world(opts) {
   descs[ORE] = '71cf3:Skyrim.esm';
   descs[GOLD] = 'f:Skyrim.esm';
 
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (opts.everyReadThrows) { throw new Error('no such reference'); }
       if (!Object.prototype.hasOwnProperty.call(refs, id)) { throw new Error('no reference ' + id); }
@@ -492,7 +499,7 @@ function world(opts) {
       return descs[id] || '';
     },
     set: function () { writes.push(Array.prototype.slice.call(arguments)); }
-  };
+  });
   const fakeLog = function () {
     if (opts.logThrows) { throw new Error('disk full'); }
     lines.push(Array.prototype.slice.call(arguments).join(' '));

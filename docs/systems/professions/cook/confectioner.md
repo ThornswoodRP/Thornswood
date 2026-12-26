@@ -8,8 +8,7 @@ so a Confectioner buys the flour.
 
 ## What you are handed
 
-The half places 1 in Fortitude. The profession already placed 1 in
-Fortitude, so a Confectioner starts at 2: +20% health recovery.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 The oven is your bench from novice. The mill is not: it opens for a
 Hearthcook at advanced. The cookpot is the Hearthcook's, and it opens

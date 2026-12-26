@@ -692,7 +692,11 @@ try {
     $liveDoor = [ordered]@{ site = 'https://door.harness.invalid'; key = 'harness-door-key-not-a-real-one'; passKey = 'harness-pass-key-not-a-real-one' }
     Put (Join-Path $root 'private\door.json') ($liveDoor | ConvertTo-Json)
     Put (Join-Path $root 'data\book.txt') 'the character book'
+    # Last written a day ago, so the log writer moves it to its dated name at
+    # the next roll or start (#2166) whatever the hour. Written as today's, it
+    # kept its name only while this run did not cross midnight (#10217).
     Put (Join-Path $root 'thornswood.log') 'the gamemode log'
+    [IO.File]::SetLastWriteTime((Join-Path $root 'thornswood.log'), (Get-Date).AddDays(-1))
     $before = Tree $root
     $running = Owner $P
 
@@ -776,7 +780,9 @@ try {
         (Get (Join-Path $root 'world\w.txt')) -eq 'every character' -and (Get (Join-Path $root 'private\door.json')) -match 'site')
     Yes '  and the runtime data came too, while what the payload ships is the new one' (
         (Get (Join-Path $root 'data\book.txt')) -eq 'the character book' -and (Get (Join-Path $root 'data\shipped.txt')) -eq 'shipped v2')
-    Yes '  and the logs were carried, not deleted' ((Get (Join-Path $root 'thornswood.log')) -eq 'the gamemode log')
+    $aged = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $_.Name -match '^thornswood\.log\.\d+$' })
+    Yes ('  and the logs were carried, not deleted, the gamemode''s from an earlier day under one dated name (' + $aged.Count + ' there)') (
+        $aged.Count -eq 1 -and (Get $aged[0].FullName) -eq 'the gamemode log')
     $prev = @(Beside '.prev-*')
     Yes '  and the old root is kept beside it as .prev, with what it shipped' (
         $prev.Count -eq 1 -and (Get (Join-Path $prev[0] 'gamemode.js')) -eq '// v1' -and
@@ -1012,7 +1018,14 @@ try {
     if ($D -gt 0) {
         $devRoot = Join-Path $box 'Thornswood-Server-Dev'
         $dist = Join-Path $work 'dist'
-        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json)
+        # A built server's settings, as Publish-Server reads them before it
+        # sends: Thornswood-Content.esp is a full plugin of the order and new
+        # characters start in its creation cellar, or the publish stops at
+        # "Where new characters start" (#9614). The start is ServerOrder.ps1's
+        # own, so the two cannot drift apart.
+        . (Join-Path $Here 'scripts\deploy\ServerOrder.ps1')
+        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm', 'c:/x/Thornswood-Content.esp')
+                                                          startPoints = @(Get-ThornswoodCreationStart 1) }) | ConvertTo-Json -Depth 8)
         Put (Join-Path $dist 'gamemode.js') '// the dist copy'
         $global:TsScpFail = ''
 
@@ -1099,6 +1112,8 @@ try {
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
         foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
         foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
         $laidThere = [ordered]@{}
         foreach ($n in $laidHere) {
             $from = Join-Path $Here $n

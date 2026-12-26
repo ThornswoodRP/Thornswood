@@ -22,6 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -160,7 +161,7 @@ function drop(p, name) {
 }
 
 function boot() {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -179,7 +180,7 @@ function boot() {
     lookupEspmRecordById: function (id) {
       return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null;
     }
-  };
+  });
   function takeItem(actorId, desc, n) {
     const baseId = idOf(desc);
     const entries = refs[actorId].inventory.entries;

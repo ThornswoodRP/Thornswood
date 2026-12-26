@@ -18,10 +18,21 @@
     L5  CellRefs (#7483) runs List-CellRefs.py --near with the spot -Near
         gives; -Near goes with CellRefs only, CellRefs needs it, and the
         gate's rule for -Near is the script's own pattern
+    L13 CellWater (#9494) runs List-CellWater.py --near with the spot -Near
+        gives, reading the plugins as the server runs them; it needs -Near
+        and takes no -Beside or -Cell
+    L11 CellRefs with -Beside (#4672) runs List-CellRefs.py --beside with
+        the pattern and reach it gives instead of --near; it takes -Near or
+        -Beside, never both, a -Beside that is not <pattern>,<reach> is
+        refused, and the gate's rule for -Beside is the script's own pattern
     L6  no lister opens a file of game/data that git does not hold: the gate
         runs a lister from a commit, where built content is not (#5191), and
         List-CellRefs.py stopped on a missing last-plugin.json on its first
         run there (#7483)
+    L13 a lister that would read the load order the commit records is given
+        the server's own (--plugins {plugins}): a server runs its last
+        release's order until the next, and CellRefs stopped on both servers
+        when main's record gained a plugin neither had yet (#9912)
     L7  every lister is run -AsTheServerRuns, so the run's Data folder keeps
         the server's own Thornswood-Content.esp: CellRefs stopped on it
         missing on its second run (#7483)
@@ -50,6 +61,8 @@
     L12 ModelTriggers (#8991) runs List-ModelTriggers.py --data {data}
         --plugins {plugins} and takes no other parameter, and the verb
         reads the lister
+    L13 HandLoops (#9742) runs List-HandLoops.py --data {data} --plugins
+        {plugins}, and the verb reads the lister and hand_loops.py
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -85,13 +98,13 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'AttackAnimations', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
         # ArmourMaterials reads the whole load order, so it takes the plugin list
         # too, and the crafting menu's config from the commit, which the run
         # sends because the argument names it under {repo}/ (#4650).
-        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins} --categories {repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json' } else { '--data {data}' }
+        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins} --categories {repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json' } elseif ($name -ceq 'CellFlags') { '--data {data} --plugins {plugins}' } else { '--data {data}' }
         Yes "L1 $name runs $tool with $want" ($r.Got -and $r.Got.script -ceq $tool -and
             (@($r.Got.arguments) -join ' ') -ceq $want)
         Yes "L1 $tool is in the repository" (Test-Path -LiteralPath (Join-Path $repo $tool))
@@ -113,8 +126,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     $spot = '1a26f:Skyrim.esm,29255,-1992,2500'
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot)
-    Yes 'L5 CellRefs runs scripts/dev/List-CellRefs.py --data {data} --near <the spot>' ($r.Got -and
-        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --near ' + $spot))
+    Yes 'L5 CellRefs runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --near <the spot>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --near ' + $spot))
     Yes 'L7 CellRefs reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     Yes 'L5 scripts/dev/List-CellRefs.py is in the repository and has --near' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--near'"))
@@ -125,11 +138,38 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     $r = Run @('-Lister', 'CellRefs', '-Near', '1a26f:Skyrim.esm,29255,-1992')
     Yes 'L5 a -Near that is not world,x,y,reach is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
 
+    $water = '37edf:Skyrim.esm,-57296,106448,8192'
+    $r = Run @('-Lister', 'CellWater', '-Near', $water)
+    Yes 'L13 CellWater runs scripts/dev/List-CellWater.py --data {data} --plugins {plugins} --near <the spot>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellWater.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --near ' + $water))
+    Yes 'L13 CellWater reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    Yes 'L13 scripts/dev/List-CellWater.py is in the repository and has --near' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellWater.py') -Raw).Contains("'--near'"))
+    $r = Run @('-Lister', 'CellWater')
+    Yes 'L13 CellWater without -Near is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'CellWater', '-Near', $water, '-Beside', 'CommonWritingChair*,200')
+    Yes 'L13 CellWater with -Beside is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+
+    $beside = 'CommonWritingChair*,200'
+    $r = Run @('-Lister', 'CellRefs', '-Beside', $beside)
+    Yes 'L12 CellRefs -Beside runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --beside <pattern,reach>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --beside ' + $beside))
+    Yes 'L12 scripts/dev/List-CellRefs.py has --beside' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--beside'"))
+    $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Beside', $beside)
+    Yes 'L12 CellRefs with both -Near and -Beside is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'Records', '-Edids', 'MineOre*', '-Beside', $beside)
+    Yes 'L12 -Beside with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    foreach ($bad in 'CommonWritingChair*', 'Common.Chair,200', 'a b,200', 'Chair,-5', 'Chair,123456') {
+        $r = Run @('-Lister', 'CellRefs', '-Beside', $bad)
+        Yes "L12 -Beside $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
+    }
+
     $cells = '803:Dawnguard.esm,4401b:Skyrim.esm'
     $r = Run @('-Lister', 'CellRefs', '-Cell', $cells)
-    Yes 'L11 CellRefs -Cell runs scripts/dev/List-CellRefs.py --data {data} --cell <each room>' ($r.Got -and
+    Yes 'L11 CellRefs -Cell runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --cell <each room>' ($r.Got -and
         $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and
-        (@($r.Got.arguments) -join ' ') -ceq '--data {data} --cell 803:Dawnguard.esm --cell 4401b:Skyrim.esm')
+        (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins} --cell 803:Dawnguard.esm --cell 4401b:Skyrim.esm')
     Yes 'L11 scripts/dev/List-CellRefs.py takes --cell' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--cell'"))
     $r = Run @('-Lister', 'CellRefs', '-Cell', $cells, '-Near', $spot)
@@ -143,8 +183,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     $models = 'Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif,Effects/FXfireWithEmbers03.nif'
     $r = Run @('-Lister', 'ModelNodes', '-Models', $models)
-    Yes 'L8 ModelNodes runs scripts/dev/List-ModelNodes.py --data {data} --models <the paths>' ($r.Got -and
-        $r.Got.script -ceq 'scripts/dev/List-ModelNodes.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --models ' + $models))
+    Yes 'L8 ModelNodes runs scripts/dev/List-ModelNodes.py --data {data} --plugins {plugins} --models <the paths>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-ModelNodes.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --models ' + $models))
     Yes 'L7 ModelNodes reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     Yes 'L8 scripts/dev/List-ModelNodes.py is in the repository and has --models' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-ModelNodes.py') -Raw).Contains("'--models'"))
@@ -162,6 +202,10 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         $r = Run @('-Lister', 'ScriptCalls', '-Scripts', $bad)
         Yes "L11 -Scripts $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
     }
+    $r = Run @('-Lister', 'HandLoops')
+    Yes 'L13 HandLoops runs scripts/dev/List-HandLoops.py --data {data} --plugins {plugins}' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-HandLoops.py' -and (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins}')
+    Yes 'L13 HandLoops reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     $r = Run @('-Lister', 'ModelTriggers')
     Yes 'L12 ModelTriggers runs scripts/dev/List-ModelTriggers.py --data {data} --plugins {plugins}' ($r.Got -and
         $r.Got.script -ceq 'scripts/dev/List-ModelTriggers.py' -and (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins}')
@@ -205,7 +249,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     # Which script each lister runs, read off what the stand-in was handed.
     $tracked = @(& git -C $repo ls-files -- game/data | ForEach-Object { "$_" })
-    $given = @{ CellRefs = @('-Near', $spot); ModelNodes = @('-Models', $models); Records = @('-Edids', $edids) }
+    $given = @{ CellRefs = @('-Near', $spot); CellWater = @('-Near', $water); ModelNodes = @('-Models', $models); Records = @('-Edids', $edids) }
     foreach ($name in @((Get-Command $script).Parameters['Lister'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })) {
         $words = @('-Lister', $name) + @(if ($given.ContainsKey($name)) { $given[$name] })
         $r = Run $words
@@ -219,11 +263,12 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
             $opens = @($opens | Where-Object { $_ -ne 'game/data/npc-population.json' })
         }
         $loose = @($opens | Where-Object { $tracked -notcontains $_ })
+        if ($text -match "'records',\s*'load-order\.json'") {
+            Yes "L13 $tool is given the server's own load order, not the one main records" (
+                (@($r.Got.arguments) -join ' ') -match '--plugins \{plugins\}')
+        }
         Yes "L6 $tool opens no file of game/data that git does not hold$(if ($loose.Count) { ' (' + ($loose -join ', ') + ')' })" ($loose.Count -eq 0)
     }
-    $cellRefs = Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw
-    Yes 'L6 List-CellRefs.py reads the load order the commit records' ($cellRefs.Contains("os.path.join(ROOT, 'records', 'load-order.json')") -and
-        (& git -C $repo ls-files -- records/load-order.json) -ceq 'records/load-order.json')
 
     $verbs = Get-Content -LiteralPath (Join-Path $repo 'scripts/vps/gate/verbs.json') -Raw | ConvertFrom-Json
     $rule = $verbs.verbs.'List-GameData'.params.Lister
@@ -232,6 +277,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L4 the verb runs this script' ($verbs.verbs.'List-GameData'.script -ceq 'scripts/mods/List-GameDataOnBox.ps1')
     $near = @((Get-Command $script).Parameters['Near'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L5 the gate''s rule for -Near is the script''s own pattern' ($near.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Near -ceq $near[0])
+    $besideRule = @((Get-Command $script).Parameters['Beside'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
+    Yes 'L12 the gate''s rule for -Beside is the script''s own pattern' ($besideRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Beside -ceq $besideRule[0])
     $cellRule = @((Get-Command $script).Parameters['Cell'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L11 the gate''s rule for -Cell is the script''s own pattern' ($cellRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Cell -ceq $cellRule[0])
     Yes 'L9 the gate''s rule for -Edids is the script''s own pattern' ($edidRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Edids -ceq $edidRule[0])
@@ -254,6 +301,9 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L11 the gate''s rule for -Scripts is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Scripts -ceq $pattern[0])
     Yes 'L12 the verb names List-ModelTriggers.py among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ModelTriggers.py')
+    Yes 'L13 the verb names List-HandLoops.py and hand_loops.py among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-HandLoops.py' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/hand_loops.py')
     Yes 'L11 the verb names List-ScriptCalls.py and Audit-PapyrusEvents.py among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ScriptCalls.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Audit-PapyrusEvents.py')

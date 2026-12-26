@@ -41,6 +41,14 @@ later metadata save fails. A successful retry that only removes the file's
 listing has its own action. A refused write or unchanged retry adds no
 success record.
 
+A row in the hub's Inbox is `new`, `taken` (somebody in the game has it) or
+`closed`, which the hub shows on its Done tab (#10140). Staff press Done, or
+the row is done by itself when what it follows closes: a ticket's Discord
+thread (`thread`) or a problem's issue on the board (`issue`). It moves only
+when that opens or closes, so a row staff put back stays new. Not doing
+deletes the row. A line about the Member role is a record and is closed from
+the start.
+
 | Route | Method | Asked by |
 | --- | --- | --- |
 | `/api/play/join` | POST | the launcher, before every launch (`launcher\app\Discord.cs`) |
@@ -55,15 +63,17 @@ success record.
 | `/api/allowed`, `/dev/api/allowed` | GET | each game server's door, every five minutes, with the bot's key; the dev server's `door.json` names the site with `/dev` on the end; each lists only the characters on its own server's list in `linked.json` and their spares (#6906) (`game\gamemode.js`); `staffRoleNames` names the configured staff roles and their default tiers; `people.roleCheckedAt` is the Discord evidence time in milliseconds, zero without verified current role names |
 | `/api/prayer/game`, `/dev/api/prayer/game` | POST | the game server relays a shrine prayer with the bot key and queues it for the private Gamemasters channel (`game\gamemode\asking-staff.ts`) |
 | `/api/roster` | POST | the game server, with the bot's key, when its book of characters changes (`game\gamemode.js`) |
-| `/api/character-deletions`, `/dev/api/character-deletions` | POST | the game server's startup wrapper, authenticated by the bot's key in `X-Thornswood-Key`; accepts `{finished: [profileId, ...]}` for completed offline save and register releases and answers `{ok, pending}` with the remaining retired profiles of that realm only (`scripts\vps\Server-Log.js`). Requests to delete a character originate from the signed owner through `/api/play/characters`, with exact-name confirmation. |
 | `/api/economy`, `/dev/api/economy` | POST | each game server, with the bot's key, every five minutes: what each hold gathered, crafted and traded, by the day, for the hub's Hold economy page (#3164, the hold economy block in `game\gamemode.js`) |
 | `/api/ledger`, `/dev/api/ledger` | POST | each game server, with the bot's key, every 15 seconds while there are rows: each trade and each move of gold between people, by account and character, for the hub's Gold and trades page (#6270, the ledger block in `game\gamemode.js`) |
 | `/api/takeback`, `/dev/api/takeback` | POST | each game server, with the bot's key in a header, every 30 seconds: what it did with the take-back asks an admin made on the hub's Gold and trades page, and the asks still waiting for it (#6271, the take back block in `game\gamemode.js`) |
 | `/api/live`, `/dev/api/live` | POST | each game server, with the bot's key in a header, every ten seconds, and every two while staff have the hub's Live page open: who is in the world, and what it did with the asks staff made on that page (kick, warn, silence, lift a silence, a private message, an announcement, a look at a pack and profile, and a give, a heal, a teleport, a freeze or an unfreeze, each checked again on the game server against its own list of ranks); the answer is the asks still waiting for it and when to come back (#9079, the staff live block in `game\gamemode.js`); `rolePolicy` carries the versioned Council policy with the server-specific role catalog and explicit permission overrides |
-| `/api/office`, `/dev/api/office` | POST | each game server, with the bot's key in a header, when a Jarl names or removes their hold's Court, Steward or Guard on the Office page of K; the site checks the Jarl's role again and sets the Discord role with the bot's token, and the game reads it back through `/api/allowed` (#2551, `game\gamemode.js`) |
+| `/api/office`, `/dev/api/office` | POST | each game server, with the bot's key in a header, when a Jarl on their court's page in the Esc menu, or staff on Courts, name or remove a hold's Court, Steward or Guard; the site checks the Jarl's or the staff role again and sets the Discord role with the bot's token, and the game reads it back through `/api/allowed` (#2551, `game\gamemode.js`) |
+| `/api/logo`, `/dev/api/logo`, `/api/logo/bot` | POST | the first two by each game server, with the bot's key in a header, when somebody who may change a group's logo presses Send a picture on the Office page, and when a picture has landed or is let go; the last by the Discord bot, with the same key, for the pictures a person was asked for, the picture they sent and staff's Approve or Refuse. The game reads the answer back through `/api/allowed` (#9838, `game\gamemode\office.ts`, `bot\bot_logos.py`) |
+| `/api/faction`, `/dev/api/faction` | POST | each game server, with the bot's key in a header, when who is in a faction's book has changed; the site gives or takes that faction's member and Officer roles with the bot's token. The dev server sets none (`game\gamemode\groups.ts`, `tellDiscord`) |
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
 | `/api/support/launcher` | POST | nothing in the repo asks it now. The launcher and installer will send an explicit, reviewed diagnostic with a signed Discord session or Authorization Ticket header; accepts `consent`, `subject` and `details`, returns the private saved ticket id |
 | `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
+| `/api/inbox/follow` | POST | the Discord bot, with its key in the same header, to say which inbox rows' tickets or issues opened or closed: `{changes:[{id,open,thread?,issue?}]}`, 500 at most (`bot\bot_inbox.py`, #10140) |
 | `/api/public` | GET | the front page and the launchers, for the news and the files; the Discord bot, for the open switch and the hints and lore lines it shows as its status, from `data\site\lines.md` (#3147, `bot\bot_ticket_panels.py`) |
 | `/api/report/game`, `/dev/api/report/game` | POST | each game server, with the bot's key in a header, when somebody types /helpme or /report; the row goes into the inbox and the bot says it in the staff channel (`game\gamemode.js`, the asking staff block) |
 | `/api/play/who` | POST | nothing in the repo asks it now. It says who a ticket belongs to and writes nothing, which makes it the one to try by hand |
@@ -142,6 +152,7 @@ then open http://127.0.0.1:3101. Left unset it listens on 127.0.0.1:3001, this
 machine only (#2185). Only `THORNSWOOD_DOCS_EXPOSE=1` opens it on every
 address, as plain HTTP, with a warning at every start, and
 `THORNSWOOD_DOCS_LOCAL=1` keeps it on 127.0.0.1 even then (`lib\base.js`).
+
 Without a `config.json` it runs on the defaults written in `lib\config.js`,
 makes a random member password, prints it once, and keeps it in the
 `config.json` it writes. A later start does not print it again. Discord sign
@@ -156,6 +167,21 @@ token, which Releases hold the setup programs and the move program.
 127.0.0.1; every harness that starts a copy sets it to `http://127.0.0.1:1`,
 where nothing answers, so what its copy serves never depends on the live
 Releases (#5547).
+
+### A copy with invented data
+
+```
+node scripts/dev/Preview-Site.js public
+```
+
+`public` is signed out (port 43932), `admin` (43933), `staff` (43934) and
+`member` (43935) are signed in as somebody invented; a second argument is
+another port. It copies only tracked application files and written documents
+into a new folder in the ignored `temp`, and fills it with invented data
+(`scripts/dev/preview-fixtures.js`), so every page and popup has something on
+it. What is pressed changes that copy and nothing else: real sign in and every
+call out to another service are off, and it never reads live site data.
+Control-C stops it and takes the folder away.
 
 ### Settings for where it listens and what it reads
 
@@ -288,6 +314,7 @@ leaves the queue and is public at `/shot`, and `/up` closes behind it.
 | `/api/gallery/report` | POST | signed-in play member, or launcher ticket | `{name, why?}` | `200 {ok,id}`; writes to `gallery-reports.json`; does not take the shot down; `404` if the name is not approved; a repeat from the same account on the same picture updates its first row and keeps its id; `429` with `Retry-After` past the report limit (five an hour, twenty a day, per account) |
 | `/api/gallery/reports` | GET | staff | none | `200 {reports:[...]}` |
 | `/api/gallery/report/dismiss` | POST | staff | `{id}` | `200 {ok,removed}` |
+| `/api/gallery/video-code` | POST | staff, ticket in the header only | `{name}` | `200 {code}`, a `vc1.` code that opens that one waiting video at `/up/<name>?code=` for 15 minutes (#9903); `400` with `?ticket=` in the address; `404` for a name that is not a waiting video |
 
 Every staff row above goes through one gate, `galleryStaff` in `lib\auth.js`,
 and takes either of two things (#743). The hub's `twa` cookie is one, which is
@@ -301,6 +328,12 @@ rather than send something in. A ticket for an account that is not staff is
 `403 {why:'role'}`, one that has left the Discord `403 {why:'guild'}`, a banned
 one `403 {why:'banned'}`, and a Discord that could not be asked `503`. Neither
 cookie nor ticket is the `403 {error:'staff only'}` these doors always sent.
+
+A waiting video is the one exception at `/up/<name>`. A video element cannot
+send a header, so the launcher asks `/api/gallery/video-code` for a code and
+puts only that in the address (#9903). `/up` refuses `?ticket=` on a video
+with `400`, and a code for another file, a changed one or one past its 15
+minutes with `403`.
 
 Gallery accept, removal and report dismissal write the verified staff name,
 account ID and picture name to `data\for-bot\moderation.log` (#4938). Each

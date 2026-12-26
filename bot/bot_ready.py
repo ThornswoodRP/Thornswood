@@ -14,14 +14,14 @@ from bot_core import (UPPER_STAFF_IDS, WELCOME, _int_env, by_name, client, log,
 from bot_joins import watch_join_numbers
 from bot_holds import ensure_hold_panel
 from bot_pings import ensure_ping_panel
-from bot_see_all import ensure_see_all_panel
+from bot_see_all import take_down_see_all_panel
 from bot_rules_gate import ensure_rules_gate
 from bot_staff_channel import watch_trouble
 from bot_reports import watch_prayers, watch_reports
 from bot_tickets import watch_closed_tickets
 from bot_ticket_panels import ensure_panel, watch_lines
-from bot_offices import ensure_office_panel, ensure_office_roles, watch_office_panels
-from bot_factions import ensure_faction_panel
+from bot_offices import ensure_office_roles
+from bot_panels_down import take_down_role_panels
 from bot_github import KNOWN_REPO, github_token_kind
 from bot_roadmap import watch_known_issues
 from bot_notices import watch_staff_notices
@@ -31,6 +31,8 @@ from bot_restarts import watch_restarts
 from bot_game_announcements import watch_game_announcements
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
+from bot_inbox import watch_inbox
+from bot_inbox_backlog import sort_old_inbox
 from bot_marks import sweep_all_marks
 from bot_posts import watch_posts
 from bot_moderation import watch_moderation
@@ -187,6 +189,8 @@ async def on_ready():
         asyncio.create_task(watch_reports())
         asyncio.create_task(watch_prayers())
         asyncio.create_task(watch_problems())
+        asyncio.create_task(watch_inbox())
+        asyncio.create_task(sort_old_inbox())
         asyncio.create_task(watch_posts())      # #suggestions, #test-findings (#8125)
         asyncio.create_task(watch_moderation())
         asyncio.create_task(watch_known_issues())
@@ -198,7 +202,6 @@ async def on_ready():
         asyncio.create_task(watch_join_numbers())
         asyncio.create_task(watch_closed_tickets())
         asyncio.create_task(watch_lines())
-        asyncio.create_task(watch_office_panels())
 
     log('up as %s' % client.user)
     log('github: the issues of %s, with a %s token' % (KNOWN_REPO, github_token_kind()))
@@ -210,10 +213,9 @@ async def on_ready():
         await ensure_hold_panel(g)
         await ensure_rules_gate(g)
         await ensure_ping_panel(g)
-        await ensure_see_all_panel(g)
+        await take_down_see_all_panel(g)
         await ensure_office_roles(g)
-        await ensure_office_panel(g)
-        await ensure_faction_panel(g)
+        await take_down_role_panels(g)
         await ensure_problem_panel(g)
     log('watching %d server(s)' % len(client.guilds))
     # Every connection, not once: a tester's mark made while the bot was not

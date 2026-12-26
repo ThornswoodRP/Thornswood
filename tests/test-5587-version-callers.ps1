@@ -47,7 +47,8 @@ try {
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
-$workflow = Get-Content -LiteralPath (Join-Path $repo '.github/workflows/merge-release.yml') -Raw
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$workflow = Get-MergeReleaseText
 Yes 'the merge workflow still compares the source identifier' ($workflow.Contains('Test-MergeReleaseVelopack -LauncherVersion $ver') -and $workflow.Contains('$ver = Get-LauncherVersion -RepoDir .'))
 Yes 'the merge workflow builds with the allocated package number' ($workflow.Contains('VERSION: ${{ steps.names.outputs.velopack }}') -and $workflow.Contains('-NoSign -NoPause -Version $env:VERSION'))
 Write-Host "$pass passed, $fail failed"

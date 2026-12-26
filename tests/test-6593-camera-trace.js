@@ -29,7 +29,7 @@ function fixture(trace = true, options = {}) {
     Game: { getPlayer: () => pc, getCurrentCrosshairRef: () => null,
       getCameraState: () => { cameraReads++; return state.camera; },
       isCamSwitchControlsEnabled: () => state.control, isLookingControlsEnabled: () => state.control },
-    storage: {} };
+    storage: require('./fixtures/engine-storage')() };
   function owner() { sp.storage.ownerOutfitDiagnostic = JSON.stringify({ epoch: state.epoch, at: now,
     target: { pos: [11, 22, 33], worldOrCell: 20, rot: [0, 0, 0] },
     desired: [{ name: 'PRIVATE PERSON' }], profileId: 999 }); }

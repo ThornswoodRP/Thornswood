@@ -11,8 +11,10 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [What nobody may hold](#what-nobody-may-hold)
 - [City entrances](#city-entrances)
 - [A jail's guards](#a-jails-guards)
+- [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -84,6 +86,13 @@ plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
 
+## What nobody may hold
+
+Nobody claims the cellar where new characters are made, or a chest in it
+(Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
+either, or a gate standing inside one. Those doors offer no Claim, a
+claim sent anyway is refused, and a steward or staff cannot grant them.
+
 ## City entrances
 
 Only the steward of the city's hold can claim an unheld gate or door that
@@ -114,10 +123,25 @@ Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
 through their barracks or guardhouse, and Windhelm's through the Palace of
 the Kings or the Palace Underworks.
 
+## A faction's base
+
+The rooms of a Legend that only certain factions fight for are claimed by
+the faction that clears it, not by a person (see
+[A faction's Legend](dungeon-loot.md#a-factions-legend)). Every other
+dungeon on the tier table stays open to visitors and is never claimed; a
+faction's Legend is the one kind that becomes somebody's. Its claim is
+held by the character of the account with the faction's Leader role, and
+moves to the next Leader's character when they open its door. Everybody
+in the faction locks and unlocks it with the lock key, as its holder does,
+and each of them going in keeps it. There is no deed. It does not count against anyone's ordinary
+property claim. Nobody claims a room of such a Legend for themselves;
+once it is cleared and held by nobody, a Leader of one of its factions
+claims it at the door, for the faction.
+
 ## Giving a claim up
 
 Patrick, 28 Nov (#7471): people give up their storage, their property
-and their farm, and staff end anybody's. On the property page of K, the
+and their farm, and staff end anybody's. On the property page of the Esc menu, the
 card of each thing you hold has Give it up. It asks twice: the first
 press says what the second does, and the second gives it up. Nothing is
 typed, and you need not stand there.
@@ -136,7 +160,7 @@ Staff end any of them from anywhere with `/unclaim` (see
 says what they hold, and `property`, `farm`, `storage` or `all` after the
 name ends that part, the same way as giving it up. They are told when they
 are in the world, and each claim ended is a line in the staff log. Evict on
-the Office tab still ends a building's claim at its door.
+Doors and rent, under Staff, still ends the claim on a building.
 
 ## Storage
 
@@ -154,7 +178,7 @@ to pick the lock, and a pick opens it for everybody until you lock it
 again. A bench in the building it stands in does not draw from it for
 anybody but you. Opening it keeps it, and it lapses
 like a house: 14 real days after you last opened it, it is anybody's again,
-with what is in it left in it. It is on the property page of K with the
+with what is in it left in it. It is on the property page of the Esc menu with the
 days it has left, and Give it up.
 
 A character claims one storage of their own, the way they claim one
@@ -183,7 +207,7 @@ when they have the same name. Keys and key molds identify the same site.
 Keys and master keys sit under Keys in the inventory, beside Skyrim's
 own; a mold is under Misc and a deed under Books.
 
-What you hold is on the property page of the K panel: each building,
+What you hold is on the property page of the Esc menu: each building,
 whether it is locked, the rent owed on it, and your farm with the days
 it has left. The page is there once you hold something or carry a key.
 
@@ -201,8 +225,8 @@ A deed changing hands keeps the rent and the debt (Patrick, 27 Oct,
 #3893). The building keeps the rent its steward set, at the same amount
 and on the same clock, so the next rent falls due on the day it would
 have. The new holder starts at nothing owed. What the old holder owed
-stays theirs: the steward sees it at the door on the Office tab, the
-old holder sees it on their property page of K and at the door with
+stays theirs: the steward sees it on the Door page, the
+old holder sees it on their property page of the Esc menu and at the door with
 the rent, and it is paid the same ways as any rent (see Stewards and
 rent). So handing the deed to another of your characters, or to a
 friend, does not clear a debt.
@@ -291,9 +315,9 @@ next number, never used twice.
 
 A steward is whoever holds a hold's "Steward of <Hold>" Discord role,
 which that hold's Jarl gives, and the Jarl of a hold keeps it as its
-steward too (#2551, [Offices](offices.md)). Only a steward can evict, and only at the
-door: open it, then press Evict on the Office tab of the Esc menu
-within a minute. A steward evicts and sets rent only in their own
+steward too (#2551, [Offices](offices.md)). Only a steward can evict: Door, under
+Office in the Esc menu, lists every building and stall of the hold, the one whose
+door they opened last on top, and Evict on its card asks before it is sent. A steward evicts and sets rent only in their own
 hold (Patrick, 16 Oct, #2551): Riften's steward settles Riften's
 buildings and no other's. A building's hold is the hold its doors
 open onto, measured from the game's own records (see Where this
@@ -304,8 +328,7 @@ steward settles those.
 Staff end claims and set rent at any building, those with no hold
 included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
-No rent on the Office tab of the Esc menu, which staff get at every door, saying
-they act as staff there. Staff are who the staff commands take (the
+No rent on Doors and rent, under Staff in the Esc menu, for any building. Staff are who the staff commands take (the
 site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
 are and the launcher's pass is on hand. Every press is one line in the
@@ -315,12 +338,12 @@ rent set, and when. Staff who are the Steward or Jarl of a building's
 hold settle it as its steward, like anybody who keeps it.
 
 A steward grants a building at its door, in their own hold, and staff
-grant at any door (#6894). At the door of a building nobody holds, the
-Office tab of the Esc menu lists who is in the world, with Grant beside each name
-but the steward's own. Pressing it twice gives the building to that
+grant at any door (#6894). On the card of a building nobody holds, the
+Door page lists who is in the world, with Give beside each name
+but the steward's own. Pressing it, and then Give it, gives the building to that
 person as their own claim would: a new deed number, the deed and the
 master key in their pack, the ground outside the door, and the same 14
-day lapse. Both are told. A building somebody holds offers no Grant; end
+day lapse. Both are told. A building somebody holds offers no Give; end
 that claim first. A staff grant is a line in the staff log, like an
 eviction.
 
@@ -333,16 +356,22 @@ A claim ending never ends a debt (Patrick, 27 Oct, #3893 and #3950).
 When the deed goes to somebody else, a steward evicts, or the claim
 lapses, whatever its holder owed, counted up to that moment, stays
 owed by them. Rent is never counted past the day a claim lapses. The
-steward sees it at that door on the Office tab, the person sees it on
-their property page of K, and it is paid like any rent, below. A
+steward sees it on that building's card on the Door page, the person sees it on
+their property page of the Esc menu, and it is paid like any rent, below. A
 steward who forgives it marks it paid.
 
-Rent is optional. A steward opens the door, then on the Office tab
+Rent is optional. A steward picks the building on the Door page,
 sets 50 and the place owes 50 gold every 7 real days, or presses No
 rent and it owes nothing. Setting a new amount on a place that already
 pays rent changes what the coming weeks cost: what is owed stays owed,
 and the clock goes on. The page shows the steward who owes what there:
 the holder, and anybody who held it before and still owes from then.
+
+A hold may also tax a claimed building by the week. It is counted and paid
+like rent, after the rent, and goes to the court's coffer
+([Offices](offices.md#a-court-on-the-office-pages)).
+Claims in the Esc menu shows the tax on each place and what is owed to each
+hold.
 
 The server counts the debt. It does not take the gold out of a pack.
 Rent is handed to a steward, or put in the hold's drop box. Gold put in
@@ -351,9 +380,9 @@ place they no longer hold before the rest. Taking it back out makes
 that rent owed again, by them.
 
 Rent handed to a steward in person is counted with Rent paid (Patrick,
-27 Oct, #3895). On the Office tab, beside each person who owes at
-that door, the steward types how much they were handed, or leaves it
-empty for all of it, and presses Rent paid. What that person owes goes
+27 Oct, #3895). On the Door page, for each person who owes on
+that building, the steward presses Rent paid and says how much they were
+handed, which starts at all of it. What that person owes goes
 down by it, never below nothing. It is one line in the hold's drop box
 record, beside the box's own payments: who was handed it, by whom, how
 much and for which building. Staff who press it at a door are in the
@@ -374,12 +403,12 @@ sees what, and who may take what out are on
 [Notice boards](noticeboards.md), under The drop box.
 
 There is no other box. A steward used to be able to mark any container
-as their hold's box from the Office tab of the Esc menu. Patrick
+as their hold's box from the Esc menu. Patrick
 decided on 15 Oct to retire it (#2298): a chest that was marked is an ordinary
 container again, and Skyrim decides what goes in it.
 
 A price list is not dropped in as an item. Someone with the Prices
-permission on a faction or business book stands at the board and
+permission in a faction or a business stands at the board and
 submits the list. The guild of that hold keeps the copy. The rules
 are on [Factions and businesses](factions.md) and
 [Merchant's Guild](merchants-guild.md).
@@ -418,7 +447,7 @@ building you hold, and the prompt that names them offers Let sleep
 here on the key mold's key, U unless you changed it. Press it and they
 may sleep in any bed of that building for one night, 8 hours from then.
 Press it on them again, Stop letting sleep here, or press Stop beside
-their name on the property page of the K panel, and the night ends
+their name on the property page of the Esc menu, and the night ends
 then. Anybody carrying the building's key or its deed is allowed as
 well, so somebody who lives there carries a key.
 
@@ -466,7 +495,7 @@ minute of mending inside it.
 
 A claim, or a steward's grant, starts a week of it. In the last 3 days
 before the week runs out, the place asks for the next one: its card on
-the property page of K says when it falls due and shows Keep it up and
+the property page of the Esc menu says when it falls due and shows Keep it up and
 Mend, and opening one of its doors tells you, once an hour at most.
 Inside the building, Keep it up takes 2 Firewood from your pack, and
 Mend is a minute of work there. Leaving the building, or leaving the
@@ -485,27 +514,53 @@ is still in disrepair for whoever presents the deed.
 
 ## Furniture
 
-A holder can furnish the place (#2679). Chairs, benches, a bar stool,
-beds, a bedroll and chests are items: a Woodwright makes them at the
-woodworking bench, and anybody can sell or buy one in an ordinary
-[Trade](trade.md). They are on
-[the Woodwright's list](lists/woodworker-woodwright.md).
+A holder can furnish the place (#2679, the full list #9255). Every piece is
+an item first: somebody makes it, anybody can sell or buy one in an ordinary
+[Trade](trade.md), and setting it down uses it up. The catalog is
+`game/data/furniture.json`: the pieces in it are the game's own furniture and
+the two [fish tanks](classes/fisher.md) of the game's fishing plugin, sorted into
+categories, and the category says who makes a piece, where, and what it takes.
+The tanks are large odds and ends that take quarried stone, clay and iron.
 
-Inside a building you hold, or whose deed or master key you carry, the
-inventory shows Arrange furniture on the lock key, X unless you changed
-it. The editor shows the actual room, furniture from your pack, and the
-selected piece. Choose a piece and aim at a surface to preview it. Adjust
-its coordinates or rotation, then Place. F7 changes the workspace to the
-camera view. U moves the selected piece and X picks it up. The ordinary
-crosshair controls still work outside the editor.
-Pick up puts the item back in your pack; a chest has to be empty
-first. There is nothing to type. A plain key lets you in and does not
-let you move the furniture. The owner can grant a nearby character permission
-from Who may place. Those grants end when the deed changes hands. The editor
-keeps undo and redo, named layouts and a cap warning. A saved layout moves
-matching furniture, returns unused empty pieces to your pack, and draws
-missing pieces from the pack if available. Filled containers stay in the room. Only the catalogued, unlinked built-in tables and shelves can be removed
-and restored by the editor.
+| Made by | Where | Categories |
+|---|---|---|
+| [Woodwright](lists/woodworker-woodwright.md) | Woodworking bench | Seating, tables and desks, shelves and cupboards, beds, chests and containers, small odds and ends |
+| [Liverywright](lists/tailor-liverywright.md) | Loom | Rugs, curtains and banners, bedrolls |
+| [Platewright](lists/smith-platewright.md) | Forge | Lights, metal pieces, stone and pillars, statues and shrines, large odds and ends |
+| A master of the trade that works at it | Forge, with a Smith there | Crafting stations |
+
+A crafting station is a bench of your own: a forge, a loom, an oven, an
+alchemy lab. It costs a great deal, and a Smith has to be at the forge while
+it is made; a maker who is a Smith counts. One you set down opens for the
+same people as any other bench of its kind. The grindstone and the armour
+workbench are decoration only, as they are everywhere. The crafting menu has
+a Furniture header with a group for each category. A lamp, candle or
+brazier is furniture to look at: it casts no light into the room. A chest,
+barrel or wardrobe starts empty and never fills by itself.
+
+Who may arrange: the holder, and whoever the holder puts on the list from
+inside the building. Nobody else has the panel at all, and neither a key, the
+deed nor its master key gives it. The list ends when the building changes
+hands. Everybody on it can move and pick up any piece in the building.
+
+Inside, while you carry a piece, the inventory shows Arrange furniture on the
+lock key, X unless you changed it. The panel shows the actual room, the
+pieces in your pack by category, and the selected piece. Choose a piece and
+aim at a surface to preview it, adjust its coordinates or rotation, then
+Place. Move and Pick up are buttons in the panel and keys on a piece you look
+at, tables and lights as well as chairs. Pick up puts the item back in your
+pack. A chest has to be empty first, or, if its lock opens for you, one press
+picks it up with everything it holds. There is nothing to type.
+
+The panel keeps undo and redo, saved layouts by name, and a count of how many
+pieces the building takes, 40 unless staff set another number for it. A saved
+layout moves matching furniture, returns unused empty pieces to your pack, and
+draws missing pieces from the pack if you have them. Filled containers stay in
+the room. Only the catalogued, unlinked built-in tables and shelves can be
+removed and restored by the panel.
+
+Staff may arrange a home that is not theirs. Every change they make there is a
+staff press and is in the staff log.
 
 Furniture belongs to the building, not to whoever set it down. It is
 still there after a restart. When a claim lapses, the holder is
@@ -517,18 +572,16 @@ the world.
 
 How many pieces a building takes, how far in front of you a piece is
 set, how near you have to be to move one, how long it stays in your
-hands and how far one press turns it are staff numbers in
-`game/data/furniture.json`, with the catalog. Tables, shelves and other
-statics use the same staged placement as chairs and chests. Their recipes
-are available from the Woodwright.
+hands, how far one press turns it and how near the Smith stands are staff
+numbers in `game/data/furniture.json`, with what every category costs.
 
 ### A bedroll on the road
 
 Patrick, 6 Dec 2026 (#8129, answer A): a bedroll may be laid anywhere
 out of doors outside a town, with no campfire needed. Out of doors,
 with a bedroll in your pack, the inventory shows Lay a bedroll down on
-the lock key. The panel lists only the bedroll there, and Place lays it
-in front of you. Indoors and in a town it stays in your pack and the
+the lock key. The panel marks everything else you carry Indoors only, and
+Place lays the bedroll in front of you. Indoors and in a town it stays in your pack and the
 server says why. A town is the game's own: ground whose location, or
 the location it is inside, is a city or a town in the game's records
 (Whiterun, Solitude, Markarth, Riften and Windhelm throughout, Riverwood,
@@ -540,7 +593,8 @@ move it or pick it up, the same keys as furniture indoors. Anybody may
 lie on it. It rests as a bedroll where nobody holds a roof over it, 22
 an hour and 38 with a fire in reach (see
 [Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
-that is a staff press in the staff log. The lifetime of a bedroll follows its own expiry clock across server restarts. Staff can set its lifetime for future placements; the default is eight hours. The owner sees the countdown and can pick it up before expiry.
+that is a staff press in the staff log. The panel shows staff every bedroll
+laid out of doors, with whose it is, the hold it lies in and when it goes. The lifetime of a bedroll follows its own expiry clock across server restarts. Staff can set its lifetime for future placements; the default is eight hours. The owner sees the countdown and can pick it up before expiry.
 
 ## A shop
 
@@ -606,10 +660,10 @@ is `private/property.json`, with the rent still owed by somebody who no longer h
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
 keeps building furniture, receipt-backed changes, claim-scoped editor grants
 and layouts (the furniture block in `game/gamemode.js`). Eviction and the rent are
-the Office tab of the Esc menu, for a steward (the Steward or the Jarl
+Door, under Office in the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the
-door, and on the property page of K for the holder.
+door, and on the property page of the Esc menu for the holder.
 
 Which hold a building is in is `BUILDING_HOLD` in the property block,
 written with `game\data\building-holds.json` by
@@ -673,12 +727,12 @@ sends the forge's id, and the server checks that it is one of the
 forges the bench table knows and that the smith is standing at it, as
 it checks a door for the mold key. The lines it sends are in
 [Chat commands](commands.md), and no help names them. The property page
-on K lists each building with the rent owed on it, and the farm. Until
+in the Esc menu lists each building with the rent owed on it, and the farm. Until
 #1717 the page looked for that list in its own table instead of on the
 panel view the server sends, so it never appeared for anybody. The
 suggested answers on #1637 are what is built until Patrick answers
-there: one key that locks and unlocks and says which, what you hold on
-K, the same key to claim at a door and to cut at a forge, and one iron
+there: one key that locks and unlocks and says which, what you hold in
+the Esc menu, the same key to claim at a door and to cut at a forge, and one iron
 ingot for each key it cuts.
 
 The master key (#2254) is one record in the content plugin, Master Key,
@@ -697,8 +751,8 @@ the night, and anybody carrying the building's key, its master key
 or its deed, sleeps at 50. The look prompt offers Let sleep here only to the holder, only
 while the person is in the same building, and the server checks both
 again when the key arrives. A night is 8 real hours from the key press
-and covers every bed in that building. The property page in the K
-panel lists tonight's guests under each place you hold, each with a
+and covers every bed in that building. The property page in the Esc
+menu lists tonight's guests under each place you hold, each with a
 Stop. Guests are in `private/beds.json`, and each names the holder who
 let them in, so a building that changes hands does not keep them.
 There is no night price and no gold moves for a night. The book from
@@ -716,7 +770,7 @@ what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
 it opens the board's panel. A price list is left from that
-panel. The book stays in the journal. The guild average of those
+panel or from the group's Prices page. The guild average of those
 copies is kept.
 
 Word to the holder (#2680) is the property block's word section. The

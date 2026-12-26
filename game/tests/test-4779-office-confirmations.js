@@ -1,87 +1,60 @@
 'use strict';
-// Actual K page, Esc menu and bridge, with only the browser clock and transport held.
-// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026.
-const fs = require('fs'), path = require('path');
-const makePage = require('../../tests/fixtures/panel-page');
-const root = path.join(__dirname, '../..');
+// A press that cannot be taken back asks first, on the Esc menu's real pages:
+// one press sends nothing, an answer sends once what its question named, and a
+// question left behind (Cancel, another page, the menu closed) sends nothing. A
+// button that is pressed twice instead forgets the first press in five seconds.
+const escPages = require('../../tests/fixtures/esc-pages');
+const D = require('../../tests/fixtures/esc-staff');
 let pass = 0, fail = 0;
 function yes(name, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + name); ok ? pass++ : fail++; }
-function rig() {
-  const p = makePage(), timers = [];
-  let now = 100000;
-  p.win.Date = class extends Date { static now() { return now; } };
-  p.win.setTimeout = (fn, ms) => { timers.push({ fn, at: now + ms }); return timers.length; };
-  p.advance = ms => {
-    now += ms;
-    for (const timer of timers) { if (!timer.done && timer.at <= now) { timer.done = true; timer.fn(); } }
-  };
-  p.doc.createElementNS = (_, tag) => p.doc.createElement(tag);
-  for (const name of ['bridge', 'skills', 'menu']) {
-    p.run(name, fs.readFileSync(path.join(root, 'game/ui/thornswood-' + name + '.js'), 'utf8'));
-  }
-  p.api = p.win.thornswoodSkills;
-  p.menu = p.win.thornswoodMenu;
-  p.state = { class: 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
-    officePage: { staff: true, door: { name: 'A house', by: 'Brenna', ours: true, staff: true },
-      world: { stage: { id: 'peace', name: 'Peace' }, stages: [],
-        pending: { id: 'landing', name: 'A landing', at: 25 } },
-      company: { fields: [], pending: { at: 30, changes: [] } } } };
-  p.show = () => p.api.setData(null, { panel: p.state });
-  p.show(); p.menu.open();
-  // Opening asks for the view again (/pick refresh); that line is no press of an Office button.
-  p.office = () => {
-    if (!p.menu.isOpen()) p.menu.open();
-    p.menu.openTab('staff-door');
-    const pressed = p.sent.filter(l => l !== '/pick refresh' && l !== '/event-v1 ["view"]');
-    p.sent.length = 0; pressed.forEach(l => p.sent.push(l));
-  };
-  p.office();
-  p.buttons = text => p.doc.querySelectorAll('.stop').filter(n => n.textContent === text);
-  p.evict = () => p.doc.querySelectorAll('.stop').find(n => n.textContent === 'Evict' || n.textContent === "Press again to end Brenna's claim");
-  return p;
+const T0 = 1766500000000;
+function rig(tab) {
+  const m = escPages(); m.at(T0);
+  const d = D(T0), page = Object.assign(d.steward, d.office);
+  page.world.pending = { id: 'unrest', name: 'Unrest', by: '', at: 25 };
+  m.feed(Object.assign(require('../../tests/fixtures/esc-character')(T0), { officePage: page }));
+  m.page_ = page;
+  m.go = t => { m.open(t); m.lines.length = 0; };
+  m.go(tab);
+  return m;
+}
+const said = m => m.lines.filter(l => !/^\/(pick refresh|event-v1|group-v1|jailoffice look)/.test(l)).join('|');
+{
+  const m = rig('office-door');
+  yes('the Door page has Evict', m.press('Evict'));
+  yes('one press sends nothing and asks, by name', said(m) === '' && /Evict Lydia Stone-Hand from Breezehome\?/.test(m.box()));
+  m.press('Cancel');
+  yes('Cancel sends nothing and the question goes', said(m) === '' && m.box() === '');
+  m.press('Evict'); m.answer();
+  yes('the answer sends once, and the question goes', said(m) === '/evict a:S' && m.box() === '');
 }
 {
-  const p = rig(), b = p.buttons('Evict')[0];
-  yes('the real Office tab exposes Evict', !!b);
-  b.click();
-  yes('first press arms without sending', p.sent.length === 0 && /Press again/.test(b.textContent));
-  p.advance(5001);
-  yes('expiration restores the original button label', b.textContent === 'Evict');
-  b.click();
-  yes('a late single press only arms again', p.sent.length === 0);
-  b.click();
-  yes('a fresh second press sends once', p.sent.length === 1 && p.sent[0] === '/evict');
-  yes('sending immediately restores the original label', b.textContent === 'Evict');
-  b.click();
-  yes('a later single press cannot repeat an earlier send', p.sent.length === 1);
+  const m = rig('office-door');
+  m.press('Evict'); m.menu.close(); m.go('office-door');
+  yes('closing the menu leaves no question behind', m.box() === '' && said(m) === '');
+  m.press('Evict'); m.go('staff-world');
+  yes('nor does another page', m.box() === '' && said(m) === '');
 }
 {
-  const p = rig(), evict = p.buttons('Evict')[0];
-  evict.click(); p.menu.openTab('staff-world'); var confirm=p.buttons('Confirm'); confirm[0].click();
-  yes('another confirmation disarms the previous action', evict.textContent === 'Evict' && p.sent.length === 0);
-  p.menu.openTab('staff-company'); var company=p.buttons('Confirm')[0];company.click();
-  yes('only the current Office action stays armed', confirm[0].textContent === 'Confirm' && /Press again/.test(company.textContent));
-  p.buttons('Drop')[0].click();
-  yes('an ordinary Office action disarms a pending confirmation', company.textContent === 'Confirm' && p.sent.length === 1);
+  const m = rig('staff-world');
+  m.press('Confirm'); m.answer();
+  yes('the war confirmation sends the proposal it named', said(m) === '/world confirm unrest 25');
+  m.go('staff-company'); m.press('Confirm'); m.answer();
+  yes('and so does the company\'s', said(m) === '/companyterms confirm ' + m.page_.company.pending.at);
 }
 {
-  const p = rig(), b = p.buttons('Evict')[0]; b.click();
-  p.menu.close(); p.office();
-  p.evict().click();
-  yes('closing and reopening needs two fresh presses', p.sent.length === 0);
-  p.state.officePage.company.pending.at = 31;
-  p.show(); p.office(); p.evict().click();
-  yes('an authoritative redraw cannot carry an armed action forward', p.sent.length === 0);
-}
-{
-  const p = rig(), b = p.buttons('Evict')[0]; b.click();
-  p.advance(4000); p.menu.openTab('staff-world');p.buttons('Confirm')[0].click();
-  const current = p.buttons('Press again to move the world to A landing')[0];
-  p.advance(1001);
-  yes('an old action timeout cannot disarm the newly armed action', !!current && /Press again/.test(current.textContent));
-  current.click();
-  yes('world confirmation still sends its displayed proposal identity', p.sent.join() === '/world confirm landing 25');
-  p.menu.openTab('staff-company'); const company=p.buttons('Confirm')[0];company.click(); company.click();
-  yes('company confirmation still sends its displayed proposal identity', p.sent[1] === '/companyterms confirm 30');
+  const m = rig('staff-world');
+  let sent = 0;
+  const b = m.K.twice('Bring it in', 'Press again to bring it in', () => { sent++; });
+  b.click();
+  yes('a button pressed twice arms on the first press', sent === 0 && b.textContent === 'Press again to bring it in');
+  m.at(T0 + 5100);
+  yes('and forgets it in five seconds', b.textContent === 'Bring it in');
+  b.click();
+  yes('a late press only arms again', sent === 0);
+  b.click();
+  yes('two in time send once', sent === 1 && b.textContent === 'Bring it in');
+  b.click();
+  yes('and a later single press does not repeat it', sent === 1);
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

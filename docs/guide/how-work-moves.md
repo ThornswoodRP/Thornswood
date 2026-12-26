@@ -17,9 +17,11 @@ The short form of the rules. The same decisions, with the dates they were made, 
   build (Patrick, 30 Oct). Nobody else decides that a main release, a
   hotfix or a live server or gamemode deploy goes out: not a developer, a
   lane, a Claude or a Bot, and nobody asks him whether main is ready.
-  Whoever he names runs it from a machine that can sign; once the Hermes
-  Bots take over, that is Bramble. Until 30 Oct any developer could ship
-  main. Ship.ps1 refuses
+  His word is his approval on GitHub's Main environment (#5181): each build
+  Dev runs starts its own promotion, which waits for him and then puts that
+  same build live ([Release to main](release-to-main.md)). A main Ship by hand
+  runs only when he names who runs it, from a machine that can sign.
+  Ship.ps1 refuses
   a main release that is not on main, is behind or ahead of origin, has
   anything uncommitted, has a file under `scripts` or another folder a release is built from that git does not know, or
   asks for a new number with `-Version`. A main Ship writes nothing to the
@@ -29,21 +31,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `git pull` exactly what shipped. Corrected 24 Sep: this bullet
   used to say a main Ship committed and pushed the source after the release,
   which stopped being true on 22 Sep (f917dd8).
-- The one live release that does not come off main is a hotfix, decided by
+- The one live release that is not a build of main is a hotfix, decided by
   Patrick on 24 Sep for a tester who could not get in while a day of dev work
   sat on main: "the only thing that should be going to main now is the fix
-  for him". A branch named `hotfix/...` starts from the commit the live
-  release was built from, carries only the fix, is pushed, and Ship runs from
-  a checkout of it; every other gate
-  above still applies, and Ship refuses a hotfix branch that is not on
-  GitHub. A hotfix leaves the dev feed alone. The fix also goes to main
-  through its own pull request, or the next main release loses it. 1.1.93 was
-  the first, built from 55ac6ef. A hotfix goes out on Patrick's word, the same as any live release, once
-  the fix's Build check result is green. Once it is live, its commit is kept as a tag, `live-<version>`,
-  and the branch is deleted, so no hotfix branch sits on GitHub: the next
-  hotfix starts with `git checkout -b hotfix/<name> live-<version>` from the
-  tag of the release that is live. None is kept today: `live-1.1.94` (25 Sep)
-  shared no history with main and was deleted on 31 Oct (#4177).
+  for him". It is the build Main runs plus the fix and nothing else
+  (Patrick, 21 Dec, #9810). The fix is merged to main first, through its own
+  pull request, and any developer may then start `hotfix.yml` for it, which
+  makes no branch. It goes out on Patrick's word, the same as any live
+  release: his approval of its promotion
+  ([A hotfix](release-to-main.md#a-hotfix)).
 - Nobody pushes to main any more, Patrick included. Everything goes through a
   pull request. This replaces the 18 Sep decision that his own work went
   straight to main. GitHub refuses a push to main from everybody, the admin
@@ -87,8 +83,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
   ssh itself, as `records/remote-commands.json` maps it, #7443) is left off
   unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
-  GitHub names him as its author: it merges on his Main card in the Hermes
-  app, which Bramble opens (Patrick, 15 Nov 2026). When Bramble cannot post,
+  GitHub names him as its author: Bramble puts it in the queue once it is
+  green and not a draft, with no card and no tap, and says on it that his
+  standing rule covers it (Patrick, 22 Dec 2026: "for now on no Hermes taps
+  for the work you and your threads do"). The rule covers a branch only when
+  every push to it was made with his sign-in and it carries nobody else's
+  work. Any other one, a Codex session's (`codex/...`) included, merges on
+  his Main card in the Hermes app, which Bramble opens (15 Nov 2026). When
+  Bramble cannot post,
   a session writes down Patrick's own words from his account instead: the
   head, and what he said on a `Patrick: "..."` line (10 Dec 2026,
   scripts/dev/Queue-Hold.js). Nobody turns auto-merge
@@ -148,10 +150,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   His words: "start puttin these on the dev build and not the main build
   launcher unless it's a security issue or can make the game untestable,
   everything else even small changes go to the dev build launcher for
-  pretesting". Size is not a reason to skip it. A main Ship is for a
-  security fix or for something that leaves the game untestable, and he
-  says which.
-- The dev channel (`.\scripts\release\Ship.ps1 -Channel dev "what changed"`) may be
+  pretesting". Size is not a reason to skip it. Every merge that changes what
+  ships releases itself to dev (#5179), and main takes only a build dev ran.
+- A Ship to the dev channel by hand (`.\scripts\release\Ship.ps1 -Channel dev "what changed"`) may be
   run from any branch, from any developer's machine, to try work on the dev server.
   There is one dev feed and the last dev Ship wins, so a Dev says in
   #dev-coordination before taking it; the Lead Dev does not have to. A release
@@ -200,7 +201,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
     by itself in both repositories (the setting "Automatically delete head
     branches", on here since 25 Sep and on the fork since 5 Oct); delete it
     by hand if it was not. A pull request closed without merging gets its
-    branch deleted the same minute.
+    branch deleted too, by `drop-branch.yml` (#10168), unless something was
+    pushed to it since or another open pull request uses it. GitHub keeps the
+    commits, and "Restore branch" on the closed pull request brings it back.
+    The fork's `thornswood-drop-branch.yml` does the same there.
+  - A branch pushed only to measure something, never to merge, is named
+    `measure/<issue>-<what>`. When the last run of `harnesses.yml` on it has
+    ended, `drop-branch.yml` deletes it. Its log holds the result: put that on
+    the issue, with any code worth keeping, since GitHub keeps no copy of a
+    branch that never had a pull request. Push it again for another run.
   - The same moment, on the machine: `git worktree remove` the branch's
     folder and `git branch -D` the local branch (a squash merge leaves it
     looking unmerged to `-d`). Fork worktrees and fork branches too.
@@ -222,8 +231,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     `worktrees\<name>` and `temp\<task>` for worktrees and scratch, each
     removed when its work is done, never a folder beside it such as
     `C:\ThornswoodRepoScratch`. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)).
-    Notes live on the board and in Thornswood-Ops. The launcher's installs, the main one and
-    `<Root>-DevBuild`, are the product and stay. No other top-level folders
+    Notes live on the board and in Thornswood-Ops. The launcher's install is the product and stays. No other top-level folders
     and no scratch files in Downloads. And no copies of what GitHub or the VPS
     already holds: logs, report bundles, builds and backups are read where
     they live and cited by where they are. His words: "I dont need a million
@@ -237,10 +245,17 @@ The short form of the rules. The same decisions, with the dates they were made, 
     a held pull request and does not count it; any other pull request open
     more than two days turns the night red. A word in the title is not the
     mark: the nightly reads the label only.
+  - A pull request that waits for another one, or for an issue, says so in a
+    line of its body: `Waits for: #7836`, with several set apart by commas and
+    the engine's written `ThornswoodRP/skymp#468`. Every morning
+    `quiet-pulls.yml` (#10168) hands on each open pull request with nothing on
+    it for two days, to its own thread or to one that takes it over. It leaves
+    one that waits alone, and hands it on the day the last thing it waits for
+    is closed. So nobody has to remember a hold, and one nobody works on is
+    finished or closed before main has moved too far for it to merge.
   - At the start of a session, and before anything is shipped, look at what
     is open: `gh pr list --state open` and `git ls-remote --heads origin`.
-    Everything there other than main, the current `hotfix/` branch and work
-    somebody is doing today gets one of two things: fixed and merged, or,
+    Everything there other than main and work somebody is doing today gets one of two things: fixed and merged, or,
     when it is old or no longer wanted, its pull request closed with a line
     saying why and its branch deleted. Somebody else's branch is theirs to
     decide on: ask them, and put it on the board if they cannot be asked.
@@ -288,10 +303,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the killmove idle reader
   - Check the armour material reader
   - Check the armour material keywords Thornswood-Last.esp gives
+  - Check the attack timing reader
   - Check the cell flag reader
   - Check the model node reader
   - Check the script call reader
   - Check the model trigger reader
+  - Check the belt loop reader
   - Run the voice service's /health harness
   - Check NPC population policy
   - Check the dungeon tier copies
@@ -350,7 +367,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
-  (#3683, #5292, #5293). It also waits for **Keep this commit's gate map**,
+  (#3683, #5292, #5293). A change that adds a harness to `tests` has one
+  check more, **New harnesses are in the right folder**, which must pass too
+  (#9702): it traces what each new one reads, on the pull request and again
+  in the merge queue, and refuses one that reads only one product and
+  belongs in that product's own `tests` folder.
+  It also waits for **Keep this commit's gate map**,
   so the run has ended when main's build looks for the map, but that job
   never fails it (#5961).
   The repository is public since 30 Oct 2026, so hosted minutes are free, and
@@ -387,8 +409,8 @@ Several people, several machines, one repo. The short rules are above;
 this is the long form.
 
 - **main is what ships, on Patrick's word.** It goes out only when Patrick
-  says so for that exact build, run by whoever he names from a machine that
-  can sign (Patrick, 30 Oct; until then any developer could). `Ship.ps1`
+  approves that exact build's promotion on GitHub (Patrick, 30 and 31 Oct,
+  #5181), or names who runs a Ship by hand. `Ship.ps1`
   refuses a main release that is not on the `main` branch, is behind or
   ahead of `origin/main`, has anything uncommitted, or has a file under
   `scripts` or another folder a release is built from that git does not know. It commits and pushes nothing, so what
@@ -428,7 +450,8 @@ this is the long form.
 - **`git pull` before anything.** A conflicting pull is resolved on your
   branch (`git fetch`, `git rebase origin/main`), never on main. A rejected
   push means pull first; never `--force`.
-- **The dev channel is for trying.** `.\scripts\release\Ship.ps1 -Channel dev "..."`
+- **The dev channel is for trying.** Every merge goes there by itself.
+  `.\scripts\release\Ship.ps1 -Channel dev "..."`, by hand,
   runs from any branch on any machine and puts that build on the dev
   server. There is one dev feed and the last dev Ship wins, so a Dev says in #dev-coordination before taking it. A main Ship preserves the Dev feed and baseline.
 - **Settled design is a proposal first.** Where the game runs from (its own

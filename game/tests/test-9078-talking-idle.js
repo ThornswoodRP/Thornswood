@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const pluginPass = require('../../tests/fixtures/plugin-pass');
+const hookScripts = require('../../tests/hook-scripts'); // the fork's hook scripts and handlers (#9057)
 
 const ROOT = path.join(__dirname, '..', '..');
 // A Windows checkout ends lines with CR LF; the checks below match LF.
@@ -91,7 +92,7 @@ const TALK = (/const TALK = '([^']+)';/.exec(source) || [])[1] || '';
 const STOP = 'IdleForceDefaultState';
 
 function fixture() {
-  const handlers = {}, hooks = [], sent = [], logs = [], tasks = [];
+  const handlers = {}, sent = [], logs = [], tasks = [];
   let inUpdate = false, time = Date.now();
   const refuse = {};
   let answer = true;
@@ -100,6 +101,7 @@ function fixture() {
     mounted: false, swimming: false, sneaking: false, menu: false
   };
   class Clock extends Date { static now() { return time; } }
+  const hook = hookScripts.newHook({ Date: Clock });
   function native(fn) { if (!inUpdate) { throw new Error('native outside update'); } return fn(); }
   const actor = {
     getFormID: () => 0x14,
@@ -129,25 +131,25 @@ function fixture() {
     writeFileSync() { }
   };
   const T = { ready: true, isTyping: () => false, claimFocus() { }, js() { return true; } };
-  // The game's own animation event on this character: every hook's enter,
-  // then whether the graph took it, then every hook's leave.
+  // The game's own animation event on this character, through the hooks as
+  // the fork runs them (#9057): every hook script, whether the graph took
+  // the name they left, then every leave and handler. With no answer the
+  // game never tells the hooks at all.
   function game(event) {
-    const ctx = { selfId: 0x14, animEventName: event, animationSucceeded: false, storage: new Map() };
-    hooks.forEach(h => h.enter(ctx));
-    if (!ctx.animEventName) { return ''; }
-    ctx.animationSucceeded = !refuse[ctx.animEventName];
-    if (answer) { hooks.forEach(h => h.leave(ctx)); }
-    return ctx.animationSucceeded ? ctx.animEventName : '';
+    if (!answer) { return event; }
+    let took = false;
+    const name = hook.send(0x14, event, (n) => (took = !!n && !refuse[n]));
+    return took ? name : '';
   }
   const sp = {
     on(name, fn) { (handlers[name] || (handlers[name] = [])).push(fn); },
     printConsole() { },
-    storage: {},
+    storage: require('../../tests/fixtures/engine-storage')(),
     Game: { getPlayer: () => native(() => actor), getFormFromFile: () => native(() => null) },
     Utility: { isInMenuMode: () => native(() => st.menu) },
     browser: { isFocused: () => false },
     TESModPlatform: { setWeaponDrawnMode() { } },
-    hooks: { sendAnimationEvent: { add: (hook) => hooks.push(hook) } },
+    hooks: { sendAnimationEvent: hook.target }, hooksStorage: hook.storage,
     Debug: {
       notification() { },
       sendAnimationEvent(pc, event) {

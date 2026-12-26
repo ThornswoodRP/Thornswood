@@ -65,12 +65,17 @@ yes('remember uses localStorage and a cookie, both with a day and a policy (#219
     /localStorage\.setItem\(AGE_KEY, JSON\.stringify\(\{ v: AGE_POLICY, until: until \}\)\)/.test(home) &&
     /'tw-age-18=' \+ AGE_POLICY \+ '; path=\/; expires='/.test(home));
 for (const [where, gate] of [['the site', siteGate]]) {
-  yes(where + ': copy is a statement and a record, not verification',
-      /Confirming here is you stating that you are eighteen or older/.test(gate) &&
-      /kept as a record of what you said, not as verification of your age/.test(gate) &&
-      !/verif(?:y|ies|ied|ication) your age/i.test(gate));
-  yes(where + ': gate names adult content honestly',
-      /sexual content between adult characters/.test(gate));
+  /* The gate is the approved drawing's (#9206): what this place is, one
+     button that is the statement in the visitor's own words, and a way out.
+     What the content is, is said here too (Patrick, 23 Dec 2026, #10181).
+     What the statement is kept as is in the rules and the terms it links,
+     held below. */
+  yes(where + ': the button is the statement, in the visitor\'s words, and claims no verification',
+      />I am eighteen or older<\/button>/.test(gate) && !/verif(?:y|ies|ied|ication)/i.test(gate));
+  yes(where + ': gate says it is an adult server, and links the rules and the terms that say what that is',
+      /Thornswood is an adult roleplay server\./.test(gate) &&
+      /It contains sexual content between adult characters, '?\s*\+?\s*'?violence, and language that is not written for children\./.test(gate) && /href="\/rules"/.test(gate) && /href="\/terms"/.test(gate));
+  yes(where + ': and has a way out', /href="\/">Leave</.test(gate));
   yes(where + ': no em dash in the gate copy', !/[\u2014\u2013]/.test(gate));
 }
 yes('gate is not wired for the whole site',

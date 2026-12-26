@@ -287,14 +287,23 @@ if (block && RECIPES && ADMIN_ITEMS) {
   {
     const env = load({});
     const E = env.E;
-    const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = here(actorId);', '\n  }\n');
+    // The lock key acts on the building at the door, or the base behind a public dungeon's door (#9587).
+    const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = keyBuilding(here(actorId));', '\n  }\n');
     const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
     // A door press is touched(): openedDoor() (the deed and the renewal), then doorLine() (#1637).
     // openedDoor writes the door through noteDoor since #6980, so the two go together.
     const touchedSrc = slice(gm, '  function noteDoor(actorId, doorDesc) {', '\n  }\n') +
                        slice(gm, '  function openedDoor(actorId, doorDesc) {', '\n  }\n');
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
-    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n');
+    // A faction's Legend is asked about first at a claim and at the door (#8110).
+    // A public dungeon's door acts on the base behind it (#9587): test-9587-copy-base.js holds that.
+    // What nobody may hold is asked first (#10188); the embassy is a building, not a gate or the creation room.
+    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       slice(gm, '  function nobodysPlace(building) {', '\n  }\n') +
+                       '\nfunction isCreationRoom() { return false; }\nfunction isDungeonGate() { return false; }\n' +
+                       slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +
+                       slice(gm, '  function keyBuilding(building) {', '\n  }\n') +
+                       slice(gm, '  function isCopyBase(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
     const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
@@ -367,7 +376,9 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'buildingOf', 'g', 'mp', 'DOOR_PROPERTY', 'plog', 'push', 'holderOf', 'holdsDeed',
         'groundHere', 'claims', 'save', 'pushAll', 'nameOf', 'notify', 'say', 'refrIdOfDoor',
         'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil', 'upkeepAtDoor',
-        touchedSrc + '\nreturn openedDoor;');
+        // A group's hall board (#9838) is game/tests/test-scenario-office.js's.
+        'hallMoved',
+        dungeonSrc + '\n' + touchedSrc + '\nreturn openedDoor;');
       const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
         'thornswoodDoor', function () { }, function () { }, function () { return claims[building] || null; }, function () { return true; },
@@ -376,7 +387,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
         // Master keys and the runner's notice are covered by their own harnesses.
         function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {},
         // The upkeep a deed carries over (#4564) is tests/test-4564-upkeep.js's.
-        function () { return 0; }, function () { });
+        function () { return 0; }, function () { }, function () { });
       touched(0x14, 'door');
       return claims;
     }

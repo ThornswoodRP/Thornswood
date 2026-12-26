@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`fb505720`](https://github.com/ThornswoodRP/skymp/tree/fb505720f40dc715cf8a742539b095b16a33699f).
+[`fea6ecdc`](https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...fb505720)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -140,14 +140,14 @@ shows every line of it.
 **The launcher** carries four libraries for proximity voice: Concentus
 2.2.3, by Logan Stromberg, the Opus codec written in C# from the Opus
 reference library by Xiph.Org and its contributors, under the Opus BSD
-licence; SharpSRTP 0.6.0, by Lukas Volf, which encrypts each call, under the
-MIT licence; SharpDTLS 0.0.2, also by Lukas Volf, a DTLS dependency of
+licence; SharpSRTP 0.7.0, by Lukas Volf, which encrypts each call, under the
+MIT licence; SharpDTLS 0.1.0, also by Lukas Volf, a DTLS dependency of
 SharpSRTP under the MIT licence; and BouncyCastle 2.7.0, by the Legion of the Bouncy Castle, the
 cryptography SharpSRTP is built on, under the MIT licence. Their licences are
 at the bottom of this page, and their sources are on GitHub:
 [Concentus](https://github.com/lostromb/concentus) at commit `9edc8dcd`,
-[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `4a7015bc`,
-[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `2d9ce3c5` and
+[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `342c74c9`,
+[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `d99c5bf7` and
 [BouncyCastle](https://github.com/bcgit/bc-csharp) at commit `4007498b`.
 It also carries NLayer 3.0.1, by Mark
 Heath, Andrew Ward and contributors, the MP3 decoder it plays its menu theme
@@ -206,8 +206,10 @@ Microsoft's property. The mod's README says what those terms ask of you.
 **The main menu's interface file**, `Data\Interface\startmenu.swf`, is
 Skyrim's own, edited so the menu shows no logo and no button list. The notice
 board and drop box meshes are put together from pieces of Skyrim's own meshes
-with the game's own textures. Thornswood ships none of the three: the launcher
-makes them on your computer from your own copy of the game.
+with the game's own textures. The one-handed weapons that hang from a belt
+loop are Skyrim's own models with that loop put in a second time, turned over
+for the left hip. Thornswood ships none of these: the launcher makes them on
+your computer from your own copy of the game.
 
 **The animation files** in `Data\meshes\actors\character` (its `behaviors`
 and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and
@@ -359,7 +361,7 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The MIT licence in the SharpDTLS source at commit `d99c5bf7`.
 
 ```text
 MIT License
