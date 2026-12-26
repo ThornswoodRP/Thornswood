@@ -264,6 +264,17 @@ try {
     $of = [int]$o['count']
     $shards = @(($o['list'] | ConvertFrom-Json) | ForEach-Object { [string]$_ })
     Yes ("  and its list, run here, is the shares 1 to its count of $of (" + ($shards -join ', ') + ")") ($of -ge 2 -and (($shards -join ',') -eq ((1..$of) -join ',')))
+    Yes '  the nightly uses three standard Windows shares for its measured load (#6088)' ($of -eq 3)
+    if ($of -eq 3 -and ($shards -join ',') -eq '1,2,3') {
+        $nightlyRan = @(foreach ($shard in $shards) {
+            $part = Run $a @('-Shard', $shard, '-Of', [string]$shards.Count)
+            $ran = @(Ran $part.Said)
+            Yes "  nightly share $shard runs its part" ($part.Code -eq 0 -and $ran.Count -gt 0)
+            $ran
+        })
+        Yes '  the nightly matrix runs every fixture harness exactly once, including product harnesses' (
+            (($nightlyRan | Sort-Object) -join ',') -eq ($want -join ','))
+    }
     $rj = [regex]::Match($y, '(?s)(?m)^  harness-report:\s*$(.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)').Groups[1].Value
     Yes '  and the harness report waits for that many reports' ($rj -match '(?m)^    needs: \[shares, harnesses\]\s*$' -and $rj -match ('(?m)^\s+SHARES: ' + [regex]::Escape('${{ needs.shares.outputs.count }}')) -and $rj -match '-Expect \(\[int\]\$env:SHARES\)')
     Yes '  where one share failing does not cancel the other' ($job -match '(?m)^\s+fail-fast:\s*false\s*$')

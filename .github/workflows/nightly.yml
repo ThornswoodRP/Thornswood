@@ -398,7 +398,12 @@ jobs:
         id: count
         shell: pwsh
         run: |
-          $shares = 2
+          # On 24 Dec, two four-core shares used 2174 s and 2110 s and
+          # still left 59 and 92 harnesses. A share stops admitting a
+          # harness when its whole clock will not fit, not at 2400 s.
+          # Split the same work across three standard hosted runners;
+          # keep the job and harness budgets unchanged (#6088).
+          $shares = 3
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('list=' + (ConvertTo-Json -Compress -InputObject @(1..$shares)))
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('count=' + $shares)
 
