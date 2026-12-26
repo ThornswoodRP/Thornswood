@@ -103,8 +103,9 @@ function NameOf([string]$s) {
 }
 
 function RightsText([long]$mask) {
-    $named = $null
-    try { $named = [string]([Security.AccessControl.FileSystemRights][int]$mask) } catch { }
+    # Enum.ToObject wraps a mask past 0x7FFFFFFF (GENERIC_READ) instead of
+    # throwing as an [int] cast does; a mask with no name reads as a number.
+    $named = [string][Enum]::ToObject([Security.AccessControl.FileSystemRights], $mask)
     if (-not $named -or $named -match '^-?[0-9]+$') { return ('0x{0:X}' -f $mask) }
     return ('{0} (0x{1:X})' -f $named, $mask)
 }
