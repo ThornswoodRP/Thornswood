@@ -70,6 +70,17 @@ class FormIds(unittest.TestCase):
                 held = site.get('ref')
                 cls.claims.append((ids.own_id('site ' + name) if held is None else ids.OWN | held, 'site ' + name))
 
+    def test_rune_art_is_two_static_bases_and_no_projectile(self):
+        # #10158. The front looks these up by the low 24 bits. They must
+        # never be references that the game tries to load on a world load.
+        forms = self.tool.thornswood_records(self.tool.clam01(), [])
+        markers = [(rec.tag, rec.fid & 0xffffff, rec.editor_id()) for rec in forms
+                   if rec.editor_id().startswith('ThornswoodRune') and rec.editor_id().endswith('Marker')]
+        self.assertEqual(markers, [
+            (b'STAT', 0x9f623e, 'ThornswoodRuneFrostMarker'),
+            (b'STAT', 0x8b897b, 'ThornswoodRuneLightningMarker')])
+        self.assertFalse(any(rec.tag == b'PGRE' for rec in forms))
+
     def test_no_id_is_taken_twice_or_picked_by_hand(self):
         self.assertEqual(ids.problems(self.claims, self.tool.tier_copies_end()), [])
         self.assertGreater(len(self.claims), 1400)
