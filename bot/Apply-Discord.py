@@ -5311,6 +5311,15 @@ async def apply_changes(guild):
         print('\n  -Check: nothing was changed, and the record was not moved on.')
     elif changes:
         write_record(RECORD, new)
+        # Only a successful application of changed posts on the default
+        # server counts. A dry run or recording the plan is not a deploy.
+        if not GUILD and re.fullmatch('[0-9a-f]{40}', COMMIT):
+            import datetime
+            receipt = os.path.join(os.path.dirname(RECORD), 'applied-plan.json')
+            with open(receipt + '.new', 'w', encoding='utf-8') as out:
+                json.dump({'commit': COMMIT, 'deployedUtc': datetime.datetime.now(
+                    datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}, out)
+            os.replace(receipt + '.new', receipt)
         print('\n  The record now holds this plan.')
     print('')
 

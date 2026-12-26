@@ -10,7 +10,7 @@ Site Deployment refused was still announced once Dev took the build. Now:
 
   - each change knows the Deployments its files ride, by App-Part.ps1's list:
     the site's app files ride Site, bot.py and the modules it imports ride
-    Discord bot, the Discord plan and the site's documents ride none, and
+    Discord bot, the Discord plan and the site documents need receipts, and
     tests and READMEs beside them change nothing anybody sees;
   - a change is posted once every Deployment it rides has put in its build or
     a later one, and never on Dev's news, nor on the other app's;
@@ -31,6 +31,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import asyncio
+import json
+import tempfile
 import time
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
@@ -100,9 +102,11 @@ yes('the site\'s app files ride Site',
 yes('bot.py, its modules and what goes beside them ride Discord bot',
     all(bot.deployment_of(f) == 'discord' for f in
         ('bot/bot.py', 'bot/bot_news.py', 'bot/trust.py', 'bot/factions.json', 'bot/assets/join-card.png')))
-yes('the Discord plan and the site\'s documents ride none',
-    all(bot.deployment_of(f) == bot.NO_DEPLOYMENT for f in
-        ('bot/content.py', 'bot/Apply-Discord.py', 'bot/server-icon-512.png', 'site/data/help.md',
+yes('the Discord plan and individual site documents wait on their own box runs',
+    bot.deployment_of('bot/content.py') == bot.deployment_of('bot/Apply-Discord.py') == 'plan'
+    and bot.deployment_of('site/data/help.md') == 'document:help.md'
+    and all(bot.deployment_of(f) == bot.NO_DEPLOYMENT for f in
+        ('bot/server-icon-512.png',
          'bot/bot_not_imported.py')))
 yes('tests, READMEs and files outside the bot and the site change nothing to wait on',
     all(bot.deployment_of(f) is None for f in
@@ -115,7 +119,7 @@ yes('  the same lists App-Part.ps1 puts in each part',
             for f in ("'bot.py', '_pyguard.py', 'trust.py', 'card.py'",)))
 yes('a change\'s Deployments are each part once, sorted',
     bot.deployments_of(['site/lib/a.js', 'bot/bot_news.py', 'site/server.js', 'docs/x.md']) == ['discord', 'site']
-    and bot.deployments_of(['bot/content.py', 'bot/bot_news.py']) == ['discord', bot.NO_DEPLOYMENT])
+    and bot.deployments_of(['bot/content.py', 'bot/bot_news.py']) == ['discord', 'plan'])
 
 # ---- a change waits on its own Deployment ------------------------------------
 SITE_CHANGE = (9001, ('The map shows every hold', []), ['site'], ['site'])
@@ -198,6 +202,44 @@ state, w = {}, World()
 TABLE4 = {'build-1.3.90': {'areas': [], 'live': [(9030, ('Words', []), ['Discord'], [])]}}
 run(state, w, [doc('dev', 'build-1.3.90', NOW - 60)], TABLE4)
 yes('a change that waits on no Deployment goes with its build\'s news', titles(w) == ['Words'])
+
+# #9798: a docs run for a different page cannot release this mixed change.
+with tempfile.TemporaryDirectory() as folder:
+    def receipt(name, sha, at):
+        with open(os.path.join(folder, 'applied-' + name + '.json'), 'w') as f:
+            json.dump({'commit': sha, 'deployedUtc': stamp(at)}, f)
+
+    def compare(url):
+        calls.append(url)
+        return {'status': 'ahead' if 'a' * 40 in url else 'behind'}
+
+    calls, cache = [], {}
+
+    async def box(tag, rides):
+        return bot.box_builds(tag, rides, bot.box_receipts(folder), cache, compare)
+
+    state, w = {}, World()
+    mixed = (9998, ('Help is here', []), ['site', 'Discord'], ['site', 'document:help.md', 'plan'])
+    tag = 'build-1.3.95'
+    docs = [doc('site', tag, NOW - 90)]
+
+    def poll():
+        asyncio.run(bot.news_once(state, docs, w.send, w.save, now=NOW,
+                                  about=about_of({tag: {'live': [mixed]}}), box=box))
+
+    receipt('plan', 'a' * 40, NOW - 40)
+    receipt('tests.md', 'a' * 40, NOW - 30)
+    receipt('help.md', 'bad', NOW - 20)
+    poll()
+    yes('a partial deploy and a malformed receipt leave the note waiting', not titles(w))
+    receipt('help.md', 'b' * 40, NOW - 20)
+    poll()
+    yes('a build ahead of the applied document still waits', not titles(w))
+    receipt('help.md', 'a' * 40, NOW - 10)
+    poll()
+    poll()
+    yes('one post at the last application time, comparisons reused across passes',
+        titles(w) == ['Help is here'] and len(calls) == 2 and w.posts[-1][1]['at'] == NOW - 10)
 
 print('')
 print('%d failed' % len(FAIL))

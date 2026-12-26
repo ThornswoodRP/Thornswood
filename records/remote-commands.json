@@ -419,6 +419,15 @@
                       "reason":  "gives the site's task what LOCAL SERVICE owns in its folder, which takes the restore privilege, then stops and starts the task"
                   },
                   {
+                      "script":  "scripts/deploy/Deploy-Docs.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "$names = $receiptFiles -join ','",
+                      "does":  "records the revision and UTC time of each sent document for Main Server news (#9798)",
+                      "class":  "admin",
+                      "reason":  "writes the per-document receipts beside the bot's own data"
+                  },
+                  {
                       "script":  "scripts/deploy/DeployedBuild.ps1",
                       "scope":  "Save-ThornswoodDeployedBuild",
                       "via":  "Invoke-ThornswoodArtifactRemote",
