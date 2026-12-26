@@ -5,7 +5,7 @@ const gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.j
 vm.runInNewContext(gm.slice(gm.indexOf('// ==== thornswood progression ===='),gm.indexOf('// ==== end thornswood progression ====')),progression);
 const gates=require('../../game/quest-eligibility').createQuestEligibility({table:progression.__thornswoodProgression.TABLE,
  spellIds:progression.__thornswoodProgression.SPELL_IDS});
-const {validateRankedQuests}=require('../../scripts/dev/MerchantQuestSources');
+const {validateRankedQuests,needsVanillaQuest}=require('../../scripts/dev/MerchantQuestSources');
 const load=name=>require('../../game/data/'+name+'.json'),copy=value=>JSON.parse(JSON.stringify(value));
 const doc=load('merchant-ranked-quests'),source={legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
  roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,harvests:load('harvests').harvests,ores:load('ores').ores,
@@ -21,6 +21,26 @@ const doc=load('merchant-ranked-quests'),source={legacy:load('merchant-quests').
  assert.throws(()=>validateRankedQuests(doc,cut),/source evidence/,'a published job with a cut recipe is refused');
 }
 assert.equal(validateRankedQuests(doc,source).length,232);
+{
+ const race={function:130,or:true},stage={function:58,or:true};
+ assert.equal(needsVanillaQuest([race,race,stage]),false,'race or race or stage has an alternative');
+ assert.equal(needsVanillaQuest([race,{...race,or:false},stage]),true,'a separate stage is required');
+ assert.equal(needsVanillaQuest([{function:59,or:true},{function:543,or:false}]),true);
+ assert.equal(needsVanillaQuest([{function:629,or:false}]),true);
+ const row=doc.quests.find(row=>row.goods.some(good=>good.recipe));
+ const good=row.goods.find(good=>good.recipe),reference=good.recipe.reference;
+ const blocked=doc.quests.find(job=>job.goods.some(g=>g.recipe?.reference==='9d1:MoreCraftableEquipment.esp'));
+ const offered={...doc,quests:[{...blocked,id:'q-new-wedding-wreath'}]};
+ assert.throws(()=>validateRankedQuests(offered,source),/Only a vanilla quest/,
+  'an existing impossible parcel cannot be copied under another name');
+ const recipes={...source.recipes,[reference]:{...source.recipes[reference],needs:[stage]}};
+ assert.throws(()=>validateRankedQuests(doc,{...source,recipes}),/Only a vanilla quest/,
+  'a published parcel cannot lose its last accessible recipe');
+ const alternative='123456:Skyrim.esm';
+ const evidence={...source.roles.evidence,[good.item]:source.roles.evidence[good.item].concat(recipes[reference].owner+':recipe:'+alternative+':out')};
+ recipes[alternative]={...recipes[reference],needs:[race,stage]};
+ assert.doesNotThrow(()=>validateRankedQuests(doc,{...source,recipes,roles:{...source.roles,evidence}}));
+}
 for(const defect of ['source','quantity','price','merchant','tier','duplicate','half-source','missing-part','difficulty','held','gate','school','class-half','public-proof','other-logistics','lower-producer','lower-recipe','copied-logistics','non-tailor-batches']) {
  const broken=copy(doc),sources={...copy(source),gates};
  if(defect==='source')broken.quests[0].goods[0].mining.rank='novice';
