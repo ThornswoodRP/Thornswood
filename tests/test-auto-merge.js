@@ -87,6 +87,13 @@ const worker = { author: { login: 'thornswood-workers' }, headRefName: 'claude/y
 for (const f of ['.github/workflows/build-pr.yml', 'scripts/vps/gate/GateRules.ps1', 'scripts/vps/gate/verbs.json', 'scripts/release/nexus-verbs.json', 'scripts/ops/Reset-Npcs.ps1']) {
   yes('5 one that changes ' + f + ', not Patrick\'s, stays off', !on5(pr(30, Object.assign({}, worker, { paths: ['README.md', f] }))));
 }
+// #9769: the deploy gate sends this whole bundle, including data. A
+// change to any one input on its own must reach the same hold as the verb.
+for (const file of ['bot/Apply-Discord.py', 'bot/content.py', 'bot/trust.py', 'bot/staff-channel.txt',
+  'bot/factions.json', 'site/data/site/join.md', 'site/data/site/rules.md', 'lore/factions.md']) {
+  yes('5 a change to ' + file + ' alone stays off the queue',
+    !on5(pr(30, Object.assign({}, worker, { paths: [file] }))));
+}
 // #5726: Grant-BoxKey puts on the box the key main carries in
 // scripts/vps/box-keys/, so a change there is held like the script.
 yes('5 the verb lists\' reads are read too: Grant-BoxKey reads scripts/vps/box-keys/', scripts.indexOf('scripts/vps/box-keys/') >= 0);
