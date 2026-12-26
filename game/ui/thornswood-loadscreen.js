@@ -190,17 +190,21 @@
     tell('up at ' + upAt);
   }
 
-  function hide() {
-    waiting = false;
-    if (!up) { return; }
-    up = false;
-    if (root) { root.className = ''; }
+  function stopMenuMusic() {
     // The menu theme carries through the first load into the world, then
     // belongs to the menu no longer. Later loading screens stay quiet.
     if (!menuMusicStopped && window.thornswoodSelect && window.thornswoodSelect.stopMusic) {
       window.thornswoodSelect.stopMusic();
       menuMusicStopped = true;
     }
+  }
+
+  function hide() {
+    waiting = false;
+    if (!up) { return; }
+    up = false;
+    if (root) { root.className = ''; }
+    stopMenuMusic();
     var played = 0;
     if (vid) {
       played = vid.currentTime - playedFrom;
@@ -224,7 +228,9 @@
     var s = document.getElementById('ts-select');
     if (!s || typeof MutationObserver !== 'function') { return; }
     new MutationObserver(function () {
-      if (waiting && !choiceUp() && window.skyrimPlatformLoading === true) { show(); }
+      if (choiceUp()) return;
+      if (window.skyrimPlatformLoading === true) { if (waiting) show(); }
+      else if (!up) stopMenuMusic();
     }).observe(s, { attributes: true, attributeFilter: ['class'] });
   }
 
