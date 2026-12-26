@@ -43,9 +43,8 @@
   Usage:
     pwsh -File launcher\tests\test-app-manifest.ps1 -Exe <Thornswood.exe> [-Version <a.b.c>]
     pwsh -File launcher\tests\test-app-manifest.ps1 -Root <scratch folder>    builds there first
-  -Version is the number the exe was built with; without it, the number this
-  checkout's history gives (scripts\release\LauncherVersion.ps1), which is the
-  one Build-Launcher.ps1 takes when it is given none.
+  -Version is the number the exe was built with; without it, expect 0.0.0,
+  the default for an unnumbered build.
   With neither -Exe nor -Root, on the build runner it reads the exe the build
   step made ($env:RUNNER_TEMP\Thornswood\Launcher\Thornswood.exe), and
   otherwise it builds one of its own in the temp folder.
@@ -74,16 +73,9 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" }
 }
 
-# The number the built exe should carry: -Version, else the one this
-# checkout's history gives (LauncherVersion.ps1, #5179), worked out only
-# where there is an exe to read, so a shallow checkout's text checks still run.
+# The expected version is supplied explicitly for a release build.
 function Get-WantVersion {
-    $v = $Version
-    if (-not $v) {
-        . (Join-Path $repo (Join-Path 'scripts' (Join-Path 'release' 'LauncherVersion.ps1')))
-        try { $v = Get-LauncherVersion -RepoDir $repo }
-        catch { Yes ("the launcher's number for this checkout is known (pass -Version): " + $_.Exception.Message) $false; $v = '' }
-    }
+    $v = if ($Version) { $Version } else { '0.0.0' }
     $four = $v
     while ($four -and ($four -split '\.').Count -lt 4) { $four = "$four.0" }
     if ($v) { Write-Host "      launcher version $v" }

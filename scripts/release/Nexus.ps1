@@ -41,12 +41,9 @@
   THORNSWOOD_NEXUS_STANDIN (http://127.0.0.1:<port>). Then the real key is
   never read: the stand-in is sent THORNSWOOD_NEXUS_STANDIN_KEY, a made-up
   value the harness sets, and an address that is not loopback is refused.
-  A harness that runs a hundred scripts at one commit works the launcher
-  number out once, as this does, and gives it to them in
-  THORNSWOOD_NEXUS_STANDIN_APP_VERSION. Without the stand-in it is not read.
 
   EVERY REQUEST to Nexus carries Application-Name Thornswood and
-  Application-Version, main's launcher number (LauncherVersion.ps1), as
+  Application-Version, the script client's version, as
   the acceptable use policy asks
   (https://help.nexusmods.com/article/114-api-acceptable-use-policy).
 
@@ -90,23 +87,9 @@ function Get-NexusField($obj, [string]$name) {
   return $p.Value
 }
 
-# Main's launcher number for this checkout (LauncherVersion.ps1, #5179): git
-# holds 0.0.0 in Updater.cs, so the number is worked out from the history,
-# which a shallow checkout does not have and says so. Worked out once in a
-# run, the first time a request needs it: the checkout does not move under a
-# run, so every request sends the same number. Asked of git for each request,
-# as it was from #5179 until 1 Nov, every request started two git processes,
-# and tests\test-2914-nexus-scripts.ps1 went from about 390 processes to
-# about 1300 and past its 300 seconds on a Windows runner.
-$script:NexusAppVersion = ''
-function Get-NexusAppVersion {
-  if ($script:NexusAppVersion) { return $script:NexusAppVersion }
-  if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION) { return $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION }
-  . (Join-Path $script:NexusHere 'LauncherVersion.ps1')
-  try { $script:NexusAppVersion = Get-LauncherVersion -RepoDir (Join-Path $script:NexusHere '..\..') }
-  catch { throw ($_.Exception.Message + ' It is sent to Nexus as Application-Version.') }
-  return $script:NexusAppVersion
-}
+# Nexus requires Application-Version. These scripts are not a numbered
+# launcher release, so identify them with the unversioned marker.
+function Get-NexusAppVersion { return '0.0.0' }
 
 # The address every request goes to: Nexus itself, or the harness's stand-in.
 function Get-NexusBase {
