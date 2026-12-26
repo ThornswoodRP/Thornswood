@@ -161,7 +161,8 @@ function leaks(b) {
       if (c.clean === null) {
         yes(file + ', whose blocks cannot be walked, is refused 415 (' + r.status + ')', r.status === 415);
         yes('and nothing of it is kept', fs.readdirSync(path.join(dir, 'uploads')).length === before);
-        yes('and the site says which upload in its log', await logged(/could not clean the upload \S+broken\.jpg: its blocks could not be walked/, 10000));
+        // By the name it was saved under, which since #7890 is shot plus its kind.
+        yes('and the site says which upload in its log', await logged(/could not clean the upload \S+-shot\.jpg: its blocks could not be walked/, 10000));
         continue;
       }
       const name = r.json && r.json.name;
