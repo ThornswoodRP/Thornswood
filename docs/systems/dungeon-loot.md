@@ -694,6 +694,14 @@ stays solved, across restarts too.
 
 ## Traps
 
+In BrittleShin Pass (tiers 2 and 3) and Labyrinthian's Chasm (tiers 2 to
+5), a frost or lightning rune waits where Skyrim put one in the original
+room (#10158). Each game draws the mark only when the room has loaded.
+The server checks how close people are and sets off one blast for the group
+at the feet of the first person within 150 units. Each copy keeps the time
+in the dungeon rewards file, under entries.runes, and uses the rest below.
+The original rooms keep Skyrim's own traps.
+
 A trap that is used up comes back when its room has rested (#8918). An oil
 pool burns down and goes out, and a hanging oil lamp an arrow brings down is
 gone. The server keeps them that way for everybody (#8582), so without this

@@ -47032,7 +47032,13 @@ module.exports = {
       ledger=storage.load();
       if(!ledger || ledger.version!==1 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
         throw new Error('Invalid dungeon reward ledger');
+      if (ledger.entries.runes !== undefined && (!ledger.entries.runes || typeof ledger.entries.runes !== 'object' || Array.isArray(ledger.entries.runes) ||
+          !Object.keys(ledger.entries.runes).every(function (room) {
+            return /^[0-9a-f]{1,8}:thornswood-content\.esp$/.test(room) &&
+              Number.isSafeInteger(ledger.entries.runes[room]) && ledger.entries.runes[room] > 0;
+          }))) throw new Error('Invalid dungeon rune time');
       for(var key of Object.keys(ledger.entries)) {
+        if (key === 'runes') continue;
         var saved=ledger.entries[key];
         if(RUNS_KEY.test(key)) {
           if(!saved || saved.kind!=='runs' || !Number.isInteger(saved.actor) || saved.actor<0 ||
@@ -48992,6 +48998,91 @@ module.exports = {
     var tier = tierOf(cell);
     return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
   }
+  // #10158. These are the two runes omitted by dungeon_copies.py (#10157).
+  // 8227f and 85776 are in Skyrim.esm. Their models are scenery only in
+  // the copies. Their original explosions are 44089 and 73326. Both PROJ
+  // records give a trigger radius of 150. Labyrinthian uses a world, not a cell.
+  var runeSites = {
+    '81dec:skyrim.esm': { model: 0x9f623e, blast: '44089:Skyrim.esm', xyz: [-8377.669, 7332.182, 475.680],
+      angles: [0, 0, 4.758189], scale: 1 },
+    '1cdd9:skyrim.esm': { model: 0x8b897b, blast: '73326:Skyrim.esm', xyz: [-27119.213, 37156.336, -195.895],
+      angles: [1.570796, 1.320791, 3.141590], scale: 0.73 }
+  };
+  var copyRunes = {};
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var rooms = place.copies[t].cells;
+      Object.keys(rooms).forEach(function (source) {
+        var rune = runeSites[source.toLowerCase()];
+        if (rune) copyRunes[rooms[source].toLowerCase()] = rune;
+      });
+    });
+  });
+
+  // Only the server tests feet, sets the clock and asks the engine for
+  // one explosion. The client has no message that can fire a trap.
+  var RUNE_PROPERTY = 'thornswoodDungeonRune';
+  try {
+    mp.makeProperty(RUNE_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: 'ctx.sp.storage.thornswoodDungeonRune = { value: ctx.value, seen: Date.now() };',
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by the load before this one */ }
+
+  function fireRune(actor, room, rune, now) {
+    var next = JSON.parse(JSON.stringify(ledger));
+    if (!next.entries.runes) next.entries.runes = {};
+    next.entries.runes[room] = now;
+    try { storage.save(next); }
+    catch (e) { console.log('[dungeon] rune could not rest in ' + room + ': ' + e); return; }
+    ledger = next;
+    // PlaceAtMe on an EXPL calls Explosions::Detonate (#8582). The game
+    // deals each person's damage and the server deals damage to NPCs.
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'PlaceAtMe',
+        { type: 'form', desc: mp.getDescFromId(actor) },
+        [{ type: 'espm', desc: rune.blast }, 1, false, false]);
+    } catch (e) {
+      console.log('[dungeon] rune in ' + room + ' spent but its blast failed: ' + e);
+    }
+  }
+
+  function armedRune(room, now) {
+    var last = ledger.entries.runes && ledger.entries.runes[room];
+    return room && (!last || now - last >= trapRestSeconds(room) * 1000);
+  }
+  var runeShown = new Map();
+  function checkRunes(players, now) {
+    if (!active || !ledger || !storage) return [];
+    var here = new Map();
+    players.forEach(function (p) {
+      var room = String(p.cell || '').toLowerCase(), rune = copyRunes[room];
+      if (!rune) return;
+      here.set(p.id, room);
+      if (!armedRune(room, now) || !Array.isArray(p.pos) || p.pos.length < 3) return;
+      var dx = p.pos[0] - rune.xyz[0], dy = p.pos[1] - rune.xyz[1], dz = p.pos[2] - rune.xyz[2];
+      if (!(dx * dx + dy * dy + dz * dz <= 150 * 150)) return;
+      var state;
+      try { state = mp.getNpcAIState(p.id); }
+      catch (e) { console.log('[dungeon] rune could not check who was there: ' + e); return; }
+      if (state && !state.isDead && !state.isDisabled) fireRune(p.id, room, rune, now);
+    });
+    players.forEach(function (p) {
+      var room = here.get(p.id);
+      var armed = room && armedRune(room, now) ? room : '';
+      if ((runeShown.get(p.id) || '') === armed) return;
+      var rune = copyRunes[armed];
+      mp.set(p.id, RUNE_PROPERTY, rune ? {
+        room: parseInt(room, 16), model: rune.model, xyz: rune.xyz, angles: rune.angles, scale: rune.scale
+      } : {});
+      if (armed) runeShown.set(p.id, armed);
+      else runeShown.delete(p.id);
+    });
+    runeShown.forEach(function (_, id) { if (!here.has(id)) runeShown.delete(id); });
+    return Array.from(here.keys());
+  }
+
   function onDestructionStage(refrId, oldStage) {
     if (!refrId || Number(oldStage) !== 0) return false;
     var cell = '';
@@ -49044,7 +49135,7 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
         return;
       }
-      if (!e || e.kind === 'body') return;
+      if (!e || key === 'runes' || e.kind === 'body') return;
       var named = false;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; named = true; }
       // Nor does a chest keep a deleted character among those who took from it (#8989).
@@ -49111,6 +49202,7 @@ module.exports = {
     chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
+    checkRunes: checkRunes,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
@@ -53120,6 +53212,22 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
   try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
+  // The director takes one step a second. A running person can cross the
+  // 300 unit rune in less than that. Between those steps, read only people
+  // already in one of the six rooms. Never trust the last room or position.
+  var runeWatch = [];
+  function betweenSteps() {
+    if (!alive || !runeWatch.length) return;
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || !loot.checkRunes) return;
+    var near = [];
+    runeWatch.forEach(function (id) {
+      var cell = cellOf(id), pos = cell && posOf(id);
+      if (pos) near.push({ id: id, cell: cell, pos: pos });
+    });
+    loot.checkRunes(near, Date.now());
+  }
+
   var alive = true, nextPanelRefresh=0;
   function tickOnce(now) {
     if (!alive) { return; }
@@ -53135,6 +53243,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       catch (e) { dlog('the director stopped this pass:', String(e && e.message || e)); }
     }
     pushZones(players, now);
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -53150,6 +53260,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   g.__thornswoodDungeonsTimer = setInterval(function () {
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
+  var runeTimer = setInterval(function () {
+    try { betweenSteps(); } catch (e) { dlog('could not check a rune:', String(e)); }
+  }, 100);
 
   function entryDefinition(cell) {
     var key=String(cell||'').toLowerCase();
@@ -53191,6 +53304,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     ACTOR_MARK: ACTOR_MARK, TOP_TIER: TOP_TIER, MAX_OWN: MAX_OWN,
     shutdown: function () {
       alive = false;
+      clearInterval(runeTimer);
       if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the clock did not stop:', e); } g.__thornswoodDungeonsTimer = null; }
       engine.detach();
       g.__thornswoodDungeonStore = null;
