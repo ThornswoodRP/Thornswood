@@ -252,7 +252,9 @@ except the content checks the newest content build cannot check, which main
 would leave out too and the merge release runs over the merge's own build;
 its shares then say ", content checks at release", and Tested-Tree counts
 that for a merge queue run only. Since #5961 a queue run given a map runs
-only what its change from that map reaches; its shares say ", what the
+only what its change from that map reaches, and every content check beside
+it, since no change between two trees shows a new content build (#9629);
+its shares say ", what the
 change from the map reaches", and Tested-Tree counts that for a merge queue
 run only too. So after a queued merge main finds that run and builds nothing
 again; after a pull request whose gate ran less, main builds in full.

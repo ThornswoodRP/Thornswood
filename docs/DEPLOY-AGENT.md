@@ -553,7 +553,8 @@ with `.github/actions/lay-content`, where GitHub's own download step takes
 it, never with the script's own download (#6359). A pull request
 whose content inputs are not that build's leaves out the content checks that
 read an input it changed, since they would hold its new sources to the old
-tables; the merge release runs them.
+tables; the merge queue's run of that pull request runs them over the box's
+build of the merge itself (A merge the queue holds, below).
 
 ### A merge the queue holds
 
@@ -600,6 +601,18 @@ one drops it from the queue.
   draft. It keeps the two files as the artifact
   `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
   no build.
+- Every merge the newest kept build is not of waits for its build, also one
+  that changes no content input itself (#9629): over an older build the
+  gate leaves out each content check that reads an input changed since.
+  Such a merge has its base's key, so its build is its base's: the draft is
+  there, or the ask is answered with the build the box keeps for that key.
+- The merge group's pick lays that artifact over the merge, held to the
+  merge's own content key (`.github/actions/lay-content` with `queued`), and
+  every content check runs over it: the pick adds each one the change does
+  not reach, since git holds nothing the build writes and so shows no change
+  in it (#9629). A `refused.txt`, or no artifact
+  within 50 minutes, fails the pick, so a merge the box built nothing for
+  drops from the queue like one with a red check.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.

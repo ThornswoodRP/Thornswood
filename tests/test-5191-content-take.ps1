@@ -40,7 +40,10 @@
        key or the queue's own, -Ask names it as queued and says asked=, the
        merge group's pick names queue-content.yml's artifact of that merge
        alone and stops when none comes, lays it held to its own key, and
-       stops on the refused.txt a build that never came leaves;
+       stops on the refused.txt a build that never came leaves; a merge that
+       changes no content input finds its base's draft and waits like the
+       rest (#9629), and a build of its key made of a commit it does not
+       hold is laid as its own;
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -507,6 +510,21 @@ exit 1
     Check '3h -Ask writes asked=<the Deployment''s id> to -Output' ($r.Code -eq 0 -and $r.Text -match 'ASKED deployment 4242' -and @(Get-Content -LiteralPath $out) -ccontains 'asked=4242')
     '[]' | Set-Content -LiteralPath $rels
 
+    # A merge that changes no content input (#9629) has its base's key: the
+    # draft its base's build is on is its own, so nothing new is asked for.
+    $note = Join-Path $repo 'a-note-no-content-reads.txt'
+    Set-Content -LiteralPath $note -Value 'a change no content script reads'
+    TGit $repo @('add', '--', 'a-note-no-content-reads.txt') | Out-Null
+    TGit $repo @('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'no content input') | Out-Null
+    $plain = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    QRel "content-queue-dev-$key"
+    Remove-Item -LiteralPath $dep -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Commit', $plain, '-Queued', $plain, '-Ask', '-DeploymentFile', $dep, '-Output', '')
+    Check '3h a merge that changes no content input finds its base''s build and asks for none' (
+        $r.Code -eq 0 -and $r.Out -contains "FOUND content-queue-dev-$key" -and -not (Test-Path -LiteralPath $dep))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    '[]' | Set-Content -LiteralPath $rels
+
     # The merge group's pick: queue-content.yml's artifact of this merge,
     # kept from the queue run's request on main, and no other.
     function QueueRun([long]$Id, [string]$Path = '.github/workflows/queue-content.yml', [string]$Event = 'workflow_run', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood') {
@@ -539,6 +557,22 @@ exit 1
     # Laid held to this checkout's own key, before anything is written.
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $newest), '-Queued', $head, '-Output', $out)
     Check '3h -Newest -ArtifactDir -Queued lays the merge''s build when it is of the checkout''s own inputs' ($r.Code -eq 0 -and $r.Text -match 'SAME KEY')
+    $laidAt = Join-Path $repo 'temp/content-laid.json'
+    Check '3h a build of a commit the merge holds is laid under that commit' ((Get-Content -LiteralPath $laidAt -Raw | ConvertFrom-Json).commit -ceq $head)
+    # The same key, built for a merge group the queue has since made again:
+    # its commit is in no history this checkout has.
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $gone = 'c' * 40
+    $goneDir = Plant $newest
+    $goneRec = Get-Content -LiteralPath (Join-Path $goneDir 'content-build.json') -Raw | ConvertFrom-Json
+    $goneRec.commit = $gone
+    [IO.File]::WriteAllText((Join-Path $goneDir 'content-build.json'), ($goneRec | ConvertTo-Json -Depth 4))
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $goneDir, '-Queued', $head, '-Output', $out)
+    Check '3h a build of the merge''s own inputs made of a commit it does not hold is laid as the merge''s, and says so' (
+        $r.Code -eq 0 -and $r.Text -match "made of $gone, which this checkout does not hold" -and
+        (Get-Content -LiteralPath $laidAt -Raw | ConvertFrom-Json).commit -ceq $head -and @(Get-Content -LiteralPath $out) -ccontains "commit=$head")
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $other, '-Queued', $head, '-Output', '')
@@ -567,6 +601,12 @@ exit 1
         $qc -match 'Get-ContentBuild\.ps1 -Server dev -Repo \$merge -Commit \$env:QUEUED -Queued \$env:QUEUED -Take -Keep' -and $qc -match 'refused\.txt' -and
         $qc -match '(?s)if: \$\{\{ always\(\) \}\}\s+uses: actions/upload-artifact@[0-9a-f]{40}.*?name: content-queue-dev-\$\{\{ github\.event\.workflow_run\.head_sha \}\}')
     Check '3h it never runs the merge''s own scripts' ($qc -notmatch '\./queued/|queued/scripts|\$merge/scripts|Join-Path \$merge .scripts')
+    foreach ($f in 'build.yml', 'build-pr.yml') {
+        $b = ([IO.File]::ReadAllText((Join-Path $root ".github/workflows/$f")) -replace "`r`n", "`n")
+        Check "3h $f`: in a merge group whose inputs are not the newest build's, the pick lays the box's build of the merge itself with the action, and the gate reads that" (
+            $b -match "(?s)- name: Lay the box's build of this merge\s+id: queued\s+if: \$\{\{ github\.event_name == 'merge_group' && steps\.content\.outputs\.same != 'yes' \}\}\s+uses: \./\.github/actions/lay-content\s+with:\s+queued: \$\{\{ github\.sha \}\}" -and
+            $b -match 'CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}')
+    }
 
     # ------------------------------------------------------- 4. refusals
     # The plugin is built, never committed (#5191): a checkout has none until
@@ -654,8 +694,8 @@ exit 1
     # Every other run of the harnesses lays the newest build first.
     foreach ($f in 'build.yml', 'build-pr.yml') {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$f")) -replace "`r`n", "`n")
-        Check "6 $f`: the pick lays the newest build, hands its same and commit to the pick, and the build to the shares" (
-            $b -match '(?s)  pick:.*?id: content\s+uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the shares.*?name: content-laid\s.*?retention-days: 1.*?CONTENT_SAME: \$\{\{ steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.content\.outputs\.commit \}\}.*?Run-Gate\.ps1 -Pick')
+        Check "6 $f`: the pick lays the newest build (or in a merge group the merge's own, 3h), hands its same and commit to the pick, and the build to the shares" (
+            $b -match '(?s)  pick:.*?id: content\s+uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the shares.*?name: content-laid\s.*?retention-days: 1.*?CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.queued\.outputs\.commit \|\| steps\.content\.outputs\.commit \}\}.*?Run-Gate\.ps1 -Pick')
         foreach ($j in 'gate', 'gate-linux') {
             $at = $b.IndexOf("`n  ${j}:"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
             Check "6 $f`: $j lays the pick's build before it runs the gate, with no token" ($body -match '(?s)name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 -Shard' -and $body -notmatch 'github\.token|GH_TOKEN')

@@ -112,7 +112,9 @@
   new sources to old tables and say nothing of the change. It names each,
   and the run is not the whole gate. The merge release runs every content
   check over the merge's own build before anything carries it, so none is
-  lost, only moved to where its build is. Before any of that, each share
+  lost, only moved to where its build is. The merge queue lays the merge's
+  own build instead (#6879), and its pick adds every content check to what
+  the change reaches (#9629). Before any of that, each share
   builds the tables that need no game from the checkout itself
   (scripts\release\Rebuild-RunnerTables.ps1, #9629), so the code a pull
   request changes is not held to main's copies of those.
@@ -491,6 +493,21 @@ if ($Pick -gt 0) {
                 $whole = $false
                 if (-not $left) { $left = 'content' }
                 Say ('{0} content checks do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $list.Count))
+            }
+        } elseif ([string]$env:CONTENT_SAME -eq 'yes' -and $env:GITHUB_EVENT_NAME -eq 'merge_group' -and $null -ne $traced) {
+            # EVERY CONTENT CHECK IN THE QUEUE (#9629). The change from the
+            # map is one between two trees, and git holds nothing the content
+            # build writes, so the list above misses a check that reads only
+            # what was built: a merge that changes a builder would land with
+            # the checks of the table it now writes otherwise first run after
+            # it. They run beside the rest, under the trace as they do: on 22
+            # Dec 2026 about 30 more harnesses a merge, 220 s of them in all.
+            $every = Get-ContentList
+            $more = @($every | Where-Object { $list -notcontains $_ })
+            if ($more.Count) {
+                $list = @($list) + $more
+                $traced = $list
+                Say ('{0} content checks more run here, which the change from the map does not reach: each reads what the content build writes, and git does not hold that.' -f $more.Count)
             }
         }
     } catch {
