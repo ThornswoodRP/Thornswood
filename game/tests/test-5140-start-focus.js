@@ -119,7 +119,7 @@ function pageRun(list) {
   try { vm.runInContext(page, box); } catch (e) { threw = String(e && e.stack || e); }
   const holder = made.filter(function (n) { return n.kids['.status']; })[0];
   return { threw: threw, sent: sent, win: win, status: holder ? holder.kids['.status'] : null,
-           cards: made.filter(function (n) { return typeof n.onclick === 'function' && typeof n.onmousedown === 'function'; }) };
+           plays: made.filter(function (n) { return n.className === 'btn2 main' && typeof n.onclick === 'function'; }) };
 }
 function wants(r) {
   return r.sent.filter(function (m) { return m[0] === 'thornswood-front' && /^select:want /.test(String(m[1])); }).length;
@@ -131,16 +131,16 @@ const CHARS = [{ profileId: 858917097, name: 'Bjorn', slot: 1 }];
   const P = pageRun({ characters: CHARS, intro: false });
   yes('the launcher\'s page runs' + (P.threw ? ': ' + P.threw : ''), !P.threw);
   yes('it says the game is still loading under the slots', !!P.status && P.status.textContent === words);
-  const card = P.cards[0];
-  yes('a character to click is drawn', !!card);
-  if (card) { card.onmousedown(); card.onclick(); }
+  const play = P.plays[0];
+  yes('a character\'s Play button is drawn', !!play);
+  if (play) { play.onclick(); }
   yes('a click before the front is in picks nobody (31 Oct: it loaded the character in the middle)', wants(P) === 0);
   yes('and the page says so to the front log',
       P.sent.some(function (m) { return m[0] === 'thornswood-front' && String(m[1]) === 'select:a pick before the front was in was not taken'; }));
   // The front's first word, its once a second keys().
   P.win.thornswoodSelect.keys(true);
   yes('the front\'s first keys() takes the still-loading line away', P.status.textContent === '');
-  if (card) { card.onmousedown(); card.onclick(); }
+  if (play) { play.onclick(); }
   yes('and then a click picks, through the seat check', wants(P) === 1);
 }
 {
@@ -148,7 +148,7 @@ const CHARS = [{ profileId: 858917097, name: 'Bjorn', slot: 1 }];
   const Q = pageRun({ characters: CHARS, intro: false, front: true });
   yes('a page the front wrote runs' + (Q.threw ? ': ' + Q.threw : ''), !Q.threw);
   yes('it never says still loading', !!Q.status && Q.status.textContent !== words);
-  if (Q.cards[0]) { Q.cards[0].onmousedown(); Q.cards[0].onclick(); }
+  if (Q.plays[0]) { Q.plays[0].onclick(); }
   yes('and a click picks at once', wants(Q) === 1);
 }
 

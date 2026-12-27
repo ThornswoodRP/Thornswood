@@ -650,36 +650,21 @@
   var BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
   /*
-    What the click meant is decided by where the mouse went DOWN, not by what
-    the click landed on.
+    ONLY THE BUTTON PLAYS (Patrick, 27 Dec 2026). The whole card used to be
+    the click that picks its character, so a press aimed at the bin that
+    missed it played the character instead. Now the card picks nobody: its
+    first button does, and a click beside a button does nothing.
 
-    Stopping the click at the bin is not enough, and Patrick found that the
-    hard way on 20 September: the delete icon stopped working and a press on
-    it played the character instead. A browser fires click on the nearest
-    common ancestor of what the mouse went down on and what it came up on, so
-    a press that starts on the bin's icon and ends one pixel outside it fires
-    the click on the slot, the bin's own handler never runs, and the slot
-    plays. The icon is 36 pixels of a card the size of the panel, the cursor
-    in the main menu is drawn by the game rather than by the page, and the
-    browser only hears about the pointer when it moves, so a press that drifts
-    is the normal case there rather than the odd one.
-
-    So every press through the page records where it started, and the slot
-    asks that question before it plays. Nothing here restyles on a mouse move,
-    which is the rule this page keeps: it listens, it does not paint.
+    A press that starts on the bin and comes up just off it still asks (20
+    September). The browser gives that click to the nearest thing that holds
+    both ends of the press, the card, and the bin never hears it. The cursor
+    in the main menu is drawn by the game, and the browser only hears about
+    the pointer when it moves, so such a press is common there. So the bin
+    says a press started on it, and the card's click reads only that.
   */
-  var downOn = '';       // 'bin' or ''
-  var downSlot = -1;     // which slot the press started in
+  var binDown = -1;      // the slot whose bin the press started on, or -1
   // Every press starts clean: what the last one began on says nothing about it.
-  window.addEventListener('mousedown', function () { downOn = ''; downSlot = -1; }, true);
-
-  function partOf(node, cls) {
-    while (node && node !== root) {
-      if (node.className && (' ' + node.className + ' ').indexOf(' ' + cls + ' ') >= 0) return true;
-      node = node.parentNode;
-    }
-    return false;
-  }
+  window.addEventListener('mousedown', function () { binDown = -1; }, true);
 
   function previewClose() {
     previewProfile = 0;
@@ -697,6 +682,13 @@
   function previewResult(id, state) {
     if (Number(id) !== previewProfile || sent || waiting) return;
     root.classList.toggle('preview-live',state === 'ready');
+  }
+
+  /* The button that picks slot i, the only thing on a card a click picks it with. */
+  function pickButton(i, words, main) {
+    var b = el('div', 'btn2' + (main ? ' main' : ''), words);
+    b.onclick = function () { at = i; asking = 0; draw(); play(); };
+    return b;
   }
 
   function draw() {
@@ -736,31 +728,26 @@
           });
           card.appendChild(stats);
         }
-        // The first button is the slot's own click, said in words.
         var acts = el('div', 'acts');
-        acts.appendChild(el('div', 'btn2' + (c.banned ? '' : ' main'),
-          c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make new in this slot' : 'Play'));
+        acts.appendChild(pickButton(i, c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make new in this slot' : 'Play', !c.banned));
         var bin = el('div', 'bin');
         bin.title = 'Forget this character';
         bin.innerHTML = BIN;
-        bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-        bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
+        bin.onmousedown = function () { binDown = i; };
+        bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); binDown = -1; ask(i, e.id, 'the bin'); };
         acts.appendChild(bin);
         card.appendChild(acts);
+      } else if (e.id) {
+        card.appendChild(pickButton(i, 'Make a new character', true));
       } else {
         card.appendChild(el('div', 'make', 'Make a new character'));
-        if (!e.id) card.appendChild(el('div', 'v', 'Press Play in the launcher again.'));
+        card.appendChild(el('div', 'v', 'Press Play in the launcher again.'));
       }
-      /*
-        The click is the choice, unless the press started on the bin. It can
-        land here even then: see the note on downOn at the top of the file.
-      */
-      card.onmousedown = function () { if (downOn === '') downSlot = i; };
+      // Never the choice: only a press that started on the bin (binDown above).
       card.onclick = function () {
-        var was = downOn, wasSlot = downSlot;
-        downOn = ''; downSlot = -1;
-        if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
-        at = i; asking = 0; draw(); play();
+        var was = binDown;
+        binDown = -1;
+        if (was >= 0) ask(was, null, 'the bin, the click landing on the card');
       };
       card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
       into.appendChild(card);

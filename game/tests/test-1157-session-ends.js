@@ -534,7 +534,7 @@ function pageRun(list) {
   try { vm.runInContext(page, box); } catch (e) { threw = String(e && e.stack || e); }
   const holder = made.filter(function (n) { return n.kids['.ended']; })[0];
   return { threw: threw, sent: sent, ended: holder ? holder.kids['.ended'] : null,
-           cards: made.filter(function (n) { return typeof n.onclick === 'function' && typeof n.onmousedown === 'function'; }) };
+           plays: made.filter(function (n) { return n.className === 'btn2 main' && typeof n.onclick === 'function'; }) };
 }
 
 {
@@ -544,9 +544,9 @@ function pageRun(list) {
   yes('the sentence is over the slots', !!P.ended && P.ended.textContent === SENTENCE && P.ended.style.display === 'block');
   yes('and the page says so to the front log',
       P.sent.some(function (m) { return m[0] === 'thornswood-front' && /^select:ended: /.test(String(m[1])); }));
-  const card = P.cards[0];
-  yes('a character to click is drawn', !!card);
-  if (card) { card.onclick(); }
+  const play = P.plays[0];
+  yes('a character\'s Play button is drawn', !!play);
+  if (play) { play.onclick(); }
   yes('a pick takes the sentence away', !!P.ended && P.ended.style.display === 'none');
   const Q = pageRun({ characters: [{ profileId: 4242, name: 'Bjorn', slot: 1 }], intro: false });
   yes('with no end the page shows no sentence', !Q.threw && (!Q.ended || Q.ended.style.display !== 'block'));

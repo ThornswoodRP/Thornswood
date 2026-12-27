@@ -515,11 +515,11 @@ const creation = {};
     // PM on 26 Nov the run joined as somebody's own character.
     if (doc && Array.isArray(doc.steps)) {
       const sel = read(path.join('game', 'ui', 'thornswood-select.js'));
-      const picks = doc.steps.filter(function (s) { return s.do === 'page' && /#ts-select/.test(s.js || '') && /onclick\(\)|play\(\)/.test(s.js || ''); });
+      const picks = doc.steps.filter(function (s) { return s.do === 'page' && /#ts-select/.test(s.js || '') && /querySelector\('\.btn2'\)\.click\(\)|play\(\)/.test(s.js || ''); });
       yes(n + ': its character is picked by the name on its slot, never by Play on whatever is picked',
           picks.length > 0 && picks.every(function (s) { return !/thornswoodSelect\.play\(\)/.test(s.js) && /\.name'\)/.test(s.js) && /textContent==='[^']+'/.test(s.js); }));
-      yes(n + ': the slot card, its name and its click are where the page draws them',
-          /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /card\.onclick = function/.test(sel));
+      yes(n + ': the slot card, its name and the button that picks it are where the page draws them',
+          /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /el\('div', 'btn2' \+/.test(sel) && /b\.onclick = function \(\) \{[^}]*play\(\);/.test(sel));
       // When its character is gone (forgotten at the menu, 26 Nov 5:59 PM),
       // the run makes it again in an empty slot, after looking for it by
       // name, and with none empty it fails naming the slots; it never falls
