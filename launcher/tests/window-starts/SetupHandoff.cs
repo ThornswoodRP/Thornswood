@@ -115,7 +115,8 @@ namespace Thornswood.Tests
                         else
                         {
                             string why = ((TextBlock)Field("txtWhy")).Text;
-                            Require(why.StartsWith("1 check failed.", StringComparison.Ordinal) && log.Contains("[MISS] Multiplayer"), "the failed check is not explained: " + why);
+                            Require(why.StartsWith("1 check failed: Multiplayer.", StringComparison.Ordinal) &&
+                                    log.Contains("[MISS] Multiplayer") && log.Contains("STOP. " + why), "the failed check is not explained: " + why);
                             Require(!File.Exists(record), "a refused install wrote the root record");
                         }
                         Bytes(game, "Data/Skyrim.esm", "original Steam bytes");
