@@ -52,7 +52,7 @@ function menuGame(steps, broken) {
     'Data/Platform/thornswood-test-run.json': JSON.stringify({ id: 'r', steps: steps })
   };
   const me = { race: RACES[1].id, sex: 0, weight: 0.5, shapes: {}, extra: {}, hair: 0x101010, part: 1, paints: [0, 0], skin: 0, height: 1 };
-  const state = { me: me, queue: [], open: true, shots: [], rowsMoved: 0, settings: { 'skymp5-client': {} }, ini: 120, camera: 9, copy: null, loaded: [] };
+  const state = { me: me, queue: [], open: true, shots: [], rowsMoved: 0, settings: { 'skymp5-client': {} }, ini: 120, camera: 9, copy: null, loaded: [], drawn: [] };
   function rowsFor() {
     const rows = RACES.map((r, i) => ({ type: 1, text: '$' + r.name, filterFlag: 2, raceID: i }));
     const slider = (o) => Object.assign({ type: 2, sliderMin: -1, sliderMax: 1, interval: 0.05, position: 0, sliderID: 200 }, o);
@@ -127,9 +127,12 @@ function menuGame(steps, broken) {
   const pc = {
     getFormID: () => 0x14, getParentCell: () => ({ getName: () => 'Cellar', getFormID: () => 1 }), getBaseObject: () => base,
     getRace: () => ({ getFormID: () => me.race }), is3DLoaded: () => true, isSprinting: () => false, isWeaponDrawn: () => false,
+    queueNiNodeUpdate: () => { state.drawn.push(['own', pushed.own]); },
     getPositionX: () => 0, getPositionY: () => 0, getPositionZ: () => 0
   };
-  const tints = () => [[6, me.skin, 'Skin.dds'], [7, me.paints[0], 'p0.dds'], [7, me.paints[1], 'p1.dds']];
+  // In the world the client puts back only the tints with a colour.
+  const pushed = { own: null, copy: null };
+  const tints = () => pushed.own || [[6, me.skin, 'Skin.dds'], [7, me.paints[0], 'MaleHeadNordWarPaint_01.dds'], [7, me.paints[1], 'MaleHeadWarPaint_01.dds']];
   let inUpdate = false;
   const only = fn => function () { if (!inUpdate) { throw new Error('a game call outside update'); } return fn.apply(null, arguments); };
   const handlers = {};
@@ -149,10 +152,14 @@ function menuGame(steps, broken) {
     },
     Game: {
       getPlayer: only(() => pc), getCurrentCrosshairRef: () => null,
-      getNumTintMasks: () => 3, getNthTintMaskType: i => tints()[i][0], getNthTintMaskColor: i => tints()[i][1] | 0, getNthTintMaskTexturePath: i => tints()[i][2],
+      getNumTintMasks: () => tints().length, getNthTintMaskType: i => tints()[i][0], getNthTintMaskColor: i => tints()[i][1] | 0, getNthTintMaskTexturePath: i => tints()[i][2],
       forceThirdPerson: only(() => { }), getCameraState: () => state.camera,
       findClosestActor: only(() => (state.settings['skymp5-client']['show-me'] && !broken.noCopy ? { getFormID: () => 0xff000801, is3DLoaded: () => true } : null)),
-      getFormEx: id => ({ id: id })
+      getFormEx: id => ({ id: id, queueNiNodeUpdate: () => { state.drawn.push(['copy', pushed.copy]); } })
+    },
+    TESModPlatform: {
+      clearTintMasks: only(a => { pushed[a ? 'copy' : 'own'] = []; }),
+      pushTintMask: only((a, type, argb, path) => { pushed[a ? 'copy' : 'own'].push([type, argb, path]); })
     },
     callNative: only((cls, fn, self, a, b) => {
       if (fn === 'SaveCharacterPreset') {
@@ -282,6 +289,22 @@ const walk = { do: 'racemenu', what: 'all', last: { race: 'Nord', sex: 1 }, shot
   g.until(g.done);
   yes('out of time, the step fails and its changes are still put back', g.step(0).ok === false && /not done in 2000 ms/.test(g.step(0).note) &&
     g.state.settings['skymp5-client']['show-me'] === false && g.state.ini === 120, g.step(0));
+}
+
+{
+  const g = menuGame([walk, { do: 'look', what: 'paints', every: 100 }, { do: 'look', as: 'after' }, { do: 'end' }]);
+  g.until(g.done);
+  const drawn = g.state.drawn.map(d => d[0] + ' ' + d[1].filter(t => t[0] === 7).length);
+  yes('two war paints are put on the character and on the copy, each written down before it is drawn',
+    g.step(1).ok === true && drawn.join() === 'own 2,copy 2,own 2,copy 2,own 1' &&
+    g.lines().filter(l => l.t === 'paints').map(l => l.on + ' ' + l.when).slice(0, 4).join() === 'own before,own after,copy before,copy after', [g.step(1), drawn]);
+  yes('  with the rest of the face\'s tints, and its own go back on',
+    g.state.drawn.every(d => d[1].some(t => t[0] === 6)) && g.state.settings['skymp5-client']['show-me'] === false, g.state.drawn);
+}
+{
+  const g = menuGame([{ do: 'look', what: 'paints' }, { do: 'end' }]);
+  g.until(g.done);
+  yes('with no war paints known the step fails and says so', g.step(0).ok === false && /listed 0 war paints/.test(g.step(0).note), g.step(0));
 }
 
 // ---- the list: whose character it touches ----

@@ -50,6 +50,7 @@
 //   {"do":"look","as":"made"}              keep what the character looks like, RaceMenu's own save with it
 //   {"do":"look","same":"made"}            it still looks like that
 //   {"do":"look","what":"others","load":true}  pictures of the character as others see it
+//   {"do":"look","what":"paints"}          two war paints and more, drawn on the character and on what others see
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -843,6 +844,8 @@ const ROW_RACE = 1, ROW_SLIDER = 2;
 // Opaque brown and green, exact in the 32 bit float the call takes.
 const PAINT_ON = 0xFF804000, PAINT_ELSE = 0xFF408000;
 const PAINT_OFF = 0;
+const TINT_WARPAINT = 7;
+const MOST_TINTS = 15; // what RaceMenu lets a face have on at once
 // The server gives the face step up after half an hour of an open menu
 // (FACE_CAP_MS in character-creation.ts), so a walk stops before that.
 const MAKER_MS = 25 * 60000;
@@ -852,6 +855,7 @@ let makerAsk = null, makerWork = null, makerDone = null, makerDoing = '';
 let makerCut = null;         // work a step gave up on, ended on the next update
 const looks = {};            // what a look step kept, by its name
 let lookFileWritten = false; // RaceMenu's file is written out whole once
+let warPaints = [];          // the war paint textures the menu's last face can wear
 
 function mNum(p) { return Number(sp.Ui.getFloat(MAKER, MAKER_AT + p)); }
 function mText(p) { return String(sp.Ui.getString(MAKER, MAKER_AT + p) || ''); }
@@ -927,6 +931,13 @@ function readLook() {
   const text = savedLook(pc);
   if (!lookFileWritten) { lookFileWritten = true; write({ t: 'look-file', text: text }); }
   flatten(out, 'saved', JSON.parse(text));
+  return out;
+}
+function tintsNow() {
+  const out = [];
+  for (let i = 0, n = sp.Game.getNumTintMasks(); i < n; i++) {
+    out.push({ type: sp.Game.getNthTintMaskType(i), argb: sp.Game.getNthTintMaskColor(i), path: String(sp.Game.getNthTintMaskTexturePath(i)) });
+  }
   return out;
 }
 function differs(a, b) {
@@ -1154,6 +1165,8 @@ function* walkMenu(s) {
     rows += n; went++;
     write({ t: 'race', race: race, sex: sex, id: id, ok: true, rows: n, ms: Date.now() - started });
   }
+  warPaints = tintsNow().filter(function (t) { return t.type === TINT_WARPAINT; }).map(function (t) { return t.path; });
+  write({ t: 'war-paints', paths: warPaints });
   if (missed.length) { faults.push('not reached in ' + MAKER_MS / 60000 + ' minutes: ' + missed.join(', ')); }
   const note = races.length + ' races, ' + went + ' with their sex gone through, ' + rows + ' options moved in ' + Math.round((Date.now() - from) / 1000) + ' s';
   return { ok: !faults.length, note: note + (faults.length ? '; ' + faults.length + ' fault(s): ' + faults.slice(0, 40).join('; ') : '') };
@@ -1189,6 +1202,55 @@ function* lookStep(s) {
 // RaceMenu's save of the character's own face, which measures whether that
 // save can be drawn on somebody else, and the pictures are taken again.
 function* othersStep(s) {
+  return yield* besideCopy(function* (id) {
+    yield* rounds(s, s.name || 'others');
+    if (!s.load) { return ''; }
+    const pc = sp.Game.getPlayer();
+    savedLook(pc);
+    const hair = sp.ActorBase.from(pc.getBaseObject()).getHairColor();
+    const said = sp.callNative('CharGen', 'LoadCharacterPresetEx', undefined, sp.Actor.from(sp.Game.getFormEx(id)), LOOK_NAME, hair, 0);
+    write({ t: 'others-load', answer: said });
+    yield* rounds(s, (s.name || 'others') + '-loaded');
+    return ', and RaceMenu answered ' + said + ' to its save being put on it';
+  });
+}
+// RaceMenu lets a face wear 15 tints at once, war paints among them, and
+// skymp5-client draws none of a face's tints when two are war paints: its note
+// says Skyrim crashes. This puts them on through the same calls, on the
+// character and on the copy others see, writing each down before it is drawn,
+// so a crash names the one that did it. It changes only this machine's
+// picture, and the character's own tints go back on after.
+function* paintsStep(s) {
+  const ofRace = warPaints.filter(function (p) { return /Head.+WarPaint/i.test(p); });
+  const ofAll = warPaints.filter(function (p) { return /HeadWarPaint/i.test(p); });
+  const was = tintsNow().filter(function (t) { return t.argb >>> 24; });
+  const bare = was.filter(function (t) { return t.type !== TINT_WARPAINT; });
+  const sets = [['two of the race', ofRace.slice(0, 2)], ['one of the race and one of all', ofRace.slice(0, 1).concat(ofAll.slice(0, 1))],
+    ['as many as the menu lets on', warPaints.slice(0, Math.max(0, MOST_TINTS - bare.length))]].filter(function (x) { return x[1].length > 1; });
+  if (!sets.length) { return { ok: false, note: 'the menu listed ' + warPaints.length + ' war paints for this face, so no two can be put on' }; }
+  const wear = function (actor, tints) {
+    sp.TESModPlatform.clearTintMasks(actor);
+    tints.forEach(function (t) { sp.TESModPlatform.pushTintMask(actor, t.type, t.argb, t.path); });
+    (actor || sp.Game.getPlayer()).queueNiNodeUpdate();
+  };
+  return yield* besideCopy(function* (id) {
+    try {
+      for (let i = 0; i < sets.length; i++) {
+        const on = sets[i][1].map(function (p) { return { type: TINT_WARPAINT, argb: PAINT_ON | 0, path: p }; });
+        for (const whose of ['own', 'copy']) {
+          write({ t: 'paints', set: sets[i][0], on: whose, paths: sets[i][1], when: 'before' });
+          wear(whose === 'own' ? null : sp.Actor.from(sp.Game.getFormEx(id)), bare.concat(on));
+          yield* rounds({ count: 2, every: s.every }, 'paints-' + (i + 1) + '-' + whose);
+          write({ t: 'paints', set: sets[i][0], on: whose, when: 'after' });
+        }
+      }
+    } finally { wear(null, was); }
+    return ', and wore ' + sets.map(function (x) { return x[0] + ' (' + x[1].length + ')'; }).join(', ');
+  });
+}
+// Work done with the copy others see standing by, and the idle camera going
+// round the two. The client's setting and the camera go back after it.
+function* besideCopy(work) {
   const client = sp.settings['skymp5-client'];
   const pc = sp.Game.getPlayer();
   const delay = 'fAutoVanityModeDelay:Camera', was = sp.Utility.getINIFloat(delay);
@@ -1203,17 +1265,8 @@ function* othersStep(s) {
     sp.Game.forceThirdPerson();
     sp.Utility.setINIFloat(delay, 1);
     const round = !!(yield* until(function () { return sp.Game.getCameraState() === 1; }, TIMEOUT));
-    yield* rounds(s, s.name || 'others');
-    let loaded = '';
-    if (s.load) {
-      savedLook(pc);
-      const hair = sp.ActorBase.from(pc.getBaseObject()).getHairColor();
-      const said = sp.callNative('CharGen', 'LoadCharacterPresetEx', undefined, sp.Actor.from(sp.Game.getFormEx(id)), LOOK_NAME, hair, 0);
-      loaded = ', and RaceMenu answered ' + said + ' to its save being put on it';
-      write({ t: 'others-load', answer: said });
-      yield* rounds(s, (s.name || 'others') + '-loaded');
-    }
-    return { ok: round, note: 'the copy is ' + hex(id) + (round ? '' : ', but the idle camera did not start (camera state ' + sp.Game.getCameraState() + ')') + loaded };
+    const did = yield* work(id);
+    return { ok: round, note: 'the copy is ' + hex(id) + (round ? '' : ', but the idle camera did not start (camera state ' + sp.Game.getCameraState() + ')') + did };
   } finally {
     client['show-me'] = false;
     sp.Utility.setINIFloat(delay, was);
@@ -1229,6 +1282,7 @@ function* rounds(s, name) {
 }
 function makerStart(s) {
   if (s.do === 'racemenu') { return s.what === 'name' ? nameBox(s) : walkMenu(s); }
+  if (s.what === 'paints') { return paintsStep(s); }
   return s.what === 'others' ? othersStep(s) : lookStep(s);
 }
 // Ends the work of a step that failed or ran out of time. What it changed is
