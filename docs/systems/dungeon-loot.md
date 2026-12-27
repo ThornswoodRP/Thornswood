@@ -656,6 +656,20 @@ and which claw it wants are read from the game's own records, so every
 claw door (17) and pillar puzzle (4) in the base game and its add-ons
 runs the same way.
 
+A claw lies where Skyrim puts it, and each character can take it once
+(#8492): iron in Valthume, ebony in Korvanjund, ruby in Dead Men's
+Respite, emerald in Reachwater Rock, glass in Forelhost, coral in Yngol
+Barrow, sapphire in Shroud Hearth Barrow, and ivory in Folgunthur
+(#8742). It lies there in every tier. A claw cannot be sold, dropped or
+stored, and stays with the character. The Golden Claw is the exception:
+a guild trader gives it ([Quests](quests.md)).
+
+Three of them lie on a pressure pedestal, and taking the claw sets it
+off, as in Skyrim. In Valthume four flamethrowers fire. In Dead Men's
+Respite and Forelhost the gate further on opens for everybody, and stays
+open until the server restarts. After that, somebody who already has the
+claw opens it again by pressing the claw where it lies.
+
 Some single levers open a hidden way the same way, run by the server for
 everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
 the way out of Geirmund's Hall (#8607). The lever beside a cave wall,

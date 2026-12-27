@@ -15044,19 +15044,13 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   }
 
   /*
-    THE IVORY DRAGON CLAW ON THE FOLGUNTHUR LEDGE (#8742). A quest press,
-    so it comes after the spoils block like the rest of the quest presses
-    (test-502-jail-rules.js, K6). The pedestal is no container, so the
-    spoils block has nothing to do with it.
+    A DRAGON CLAW (#8742, #8492; dragon-claws.ts). A quest press, so it
+    comes after the spoils block like the rest of the quest presses
+    (test-502-jail-rules.js, K6). A claw is no container, so the spoils
+    block has nothing to do with it.
   */
-  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
-    const quests = globalThis.__thornswoodQuests;
-    const inReach = () => withinResourceReach(casterRefrId, refrId);
-    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
-      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
-    }
-    return false;
-  }
+  const claws = globalThis.__thornswoodClaws;
+  if (claws && claws.pressed(casterRefrId, refrId, baseDesc)) { return false; }
 
   try {
     const quests = globalThis.__thornswoodQuests;
@@ -15383,6 +15377,30 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
 // their bases. The puzzles block checks each one is a puzzle lever at load.
 const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
+// The claws people take where they lie (#8742, #8492; dragon-claws.ts says
+// what each field is). Up here because the list of bases below needs them.
+const DRAGON_CLAWS = {
+  ivory: { claw: 'ab7bb:Skyrim.esm', name: 'Ivory Dragon Claw', base: 'ff1:Thornswood-Last.esp', kept: 'folgunthurIvoryClaw',
+    cell: '15280:Skyrim.esm', pos: [5929.91, 9054.87, 830.35], angle: [0, 0, 14.35], beside: 'ad868:Skyrim.esm', placed: true },
+  iron: { claw: '8cdfa:Skyrim.esm', name: 'Iron Dragon Claw', base: '795be0:Thornswood-Content.esp', kept: 'ironClaw',
+    cell: '336fb:Skyrim.esm', pos: [-435.96, -4732.42, 6858.14], angle: [305.51, 319.25, 64.87], beside: 'e3909:Skyrim.esm',
+    pedestal: 'e3909:Skyrim.esm' },
+  ebony: { claw: '5af48:Skyrim.esm', name: 'Ebony Dragon Claw', base: '768816:Thornswood-Content.esp', kept: 'ebonyClaw',
+    cell: '2954d:Skyrim.esm', pos: [27.03, 3556.64, -669.26], angle: [63.29, 302.67, 29.03], beside: '5af4e:Skyrim.esm' },
+  ruby: { claw: '4b56c:Skyrim.esm', name: 'Ruby Dragon Claw', base: 'bfe5a3:Thornswood-Content.esp', kept: 'rubyClaw',
+    cell: '1529d:Skyrim.esm', pos: [-2672.1, 8490.95, -155.5], angle: [295.9, 359.67, 92.26], beside: '5d690:Skyrim.esm',
+    pedestal: '18328:Skyrim.esm', gate: '5d412:Skyrim.esm' },
+  emerald: { claw: 'ed417:Skyrim.esm', name: 'Emerald Dragon Claw', base: '91fb58:Thornswood-Content.esp', kept: 'emeraldClaw',
+    cell: '15226:Skyrim.esm', pos: [-991.33, -6484.82, 1197.26], angle: [50.63, 19.04, 263.65], beside: 'ed404:Skyrim.esm' },
+  glass: { claw: '7c260:Skyrim.esm', name: 'Glass Dragon Claw', base: 'be97d3:Thornswood-Content.esp', kept: 'glassClaw',
+    cell: '22f52:Skyrim.esm', pos: [1543.8, 9151.87, 1252.29], angle: [291.21, 308.85, 344.57], beside: '93cde:Skyrim.esm',
+    pedestal: '93cde:Skyrim.esm', gate: '93cc8:Skyrim.esm' },
+  coral: { claw: 'b634c:Skyrim.esm', name: 'Coral Dragon Claw', base: '6fd41b:Thornswood-Content.esp', kept: 'coralClaw',
+    cell: '151f5:Skyrim.esm', pos: [142.92, -9356.77, 1026.19], angle: [51.24, 46.4, 241.7], beside: '34e61:Skyrim.esm' },
+  sapphire: { claw: '663d7:Skyrim.esm', name: 'Sapphire Dragon Claw', base: '9897b7:Thornswood-Content.esp', kept: 'sapphireClaw',
+    cell: '6ccbb:Skyrim.esm', pos: [1122.16, 5669.64, -1632.67], angle: [297.11, 345.85, 84.84], beside: '6bd00:Skyrim.esm' }
+};
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -15396,7 +15414,7 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  for (const claw in DRAGON_CLAWS) { add(DRAGON_CLAWS[claw].base); } // The claws people take (dragon-claws.ts).
   // The plugin's own fishing quest never runs: the server casts the line (fishing.ts).
   for (let i = 0; i < FISHING_SPOT_BASES.length; i++) { add(FISHING_SPOT_BASES[i]); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
@@ -39869,15 +39887,18 @@ module.exports = {
     } catch (e) { return false; }
   }
 
-  /* The reference stands in this cell, within a unit of this point, turned to this angle. */
+  /* The reference stands in this cell, within a unit of this point, turned to this angle, or tilted to these three. */
   function refAt(id, baseDesc, cell, pos, turn) {
     if (!refStands(id, baseDesc, cell)) { return false; }
     try {
       var p = mp.get(id, 'pos'), a = mp.get(id, 'angle');
       if (!p || !a) { return false; }
-      for (var i = 0; i < 3; i++) { if (Math.abs(p[i] - pos[i]) > 1) { return false; } }
-      var d = Math.abs((((Number(a[2]) - turn) % 360) + 540) % 360 - 180);
-      return Number(a[0]) === 0 && Number(a[1]) === 0 && d < 0.5;
+      var want = Array.isArray(turn) ? turn : [0, 0, turn];
+      for (var i = 0; i < 3; i++) {
+        if (Math.abs(p[i] - pos[i]) > 1) { return false; }
+        if (!(Math.abs((((Number(a[i]) - want[i]) % 360) + 540) % 360 - 180) < 0.5)) { return false; }
+      }
+      return true;
     } catch (e) { return false; }
   }
 
@@ -40094,6 +40115,11 @@ module.exports = {
         if (id) { out[site] = id; }
       }
     }
+    // The dragon claws (dragon-claws.ts, #8492) are stood after this block
+    // loads, so what they stand is kept by its name.
+    for (var name in raw) {
+      if (name.indexOf('claw:') === 0 && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
+    }
     return out;
   }
 
@@ -40142,10 +40168,16 @@ module.exports = {
     return true;
   }
 
-  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
-  function standStation(site) {
-    var s = STATIONS_THE_SERVER_STANDS[site];
+  /*
+    Stand this station where STATIONS_THE_SERVER_STANDS says, or where row
+    does: the same fields, for a thing another block stands (dragon-claws.ts).
+    Its angle is a turn about the upright, or all three angles for a thing
+    that lies tilted. Answers whether it stands.
+  */
+  function standStation(site, row) {
+    var s = row || STATIONS_THE_SERVER_STANDS[site];
     if (!s) { return false; }
+    var angle = Array.isArray(s.angle) ? s.angle : [0, 0, s.angle];
     var nextTo = 0;
     try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
     var at = '';
@@ -40156,14 +40188,14 @@ module.exports = {
       return false;
     }
     var id = benchRefs[site] || 0;
-    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    if (refAt(id, s.base, s.cell, s.pos, angle)) { return true; }
     try {
       if (!refStands(id, s.base, '')) {
         var base = placedBase(s.base);
         if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
         id = mp.place(base);
       }
-      refCall('SetAngle', id, [0, 0, s.angle]);
+      refCall('SetAngle', id, angle);
       moveOnto(id, nextTo, s.pos);
     } catch (e3) {
       plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
@@ -40172,7 +40204,7 @@ module.exports = {
     benchRefs[site] = id;
     saveBenchRefs();
     plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
-         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+         s.pos.join(','), 'turned', angle[2], 'beside', s.beside);
     return true;
   }
 
@@ -53379,6 +53411,159 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
        '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
 })();
 // ==== end thornswood dungeons ====
+// ==== thornswood dragon claws ====
+/*
+  THE DRAGON CLAWS PEOPLE TAKE WHERE THEY LIE (#8492).
+
+  A claw door opens only for somebody carrying its claw (dungeon-puzzles.ts).
+  In Skyrim each claw lies loose near its door. The last plugin switches off
+  every loose item in the world (#3077), the claws with them, so seven claw
+  doors had no key: Valthume's, Korvanjund's, Dead Men's Respite's, Reachwater
+  Rock's, Forelhost's, Yngol Barrow's and Shroud Hearth Barrow's (read from
+  Skyrim.esm on 27 Dec 2026). Folgunthur's was put back the same way before
+  them (#8742), and the Golden Claw is a guild trader's to give (#8108).
+
+  WHAT LIES THERE NOW is an activator that looks like the claw
+  (scripts/mods/content_records/dragon_claws.py), at the spot and in the pose
+  Skyrim gives the claw. It stays, and gives each character the claw once
+  (custom-quests.ts, takeClaw). The server stands them when it starts, the way
+  it stands the stations a plugin cannot (property.ts, standStation), and in
+  every tier copy of the room too. The Ivory Claw's stands in the last plugin,
+  so only the one in Folgunthur's tier 2 copy is stood here.
+
+  TAKING ONE SETS OFF ITS PEDESTAL. Three claws lie on a pressure pedestal,
+  which Skyrim's script (PressureReleasePlate) activates when the claw comes
+  off it. In Valthume that is four flamethrowers. In Dead Men's Respite and
+  Forelhost it also opens the only gate on, so with no claw to lift, nobody
+  could pass either gate. An activator never comes off, so the server
+  activates the pedestal's children itself when somebody takes the claw.
+
+  A gate that a claw has opened stays open for the life of the server, like a
+  puzzle's (dungeon-puzzles.ts). After a restart it is shut again, and
+  somebody who already has the claw opens it by pressing where the claw lies:
+  the first press of anybody who has it, not only the press that gives it.
+
+  DRAGON_CLAWS (scripted-activators.ts) names, for each: claw, the item given;
+  base, what lies there; kept, the field of the quest record that says it was
+  taken; cell, pos and angle, Skyrim's own; beside, a thing of the same room
+  the server moves it in next to; pedestal and gate, where it has them; and
+  placed, when a plugin places the original's.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function plog() {
+    console.log('[thornswood claws] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  // Pedestal reference -> true once its gate is open. Kept over a reload of
+  // the gamemode, as the gate is.
+  var gates = g.__thornswoodClawGates || {};
+  g.__thornswoodClawGates = gates;
+
+  /* The tier copies of a claw's room: [{tier, cell, beside}], in the tiers' order. */
+  function copiesOf(row) {
+    var loot = g.__thornswoodDungeonLoot, out = [];
+    ((loot && loot.TIER_PLACES) || []).forEach(function (place) {
+      if (place.cells.indexOf(row.cell) < 0) { return; }
+      Object.keys(place.copies || {}).sort().forEach(function (tier) {
+        var refs = DUNGEON_COPY_REFS[row.beside.toLowerCase()] || {};
+        out.push({ tier: tier, cell: place.copies[tier].cells[row.cell], beside: refs[tier] || '' });
+      });
+    });
+    return out;
+  }
+
+  /* Every claw where it lies, and in each tier copy of its room: {name: row for standStation}. */
+  function spots() {
+    var out = {};
+    Object.keys(DRAGON_CLAWS).forEach(function (key) {
+      var row = DRAGON_CLAWS[key];
+      function spot(name, cell, beside) {
+        out[name] = { kind: row.name, base: row.base, cell: cell, pos: row.pos, angle: row.angle, beside: beside };
+      }
+      if (!row.placed) { spot('claw:' + key, row.cell, row.beside); }
+      copiesOf(row).forEach(function (copy) { spot('claw:' + key + ':' + copy.tier, copy.cell, copy.beside); });
+    });
+    return out;
+  }
+
+  /* All of them, once, when the server starts. */
+  function stand() {
+    var property = g.__thornswoodProperty, all = spots(), stood = 0;
+    if (!property || typeof property.standStation !== 'function') {
+      plog('the property block is not here, so no claw was stood');
+      return 0;
+    }
+    Object.keys(all).forEach(function (name) { if (property.standStation(name, all[name])) { stood++; } });
+    plog('ready,', stood, 'of', Object.keys(all).length, 'claws stand');
+    return stood;
+  }
+
+  /*
+    The placed thing that is desc's in the room the claw lies in: desc itself,
+    or in a tier copy the thing of the same base at the same spot, since a
+    copy is the same rooms with the same things at the same spots. 0 for none.
+  */
+  function inRoom(clawRef, desc) {
+    var R = g.__thornswoodPuzzles.records;
+    var id = idOf(desc), cell = mp.get(clawRef, 'worldOrCellDesc');
+    if (mp.get(id, 'worldOrCellDesc') === cell) { return id; }
+    var at = mp.get(id, 'pos'), base = R.globalOf(R.lookup(id), R.u32(R.fieldsOf(R.lookup(id), 'NAME')[0], 0));
+    var near = mp.getNeighborsByPosition(cell, at) || [];
+    for (var i = 0; i < near.length; i++) {
+      var other = Number(near[i]) >>> 0, pos = mp.get(other, 'pos');
+      if (other >= 0xff000000 || !pos || Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]) > 1) { continue; }
+      if (idOf(mp.get(other, 'baseDesc')) === base) { return other; }
+    }
+    return 0;
+  }
+
+  /*
+    What the claw's pedestal does when the claw is lifted. given: this press
+    gave the claw. With a gate, the first press by somebody who has the claw
+    opens it, and no later one touches it, since a second activation would
+    shut Forelhost's again.
+  */
+  function lift(row, clawRef, given) {
+    if (!row.pedestal || (!row.gate && !given)) { return false; }
+    var pedestal = inRoom(clawRef, row.pedestal);
+    if (!pedestal) {
+      plog('the', row.name, hex(clawRef), 'has no pedestal in its room, so nothing was set off');
+      return false;
+    }
+    if (row.gate && gates[pedestal]) { return false; }
+    // Its children only (abDefaultProcessingOnly): the pedestal's own script
+    // waits for something to leave it.
+    mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
+      { type: 'form', desc: mp.getDescFromId(pedestal) },
+      [{ type: 'form', desc: mp.getDescFromId(clawRef) }, true]);
+    if (row.gate) { gates[pedestal] = true; }
+    plog('the', row.name, 'set off its pedestal', hex(pedestal));
+    return true;
+  }
+
+  /* A press on any thing, from onActivate. Answers whether it was a claw, whose press is the server's alone. */
+  function pressed(actorId, refrId, baseDesc) {
+    var base = String(baseDesc || '').toLowerCase(), row = null;
+    for (var key in DRAGON_CLAWS) { if (DRAGON_CLAWS[key].base.toLowerCase() === base) { row = DRAGON_CLAWS[key]; } }
+    if (!row) { return false; }
+    var quests = g.__thornswoodQuests;
+    var inReach = function () { return withinResourceReach(actorId, refrId); };
+    if (!inReach() || !quests || typeof quests.takeClaw !== 'function') { return true; }
+    var took = quests.takeClaw(actorId, row, inReach);
+    var opened = took.held && lift(row, refrId, took.given) && row.gate;
+    say(actorId, took.line + (opened ? ' Somewhere near, a gate grinds open.' : ''));
+    return true;
+  }
+
+  g.__thornswoodClaws = { pressed: pressed, spots: spots, stand: stand };
+  stand();
+})();
+// ==== end thornswood dragon claws ====
+
 // ==== thornswood legends ====
 /*
   A TIER 5 PLACE CLEARED MAKES ITS CLEARERS CHAMPIONS (#8111).
@@ -106127,8 +106312,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
-  Folgunthur. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the dragon claws people take
+  where they lie: Folgunthur's Ivory Claw and the seven of #8492. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -106147,7 +106332,8 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
- tokens.add('ab7bb:skyrim.esm');
+ // Ivory, iron, ebony, ruby, emerald, glass, coral, sapphire.
+ for(const claw of ['ab7bb','8cdfa','5af48','4b56c','ed417','7c260','b634c','663d7'])tokens.add(claw+':skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {
@@ -110659,6 +110845,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
+  // The field of a quest record that says a dragon claw was taken, one for each
+  // of DRAGON_CLAWS (scripted-activators.ts).
+  var CLAWS_KEPT = ['folgunthurIvoryClaw', 'ironClaw', 'ebonyClaw', 'rubyClaw', 'emeraldClaw', 'glassClaw', 'coralClaw',
+    'sapphireClaw'];
   var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
@@ -111118,10 +111308,9 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
-      if (own(raw, 'folgunthurIvoryClaw')) {
-        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-      }
+      CLAWS_KEPT.forEach(function (key) {
+        if (own(raw, key)) { out[key] = out.before[key] = raw[key]; }
+      });
       return out;
     }
     /*
@@ -111225,7 +111414,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','log'].concat(CLAWS_KEPT).forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -112054,22 +112243,30 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function takeIvoryClaw(actor, stillInReach) {
+    /*
+      A dragon claw taken where it lies (#8742, #8492): one of each for a
+      character, for good, since a claw is quest-bound and cannot be sold,
+      dropped or stored (quest-items.js). row is DRAGON_CLAWS' (gamemode.js:
+      const DRAGON_CLAWS): kept is the field that says it was taken. Answers
+      {held, given, line}: whether the character has the claw now, whether
+      this press gave it, and what to say.
+    */
+    function takeClaw(actor, row, stillInReach) {
       var held = questsOf(actor);
-      var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
-      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
-        return 'You have already recovered the Ivory Dragon Claw.';
+      var busy = {held: false, given: false, line: 'You cannot take the claw right now. Try again in a moment.'};
+      if (!held || CLAWS_KEPT.indexOf(row.kept) < 0) { return busy; }
+      if (own(held, row.kept) || deps.countGoods(actor, row.claw) > 0) {
+        return {held: true, given: false, line: 'You have already recovered the ' + row.name + '.'};
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to take the claw.';
+        return {held: false, given: false, line: 'You are too far away to take the claw.'};
       }
-      held.folgunthurIvoryClaw = true;
+      held[row.kept] = true;
       held.admission = stillInReach;
-      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
-        return 'You cannot take the claw right now. Try again in a moment.';
+      if (!keep(actor, held, [{ item: row.claw, count: 1 }], function () { return deps.countGoods(actor, row.claw) === 0; })) {
+        return busy;
       }
-      return 'You recover the Ivory Dragon Claw.';
+      return {held: true, given: true, line: 'You recover the ' + row.name + '.'};
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -112090,7 +112287,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      onActivate: onActivate, takeClaw: takeClaw, speak: speak, describe: describe, act: act, capture: questsOf,
       holdsOpen: holdsOpen, lessonComplete: lessonComplete,
       delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
