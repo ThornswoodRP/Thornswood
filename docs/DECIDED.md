@@ -160,10 +160,18 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **One staff member may propose a change to the Trading Company's terms and
+  confirm it themselves; the staff log records who pressed each, and the
+  company page says so.** (dec_YCRqW8w6Z8UV-VrWpgEBGw) 6 Dec 2026,
+  [#4857](https://github.com/ThornswoodRP/Thornswood/issues/4857#issuecomment-7473795930).
 - **The Dawnstar Sanctuary is open to everyone;** nobody has to be in the
   Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
   B on his report page,
   [#9516](https://github.com/ThornswoodRP/Thornswood/issues/9516#issuecomment-7894080610).
+- **Wounds and diseases stay after death.** Waking at a temple stops the
+  bleeding and heals nothing else (docs/systems/death.md). 23 Dec 2026,
+  Patrick's answer on the report page,
+  [#6482](https://github.com/ThornswoodRP/Thornswood/issues/6482).
 
 ## Items and coin
 
@@ -302,11 +310,11 @@ link, and the old line goes.
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,
   [#3208](https://github.com/EvilPatrick06/Thornswood/issues/3208#issuecomment-6422741408).
-- **The in-game panels become Skyrim's own menus (Scaleform)**, chat
-  included, and the in-game browser goes once they have; the away window is
-  built first as the proof. Emotes as Q menu powers stay as #2026 decided.
-  26 Oct 2026,
-  [#3208](https://github.com/EvilPatrick06/Thornswood/issues/3208#issuecomment-6422741408).
+- **The in-game panels stay web pages in the in-game browser**, chat
+  included. They are not rebuilt as Skyrim's own menus (Scaleform), as was
+  picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
+  23 Dec 2026, Patrick's answer on the report page,
+  [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
 
 ## The box
 
@@ -501,7 +509,7 @@ link, and the old line goes.
   Office tab holds what the Office page held; Gamemasters get the XP, Rest
   and Fishing tabs, Admins also Recipes, Weapon damage and Spell damage. A
   recipe edit is laid over the generated recipe table every time it is
-  rebuilt. The menu is a web page until the Scaleform work. 14 Dec 2026,
+  rebuilt. The menu is a web page. 14 Dec 2026,
   Patrick's answer on the Server Mechanics package page.
 - **Every staff member gets the Esc menu's Gamemaster tabs** (XP, Rest and
   Fishing): the gamemode's one staff test decides it, and the site needs no
@@ -561,6 +569,9 @@ link, and the old line goes.
   published under new IDs, and the old IDs are retired, so a parcel held under
   one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
   [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
+
+### Professions, classes and the skill tree
+
 - **Jobs stay specialised so people rely on each other.** Nobody gets a
   little of every trade to survive: only Gatherers pick plants and only
   Hunters loot animals. 20 Dec 2026, Patrick's answer on his report page,
@@ -578,8 +589,7 @@ link, and the old line goes.
   [#9274](https://github.com/ThornswoodRP/Thornswood/issues/9274)).
 - **A class or a profession can be changed at any time: the first change is
   free, later ones cost 5, 10, 15 skill points and so on. The work count
-  starts again and the tree is kept; the points the old pick placed come
-  back as free points, and the new pick places none.** 16 and 20 Dec 2026,
+  starts again and the tree is kept.** 16 and 20 Dec 2026,
   Patrick's answers on his report page,
   [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7893069414).
 - **Swapping your profession's half counts as the change; the old
@@ -596,6 +606,17 @@ link, and the old line goes.
   novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
   answer on his report page,
   [#9574](https://github.com/ThornswoodRP/Thornswood/issues/9574#issuecomment-7893069557).
+- **Everybody starts with just the 5 creation points to place; a class, a
+  profession, a half or a school places none.** 17 Dec 2026, Patrick's
+  answer R7 on the creation questions ("make it so you start with 5 points
+  that you can choose"), and 23 Dec 2026 after making a character on Dev.
+  This replaces the starting allocation of 20 Sep 2026.
+- **Characters made before that lose, once, the points their pick placed,
+  have the same 5 starting points as everybody else, and are told in their
+  Inbox.** What they bought or earned stays, and nobody gets the 5 twice.
+  23 Dec 2026, Patrick's answer B on his report page ("Take the extra points
+  back ... give them a message ... Make sure they get the 5 points too"),
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
 - **Creation does not suggest which class feeds a profession.** 20 Dec
   2026, Patrick's answer on his report page.
 - **An undead plague after the war and the Dragon Crisis is part of the
@@ -616,6 +637,10 @@ link, and the old line goes.
 
 ## The site
 
+- **In the staff hub, staff who are not admins have Gallery and Live, and
+  admins have every page.** Linked accounts with its bans and notes, Hold
+  economy, and Gold and trades are admins only. 23 Dec 2026,
+  (q-web-staff-pages) [#10181](https://github.com/ThornswoodRP/Thornswood/issues/10181).
 - **An inbox item is done by itself when its ticket or issue closes, staff
   have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
   Patrick in the project chat,
@@ -657,6 +682,10 @@ link, and the old line goes.
   Claude thread's card names the commit and the exact line, and the thread
   runs it once he has answered yes. No tap in the Hermes app. 22 Dec 2026,
   Patrick on q-live-run-taps.
+- **A release has pictures when they help.** A change people can see brings a
+  picture of the real thing in its release note, and the Release note check
+  asks for it. 23 Dec 2026, Patrick in the project chat,
+  [#10144](https://github.com/ThornswoodRP/Thornswood/issues/10144).
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).
@@ -820,11 +849,9 @@ issue where the card did.
   repositories are in the organization; requiring every branch to be up to
   date was turned down (q-p05-merge-order). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
-- **The merge queue on main builds one group at a time**: Maximum pull
-  requests to build in main's ruleset is 1, not 4, because four groups at
-  once shared the hosted runners and every one timed out. Patrick sets it
-  himself; nothing else in the ruleset changes. 13 Dec 2026,
-  [#8920](https://github.com/ThornswoodRP/Thornswood/issues/8920#issuecomment-7679961385).
+- **Main's merge queue can build up to three entries at once.**
+  (dec_4g0LmgRIy-I0-5vXQnLyzA) 25 Dec 2026,
+  [#10254](https://github.com/ThornswoodRP/Thornswood/issues/10254#issuecomment-8078920657).
 - **The release note check and the test task check are required checks**
   (q-p05-required-checks). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
@@ -1138,6 +1165,10 @@ issue where the card did.
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
   [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
+- **#9569's collection revision is built from the revision record the
+  Simplify thread already made, pushed as it is, not from a copied pick
+  list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
+  [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
 
 ### The launcher and updates
 
@@ -1375,6 +1406,10 @@ issue where the card did.
   public Thornswood lore sites, not private claims.**
   (dec_oAvOcwat73XadyFIRkVLqA) 18 Dec 2026,
   [#4796](https://github.com/ThornswoodRP/Thornswood/issues/4796#issuecomment-7861991750).
+- **The first map marker list also marks Solitude's Abandoned Warehouse as the
+  Imperial Embassy, whether or not someone holds it as property.**
+  (dec_i4h8c2dJ-T8JMHNE3K7pWw) 20 Dec 2026,
+  [#9643](https://github.com/ThornswoodRP/Thornswood/issues/9643#issuecomment-7896925011).
 - **A commit is authored by the person the session works for, never by an
   AI**, so only the team and Dependabot are on the Contributors list
   (q-5231-identity). 1 Nov 2026,

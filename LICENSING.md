@@ -94,7 +94,10 @@ make from them under the same licence. That covers:
   `launcher` and `launcher/art`, `site/public`, `bot`, `game/ui` and
   `game/menu`, except the logo files in point 6 above. Where a picture shows
   the Thornswood name or logo, the picture is under CC BY-NC-SA 4.0 and the
-  name and logo in it are not.
+  name and logo in it are not;
+- art made for Thornswood with image generation, which Patrick decided on
+  20 December 2026 is Thornswood's own (#9481), where
+  `records/asset-provenance.json` marks it `ours`.
 
 It does not cover:
 

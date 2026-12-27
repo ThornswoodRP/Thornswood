@@ -73,7 +73,7 @@
     var q = words.trim().toLowerCase();
     var rows = data.rows.filter(function (r) { return fits(r, filter) && (!q || [r.name, r.by, r.who].join(' ').toLowerCase().indexOf(q) >= 0); });
     K.show(rewards,
-      K.top(chips, null, K.search('Find a quest', words, function (t) { words = t; again(); }), K.toggle('Guild quests on', data.on, function (on) { send('set', ['all', on ? 'on' : 'off']); }),
+      K.line(chips, null, K.search('Find a quest', words, function (t) { words = t; again(); }), K.toggle('Guild quests on', data.on, function (on) { send('set', ['all', on ? 'on' : 'off']); }),
         el('span', 'dim', data.on ? 'Guild quests on' : 'Guild quests off'), K.press('New quest', function () { start(null); }, 'primary')),
       data.broken ? el('div', 'said no', data.broken) : '',
       rows.length ? K.table(['Quest', 'Given by', 'Kind', 'For', 'Pays', 'Again after', {end: true}], rows.map(function (r) {
@@ -173,7 +173,7 @@
     saveButton = K.press('Save', function () { send('save', sent()); }, 'primary');
     saveButton.disabled = !changed();
     var old = !!quest.id;
-    K.show(K.top(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name || 'New quest'),
+    K.show(K.line(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name || 'New quest'),
       quest.waits ? K.dot('gold', 'Waits for Council') : '', quest.waits && data.council && !changed() ? K.press('Council yes', function () { send('yes', [quest.id, quest.rev]); }, 'primary') : '', null,
       old ? [el('span', 'dim', quest.on ? 'Offered' : 'Off'), K.toggle('Offered', quest.on, function (on) {
         if (changed()) return said('Save the quest first.', 'no');
@@ -211,7 +211,7 @@
   /* A job from the game's files: read, turned off, and a kill job's pay changed. */
   function fixed() {
     var gold = quest.gold, gate = data.gates.filter(function (g) { return g.key === quest.gateKey; })[0];
-    K.show(K.top(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name), null,
+    K.show(K.line(K.press('\u2039 Quests', back), el('span', 'quest-name', quest.name), null,
       el('span', 'dim', quest.on ? 'Offered' : 'Off'), K.toggle('Offered', quest.on, function (on) { send('on', [quest.id, 0, on]); }),
       K.press('Copy to a new quest', function () { start(quest); })),
     K.beside({wide: 1.5, parts: [

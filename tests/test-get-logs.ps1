@@ -344,6 +344,37 @@ try {
         @($global:standInAsks | Where-Object { $_.Contains('Select-String') -and $_.Contains('-SimpleMatch') }).Count -ge 1 -and
         -not @($global:standInAsks | Where-Object { $_ -match 'Get-Content -LiteralPath' }).Count)
 
+    # #9648. Only the gate parser still sees the quotes around a comma.
+    . (Join-Path $repo 'scripts/vps/gate/GateRules.ps1')
+    $onePhrase = Test-ThornswoodGateRequest -Line 'Get-Logs -Dev -Lines 3 -Match "ready, on:"' -Verbs $gateVerbs
+    Yes 'the gate keeps a quoted comma in one phrase' ($onePhrase.Ok -and ($onePhrase.Args -join '|') -eq '-NoPause|-Dev|-Lines|3|-LiteralMatch|-Match|ready, on:')
+    $either = Test-ThornswoodGateRequest -Line 'Get-Logs -Match ready,on:' -Verbs $gateVerbs
+    Yes 'the word list still works unquoted' ($either.Ok -and ($either.Args -join '|') -eq '-NoPause|-Match|ready,on:')
+    $ships = Test-ThornswoodGateRequest -Line 'Get-Logs -Match "[ships] ready, on:"' -Verbs $gateVerbs
+    Yes 'the example with a literal tag is accepted' ($ships.Ok -and $ships.Args[-1] -eq '[ships] ready, on:')
+    Yes 'a phrase still refuses command characters' (-not (Test-ThornswoodGateRequest -Line 'Get-Logs -Match "ready, on:;dir"' -Verbs $gateVerbs).Ok)
+    $phraseFolder = Join-Path $work 'phrase'
+    $file = Join-Path $global:standInBox 'Thornswood-Server-Dev/server.log'
+    $long = Join-Path $global:standInBox 'Thornswood-Server-Dev/server.log.1'
+    $oldLong = [IO.File]::ReadAllBytes($long)
+    $before = [IO.File]::ReadAllBytes($file)
+    try {
+        Set-Content -LiteralPath $file -Value @('ready alone','on: alone','ready, on: earlier','[ships] ready, on: 1','ready, on: 2','ready, on: 3') -Encoding UTF8
+        Set-Content -LiteralPath $long -Value ('ready, on: ' + ('x' * 9000)) -Encoding UTF8
+        $gateFlags = @{ LiteralMatch = $onePhrase.Args.Contains('-LiteralMatch'); Match = $onePhrase.Args[-1]; Lines = 3; Dev = $true; NoPause = $true }
+        $receipt = @(& $getLogs -Vps 203.0.113.9 -User tester -Out $phraseFolder @gateFlags *>&1) -join "`n"
+        $kept = @(Get-Content -LiteralPath (Join-Path $phraseFolder 'server.log'))
+        Yes 'the quoted phrase matches together and keeps the last three' (($kept -join '|') -eq '[ships] ready, on: 1|ready, on: 2|ready, on: 3')
+        Yes 'the sealed receipt shows the matched lines, with no other lines' ($receipt.Contains('server.log: [ships] ready, on: 1') -and $receipt.Contains('server.log: ready, on: 3') -and -not ($receipt -match 'alone|on: earlier'))
+        $full = Get-Content -LiteralPath (Join-Path $phraseFolder 'server.log.1') -Raw
+        Yes 'a line too long for the preview stays in the file and is counted once' (
+            $full.Contains('x' * 9000) -and -not $receipt.Contains('x' * 100) -and
+            $receipt.Contains('1 matching line(s) omitted'))
+    } finally {
+        [IO.File]::WriteAllBytes($file, $before)
+        [IO.File]::WriteAllBytes($long, $oldLong)
+    }
+
     # ---- one Deployment alone (#9705) ----
     $one = Join-Path $work 'one'
     New-Item -ItemType Directory -Path $one -Force | Out-Null

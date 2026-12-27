@@ -54,15 +54,14 @@ function audit(p,label,minimum){
   yes('the real board exposes its post form action',!!make);if(make){make.click();audit(p,'notice board post form',3);}
 }
 {
-  // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026.
   const staffPages=require('../../tests/fixtures/staff-people')(Date.now());
   const p=page('skills'),api=p.win.thornswoodSkills;p.run('party',fs.readFileSync(path.join(uiRoot,'thornswood-party.js'),'utf8'));p.run('menu',require('../../tests/fixtures/esc-menu').source());const menu=p.win.thornswoodMenu;
   api.setData(null,{panel:{class:'hunter',profession:'smith',half:'edgewright',ranks:{},tree:{},points:0,
-    officePage:{staff:true,door:{name:'A house',by:'Brenna',ours:true,owing:[{pid:12,name:'Corvin',owed:20}]},steward:true,stewardOf:[{hold:'whiterun',where:'Whiterun'}],pages:Object.keys(staffPages),
+    officePage:{staff:true,buildings:[{id:'a',name:'A house',hold:'whiterun',where:'Whiterun',kind:'building',by:'Brenna',profile:5,rent:{amount:20,every:7,owed:20,due:9e15},owing:[]}],door:{name:'A house',by:'Brenna',ours:true,owing:[{pid:12,name:'Corvin',owed:20}]},steward:true,stewardOf:[{hold:'whiterun',where:'Whiterun'}],pages:Object.keys(staffPages),
       company:{fields:[{key:'fee',label:'Haul fee',kind:'percent',value:10}]}}}});api.open();
   menu.open();const staff=p.doc.querySelectorAll('[data-group]').find(n=>n.getAttribute('data-group')==='Staff');
   yes('the real Esc menu exposes authorized staff tools',!!staff);if(staff){staff.click();
-    menu.openTab('office');audit(p,'Steward claim forms',2);
+    menu.openTab('office-door');audit(p,'Steward claim forms',2);
     let at=0;const pick={pid:1876,find:'steel',id:'b:S',kind:'property'};
     const staffForms=[['claims',2],['rents',2],['progression',6],['give',4],['record',2],['trades',3],['boards',2]];// the menu's own Search is one of them
     for(const [name,least] of staffForms){p.win.thornswoodMenuKit.staffOpen(name,pick);menu.setStaffPeople({at:++at,page:name,pick,data:staffPages[name](pick,null),said:null});audit(p,'Staff '+name+' forms',least);}

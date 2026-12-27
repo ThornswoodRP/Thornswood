@@ -36,6 +36,8 @@ up and closes the wheel. A right click on it plays the last emote
 again. Escape closes it without playing anything.
 Walking ends an emote too, the same as a jump or an attack: the
 first step with the movement keys or the stick stands you up.
+Dance repeats until you move, stand up or start another action. It says
+you danced once, when you start it.
 
 Sixty emotes.
 
@@ -91,9 +93,11 @@ are in the server. The
 lute, the flute, and the drum play only with that instrument in the
 inventory. The server counts the lute, the flute and the drum with the
 instrument in the pack, and Sing, as the bard, and Sit as a seat, from
-the last animation the game sent for the person, which ends when they
-stand up, walk or play anything else. A wheel idle does not start on
-its own on a load or a door. The slots are kept on the character. Chop wood on the wheel is not a
+the last animation the game sent for the person. Sit ends when they
+stand up, walk or play anything else. The bard counts while they play
+and for 5 minutes after, as [People beside you](people.md) says.
+A wheel idle does not start on its own on a load or a door. The slots
+are kept on the character. Chop wood on the wheel is not a
 chop. Playing an emote puts its name on the one line above the head,
 the same reach and the same 6 seconds as a plain line. It does not
 also print in the box. Standing up does not put a name there.

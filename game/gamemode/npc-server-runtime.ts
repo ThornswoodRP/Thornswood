@@ -1277,11 +1277,26 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return {target,targetState};
   }
+  // A trader looks over its wares on every third pause at work (#9034).
+  // No furniture here: the actor stands on its own triangle. The fork
+  // remembers the event for later arrivals, so send the exit once, before
+  // the next walk or attack, rather than replaying it on each standing step.
+  function shopGesture(a,event) {
+    // A weapon drawn between state reads makes the engine refuse an idle.
+    // Missing one gesture must not take the trader out of service.
+    try {nativeCall('playNpcIdle',a.id,event);return true;}
+    catch(e) {if(stopped) throw e;return false;}
+  }
+  function endShopIdle(a) {
+    if(!a.shopIdle) return;
+    a.shopIdle=false;
+    shopGesture(a,'IdleForceDefaultState');
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
-    if(s.isStaggered) return;
+    if(s.isStaggered) {endShopIdle(a);return;}
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk
@@ -1293,6 +1308,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const summon=a.policy && a.policy.summon;
     const caster=summon ? humans.get(summon.caster) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
+      if(s.isDead || s.isDisabled) a.shopIdle=false;
+      else endShopIdle(a);
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
     }
@@ -1302,6 +1319,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
     // back after one (#8985).
+    if(a.shopIdle && (at>=a.dwell || !near.has(a.id) || !atWork(a,at) ||
+        s.cellOrWorld!==a.cell || !atPost(a,s.pos))) endShopIdle(a);
     if(!withinCell(a,s.pos,s.cellOrWorld)) {
       nativeCall('stopNpcMovement',a.id);a.paused=true;a.path=[];a.target=0;return;
     }
@@ -1453,6 +1472,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         clearShot(a,tn,targetState.pos);
       const route=!shoots && (flee || tn && reachable && pathTo(a,tn,destination,room));
       if(shoots) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode='combat';a.target=target;a.path=[];
         facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
         if(!shooting) {
@@ -1460,6 +1480,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(busy>0) {a.shotUntil=at+busy;shots++;}
         }
       } else if(route) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -1551,8 +1572,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
-    const rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : facing!==null ? [0,0,facing] : s.rot;
+    let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : facing!==null ? [0,0,facing] : s.rot;
+    if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
+      rot=[0,0,a.policy.work.facing];
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
+    if(!speed && a.mode==='ambient' && a.dwell>at && a.sequence%3===0 &&
+        a.shopPause!==a.dwell && !s.isWeapDrawn && near.has(a.id) && atWork(a,at) && atPost(a,pos) &&
+        typeof api.playNpcIdle==='function') {
+      a.shopPause=a.dwell;
+      a.shopIdle=shopGesture(a,'IdleExamine');
+    }
     if(speed) moved++;
     a.pos=pos;a.node=node;indexActor(a);
     // Written when it means something, a fight or a flight starting or

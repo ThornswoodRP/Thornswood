@@ -493,6 +493,7 @@ else { 'backed up ' + `$n + ' document(s) to .bak before overwriting' }
 $there = @((Remote "Get-ChildItem '$rootWin\data' -File -EA SilentlyContinue | ForEach-Object Name") |
            Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $sent = 0
+$sentDocs = @()
 Get-ChildItem (Join-Path $App 'data') | Where-Object { $_.Extension -in '.md','.json' } |
   ForEach-Object {
     $force = $SeedDocs -or ($docNames -contains $_.Name)
@@ -500,6 +501,7 @@ Get-ChildItem (Join-Path $App 'data') | Where-Object { $_.Extension -in '.md','.
       Push $_.FullName "$Root/data/$($_.Name)"
       Write-Host "  sent $($_.Name)"
       $sent++
+      $sentDocs += $_.Name
     }
   }
 if (-not $sent) {
@@ -1058,11 +1060,22 @@ function Why {
   Remove-Item $o, $e -Force -EA SilentlyContinue
   $h = Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory $Root `
         -RedirectStandardOutput $o -RedirectStandardError $e -PassThru -NoNewWindow
-  Start-Sleep -Seconds 4
-  if ($h -and -not $h.HasExited) {
-    'it runs fine by hand, so the scheduled task is what is wrong. Look first for a file its account cannot reach.'
-    Stop-Process -Id $h.Id -Force -EA SilentlyContinue
+  # What it does says which it is: it stops, or it opens the port. It was given
+  # four seconds and called fine if it had not stopped by then, and on a busy
+  # machine node had not read server.js yet, so a site that cannot start was
+  # laid on the scheduled task (#10144).
+  $until = (Get-Date).AddSeconds(60)
+  $up = $false
+  while ($h -and -not $h.HasExited -and -not $up -and (Get-Date) -lt $until) {
+    Start-Sleep -Milliseconds 300
+    $up = @(Get-NetTCPConnection -LocalPort $Port -State Listen -EA SilentlyContinue | Where-Object { $_.OwningProcess -eq $h.Id }).Count -gt 0
   }
+  if ($up) {
+    'it runs fine by hand, so the scheduled task is what is wrong. Look first for a file its account cannot reach.'
+  } elseif ($h -and -not $h.HasExited) {
+    'run by hand it neither stopped nor opened port ' + $Port + ' in 60 seconds. What it printed:'
+  }
+  if ($h -and -not $h.HasExited) { Stop-Process -Id $h.Id -Force -EA SilentlyContinue }
   Get-Content $o, $e -EA SilentlyContinue | Select-Object -First 25
   (Get-ScheduledTaskInfo -TaskName $Task -EA SilentlyContinue).LastTaskResult |
     ForEach-Object { 'task last result: ' + $_ }
@@ -1139,6 +1152,26 @@ if ($PutBack) { Restore-SwapRecord "$User@$Vps" $ssh $Root $swapOut '' 'site' }
 else {
   Save-SwapPreviousRecord "$User@$Vps" $ssh $Root $prevName
   $null = Set-ThornswoodArtifactCurrent -Artifact $artifact -Target "$User@$Vps" -SshArgs $ssh -Root $Root
+  # #9798. Only the documents actually copied reached this site. Keep a
+  # separate receipt for each, including runs with no app swap.
+  if ($sentDocs.Count -and $rootWin -eq 'C:\Thornswood-Docs') {
+    $receiptFiles = @($sentDocs | Where-Object { $_ -cmatch '^[a-z0-9_-]+\.(md|json)$' })
+    if ($receiptFiles.Count -and $artifact.Commit -cmatch '^[a-f0-9]{40}$') {
+      $names = $receiptFiles -join ','
+      Remote @"
+`$ErrorActionPreference = 'Stop'
+`$folder = 'C:\Thornswood-Bot\data'
+if (Test-Path -LiteralPath `$folder -PathType Container) {
+  foreach (`$name in '$names'.Split(',')) {
+    `$path = Join-Path `$folder ('applied-' + `$name + '.json')
+    `$receipt = @{ commit = '$($artifact.Commit)'; deployedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    [IO.File]::WriteAllText(`$path + '.new', (`$receipt | ConvertTo-Json -Compress))
+    Move-Item -LiteralPath (`$path + '.new') -Destination `$path -Force
+  }
+}
+"@ | Out-Null
+    }
+  }
 }
 }
 

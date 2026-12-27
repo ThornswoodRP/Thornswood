@@ -39,8 +39,8 @@
   if (window.thornswoodMenu) { return; }
   var K = window.thornswoodMenuKit, S = K.state;
   var tell = K.tell, net = K.net, el = K.el, officePage = K.officePage, drawFoot = K.drawFoot,
-      resetOfficeArm = K.resetOfficeArm, cancelLeave = K.cancelLeave, navButton = K.navButton,
-      tabs = K.tabs, ruleFamily = K.ruleFamily, officeSummary = K.officeSummary;
+      cancelLeave = K.cancelLeave, navButton = K.navButton,
+      tabs = K.tabs, ruleFamily = K.ruleFamily;
 
   var elNav = null, groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, inboxBadge, inboxBox;
@@ -118,8 +118,9 @@
 
   /*
     THE INBOX, under its button: the requests waiting for an answer, each with
-    the time it has left. The count on the button is how many there are. Under
-    them are the letters they were handed (thornswood-menu-letters.js).
+    the time it has left, then the notices the server left for this character,
+    then the letters they were handed (both in thornswood-menu-letters.js). The
+    count on the button is the requests and the unread notices.
   */
   function requests() {
     var party = window.thornswoodParty;
@@ -137,10 +138,10 @@
   }
   function drawInbox() {
     var list = requests();
-    inboxBadge.textContent = list.length || '';
+    inboxBadge.textContent = (list.length + K.noticeCount()) || '';
     inboxButton.style.display = grouped() ? '' : 'none';
     if (!inboxBox) return;
-    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.lettersDrawnFrom();
+    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.noticesDrawnFrom() + K.lettersDrawnFrom();
     if (inboxBox.getAttribute('data-drawn') !== drawn) {
       inboxBox.setAttribute('data-drawn', drawn);
       inboxBox.textContent = '';
@@ -162,6 +163,8 @@
         box.appendChild(row);
       });
       inboxBox.appendChild(box);
+      var notices = K.drawNotices();
+      if (notices) inboxBox.appendChild(notices);
       var letters = K.drawLetters();
       if (letters) inboxBox.appendChild(letters);
     }
@@ -218,8 +221,8 @@
   function choose(key) {
     if (key === S.tab || !tabOf(key)) return;
     whenLeave(function () {
-      K.each('left', tabOf(S.tab));
-      S.tab = key; S.status = ''; S.statusKind = ''; resetOfficeArm(); draw(true); keepLive();
+      cancelLeave(); K.each('left', tabOf(S.tab));
+      S.tab = key; S.status = ''; S.statusKind = ''; draw(true); keepLive();
       var chosen = tabOf(S.tab);
       if (chosen) K.each('chosen', chosen);
     });
@@ -268,7 +271,7 @@
   /* What the tab on the screen is drawn from: it is drawn again when this changes. */
   function drawnFrom(t) {
     if (!t) return null;
-    if (t.key === 'office' || t.officeTool) return S.office;
+    if (t.officeTool) return S.office;
     for (var i = 0; i < K.pages.length; i++) {
       var from = K.pages[i].drawnFrom && K.pages[i].drawnFrom(t);
       if (from) return from.data;
@@ -281,10 +284,7 @@
   }
   function drawTool(tool) {
     var o = officePage();
-    if (!o || !o.staff) return;
-    var wrap = el('div', 'cards');
-    K.tools[tool](wrap, o);
-    S.elBody.appendChild(wrap);
+    if (o && o.staff) K.tools[tool](o);
   }
   function draw(force) {
     if (!S.root) return;
@@ -326,15 +326,14 @@
       if (family) drawnFamilies.push(family);
       var b = navButton(elNav, family || item.label, family ? ruleFamily(S.tab) === family : item.key === S.tab, 'data-tab', function () { if (!family || ruleFamily(S.tab) !== family) choose(item.key); });
       b.setAttribute('data-tab', item.key);
-      if (item.key === 'office') b.appendChild(el('span', 'sum', officeSummary()));
-      else if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
+      if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
     });
     if (whole && elNav.children.length === 1) elNav.textContent = '';
     if (!force && (key === drawnKey || K.each('holds'))) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);
     if (api && api.attachEsc) {
-      K.each('unmount'); resetOfficeArm();
+      K.each('unmount');
       if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) {
         if (t.source === 'settings' && api.refresh) api.refresh();
         drawFoot(); return;
@@ -352,7 +351,7 @@
     detachEmbedded();
     if (t && t.ready && K.keeps[t.via]) { K.keeps[t.via](t); drawFoot(); return; }
     K.each('unmount');
-    resetOfficeArm();
+   
     S.elBody.textContent = '';
     if (!t) S.elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.officeTool) drawTool(t.officeTool);
@@ -370,7 +369,7 @@
       keepLive();
       if(S.tab!=='purse'&&S.tab!=='skill-body')net('/pick refresh');
       if (!K.each('opened', tabOf(S.tab)) && S.view && Array.isArray(S.view.tabs) && S.view.tabs.length) net('/menustaff view');
-      if (window.thornswoodDialog) window.thornswoodDialog.open(S.root.querySelector('.panel'), S.root.querySelector('h2'));
+      if (window.thornswoodDialog) window.thornswoodDialog.open(S.root.querySelector('.panel'), S.root.querySelector('h2'), true);
       if (window.thornswoodParty && window.thornswoodParty.drawPrompt) window.thornswoodParty.drawPrompt();
       tell('opened');
     } else draw(true);
@@ -401,7 +400,7 @@
     K.each('closed', true, last);
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); showInbox(false); detachEmbedded(); K.each('unmount');
-    resetOfficeArm();
+   
     if (S.root) S.root.className = '';
     searchBox.value = ''; drawSearch();
     if (window.thornswoodParty && window.thornswoodParty.drawPrompt) window.thornswoodParty.drawPrompt();

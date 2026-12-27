@@ -18,7 +18,8 @@
 #
 # WHEN.
 #   an issue is opened, reopened or closed, or a claimed: or order: label
-#     goes on or comes off it: that issue
+#     goes on or comes off it: that issue, and every other issue changed
+#     since the last such run that finished (ONE RUN FOR MANY, below)
 #   a pull request is opened, reopened, edited, closed or merged: every issue
 #     it names, and every one it named before an edit. A pull_request run
 #     cannot use the board environment, so pr-events.yml runs on the pull
@@ -26,6 +27,16 @@
 #     why)
 #   started by hand: the issues named, or every open issue (all), or the
 #     Order field made (setup); with dry_run it writes nothing
+#
+# ONE RUN FOR MANY. Each issue event used to have a run of its own. On 23 Dec
+# 2026 about 110 issues were closed in half an hour, and their runs, one here
+# and one of box-step.yml for each, stood in the runners' queue in front of a
+# Dev release. The issue events share one line now: GitHub keeps one running
+# and the newest waiting and cancels the rest, and the one that runs reads
+# every issue changed since the last run that finished, so nothing a
+# cancelled run stood for is missed. The same read picks up what a failed or
+# refused run left. Pull request events keep a line for each pull request:
+# the issues an edit took out of a pull request are only in its own run.
 #
 # THE TOKEN. The board App's (Thornswood board, a GitHub App of ThornswoodRP),
 # minted for the job by actions/create-github-app-token from its key in the
@@ -78,11 +89,14 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # One run per issue or pull request at a time. GitHub keeps the newest
-    # waiting run and cancels an older waiting one, which is right here: each
-    # run reads the facts as they are when it starts.
+    # One run at a time for all issue events, and for each pull request.
+    # GitHub keeps the newest waiting run and cancels an older waiting one,
+    # which is right here: each run reads the facts as they are when it
+    # starts, for every issue changed since the last one that finished. A
+    # label the board does not read has no part in the line, so its run, which
+    # does nothing, can never push out one that waits.
     concurrency:
-      group: board-${{ github.event_name == 'issues' && github.event.issue.number || github.event_name == 'workflow_run' && github.event.workflow_run.display_title || github.run_id }}
+      group: board-${{ github.event_name == 'issues' && endsWith(github.event.action, 'labeled') && !startsWith(github.event.label.name, 'claimed:') && !startsWith(github.event.label.name, 'order:') && github.run_id || github.event_name == 'issues' && 'issues' || github.event_name == 'workflow_run' && github.event.workflow_run.display_title || github.run_id }}
       cancel-in-progress: false
     # A few calls an issue, and all the open issues by hand.
     timeout-minutes: 60
@@ -124,6 +138,19 @@ jobs:
           "pull=$pull" >> $env:GITHUB_OUTPUT
           "before=$before" >> $env:GITHUB_OUTPUT
 
+      - name: Read since when issue events wait
+        id: last
+        if: github.event_name == 'issues'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The start of the newest issue event run that finished, not its end:
+        # an event during it may have come after it had read its issues.
+        run: |
+          since="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/board.yml/runs?event=issues&status=success&per_page=1" --jq '.workflow_runs[0].created_at // ""')"
+          echo "every issue changed since ${since:-this one}"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+
       - name: The board App's token
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -141,13 +168,14 @@ jobs:
           BOARD_NUMBER: ${{ vars.BOARD_NUMBER }}
           EVENT: ${{ github.event_name }}
           ISSUE: ${{ github.event.issue.number }}
+          SINCE: ${{ steps.last.outputs.since }}
           PULL: ${{ steps.pull.outputs.pull }}
           EARLIER_ISSUES: ${{ steps.pull.outputs.before }}
           WHAT: ${{ inputs.what }}
           DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: |
           case "$EVENT" in
-            issues) exec node scripts/ops/Sync-Board.js --issues "$ISSUE" ;;
+            issues) exec node scripts/ops/Sync-Board.js --issues "$ISSUE" ${SINCE:+--since "$SINCE"} ;;
             workflow_run) exec node scripts/ops/Sync-Board.js --pull "$PULL" ;;
           esac
           what="$(printf '%s' "$WHAT" | tr -d ' ')"

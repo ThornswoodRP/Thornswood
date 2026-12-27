@@ -80,6 +80,19 @@ test('items of a gone plugin in a form that stays count as CARRIED, with the pro
   assert.equal(r.carried[0].items, 3);
 });
 
+test('a worn item is counted once, and a carried line says what and how much', () => {
+  const worn = [{ name: 'w', doc: { formDesc: '803', baseDesc: '7:Skyrim.esm', profileId: 44, worldOrCellDesc: '3c:Skyrim.esm',
+    inv: { entries: [{ baseId: 'd1:Gone.esp', count: 1 }, { baseId: 'd3:Gone.esp', count: 5 }, { baseId: 'f:Skyrim.esm', count: 9 }] },
+    equipmentDump: { inv: { entries: [{ baseId: 'd1:Gone.esp', count: 1 }, { baseId: 'd4:Gone.esp', count: 1 }] } } } }];
+  const w = count(worn, gone);
+  assert.equal(w.carried.length, 1);
+  assert.equal(w.carried[0].kinds, 3);
+  assert.equal(w.carried[0].items, 7);
+  const lines = [];
+  print(w, gone, s => lines.push(s));
+  assert.ok(lines.includes('CARRIED 803 (profile 44): 3 kinds, 7 items from Gone.esp: 1 x d1:Gone.esp, 5 x d3:Gone.esp, 1 x d4:Gone.esp'), lines.join('\n'));
+});
+
 test('the summary says how many forms the engine would refuse at start', () => {
   const lines = [];
   print(r, gone, s => lines.push(s));

@@ -91,27 +91,27 @@ function newsDate(published) {
     String(parts.dayPeriod || '').toUpperCase();
 }
 // One Release's body as a note, as ReleaseNews.cs NoteOf reads it: the first
-// line is the title, each "- " line after it one line of what changed, any
-// other line the note's text.
+// line is the title, each "- " line after it one line of what changed or one
+// captioned screenshot, any other line the note's text.
 function noteOf(body, published) {
   let text = String(body || '');
   if (!text.trim() || NEWS_WAS_NOTHING.test(text)) text = NEWS_QUIET;
-  let title = '', image = null;
-  const details = [], lines = [];
+  let title = '';
+  const details = [], lines = [], images = [];
   for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
     const line = raw.trim();
     if (!line) continue;
     const bullet = line.startsWith('- ');
     const said = bullet ? line.slice(2).trim() : line;
     if (!said) continue;
-    const picture = bullet && title && !image ? newsPictures.parse(said) : null;
-    if (picture) { image = picture; continue; }
+    const picture = bullet && title ? newsPictures.parse(said) : null;
+    if (picture) { if (!images.some((i) => i.url === picture.url)) images.push(picture); continue; }
     if (!title) title = said;
     else if (bullet) details.push(said);
     else lines.push(said);
   }
   const note = { date: newsDate(published), title, body: lines.join('\n'), details };
-  if (image) note.image = image;
+  if (images.length) note.images = images;
   return note;
 }
 // The notes of the build Releases at or before on, newest first, at most

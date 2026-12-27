@@ -81,8 +81,11 @@
     the one thing a mouse move asks of a page. The lit slot is lit by a
     click or a key and nothing else.
   */
+  // Change character reuses the page. Keep the choice above the last
+  // character's invitations, action bar and map date, but below the load
+  // screen. The gone rule releases it when play begins (#4615).
   var css = [
-    '#ts-select{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;',
+    '#ts-select{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;',
     'background:#0b0907;font:13px/1.5 "Segoe UI",Tahoma,sans-serif;color:#d9cfb4;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
     '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
@@ -1272,6 +1275,18 @@
 
   // ----------------------------------------------------------------- music --
   var audio = null;
+  function retryMusic() {
+    removeMusicRetry();
+    if (!audio) return;
+    try {
+      var retry = audio.play();
+      if (retry && retry.catch) retry.catch(function () { tell('music retry failed'); });
+    } catch (e) { tell('music retry failed'); }
+  }
+  function removeMusicRetry() {
+    window.removeEventListener('keydown', retryMusic, true);
+    window.removeEventListener('mousedown', retryMusic, true);
+  }
   if (LIST.music) {
     try {
       audio = document.createElement('audio');
@@ -1285,13 +1300,9 @@
         p.then(function () { tell('music playing'); },
                function (err) {
                  tell('music refused: ' + (err && err.message ? err.message : err) + ', trying on the first key or click');
-                 var once = function () {
-                   try { audio.play(); } catch (e) { }
-                   window.removeEventListener('keydown', once, true);
-                   window.removeEventListener('mousedown', once, true);
-                 };
-                 window.addEventListener('keydown', once, true);
-                 window.addEventListener('mousedown', once, true);
+                 if (!audio) return;
+                 window.addEventListener('keydown', retryMusic, true);
+                 window.addEventListener('mousedown', retryMusic, true);
                });
       }
     } catch (e) { tell('music failed: ' + e); }
@@ -1350,6 +1361,7 @@
     close: function () { previewClose(); root.className = 'gone'; },
     stopMusic: function () {
       if (!audio) return;
+      removeMusicRetry();
       try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }
       audio = null;
     },
