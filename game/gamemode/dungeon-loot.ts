@@ -1720,7 +1720,9 @@
     if (last && ((now - last) < wait || spentForGood)) {
       var left = leftOf(prior);
       if (isEmpty(left) && spentForGood) {
-        try { say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'); } catch (eGone) { /* nothing was shown either way */ }
+        // Between two clears of a Legend it fills with the place (#9577).
+        try { say(actorId, 'This ' + word + (legends.resting && legends.resting(legends.placeOfRoom(cell)) ?
+          ' is empty until this Legend fills again.' : ' is empty, and it will not fill again: this Legend was cleared.')); } catch (eGone) { /* nothing was shown either way */ }
         return null;
       }
       if (isEmpty(left)) {

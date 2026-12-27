@@ -406,6 +406,16 @@ added to the table later waits its turn.
 
 When a Legend is cleared or opens, everybody in the world is told.
 
+A Legend can take more than one clear (#9577). Its row in
+`game/data/dungeon-tiers.json` says how many and how many hours lie between
+them, under legend: clears and hours. After each clear but the last, its
+tier 5 is shut for those hours and then fills again, enemies and chests,
+once nobody is left inside. It keeps its place among the ten until the last
+clear, which closes it for good, and only the last one gives a faction's
+base. The door says how many clears are left. The row may also name its
+champions' title. Somebody who clears the same place twice keeps the one
+title and the 1 renown.
+
 The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
 Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
 Dimhollow Crypt, Nightcaller Temple, and the two Legends of the factions
