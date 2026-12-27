@@ -44,7 +44,7 @@ function b64u(buf) {
 }
 /* The site's makePass, written out again here from the format note. */
 function mint(o, key) {
-  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v || '1.1.102', d: o.d || '111', i: o.i, x: o.x }));
+  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v || '1.1.102', d: o.d || '111', i: o.i, x: o.x, ...(o.k ? { k: o.k } : {}) }));
   return 'jp1.' + body + '.' + b64u(crypto.createHmac('sha256', key || KEY).update('jp1.' + body).digest());
 }
 
@@ -267,6 +267,75 @@ refusedCase('a pass for the right profile sent under the wrong one', function (r
       r.told.length === 1 && r.told[0].indexOf('700: ') === 0 && /Thornswood launcher/.test(r.told[0]) && /update/.test(r.told[0]) &&
       r.logged.some(function (s) { return /refusing profile 700: no valid join pass in 181s online/.test(s); }) &&
       !r.logged.some(function (s) { return /WOULD REFUSE/.test(s); }));
+}
+
+// A LAUNCHER THE SERVER HAS MOVED PAST (#10247). A keep pass is what the site
+// gives one. No stamp file is beside this harness, so noteRelease says when a
+// release went in, as the read of thornswood-build.json does.
+{
+  const at = function (t, k) { return mint({ p: 700, s: 'dev', i: t, x: t + 600000, k: k }); };
+  const begin = function () {
+    const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+    r.jp.noteRelease('one', T0 - 1000);
+    r.box.__thornswoodPassSeen.release.at = T0 - 1000;
+    online(r, [[0xff000a01, 700]]);
+    return r;
+  };
+
+  let r = begin();
+  r.sweep(T0);
+  let got = r.jp.take(700, at(T0 + 1000, 1), T0 + 1000);
+  yes('a keep pass starts no session', !got.ok && r.jp.held(700, T0 + 1000));
+  r.sweep(T0 + 5000);
+  r.fire();
+  yes('  it is told to update and ended at the next sweep, not after the grace', r.told.length === 1 &&
+      r.told[0] === '700: ' + r.jp.behindSentence && /let the Thornswood launcher update/.test(r.told[0]) && r.kicked.length === 1);
+
+  r = begin();
+  r.online = [];
+  r.jp.take(700, at(T0, 1), T0);
+  online(r, [[0xff000a01, 700]]);
+  r.sweep(T0 + 5000);
+  r.fire();
+  yes('one shown at the menu ends the session as it starts', r.kicked.length === 1 && r.told[0] === '700: ' + r.jp.behindSentence);
+
+  r = begin();
+  r.sweep(T0);
+  r.jp.take(700, at(T0 + 1000), T0 + 1000);
+  r.sweep(T0 + 5000);
+  r.jp.noteRelease('two', T0 + 60000);
+  got = r.jp.take(700, at(T0 + 120000, 1), T0 + 120000);
+  r.sweep(T0 + 125000);
+  r.fire();
+  yes('somebody in the world when a release goes in keeps playing on a keep pass', got.ok && r.jp.proven(700, T0 + 125000) &&
+      r.kicked.length === 0 && r.told.length === 0);
+
+  r = begin();
+  r.jp.noteRelease('two', T0);
+  r.sweep(T0 + 10000);
+  r.jp.take(700, at(T0 + 11000), T0 + 11000);
+  r.sweep(T0 + 15000);
+  yes('one who joined after the release went in, before the site knew, is let in at first', r.jp.shown(700, T0 + 15000));
+  got = r.jp.take(700, at(T0 + 70000, 1), T0 + 70000);
+  r.sweep(T0 + 75000);
+  r.fire();
+  yes('  and ended with the same line once the site knows', !got.ok && r.kicked.length === 1 && r.told[0] === '700: ' + r.jp.behindSentence);
+
+  r = begin();
+  r.online = [];
+  r.jp.take(700, at(T0, 1), T0);
+  got = r.jp.take(700, at(T0 + 30000), T0 + 30000);
+  online(r, [[0xff000a01, 700]]);
+  r.sweep(T0 + 31000);
+  r.sweep(T0 + 300000);
+  r.fire();
+  yes('after the update, the same character is let in', got.ok && r.jp.shown(700, T0 + 31000) && r.kicked.length === 0);
+
+  r = begin();
+  got = r.jp.readPass(at(T0).split('.').map(function (x, i) {
+    return i === 1 ? b64u(JSON.stringify({ p: 700, s: 'dev', v: '1', d: '111', i: T0, x: T0 + 600000 })) : x;
+  }).join('.'), KEY, T0, 'dev');
+  yes('the mark is under the signature, so it cannot be taken off', !got.ok);
 }
 
 {

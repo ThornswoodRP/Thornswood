@@ -336,7 +336,9 @@ for dev and Main for main, #6210): a Release is published before the box puts
 it on its server, so until then the launchers stay on the release the server
 runs, and a Deployment the box refuses leaves both on the release before.
 `DeployedRelease` is read once a minute for every reader: the update check,
-main's number and the News tab. The collection revision the channel's servers run is
+main's number and the News tab. Play asks past that minute
+(`AskDeploymentsAgain`, #10247), and a kept Release list that lacks the
+Release the Deployment names is read again (`GitHub.ListWith`). The collection revision the channel's servers run is
 read from that Release's signed record at the same time
 (`ServerCollectionRevision`, #5767). On the dev channel it is the Dev
 collection's revision the record names in `devCollection`, and
@@ -367,7 +369,11 @@ and does not update itself.
 In the launcher, `ShellUpdate.cs:139 CheckUpdatesBackground()` asks, at the
 start, every half hour while the game is not running
 (`StartLauncherPoll`), after the game closes, from Check now and once Vortex
-finishes the collection; `LauncherAnswer` keeps what it found and
+finishes the collection. Every Play asks too (`PlayWaitsForUpdate`, #10247):
+a launcher behind its channel takes the update, or offers it when updates do
+not go in by themselves, and does not start the game. The join holds the same
+rule: the site gives a launcher behind its channel no pass to start a session
+with. `LauncherAnswer` keeps what it found and
 `ShowUpdate` draws the card above Play. `ShellUpdate.cs:675 RunUpdate()`
 installs, in two halves (UpdateStages.cs, #2210): `FetchUpdate` downloads and
 checks the package and plans its game files, writing nothing into Game or the
@@ -1100,6 +1106,7 @@ cleared at once.
 | 9b | `ShellPlay.cs:184 OwnGameRefreshIfDue` | Same as step 3b, for the ways in that are not the button. | |
 | 10 | `ShellPlay.cs:186 Paths.Loader` | `Game\skse64_loader.exe` has to exist, `ShellPlay.cs:187 Paths.MpClient` (`Game\Data\SKSE\Plugins\MpClientPlugin.dll`) has to exist, and `ShellPlay.cs:190 Checks.MissingDistribution` must find no missing Thornswood Client Runtime files under `Data\Platform\Distribution`. | |
 | 11 | `ShellPlay.cs:208 ClearStuckGame` | A Skyrim with no window is closed; one on screen is asked about. Then, off the window's thread and awaited, `ShellPlay.cs:235 OwnGame.CheckShared`: every archive the folder shares with the Steam copy still has the bytes on record (the change time is read, and the bytes only when it moved). One that changed stops Play and brings up the Downgrade card. | `Profile\OwnGame\shared.txt` and `changed.txt`, when anything moved |
+| 11a | `ShellPlay.cs PlayWaitsForUpdate` | The channel is asked for the release its server runs now (#10247). A launcher behind it does not start the game: the update goes in, or Install now is offered when automatic updates are off. A check GitHub does not answer does not stop Play. | the update, when there is one |
 | 11b | `ShellPlay.cs:255 MadeFromGame.Ensure` | The main menu, the notice board's two meshes and the collection's menus with no gold values (#3113) made from this machine's game and mod archives, only those missing or changed. A game that cannot make them still plays, and the log line says which file differs. Before Verify.Run, because the server's plugin list names Thornswood-Last.esp: judged first, a game that had not made it yet was refused as a mod that is not installed (#6181). | `Game\Data\Interface\startmenu.swf`, `Game\Data\meshes\thornswood\noticeboard01.nif` and `dropbox01.nif`; `Game\Data\Interface\skyui\config.txt` and `itemcard.swf`, `Game\Data\Interface\hudmenu.swf`, `AHZHudInfo.swf` and `exported\AHZHudInfo.swf`; `Game\Data\Interface\quest_journal.swf` (#3127); `Game\Data\Thornswood-Last.esp` from the release's recipe and the person's own plugins (#2791) |
 | 12 | `ShellPlay.cs:265 Verify.Run` | Off the window's thread, awaited. Reads the plugin list, the server's manifest and the plugins' bytes. Any problem that would get the person refused: the Diagnostics page (Scan and Fix) opens with a message saying what to do, and Play stops. | nothing |
 | 13 | `ShellPlay.cs:347 Verify.DeployPersonal` | `<Root>\Your Mods` copied into `Game\Data`, never a plugin. | those files in `Game\Data` |
