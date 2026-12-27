@@ -37,8 +37,9 @@
        (#2652): their supply waits go and a trade waiting on them is cleared,
        somebody else's stay, and every purse and shelf is the same
        A trader the guild no longer places is not in the world: they are
-       passed by on the engine's own words for it, the traders after them
-       are still checked, and any other refusal stops the part (#9884)
+       passed by with nothing asked of them, so no error is written for one
+       (#10195), the traders after them are still checked, and a refusal
+       stops the part (#9884)
     L  the log says counts and nothing else
     W  a part that cannot write waits, alone, for the next start; a list that
        is not one releases nothing and is left; settings that will not read
@@ -396,10 +397,11 @@ function start(dir, opt) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
       const f = W.props[id];
       if (f) { return Object.prototype.hasOwnProperty.call(f, key) ? JSON.parse(f[key]) : undefined; }
-      // The engine's own words for a form it does not hold
-      // (WorldState::GetFormAt), which the release reads as not held (#5036).
+      // The engine throws for a form it does not hold (WorldState::GetFormAt)
+      // and writes the throw to the server's log (#10195).
       throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist");
     },
+    hasForm: function (id) { return !!W.props[id]; },
     set: function (id, key, value) {
       if (!W.props[id]) { return; }
       W.props[id][key] = JSON.stringify(value);
@@ -492,9 +494,10 @@ const MERCHANT_START = '(function () {' +
   "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
   "  var api = standInEngine({ getIdFromDesc: function (d) { return parseInt(d, 16); }," +
   "    getNpcAIState: function () { return { isHuman: false }; }," +
+  "    hasForm: function (id) { return id !== 7 && id !== 6; }," +
   "    get: function (id, k) {" +
   "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
-  "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
+  "      if (id === 7 || id === 6) { globalThis.__thornswoodTestMissed = (globalThis.__thornswoodTestMissed || 0) + 1; throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
   "      return k === 'baseDesc' ? 'a:Skyrim.esm' : copies[id]; }," +
   "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } });" +
   "  var merchants = createNpcMerchantPurses(api, { merchantHistory: refs.map(function (r) { return [r, 'a:Skyrim.esm']; })," +
@@ -672,12 +675,15 @@ try {
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
   yes('M5 the log says counts: ' + (L[14] || '').replace('release: merchants: ', ''), L[14] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
 
-  // Only the engine's own words for a form it does not hold pass a trader by.
+  yes('M3d and no trader who is not in the world is asked for a copy, which the engine would write as an error (#10195)',
+      !run.box.__thornswoodTestMissed);
+
+  // Only a trader who is not in the world is passed by.
   const dirR = path.join(scratch, 'refused');
   registers(dirR);
   const refused = start(dirR, { before: function (b) { b.__thornswoodTestRefuse = 'Form with id 0x9 is not an Actor'; } });
   const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
-  yes('M6 any other refusal still stops the traders\' part, which waits on the list with every other part done',
+  yes('M6 a refusal still stops the traders\' part, which waits on the list with every other part done',
       refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
       doneR.length === 14 && doneR.indexOf('merchants') < 0);
 
