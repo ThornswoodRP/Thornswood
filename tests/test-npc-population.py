@@ -711,6 +711,12 @@ class PopulationTests(unittest.TestCase):
                 self.catalogue.tables[b"NPC_"][self.catalogue.bases["thalmor"]]["name"] = name
                 self.classify("thalmor", "wild", False)
 
+    def test_the_justiciars_the_content_build_makes_stand(self):
+        # Dawnstar Sanctuary's, by the designer's list (#9584).
+        self.catalogue.base("thalmor", "ThornswoodThalmorJusticiarMelee1H", "NordRace", ["BanditFaction"])
+        self.catalogue.tables[b"NPC_"][self.catalogue.bases["thalmor"]]["name"] = "Thalmor Justiciar"
+        self.classify("thalmor", "dungeon", True)
+
     def test_unique_named_guild_traders_and_transport_are_preserved(self):
         self.catalogue.tables[b"NPC_"][self.catalogue.bases["vendor"]]["acbs"] = CAST.UNIQUE
         self.make_transport(unique=True)

@@ -315,10 +315,10 @@ let sealedView = null;
     return copy ? Object.keys(copy.cells).map(k => copy.cells[k]) : [];
   };
   const line = tiers.places.filter(p => legendRooms(p).length).map(p => p.name);
-  yes('the real line: thirteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line)',
+  yes('the real line: sixteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line), then the three the hold lists add (#9584, #9585)',
     JSON.stringify(line) === JSON.stringify(['Labyrinthian', "Ysgramor's Tomb", 'Snow Veil Sanctum', 'Raldbthar', 'Mzinchaleft',
       "Dead Men's Respite", 'Dimhollow Crypt', 'Nightcaller Temple', 'Volkihar Ruins', "Dustman's Cairn",
-      'Morvunskar', "Hob's Fall Cave", 'Korvanjund']));
+      'Morvunskar', "Hob's Fall Cave", 'Korvanjund', 'Shrine of Mehrunes Dagon', 'Dawnstar Sanctuary', 'Ancestor Glade']));
   yes('the real line: a Legend is its tier 5 rooms alone, tier 5 is its last tier, and no room is two places\' or two tiers\'',
     tiers.places.filter(p => legendRooms(p).length).every(p => p.tiers[p.tiers.length - 1] === 5 &&
       ((p.tiers.length === 1 && !Object.keys(p.copies || {}).length) || legendRooms(p).every(c => p.cells.indexOf(c) < 0))) &&

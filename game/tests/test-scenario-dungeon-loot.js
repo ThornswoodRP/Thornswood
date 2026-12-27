@@ -73,7 +73,7 @@ const BURNT = cont('35d8e:Skyrim.esm', 'TreasBurntCorpse01');
 const BOSS = cont('3ac15:Skyrim.esm', 'TreasDraugrBossChest');
 
 const CAVE = '1382e:Skyrim.esm';           // tier 1
-const T2 = '151fb:Skyrim.esm';             // tier 2
+const T2 = '15290:Skyrim.esm';             // tier 2: Duskglow Crevice, whose skeevers have no boss
 const T3 = '151fc:Skyrim.esm';             // tier 3
 const T4 = '142ed:Dragonborn.esm';         // tier 4
 const CITY = '1a26f:Skyrim.esm';

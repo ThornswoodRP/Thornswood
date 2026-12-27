@@ -22,7 +22,8 @@ HOW MANY.
     place never more than the tier's cap (TIERS in Build-NpcPopulation.py):
     what is already kept there counts. Where the designer's own list says how
     many a place holds in a tier (holds in the table), the tier is filled to
-    the middle of that instead, its bosses counted with them.
+    the middle of that instead, its bosses counted with them. Whoever the
+    chambers of a small place have no room for stands on the rest of its floor.
   - A place with no end chest gets one, in every tier, in the chamber
     farthest from its way in (or beside its boss, where it has one). A place
     where Skyrim marks nobody as its boss gets one beside the end chest in the
@@ -157,7 +158,10 @@ class Mesh(object):
                     else:
                         nxt.append(to + t0)
                 self.links.append(nxt)
+        # Nothing stands in water, and people wade through it: Fellglow Keep's
+        # cellars begin under it, and all but its first room lies past it (#9582).
         self.ok = [not f & (self.DELETED | self.WATER) for f in flags]
+        self.open = [not f & self.DELETED for f in flags]
         self.grid = collections.defaultdict(list)
         for i, t in enumerate(self.t):
             if not self.ok[i]:
@@ -220,7 +224,7 @@ class Mesh(object):
                 continue
             far[i] = d
             for j in self.links[i]:
-                if j is not None and self.ok[j] and j not in far:
+                if j is not None and self.open[j] and j not in far:
                     heapq.heappush(todo, (d + math.dist(self.middle(i), self.middle(j)), j))
         return far
 
@@ -343,7 +347,9 @@ class Place(object):
                         and desc_of(f).lower() not in stays:
                     self.boss_at = (c, pos)
         if place.get('bossChest'):
-            self.end = (self.cells[0], (0, 0, 0))
+            # The table names its end chest, whatever Skyrim calls it.
+            src, e, cell, _ = w.refs[fid_of(place['bossChest']['ref'])]
+            self.end = (self.room_of[cell], struct.unpack_from('<3f', dict(w.pairs(src, e))[b'DATA']))
         self.far = self.walked()
 
     def walked(self):
@@ -385,7 +391,7 @@ class Place(object):
         out = 0.0
         for room, far in self.far.items():
             mesh = self.rooms[room].mesh
-            for i in far:
+            for i in (i for i in far if mesh.ok[i]):
                 a, b, c = (mesh.v[k] for k in mesh.t[i])
                 out += abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
         return out
@@ -494,7 +500,7 @@ def place_things(p, table, theme, have):
     # there is, until each has its share of the floor.
     floor, chambers_due = [], int(round(p.floor() / CHAMBER_FLOOR))
     for room, far in sorted(p.far.items()):
-        floor += [(room, p.rooms[room].mesh.middle(i), far[i]) for i in sorted(far)]
+        floor += [(room, p.rooms[room].mesh.middle(i), far[i]) for i in sorted(far) if p.rooms[room].mesh.ok[i]]
     while len(groups) < chambers_due and floor:
         gap, room, at, far = max((min([math.dist(q, g['middle']) for g in groups if g['room'] == c] +
                                       [2 * math.dist(q, l) for l in p.landings[c]] or [9999.0]), c, q, d)
@@ -508,7 +514,7 @@ def place_things(p, table, theme, have):
 
     # The end chest and its boss.
     ended = any(r.get('chest') == 'end' for r in have)
-    beside = p.end if p.end and not place.get('bossChest') else None
+    beside = p.end
     if not p.end and not ended:
         order = sorted(groups, key=lambda g: -g['far'])
         if p.boss_at and p.boss_at[0] in p.rooms:
@@ -527,8 +533,9 @@ def place_things(p, table, theme, have):
         side = {t: 1 + len(place['bosses'][str(t)].get('with', [])) for t in bosses}
         for n in range(max(side.values())):
             name = slug + ' boss' + (' %d' % n if n else '')
-            at = spot_for_enemy(p, room, chest_at, name, taken, BOSS_CLEAR, 900) or \
-                spot_for_enemy(p, room, chest_at, name, taken, ENEMY_CLEAR, 900)
+            # Before its chest, and in front of the alcove where the chest has one to itself (Korvanjund).
+            at = next((at for at in (spot_for_enemy(p, room, chest_at, name, taken, clear, wide)
+                                     for clear, wide in ((BOSS_CLEAR, 900), (ENEMY_CLEAR, 900), (ENEMY_CLEAR, 1500))) if at), None)
             if not at:
                 raise ValueError('%s has no room for its bosses beside its end chest' % place['name'])
             row('boss', room, at, facing(at, p.landings[room] or [chest_at]),
@@ -553,8 +560,6 @@ def place_things(p, table, theme, have):
     for t, (low, high) in (place.get('holds') or {}).items():
         want[int(t)] = (low + high) // 2
     room_for = {t: max(0, min(want[t], CAP[t]) - held[t]) for t in tiers}
-    for t in tiers:
-        room_for[t] = min(room_for[t], CAP[t] - held[t])
     has = [collections.Counter(g['has']) for g in groups]
     for r in out:
         if r.get('stands') and groups:
@@ -577,6 +582,20 @@ def place_things(p, table, theme, have):
         for t in these:
             room_for[t] -= 1
             has[i][t] += 1
+    # Whoever a small place's chambers had no room for stands on the rest of its
+    # floor, the emptiest first (the Shrine of Mehrunes Dagon is one hall, #9584).
+    rest = [(c, q) for c, q, _ in floor if all(math.dist(q, l) > WAY_CLEAR for l in p.landings[c])]
+    while any(room_for.values()) and rest:
+        gap, room, near = max((min([math.dist(q, at) for c2, at in taken if c2 == c] or [9999.0]), c, q) for c, q in rest)
+        these = [t for t in tiers if room_for[t] > 0]
+        at = spot_for_enemy(p, room, near, '%s %d' % (slug, len(out)), taken, ENEMY_CLEAR, 300)
+        if not at:
+            rest.remove((room, near))
+            continue
+        role = ('melee1h', 'melee2h', 'missile')[len([r for r in out if r.get('stands') in DC.ROLES]) % 3]
+        row('enemy', room, at, facing(at, p.landings[room] or [near]), these, stands=role)
+        for t in these:
+            room_for[t] -= 1
     return out, {t: held[t] + sum(1 for r in out[len(have):] if r.get('stands') in DC.ROLES and t in r['tiers']) for t in tiers}
 
 

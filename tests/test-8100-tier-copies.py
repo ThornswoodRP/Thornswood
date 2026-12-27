@@ -1268,7 +1268,7 @@ class TheRealCast(unittest.TestCase):
             for t, boss in (place.get('bosses') or {}).items():
                 self.assertGreaterEqual(int(t), 2, place['name'])
                 # "a draugr lord", or a named boss Skyrim gives the place.
-                self.assertRegex(boss['word'], '^(an? |[A-Z][a-z]+$)')
+                self.assertRegex(boss['word'], '^(an? |[A-Z][a-z]+( [A-Z][a-z]+)?$)')
             if place.get('bossRef'):
                 self.assertTrue(place.get('bosses'), place['name'])
 
@@ -1629,6 +1629,20 @@ class TheLastPluginsRules(unittest.TestCase):
         linked = [d for d in self.copied().values() if b'XLKR' in dict(fields(d))]
         self.assertEqual(struct.unpack_from('<I', dict(fields(linked[0]))[b'XLKR'], 4)[0], 0x206)
 
+    def test_a_link_written_without_a_keyword_is_moved_with_the_rest(self):
+        # Lost Valkygg's (#9584): four bytes, the reference alone. An encounter
+        # zone and a patrol's empty script header are copied as they are.
+        extra = Entry(b'REFR', 0x20C, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<I', 0x207)) +
+                      sub(b'XEZN', struct.pack('<I', 0x71)) + sub(b'SCHR', b'\x00' * 20), (None, 0x100, 9, None, None))
+        FILES['Skyrim.esm'].append(extra)
+        self.addCleanup(FILES['Skyrim.esm'].remove, extra)
+        got = [dict(fields(d)) for d in self.copied().values() if b'XEZN' in dict(fields(d))]
+        self.assertEqual(len(got), 1)
+        keyword, to = struct.unpack('<II', got[0][b'XLKR'])
+        self.assertEqual(keyword, 0)
+        self.assertEqual(struct.unpack_from('<I', dict(fields(self.copied()[to]))[b'XLKR'], 4)[0], 0x206)
+        self.assertEqual((got[0][b'XEZN'], got[0][b'SCHR']), (struct.pack('<I', 0x71), b'\x00' * 20))
+
     def test_a_link_to_a_hold_only_plant_left_out_stops_it(self):
         extra = Entry(b'REFR', 0x20A, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<II', 0, 0x208)),
                       (None, 0x101, 9, None, None))
@@ -1860,6 +1874,33 @@ class TheCatalogue(unittest.TestCase):
         self.assertEqual((mine['habitat'], mine['location']), ('dungeon', '200000:Thornswood-Content.esp'))
         cave = Context.habitat_annotations['218000:Thornswood-Content.esp']
         self.assertEqual((cave['habitat'], cave['location']), ('cave', '1918f:Skyrim.esm'))
+
+
+class WhereThingsGo(unittest.TestCase):
+    def test_people_wade_through_water_and_nothing_is_stood_in_it(self):
+        # Fellglow Keep's cellars begin under water (#9582).
+        spec = importlib.util.spec_from_file_location('place_things', ROOT/'scripts/dev/Place-DungeonThings.py')
+        place = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(ROOT/'scripts/dev'))
+        self.addCleanup(sys.path.remove, str(ROOT/'scripts/dev'))
+        spec.loader.exec_module(place)
+
+        def floor(flags):
+            # Three triangles in a row, each joined to the next.
+            verts = [(0, 0, 0), (0, 100, 0), (100, 0, 0), (100, 100, 0), (200, 0, 0)]
+            tris = [(0, 1, 2, -1, 1, -1, flags[0], 0), (1, 2, 3, 0, 2, -1, flags[1], 0), (2, 3, 4, 1, -1, -1, flags[2], 0)]
+            nv = b'\x00' * 16 + struct.pack('<I', 5) + b''.join(struct.pack('<3f', *v) for v in verts)
+            nv += struct.pack('<I', 3) + b''.join(struct.pack('<3H3h2H', *t) for t in tris) + struct.pack('<I', 0)
+
+            class World(object):
+                navm_cell, navms = {1: 7}, {1: (mock.Mock(data=lambda e: sub(b'NVNM', nv)), None)}
+                members = staticmethod(lambda room: [room])
+            return place.Mesh(World, 7)
+        wet = floor([0, place.Mesh.WATER, 0])
+        self.assertEqual(sorted(wet.walk([0])), [0, 1, 2])
+        self.assertEqual(wet.ok, [True, False, True])
+        self.assertIsNone(wet.height(60, 80, 0))
+        self.assertEqual(sorted(floor([0, place.Mesh.DELETED, 0]).walk([0])), [0])
 
 
 if __name__ == '__main__':

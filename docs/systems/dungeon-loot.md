@@ -97,6 +97,9 @@ tier 4 only (#9928). White River Watch offers tiers 1 to 3 inside the
 cave. The bandits outside belong to the camp and count separately (#9578).
 Bloated Man's Grotto offers tiers 2 to 4 (#9579). It lies under the open
 sky, so its rooms are a worldspace, and each tier has a copy of all of it.
+Thirty-two more places offer the tiers of the designer's hold lists: seven
+in Whiterun (#9582), two in Hjaalmarch (#9583), fourteen in the Pale (#9584)
+and nine in Falkreath (#9585).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -188,6 +191,19 @@ wolves, a spriggan and a hunting werewolf. Tier 4 has feral werewolves, one
 of them guarding the end chest with a spriggan. Only silver leaves a wound
 on a werewolf that does not heal ([Werewolves](#werewolves)). A Hunter
 dresses the alpha wolf as they dress any wolf.
+
+The people the designer's hold lists name and Skyrim has nobody of are made
+the same way: renegades and mercenaries in Silent Moons Camp, deserters and
+defectors of the Imperial army in Swindler's Den, Stormcloak renegades in
+Korvanjund and Fort Fellhammer, Mythic Dawn cultists and Dremora in the
+Shrine of Mehrunes Dagon with Mehrunes Dagon himself at tier 5, Boethiah
+cultists on Knifepoint Ridge, and rogue assassins, Imperial Legion soldiers
+and Thalmor Justiciars in the Dawnstar Sanctuary. The list has slaughterfish
+in the Wreck of the Brinehammer at tier 3 as well, but none of its rooms is
+under water, so it has mudcrabs, skeevers and horkers.
+
+Three doors Skyrim keeps shut for a quest of its own are open: the Shrine of
+Mehrunes Dagon's, Irkngthand's and the Dawnstar Sanctuary's Black Door.
 
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
 Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest

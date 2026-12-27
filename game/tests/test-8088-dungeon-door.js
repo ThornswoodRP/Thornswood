@@ -564,8 +564,10 @@ if (block) {
         pick.offered.map(c => c.tier).join() === w.place.tiers.join() && pick.offered.some(c => c.tier === 2 && !c.locked));
   });
   // A room that is a worldspace is no building to the door table, so its door
-  // is asked by the tier table alone (#9579, W1 below).
-  const worlds = new Set(['1fae2:skyrim.esm']);
+  // is asked by the tier table alone (#9579, W1 below): Bloated Man's Grotto,
+  // and by the hold lists Lost Valkygg, Moss Mother Cavern, Southfringe Sanctum
+  // and Ancestor Glade.
+  const worlds = new Set(['1fae2:skyrim.esm', '1cdd3:skyrim.esm', '1e49d:skyrim.esm', '20bfe:skyrim.esm', '48c7:dawnguard.esm']);
   const wrong = ways.filter(function (w) {
     if (worlds.has(w.way.room.toLowerCase())) { return !lowerDoors[w.door.toLowerCase()]; }
     return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door];
@@ -578,7 +580,7 @@ if (block) {
           const kinds = (p.enemies || {})[t] || [];
           const boss = (p.bosses || {})[t];
           return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
-            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
+            (!boss || /^(an? |[A-Z][a-z]+( [A-Z][a-z]+)?$)/.test(boss.word));
         });
       }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',

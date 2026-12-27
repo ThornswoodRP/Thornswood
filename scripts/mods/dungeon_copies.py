@@ -247,6 +247,8 @@ PLAIN = {
     b'XOWN', b'XRNK', b'XLOC', b'XLIB', b'XOCP', b'XEMI', b'XLIG', b'XPRM', b'XRDS', b'XMBO', b'XRMR',
     b'LNAM', b'INAM', b'PDTO', b'XPPA', b'XPRD', b'ONAM', b'XACT', b'XALP', b'XCNT', b'XIS2',
     b'XTNM', b'XTRI', b'XWCN', b'XWCU',
+    b'XEZN',  # the encounter zone it draws its level from, a record of Skyrim's own (Fellglow Keep, #9582)
+    b'SCHR',  # the header of a patrol's old script, empty in every one (Lost Valkygg, #9584)
     b'XMBP',  # an empty mark: the multibound is a primitive (Dimhollow Crypt, #9587)
 }
 
@@ -490,8 +492,11 @@ def lines_up(src, names):
 def own_pairs(last, src, e, names, what):
     """A placed thing's or actor's subrecords with every form id in this
     plugin's numbering, moved as the last plugin moves the ones it copies
-    where the master's own numbers are not this plugin's."""
-    pairs = subrecords(src.data(e))
+    where the master's own numbers are not this plugin's. A link with no
+    keyword is written four bytes long in some of Skyrim's rooms (Lost
+    Valkygg, #9584) and read back as the reference alone; it is given the
+    empty keyword every other link of its kind carries, so one shape is read."""
+    pairs = [(t, b'\x00' * 4 + b if t == b'XLKR' and len(b) == 4 else b) for t, b in subrecords(src.data(e))]
     if lines_up(src, names):
         return pairs
     rn = last.Renumber()
