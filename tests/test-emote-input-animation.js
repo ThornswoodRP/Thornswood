@@ -6,12 +6,15 @@ const source=fs.readFileSync(path.join(__dirname,'../game/plugins/thornswood-emo
 const serverAddress=JSON.parse(fs.readFileSync(path.join(__dirname,'../scripts/vps/vps.json'),'utf8')).address;
 function fixture() {
   const handlers={},sent=[],labels=[],pins=[],nativeTasks=[],printed=[];
-  let speed=0,drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
+  let dancing=false, speed=0,drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
   class Clock extends Date { static now(){return time;} }
   const hook=hookScripts.newHook({Date:Clock});
   function native(fn){if(!inUpdate)throw new Error('native outside update');return fn();}
   const actor={getFormID:()=>0x14,isWeaponDrawn:()=>drawn,sheatheWeapon:()=>{waiting=true;if(!delay)drawn=false;},getParentCell:()=>null,getAnimationVariableFloat:(name)=>native(()=>name==='Speed'?speed:0)};
   actor.getItemCount=()=>native(()=>1);
+  actor.getAnimationVariableBool=name=>native(()=>name==='bForceIdleStop' && dancing);
+  actor.getSitState=()=>native(()=>0);
+  for (const key of ['isDead','isInCombat','isBleedingOut','isInKillMove','isOnMount','isSwimming','isSneaking']) actor[key]=()=>native(()=>false);
   const io={readFileSync(file){
     if(file.endsWith('skymp5-client-settings.txt'))return JSON.stringify({'server-ip':serverAddress});
     if(file.endsWith('thornswood-session.txt'))return String(Date.now());
@@ -30,7 +33,7 @@ function fixture() {
   const ctx={skyrimPlatform:sp,Thornswood:T,require:()=>io,Date:Clock,JSON,Math,Number};
   vm.createContext(ctx);pluginPass.load(ctx,source,{filename:'thornswood-emotes.js'});
   function emit(name,event){inUpdate=name==='update'||name==='buttonEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
-  return {sent,pins,labels,emit,hook,printed,reject(){accepted=false;},walkStick(v){speed=v;},
+  return {sent,pins,labels,emit,hook,printed,graph(v){dancing=v;},reject(){accepted=false;},walkStick(v){speed=v;},
     key(name){emit('buttonEvent',{device:0,code:17,isDown:true,isUp:false,isRepeating:false,heldDuration:0,userEventName:name});},
     // An event the game plays on this character by itself, through the hooks.
     hookEvent(event){nativeTasks.push(()=>{sent.push(hook.send(0x14,event,true));});emit('update');},
@@ -194,4 +197,57 @@ assert.equal(ended().length,0,'its own event, or one the graph refused, does not
 watched.elapse(1200);watched.hook.send(0x14,'JumpStandingStart',true);
 assert.equal(ended().length,1,'a jump the graph took ends it');
 assert.ok(/after 1200ms, the game played JumpStandingStart/.test(ended()[0]),'with the time the game played it: '+ended()[0]);
+// #9548. The graph raises bForceIdleStop for the non-offset idle and
+// lowers it at the clip's own IdleStop, which does not pass the send hook.
+function dance() {
+  const f=fixture();
+  f.emit('buttonEvent',{device:0,code:34,isDown:true,isUp:false});
+  f.emit('browserMessage',{arguments:['thornswood-emote','__play Dance']});
+  for(let i=0;i<4;i++) f.emit('update');
+  return f;
+}
+const plays=f=>f.sent.filter(e=>e==='IdleCiceroDance1').length;
+const again=dance();
+assert.equal(plays(again),1,'the selected Dance starts');
+const unavailable=dance(); unavailable.graph(true); unavailable.emit('update'); unavailable.elapse(6700);
+unavailable.graph(undefined); unavailable.emit('update'); unavailable.graph(false); unavailable.emit('update');
+assert.equal(plays(unavailable),1,'missing graph data is not a natural exit');
+const missed=dance(); missed.elapse(8500); missed.emit('update');
+assert.equal(plays(missed),1,'an unobserved pose cannot be restarted on a timer');
+for(let round=0;round<3;round++) {
+  again.graph(true); again.emit('update'); again.elapse(6700); again.emit('update');
+  assert.equal(plays(again),round+1,'leave the dance alone while its graph still owns the body');
+  again.graph(false); again.emit('update'); again.emit('update');
+  assert.equal(plays(again),round+2,'every natural exit plays exactly one more dance');
+}
+assert.equal(again.labelsOnly().length,1,'the repeat has no second emote label');
+assert.equal(stops(again),1,'the repeat does not interrupt the next clip with a reset');
+for(const end of ['Forward','Speed','Stop','JumpStandingStart','AttackStart','IdleEatingStandingStart','loadGame']) {
+  const f=dance(); f.graph(true); f.emit('update');
+  if(end==='Forward') f.key('Forward');
+  else if(end==='Speed') f.walkStick(80);
+  else if(end==='Stop') f.emit('buttonEvent',{device:0,code:49,isDown:true,isUp:false,isRepeating:false,heldDuration:0});
+  else if(end==='loadGame') f.emit('loadGame');
+  else f.hookEvent(end);
+  f.elapse(6700); f.graph(false); for(let i=0;i<5;i++) f.emit('update');
+  assert.equal(plays(f),1,end+' leaves the dance off');
+}
+const interruptedDance=dance(); interruptedDance.graph(true); interruptedDance.emit('update');
+interruptedDance.elapse(1000); interruptedDance.graph(false); interruptedDance.emit('update');
+interruptedDance.elapse(7000); interruptedDance.emit('update');
+assert.equal(plays(interruptedDance),1,'a graph exit before the end of the clip is an interruption');
+const switched=dance(); switched.graph(true); switched.emit('update'); switched.elapse(6700);
+switched.emit('buttonEvent',{device:0,code:34,isDown:true,isUp:false});
+switched.emit('browserMessage',{arguments:['thornswood-emote','__play Wave']});
+switched.graph(false); for(let i=0;i<6;i++) switched.emit('update');
+assert.ok(plays(switched)===1 && switched.sent.includes('IdleWave'),'a different request wins at the natural exit');
+const oneShot=fixture();
+oneShot.emit('buttonEvent',{device:0,code:34,isDown:true,isUp:false});
+oneShot.emit('browserMessage',{arguments:['thornswood-emote','__play Wave']});
+for(let i=0;i<4;i++)oneShot.emit('update');
+oneShot.graph(true); oneShot.emit('update'); oneShot.elapse(7000); oneShot.graph(false); oneShot.emit('update');
+assert.equal(oneShot.sent.filter(event=>event==='IdleWave').length,1,'ordinary gestures stay one-shot');
+const refused=dance(); refused.graph(true); refused.emit('update'); refused.reject(); refused.elapse(6700); refused.graph(false);
+for(let i=0;i<8;i++)refused.emit('update');
+assert.equal(plays(refused),2,'a rejected second dance ends the loop');
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');

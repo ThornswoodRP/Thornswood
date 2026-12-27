@@ -525,6 +525,13 @@ def place_holds(t, rules):
     def edid(d):
         return loc.get(d, {}).get('edid')
 
+    # This table is made before the last plugin. Mirror its display
+    # names without changing the ids the hold resolver uses (#5040).
+    for desc, label in (('2008e:Skyrim.esm', 'Free Skyrim Trading Company Warehouse'),
+                        ('4fef1:Skyrim.esm', 'Free Skyrim Trading Company Warehouse'),
+                        ('209ec:Skyrim.esm', 'Free Skyrim Trading Company')):
+        if desc in loc:
+            loc[desc]['name'] = label
     for row in rules.get('locations', []):
         if row['location'] not in loc or edid(row['location']) != row['edid']:
             return 'the policy gives %s (%s) a hold, and no plugin has that location' % (row['location'], row['edid'])

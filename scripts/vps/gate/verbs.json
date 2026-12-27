@@ -41,7 +41,7 @@
         "All": "switch",
         "Dev": "switch",
         "Days": "^[0-9]{1,3}$",
-        "Match": "^[A-Za-z0-9][A-Za-z0-9 .,:_()#=-]{0,159}$",
+        "Match": "^[A-Za-z0-9\\[][A-Za-z0-9 .,:_()#=\\[\\]-]{0,159}$",
         "Deployment": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
       }
     },
@@ -521,6 +521,18 @@
       "out": "-Out",
       "params": {
         "Issue": "^[0-9]{1,6}$"
+      }
+    },
+    "Read-LogRules": {
+      "script": "scripts/vps/Read-LogRules.ps1",
+      "reads": [
+        "scripts/deploy/ServiceAccount.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Server": "^(live|dev)$"
       }
     },
     "Read-CheckInFails": {
@@ -1105,6 +1117,35 @@
       "fixed": ["-Survey", "-NoPause"],
       "params": {"Server": "^(dev|main)$"}
     },
+    "Undo-Wipe-Dev": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-Server", "dev", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
+    "Undo-Wipe-Main": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "build": true,
+      "fixed": ["-Server", "main", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
     "Reset-Npcs-Dev": {
       "script": "scripts/ops/Reset-Npcs.ps1",
       "reads": [
@@ -1425,6 +1466,7 @@
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/dev/Read-ClientPlatform.js",
         "scripts/release/Build-Front.ps1",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/Check-ShipReady.ps1",
@@ -1557,6 +1599,7 @@
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/dev/Read-ClientPlatform.js",
         "scripts/release/Build-Front.ps1",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/Check-ShipReady.ps1",

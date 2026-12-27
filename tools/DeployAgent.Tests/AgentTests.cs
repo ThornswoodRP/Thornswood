@@ -45,6 +45,8 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly Dictionary<string, byte[]> Contents = new();
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
+    public readonly Dictionary<string, Dictionary<string, string>> OrderFiles = new();
+    public readonly List<string> OrderReads = new();
     public readonly List<string> Compared = new();
     /// <summary>The commit a compare says the two stand on.</summary>
     public string? MergeBase { get; set; }
@@ -216,6 +218,14 @@ sealed class FakeGitHub : HttpMessageHandler
                 var aid = long.Parse(p["/repos/O/R/releases/assets/".Length..]);
                 Downloaded.Add(Names[aid]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[aid]) };
+            }
+            if (p == "/repos/O/R/contents/records" && r.Method == HttpMethod.Get)
+            {
+                var revision = q["ref"]!;
+                OrderReads.Add(revision);
+                return OrderFiles.TryGetValue(revision, out var records)
+                    ? Json(HttpStatusCode.OK, JsonSerializer.Serialize(records.Select(f => new { path = f.Key, sha = f.Value, type = "file" })))
+                    : Json(HttpStatusCode.NotFound, "{}");
             }
             const string cn = "/repos/O/R/contents/";
             if (r.Method == HttpMethod.Get && p.StartsWith(cn))
@@ -1986,6 +1996,29 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal(["Check-ProdParity"], gate.Asked);
         Assert.Equal(Commit, MovedTo(cfg));
         Assert.Empty(gh.Issues);
+    }
+
+    [Theory]
+    [InlineData("same", false)]
+    [InlineData("changed", true)]
+    [InlineData("missing", true)]
+    [InlineData("unreadable", true)]
+    public async Task AFullComparePageChecksTheFourOrderFilesBeforeTakingTheGate(string scenario, bool move)
+    {
+        var (a, gh, s, cfg, gate) = MakeAfter(Before);
+        gh.Changed = Enumerable.Range(0, 300).Select(i => $"docs/{i}.md").ToList();
+        gh.OrderFiles[Before] = Agent.LoadOrderPaths.ToDictionary(f => f, _ => Before);
+        gh.OrderFiles[Commit] = new(gh.OrderFiles[Before]);
+        gh.OrderFiles[Commit]["records/other.json"] = Commit;
+        if (scenario == "changed") gh.OrderFiles[Commit]["records/load-order.json"] = Commit;
+        if (scenario == "missing") gh.OrderFiles[Commit].Remove("records/collection-dropped.json");
+        if (scenario == "unreadable") gh.OrderFiles.Remove(Commit);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal([Before, Commit], gh.OrderReads);
+        Assert.Equal(move, gate.Asked.Contains(Agent.LoadOrderLineAt(Commit)));
+        Assert.Equal(Commit, MovedTo(cfg));
     }
 
     [Theory]

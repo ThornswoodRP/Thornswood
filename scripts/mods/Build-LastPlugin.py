@@ -2080,6 +2080,30 @@ def set_field(pairs, tag, body, before):
     return pairs[:at] + [(tag, body)] + pairs[at:]
 
 
+# #5040. Keep the editor ids that scripts use. The doors, map and
+# settlement list read FULL from different forms for the same two sites.
+COMPANY_PLACES = {
+    (b'CELL', ('skyrim.esm', 0x16777)): 'WindhelmEastEmpireCompany',
+    (b'WRLD', ('skyrim.esm', 0x4f838)): 'EastEmpireWarehouse',
+    (b'LCTN', ('skyrim.esm', 0x4fef1)): 'SolitudeEastEmpireWarehouseLocation',
+    (b'LCTN', ('skyrim.esm', 0x209ec)): 'WindhelmEastEmpireCompanyLocation',
+    (b'LCTN', ('skyrim.esm', 0x2008e)): 'EastEmpireWarehouseLocation',
+}
+
+
+def company_name(tag, key, pairs):
+    expected = COMPANY_PLACES.get((tag, key))
+    if not expected:
+        return pairs
+    fields = dict(pairs)
+    if fields.get(b'EDID') != expected.encode('ascii') + b'\0' or b'FULL' not in fields:
+        raise SystemExit('STOP. The trading company record %s has changed.' % expected)
+    name = b'Free Skyrim Trading Company'
+    if 'Warehouse' in expected:
+        name += b' Warehouse'
+    return [(t, name + b'\0' if t == b'FULL' else data) for t, data in pairs]
+
+
 def place_holds(policy, plugins, win, canon):
     """The policy's placeHolds checked against the load order: [(location
     entry, its new parent's entry, manifest row)] and {cell gid: (cell entry,
@@ -4002,6 +4026,19 @@ def build(data_dir, tables_dir=None):
     # like any other cell, with nothing placed under it unless an actor here
     # stands in it too.
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
+    company_locs = {}
+    for (tag, key), editor in COMPANY_PLACES.items():
+        entry = win.get((tag, key))
+        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() in blocked:
+            raise SystemExit('STOP. No permitted winning record for ' + editor)
+        if tag == b'CELL':
+            cells[key] = entry
+        elif tag == b'WRLD':
+            worlds[key] = entry
+        else:
+            if any(ref_key(row['location']) == key for _, _, row in hold_locs):
+                raise SystemExit('STOP. Apply the company name in the hold override for ' + editor)
+            company_locs[key] = entry
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
     cells[HARMUGSTAHL] = chest_light_cell
@@ -4056,6 +4093,7 @@ def build(data_dir, tables_dir=None):
     # 11. The recipes the policy hides (#4509): PlayFluteLuteDrum.esp's three
     # that turn Skyrim's instruments into its weapons. That plugin loads after
     # Thornswood-Content.esp, so only a copy here can keep them off a bench.
+    ordinary = ordinary_commission_entries(policy, plugins, win, blocked)
     hidden = hidden_entries(policy, plugins, win, canon, blocked)
     # Stable five-master Content shells acquire their real, full-load-order
     # inputs only here. Their source row is the kept recipe, never an upgrade
@@ -4306,7 +4344,13 @@ def build(data_dir, tables_dir=None):
                                   CELL_BEFORE_XLCN)
             if g in public:
                 pairs = made_public(pairs)
+            pairs = company_name(b'CELL', g, pairs)
             out['cell'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
+        for key, e in company_locs.items():
+            src = plugins[e.pi]
+            what = COMPANY_PLACES[(b'LCTN', key)]
+            pairs = company_name(b'LCTN', key, copy_record(src, e, rn, strings, what))
+            out['lctn'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e))
         for e, pe, row in hold_locs:
             src = plugins[e.pi]
             what = '%s LCTN 0x%08X' % (src.name, e.fid)
@@ -4317,8 +4361,8 @@ def build(data_dir, tables_dir=None):
         for g, e in worlds.items():
             src = plugins[e.pi]
             what = '%s WRLD 0x%08X' % (src.name, e.fid)
-            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-                              pack_subrecords(copy_record(src, e, rn, strings, what)), e)
+            pairs = company_name(b'WRLD', g, copy_record(src, e, rn, strings, what))
+            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for e in qentries:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -4347,6 +4391,8 @@ def build(data_dir, tables_dir=None):
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[1] = row
         for e, kw, row in moves:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[2] = kw
+        for key, e in ordinary.items():
+            cobjs.setdefault(key, [e, None, None, False, False, None])
         for e in perk_recipes:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[3] = True
         for e, row in hidden:
@@ -4363,6 +4409,8 @@ def build(data_dir, tables_dir=None):
                 pairs = rebench(pairs, struct.pack('<I', rn.gid(kw)), what)
             if perks:
                 pairs = without_perks(pairs, what)
+            if (e.pi, e.fid) in ordinary:
+                pairs = without_quest_groups(pairs, what)
             if hide:
                 pairs = hide_recipe(pairs, what)
             if add is not None:
@@ -4436,7 +4484,7 @@ def build(data_dir, tables_dir=None):
                    'modQuestsStopped': len(mod_stopped), 'talkQuestsStopped': len(talk_stopped),
                    'topicsSilenced': len(silent_topics),
                    'questsKept': len(quests_kept), 'gatesUnlocked': len(gates),
-                   'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
+                   'placeLocations': len(hold_locs), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
                    'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
@@ -5047,6 +5095,38 @@ def hide_recipe(pairs, what):
     return pairs[:at] + [(b'CTDA', NEVER_TRUE)] + pairs[at:]
 
 
+def without_quest_groups(pairs, what):
+    # These reviewed recipes have no remaining checks apart from quest
+    # progress. Refuse a new ingredient, race or other unrelated condition.
+    checks = [data for tag, data in pairs if tag == b'CTDA']
+    if not checks or any(len(data) < 12 or struct.unpack_from('<H', data, 8)[0] not in
+                         (58, 59, 543, 629) for data in checks):
+        raise SystemExit('STOP. Unreviewed conditions on %s (#4208).' % what)
+    out = []
+    for tag, data in pairs:
+        if tag != b'CTDA' and tag not in CTDA_TRAILERS:
+            out.append((tag, data))
+    return out
+
+
+def ordinary_commission_entries(policy, plugins, win, blocked):
+    result = {}
+    for row in policy.get('ordinaryCommissionRecipes', {}).get('recipes', []):
+        key = ref_key(row['recipe'])
+        entry = win.get((b'COBJ', key))
+        if not entry or entry.flags & DELETED or key[0] in blocked:
+            raise SystemExit('STOP. Missing or blocked commission recipe %s.' % row['recipe'])
+        src = plugins[entry.pi]
+        fields = dict(subrecords(src.data(entry)))
+        output = fields.get(b'CNAM', b'')
+        if (src.name.lower() in blocked or len(output) != 4 or
+                src.gid(struct.unpack('<I', output)[0]) != ref_key(row['item']) or
+                fields.get(b'EDID', b'').rstrip(b'\0').decode('latin1') != row['edid']):
+            raise SystemExit('STOP. Commission recipe %s changed.' % row['recipe'])
+        result[entry.pi, entry.fid] = entry
+    return result
+
+
 def hidden_entries(policy, plugins, win, canon, blocked):
     """(winning entry, row) for every recipe the policy hides (recipesHidden,
     #4509), each checked to be the record the policy names: one a plugin
@@ -5569,6 +5649,12 @@ def verify(data_dir, plugin_bytes, manifest):
         if e is None or e.pi != last.index or not bnam or \
                 plugins[e.pi].gid(struct.unpack_from('<I', bnam, 0)[0]) != ref_key(row['to']):
             fails.append('recipe %s %s is not at %s' % (row['recipe'], row['editorId'], row['to']))
+    for row in policy.get('ordinaryCommissionRecipes', {}).get('recipes', []):
+        key = (b'COBJ', ref_key(row['recipe']))
+        entry = win.get(key)
+        if not entry or entry.pi != last.index or entry.flags & DELETED or any(
+                tag == b'CTDA' for tag, _ in subrecords(last.data(entry))):
+            fails.append('ordinary commission recipe %s is still gated or missing' % row['recipe'])
     # No winning recipe tests a perk (#4826), but one a never-copied plugin
     # has or wins whose perk recipes are not copied, which the manifest counts.
     kept = 0
