@@ -14,8 +14,7 @@ semester at the College.
 
 ## What you are handed
 
-The half places 1 in Efficiency, on top of the tailor profession's
-Efficiency. Two points, and still nothing if you hold no school.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 A Haberdasher may make your novice work as their sister half.
 

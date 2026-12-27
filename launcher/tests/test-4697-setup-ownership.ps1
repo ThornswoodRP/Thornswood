@@ -51,6 +51,8 @@ namespace Thornswood {
         bool ownFirst, madeOwn;
         string ProfileDir => Paths.ProfileDir;
         static void Say(string text) { Console.WriteLine(text); }
+        // The install's bookkeeping goes to the log only (#4738); here, with the rest.
+        static void Note(string text) { Console.WriteLine(text); }
         // InstallSteps.Links counts a file's names; these fixtures make no hard links.
         static int Links(string path) => 1;
         static Exception Die(string text) => new InvalidOperationException(text);

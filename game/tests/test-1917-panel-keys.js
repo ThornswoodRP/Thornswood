@@ -141,7 +141,7 @@ const OPEN = {
   // The Esc menu (#9168): an Office page gives it a tab, and open shows it.
   // The builders' dungeons panel (#9179): staff, one dungeon listed.
   'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
-  'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ staff: true, door: null }); p.win.thornswoodMenu.open(); } },
+  'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ steward: true, stewardOf: [{ hold: 'whiterun', where: 'Whiterun' }], buildings: [], boards: [] }); p.win.thornswoodMenu.open(); } },
   // A stray in its den or your own pet (#8109): the server's view, with open, opens it.
   // The board in a group's hall (#9838).
   'thornswood-hallboard.js': { name: 'thornswoodHallBoard', open(p) { p.win.thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] }); } },

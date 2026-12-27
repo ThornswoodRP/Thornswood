@@ -143,13 +143,17 @@
     // The one on the card is the one the server is asked about.
     if (pick && kind === 'property' && String(me.pick.id) !== String(pick.id)) { me.look({id: pick.id, look: false}); return; }
     K.show(
-      K.line(K.chips(KINDS, kind, function (k) { me.at.ask = ''; me.typed = {}; me.look({kind: k, id: '', look: false}); }), null,
+      K.line(KINDS.map(function (row) {
+        var b = K.button(row[1], function () { me.at.ask = ''; me.typed = {}; me.look({kind: row[0], id: '', look: false}); }, row[0] === kind ? 'primary' : '');
+        b.setAttribute('aria-pressed', row[0] === kind ? 'true' : 'false');
+        return b;
+      }), null,
         me.choice('hold', 'Hold', K.holdsOf(all || [])),
         kind === 'stalls' ? null : K.chips([['soon', 'Lapsing soon']], me.at.soon ? 'soon' : '', function () { me.set({soon: !me.at.soon}); }),
         K.search(show.find, me.at.find, function (words) { me.set({find: words}); })),
       K.beside({wide: 1.4, parts: [!all ? K.none('Reading\u2026') : rows.length ? K.table(show.heads, rows.map(function (r) {
         return {on: r === pick, cells: show.cells(r), pick: function () { me.at.ask = ''; me.typed = {}; me.look({id: r.id, look: false}); }};
       })) : K.none(all.length ? 'Nothing by that' : show.none)]},
-      [pick ? show.card(pick, d, me) : null, kind === 'property' && door && door.staff && !door.by ? K.officeDoor(door) : null]));
+      [pick ? show.card(pick, d, me) : null, kind === 'property' && door && door.staff && !door.by ? K.giveDoor(door) : null]));
   });
 })();

@@ -97,6 +97,16 @@ $push = $text.IndexOf('Push $_.FullName "$Root/data/$(')
 yes 'Deploy-Docs stops before it sends any document unless every copy was backed up (#4219)' (
     $gate -gt 0 -and $push -gt $gate -and $text.Substring($gate, 600) -match 'exit 1')
 
+# #9798. A skipped document and a failed transfer leave no receipt.
+$sent = $text.IndexOf('$sentDocs += $_.Name')
+$success = $text.IndexOf('$null = Set-ThornswoodArtifactCurrent')
+$receipt = $text.IndexOf('$receiptFiles = @($sentDocs')
+yes 'only successfully sent documents get Main Server news after the site deploy succeeds' (
+    $push -gt 0 -and $sent -gt $push -and $sent -lt $push + 190 -and
+    $success -gt $sent -and $receipt -gt $success -and
+    $text.Contains('(''applied-'' + `$name + ''.json'')') -and
+    $text.Contains("commit = '`$(`$artifact.Commit)'; deployedUtc = [DateTime]::UtcNow"))
+
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
 if ($fail) { exit 1 }

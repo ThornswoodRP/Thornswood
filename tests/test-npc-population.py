@@ -512,6 +512,28 @@ class PopulationTests(unittest.TestCase):
                          (True, "dungeon", cat.locations["fort"]))
         self.assertEqual(set(context.habitat_annotations), {cat.cells["fort"]}, "a cave stays a cave")
 
+    def test_white_river_watch_cave_does_not_share_the_camp_budget(self):
+        # Seven enemies in the cave and three on the road share Skyrim's
+        # location. The hunters' wolf is a published target in the cave.
+        room, place = desc(0x151f9), desc(0x192c5)
+        tiers, _ = self.population.dungeon_tier_rooms()
+        self.assertEqual(tiers[room.lower()], 1)
+        places = json.loads((ROOT / "records/npc-habitats.json").read_text(encoding="utf-8"))["places"]
+        annotation = next(row for row in places if row["form"] == room)
+        self.assertEqual((annotation["habitat"], annotation["location"]), ("dungeon", place))
+        self.assertFalse(any(row["form"] == place for row in places))
+        def resident(ref, inside, role="enemy"):
+            return {"ref": desc(ref), "location": place, "keep": True, "role": role,
+                    "cell": room if inside else desc(0xd74),
+                    "habitat": annotation["habitat"] if inside else "bandit-camp",
+                    "tier": tiers[room.lower()] if inside else None}
+        inside = [resident(i, True) for i in range(7)] + [resident(0x86a88, True, "animal")]
+        outside = [resident(i, False) for i in range(7, 10)]
+        self.population.assign_caps(inside + outside, {desc(0x86a88)})
+        self.assertTrue(all(row["keep"] for row in inside + outside))
+        self.assertEqual({row["cap"] for row in inside}, {14})
+        self.assertEqual({row["cap"] for row in outside}, {7})
+
     def test_a_door_switched_off_at_the_start_leads_nowhere(self):
         # Its own flag, or an enable parent that is off (Cast.off): the game
         # starts it hidden, and no quest here switches it on.
