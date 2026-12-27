@@ -223,6 +223,25 @@ yes('J2 inactive, it is on offer all the same and says it waits (' + work().stat
 w.row(w.idOf('86a88:Skyrim.esm'))[R().MARK] = null;
 yes('J3 a wolf that is off for good is not on offer (' + work().state + ')', work().state === 'unavailable');
 
+// ----------------------------------------------------------------- K --
+// Patrick, 27 Dec 2026: chests and enemies come back when the dungeon opens again, and not before.
+w.arrive(BOB);
+open(MINE);
+go(BOB, MINE);
+w.run(MIN);
+const FELL = skeevers[0];
+w.die(FELL, BOB, null);
+w.run(3 * 60 * MIN);
+yes('K1 three hours with Bob inside: the mine is still active and the skeever he killed is still dead',
+    row(MINE).active === true && w.row(FELL).isDead === true);
+w.respawn(FELL);
+yes('K2 the engine asking to stand it up is refused', w.row(FELL).isDead === true && w.logged(/refused: it comes back when its dungeon opens again/).length > 0);
+out(BOB);
+R().staffTurn(R().placeFor(MINE).key, false);
+yes('K3 the mine rests, and it is off with the others', off(skeevers));
+open(MINE);
+yes('K4 the mine opens again, and it stands with the others', on(skeevers));
+
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);

@@ -128,7 +128,7 @@ See [Property](property.md) for the box, and
 The 40, the mark that stops a second purse, and trade between two
 people are in the server. The containers that start empty are in the
 server settings, and the coin and purses that no longer lie on the
-floor are switched off in Thornswood-Last.esp. A dungeon chest pays its tier's gold on that place's rest.
+floor are switched off in Thornswood-Last.esp. A dungeon chest pays its tier's gold once each time its dungeon opens.
 A guild trader's 250 is in: the merchant ledger opens each trader with it
 the first time the server stands them up, and only then. A scene quest creates its gold when it is finished, and that
 gold is not taken from a trader's purse. Rank is not for sale. A weapon, armour or clothing in a chest or

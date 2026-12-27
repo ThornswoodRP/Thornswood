@@ -58,8 +58,12 @@
   does (dungeon-entry.ts asks here first).
 
   ACTIVE AGAIN. Each that was switched off here comes back where the
-  catalogue puts it, alive, and as it was before (on or off); the chests the
-  loot block remembers for its rooms are forgotten, so they pay again. The
+  catalogue puts it, alive, and as it was before (on or off), and what the
+  loot block kept of its rooms is behind them, so its chests pay again
+  (opened). Neither comes back before that: what fell in a place that is open
+  stays down (holdsDown, asked by mp.onRespawn), and a chest pays once
+  (Patrick, 27 Dec 2026: "the chests and enimes all refuill upon a dungeon
+  reopening"). The
   rooms of a Legend that was cleared stay as the clear left them (#8112).
 
   A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
@@ -337,6 +341,7 @@
   }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
+    place.waking = true;
     eachFighter(place.rooms, function (id, row) {
       try {
         var mark = mp.get(id, MARK);
@@ -349,9 +354,10 @@
         mp.set(id, MARK, null);
       } catch (e) { dlog('could not bring back', Number(id).toString(16) + ':', String(e)); }
     });
+    place.waking = false;
     Object.keys(place.rooms).forEach(function (c) { if (!legendDone(c)) fills[c] = true; });
     var l = loot();
-    if (l && typeof l.forgetChests === 'function') l.forgetChests(fills);
+    if (l && typeof l.opened === 'function') l.opened(fills);
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0;
     forgetPaid(place);
     save(now);
@@ -482,11 +488,32 @@
     }
     return s.active;
   }
-  /* One that fights and is switched off here until its place's turn: guild work that names it may be taken, and waits (kill-contracts.js). */
+  /* The room of one that fights, as the catalogue places it, or '' for anybody else. */
+  var roomOfRef = null;
+  function roomOfFighter(actorId) {
+    if (!roomOfRef) {
+      roomOfRef = {};
+      fightersIn('');
+      Object.keys(fightersByRoom).forEach(function (c) { fightersByRoom[c].forEach(function (row) { roomOfRef[lower(row.ref)] = c; }); });
+    }
+    try { return roomOfRef[lower(mp.getDescFromId(actorId))] || ''; } catch (e) { return ''; }
+  }
+  /*
+    The dead of a place that rests stay down until it opens again
+    (event-handlers.ts, mp.onRespawn). wake() stands them up through the same
+    event. A built dungeon keeps its own rule, and while the file could not be
+    read no place opens again, so there they stand up by their own time.
+  */
+  function holdsDown(actorId) {
+    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null;
+    return !!place && !place.waking && !builtRuns(place);
+  }
+  /* One that fights and is gone until its place opens, switched off or fallen: guild work that names it may be taken, and waits (kill-contracts.js). */
   function isAway(id) {
-    var mark = null;
-    try { mark = mp.get(id, MARK); } catch (e) { return false; }
-    return !!mark && mark.off !== true;
+    try {
+      var mark = mp.get(id, MARK);
+      return mark ? mark.off !== true : mp.get(id, 'isDead') === true && holdsDown(id);
+    } catch (e) { return false; }
   }
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
@@ -526,7 +553,7 @@
     if (named) return { name: named.name, hold: String(named.hold || '').replace(/^the /, 'The ') };
     var out = { name: '', hold: '' };
     Object.keys(place.rooms).sort().forEach(function (c) {
-      if (!out.name) { try { out.name = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(c) || '') : ''; } catch (e) { out.name = ''; } }
+      if (!out.name) out.name = entry().nameOf(c);
       if (!out.hold) out.hold = holdOf(c);
     });
     return out;
@@ -556,7 +583,7 @@
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
     return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
-      runs: l && l.TIER1_RUNS || 0, chestMinutes: l && l.RETURN_MIN || null, off: !ok };
+      runs: l && l.TIER1_RUNS || 0, off: !ok };
   }
   /* Staff start a place's rest, or open it, at once. Returns its name, or throws with the reason in words. */
   function staffTurn(key, open) {
@@ -576,7 +603,7 @@
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     staffRows: staffRows, staffTurn: staffTurn, SETTINGS: SETTINGS, MARK: MARK,
     shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
