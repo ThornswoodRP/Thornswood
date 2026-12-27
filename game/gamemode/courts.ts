@@ -45,6 +45,7 @@ function thornswoodCourts(env) {
   function W() { return env.property(); }
   function holdOf(key) { return String(key).split(':')[1]; }
   function town(hold) { return W().HOLD_TOWN[hold]; }
+  function lord(hold) { return W().seatTitle(hold); }
 
   // ------------------------------------------------------------ the store --
   function person(p) { return !!p && whole(p.pid, 2147483647) && p.pid > 0 && typeof p.name === 'string' && whole(p.at, 8.64e15); }
@@ -137,7 +138,7 @@ function thornswoodCourts(env) {
   }
   function seatsOf(hold, online) {
     var court = holders('court', hold, online), titles = titled(hold, court);
-    var out = [{ seat: 'jarl', label: 'Jarl', held: holders('jarl', hold, online) },
+    var out = [{ seat: 'jarl', label: lord(hold), held: holders('jarl', hold, online) },
                { seat: 'steward', label: 'Steward', held: holders('steward', hold, online), give: true }];
     Object.keys(TITLES).forEach(function (t) {
       out.push({ seat: t, label: TITLES[t], held: court.filter(function (c) { return titles[t] === c.pid; }), give: true });
@@ -171,7 +172,7 @@ function thornswoodCourts(env) {
   function noted(line) { if (line) { env.log('courts: ' + line); } }
 
   function seat(hold, what, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the court.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the court.'; }
     var online = here();
     if (!own(online, pid)) { return 'They are not in the world.'; }
     var name = online[pid];
@@ -204,7 +205,7 @@ function thornswoodCourts(env) {
     });
   }
   function unseat(hold, what, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the court.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the court.'; }
     if (what === 'thane') {
       var held = rowOf(hold).thanes.filter(function (t) { return t.pid === pid; })[0];
       if (!held) { return 'They are not a Thane.'; }
@@ -224,14 +225,14 @@ function thornswoodCourts(env) {
 
   // -------------------------------------------------------------- guards --
   function guard(hold, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the guards.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the guards.'; }
     if (!own(here(), pid)) { return 'They are not in the world.'; }
     return office('guard', hold, pid, false, who, function () {
       noted(edit(function (next) { var ranks = rowOf(hold, next).ranks; if (!ranks[pid]) { ranks[pid] = 'Recruit'; } }));
     });
   }
   function unguard(hold, pid, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff name the guards.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff name the guards.'; }
     return office('guard', hold, pid, true, who, function () {
       noted(edit(function (next) {
         delete rowOf(hold, next).ranks[pid];
@@ -240,7 +241,7 @@ function thornswoodCourts(env) {
     });
   }
   function rank(hold, pid, what, who) {
-    if (!names(hold, who.pid)) { return 'Only the Jarl or staff set a guard\'s rank.'; }
+    if (!names(hold, who.pid)) { return 'Only the ' + lord(hold) + ' or staff set a guard\'s rank.'; }
     if (RANKS.indexOf(what) < 0 || ids(holders('guard', hold, here())).indexOf(pid) < 0) { return 'That is not a guard of this hold.'; }
     return edit(function (next) { rowOf(hold, next).ranks[pid] = what; });
   }
@@ -323,18 +324,18 @@ function thornswoodCourts(env) {
     return '';
   }
   function setTaxes(hold, want, pid) {
-    if (!W().isJarlOf(pid, hold)) { return 'Only the Jarl sets the taxes.'; }
+    if (!W().isJarlOf(pid, hold)) { return 'Only the ' + lord(hold) + ' sets the taxes.'; }
     var kinds = Object.keys(TAXES);
     if (!want || typeof want !== 'object' || !kinds.every(function (k) {
       return Number.isSafeInteger(want[k]) && want[k] >= limitsOf(k)[0] && want[k] <= limitsOf(k)[1];
     })) { return 'A tax is a whole number inside the limits staff set.'; }
     var no = setRates(function (next) { kinds.forEach(function (k) { rowOf(hold, next).taxes[k] = want[k]; }); });
     if (no) { return no; }
-    env.log('courts: the Jarl of ' + town(hold) + ' (profile ' + pid + ') sets the taxes: ' + JSON.stringify(rowOf(hold).taxes));
+    env.log('courts: the ' + lord(hold) + ' of ' + town(hold) + ' (profile ' + pid + ') sets the taxes: ' + JSON.stringify(rowOf(hold).taxes));
     return 'The taxes are set.';
   }
   function setFares(hold, want, pid) {
-    if (!W().isStewardOf(pid, hold)) { return 'Only the Jarl and the Steward set the fares.'; }
+    if (!W().isStewardOf(pid, hold)) { return 'Only the ' + lord(hold) + ' and the Steward set the fares.'; }
     if (!Array.isArray(want) || want.length !== 3 || !want.every(function (n) { return whole(n, MAX_GOLD) && n > 0; })) { return 'A fare is a whole number of gold, 1 or more.'; }
     if (!env.carriages().setHoldFares(hold, want)) { return 'The fares could not be saved.'; }
     return 'The fares are set.';
@@ -384,7 +385,7 @@ function thornswoodCourts(env) {
   var CARDINAL = ['jarlOf', 'stewardOf', 'courtOf', 'guardOf'];
   function rolesIn(hold, pid) {
     var w = W(), out = [];
-    if (w.isJarlOf(pid, hold)) { out.push('Jarl'); } else if (w.isStewardOf(pid, hold)) { out.push('Steward'); }
+    if (w.isJarlOf(pid, hold)) { out.push(lord(hold)); } else if (w.isStewardOf(pid, hold)) { out.push('Steward'); }
     if (w.isCourtOf(pid, hold)) {
       var t = Object.keys(TITLES).filter(function (k) { var who = rowOf(hold).titles[k]; return who && who.pid === pid; })[0];
       out.push(t ? TITLES[t] : 'Court member');
@@ -417,7 +418,7 @@ function thornswoodCourts(env) {
     chest: function (key, actorId) { return W().courtChestFor(actorId, holdOf(key)); },
     income: function (key) {
       var m = W().courtMoney(holdOf(key));
-      return { rows: m.rows, waiting: m.waiting, opens: 'Jarl, Steward',
+      return { rows: m.rows, waiting: m.waiting, opens: lord(holdOf(key)) + ', Steward',
         tiles: [['Fares, 7 days', m.week.fare], ['Board fees, 7 days', m.week.fee], ['Taxes, 7 days', m.week.tax]] };
     },
     keys: function (pid) {

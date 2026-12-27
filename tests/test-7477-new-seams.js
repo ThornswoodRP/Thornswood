@@ -11,7 +11,11 @@
   This runs the measurement on a plugin it writes itself, so it needs no
   game:
 
-    R  the turn it writes back is the turn it read (rot3 and angles)
+    R  the turn it writes back is the turn it read (rot3 and angles); rot3
+       is the game's turn, the pinned CommonLib's SetEulerAnglesXYZ, for a
+       turn on all three axes; and the seam by Movarth's Lair door (#9521),
+       tilted on two axes, keeps its turn in its host's frame when copied
+       into a host with another heading
     S  a seam on a kit piece in a cave gives the same seam on the same piece
        turned and moved, in the cave next door that had none, as many as
        the floor of 3, each far enough from the others; the seam's shape is
@@ -53,6 +57,37 @@ function check(ok, what, more) {
   check(worst < 1e-9, 'R  angles() gives back the turn rot3 made, for 500 turns (worst ' + worst.toExponential(1) + ')');
   const R = m.rot3(0, 0, Math.PI / 2);
   check(Math.abs(R[0][1] - 1) < 1e-9, 'R  a heading of a quarter turn turns north to east (clockwise, Skyrim\'s)');
+
+  // CharmedBaryon CommonLibSSE b93280e8, src/RE/N/NiMatrix3.cpp, SetEulerAnglesXYZ,
+  // written out entry by entry: the matrix the game takes a model point out by.
+  const game = (x, y, z) => {
+    const sx = Math.sin(x), cx = Math.cos(x), sy = Math.sin(y), cy = Math.cos(y), sz = Math.sin(z), cz = Math.cos(z);
+    return [[cy * cz, cy * sz, -sy],
+            [sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy],
+            [cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy]];
+  };
+  let off = 0;
+  for (const r of [[0.5, 0, 0], [0, 0.5, 0], [1.08, 6.08, 2.87], [5.9, 0.3, 4.1]]) {
+    const A = m.rot3(...r), G = game(...r);
+    for (let x = 0; x < 3; x++) { for (let y = 0; y < 3; y++) { off = Math.max(off, Math.abs(A[x][y] - G[x][y])); } }
+  }
+  check(off < 1e-9, 'R  rot3 is the game\'s turn for turns on one, two and three axes (worst ' + off.toExponential(1) + ')');
+
+  // The template: the seam 10e09f at (62.03, -11.44, 354.2) degrees in a hall
+  // entrance turned 99.8; the copy goes into the same piece turned 270.
+  const deg = (v) => v * Math.PI / 180;
+  const mm = (A, B) => A.map((row, i) => B[0].map((_, j) => row.reduce((s2, _, k) => s2 + A[i][k] * B[k][j], 0)));
+  const T = (A) => A[0].map((_, j) => A.map(r => r[j]));
+  const src = m.rot3(deg(62.03), deg(-11.44), deg(354.2)), hs = m.rot3(0, 0, deg(99.8)), hn = m.rot3(0, 0, deg(270));
+  const copy = m.rot3(...m.angles(mm(hn, mm(T(hs), src))));
+  const inHost = (H, V) => mm(T(H), V);
+  let drift = 0;
+  const a = inHost(hs, src), b = inHost(hn, copy);
+  for (let x = 0; x < 3; x++) { for (let y = 0; y < 3; y++) { drift = Math.max(drift, Math.abs(a[x][y] - b[x][y])); } }
+  check(drift < 1e-9, 'R  a seam tilted on two axes keeps its turn in its host\'s frame in a host with another heading');
+  const oldTurn = m.rot3(deg(62.03), deg(-11.44), deg(164.41));
+  const tr = (A, B) => { const P = mm(T(A), B); return Math.acos(Math.max(-1, Math.min(1, (P[0][0] + P[1][1] + P[2][2] - 1) / 2))) * 180 / Math.PI; };
+  check(tr(oldTurn, copy) > 90, 'R  adding the heading change to the seam\'s own heading (the table before #9521) is not that turn (' + tr(oldTurn, copy).toFixed(0) + ' degrees off)');
 }
 
 // ------------------------------------------------------------ the plugin

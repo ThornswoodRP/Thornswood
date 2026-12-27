@@ -108,6 +108,13 @@
   var PLACES = {};
   var ROOM_PLACE = {};
   var LINE = [];
+  /*
+    A faction's Legend that is a tier copy (#9587): its lower tiers are the
+    place's own rooms, open to everybody, and the base is its tier 5 copy,
+    which no door of its own leads into. Room of the lower tiers -> the place,
+    so the property block finds the base behind the one door (baseBehind).
+  */
+  var BEHIND = {};
   (function () {
     var loot = g.__thornswoodDungeonLoot;
     var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
@@ -134,10 +141,14 @@
         if (typeof fs0[f] === 'string' && /^[^\n]{1,96}$/.test(fs0[f]) && row.factions.indexOf(fs0[f]) < 0) { row.factions.push(fs0[f]); }
       }
       LINE.push(p.name);
+      // Each room by its lower-cased form, to the form the table writes it in.
       for (var r = 0; r < rooms.length; r++) {
         var key = String(rooms[r]).toLowerCase();
-        row.rooms[key] = true;
+        row.rooms[key] = String(rooms[r]);
         ROOM_PLACE[key] = p.name;
+      }
+      if (row.factions.length && copy && Array.isArray(p.cells)) {
+        for (var b = 0; b < p.cells.length; b++) { BEHIND[String(p.cells[b]).toLowerCase()] = p.name; }
       }
     }
   })();
@@ -596,7 +607,7 @@
   */
   function takeBase(place, faction, pid) {
     var P = g.__thornswoodProperty;
-    var rooms = Object.keys(PLACES[place].rooms);
+    var rooms = roomsOf(place);
     var done = (P && typeof P.grantFaction === 'function' && pid) ? P.grantFaction(rooms, faction, pid) : 0;
     if (done) { llog(place, 'is now the base of', faction + ',', done, 'room(s) held by profile', pid); }
     else { llog(place, 'could not be handed to', faction, '(profile ' + pid + '); its Leader may claim it at the door'); }
@@ -605,6 +616,17 @@
 
   // ------------------------------------------- what the rest of the world asks --
   function placeOfRoom(room) { return ROOM_PLACE[String(room || '').toLowerCase()] || ''; }
+  /* The place's tier 5 rooms, as the table writes them. */
+  function roomsOf(place) {
+    if (!PLACES[place]) { return []; }
+    var out = [];
+    for (var k in PLACES[place].rooms) {
+      if (Object.prototype.hasOwnProperty.call(PLACES[place].rooms, k)) { out.push(PLACES[place].rooms[k]); }
+    }
+    return out;
+  }
+  /* The faction's Legend whose lower tiers this room is (a tier copy, #9587), or ''. */
+  function baseBehind(room) { return BEHIND[String(room || '').toLowerCase()] || ''; }
 
   /*
     Where a tier 5 place stands, for its door: 'open', 'waiting' or
@@ -668,7 +690,7 @@
       return place && PLACES[place].factions.length ? place : '';
     },
     placeFactions: function (place) { return PLACES[place] ? PLACES[place].factions.slice() : []; },
-    roomsOf: function (place) { return PLACES[place] ? Object.keys(PLACES[place].rooms) : []; },
+    roomsOf: roomsOf, baseBehind: baseBehind,
     isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };

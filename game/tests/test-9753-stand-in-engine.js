@@ -24,6 +24,10 @@
        leans on a call a server lacks. Read from engine/skymp, which only the
        nightly and an engine build have; elsewhere it says SKIP.
 
+    E  no harness writes its own engine: an mp in a tests folder comes from
+       standInEngine, or from stand-in-server.js. If this is red, wrap the
+       object it names: mp: standInEngine({ ... }).
+
   Reads files only. Under a second.
 */
 const fs = require('fs');
@@ -187,6 +191,28 @@ function engineCalls(source, known, takers) {
   standInEngine({}, { quiet: function (name) { heard.push(name); } }).kick(1);
   yes('C6 a quiet answer can be counted', heard.join() === 'kick');
   yes('C7 and told from the harness\'s own', standInEngine.answers(mp, 'get') && !standInEngine.answers(mp, 'set'));
+}
+
+// ---- E. nobody writes an engine of their own ---------------------------------
+{
+  const own = /(?<![\w$.])mp\s*[=:]\s*(?:\{(?!\s*\})|new Proxy\b)/;
+  const found = [];
+  (function look(dir, inTests) {
+    fs.readdirSync(dir, { withFileTypes: true }).forEach(function (entry) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!/^(\.git|node_modules|engine|worktrees|temp|bin|obj)$/.test(entry.name)) { look(full, inTests || entry.name === 'tests'); }
+      } else if (inTests && entry.name.endsWith('.js') && full !== __filename) {
+        const text = withoutComments(fs.readFileSync(full, 'utf8'));
+        const at = text.search(own);
+        if (at >= 0) { found.push(path.relative(ROOT, full).split(path.sep).join('/') + ':' + text.slice(0, at).split('\n').length); }
+      }
+    });
+  })(ROOT, false);
+  yes('E1 no harness writes its own engine', found.length === 0, 'wrap with standInEngine: ' + found.join(', '));
+  yes('E2 and the reading knows one: an object, one in a list of globals, and a Proxy',
+    own.test('const mp = { get() {} };') && own.test('{ console, mp: { get() {} } }') && own.test('const mp = new Proxy(base, {});') &&
+    !own.test('const mp = standInEngine({ get() {} });') && !own.test('const sample = { get() {} };'));
 }
 
 // ---- D. the engine at the pin ------------------------------------------------

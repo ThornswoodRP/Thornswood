@@ -875,18 +875,8 @@
       schools: s.schools || [],
       ranks: s.ranks || {},
       tree: s.tree || {},
-      // The part of tree that was placed by the class, profession and half
-      // at creation. The panel draws these as placed rather than spent, and
-      // nothing takes one back out.
-      placed: s.placed || {},
-      /*
-        What each class, profession, half and school places (#7168), the
-        table progression's place() reads, sent only while creating. Then a
-        class and a profession are the panel's until Confirm, so the panel adds
-        up what its own picks will place and the tree shows them before the
-        server has them. In the world every pick is already sent and in tree.
-      */
-      placing: creating && P.TUNING ? P.TUNING.placed : undefined,
+      // Notices for the Esc menu's Inbox, each kept until it is read.
+      notices: Array.isArray(s.notices) ? s.notices : [],
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
@@ -1297,32 +1287,20 @@
     };
   }
 
-  // Permanent purchases are available on Dev with the matching native engine.
-  // The realm setting can disable them without removing earned unlocks.
-  // The separate scoped test mode does not spend or grant permanent points.
+  // Ride a horse and Fight from the saddle are bought wherever the engine
+  // seats riders (its mount authority), on every server: features ship on,
+  // so no realm or setting turns them off (Patrick, 23 Dec 2026: he could
+  // not find Ride a horse; it was offered on Dev only). The Dev-only test
+  // list that let named characters ride without the skill went with it.
   function mountedPolicy(actorId, s) {
     s.mountPolicy = 0;
     s.mountPurchases = 0;
     delete s.mountTest;
     if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
     try {
-      var settings = mp.getServerSettings() || {};
-      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
-      if (settings.thornswoodMountedSkillsEnabled !== false) {
-        s.mountPolicy = 1;
-        s.mountPurchases = 1;
-      }
-      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
-        var desc = mp.getDescFromId(actorId);
-        var profile = Number(mp.get(actorId,'profileId'));
-        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
-          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
-        });
-        if (test) {
-          s.mountPolicy = 1;
-          s.mountTest = {ride:true,saddle:test.saddle===true};
-        }
-      }
+      if (mp.supportsMountAuthority() !== true) return;
+      s.mountPolicy = 1;
+      s.mountPurchases = 1;
     } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
   }
 
@@ -1349,6 +1327,9 @@
       s = active.state;
     }
     s.v = 1;
+    // A class, a profession, a half or a school once placed points of its own
+    // and kept a record of them (placed). Nothing places points now (Patrick,
+    // 17 and 23 Dec 2026); settleEveryone below takes them back once.
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -1417,7 +1398,7 @@
       if (desk) {
         view.officePage = desk;
         var offices=[];
-        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
+        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push([row.seat,'Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
         view.identity.offices=offices;
       }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
@@ -1536,6 +1517,12 @@
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
+      // And what the tree's perks do to a hit (#9823): Backstab's points,
+      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
+      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // like valueAdds, so it is written with every write too.
+      try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
+      catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
     }
     return s;
   }
@@ -2613,6 +2600,15 @@
         if (marks) { chargen.savePicks(actorId, marks); }
         return true;
       }
+      if (what === 'notice') {
+        // Read in the Inbox: the notice goes.
+        var noticeId = String(parts[2] || '');
+        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
+          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+          writeState(actorId, s, true);
+        }
+        return true;
+      }
       if (what === 'refresh') {
         // A refresh asks for the panel outright, so it is sent whether
         // anything changed or not: that is the whole point of the command.
@@ -3105,8 +3101,80 @@
     if (trade && trade.refresh) {
       try { trade.refresh(actorId); } catch (e) { clog('the trade window at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // Something waits in the Inbox: say so once at login, in the corner.
+    var notices = stateOf(actorId).notices;
+    if (Array.isArray(notices) && notices.length && typeof alertOne === 'function') {
+      alertOne(actorId, notices.length === 1 ? 'A notice waits in your Inbox (Esc).' : notices.length + ' notices wait in your Inbox (Esc).', 'good', 8000);
+    }
     return writeState(actorId, stateOf(actorId));
   }
+
+  /*
+    THE STARTING POINTS SETTLED, ONCE, AT SERVER START (Patrick, page answer
+    B on q-placed-points-main, 23 Dec 2026). P.settleStartingPoints says what
+    is taken back and given. The world has every saved character in memory
+    before the gamemode runs (PartOne::AttachSaveStorage reads them all), so
+    every one is settled here, the offline ones too: the profiles in this
+    server's character register and in the site's allowed list, each looked
+    up. Each changed character gets a notice in its Inbox, waiting for them.
+    A character is marked settled, so a restart or a reload does nothing
+    twice. ONE RELEASE ONLY: the release after Main has run it takes this and
+    P.settleStartingPoints out.
+  */
+  function settledNotice(r) {
+    var points = Number(r.state.points) || 0, words = [];
+    if (r.took) {
+      words.push('Everybody now starts with the same 5 skill points to place, so the ' + r.took +
+        (r.took === 1 ? ' point' : ' points') + ' your profession, half or class placed in your skill tree ' + (r.took === 1 ? 'was' : 'were') + ' taken back.');
+    }
+    if (r.gave) words.push((r.took ? 'You have been given the 5 starting points too.' : 'Everybody now starts with 5 skill points to place, and you have been given yours.'));
+    if (r.unfilled.length) {
+      words.push((r.unfilled.length === 1 ? r.unfilled[0] + ' is' : r.unfilled.join(' and ') + ' are') + ' at 4 now, so ' + (r.unfilled.length === 1 ? 'its perk waits' : 'their perks wait') + ' until you fill ' + (r.unfilled.length === 1 ? 'it' : 'them') + ' again.');
+    }
+    if (points > 0) words.push('You have ' + points + (points === 1 ? ' skill point' : ' skill points') + ' to spend on the Skill tree: Esc, then You, then Skill tree.');
+    return { id: 'starting-points', at: Date.now(), title: 'Your skill points', text: words.join(' ') };
+  }
+  function settleEveryone() {
+    if (typeof mp.getActorsByProfileId !== 'function' || !P.settleStartingPoints) return;
+    var fs = null, path = null;
+    try { fs = require('fs'); path = require('path'); } catch (e) { return; }
+    var priv = 'private';
+    try { var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); if (cfg && cfg.privDir) priv = String(cfg.privDir); }
+    catch (e) { clog('starting points: server-settings.json unread, so the private folder is', priv + ':', e && e.message); }
+    var pids = {};
+    try {
+      var book = JSON.parse(fs.readFileSync(path.join(priv, 'characters.json'), 'utf8').replace(/^\uFEFF/, ''));
+      Object.keys((book && book.who) || {}).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
+    } catch (e) { clog('starting points: no character register to read:', e && e.message); }
+    try {
+      var allowed = JSON.parse(fs.readFileSync(path.join(priv, 'allowed.json'), 'utf8').replace(/^\uFEFF/, ''));
+      ((allowed && allowed.profiles) || []).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
+    } catch (e) { clog('starting points: no allowed list to read:', e && e.message); }
+    var settled = 0, told = 0;
+    Object.keys(pids).forEach(function (pid) {
+      var actors = [];
+      try { actors = mp.getActorsByProfileId(Number(pid)) || []; } catch (e) { clog('starting points: the characters of', pid, 'could not be listed:', e); actors = []; }
+      actors.forEach(function (actorId) {
+        var s = readState(actorId);
+        if (!s) return;
+        var chargen = null;
+        try { chargen = mp.get(actorId, 'thornswoodChargen'); } catch (e) { clog('starting points: no creation record for', actorId.toString(16) + ':', e); chargen = null; }
+        var creating = !(chargen && chargen.stage === 'done');
+        var r = P.settleStartingPoints(s, creating);
+        if (!r.ran) return;
+        // Somebody still making their character sees the tree as it is now.
+        if (!creating && (r.took || r.gave)) {
+          r.state.notices = (Array.isArray(r.state.notices) ? r.state.notices : []).filter(function (n) { return n && n.id !== 'starting-points'; });
+          r.state.notices.push(settledNotice(r));
+          told++;
+        }
+        try { mp.set(actorId, CHAR_PROPERTY, r.state); settled++; }
+        catch (e) { clog('starting points: could not settle', actorId.toString(16) + ':', e); }
+      });
+    });
+    clog('starting points: settled ' + settled + ' character(s), ' + told + ' told in their Inbox');
+  }
+  settleEveryone();
 
   g.__thornswoodCharacter = {
     PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,

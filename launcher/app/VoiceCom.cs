@@ -52,7 +52,6 @@ namespace Thornswood
         public static readonly Guid IID_IAudioClient2 = new Guid("726778CD-F60A-4EDA-82DE-E47610CD78AA");
         public static readonly Guid IID_IAudioCaptureClient = new Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317");
         public static readonly Guid IID_IAudioRenderClient = new Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
-        public static readonly Guid IID_IAudioSessionControl2 = new Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D");
 
         // KSDATAFORMAT_SUBTYPE_IEEE_FLOAT: 32 bit float samples.
         static readonly Guid SubtypeFloat = new Guid("00000003-0000-0010-8000-00AA00389B71");
@@ -321,30 +320,6 @@ namespace Thornswood
         {
             [PreserveSig] int GetBuffer(uint frames, out nint data);
             [PreserveSig] int ReleaseBuffer(uint frames, uint flags);
-        }
-
-        /// <summary>
-        /// IAudioSessionControl2, every IAudioSessionControl slot first, for
-        /// SetDuckingPreference at the end.
-        /// </summary>
-        [GeneratedComInterface]
-        [Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")]
-        public partial interface IAudioSessionControl2
-        {
-            [PreserveSig] int GetState(out int state);
-            [PreserveSig] int GetDisplayName(out nint name);
-            [PreserveSig] int SetDisplayName(nint name, nint eventContext);
-            [PreserveSig] int GetIconPath(out nint path);
-            [PreserveSig] int SetIconPath(nint path, nint eventContext);
-            [PreserveSig] int GetGroupingParam(out Guid grouping);
-            [PreserveSig] int SetGroupingParam(in Guid grouping, nint eventContext);
-            [PreserveSig] int RegisterAudioSessionNotification(nint client);
-            [PreserveSig] int UnregisterAudioSessionNotification(nint client);
-            [PreserveSig] int GetSessionIdentifier(out nint id);
-            [PreserveSig] int GetSessionInstanceIdentifier(out nint id);
-            [PreserveSig] int GetProcessId(out uint pid);
-            [PreserveSig] int IsSystemSoundsSession();
-            [PreserveSig] int SetDuckingPreference(int optOut);
         }
     }
 }

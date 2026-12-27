@@ -345,6 +345,17 @@ $SPIRIT_RACES = [ordered]@{
 # reason is in the record. Keyed by the base, with the reason, which is printed
 # and written under skipped. A base named here that is not an animal in this
 # load order fails the run, so an entry cannot outlive its record quietly.
+# SPIRIT_REMAINS_RANK (#9760). Recipes ask for ectoplasm, and nothing gave
+# it: it is the death item a ghost leaves (GHOST_DEATH_ITEM), and a ghost is
+# no animal, so it was in no row. Patrick, 22 Dec 2026, A on
+# q-9760-missing-ingredients: an expert Hunter takes it from a ghost's
+# remains. So an NPC that is not an animal, every body of which leaves
+# GHOST_DEATH_ITEM, is a row of its own at this rank, unless the rules above
+# say it never lies as a body: the Is Ghost flag (nothing can strike it) or
+# Summonable (a spell takes it away). The rank is the decision's, not a
+# reading of the price.
+$SPIRIT_REMAINS_RANK = 'expert'
+#
 $LEFT_OUT = [ordered]@{
     '2173b:Dragonborn.esm' = 'DLC2EncNetchTest, a test netch Bethesda left in Dragonborn.esm: no record in the load order refers to it, so no levelled list names it and nothing in the world places it, and its death item is the mammoth''s, so it would hand a hunter a mammoth''s tusk and snout off a netch'
 }
@@ -428,6 +439,26 @@ $RANK_ORDER     = @('novice', 'advanced', 'expert', 'master')
 # BYOHMaterialHornGoat, is a MISC with no keyword, so nothing tells it from a
 # coin and it stays out, printed with the rest.
 $BODY_PART_KEYWORDS = @('VendorItemFoodRaw', 'VendorItemFood', 'VendorItemAnimalHide', 'VendorItemAnimalPart')
+#
+# PARTS NO DEATH ITEM HOLDS (#9760). Recipes ask for a troll's skull and for
+# hawk feathers, and no body gave either: read on the box on 22 Dec 2026, a
+# troll's death item is its fat and a treasure list (the skull,
+# BoneTrollSkull01, is a MISC Skyrim only lays about as clutter), and hawk
+# feathers come off a shot hawk, a container, since no hawk is an actor.
+# Patrick, 22 Dec 2026, A on q-9760-missing-ingredients: an expert Hunter
+# also takes the skull off a troll, and a Hunter gets hawk feathers off a
+# chicken. Keyed by the race's editor id; each part is its item's editor id,
+# how many the body gives (multiplied by the rank's yield, as every part is)
+# and, where it is above the body's own, the least Hunter rank that takes it.
+# The rest of the body is still worked below that rank. A race or an item
+# named here that the load order does not have fails the run.
+$BODY_EXTRAS = [ordered]@{
+    'TrollRace'                 = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'TrollFrostRace'            = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'DLC1TrollRaceArmored'      = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'DLC1TrollFrostRaceArmored' = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'ChickenRace'               = @(@{ Item = 'HawkFeathers'; Count = 1; Rank = '' })
+}
 # LVLF, the flags byte on a levelled list
 $LVLF_EACH_IN_COUNT = 0x02   # roll a sublist entry once for each of its count
 $LVLF_USE_ALL       = 0x04   # hand over every entry, not one of them
@@ -1520,6 +1551,26 @@ foreach ($k in ($kept.Keys | Sort-Object { $kept[$_].Name })) {
     Note ("  {0,-34} {1,5}g  {2}" -f $kept[$k].Name, $kept[$k].Value, $kept[$k].Type)
 }
 
+# ------------------------------------------------- parts no death item holds --
+
+# BODY_EXTRAS at the top, resolved against the records of this build.
+$extrasByRace = @{}
+foreach ($r in $BODY_EXTRAS.Keys) {
+    $race = @($animalRaces.Keys | Where-Object { [string]$animalRaces[$_].Edid -ceq $r })
+    if ($race.Count -ne 1) { Bad ("{0} is named in BODY_EXTRAS and {1} animal races in this build carry that editor id, not one" -f $r, $race.Count); continue }
+    $parts = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($x in $BODY_EXTRAS[$r]) {
+        $hit = @($items.Keys | Where-Object { [string]$items[$_].Edid -ceq [string]$x.Item })
+        if ($hit.Count -ne 1) { Bad ("{0} is named in BODY_EXTRAS for {1} and {2} item records in this build carry that editor id, not one" -f $x.Item, $r, $hit.Count); continue }
+        if ([string]$x.Rank -and $RANK_ORDER -notcontains [string]$x.Rank) { Bad ("{0} for {1} in BODY_EXTRAS asks for the rank {2}, which is not one of {3}" -f $x.Item, $r, $x.Rank, ($RANK_ORDER -join ', ')); continue }
+        $it = $items[$hit[0]]
+        $parts.Add([pscustomobject]@{ Desc = [string]$hit[0]; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$x.Count; Chance = 100; Rank = [string]$x.Rank })
+    }
+    $extrasByRace[[string]$race[0]] = $parts.ToArray()
+    foreach ($p in $parts) { Note ("  a {0} body also gives {1} x{2}{3}" -f $r, $p.Name, $p.Count, $(if ($p.Rank) { ', to an ' + $p.Rank + ' Hunter and up' } else { '' })) }
+}
+$extrasGiven = 0
+
 # ------------------------------------------------------------- the ranking --
 
 Write-Host ''
@@ -1647,11 +1698,15 @@ foreach ($d in $animals.Keys) {
     if ($nameFrom -eq 'the editor id') { $namedByEdid.Add([string]$a.Npc.Edid) }
 
     $rank = Rank-For $pick.Best
+    # the parts no death item holds (BODY_EXTRAS), by the race of the body
+    # picked; they do not move its rank, which is what its own parts are worth
+    $gives = @($pick.Gives)
+    if ($extrasByRace.ContainsKey($pickRace)) { $gives = $gives + @($extrasByRace[$pickRace]); $extrasGiven++ }
     $table[$d] = [pscustomobject]@{
         Name  = $name
         Rank  = $rank
         Yield = (Yield-For $rank)
-        Gives = $pick.Gives
+        Gives = $gives
     }
     $detail[$d] = [ordered]@{
         editorId   = $a.Npc.Edid
@@ -1669,7 +1724,70 @@ foreach ($d in $animals.Keys) {
     }
 }
 
+# THE REMAINS OF A SPIRIT (SPIRIT_REMAINS_RANK at the top, #9760). The NPCs
+# that are not animals, every body of which leaves the ghost's death item.
+$remains = 0
+$remainsLeftOut = New-Object 'System.Collections.Generic.List[string]'
+if ($ghostItem.Count -eq 1 -and $RANK_ORDER -contains $SPIRIT_REMAINS_RANK) {
+    $ghostDesc = [string]$ghostItem[0]
+    $acc = @{}
+    Body-Yield $ghostDesc 1 ([double]1) $acc (@{}) 0
+    $ghostGives = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($k in ($acc.Keys | Sort-Object)) {
+        if (-not $items.ContainsKey($k)) { continue }
+        $it = $items[$k]
+        $pct = [int][math]::Round((1 - [double]$acc[$k].Miss) * 100)
+        if ($pct -lt 1) { $pct = 1 }
+        $ghostGives.Add([pscustomobject]@{ Desc = $k; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$acc[$k].Count; Chance = $pct })
+    }
+    if ($ghostGives.Count -eq 0) { Bad ("{0} gives nothing this build can read, so no ghost's remains give anything" -f $GHOST_DEATH_ITEM) }
+    foreach ($d in $npcs.Keys) {
+        if ($animals.Contains($d)) { continue }
+        $t = Traits-Of ([string]$d) 0
+        $pairs = @($t.Pairs.Values)
+        if ($pairs.Count -eq 0) { continue }
+        if (@($pairs | Where-Object { [string]$_.Item -ne $ghostDesc }).Count -gt 0) { continue }
+        $n = $npcs[$d]
+        if ((([uint32]$n.Flags -band $GHOST_BIT) -ne 0) -or
+            (All-Leaves ([string]$d) $USE_BASE_DATA_BIT { param($l) ([uint32]$npcs[$l].Flags -band $SUMMONABLE_BIT) -ne 0 })) {
+            $remainsLeftOut.Add([string]$n.Edid)
+            continue
+        }
+        $race = [string]$pairs[0].Race
+        $name = [string](Name-Of ([string]$d) 0)
+        if (-not $name) { $name = [string]$n.Full }
+        if (-not $name) { $name = 'Ghost' }
+        $table[$d] = [pscustomobject]@{
+            Name  = $name
+            Rank  = $SPIRIT_REMAINS_RANK
+            Yield = (Yield-For $SPIRIT_REMAINS_RANK)
+            Gives = $ghostGives.ToArray()
+        }
+        $detail[$d] = [ordered]@{
+            editorId   = $n.Edid
+            name       = $name
+            nameFrom   = 'the record, or its template chain; a spirit''s remains (#9760)'
+            plugin     = ([string]$d).Substring(([string]$d).IndexOf(':') + 1)
+            definedIn  = $n.SeenIn
+            race       = $(if ($races.Contains($race)) { $races[$race].Edid } else { $race })
+            deathItem  = $ghostDesc
+            deathEdid  = $GHOST_DEATH_ITEM
+            bestValue  = 0
+            rank       = $SPIRIT_REMAINS_RANK
+            couldAlsoBe = ''
+            readFrom   = 'not an animal: every body its traits chain can be leaves ' + $GHOST_DEATH_ITEM + ', so it is a spirit''s remains, ranked by SPIRIT_REMAINS_RANK'
+        }
+        $remains++
+    }
+}
+Ok ("{0} spirits leave remains a Hunter works at {1} (SPIRIT_REMAINS_RANK)" -f $remains, $SPIRIT_REMAINS_RANK)
+if ($remainsLeftOut.Count -gt 0) {
+    Note ("{0} more leave {1} and never lie as a body (Is Ghost or Summonable): {2}" -f $remainsLeftOut.Count, $GHOST_DEATH_ITEM, (($remainsLeftOut | Sort-Object -Unique) -join ', '))
+}
+if ($RANK_ORDER -notcontains $SPIRIT_REMAINS_RANK) { Bad ("SPIRIT_REMAINS_RANK is {0}, which is not one of {1}" -f $SPIRIT_REMAINS_RANK, ($RANK_ORDER -join ', ')) }
+
 Ok ("{0} animals in the table, {1} left out and listed" -f $table.Count, $skipped.Count)
+Note ("{0} of them also give a part no death item holds (BODY_EXTRAS)" -f $extrasGiven)
 if ($several -gt 0) {
     Note ("{0} of them take their traits from a levelled list and could be one of several bodies; each row is the least of what it can be" -f $several)
 }
@@ -1851,8 +1969,12 @@ function Gives-Json($gives) {
         # give for certain read as they always did
         $often = ''
         if ([int]$g.Chance -lt 100) { $often = ', "chance": ' + [int]$g.Chance }
+        # rank only on a part that asks more of the Hunter than its body
+        # does (BODY_EXTRAS, #9760)
+        $least = ''
+        if ($g.PSObject.Properties['Rank'] -and [string]$g.Rank) { $least = ', "rank": ' + (JsonStr ([string]$g.Rank)) }
         $parts.Add('{ "item": ' + (JsonStr ([string]$g.Desc)) + ', "name": ' + (JsonStr ([string]$g.Name)) +
-                   ', "count": ' + [int]$g.Count + $often + ' }')
+                   ', "count": ' + [int]$g.Count + $often + $least + ' }')
     }
     return '[' + ($parts -join ', ') + ']'
 }

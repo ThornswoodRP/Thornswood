@@ -235,6 +235,9 @@ yes('K5 nor does a parcel take another', daggers() === '1.2' && gold(CORVIN) ===
 // -------------------------------------------------------- J. watching
 const T = () => w.box().__thornswoodTrade;
 const seen = who => w.prop(who, 'thornswoodTrade') || {};
+// The two sides' gold as a window shows it. The record also holds random ids,
+// so a search of its text finds any short number now and then (#10086).
+const golds = who => [seen(who).myGold, seen(who).theirGold].sort((a, b) => a - b).join();
 const log = () => { try { return fs.readFileSync(path.join(w.dir, 'for-bot', 'moderation.log'), 'utf8').trim().split('\n').map(l => JSON.parse(l)); } catch (e) { return []; } };
 w.moveTo(BRENNA, CITY, [SPOT[0] + 100, SPOT[1], SPOT[2]]); w.moveTo(CORVIN, CITY, [SPOT[0] + 160, SPOT[1], SPOT[2]]); w.run(1000);
 yes('J1 a trade opens', T().begin(BRENNA, CORVIN) === '');
@@ -244,14 +247,14 @@ const heard = [w.heard(BRENNA).length, w.heard(CORVIN).length];
 say(ADMIN, '/watchtrade Corvin');
 yes('J3 an admin does, by both names', seen(ADMIN).watching === true && [seen(ADMIN).you, seen(ADMIN).them].sort().join() === 'Brenna,Corvin');
 say(BRENNA, '/trade gold 25');
-yes('J4 and it follows the offer', JSON.stringify(seen(ADMIN)).includes('25'));
+yes('J4 and it follows the offer', golds(ADMIN) === '0,25' && golds(BRENNA) === '0,25');
 yes('J5 the two are not told', w.heard(BRENNA).slice(heard[0]).concat(w.heard(CORVIN).slice(heard[1])).every(m => !/watch|staff/i.test(m)) &&
   !seen(BRENNA).watching && !JSON.stringify(seen(BRENNA)).includes('Ulf'));
 const rec = log().filter(r => r.did === 'watchtrade');
 yes('J6 the watch is on the staff record once, with who and with whom', rec.length === 1 && rec[0].by === 5000 && rec[0].who === 1001 && /Brenna/.test(rec[0].why));
 const version = seen(ADMIN).offerVersion;
 say(ADMIN, '/trade agree ' + version); say(ADMIN, '/trade gold 900');
-yes('J7 a watcher changes nothing in it', !T().tradeOf(BRENNA).okA && !T().tradeOf(BRENNA).okB && !JSON.stringify(seen(BRENNA)).includes('900'));
+yes('J7 a watcher changes nothing in it', !T().tradeOf(BRENNA).okA && !T().tradeOf(BRENNA).okB && golds(BRENNA) === '0,25' && golds(CORVIN) === '0,25');
 say(ADMIN, '/trade unwatch');
 yes('J8 closing the window stops it, and the trade goes on', seen(ADMIN).open === false && !!T().tradeOf(BRENNA));
 say(ADMIN, '/watchtrade Brenna');

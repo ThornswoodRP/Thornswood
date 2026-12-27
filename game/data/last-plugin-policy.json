@@ -203,13 +203,51 @@
    {"food": "17167b:WindhelmSSE.esp", "name": "Snowberry Juice", "remove": "3eb16:Skyrim.esm"}
   ]
  },
+ "ordinaryCommissionRecipes": {
+  "why": "Patrick chose ordinary gear without quest checks in #8227. These winning recipes require only quest progress after the perk checks come off. Keep named and unique gear out (#4208).",
+  "recipes": [
+   {"recipe": "2b051:Dragonborn.esm", "edid": "DLC2RecipeArmorChitinLightGauntlets", "item": "1cd88:Dragonborn.esm"},
+   {"recipe": "2b052:Dragonborn.esm", "edid": "DLC2RecipeArmorChitinHeavyHelmet", "item": "1cd8c:Dragonborn.esm"},
+   {"recipe": "2b053:Dragonborn.esm", "edid": "DLC2RecipeArmorChitinShield", "item": "26235:Dragonborn.esm"},
+   {"recipe": "2b054:Dragonborn.esm", "edid": "DLC2RecipeArmorChitinLightHelmet", "item": "1cd89:Dragonborn.esm"},
+   {"recipe": "2b057:Dragonborn.esm", "edid": "DLC2RecipeArmorChitinHeavyGauntlets", "item": "1cd8b:Dragonborn.esm"},
+   {"recipe": "2b06d:Dragonborn.esm", "edid": "DLC2RecipeArmorStalhrimLightGauntlets", "item": "1cda5:Dragonborn.esm"},
+   {"recipe": "2b06e:Dragonborn.esm", "edid": "DLC2RecipeArmorStalhrimLightHelmet", "item": "1cda3:Dragonborn.esm"},
+   {"recipe": "2b06f:Dragonborn.esm", "edid": "DLC2RecipeArmorStalhrimShield", "item": "26237:Dragonborn.esm"},
+   {"recipe": "2b070:Dragonborn.esm", "edid": "DLC2RecipeArmorStalhrimHeavyBoots", "item": "1cd9e:Dragonborn.esm"},
+   {"recipe": "2b072:Dragonborn.esm", "edid": "DLC2RecipeArmorStalhrimHeavyGauntlets", "item": "1cda0:Dragonborn.esm"},
+   {"recipe": "2b076:Dragonborn.esm", "edid": "DLC2RecipeWeaponStalhrimBattleAxe", "item": "1cdb4:Dragonborn.esm"},
+   {"recipe": "2b079:Dragonborn.esm", "edid": "DLC2RecipeWeaponStalhrimGreatsword", "item": "1cdb6:Dragonborn.esm"},
+   {"recipe": "2b07d:Dragonborn.esm", "edid": "DLC2RecipeWeaponStalhrimWarhammer", "item": "1cdba:Dragonborn.esm"},
+   {"recipe": "85f:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorDLC1DawnguardBootsHeavy", "item": "14757:Dawnguard.esm"},
+   {"recipe": "860:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorDLC1DawnguardBootsLight", "item": "f400:Dawnguard.esm"},
+   {"recipe": "861:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorDLC1DawnguardCuirassHeavy1", "item": "f3f7:Dawnguard.esm"},
+   {"recipe": "8ab:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorForswornCuirass", "item": "d8d50:Skyrim.esm"},
+   {"recipe": "8d4:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakBearBoots", "item": "86981:Skyrim.esm"},
+   {"recipe": "8d5:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakBearCuirass", "item": "8697e:Skyrim.esm"},
+   {"recipe": "8d6:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakBearGauntlets", "item": "86983:Skyrim.esm"},
+   {"recipe": "8d7:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakBearHelmet", "item": "86985:Skyrim.esm"},
+   {"recipe": "8d8:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakBoots", "item": "a6d7f:Skyrim.esm"},
+   {"recipe": "8d9:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakCuirass", "item": "a6d7b:Skyrim.esm"},
+   {"recipe": "8db:MoreCraftableEquipment.esp", "edid": "MCERecipeArmorStormcloakHelmetFull", "item": "a6d79:Skyrim.esm"},
+   {"recipe": "9d1:MoreCraftableEquipment.esp", "edid": "MCERecipeClothesWeddingWreath", "item": "8895a:Skyrim.esm"}
+  ]
+ },
  "recipesHidden": {
   "issue": 4509,
+  "missingInputs": "Issue #9133. Hide both fishing net repairs because no damaged nets drop. The recipe using a horker tusk stays available. The Aetherium Crest, bone hawk parts, torch and filled soul gems have no source for the crown, two pieces of jewellery and two fishing explosives.",
   "why": "Patrick, 9 Nov 2026, option A on the instruments card (issue 4509): the flute, lute and drum people own are Skyrim's own, which cannot be equipped, not PlayFluteLuteDrum.esp's weapons, whose equip and playing are record scripts our client never runs. These three recipes turn Skyrim's instruments into those weapons, and PlayFluteLuteDrum.esp loads after Thornswood-Content.esp, so each is copied here with the condition that is never true, and no bench lists it. The Woodwright makes Skyrim's own three from Thornswood-Content.esp's recipes instead.",
   "recipes": [
    {"recipe": "1838:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponFlute"},
    {"recipe": "2de4:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponLute"},
-   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"}
+   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"},
+   {"recipe": "10d87:Dawnguard.esm", "edid": "DLC1RecipeBoneHawkAmulet"},
+   {"recipe": "5763:Dawnguard.esm", "edid": "DLC1LD_RecipeAetherialCrown"},
+   {"recipe": "8f2:MoreCraftableEquipment.esp", "edid": "MCERecipeJewelryDLC1BoneHawkRing"},
+   {"recipe": "8d6e:FishingInSkyrim.esp", "edid": "RecipieFishingDynamite"},
+   {"recipe": "92d2:FishingInSkyrim.esp", "edid": "RecipieFishingDynamiteBomb"},
+   {"recipe": "24e3e:FishingInSkyrim.esp", "edid": "RecipieFishingNetRepair"},
+   {"recipe": "26fd0:FishingInSkyrim.esp", "edid": "RecipieFishingNetRepair2"}
   ]
  },
  "holdOnly": {
@@ -1144,6 +1182,7 @@
  "cisternPassage": {"enabled": true},
  "kolbjornDig": {"enabled": true},
  "dawnstarSanctuary": {"enabled": true},
+ "keptSwitchOffs": {"enabled": true},
  "riftwealdUnlocked": {
   "why": "The obsolete vanilla TG07 key lock and its three secured bolts no longer restrict Riftweald Manor. Only the exact reviewed placed records are changed; the unlocked way out, teleport, Thornswood claims and staff or quest locks elsewhere stay intact. A changed winning record stops the build for review.",
   "door": "27eed:Skyrim.esm",

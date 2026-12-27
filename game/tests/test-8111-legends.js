@@ -31,6 +31,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -83,7 +84,7 @@ function box(priv) {
     [C]: { cell: ROAD, profileId: 3 }, [D]: { cell: ROAD, profileId: 4 }
   };
   const props = {}, said = [], logs = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: priv }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -101,7 +102,7 @@ function box(priv) {
       return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
     },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodDungeonLoot: { TIER_PLACES: PLACES } };
   function load() {
     new Function('globalThis', 'mp', 'NPC_POPULATION_DATA', 'say', 'console', 'require', BLOCK)(
@@ -197,7 +198,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   const SOCIAL = slice(gm, '// ==== thornswood social:', '// ==== end thornswood social ====');
   yes('D: the social block is where this reads it', !!SOCIAL);
   const store = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [A, B].filter(x => store[x]);
@@ -207,7 +208,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
       return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     },
     set(id, key, v) { (store[id] = store[id] || {})[key] = v; }
-  };
+  });
   store[A] = { profileId: 1, appearance: { name: 'Aela' }, worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0] };
   store[B] = { profileId: 2, appearance: { name: 'Brynjolf' }, worldOrCellDesc: 'town:X.esm', pos: [50, 0, 0] };
   const g = { __thornswoodLegends: { fameOf(id) { return id === A ? 'Champion of Labyrinthian. Renown 1' : ''; } } };

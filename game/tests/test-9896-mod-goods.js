@@ -9,7 +9,8 @@
   game/data/mod-goods.json. A mod's tomes are the same (test-9612-mod-tomes.js).
 
     1  the list: the hat, the clothes and the boots, of the fishing plugin, at
-       the loom, for thread and leather
+       the loom, for thread and leather (its other rows are #9760's giant
+       pieces, test-9760-mod-recipes.js); 2 to 4 hold every row
     2  the content plugin writes each as a disabled shell, and the topic
        refuses a row whose id is not its editor id's own
     3  the last plugin fills each shell, checks it on the read-back, and
@@ -41,16 +42,21 @@ function done() {
 // --------------------------------------------------------------- 1. the list
 const FISH = 'ccBGSSSE001-Fish.esm';
 const THREAD = '6ce001:Update.esm', LEATHER = 'db5d2:Skyrim.esm', LOOM = '6ce000:Update.esm';
+const MCE = 'MoreCraftableEquipment.esp';
 const GOODS = JSON.parse(read('game/data/mod-goods.json')).goods;
-const seen = GOODS.map(function (g) {
+// The fishing plugin's rows; the list has More Craftable Equipment's giant
+// pieces too (#9760, test-9760-mod-recipes.js), and the builders below are
+// held to every row.
+const FISHING = GOODS.filter(function (g) { return g.makes.endsWith(':' + FISH); });
+const seen = FISHING.map(function (g) {
   return g.name + ' ' + g.makes + ' ' + g.inputs.map(function (i) { return i[0] + 'x' + i[1]; }).join('+');
 });
-yes('1 the list is the fishing hat, clothes and boots, each for what a plain one takes',
+yes('1 the fishing plugin\'s rows are its hat, clothes and boots, each for what a plain one takes',
     JSON.stringify(seen) === JSON.stringify([
       'Fishing Hat 8e4:' + FISH + ' ' + THREAD + 'x2',
       'Fishing Clothes 8e2:' + FISH + ' ' + THREAD + 'x4',
       'Fishing Boots 8e1:' + FISH + ' ' + LEATHER + 'x1+' + THREAD + 'x1']));
-yes('1 each is made at the loom', GOODS.every(function (g) { return g.bench === LOOM; }));
+yes('1 each of those is made at the loom', FISHING.every(function (g) { return g.bench === LOOM; }));
 
 // ------------------------------------------- 2 and 3. the two plugin builders
 function python(args) {
@@ -91,26 +97,28 @@ class Plugin:
         self.records[fid] = data
         return SimpleNamespace(fid=fid, pi=self.index, tag=tag, flags=0)
 def fixture():
-    fish = Plugin("${FISH}", list(C.PLUGIN_MASTERS), 0)
-    content = Plugin(C.PLUGIN, list(C.PLUGIN_MASTERS), 1)
+    content = Plugin(C.PLUGIN, list(C.PLUGIN_MASTERS), 0)
+    mods = {}
     win = {}
     for r in T.records(C):
         win[(b"COBJ", (C.PLUGIN.lower(), r.fid & 0xFFFFFF))] = content.add(b"COBJ", r.fid, r.bytes()[24:])
     for g in doc["goods"]:
-        win[(b"ARMO", L.ref_key(g["makes"]))] = fish.add(b"ARMO", (5 << 24) | int(g["makes"].split(":")[0], 16), b"")
-    return [fish, content], win
+        name = g["makes"].split(":")[1]
+        mod = mods.setdefault(name, Plugin(name, list(C.PLUGIN_MASTERS), len(mods) + 1))
+        win[(g["type"].encode(), L.ref_key(g["makes"]))] = mod.add(g["type"].encode(), (5 << 24) | int(g["makes"].split(":")[0], 16), b"")
+    return [content] + list(mods.values()), win
 rn = L.Renumber()
-rn.masters = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm", "${FISH.toLowerCase()}", C.PLUGIN.lower()]
+rn.masters = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm", "${FISH.toLowerCase()}", "${MCE.toLowerCase()}", C.PLUGIN.lower()]
 plugins, win = fixture()
 out["filled"] = [[[t.decode(), b.hex()] for t, b in L.mod_good_pairs(row, rn)] for row in L.mod_good_entries(doc, plugins, win)]
 first = doc["goods"][0]
 def refuses(what, d, plugins, win):
     try: L.mod_good_entries(d, plugins, win)
     except ValueError: out["refused"].append(what)
-plugins, win = fixture(); del win[(b"ARMO", L.ref_key(first["makes"]))]
+plugins, win = fixture(); del win[(first["type"].encode(), L.ref_key(first["makes"]))]
 refuses("good", doc, plugins, win)
 plugins, win = fixture(); e = win[(b"COBJ", L.ref_key(first["recipe"]))]
-plugins[1].records[e.fid] = L.pack_subrecords([(t, b) for t, b in L.subrecords(plugins[1].records[e.fid]) if t != b"CTDA"])
+plugins[0].records[e.fid] = L.pack_subrecords([(t, b) for t, b in L.subrecords(plugins[0].records[e.fid]) if t != b"CTDA"])
 refuses("enabled", doc, plugins, win)
 bad = copy.deepcopy(doc); bad["goods"][0]["inputs"] = [["8a2:${FISH}", 1]]
 plugins, win = fixture()
@@ -148,6 +156,7 @@ yes('2 a row whose id is not its editor id\'s own stops the build', D.refused.in
 
 const MASTER = { 'Skyrim.esm': 0, 'Update.esm': 1 };
 MASTER[FISH] = 5;
+MASTER[MCE] = 6;
 function gid(desc) { const p = desc.split(':'); return ((MASTER[p[1]] << 24) | parseInt(p[0], 16)) >>> 0; }
 yes('3 each shell is filled with the row\'s inputs, making one of its good at its bench',
     D.filled.length === GOODS.length && D.filled.every(function (pairs, i) {

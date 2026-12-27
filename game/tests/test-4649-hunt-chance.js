@@ -146,14 +146,18 @@ try {
     grup("KYWD", kywd),
     grup("SPEL", spells),
     grup("RACE", [race(R_DEER, "DeerRace", "Deer", [K_ANIMAL]), race(R_BOAR, "BoarRace", "Boar", [K_ANIMAL]),
-      race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL]), race(0x204, "C06WolfSpiritRace", "Wolf", [K_ANIMAL])]),
+      race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL]), race(0x204, "C06WolfSpiritRace", "Wolf", [K_ANIMAL])]
+      // the races BODY_EXTRAS names (#9760), which a run stops without
+      .concat(["TrollRace", "TrollFrostRace", "DLC1TrollRaceArmored", "DLC1TrollFrostRaceArmored", "ChickenRace"]
+        .map(function (r, i) { return race(0x210 + i, r, r, [K_ANIMAL]); }))),
     // as the box read them: antlers and tusks are INGR records, the antlers
     // with no keyword; the hide a MISC with the hide keyword; the boar's meat
     // an ALCH with VendorItemFoodRaw; a ruby a MISC with VendorItemGem; the
     // goat's horn a MISC with no keyword
-    grup("INGR", [ingr(I_ANTLERS, "AntlersSmall", "Small Antlers", 8, []), ingr(I_TUSK, "BoarTusk", "Boar Tusk", 20, [])]),
+    grup("INGR", [ingr(I_ANTLERS, "AntlersSmall", "Small Antlers", 8, []), ingr(I_TUSK, "BoarTusk", "Boar Tusk", 20, []),
+      ingr(0x310, "HawkFeathers", "Hawk Feathers", 15, [])]),
     grup("MISC", [misc(I_HIDE, "DeerHide", "Deer Hide", 10, [K_HIDE]), misc(I_GEM, "GemRuby", "Ruby", 200, [K_GEM]),
-      misc(I_HORN, "HornGoat", "Goat Horn", 5, [])]),
+      misc(I_HORN, "HornGoat", "Goat Horn", 5, []), misc(0x311, "BoneTrollSkull01", "Troll Skull", 0, [])]),
     grup("ALCH", [alch(I_MEAT, "BoarMeat", "Boar Meat", 6, [K_FOOD_RAW])]),
     grup("LVLI", [
       lvl("LVLI", L_TREASURE, "LootSmallTreasure10", 90, 0, [[I_GEM], [I_ANTLERS]]),

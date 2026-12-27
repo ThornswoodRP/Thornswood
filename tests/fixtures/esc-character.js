@@ -7,7 +7,7 @@
 module.exports = function (now) {
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
   const drawnTree = {
-    Body: [['health', 'Health', [['vitality', 'Vitality', 2, 'Cheat Death', '+10 health', 'Once a day, a killing blow leaves you at 1 health'], ['fortitude', 'Fortitude', 1, 'Troll\'s Blood', '+10% health recovery', 'In a fight, health returns at 2 a second'], ['might', 'Might', 5, 'Devastating Blow', '+0.05 melee damage', 'A power attack deals 25% more'], ['resilience', 'Resilience', 0, 'Unshakeable', '+10 armour', 'Nothing staggers you while you block'], ['toughness', 'Toughness', 0, 'Purified Blood', '+10 poison and disease resistance', 'Disease does not take; poison deals 25%']]],
+    Body: [['health', 'Health', [['vitality', 'Vitality', 2, 'Cheat Death', '+10 health', 'Once a day, a killing blow leaves you at 1 health'], ['fortitude', 'Fortitude', 1, 'Troll\'s Blood', '+10% health recovery', 'In a fight, health returns at 2 a second'], ['might', 'Might', 5, 'Devastating Blow', '+5% melee damage', 'A power attack deals 25% more'], ['resilience', 'Resilience', 0, 'Unshakeable', '+10 armour', 'Nothing staggers you while you block'], ['toughness', 'Toughness', 0, 'Purified Blood', '+10 poison and disease resistance', 'Disease does not take; poison deals 25%']]],
       ['magicka', 'Magicka', [['capacity', 'Capacity', 3, 'Archmage\'s Vessel', '+10 magicka', 'Under a tenth, magicka returns to half, once a day'], ['efficiency', 'Efficiency', 5, 'Font of Magic', '-3 spell cost in your schools', 'Once a day, 15 seconds of free spells']]],
       ['stamina', 'Stamina', [['endurance', 'Endurance', 1, 'Tireless', '+10 stamina', 'Sprint, power attack and bash cost half'], ['burden', 'Burden', 4, 'Pack Mule', '+15 carry weight', 'Being overloaded does not slow you']]]],
     Combat: [['weapons', 'Weapons', [['onehanded', 'One-handed', 2, 'Riposte', '+5% one-handed damage', 'A hit straight after a block deals 30% more'], ['dualwield', 'Dual wield', 0, 'Flurry', '+5% attack speed with two weapons', 'Every fourth swing costs no stamina', { unlock: 'dual', name: 'Dual wield' }]]],
@@ -15,7 +15,7 @@ module.exports = function (now) {
     Stealth: [['thieving', 'Thieving', [['sneak', 'Sneak', 1, 'Light Step', '+5% harder to notice', 'Crouched, your steps make no sound'], ['lockpicking', 'Lockpicking', 0, 'Locksmith', 'Picks break 10% less', 'Expert locks open like Advanced ones', { unlock: 'locks', name: 'Pick locks' }]]]]
   };
   const treeBranches = Object.keys(drawnTree).map(name => ({ name: name, groups: drawnTree[name].map(g => ({ key: g[0], name: g[1], skills: g[2].map(s => ({
-    key: s[0], name: s[1], points: s[2], placed: 0, cap: 5, perPoint: s[4], gives: {}, perk: { key: s[3], name: s[3], does: s[5], inGame: true, held: s[2] >= 5 },
+    key: s[0], name: s[1], points: s[2], cap: 5, perPoint: s[4], gives: {}, perk: { key: s[3], name: s[3], does: s[5], inGame: true, held: s[2] >= 5 },
     needs: s[6] || null, open: s[2] < 5 && !(s[6] && s[6].unlock === 'dual'), why: s[6] && s[6].unlock === 'dual' ? 'Dual wield needs Dual wield first, on the Unlocks tab' : '' })) })) }));
   return {
     creating: false, now: now,
@@ -45,9 +45,11 @@ module.exports = function (now) {
       toughness: { poisonResist: 10, diseaseResist: 10 }, capacity: { magicka: 10 }, clarity: { magickaRateMult: 10 }, potency: { spellPowerMult: 5 },
       ward: { magicResist: 5 }, efficiency: { spellCostMult: -4 }, endurance: { stamina: 10 }, vigor: { staminaRateMult: 10 }, agility: { speedMult: 2 },
       burden: { carryWeight: 20 }, precision: { critChance: 2 } },
-    unlocks: [['ride', 'Ride a horse', 1, false], ['locks', 'Pick locks', 2, true], ['rob', 'Pickpocket', 2, false], ['sneak', 'Sneak attacks', 2, false], ['dual', 'Dual wield', 1, false],
-      ['saddle', 'Fight from the saddle', 2, false], ['swim', 'Swim in heavy armour', 1, false], ['bow', 'Carry a second bow', 1, false]].map(function (u) {
-      return { id: u[0], name: u[1], cost: u[2], owned: u[3], available: true, needs: u[0] === 'saddle' ? ['ride'] : [], reason: '', blocked: u[0] === 'saddle' ? 'Ride a horse' : '' };
+    unlocks: [['ride', 'Ride a horse', 1, false, 'Mount and ride any horse you may use'], ['locks', 'Pick locks', 2, true, 'Try any lock with a lockpick'],
+      ['rob', 'Pickpocket', 2, false, 'Take from somebody\'s pockets'], ['sneak', 'Sneak attacks', 2, false, 'A hit nobody saw coming deals more'],
+      ['dual', 'Dual wield', 1, false, 'A weapon in each hand'], ['saddle', 'Fight from the saddle', 2, false, 'Swing and shoot while riding'],
+      ['swim', 'Swim in heavy armour', 1, false, 'No sinking in a full heavy set'], ['bow', 'Carry a second bow', 1, false, 'Two bows ready, swapped at once']].map(function (u) {
+      return { id: u[0], name: u[1], lets: u[4], cost: u[2], owned: u[3], available: true, needs: u[0] === 'saddle' ? ['ride'] : [], reason: '', blocked: u[0] === 'saddle' ? 'Ride a horse' : '' };
     }),
     book: { halves: [{ key: 'physicker', how: 'sister', rank: 'novice' }, { key: 'hearthcook', how: 'taught', rank: 'novice' }], none: null },
     spells: { Healing: true, 'Fast Healing': true, Oakflesh: true, Candlelight: true }, spellPoints: 1,
@@ -123,18 +125,13 @@ module.exports = function (now) {
 module.exports.creating = function (now) {
   const c = module.exports(now);
   c.treeBranches.forEach(b => b.groups.forEach(g => g.skills.forEach(s => {
-    s.points = s.placed = 0; s.perk.held = false; s.open = !s.needs; s.why = s.needs ? 'not yet' : '';
+    s.points = 0; s.perk.held = false; s.open = !s.needs; s.why = s.needs ? 'not yet' : '';
   })));
   const tool = (name, n) => ({ name: name, count: 1, uses: n || 200 }), has = (count, name) => ({ name: name, count: count });
   return Object.assign(c, {
-    creating: true, 'class': null, profession: null, half: null, schools: [], points: 5, tree: {}, placed: {}, spells: {}, ranks: {}, picks: null,
+    creating: true, 'class': null, profession: null, half: null, schools: [], points: 5, tree: {}, spells: {}, ranks: {}, picks: null,
     towns: [{ key: 'riften', name: 'Riften', hold: 'The Rift' }, { key: 'whiterun', name: 'Whiterun', hold: 'Whiterun' }],
     hallDoors: { walking: false, town: '', choice: 0 },
-    placing: {
-      classes: { hunter: { precision: 1 }, fisher: { vigor: 1 }, gatherer: { burden: 1 }, miner: { might: 1 }, farmer: { endurance: 1 } },
-      professions: { mage: { capacity: 1, clarity: 1 }, warrior: { vitality: 1, might: 1 }, cook: { fortitude: 1, endurance: 1 } },
-      halves: { bulwark: { resilience: 1 }, berserker: { might: 1 }, hearthcook: { vitality: 1 } },
-      schools: { destruction: { potency: 1 }, restoration: { clarity: 1 } } },
     starter: { gold: 100, basics: [has(100, 'Gold'), has(1, 'Clothes'), has(1, 'Boots'), has(3, 'Bread'), has(2, 'Water')],
       classes: { hunter: [tool('Skinning Knife'), has(1, 'Long Bow'), has(12, 'Iron Arrow')], fisher: [tool('Fishing Rod', 100)], gatherer: [tool('Sickle')], miner: [tool('Pickaxe')], farmer: [tool('Hoe'), has(4, 'Wheat Seed')] },
       professions: { mage: [has(1, 'Novice Robes')], bulwark: [has(1, 'Iron Shield')], berserker: [has(1, 'Iron Greatsword')], hearthcook: [tool('Cooking Knife'), has(1, 'Salt Pile')] } }

@@ -21,7 +21,8 @@
     2. The own folder chosen, not made yet: the same.
     3. The own folder already made (Root\Game with Profile\OwnGame\files.txt):
        Vortex has deployed for that folder to exist, so a missing list is
-       still a failed check.
+       still a failed check, and (#5274) the install ends on a STOP line
+       that names it, the line the window shows.
     4. Off Windows, the made folder with the list there: the check passes.
 
   HOW. InstallSteps.cs, the three install files it uses and Failure.cs are
@@ -94,6 +95,7 @@ static class CollectionLoadOrderDriver
             catch (InstallStop e) { w.WriteString("stop", e.Message); }
             w.WriteNumber("bad", s.Bad);
             w.WriteNumber("later", s.Later);
+            w.WriteString("failed", s.FailedLine());
             w.WriteStartArray("lines");
             foreach (string l in lines) w.WriteStringValue(l);
             w.WriteEndArray();
@@ -180,8 +182,8 @@ foreach ($case in @(@{ N = '1'; Name = 'steam-copy'; Own = $false; What = 'the o
     $r = Install (Fixture $case.Name $false) $case.Own
     Yes ($case.N + '. the install ran to its checks') ($null -eq $r.stop) ([string]$r.stop)
     if ($pcHasList) { Skip ($case.N + '. no failed check with no plugin list') ('this PC has its own at ' + $pcList); continue }
-    Yes ($case.N + '. no check failed') ($r.bad -eq 0) (((Line $r '  [MISS]') -join '; ') + ' bad=' + $r.bad)
-    Yes ($case.N + '. the window says the load order comes with the collection') ((Line $r '  [next] Load order  the collection installs this').Count -eq 1) (((Line $r '  [') -join '; '))
+    Yes ($case.N + '. no check failed') ($r.bad -eq 0) (((Line $r '  ' | Where-Object { $_ -match ' is missing' }) -join '; ') + ' bad=' + $r.bad)
+    Yes ($case.N + '. the window says the load order comes with the collection') ((Line $r '  Skyrim''s list of mods to load is not here yet. Vortex writes it when it installs the mod collection.').Count -eq 1) (((Line $r '  Skyrim''s list') -join '; '))
     Yes ($case.N + '. and does not send them to staff') (@($r.lines | Where-Object { $_ -match 'Send staff a screenshot' }).Count -eq 0)
 }
 
@@ -192,7 +194,9 @@ $r = Install (Fixture 'made' $true) $true
 Yes '3. the install ran to its checks' ($null -eq $r.stop) ([string]$r.stop)
 if ($pcHasList) { Skip '3. a missing plugin list is a failed check' ('this PC has its own at ' + $pcList) }
 else {
-    Yes '3. a missing plugin list is still a failed check' ($r.bad -eq 1 -and (Line $r '  [MISS] Load order').Count -eq 1) (((Line $r '  [') -join '; ') + ' bad=' + $r.bad)
+    Yes '3. a missing plugin list is still a failed check' ($r.bad -eq 1 -and (Line $r '  Skyrim''s list of mods to load is missing.').Count -eq 1) (((Line $r '  Skyrim''s list') -join '; ') + ' bad=' + $r.bad)
+    $last = @($r.lines | Where-Object { $_.Trim().Length -gt 0 })[-1]
+    Yes '3. the log and window both name the failed check (#5274)' ($last -eq $r.failed -and $last.StartsWith("Thornswood is installed but not ready to play: Skyrim's list of mods to load is missing.")) $last
 }
 
 Write-Host ''
@@ -201,7 +205,7 @@ if ($OnWindows) { Skip '4. the list there passes the check' 'Windows answers its
 else {
     Put (Under $local 'Skyrim Special Edition\plugins.txt') "*Thornswood-Content.esp`r`n"
     $r = Install (Fixture 'made-with-list' $true) $true
-    Yes '4. the list there passes the check' ($r.bad -eq 0 -and (Line $r '  [ok]   Load order').Count -eq 1) (((Line $r '  [') -join '; ') + ' bad=' + $r.bad)
+    Yes '4. the list there passes the check' ($r.bad -eq 0 -and (Line $r '  Skyrim''s list of mods to load is in place.').Count -eq 1) (((Line $r '  Skyrim''s list') -join '; ') + ' bad=' + $r.bad)
 }
 
 try { Remove-Item -LiteralPath $T -Recurse -Force } catch { Write-Host ('      the scratch folder stays, at ' + $T + ': ' + $_.Exception.Message) }

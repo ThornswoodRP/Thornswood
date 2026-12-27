@@ -83,6 +83,7 @@ const CHECK = args.indexOf('--check') >= 0;
 const INPUTS = [
   'game/data/recipes.json',
   'game/data/cut-items.json',
+  'game/data/last-plugin-policy.json',
   'game/data/food-groups.json',
   'game/data/cooked-dishes.json',
   'game/data/hair-dyes.json',
@@ -258,6 +259,10 @@ function main() {
   // reference in it only takes that recipe out; the item stays where another
   // live recipe makes it.
   const cutRecipes = {};
+  // The runner can rebuild this list from the last published recipe
+  // table before the new plugin build has removed the hidden rows (#9133).
+  const policy = json('game/data/last-plugin-policy.json');
+  for (const row of policy.recipesHidden.recipes) cutRecipes[row.recipe] = true;
   const cutItems = {};
   cuts.items.forEach(function (c) {
     if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id] || (recipes.classWork || {})[c.id]) {
@@ -372,7 +377,8 @@ function main() {
     const h = hunts.hunts[ref];
     (h.gives || []).forEach(function (part) {
       note(part.item, part.name);
-      add(part.item, { kind: 'gathered', by: 'hunter', rank: h.rank || '', table: 'hunts.json', records: 1 });
+      // a part that asks more than its body carries its own rank (#9760)
+      add(part.item, { kind: 'gathered', by: 'hunter', rank: part.rank || h.rank || '', table: 'hunts.json', records: 1 });
     });
   });
   // A Warrior's spoils: the scrap a Dwemer machine gives the Warrior who

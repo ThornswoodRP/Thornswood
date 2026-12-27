@@ -40,7 +40,12 @@ every reference of that worldspace standing within <reach> units of x, y
 (measured flat, z is printed), with what turns it on or off: "disabled" when
 it starts disabled, and "parent" with the reference whose state it follows
 (its enable parent, XESP), "opposite" when it is on while that one is off,
-and the parent's own record. Each line also says "server": whether the game
+and the parent's own record. A reference more than one plugin carries
+prints "copies" (#9524): each plugin's own copy in load order, with where it
+puts it and whether it deletes it, starts it off or gives it a parent, so
+which plugin moved a thing or switched it is read from the plugins. A door
+prints "teleport" (#9523): the door it leads to, the spot it puts you on
+and the way you face there, in degrees. Each line also says "server": whether the game
 server keeps that reference itself (a base type it takes, the list in the
 fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
@@ -264,7 +269,7 @@ def ref_record(pl, p, size, flags):
     XOWN (owner), XAPR (what activates it), XLKR (links) and VMAD (scripts)
     of one REFR or ACHR."""
     base, pos, scale, parent, opposite, lock, owner = None, None, 1.0, None, False, None, None
-    activated_by, links, vmad = [], [], None
+    activated_by, links, vmad, teleport = [], [], None, None
     for t, b in wb.subs(pl.body(p, size, flags)):
         if t == b'NAME':
             base = pl.key(struct.unpack_from('<I', b)[0])
@@ -287,10 +292,15 @@ def ref_record(pl, p, size, flags):
             # A keyword then the reference, or the reference alone.
             ids = struct.unpack_from('<%dI' % (len(b) // 4), b)
             links.append((pl.key(ids[0]) if len(ids) > 1 and ids[0] else None, pl.key(ids[min(1, len(ids) - 1)])))
+        elif t == b'XTEL' and len(b) >= 28:
+            # A door's teleport: the door it leads to and the spot it puts
+            # you on, x y z then the turn in radians (#9523).
+            to = struct.unpack_from('<6f', b, 4)
+            teleport = (pl.key(struct.unpack_from('<I', b)[0]), to)
         elif t == b'VMAD':
             vmad = b
     return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite,
-                lock=lock, owner=owner, activated_by=activated_by, links=links,
+                lock=lock, owner=owner, activated_by=activated_by, links=links, teleport=teleport,
                 scripts=lambda: placed_scripts(pl, vmad) if vmad else [], by=pl.name)
 
 
@@ -320,6 +330,47 @@ def walk_refs(plugins, keep):
     return refs
 
 
+def copies_of(plugins, keys):
+    """Every plugin's own copy of each reference in keys, in load order: where
+    it puts it, and whether it deletes it, starts it off or ties it to a
+    parent (#9524). The winning record says only where the last plugin left
+    a reference; a fire that floats where a mod took its stand away is read
+    from the copies before it, which say which plugin moved or switched it."""
+    copies = {k: [] for k in keys}
+    for pl in plugins:
+        def visit(tag, p, size, flags, fid, w, cell, pl=pl):
+            if tag not in (b'REFR', b'ACHR'):
+                return
+            k = pl.key(fid)
+            if k not in copies:
+                return
+            r = ref_record(pl, p, size, flags)
+            c = {'by': pl.name, 'pos': [round(v, 1) for v in r['pos'][:3]] if r['pos'] else None}
+            if r['teleport']:
+                c['teleport'] = {'door': r['teleport'][0], 'to': [round(v, 1) for v in r['teleport'][1][:3]]}
+            if flags & DELETED:
+                c['deleted'] = True
+            if flags & DISABLED:
+                c['disabled'] = True
+            if r['parent']:
+                c['parent'] = r['parent']
+                if r['opposite']:
+                    c['opposite'] = True
+            copies[k].append(c)
+        pl.walk(visit, tops={b'WRLD', b'CELL'})
+    return copies
+
+
+def named(world, c):
+    """A copy as printed: the references it names written as ids."""
+    c = dict(c)
+    if c.get('parent'):
+        c['parent'] = world.desc(c['parent'])
+    if c.get('teleport'):
+        c['teleport'] = dict(c['teleport'], door=world.desc(c['teleport']['door']))
+    return c
+
+
 def describe(world, k, r):
     b = world.bases.get(r['base']) if r['base'] else None
     out = {'ref': world.desc(k), 'base': world.desc(r['base']) if r['base'] else None,
@@ -340,6 +391,11 @@ def describe(world, k, r):
                        'key': world.desc(r['lock']['key']) if r['lock']['key'] else None}
     if r.get('owner'):
         out['owner'] = world.desc(r['owner'])
+    # Where a door leads (#9523: a door that puts you in the low-detail world).
+    if r.get('teleport'):
+        door, to = r['teleport']
+        out['teleport'] = {'door': world.desc(door), 'to': [round(v, 1) for v in to[:3]],
+                           'turn': round(math.degrees(to[5]), 1)}
     # What works it (#9928).
     if r.get('activated_by'):
         out['activatedBy'] = [{'ref': world.desc(k), 'after': delay} for k, delay in r['activated_by']]
@@ -372,10 +428,15 @@ def list_near(plugins, world, near):
     parents = {r['parent'] for r in refs.values() if r['parent']} - set(refs)
     found = walk_refs(plugins, lambda k, w, r: k in parents) if parents else {}
     order = sorted(refs, key=lambda k: (refs[k]['pos'][0] - x) ** 2 + (refs[k]['pos'][1] - y) ** 2)
+    copies = copies_of(plugins, set(refs))
     for k in order:
         r = refs[k]
         out = describe(world, k, r)
         out['away'] = round(((r['pos'][0] - x) ** 2 + (r['pos'][1] - y) ** 2) ** 0.5)
+        # More than one plugin carries it: each copy, so what moved it or
+        # switched it is read and not guessed.
+        if len(copies[k]) > 1:
+            out['copies'] = [named(world, c) for c in copies[k]]
         if r['parent']:
             out['parent'] = world.desc(r['parent'])
             if r['opposite']:

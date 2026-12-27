@@ -21,6 +21,15 @@ loom; the recipe's rank refuses them that row.
 At novice, a Haberdasher makes one Linen Wrap from one Tundra Cotton at the
 loom. This is the ordinary material used by clothing recipes.
 
+A Haberdasher also makes the three unfitted giant pieces that More
+Craftable Equipment's Giant Clothes, Boots and Bracers are made from, at
+the tanning rack: Giant Bracers from a Leather and a Leather Strip and
+Giant Legwraps from two Leather and a Leather Strip at novice, and Giant
+Clothes from four Leather and two Leather Strips at advanced (Patrick,
+22 December 2026, #9760). The mod made nothing that gave them. Its
+recipes are written through Thornswood's last plugin, which can name a
+mod's item; the list is game/data/mod-goods.json.
+
 ## Master Weaver
 
 At master. Clothing they make carries hidden armour, or keeps the
@@ -54,8 +63,8 @@ without its mark until that is fixed in the fork.
 
 ## What you are handed
 
-1 in Agility (+2 speed) and 1 in Efficiency (-3 spell cost, only in
-schools you hold). The half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Where this is
 

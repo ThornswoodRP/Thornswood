@@ -658,6 +658,10 @@ $PERKS_KEPT_IN = @{}
 foreach ($row in @($lastPolicy.notCopiedFrom)) {
     if ($row -and $row.plugin -and $row.perkRecipesCopied -ne $true) { $PERKS_KEPT_IN[([string]$row.plugin).ToLowerInvariant()] = $true }
 }
+$ordinaryCommissions = @{}
+foreach ($row in $lastPolicy.ordinaryCommissionRecipes.recipes) {
+    $ordinaryCommissions[[string]$row.recipe] = $row
+}
 $HIDDEN_RECIPES = @{}
 foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
@@ -4185,6 +4189,15 @@ foreach ($desc in $recipes.Keys) {
     foreach ($c in $r.Conditions) {
         $at = $ci; $ci++
         if ($perkDrops.ContainsKey($at)) { continue }
+        # Keep this in step with without_quest_groups in Build-LastPlugin.py.
+        if ($ordinaryCommissions.ContainsKey($desc)) {
+            $ordinary = $ordinaryCommissions[$desc]
+            if ($r.Edid -cne $ordinary.edid -or $r.OutDesc -ine $ordinary.item -or
+                $c.Func -notin @(58,59,543,629)) {
+                throw "Commission recipe $desc changed. Check its output and quest conditions."
+            }
+            continue
+        }
         $needs.Add((ConditionRead $c $r.CondMasters $r.CondIn))
     }
     $behindPerk = NeedsAreBehindPerk $needs

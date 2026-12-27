@@ -238,6 +238,15 @@ const MOD_POLE = 'The fishing mod\'s pole. The fisher page plans Thornswood-Cont
 // the first pass kept its four Skyforge pieces as the set's one recipe each.
 const BURIAL_SET = 'The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, ' +
   'issue #4676). Not made. The reference stays here so it can come back for an event.';
+// Two inputs nobody here has, and so no recipe that asks for them is made
+// (Patrick, 22 December 2026, A on q-9760-missing-ingredients, issue #9760):
+// no person's heart is taken, and no dragon is in the world to give scales
+// (dragons are cut, above). The rows came back with their plugins (#9569),
+// and nothing makes either input.
+const HUMAN_HEART = 'Asks for a Human Heart, and no person\'s heart is taken here (Patrick, 22 December 2026, ' +
+  'issue #9760). Not found and not made. The reference stays here so it can come back for an event.';
+const DRAGON_SCALES = 'Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, ' +
+  'issue #9760). Not found and not made. The reference stays here so it can come back for an event.';
 // The free Creation Club fishing plugin came into the load order on 22 December
 // 2026 (#9874) with its own recipes. Our three poles are the ones that fish
 // (Patrick, 21 December 2026, on the fishing cards: its rods stay out), and a
@@ -260,6 +269,14 @@ const PLUGIN_DISHES = {
   'Crab Meat': ['f01', 'f03', 'f05', 'f0d', 'f0e', 'f0f', 'f79', 'f7a', 'f7b']
 };
 const CUT_SINCE = {
+  '21479:Hothtrooper44_ArmorCompilation.esp': HUMAN_HEART,
+  '2147d:Hothtrooper44_ArmorCompilation.esp': HUMAN_HEART,
+  '272fc:Immersive Weapons.esp': HUMAN_HEART,
+  '272fd:Immersive Weapons.esp': HUMAN_HEART,
+  '478d2:Immersive Weapons.esp': HUMAN_HEART,
+  '23914:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
+  '23916:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
+  '23917:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
   '1f24f:FishingInSkyrim.esp': MOD_POLE,
   '2180d:FishingInSkyrim.esp': MOD_POLE,
   '1f252:FishingInSkyrim.esp': MOD_POLE + ' It also asked for dragon bone, which is cut.',
@@ -713,10 +730,29 @@ if (ALREADY_CUT) {
   const everyRow = Object.assign({}, recipes.refused || {}, openRows, ownedRows);
   const taken = {};
   const madeOpenly = {};
+  // A seam is a public source too (#4862): an ore a vein gives at some rank is
+  // not gone when every recipe that also makes it is cut, as Gold Ore is by
+  // the Immersive Weapons breakdowns. Read only to sort new rows, which is
+  // all the gone list is for; Build-OreTable.ps1 writes it earlier in the chain.
+  const mined = [];
+  if (fresh.length) {
+    const ORES_JSON = path.join(ROOT, 'game', 'data', 'ores.json');
+    if (!fs.existsSync(ORES_JSON)) {
+      console.log('STOP. There is no game/data/ores.json, so the ' + fresh.length + ' new row(s) cannot be sorted: an ore a seam gives');
+      console.log('would read as cut, and a recipe that asks for it would be cut with it. Nothing was written.');
+      process.exitCode = 1;
+      return;
+    }
+    const ores = JSON.parse(fs.readFileSync(ORES_JSON, 'utf8')).ores || {};
+    Object.keys(ores).forEach(function (vein) {
+      if ((ores[vein].yield || []).some(function (pair) { return pair[1] > 0; })) { mined.push(ores[vein].ore); }
+    });
+  }
   const gone = {};
   function reckon() {
     Object.keys(madeOpenly).forEach(function (k) { delete madeOpenly[k]; });
     Object.keys(gone).forEach(function (k) { delete gone[k]; });
+    mined.forEach(function (ore) { madeOpenly[ore] = true; });
     Object.keys(ownedRows).forEach(function (id) {
       const row = ownedRows[id];
       // A row put back is still marked cut in the table this reads (the

@@ -64,9 +64,12 @@ original four scenes.
 
 ## Targets and their existing returns
 
-The target data copies the retained placements in `npc-population.json`.
+The target data copies the retained placements in `npc-population.json` as they
+were when the job was published. Who the target is and where it stands must stay
+so. Its tier, its leash and its return are whatever the cast says today: when a
+place gets a dungeon tier they move, and the job follows them.
 No new actor, extra harvest, equipment grant or changed return rate is added.
-Source positions and normal leashes are recorded in the JSON.
+Source positions and the leashes of that day are recorded in the JSON.
 
 | Target | Exact reference and base | Runtime place | Source position | Normal leash | Existing return |
 | --- | --- | --- | --- | ---: | --- |
@@ -89,7 +92,7 @@ of combat balance for the quest rank. No connected balance test ran.
 Population location identifiers such as `19295:Skyrim.esm` identify a named
 place; they are not the runtime cell or worldspace. The future adapter must
 use the actual cell/world, exact reference and base, current life and body
-identity, species, authored leash, kill attribution and original conversation
+identity, species, the leash the cast has, kill attribution and original conversation
 and transaction fences. A similarly named bandit or skeever elsewhere does
 not count. Existing camp difficulty and animal habitat remain unchanged.
 
@@ -112,7 +115,7 @@ are pinned in `merchant-ranked-quests.json`. No existing published terms change.
 | Woodworker | Advanced Woodwright | An orcish bow kit | 1 Orcish Bow, 24 Orcish Arrows | 12 hours |
 | Woodworker | Expert Charburner | Fuel and spare handles | 3 Charcoal Briquettes, 2 Tool Handles | 24 hours |
 | Tailor | Advanced Hunter class | Ribbons for a hunt feast | 2 Wedding Wreaths, 4 Thread | 12 hours |
-| Tailor | Expert Haberdasher | White fur and gilded trimmings | 2 White Fur Cloaks, 2 Gilded Wristguards | 24 hours |
+| Tailor | Expert Haberdasher | Fur Cloak (White) and Fur Cloak (Brown) | 2 White Fur Cloaks, 2 Brown Fur Cloaks | 24 hours |
 | Enchanter | Expert Wardweaver | A shield and cloak for the workbench | 1 Glass Shield, 1 Brown Fur Cloak | 24 hours |
 | Cook | Novice Farmer class | A meal parcel for field work | 2 Potato Soups, 2 Cooked Beef | 6 hours |
 | Cook | Advanced Hearthcook | Tomato soup and bread | 2 Tomato Soups, 2 Bread Loaves | 12 hours |
@@ -380,7 +383,9 @@ follow only after their source prerequisites are complete.
 ## Runtime admission and recovery
 
 The eleven published scene IDs and their full authored hashes are pinned in
-`merchant-quest-activation.json`. Published definitions are immutable; new
+`merchant-quest-activation.json`. Parcel IDs and hashes live in
+`merchant-commission-activation.json` so a new parcel never invalidates
+the NPC population used to place hunt targets. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
 for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
 the 242 delivery commissions have their separate permanent publication contract above.

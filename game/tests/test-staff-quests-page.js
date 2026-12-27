@@ -11,6 +11,7 @@
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const { table } = require('../../tests/gamemode-tables');
+const standInEngine = require('../../tests/stand-in-engine');
 const gm = fs.readFileSync(path.join(__dirname, '..', 'gamemode.js'), 'utf8').replace(/\r/g, '');
 function block(name) { return gm.split('// ==== ' + name + ' ====')[1].split('// ==== end ' + name + ' ====')[0]; }
 let pass = 0, fail = 0;
@@ -32,7 +33,7 @@ const box = { Buffer, JSON, Object, Array, Number, Math, Error, String, Date, Ma
   guard: (_n, f) => f, setInterval: f => { timers.push(f); return timers.length; }, clearInterval() {}, log() {},
   table, BUILDING_NAME: { '165b6:Skyrim.esm': 'Arcadia\'s Cauldron' }, WORLDSPACES: new Set(),
   NPC_POPULATION_DATA: { keep: [] },
-  mp: {
+  mp: standInEngine({
     makeProperty() {}, set: (a, k, v) => { props[a + k] = v; }, get: (id, key) => {
       if (key === 'onlinePlayers') { return [11, 12, 13]; }
       if (key === 'profileId') { return id === 11 ? 101 : id === 12 ? 102 : id === 13 ? 103 : -1; }
@@ -41,7 +42,7 @@ const box = { Buffer, JSON, Object, Array, Number, Math, Error, String, Date, Ma
     },
     getActorRuntimeIdentity: a => 'life' + a, getIdFromDesc: d => ids[d] || 0, getDescFromId: id => nameOfId[id] || '', getServerSettings: () => ({ privDir: dir }),
     writeFileWhole: (f, text) => fs.writeFileSync(f, text)
-  },
+  }),
   __thornswoodStaffPermissions: { allows: (pid, key, tier) => { const has = (grants[pid] || {})[key]; return !!has && (tier !== 'admin' || has === 'admin'); }, council: pid => pid === 101 },
   __thornswoodStaff: { authorizeTool: (_c, pid) => !proven ? 'Not proven.' : Object.keys(grants[pid] || {}).length ? '' : 'That is for staff.', tell: (...a) => told.push(a), nameOf: a => 'Staff ' + a,
     record: (...a) => records.push(a), goToSpot: (...a) => went.push(a) },

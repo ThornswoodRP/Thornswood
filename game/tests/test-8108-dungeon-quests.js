@@ -28,6 +28,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -70,11 +71,11 @@ const A = 0xff000001, B = 0xff000002;
 function box(jobs) {
   const props = {}, said = [], logs = [];
   const open = {}, finished = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     get(id, key) { const v = (props[id] || {})[key]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = {
     __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
     __thornswoodQuests: {
@@ -130,7 +131,7 @@ function box(jobs) {
   const LOOT = read('game/gamemode/dungeon-loot.ts');
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
-    at > 0 && /if \(BOSS_WORD\.test\(baseName\) && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
+    at > 0 && /var boss = !!bronze \|\| BOSS_WORD\.test\(baseName\);\s+if \(boss && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
   // The rest, which a cleared Legend's chest keeps for ever (#8112).
   const rest = LOOT.indexOf('if (last && ((now - last) < wait || spentForGood))');
   yes('B: before the chest\'s rest, so a resting chest still counts', rest > 0 && at < rest);

@@ -13,6 +13,17 @@ const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
 
+// Every roll here, the harness's and the gamemode's, comes from one seeded
+// generator (mulberry32), so a count of many piles is the same count on every
+// run. With real dice an urn sample missed its share about once in 270 (#10086).
+let dice = 1;
+Math.random = function () {
+  dice = (dice + 0x6D2B79F5) | 0;
+  let t = Math.imul(dice ^ (dice >>> 15), 1 | dice);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -45,18 +56,26 @@ function rig(random, seed, extraKeep, themes, rumours) {
   const ids = {};
   let nextId = 0x200;
   let saved=seed ? JSON.parse(JSON.stringify(seed)) : {version:1,entries:{}};
-  const storage={load:()=>JSON.parse(JSON.stringify(saved)),save:next=>{saved=JSON.parse(JSON.stringify(next));}};
+  const storage={saveBody(key,body) {
+    if(body) saved.entries[key]=JSON.parse(JSON.stringify(body));
+    else delete saved.entries[key];
+  },load:()=>JSON.parse(JSON.stringify(saved)),save:next=>{
+    if (storage.fail) throw new Error('write refused');
+    saved=JSON.parse(JSON.stringify({version:next.version, entries:next.entries}));
+  }};
 
   function idOf(desc) {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
+  const blasts = [];
   const mp = standInEngine({
+    callPapyrusFunction: (...args) => blasts.push(args),
     getServerSettings:()=>({thornswoodServer:'dev'}),
     getNpcAIState: function (id) {
       return (store[id] && store[id].ai) ? store[id].ai : {isHuman:true,profileId:1,isDead:false,isDisabled:false};
     },
-    getDescFromId:id=>id.toString(16)+':Skyrim.esm',
+    getDescFromId:id=>id.toString(16)+(id === 0x2a4126 ? ':Thornswood-Content.esp' : ':Skyrim.esm'),
     get: function (id, key) {
       const row = store[id] || {};
       return row[key];
@@ -83,6 +102,9 @@ function rig(random, seed, extraKeep, themes, rumours) {
     'globalThis', 'mp', 'console', 'idOf', 'addItem', 'say',
     'Math', 'Date', 'Number', 'String', 'Object', 'Array', 'RegExp',
     'require','createPrivateEconomyLedger','withinResourceReach','addItemsAtomic','STAFF_DATA',
+    'const ORES_BY_BASE = {"10db60:Skyrim.esm":{name:"Iron Ore"}};\n' +
+    'function isVein(base) { return Object.prototype.hasOwnProperty.call(ORES_BY_BASE,base); }\n' +
+    'function depositBackMs(name) { return name === "Iron Ore" ? 900000 : 1800000; }\n' +
     'function isCarcass(desc){ return String(desc).indexOf("wolf")>=0; }\n' +
     'function raceEdidOf(id){ return (globalThis.__races || {})[id] || ""; }\n' +
     block + '\nreturn globalThis.__thornswoodDungeonLoot;');
@@ -106,6 +128,8 @@ function rig(random, seed, extraKeep, themes, rumours) {
     math, FakeDate, Number, String, Object, Array, RegExp,
     require,()=>storage,()=>true,addItemsAtomic,STAFF);
   api.given = given;
+  api.blasts = blasts;
+  api.refuseWrite = () => { storage.fail = true; };
   api.said = said;
   // #8989: a press shows the list. These checks are about what a roll pays,
   // so onChest and onBody here are the press and then Take all, whose line
@@ -179,7 +203,10 @@ if (block) {
   yes('and each copy of its rooms is the copy\'s tier',
     api.tierOf('224000:Thornswood-Content.esp') === 2 && api.tierOf('228000:Thornswood-Content.esp') === 3 &&
     api.tierOf('234000:thornswood-content.esp') === 4);
-  yes('a tier 5 place with no copies is tier 5', api.tierOf('83559:Skyrim.esm') === 5 && api.tierOf('15254:Skyrim.esm') === 5);
+  yes('a tier 5 place with no copies is tier 5 (Ysgramor\'s Tomb)', api.tierOf('15254:Skyrim.esm') === 5);
+  // #9587: Labyrinthian offers tiers 1 to 5 (Patrick's answer C, 20 Dec 2026).
+  yes('Labyrinthian as Skyrim has it is tier 1 and its last copy is its Legend tier 5',
+    api.tierOf('83559:Skyrim.esm') === 1 && api.tierOf('2f8000:Thornswood-Content.esp') === 5);
   yes('every room of every place and copy has its tier', TIERS.places.every(function (p) {
     return p.cells.every(function (c) { return api.tierOf(c) === p.tiers[0]; }) &&
       Object.keys(p.copies || {}).every(function (t) {
@@ -375,6 +402,32 @@ if (block) {
     !!reloaded.onChest(1, 0x2002));
   yes('the reloaded ledger keeps the boss chest resting',
     reloaded.onChest(1, 0x2000) === null);
+
+  // #9580: both end chests use TreasDwarvenChestSmall. The placed
+  // reference distinguishes them from another chest of the same make.
+  for (const high of [false, true]) {
+    const water = rig(() => high ? 0.9999 : 0);
+    water.putActor(1, '54226:Skyrim.esm');
+    water.putChest(0xc76c9, 'TreasDwarvenChestSmall');
+    const first = water.onChest(1, 0xc76c9);
+    yes('#9580 the first chest opens with skeletons alive and has one iron weapon',
+      first && first.gold === (high ? 8 : 4) && first.items.length === 1 &&
+      /^iron (sword|war axe|mace|dagger|greatsword)$/.test(first.items[0].name) && first.items[0].count === 1);
+    yes('#9580 taking the weapon leaves nothing to take again', !water.onChest(1, 0xc76c9));
+    const cell = '2a4000:Thornswood-Content.esp';
+    const guard = '2a405d:Thornswood-Content.esp';
+    const cave = rig(() => high ? 0.9999 : 0, null, [[guard, '23abb:Skyrim.esm', cell, [0,0,0], 1536, 45, 'animal', 'cave', 2, 1, 'x', 4, 'troll']]);
+    cave.putActor(1, cell);
+    cave.putChest(0x2a4126, 'TreasDwarvenChestSmall');
+    cave.putChest(0x2605, 'TreasDwarvenChestSmall');
+    cave.setAi(cave.idOf(guard), { isHuman:false, isDead:false, isDisabled:false });
+    yes('#9580 only the marked chest waits for the frost troll', !cave.onChest(1, 0x2a4126) && !!cave.onChest(1, 0x2605));
+    cave.setAi(cave.idOf(guard), { isHuman:false, isDead:true, isDisabled:false });
+    const second = cave.onChest(1, 0x2a4126);
+    yes('#9580 the guard releases ten to twenty gold and a single iron or steel weapon',
+      second && second.gold === (high ? 20 : 10) && second.items.length === 1 &&
+      second.items[0].name === (high ? 'steel dagger' : 'iron sword') && second.items[0].count === 1);
+  }
 
   // #8105: from tier 2 up the end chest waits for its room's boss. Bleak
   // Falls Sanctum's tier 2 copy, with its Draugr Overlord (a keep row with
@@ -590,6 +643,63 @@ if (block) {
   yes('a hunter carcass hands nothing', wolfRig.given.length === 0);
 }
 
+// #10158. Both people see the same armed rune before somebody steps on it.
+if (block) {
+  const r = rig();
+  const at = (id, room, pos) => ({ id, cell: room + ':Thornswood-Content.esp', pos });
+  const mark = id => r.store(id).thornswoodDungeonRune;
+  const ice = [-8377.669, 7332.182, 475.680];
+  const spark = [-27119.213, 37156.336, -195.895];
+  const near = ice.slice();
+  near[2] += 151;
+  const outside = { id: 1, cell: '81dec:Skyrim.esm', pos: ice };
+  r.checkRunes([outside], r.clock());
+  yes('#10158 tier one keeps its own trap', !mark(1) && r.blasts.length === 0);
+  const failed = rig();
+  failed.refuseWrite();
+  failed.checkRunes([at(1, '260000', ice)], failed.clock());
+  yes('#10158 no blast until the clock is saved', !failed.blasts.length && !failed.ledger().entries.runes);
+  const a = at(1, '260000', near), b = at(2, '260000', near), c = at(3, '264000', near);
+  r.checkRunes([a, b, c], r.clock());
+  yes('#10158 one frost mark per copy, no blast a floor above',
+    mark(1).model === 0x9f623e && mark(2).room === mark(1).room && mark(3).room === 0x264000 && !r.blasts.length);
+  a.pos = b.pos = ice;
+  r.setAi(1, { isDead:true });
+  r.setAi(2, { isDisabled:true });
+  r.checkRunes([a, b], r.clock());
+  yes('#10158 a dead or disabled actor cannot set the trap off', !r.blasts.length);
+  r.setAi(1, { isDead:false });
+  r.setAi(2, { isDead:false });
+  r.checkRunes([a, b, c], r.clock());
+  yes('#10158 the first step spends one rune for both people and leaves tier 3 armed',
+    r.blasts.length === 1 && r.blasts[0][2] === 'PlaceAtMe' && r.blasts[0][3].desc === '1:Skyrim.esm' &&
+    r.blasts[0][4][0].desc === '44089:Skyrim.esm' && !mark(1).room && !mark(2).room && mark(3).room === 0x264000);
+  const again = rig(null, r.ledger());
+  again.putActor(3, '260000:Thornswood-Content.esp');
+  again.store(3).thornswoodDungeonRune = { room: 0x260000 };
+  again.checkRunes([at(3, '260000', near)], again.clock());
+  yes('#10158 reconnect clears a mark spent while away', !again.store(3).thornswoodDungeonRune.room);
+  again.advance(45 * 60000 - 1);
+  again.checkRunes([a, b], again.clock());
+  yes('#10158 the wait survives a restart', !again.blasts.length);
+  again.advance(1);
+  again.checkRunes([a, b], again.clock());
+  yes('#10158 tier 2 returns after 45 minutes and fires once', again.blasts.length === 1);
+  const copies = ['2ec002','2f0002','2f4002','2f8002'];
+  copies.forEach((room, i) => {
+    const p = at(i + 6, room, [-27119, 37156, 420]);
+    r.checkRunes([p], r.clock());
+    yes('#10158 the tilted lightning mark in tier ' + (i + 2) + ' uses its world',
+      mark(p.id).room === parseInt(room, 16) && mark(p.id).angles[0] > 1.57 && mark(p.id).scale === 0.73);
+    p.pos = spark;
+    r.checkRunes([p], r.clock());
+    yes('#10158 the lightning blast reaches tier ' + (i + 2),
+      r.blasts.length === 2 + i && r.blasts[i + 1][4][0].desc === '73326:Skyrim.esm' && !mark(p.id).room);
+  });
+  r.checkRunes([Object.assign({}, c, { pos: ice })], r.clock());
+  yes('#10158 all six copies have their own rest', Object.keys(r.ledger().entries.runes).length === 6);
+}
+
 // A used trap comes back when its room has rested (#8918): the first stage
 // destruction takes a reference to is answered with the room's rest, the
 // chests' and enemies' rest, as the reference's reloot time in seconds.
@@ -608,6 +718,10 @@ if (block) {
     setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
   yes('the room is read with its case ignored, as the chests read it',
     setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.putActor(0x10ea9e, '3e908:Skyrim.esm');
+  api.store(0x10ea9e).baseDesc = '10db60:Skyrim.esm';
+  yes('the ore vein in Chillwind Depths rests for its own iron clock, not the room clock',
+    api.onDestructionStage(0x10ea9e, 0) && back(0x10ea9e) === 15 * 60);
   api.putActor(0x504, '142f0:Dragonborn.esm');
   yes('a later stage is not timed again (the engine asks for the reloot once)',
     api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);

@@ -29,6 +29,7 @@
 // Read only.
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const transfer = require('../quest-transactions');
+const standInEngine = require('../../tests/stand-in-engine');
 const src = fs.readFileSync(path.join(__dirname, '../gamemode/events-register.ts'), 'utf8');
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
@@ -47,7 +48,7 @@ function world(disk) {
   w.kept = {};
   w.save = (id) => { w.kept[id] = copy([w.packs[id], w.records[id], w.receipts[id]]); w.saved[id] = w.receipts[id]; };
   w.online.forEach(w.save);
-  const mp = {
+  const mp = standInEngine({
     getServerSettings: () => ({ privDir: 'private' }), makeProperty() {},
     writeFileWhole(file, text) { if (w.failSave) { throw Error('failed disk'); } w.disk = text; },
     get(id, key) {
@@ -70,7 +71,7 @@ function world(disk) {
       if (w.throwAfter) { throw Error('the write went in and the answer was lost'); }
       return true;
     }
-  };
+  });
   w.boot = function () {
     const file = { mkdirSync() {}, readFileSync() { if (w.disk === null) { throw Object.assign(Error('missing'), { code: 'ENOENT' }); } return w.disk; } };
     const box = {

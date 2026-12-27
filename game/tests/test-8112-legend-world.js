@@ -37,6 +37,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
@@ -89,7 +90,7 @@ function box(priv, opts) {
   const actors = { [A]: { cell: room(0), profileId: 1 }, [B]: { cell: HALL2, profileId: 2 }, [C]: { cell: ROAD, profileId: 3 } };
   KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], dead: false }; });
   const props = {}, said = [], logs = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -104,7 +105,7 @@ function box(priv, opts) {
       return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
     },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodDungeonLoot: { TIER_PLACES: places(opts.extraFront) } };
   function load() {
     new Function('globalThis', 'mp', 'NPC_POPULATION_DATA', 'say', 'console', 'require', LEGENDS)(
@@ -227,7 +228,7 @@ function doorWorld() {
   const actors = { [ME]: { profileId: 100, cell: WORLD, pos: [0, 0, 0] } };
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd2: 'd2:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
@@ -239,7 +240,7 @@ function doorWorld() {
       throw new Error('no ' + what);
     },
     callPapyrusFunction(kind, cls, fn, self, args) { calls.push({ fn, self }); }
-  };
+  });
   const stand = { [OPEN_ROOM]: ['Forelhost', { state: 'open' }], [WAIT_ROOM]: ['Volskygge', { state: 'waiting' }],
     [DONE_ROOM]: ['Labyrinthian', { state: 'cleared', at: 1, date: '7th of Evening Star, 4E 205' }] };
   const box = {
@@ -250,7 +251,7 @@ function doorWorld() {
   box.globalThis = box;
   box.__thornswoodDungeonLoot = {
     tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [WAIT_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_ENEMIES: JSON.parse(read('game/data/dungeon-tiers.json')).enemies, TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 }
+    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 }
   };
   box.__thornswoodLegends = {
     placeOfRoom: r => (Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase()) ? stand[Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase())][0] : ''),
@@ -268,7 +269,7 @@ let sealedView = null;
   const v = W.view();
   sealedView = v;
   yes('B: a waiting Legend\'s door says it is sealed, with no Enter', v.open === true && v.status === 'This place is sealed' &&
-    v.tier === 5 && v.canEnter === false && v.enemies === 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.');
+    v.tier === 5 && v.canEnter === false && v.access === 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.');
   const said = [];
   W.api.command(['/dungeon', 'enter', '5'], ME, 100, (p, line) => said.push(line));
   yes('B: and Enter there is refused, with the same words', !W.calls.length && said[0] === 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.');
@@ -276,15 +277,15 @@ let sealedView = null;
   W.api.pressed(ME, 0xd3, 'd3:Skyrim.esm');
   const c = W.view();
   yes('B: a cleared Legend says so, with the date, and that its chests do not fill again', c.status === 'This place is cleared' &&
-    c.enemies === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it.' &&
-    c.chests === 'Its chests do not fill again.' && c.canEnter !== false);
+    c.access === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it.' &&
+    !('chests' in c) && c.canEnter !== false);
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
   yes('B: and lets people in', W.calls.length === 1 && W.calls[0].self.desc === 'd3:Skyrim.esm');
 
   W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const o = W.view();
   yes('B: an open Legend is as before', !o.status && o.canEnter !== false &&
-    o.enemies === 'Its enemies take 1 to 7 hits from an iron sword, a boss about 50, and hit half again as hard.');
+    !('enemies' in o));
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
   yes('B: and its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
 }
@@ -303,14 +304,32 @@ let sealedView = null;
 // ===================================================================== the real line
 {
   const tiers = JSON.parse(read('game/data/dungeon-tiers.json'));
-  const line = tiers.places.filter(p => (p.tiers || [])[0] === 5).map(p => p.name);
+  // A Legend is every place with a tier 5, in the table's order, as the
+  // legends block reads them: the place as it stands when tier 5 is all it
+  // offers, or its own tier 5 copy when it offers lower tiers too
+  // (Labyrinthian, Dead Men's Respite and Dimhollow Crypt: the designer's
+  // tiers, #9587).
+  const legendRooms = function (p) {
+    if ((p.tiers || [])[0] === 5) return p.cells;
+    const copy = (p.copies || {})['5'];
+    return copy ? Object.keys(copy.cells).map(k => copy.cells[k]) : [];
+  };
+  const line = tiers.places.filter(p => legendRooms(p).length).map(p => p.name);
   yes('the real line: thirteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line)',
     JSON.stringify(line) === JSON.stringify(['Labyrinthian', "Ysgramor's Tomb", 'Snow Veil Sanctum', 'Raldbthar', 'Mzinchaleft',
       "Dead Men's Respite", 'Dimhollow Crypt', 'Nightcaller Temple', 'Volkihar Ruins', "Dustman's Cairn",
       'Morvunskar', "Hob's Fall Cave", 'Korvanjund']));
-  yes('the real line: each Legend is tier 5 only, with no copies, and shares no room with another place',
-    tiers.places.filter(p => (p.tiers || [])[0] === 5).every(p => JSON.stringify(p.tiers) === '[5]' && !Object.keys(p.copies || {}).length) &&
-    (function () { const all = []; tiers.places.forEach(p => p.cells.forEach(c => all.push(c.toLowerCase()))); return new Set(all).size === all.length; })());
+  yes('the real line: a Legend is its tier 5 rooms alone, tier 5 is its last tier, and no room is two places\' or two tiers\'',
+    tiers.places.filter(p => legendRooms(p).length).every(p => p.tiers[p.tiers.length - 1] === 5 &&
+      ((p.tiers.length === 1 && !Object.keys(p.copies || {}).length) || legendRooms(p).every(c => p.cells.indexOf(c) < 0))) &&
+    (function () {
+      const all = [];
+      tiers.places.forEach(p => {
+        p.cells.forEach(c => all.push(c.toLowerCase()));
+        Object.keys(p.copies || {}).forEach(t => Object.keys(p.copies[t].cells).forEach(k => all.push(p.copies[t].cells[k].toLowerCase())));
+      });
+      return new Set(all).size === all.length;
+    })());
 }
 
 // ===================================================================== C. where it is asked

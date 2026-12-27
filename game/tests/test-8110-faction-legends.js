@@ -39,6 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -71,7 +72,7 @@ function box(priv, opts) {
   const actors = { [A]: { cell: RUINS, profileId: 11 }, [B]: { cell: RUINS, profileId: 12 }, [C]: { cell: RUINS, profileId: 13 },
     0x101: { cell: RUINS }, 0x102: { cell: LAB } };
   const said = [], logs = [], grants = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -85,7 +86,7 @@ function box(priv, opts) {
       return undefined;
     },
     set() { }
-  };
+  });
   const g = {
     __thornswoodDungeonLoot: { TIER_PLACES: [
       { name: 'Labyrinthian', hold: 'Hjaalmarch', tiers: [5], cells: ['83559:Skyrim.esm'], copies: {} },
@@ -122,8 +123,9 @@ if (LEGENDS) {
   const lore = JSON.parse(fs.readFileSync(path.join(priv, 'data', 'lore-timeline.json'), 'utf8'));
   yes('A: and so does the lore timeline', lore.entries[lore.entries.length - 1].line === 'Volkihar Ruins, in Haafingar, was cleared by a party of 3 of the Dawnguard, who took it as their base.');
   yes('A: everybody hears it', w.said.filter(s => /^Word spreads: Volkihar Ruins, in Haafingar, was cleared by a party of 3 of the Dawnguard, who took it as their base\./.test(s.line)).length === 3);
+  // The rooms as the table writes them, so a room no door's table names keeps its own form (#9587).
   yes('A: its rooms go to the faction, held by its Leader\'s character as its book says',
-    w.grants.length === 1 && w.grants[0].faction === 'Dawnguard' && w.grants[0].pid === 77 && JSON.stringify(w.grants[0].rooms) === JSON.stringify([RUINS]));
+    w.grants.length === 1 && w.grants[0].faction === 'Dawnguard' && w.grants[0].pid === 77 && JSON.stringify(w.grants[0].rooms) === JSON.stringify(['285a:Dawnguard.esm']));
   yes('A: its standing says whose it is', L.standing('Volkihar Ruins').state === 'cleared' && L.standing('Volkihar Ruins').faction === 'Dawnguard');
   const w2 = box(priv, { factions: {}, books: [] });
   const L2 = w2.load();
@@ -153,7 +155,7 @@ function doorWorld(pid) {
   const actors = { [ME]: { profileId: pid, cell: WORLD } };
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
@@ -165,7 +167,7 @@ function doorWorld(pid) {
       throw new Error('no ' + what);
     },
     callPapyrusFunction(kind, cls, fn, self) { calls.push({ fn, self }); }
-  };
+  });
   const F = ['Volkihar Clan', 'Dawnguard'];
   const stand = { [OPEN_ROOM]: ['Volkihar Ruins', { state: 'open', factions: F }],
     [DONE_ROOM]: ["Dustman's Cairn", { state: 'cleared', at: 1, date: '7th of Evening Star, 4E 205', factions: ['Companions', 'Silver Hand'], faction: 'Silver Hand' }] };
@@ -173,7 +175,7 @@ function doorWorld(pid) {
     BUILDING_NAME: { [OPEN_ROOM]: 'Volkihar Ruins', [DONE_ROOM]: "Dustman's Cairn" } };
   box.globalThis = box;
   box.__thornswoodDungeonLoot = { tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_ENEMIES: JSON.parse(read('game/data/dungeon-tiers.json')).enemies, TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 } };
+    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 } };
   const find = r => Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase());
   box.__thornswoodLegends = {
     placeOfRoom: r => (find(r) ? stand[find(r)][0] : ''),
@@ -193,7 +195,7 @@ if (ENTRY) {
   W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const v = W.view();
   yes('B: somebody of neither faction sees the faction\'s Legend shut, with the words and no Enter',
-    v.status === 'This place is for its factions' && v.tier === 5 && v.canEnter === false && v.enemies === ONLY);
+    v.status === 'This place is for its factions' && v.tier === 5 && v.canEnter === false && v.access === ONLY);
   const said = [];
   W.api.command(['/dungeon', 'enter', '5'], ME, 99, (p, line) => said.push(line));
   yes('B: and Enter is refused with the same words', !W.calls.length && said[0] === ONLY);
@@ -201,14 +203,14 @@ if (ENTRY) {
   M.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const m = M.view();
   yes('B: a member sees it open, and who takes it',
-    !m.status && m.canEnter !== false && /Whichever of the Volkihar Clan or the Dawnguard clears it takes it as its base\.$/.test(m.chests));
+    !m.status && m.canEnter !== false && /Whichever of the Volkihar Clan or the Dawnguard clears it takes it as its base\.$/.test(m.access));
   M.api.command(['/dungeon', 'enter'], ME, 11, () => { });
   yes('B: and goes in', M.calls.length === 1 && M.calls[0].self.desc === 'd1:Skyrim.esm');
   W.api.pressed(ME, 0xd3, 'd3:Skyrim.esm');
   const c = W.view();
   yes('B: a cleared one says whose base it is, and lets anybody to the door (its locks are the claim\'s)',
     c.status === 'This place is cleared' && c.canEnter !== false &&
-    c.enemies === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it. It is the base of the Silver Hand.');
+    c.access === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it. It is the base of the Silver Hand.');
 }
 
 // ===================================================================== C. the whole gamemode
@@ -353,8 +355,15 @@ if (ENTRY) {
   const short = { 'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions' };
   const roles = JSON.parse(read('bot/factions.json')).map(n => short[n] || n);
   const withFactions = tiers.places.filter(p => p.factions);
-  yes('E1 the faction rows are tier 5 only and name factions by their member roles',
-    withFactions.length >= 1 && withFactions.every(p => JSON.stringify(p.tiers) === '[5]' && p.factions.length >= 2 && p.factions.every(f => roles.indexOf(f) >= 0)));
+  // A faction row offers its Legend as tier 5. It is that alone, or (since
+  // Dustman's Cairn kept the designer's tiers, #9587) lower tiers open to
+  // everybody with the Legend a tier 5 copy of its own, the base behind it.
+  const legendOnly = p => JSON.stringify(p.tiers) === '[5]';
+  const legendCopy = p => p.tiers[p.tiers.length - 1] === 5 && p.tiers.every(t => t >= 1 && t <= 5) && !!(p.copies && p.copies['5']);
+  yes('E1 the faction rows offer the Legend as tier 5, alone or as a copy beside open tiers, and name factions by their member roles',
+    withFactions.length >= 1 && withFactions.every(p => (legendOnly(p) || legendCopy(p)) && p.factions.length >= 2 && p.factions.every(f => roles.indexOf(f) >= 0)));
+  yes('E1 Dustman\'s Cairn keeps tiers 1 to 3 open with its Legend a tier 5 copy',
+    withFactions.some(p => p.name === "Dustman's Cairn" && JSON.stringify(p.tiers) === '[1,2,3,5]' && legendCopy(p)));
   yes('E1 the short names match the bot\'s', /FACTION_SHORT = \{'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions'\}/.test(read('bot/bot_tickets.py')));
   if (RUMOURS) {
     const places = [

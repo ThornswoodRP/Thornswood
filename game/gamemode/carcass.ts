@@ -60,7 +60,8 @@ function createCarcassWork(env) {
     bears, horkers and trolls 5; mammoths 7. The rest are placed beside the
     animal nearest their size: the spiders by their three sizes, the netch,
     the ash hopper, the huskies with the dogs, the boar with the deer and the
-    white stag with the elk.
+    white stag with the elk. The ghosts whose remains a Hunter works (#9760)
+    are people's races, put with the bull elk at 3.
   */
   const SIZE_BY_RACE = {
     ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
@@ -76,7 +77,11 @@ function createCarcassWork(env) {
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
-    MammothRace: 7
+    MammothRace: 7,
+    // A ghost's remains (#9760) are a person's size: the races of Skyrim's
+    // people, which its ghosts are, sit with the bull elk and the horse.
+    NordRace: 3, ImperialRace: 3, BretonRace: 3, RedguardRace: 3, DarkElfRace: 3, HighElfRace: 3,
+    WoodElfRace: 3, OrcRace: 3, ArgonianRace: 3, KhajiitRace: 3
   };
   // A race no line names, one a new plugin brings, is a deer's size until
   // somebody places it; the log says so once per race.
@@ -92,6 +97,20 @@ function createCarcassWork(env) {
   const unplaced = {};
 
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+
+  /*
+    A PART THAT ASKS MORE THAN ITS BODY (#9760). hunts.json gives a part a
+    rank when it takes a higher Hunter than the body does: Patrick, 22 Dec
+    2026, an expert Hunter also takes the skull off a troll, a body an
+    advanced Hunter works. Below that rank the part is shown with the rank it
+    takes and is not given; the rest of the body is.
+  */
+  const RANKS = ['novice', 'advanced', 'expert', 'master'];
+  function partFor(g, rankStep) {
+    if (!g.rank) return true;
+    const want = RANKS.indexOf(g.rank);
+    return rankStep >= (want < 0 ? RANKS.length - 1 : want);
+  }
 
   function hasHideKeyword(item) {
     const id = env.idOf(item);
@@ -154,11 +173,16 @@ function createCarcassWork(env) {
     const done = stockState(ask.ref) || { dressed: false, steps: [] };
     const busy = state.busy[ask.ref] || null;
     const gives = (body && body.gives) || [];
+    const rankStep = env.rankStep(actorId);
     const rows = STEPS.map(function (step) {
-      const parts = step === 'dress' ? [] : gives.filter(function (g) { return stepOf(g.item) === step; })
-        .map(function (g) { return typeof g.chance === 'number' ? g.name + ' (sometimes)' : g.name; });
+      const here = step === 'dress' ? [] : gives.filter(function (g) { return stepOf(g.item) === step; });
+      const parts = here.map(function (g) {
+        if (!partFor(g, rankStep)) return g.name + ' (' + g.rank + ' Hunter)';
+        return typeof g.chance === 'number' ? g.name + ' (sometimes)' : g.name;
+      });
+      const mine = here.filter(function (g) { return partFor(g, rankStep); });
       const taken = step === 'dress' ? done.dressed : done.steps.indexOf(step) >= 0;
-      let can = !busy && !taken && (step === 'dress' || (done.dressed && parts.length > 0));
+      let can = !busy && !taken && (step === 'dress' || (done.dressed && mine.length > 0));
       if (check && check.refusal) can = false;
       return {
         step: step, label: LABEL[step], parts: parts, done: taken,
@@ -247,9 +271,11 @@ function createCarcassWork(env) {
     if (state.busy[ask.ref]) { show(actorId, view(actorId, '')); return ''; }
     const row = view(actorId, '').steps.filter(function (r) { return r.step === step; })[0];
     if (!row || !row.can) {
+      const dressed = (stockState(ask.ref) || { dressed: false }).dressed;
       const why = row && row.done ? 'That is already done on this ' + check.body.name + '.' :
         row && row.empty ? 'There is nothing to ' + LABEL[step].toLowerCase() + ' on this ' + check.body.name + '.' :
-        'Field dress the ' + check.body.name + ' first.';
+        !dressed || step === 'dress' ? 'Field dress the ' + check.body.name + ' first.' :
+        'What is left to ' + LABEL[step].toLowerCase() + ' on this ' + check.body.name + ' takes a higher Hunter.';
       show(actorId, view(actorId, why));
       return '';
     }
@@ -303,8 +329,11 @@ function createCarcassWork(env) {
     if (!stock) return 'This carcass is unavailable for now.';
     const goods = [], took = [];
     let unloadable = false, missed = false;
+    const rankStep = env.rankStep(actorId);
     (check.body.gives || []).forEach(function (g) {
       if (stepOf(g.item) !== step) return;
+      // a part above this Hunter's rank (#9760) stays on the body
+      if (!partFor(g, rankStep)) return;
       // a part not every body has (hunts.json chance, #4649): the antlers
       // off half the elk, the boar's meat now and then
       if (typeof g.chance === 'number' && env.randInt(1, 100) > g.chance) { missed = true; return; }

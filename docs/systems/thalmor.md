@@ -136,7 +136,7 @@ The war is what people make of it (Patrick, 17 October, #513). The server holds
 the tools and never plays it out by itself. It keeps one stage for the
 whole province, and a restart does not reset it. The stages are a list
 staff write, each with a name, its words, and who is behind it if they
-say so. The shipped list begins with Peace. Authorized staff can add and edit stages in Staff, World, World move. The realm-local catalogue is saved in `private/war-stages.json`; the initial, current, proposed, historical and patrol-referenced stages are protected from deletion. Catalogue changes are revision checked and recorded in the staff log. Existing authored proclamations are retained on edits.
+say so. The shipped list begins with Peace. Authorized staff can add and edit stages on War stage, under Staff in the Esc menu. The realm-local catalogue is saved in `private/war-stages.json`; the initial, current, proposed, historical and patrol-referenced stages are protected from deletion. Catalogue changes are revision checked and recorded in the staff log. Existing authored proclamations are retained on edits.
 A stage's id is 1 to 32 lower case letters, digits and dashes, the same
 rule the patrol file uses for the stage ids it gives a cap to, so every
 stage can have one. A stage whose id breaks it is left out of the list.
@@ -146,7 +146,7 @@ so a change meant to last is never lost.
 The server can also put a notice on a hold's board in the name of an
 office, such as the Crown or a Jarl, never a person. It costs nothing,
 no gold moves, and the people standing at that board are told once.
-Staff move the world from Staff, World, World move in the Esc menu: one of them
+Staff move the world on War stage, under Staff in the Esc menu: one of them
 proposes a stage, and staff confirm it with a second press or drop it,
 and every press goes in the staff log. A stage can carry a notice that
 goes up on the boards when the move is confirmed.

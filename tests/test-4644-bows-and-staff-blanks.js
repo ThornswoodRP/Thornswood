@@ -3,22 +3,23 @@
 //     node tests/test-4644-bows-and-staff-blanks.js
 //
 // #4644: nothing made Skyrim's hunting bow, its long bow or its three
-// unenchanted staves. The bows drop from the dungeon tables and the long bow
+// unenchanted staves; #9760 adds the Illusion and Alteration ones, which
+// Odin's staves (#9616) ask for. The bows drop from the dungeon tables and the long bow
 // is a Hunter's first bow; every staff the Bladebinder keeps asks for an
 // unenchanted staff of its school, so none of them could be made (13 when
 // this was measured on 7 Dec 2026, 52 on 22 Dec, Dragonborn's and Odin's).
 // Skyrim has no recipe for any of the five, and the only rows naming the
 // bows are its tempers, which are cut. Thornswood-Content.esp now has the
-// Woodwright make all five at the woodworking bench.
+// Woodwright make all seven at the woodworking bench.
 //
-//   B  scripts/mods/Add-ContentRecords.py writes the five recipes, from its
+//   B  scripts/mods/Add-ContentRecords.py writes the seven recipes, from its
 //      topic scripts/mods/content_records/bows_and_staff_blanks.py: Skyrim's
 //      own records out, at the woodworking bench, one at a time, no
 //      condition hiding them, from firewood and leather strips (and an iron
 //      ingot for a staff's cap), each under a form id of the plugin's own.
 //   D  the plugin's description still names every record it writes, inside
 //      its 512 bytes.
-//   W  none of the five has a file in scripts/dev/makers-waiting any more.
+//   W  none of the seven has a file in scripts/dev/makers-waiting any more.
 //   T  the recipe table, built on the box from that plugin, has each as a
 //      novice Woodwright recipe at the woodworking bench, in the open book,
 //      and every staff the Bladebinder keeps that asks for one of the three
@@ -54,6 +55,10 @@ const MADE = [
   { edid: 'ThornswoodRecipeStaffDestruction', out: 0x000BE11F, name: 'Unenchanted Destruction Staff',
     inputs: [[FIREWOOD, 2], [IRON_INGOT, 1], [LEATHER_STRIPS, 1]] },
   { edid: 'ThornswoodRecipeStaffRestoration', out: 0x00051B0C, name: 'Unenchanted Restoration Staff',
+    inputs: [[FIREWOOD, 2], [IRON_INGOT, 1], [LEATHER_STRIPS, 1]] },
+  { edid: 'ThornswoodRecipeStaffIllusion', out: 0x0007A91B, name: 'Unenchanted Illusion Staff',
+    inputs: [[FIREWOOD, 2], [IRON_INGOT, 1], [LEATHER_STRIPS, 1]] },
+  { edid: 'ThornswoodRecipeStaffAlteration', out: 0x0007E646, name: 'Unenchanted Alteration Staff',
     inputs: [[FIREWOOD, 2], [IRON_INGOT, 1], [LEATHER_STRIPS, 1]] }
 ];
 const desc = (id) => (id & 0xFFFFFF).toString(16) + ':Skyrim.esm';
@@ -99,8 +104,13 @@ for (const m of MADE) {
     JSON.stringify(sub('CNTO')) === JSON.stringify(m.inputs.map(([id, n]) => u32(id) + u32(n))) &&
     (sub('CTDA') || [1]).length === 0);
 }
-yes('B4 the five recipes are the plugin\'s own form ids, from 0x501B000 on, and every record keeps its own',
-  fids.length === MADE.length && fids.every((f) => f >= 0x0501B000 && f <= 0x0501BFFF) &&
+// The five of #4644 kept the ids they had before topics had files of their
+// own; the two of #9760 take theirs from their editor ids (content_ids.py).
+const ownIds = python(['-B', path.join(ROOT, 'scripts', 'mods', 'content_ids.py')].concat(MADE.slice(5).map((m) => m.edid)));
+const later = ownIds ? ownIds.stdout.trim().split(/\r?\n/).map((l) => parseInt(l.trim().split(/\s+/)[1], 16)) : [];
+yes('B4 the seven recipes are the plugin\'s own form ids, the first five from 0x501B000 on and the two of #9760 their editor ids\' own, and every record keeps its own',
+  fids.length === MADE.length && fids.slice(0, 5).every((f) => f >= 0x0501B000 && f <= 0x0501BFFF) &&
+  JSON.stringify(fids.slice(5)) === JSON.stringify(later) &&
   new Set(fids).size === fids.length && !!got && got.ids === got.count);
 yes('D1 the plugin\'s description names every record and stays inside its bytes (' + (got ? got.description + ' of ' + got.most : '?') + ')',
   !!got && got.unnamed.length === 0 && got.description <= got.most);
