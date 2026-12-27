@@ -125,6 +125,7 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
+| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the benches and return to where you left. |
 | `/goto <person>` | Moves you to them |
 
 For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
