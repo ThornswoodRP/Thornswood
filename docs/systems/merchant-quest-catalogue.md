@@ -115,7 +115,7 @@ are pinned in `merchant-ranked-quests.json`. No existing published terms change.
 | Woodworker | Advanced Woodwright | An orcish bow kit | 1 Orcish Bow, 24 Orcish Arrows | 12 hours |
 | Woodworker | Expert Charburner | Fuel and spare handles | 3 Charcoal Briquettes, 2 Tool Handles | 24 hours |
 | Tailor | Advanced Hunter class | Ribbons for a hunt feast | 2 Wedding Wreaths, 4 Thread | 12 hours |
-| Tailor | Expert Haberdasher | White fur and gilded trimmings | 2 White Fur Cloaks, 2 Gilded Wristguards | 24 hours |
+| Tailor | Expert Haberdasher | Fur Cloak (White) and Fur Cloak (Brown) | 2 White Fur Cloaks, 2 Brown Fur Cloaks | 24 hours |
 | Enchanter | Expert Wardweaver | A shield and cloak for the workbench | 1 Glass Shield, 1 Brown Fur Cloak | 24 hours |
 | Cook | Novice Farmer class | A meal parcel for field work | 2 Potato Soups, 2 Cooked Beef | 6 hours |
 | Cook | Advanced Hearthcook | Tomato soup and bread | 2 Tomato Soups, 2 Bread Loaves | 12 hours |

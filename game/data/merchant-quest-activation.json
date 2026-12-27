@@ -144,8 +144,8 @@
       "sha256": "ebc1fece8c87c358e29c25945d428355036fd4bfe89d2c220c4f630d78b9ad89"
     },
     {
-      "id": "q-whiterun-tailor-white-fur-trimmings",
-      "sha256": "c914eff5b96246ef00a834b319b63d4289ba6f8c925c85220d732a0ca083f4f4"
+      "id": "q-whiterun-tailor-outfit-trade",
+      "sha256": "90ddf02cddac2f0a292d153eaa2931aaf90a638217755e430c0ffbc9efa302a5"
     },
     {
       "id": "q-whiterun-enchanter-glass-blade-supplies",
@@ -204,8 +204,8 @@
       "sha256": "8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630"
     },
     {
-      "id": "q-solitude-tailor-novice-pack",
-      "sha256": "7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98"
+      "id": "q-solitude-tailor-novice-pack-trade",
+      "sha256": "7bfef26fa1acff44841e9e5dcb56eb2f87a4ee97e5960988a3568fac1c149440"
     },
     {
       "id": "q-solitude-tailor-advanced-pack",
@@ -228,8 +228,8 @@
       "sha256": "460ec02ba2b629d6636c4c7844e25f6e5bc8b4fcab226ca48b87e987cb9ba3c8"
     },
     {
-      "id": "q-solitude-enchanter-expert-pack",
-      "sha256": "93316d3e74fa981cd490d09b3f6ca675e9d0b6d34a43e9c161385a8770cac855"
+      "id": "q-solitude-enchanter-expert-pack-trade",
+      "sha256": "40c520e3c1dccb0b56fe7d261d7b80cc53d86a8f7436edefa18abde724e44595"
     },
     {
       "id": "q-solitude-enchanter-master-pack",
@@ -292,8 +292,8 @@
       "sha256": "7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc"
     },
     {
-      "id": "q-riften-tailor-novice-goods",
-      "sha256": "207c9a06f9c24bbe1c670677c3aa03d9e437c3faff954b0be569667d3e62b568"
+      "id": "q-riften-tailor-novice-goods-trade",
+      "sha256": "04cc60ea54d4cb11c84868dcf65f2a74a73191fb73ad8f1aabe9459884c3c840"
     },
     {
       "id": "q-riften-tailor-expert-goods",
@@ -304,8 +304,8 @@
       "sha256": "9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc"
     },
     {
-      "id": "q-riften-enchanter-novice-pack",
-      "sha256": "6b874792636bcedf0e365e94cd1189330dc366637bd03f3cd91f755cb2ec0772"
+      "id": "q-riften-enchanter-novice-pack-trade",
+      "sha256": "d28066c7ec8bd388a07dd5d79bd13fce43e8ed83f2e750d6f58cd122a0d33129"
     },
     {
       "id": "q-riften-enchanter-advanced-pack",
@@ -384,20 +384,20 @@
       "sha256": "36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f"
     },
     {
-      "id": "q-markarth-tailor-novice-pack",
-      "sha256": "55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519"
+      "id": "q-markarth-tailor-novice-pack-trade",
+      "sha256": "d10405bebb5304de43afe8cc8ca436ed73e617eb807b1bff1106275c772d06c7"
     },
     {
-      "id": "q-markarth-tailor-advanced-pack",
-      "sha256": "7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398"
+      "id": "q-markarth-tailor-advanced-pack-trade",
+      "sha256": "4562af88a133ac0dd20922febac5d96bae27b018b2ce5fe1f003a07d01df7b27"
     },
     {
-      "id": "q-markarth-tailor-expert-pack",
-      "sha256": "c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df"
+      "id": "q-markarth-tailor-expert-pack-trade",
+      "sha256": "c4e911e3cc23c4ca097ec7d0ca2179a0af21e0770242b7e164607b507152861b"
     },
     {
-      "id": "q-markarth-tailor-master-pack",
-      "sha256": "0bd8898f42487179962af5c359df1e8a0ff9467b5e32e0193851d2e9bb4ede6f"
+      "id": "q-markarth-tailor-master-pack-trade",
+      "sha256": "8920a4637a0a632dbfd123cd251f139b4a85e3e54b5f85bc76d0a0543d583d02"
     },
     {
       "id": "q-markarth-enchanter-novice-pack",
@@ -408,8 +408,8 @@
       "sha256": "944914188c3920df58f311761601348e747e40ad2f97a1c4fb63541645c722d4"
     },
     {
-      "id": "q-markarth-enchanter-expert-pack",
-      "sha256": "02b5bc3254d57015d11656eab964321a39a142051c70478841b7d277f307ebad"
+      "id": "q-markarth-enchanter-expert-pack-trade",
+      "sha256": "f6bfc6b22cc4e6697d4c7c3641ac28590e2362bf84469ff9d39d9b6e44756e6c"
     },
     {
       "id": "q-markarth-enchanter-master-pack",
@@ -480,16 +480,16 @@
       "sha256": "2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53"
     },
     {
-      "id": "q-windhelm-tailor-novice-pack",
-      "sha256": "1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819"
+      "id": "q-windhelm-tailor-novice-pack-trade",
+      "sha256": "0bf2c8cb873b821598560b00bee30e711891466556d13c9f24b4cb89acc5e82e"
     },
     {
-      "id": "q-windhelm-tailor-advanced-pack",
-      "sha256": "9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1"
+      "id": "q-windhelm-tailor-advanced-pack-trade",
+      "sha256": "75c40ac022c00648c602b57c57e7211a7e66b4f54d00a48cd0f2f43ba5440b3b"
     },
     {
-      "id": "q-windhelm-tailor-expert-pack",
-      "sha256": "474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf"
+      "id": "q-windhelm-tailor-expert-pack-trade",
+      "sha256": "05355b18213efc517062be07796f56dc0b35681e29a0dcdafb249130461bee4c"
     },
     {
       "id": "q-windhelm-tailor-master-pack",
@@ -576,24 +576,24 @@
       "sha256": "5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0"
     },
     {
-      "id": "q-morthal-tailor-novice-goods",
-      "sha256": "64151b4041d4a9b3b3a0c7d9a5448edf819353cd59cc8d9f428fd2771c515c61"
+      "id": "q-morthal-tailor-novice-goods-trade",
+      "sha256": "e4e224ce38bc4e489137d66631b1276193ed8b46034223e5b16dc13fbaf1bf19"
     },
     {
-      "id": "q-morthal-tailor-advanced-goods",
-      "sha256": "8a0dd65c4edabae19c79ec3078c6b8a87498d12840a32886e87037c441cddf24"
+      "id": "q-morthal-tailor-advanced-goods-trade",
+      "sha256": "811c2f58e636be8ec254790198469602d13112931601b0086685c6e3d1acadf9"
     },
     {
-      "id": "q-morthal-tailor-expert-goods",
-      "sha256": "e33040cb25f4381f6eb5b4bded0cc4c490ef8d3db42ca4965775ce02c3e10880"
+      "id": "q-morthal-tailor-expert-goods-trade",
+      "sha256": "a1686c65029224ea094b6cf12da415ec93574b77af9365a3de9985f048faf885"
     },
     {
       "id": "q-morthal-tailor-master-goods",
       "sha256": "a317d925bbb613b2fe6e3f592daadf5ae71f9fe3011dc722d34ef168343b4492"
     },
     {
-      "id": "q-morthal-enchanter-novice-pack",
-      "sha256": "a9c3f53a515cb275add65cbabe711dbddc367b862dbf5e330a94984a10300182"
+      "id": "q-morthal-enchanter-novice-pack-trade",
+      "sha256": "49d95184d8e76fb1eaae35645b5b3553dbd9c1a7f38c4c67e34781080bfa7a19"
     },
     {
       "id": "q-morthal-enchanter-advanced-pack",
@@ -668,16 +668,16 @@
       "sha256": "f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7"
     },
     {
-      "id": "q-dawnstar-tailor-novice-pack",
-      "sha256": "744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5"
+      "id": "q-dawnstar-tailor-novice-pack-trade",
+      "sha256": "b8ac62692e0875df0391386712bb59b60e19567bbb1bd539671042d3185219d7"
     },
     {
-      "id": "q-dawnstar-tailor-advanced-pack",
-      "sha256": "568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e"
+      "id": "q-dawnstar-tailor-advanced-pack-trade",
+      "sha256": "6758957baf3b41a9eae896739823f766af0ecd1a2fc6609cf7f4b0e2a3f258db"
     },
     {
-      "id": "q-dawnstar-tailor-expert-pack",
-      "sha256": "c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56"
+      "id": "q-dawnstar-tailor-expert-pack-trade",
+      "sha256": "85bf0b93c268d008317fa90b6bd95fc1f3b756652fdb75642d7dde7c19ece625"
     },
     {
       "id": "q-dawnstar-tailor-master-pack",
@@ -772,8 +772,8 @@
       "sha256": "27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240"
     },
     {
-      "id": "q-winterhold-tailor-expert-pack",
-      "sha256": "fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096"
+      "id": "q-winterhold-tailor-expert-pack-trade",
+      "sha256": "1dc8e2c49992c975c1e8818eeb075c866afe8c38c0209074d2acd38f9f689e01"
     },
     {
       "id": "q-winterhold-tailor-master-pack",
@@ -788,8 +788,8 @@
       "sha256": "1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4"
     },
     {
-      "id": "q-winterhold-enchanter-master-pack",
-      "sha256": "66c371a85eed7b0b6c46027e54aa307c0b64ef0facd4a66baf981155b4aaa16d"
+      "id": "q-winterhold-enchanter-master-pack-trade",
+      "sha256": "ebd8cb9eeb224bd74501bd3e08ce056d388dc01f7f237e73ed0f15f28d14efc0"
     },
     {
       "id": "q-winterhold-cook-novice-pack",
@@ -856,12 +856,12 @@
       "sha256": "f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079"
     },
     {
-      "id": "q-falkreath-tailor-advanced-goods",
-      "sha256": "1fc7c35512af2e33f58946a6a6ea04312ee525b4027d9e610370887c078c698f"
+      "id": "q-falkreath-tailor-advanced-goods-trade",
+      "sha256": "9e6de8f911f9608d5f7cbd08771607acf9ae6b1d23a4654a979faeddb48cdea4"
     },
     {
-      "id": "q-falkreath-tailor-expert-goods",
-      "sha256": "d1ec3917ebe987c57899813a54c4dfeb5caf3a9b48b92323b338bcc2d469ffdb"
+      "id": "q-falkreath-tailor-expert-goods-trade",
+      "sha256": "daacbbdb3b61d01696edaf3487a04fe1fffefb88fc2ab790f3a7d67d06315a26"
     },
     {
       "id": "q-falkreath-tailor-master-goods",
@@ -872,8 +872,8 @@
       "sha256": "856ccce95371b205af3c11274acbee62b71f00200cad9ac07fb2188cb4074888"
     },
     {
-      "id": "q-falkreath-enchanter-advanced-goods",
-      "sha256": "71447f5fd087cd420b29a50d776dcdc3f5f0c4d3247b46252ce90ec99dc3d05d"
+      "id": "q-falkreath-enchanter-advanced-goods-trade",
+      "sha256": "aa0d65b2b700c5cb912f452fcb418687fc09bbc06d9199e10ac8fea51cf020b1"
     },
     {
       "id": "q-falkreath-enchanter-expert-goods",
@@ -956,16 +956,16 @@
       "sha256": "085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0"
     },
     {
-      "id": "q-ravenrock-tailor-expert-pack",
-      "sha256": "57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8"
+      "id": "q-ravenrock-tailor-expert-pack-trade",
+      "sha256": "e20a96ea499fd80c7ef749feee699fa4dda3cd78b4f2a861c4e01901cd6b5234"
     },
     {
-      "id": "q-ravenrock-tailor-master-pack",
-      "sha256": "5b9b823d1560afa14b6dee191f410b7248a35a4d34af82f1e259a8fecbfe045e"
+      "id": "q-ravenrock-tailor-master-pack-trade",
+      "sha256": "848b540b6e4138a81cd6baa82fd4b73eca89f040e4e69f8172d6aed6a70e2c9b"
     },
     {
-      "id": "q-ravenrock-enchanter-novice-pack",
-      "sha256": "ad45603f0c53c5d142e1aa683026d8859dfcb50e2c994b5b72079adb40e2b33c"
+      "id": "q-ravenrock-enchanter-novice-pack-trade",
+      "sha256": "d75a2062781558e4ce4498ba38f8d80f0ceb2a1364c6809d64bd990565812d7c"
     },
     {
       "id": "q-ravenrock-enchanter-advanced-pack",
