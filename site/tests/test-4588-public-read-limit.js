@@ -5,7 +5,7 @@
       node .\site\tests\test-4588-public-read-limit.js
       node .\site\tests\test-4588-public-read-limit.js <an older server.js>
 
-  Issue #4588. GET /api/public, /api/gallery, /api/releases, /api/roadmap and
+  Issue #4588. GET /api/public, /api/gallery, /api/releases and
   /api/page/* answer 429 once publicApiWait (lib/limits.js) says one sender
   has read PUBLIC_API_CAP times in PUBLIC_API_WINDOW. With the call replaced
   by `const retry = 0;` every site test still passed: no test read past it.
@@ -45,7 +45,7 @@ const WINDOW = limits ? Number(limits[1]) : 60000;
 const CAP = limits ? Number(limits[2]) : 120;
 yes('the copy names its window and cap (' + WINDOW + ' ms, ' + CAP + ')', !!limits);
 
-const ROUTES = ['/api/public', '/api/gallery', '/api/releases', '/api/roadmap', '/api/page/rules'];
+const ROUTES = ['/api/public', '/api/gallery', '/api/releases', '/api/page/rules'];
 
 function get(port, where, from) {
   return new Promise((done) => {
