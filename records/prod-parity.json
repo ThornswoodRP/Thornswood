@@ -184,6 +184,20 @@
       "why": "Install-DeployAgent.ps1, the bot pass every dev Deployment waits on (#5196): on demand, started by the deploy agent, LOCAL SERVICE, Limited, with a SID of its own and rights in C:\\Thornswood-BotPass only, below normal priority; never SYSTEM"
     },
     {
+      "name": "Thornswood Mongo",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-Mongo.ps1, MongoDB on 127.0.0.1, which holds the game worlds, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6259, #2578)"
+    },
+    {
+      "name": "Thornswood Limited Build",
+      "user": "LOCAL SERVICE",
+      "comesAndGoes": true,
+      "why": "scripts/mods/OnBox.ps1, one content tool run for a commit not on main yet, LOCAL SERVICE, Limited, with a SID of its own (#7186): the run makes the task and takes it away again, so it is here only while such a run is going (#7303)"
+    },
+    {
       "name": "Thornswood Docs",
       "user": "LOCAL SERVICE"
     },

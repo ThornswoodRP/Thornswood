@@ -76,7 +76,8 @@ function Facts { $x = [ordered]@{
         @{ name = 'Thornswood Gate'; user = 'SYSTEM'; triggers = @('Boot') }, @{ name = 'Thornswood Tunnel'; user = 'LOCAL SERVICE'; triggers = @('Event') },
         @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') },
         @{ name = 'Thornswood Dev TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Main TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
-        @{ name = 'Thornswood Send Backups'; user = 'SYSTEM'; triggers = @('Event') })
+        @{ name = 'Thornswood Send Backups'; user = 'SYSTEM'; triggers = @('Event') },
+        @{ name = 'Thornswood Mongo'; user = 'LOCAL SERVICE'; triggers = @('Boot') })
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
@@ -246,6 +247,24 @@ try {
     $tr = Facts; ($tr.listeners | Where-Object { $_.port -eq $pol.roles.main.udpPort }).process = 'node'
     $x = Run $tr ''
     T ($x.Out -match ('REVIEW  listener udp ' + $pol.roles.main.udpPort + ': expected any thornswood-turn, found address node')) 'another program on the main relay''s port is caught'
+
+    # #7303: a limited content run makes its task and takes it away again, so
+    # the check finds it only while one is going. Facts, above, has no run
+    # going, and a box that matches the record has nothing to review.
+    $lt = 'Thornswood Limited Build'
+    $onBox = Get-Content (Join-Path $repo 'scripts\mods\OnBox.ps1') -Raw
+    T ($onBox.Contains("`$ThornswoodLimitedTask = '$lt'") -and $onBox.Contains("-UserId 'NT AUTHORITY\LOCAL SERVICE'")) 'OnBox.ps1 still makes the limited run''s task by the record''s name, as LOCAL SERVICE'
+    T (@((Facts).tasks | Where-Object { $_.name -eq $lt }).Count -eq 0) 'the box with nothing to review has no limited run going'
+    $g = Facts; $g.tasks += @{ name = $lt; user = 'LOCAL SERVICE'; triggers = @() }
+    $x = Run $g ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'with a limited run going its task gives no row either'
+    $g = Facts; $g.tasks += @{ name = $lt; user = 'SYSTEM'; triggers = @() }
+    $x = Run $g ''
+    T ($x.Code -eq 1 -and $x.Out -match "REVIEW  task ${lt}: expected as LOCAL SERVICE, found as SYSTEM") 'a limited run''s task as another account is caught'
+    T (@((Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json).tasks | Where-Object { $_.comesAndGoes }).name -join ',' -eq $lt) 'no other task may be missing'
+    $g = Facts; $g.tasks = @($g.tasks | Where-Object { $_.name -ne 'Thornswood Mongo' })
+    $x = Run $g ''
+    T ($x.Out -match 'REVIEW  task Thornswood Mongo: expected as LOCAL SERVICE, found missing') 'a task that stays, gone, is still caught'
 
     # #5357: the site's modules, each held by name, and one only the box has.
     $m = Facts
