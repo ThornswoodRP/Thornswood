@@ -187,10 +187,10 @@ namespace Thornswood
         static bool FolderMayExist(string path)
         {
             try { File.GetAttributes(path); return true; }
-            catch (FileNotFoundException) { return false; }
-            catch (DirectoryNotFoundException) { return false; }
-            catch (UnauthorizedAccessException) { return true; }
-            catch (IOException) { return true; }
+            catch (FileNotFoundException ex) { Swallow.Note("Register.FolderMayExist", ex); return false; }
+            catch (DirectoryNotFoundException ex) { Swallow.Note("Register.FolderMayExist", ex); return false; }
+            catch (UnauthorizedAccessException ex) { Swallow.Note("Register.FolderMayExist", ex); return true; }
+            catch (IOException ex) { Swallow.Note("Register.FolderMayExist", ex); return true; }
         }
 
         /// <summary>
