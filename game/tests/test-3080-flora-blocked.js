@@ -21,6 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -127,13 +128,13 @@ if (parts.pickedScript) {
 }
 
 // The wrapper, against a fake mp and a fake handler.
-const FLOWER = 0x100, CHURN = 0x101, DOOR = 0x102, PERSON = 0x14;
+const FLOWER = 0x100, CHURN = 0x101, DOOR = 0x102, CROP = 0x103, PERSON = 0x14;
 function world(answerer) {
   const rec = { set: [] };
   const packs = { [PERSON]: { entries: [{ baseId: 0x55, count: 1 }] } };
-  const bases = { [FLOWER]: 'f1:Skyrim.esm', [CHURN]: 'c1:Skyrim.esm', [DOOR]: 'd1:Skyrim.esm' };
-  const kinds = { 0xf1: 'FLOR', 0xc1: 'FLOR', 0xd1: 'DOOR' };
-  const mp = {
+  const bases = { [FLOWER]: 'f1:Skyrim.esm', [CHURN]: 'c1:Skyrim.esm', [DOOR]: 'd1:Skyrim.esm', [CROP]: 'a1:Skyrim.esm' };
+  const kinds = { 0xf1: 'FLOR', 0xc1: 'FLOR', 0xd1: 'DOOR', 0xa1: 'FLOR' };
+  const mp = standInEngine({
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     get: function (id, key) {
       if (key === 'baseDesc') { return bases[id]; }
@@ -142,8 +143,10 @@ function world(answerer) {
     },
     set: function (id, key, value) { rec.set.push({ id: id, key: key, value: value }); },
     onActivate: function (refrId, casterRefrId) { return answerer(packs, refrId, casterRefrId); }
-  };
-  const g = { __thornswoodSpoils: { kindOf: function (id) { return kinds[id] || ''; } } };
+  });
+  const g = { __thornswoodSpoils: { kindOf: function (id) { return kinds[id] || ''; } },
+    // The farming block sets a crop's look for everybody (#7472).
+    __thornswoodFarming: { ownsLook: function (desc) { return desc === 'a1:Skyrim.esm'; } } };
   const idOf = function (desc) { return parseInt(String(desc).split(':')[0], 16); };
   const isChurn = function (desc) { return desc === 'c1:Skyrim.esm'; };
   const body = "'use strict';\n" + require('../../tests/fixtures/form-desc-helpers') + "const PICKED_PROPERTY = 'thornswoodPicked';\n" +
@@ -179,6 +182,10 @@ if (parts.wrap && parts.showPicked && parts.packCounts && parts.packGrew && part
   w = world(give);
   w.onActivate(CHURN, PERSON);
   yes('a churn is never shown spent', w.rec.set.length === 0);
+
+  w = world(give);
+  w.onActivate(CROP, PERSON);
+  yes('a crop brought in is never shown picked to the presser alone (#7472)', w.rec.set.length === 0);
 
   w = world(give);
   w.onActivate(DOOR, PERSON);

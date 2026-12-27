@@ -25,6 +25,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -183,14 +184,14 @@ function idOf(d) { return ids[d] || 0; }
 let N = null;
 try {
   const store = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodHurt: { exposed: function () { return false; }, guarded: function () { return true; }, unguarded: function () { return true; } } };
   N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, GROUPS);
 } catch (e) { console.log('the needs block threw: ' + e.message); }

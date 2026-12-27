@@ -10,9 +10,21 @@
 
     window.thornswoodTreat = { open, close, isOpen, setData }
     page -> plugin  'treat:ready' | 'treat:opened' | 'treat:closed'
-    page -> server  '/treat <me or their form id> <cloth|bandage|splint|
-                    poultice|remedy|set>', through window.thornswoodNet.say,
-                    the one line a button sends
+    page -> server  '/treat <me or their form id> <up|giveup|cloth|bandage|
+                    splint|poultice|remedy|set>', through
+                    window.thornswoodNet.say, the one line a button sends
+
+  SOMEBODY DOWN (#7705). The server opens your own panel when you go down,
+  with Give up on it and down.left, the time until the wake, which this
+  page counts down. Help up is on somebody else's panel while they are
+  down. A view with close set shuts the panel: the down it was opened for is
+  over. While staff hold the clock to ask what happens (#6409), down.held is
+  set, with heldBy, and the clock stands still and says who holds it.
+
+  A view with refresh set is the same panel drawn again, because something on
+  that person changed or because this page asked with /treat <whose> refresh:
+  a time on it ran out, or you are bleeding, which it asks every 5 seconds.
+  It is passed by when the panel is shut or shows somebody else.
 
   The server owns the wounds, the pack and every rule (docs/systems/injury.md,
   plan() in the injury and disease block of game/gamemode.js). This page only
@@ -27,6 +39,8 @@
   var data = null;
   var shown = false;
   var root = null;
+  // armed: the button pressed once and waiting for the second press.
+  var armed = '', stop = null, bleeder = 0, beats = 0, drawnAt = 0;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'treat:' + what); }
@@ -43,106 +57,106 @@
     return false;
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  var K = window.thornswoodKit, esc = K.esc;
+  // How often a bleeding person's health is asked for again, in seconds.
+  var ASK_S = 5;
 
-  /*
-    THE LOOK IS THE REPAIR PANEL'S, which is the notice board's. Every colour
-    below is one those panels already use. No :hover and no transitions.
-  */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:600px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
-    '  display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
-    '#' + ID + ' .wounds{margin-bottom:12px;line-height:1.5;color:#e0a98f}',
-    '#' + ID + ' .said{margin-bottom:12px;line-height:1.45;color:#f6e9c8}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
-    '#' + ID + ' .row .nm{flex:1;min-width:160px;font-size:16px;line-height:1.35}',
-    '#' + ID + ' .row .why{color:rgba(217,207,180,.7);font-style:italic;font-size:14px}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
+  // The look is thornswood-kit.js's; these are the few things only this panel has.
+  var CSS = K.css(ID, 820) + '\n' + [
+    '#' + ID + ' .down{display:flex;align-items:center;gap:16px;border:1px solid var(--badline);background:var(--badsoft);border-radius:8px;padding:12px 16px}',
+    '#' + ID + ' .down .clock{font:34px/1.2 var(--head);color:var(--bad);min-width:90px}',
+    '#' + ID + ' tr.u3 td:first-child{box-shadow:inset 4px 0 0 #d0553a}',
+    '#' + ID + ' tr.u2 td:first-child{box-shadow:inset 4px 0 0 #d9a441}',
+    '#' + ID + ' tr.u1 td:first-child{box-shadow:inset 4px 0 0 #7fa86a}',
+    '#' + ID + ' .s3{color:var(--bad)}', '#' + ID + ' .s2{color:var(--acc)}', '#' + ID + ' .s1{color:var(--ok)}'
   ].join('\n');
 
   function build() {
-    if (root) { return; }
-    var style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.appendChild(style);
-    root = document.createElement('div');
-    root.id = ID;
-    root.innerHTML =
-      '<div class="panel"><h2>Wounds</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="close">Close</button></div></div>';
-    document.body.appendChild(root);
-    root.addEventListener('click', function (e) {
-      if (e.target === root) { close(); }
-    });
-    var foot = root.querySelector('.foot button');
-    if (foot) { foot.onclick = function () { close(); }; }
+    if (!root) { root = K.mount(ID, 'Your wounds', CSS, close); }
   }
 
   // What a row's button says: what doing it is called.
-  var VERB = { cloth: 'Tear cloth', bandage: 'Bandage', splint: 'Splint', poultice: 'Apply',
-               remedy: 'Give', set: 'Set' };
+  var VERB = { cloth: 'Tear cloth', bandage: 'Bandage', splint: 'Splint', poultice: 'Apply', remedy: 'Give', set: 'Set' };
+
+  function ask() { net('/treat ' + ((data && data.target) || 'me') + ' refresh'); }
+
+  /* Your health while you bleed: the server's figure, less the bleed since it came. */
+  function healthNow() {
+    var h = data && data.health;
+    return h ? Math.max(0, Math.round(h.now - h.rate * (Date.now() - drawnAt) / 1000)) : 0;
+  }
+  function bleed() {
+    if (!root || !data || !data.health) { return; }
+    var tags = root.querySelectorAll('[data-health]');
+    for (var i = 0; i < tags.length; i++) { tags[i].textContent = 'Health ' + healthNow(); }
+    if (++beats >= ASK_S) { beats = 0; ask(); }
+  }
+
+  function left(row, ms, shape) { return ms == null ? '' : ' ' + K.until(ms, shape || 'ms'); }
+  function rowsOf(list, cells, span) {
+    return list.length ? list.map(cells).join('') : '<tr><td colspan="' + span + '" class="dim">None</td></tr>';
+  }
 
   function draw() {
     if (!root) { return; }
-    var title = root.querySelector('h2');
-    var body = root.querySelector('.body');
-    var rows = (data && data.rows) || [];
-    var who = data && data.who ? String(data.who) : '';
-    title.innerHTML = (who ? esc(who) + '\'s wounds' : 'Your wounds') +
-      ' <span class="sub">' + esc(who ? 'within reach' : 'from your pack') + '</span>';
+    var d = data || {};
+    var who = d.who ? String(d.who) : '';
+    var wounds = d.wounds || [], ills = d.illnesses || [];
+    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? 'You are down' : 'Your wounds');
+    root.querySelector('#' + ID + '-sub').textContent = who ? 'within reach' : (d.down ? '' : 'from your pack');
     var out = '';
-    if (data && data.note) { out += '<div class="said">' + esc(data.note) + '</div>'; }
-    var lines = (data && data.lines) || [];
-    out += lines.length ? '<div class="wounds">' + lines.map(esc).join('<br>') + '</div>'
-                        : '<div class="none">Nothing that shows.</div>';
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      var count = Number(row.count);
-      var label = esc(row.name) + (count >= 0 ? ' <b>' + esc(count) + '</b>' : '');
-      out += '<div class="row"><span class="nm">' + label +
-        (row.can ? '' : '<br><span class="why">' + esc(row.why) + '</span>') + '</span>';
-      if (row.can) {
-        out += '<button class="go" data-n="' + i + '">' + esc(VERB[row.id] || 'Do it') + '</button>';
-      }
-      out += '</div>';
+    if (d.down) {
+      var words = d.down.held ? 'held by staff' + (d.down.heldBy ? ' (' + d.down.heldBy + ')' : '')
+                              : (who ? 'until ' + who + ' wakes' : 'until you wake') + ' at the temple';
+      out += '<div class="down"><span class="clock">' + (d.down.held ? K.time(d.down.left, 'ms') : K.until(d.down.left, 'ms')) + '</span>' +
+        '<span class="sp">' + esc(words) + '</span>' +
+        (who ? '<button type="button" class="btn main" data-focus-key="up" data-do="up">Help up</button>'
+             : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press again to give up' : 'Give up') + '</button>') + '</div>';
     }
-    body.innerHTML = out;
-    var buttons = body.querySelectorAll('button[data-n]');
-    for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onDo; }
+    if (d.note) { out += '<div class="said" role="status">' + esc(d.note) + '</div>'; }
+
+    out += '<div><h3>Wounds</h3><table><thead><tr><th>Wound</th><th>Where</th><th>State</th><th class="r">Fever chance</th></tr></thead><tbody>' +
+      rowsOf(wounds, function (w) {
+        return '<tr class="u' + Number(w.urgency) + '"><td>' + esc(w.kind) +
+          (w.bleeds && d.health ? ' <span class="tag nums" data-health="">Health ' + healthNow() + '</span>' : '') + '</td><td>' + esc(w.where) + '</td>' +
+          '<td class="s' + Number(w.urgency) + '">' + esc(w.state) + left(w, w.left, w.shape) + '</td><td class="r">' +
+          (w.fever == null ? '' : Number(w.fever) + '%') + (w.bite == null ? '' : ' <span class="tag">Bite sickness ' + Number(w.bite) + '%</span>') + '</td></tr>';
+      }, 4) + '</tbody></table></div>';
+
+    out += '<div><h3>Illness</h3><table><thead><tr><th>Disease</th><th>Stage</th><th class="r">Clears</th></tr></thead><tbody>' +
+      rowsOf(ills, function (ill) {
+        return '<tr><td>' + esc(ill.name) + '</td><td class="' + ({ bad: 's3', ill: 's2' }[ill.kind] || '') + '">' + esc(ill.stage) + left(ill, ill.left) + '</td>' +
+          '<td class="r dim">' + esc(ill.clears) + left(ill, ill.clearsLeft, 'hms') + '</td></tr>';
+      }, 3) + '</tbody></table></div>';
+
+    out += '<div><h3>Treat</h3><table><thead><tr><th>Treatment</th><th class="r">Carried</th><th></th></tr></thead><tbody>';
+    (d.rows || []).forEach(function (row, i) {
+      out += '<tr data-row-key="' + esc(row.id) + '"><td>' + esc(row.name) + '</td><td class="r">' +
+        (Number(row.count) >= 0 ? esc(row.count) : '<span class="faint">No item</span>') + '</td><td class="r">' +
+        (row.can ? '<button type="button" class="btn small main" data-focus-key="do" data-do="' + esc(row.id) + '">' +
+          (armed === row.id ? 'Press again: ' + VERB[row.id].toLowerCase() + ' it' : VERB[row.id] || 'Do it') + '</button>'
+                 : '<span class="faint">' + esc(row.why) + '</span>') + '</td></tr>';
+    });
+    if (!(d.rows || []).length) { out += '<tr><td colspan="3" class="dim">' + (d.down ? 'Nothing while down' : 'None') + '</td></tr>'; }
+    out += '</tbody></table></div>';
+
+    var body = root.querySelector('#' + ID + '-body');
+    if (window.thornswoodDialog) { window.thornswoodDialog.patch(body, out, String(d.target || 'me')); }
+    else { body.innerHTML = out; }
+    root.querySelector('#' + ID + '-count').textContent = wounds.length + (wounds.length === 1 ? ' wound, ' : ' wounds, ') +
+      ills.length + (ills.length === 1 ? ' illness' : ' illnesses');
+    var buttons = body.querySelectorAll('button[data-do]');
+    for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = false; buttons[b].onclick = onDo; }
   }
 
+  // Giving up and setting a bone are pressed twice: neither is taken back.
   function onDo() {
-    var row = ((data && data.rows) || [])[Number(this.getAttribute('data-n'))];
-    if (!row || !data) { return; }
+    var id = this.getAttribute('data-do');
+    if (!data || !id) { return; }
+    if ((id === 'giveup' || id === 'set') && armed !== id) { armed = id; draw(); return; }
+    armed = '';
     this.disabled = true;
-    net('/treat ' + (data.target || 'me') + ' ' + row.id);
+    net('/treat ' + (data.target || 'me') + ' ' + id);
   }
 
   function open() {
@@ -151,13 +165,19 @@
     if (shown) { return; }
     shown = true;
     root.className = 'on';
+    stop = K.live(root, ask);
+    beats = 0;
+    bleeder = setInterval(bleed, 1000);
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
 
   function close() {
+    armed = '';
     if (!shown) { return; }
     shown = false;
+    if (stop) { stop(); stop = null; }
+    clearInterval(bleeder);
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -172,7 +192,16 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      if (d && d.close) { close(); return; }
+      var same = !!(data && d && data.target === d.target);
+      if (d && d.refresh) {
+        if (!shown || !same) { return; }
+        // What the last press said stays up while the panel is drawn again.
+        d.note = d.note || data.note;
+        if (armed === 'giveup' && !d.down) { armed = ''; }
+      } else { armed = ''; }
       data = d || null;
+      drawnAt = Date.now();
       if (data && data.open) { open(); return; }
       if (shown) { draw(); }
     }

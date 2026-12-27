@@ -8,9 +8,12 @@
 // 1.4.3 asks for. So:
 //
 //   1. every built-in theme in launcher\app\Themes.cs, and the DIY starter
-//      palette, has every text colour (Ink, Muted, Faint, Ok, Warn, Bad) at
-//      4.5 to 1 or more on every surface (Bg, Panel, Card, CardHover, Deep),
-//      and AccentInk on Accent;
+//      palette, has every text colour (Ink, Muted, Faint, Accent, Ok, Warn,
+//      Bad) at 4.5 to 1 or more on every surface (Bg, Panel, Card,
+//      CardHover, Deep), and AccentInk on Accent. Accent is text as well
+//      (#4709): link rows on hover and focus, the keys, the news dates and
+//      the install window's links are drawn in it, and until then it was
+//      measured nowhere, so five of the ten palettes had it under the line;
 //   2. Muted stays brighter than Faint against every surface, so raising
 //      Faint did not make the two one colour;
 //   3. the placeholders at the top of launcher\app\MainWindow.axaml are
@@ -43,7 +46,7 @@ function yes(what, cond) {
 }
 
 const MIN = 4.5;
-const TEXT = ['Ink', 'Muted', 'Faint', 'Ok', 'Warn', 'Bad'];
+const TEXT = ['Ink', 'Muted', 'Faint', 'Accent', 'Ok', 'Warn', 'Bad'];
 const SURFACES = ['Bg', 'Panel', 'Card', 'CardHover', 'Deep'];
 const NAMES = ['Bg', 'Panel', 'Card', 'CardHover', 'Deep', 'Line', 'Edge', 'Ink',
   'Muted', 'Faint', 'Accent', 'AccentSoft', 'AccentInk', 'Ok', 'Warn', 'Bad'];
@@ -153,7 +156,12 @@ yes('the measure finds the old Forge Faint and Bad under 4.5 to 1 (' + oldLow.le
 yes('and passes plain black on white', low(Object.assign({}, old, {
   Bg: '#FFFFFF', Panel: '#FFFFFF', Card: '#FFFFFF', CardHover: '#FFFFFF', Deep: '#FFFFFF',
   Ink: '#000000', Muted: '#000000', Faint: '#000000', Ok: '#000000', Warn: '#000000', Bad: '#000000',
-  Accent: '#FFFFFF', AccentInk: '#000000' })).length === 0);
+  Accent: '#000000', AccentInk: '#FFFFFF' })).length === 0);
+// Ember's accent before #4709, 3.76 to 1 on CardHover, is text the measure reads.
+const ember = palettes.find((p) => p.name === 'Ember');
+const oldEmber = ember ? low(Object.assign({}, ember.colors, { Accent: '#E04528', AccentSoft: '#3CE04528' })) : [];
+yes('the measure finds the old Ember Accent under 4.5 to 1 as text (' + oldEmber.join(', ') + ')',
+  oldEmber.some((s) => s.startsWith('Accent on CardHover')));
 
 // ---- 6. the install window draws in Forge from Themes.cs -----------------
 // The setup program kept its own copy of the old Forge in its markup and in
@@ -171,7 +179,7 @@ for (const f of fs.readdirSync(appDir)) {
   const t = code(read('launcher', 'app', f));
   while ((c = re.exec(t))) others.add(c[1]);
 }
-others.delete('Theme'); others.delete('Themes');
+others.delete('Theme'); others.delete('Themes'); others.delete('Look'); // AskBox.Look is unrelated to the derived theme method.
 const themesCode = code(themes);
 const leans = Array.from(others).filter((n) => new RegExp('(?<![.\\w])' + n + '\\b').test(themesCode));
 yes('Themes.cs uses nothing else from launcher\\app' + (leans.length ? ' (it names ' + leans.join(', ') + ')' : ''),
@@ -188,14 +196,19 @@ const used = new Set();
 let u;
 const bRe = /\bB\((?:[^;]*?)\)/g;
 while ((u = bRe.exec(boot))) (u[0].match(/"(\w+)"/g) || []).forEach((q) => used.add(q.replace(/"/g, '')));
+// Words a B(...) pick compares with, not colours: a button's style and state.
+for (const w of ['Focused', 'chosen', 'bar']) used.delete(w);
 const cRe = /colour = "(\w+)"/g;
 while ((u = cRe.exec(place))) used.add(u[1]);
-const unknown = Array.from(used).filter((n) => !NAMES.includes(n));
-yes('every colour it names is one of the sixteen in Themes.cs (' + used.size + ' used)' + (unknown.length ? ' (not: ' + unknown.join(', ') + ')' : ''),
+const recipes = /LookRecipes = new string\[\] \{([\s\S]*?)\};/.exec(themes)?.[1] || "";
+const setup = pairs((/SetupColours = new string\[\] \{([\s\S]*?)\};/.exec(themes)?.[1] || "").replace(/",\s+"/g, '","'));
+const derived = [...recipes.matchAll(/^\s*"(\w+)",/gm)].map(m => m[1]).concat(Object.keys(setup));
+const unknown = Array.from(used).filter((n) => !NAMES.includes(n) && !derived.includes(n));
+yes('every colour it names is a base or derived brush in Themes.cs (' + used.size + ' used)' + (unknown.length ? ' (not: ' + unknown.join(', ') + ')' : ''),
   used.size >= 10 && unknown.length === 0);
 yes('the old tan for a close fit and a missing Skyrim is Warn now',
   /colour = "Warn";\s*return Gb\(free\) \+ " free, and this needs about "/.test(place) &&
-  /colour = "Warn";\s*return "Steam's copy of Skyrim Special Edition was not found/.test(place));
+  /colour = "Warn";\s*return "Thornswood needs Skyrim Special Edition from Steam/.test(place));
 // The setup window also writes text in the accent ("Skyrim is here" and the
 // three Read them links), which the launcher's rule leaves to each theme.
 if (forge) {
@@ -207,6 +220,25 @@ if (forge) {
   yes('Forge\'s Accent, which the setup window writes in, is 4.5 to 1 or more on every surface' + (lowAccent.length ? ' (not on ' + lowAccent.join(', ') + ')' : ''),
     lowAccent.length === 0);
 }
+
+// Its leather and vellum are the setup window's own (#9224), so the text pairs
+// it draws are measured here: writing on the page, on a card and on a lit
+// card, on the spine, on a dark button, and what is pressed into the wax.
+const PAIRS = [
+  ['VellumInk', ['Vellum', 'VellumDeep', 'VellumCard', 'VellumLit', 'VellumWarn']],
+  ['VellumMuted', ['Vellum', 'VellumDeep', 'VellumCard', 'VellumLit']],
+  ['VellumOk', ['Vellum', 'VellumCard', 'VellumLit']],
+  ['VellumBad', ['Vellum', 'VellumCard', 'VellumLit', 'VellumWarn']],
+  ['Gilt', ['Leather', 'LeatherHi']], ['GiltMuted', ['Leather', 'LeatherHi']], ['GiltLit', ['Leather', 'LeatherHi', 'Seal']],
+  ['SealInk', ['Seal', 'SealDeep', 'SealHi']], ['SealStop', ['Leather', 'SealDeep']]
+];
+const faint = [];
+for (const [t, on] of PAIRS) for (const s of on) {
+  if (!setup[t] || !setup[s]) { faint.push(t + ' on ' + s + ' is missing'); continue; }
+  const r = contrast(rgba(setup[t]), rgba(setup[s]));
+  if (r < MIN) faint.push(t + ' on ' + s + ' ' + r.toFixed(2));
+}
+yes('the setup window\'s own text pairs are 4.5 to 1 or more' + (faint.length ? ' (' + faint.join(', ') + ')' : ''), faint.length === 0);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

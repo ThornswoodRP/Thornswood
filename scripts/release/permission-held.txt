@@ -3,7 +3,7 @@
 #
 # Read by scripts\release\Ship-Rules.ps1 ($ShipPermissionHeld). A path here
 # never ships in a pack, a release record or the installer, whichever list
-# calls it ours (built-until-1259.txt, the generated outfit files). A release
+# calls it ours (the generated outfit files, records\generated-outfits.txt). A release
 # that drops one which an earlier release shipped lists it as gone with the
 # sha256 we shipped (Publish-Update, #1261), so the launcher deletes our copy
 # where its bytes still match and leaves any other copy, such as the one the
@@ -18,11 +18,8 @@
 # file itself: tests\test-ship-permission-held.ps1 fails the gate without it,
 # so a lost file can never release every hold at once.
 #
-# Patrick, 17 Oct 2026, relayed by Smeagle (#2454): Immersive Armors is used
-# as-is through the Nexus collection, and nothing built from it is
-# redistributed. Its terms (Nexus SE 3479) need Hothtrooper44's permission for
-# any use of its assets, and the CBBE conversion (22382) allows BodySlide
-# output only in mods that stay free to download on Nexus. So the 18 .tri
-# morphs built on another machine leave the next pack and every install, and
-# no .nif is built from its BodySlide sets.
-Data\meshes\armor\bosmerarmormaty743\  #2454 Immersive Armors' Bosmer armour (Maty743, Hothtrooper44): used as-is through the collection, nothing built from it is redistributed (Patrick, 17 Oct)
+# Released 14 Dec 2026 (#4571): Immersive Armors' Bosmer armour, held since
+# Patrick's ruling of 17 Oct (#2454) that nothing built from Immersive Armors
+# is redistributed. Its authors said yes to Patrick, and its outfits are built
+# in the ship root and shipped with the rest (records\asset-provenance.json).
+# No hold is left.

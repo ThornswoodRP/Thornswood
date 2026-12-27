@@ -13,6 +13,15 @@
   far behind main it is; the folders in temp\ and worktrees\ that no worktree
   owns. The same for the engine fork inside it. Issue #3534.
 
+  FIRST IT REMOVES WHAT HAS FINISHED (#8915). Before it reports, the
+  morning run fetches with --prune and removes each worktree whose branch's
+  pull request merged or was closed and that GitHub no longer has, with
+  nothing changed or untracked in it and unchanged for three days, and each
+  such local branch, in both clones. Pull requests land through the merge
+  queue after their session has ended, so nobody else is there to do it,
+  and on 13 Dec 2026 289 such worktrees had filled One's drive. A worktree
+  with changes is kept and named. -OutFile removes nothing.
+
   WHY THIS EXISTS. The 25 Oct 2026 weekly review listed "One's worktrees and
   stashes" under "Could not read": a cloud thread cannot reach One, and the
   rules about them (CLAUDE.md in the private ops repo, "On the shipping
@@ -268,6 +277,93 @@ function Format-CloneReport($report) {
     return $lines.ToArray()
 }
 
+# ================================================= finished worktrees ===
+# Every pull request lands through the merge queue, often hours after the
+# session that opened it has ended, so nobody is there when it merges to
+# remove its worktree and branch on One, as docs/guide/how-work-moves.md
+# says (#8915). On 13 Dec 2026 One's drive was full: 655 worktrees, 289 of
+# them on branches whose pull request had merged. Until then this report
+# only listed them, and only those whose branch it saw gone: One's clone
+# fetched without --prune, so 415 of its branches still showed GitHub's
+# deleted copies as there. So the morning run fetches with --prune and
+# removes what the rule says goes before it reports.
+
+# The branches GitHub has now, as a set: from git ls-remote, one call.
+# Throws when origin cannot be read, so a network failure never reads as
+# "every branch is gone".
+function Get-LiveHeads([string]$root) {
+    $set = @{}
+    foreach ($l in @(Invoke-Git $root @('ls-remote', '--heads', 'origin'))) {
+        if ($l -match '^[0-9a-f]+\s+refs/heads/(.+)$') { $set[$Matches[1]] = $true }
+    }
+    return $set
+}
+
+# The head branches of the repository's pull requests that merged or were
+# closed, as a set, from gh. Throws when gh fails.
+function Get-FinishedHeads([string]$repo) {
+    $set = @{}
+    foreach ($state in 'merged', 'closed') {
+        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        $o = @(& gh pr list -R $repo --state $state --limit 100000 --json headRefName --jq '.[].headRefName' 2>&1 | ForEach-Object { "$_" })
+        $c = $LASTEXITCODE
+        $ErrorActionPreference = $old
+        if ($c -ne 0) { throw ("gh pr list --state $state for $repo said: " + (($o | Select-Object -Last 2) -join ' ')) }
+        foreach ($h in $o) { if ($h) { $set[$h] = $true } }
+    }
+    return $set
+}
+
+# Removes, in one clone, each worktree whose branch's pull request merged or
+# was closed (finished) and that GitHub no longer has (not in live), with
+# nothing changed or untracked in it and unchanged for quietDays (a lane may
+# still be in one it touched since), then that branch; and each other local
+# branch finished and not live. git worktree remove without --force refuses
+# a worktree with changes, so nothing uncommitted is lost; what it removes
+# is on GitHub in its pull request. Returns what it removed and what it
+# could not, a line each.
+function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$live, [DateTime]$now, [int]$quietDays = 3) {
+    $removed = New-Object System.Collections.Generic.List[string]
+    $refused = New-Object System.Collections.Generic.List[string]
+    $kept = @{}
+    $cur = $null
+    $trees = New-Object System.Collections.Generic.List[object]
+    foreach ($l in @(Invoke-Git $root @('worktree', 'list', '--porcelain')) + @('')) {
+        if ($l -match '^worktree (.+)$') { $cur = @{ path = $Matches[1]; branch = $null }; continue }
+        if ($null -eq $cur) { continue }
+        if ($l -match '^branch refs/heads/(.+)$') { $cur.branch = $Matches[1]; continue }
+        if ($l -eq '') { $trees.Add($cur); $cur = $null }
+    }
+    $top = [IO.Path]::GetFullPath($root).TrimEnd('\', '/')
+    foreach ($t in $trees) {
+        $b = $t.branch
+        if (-not $b) { continue }
+        $here = [IO.Path]::GetFullPath($t.path).TrimEnd('\', '/')
+        if ($here -eq $top) { $kept[$b] = $true; continue }
+        if (-not $finished.ContainsKey($b) -or $live.ContainsKey($b)) { $kept[$b] = $true; continue }
+        if (-not (Test-Path -LiteralPath $t.path)) {
+            # Its folder is gone already: prune takes the entry away.
+            continue
+        }
+        $dirty = @(Invoke-Git $t.path @('status', '--porcelain') | Where-Object { $_ }).Count
+        if ($dirty) { $kept[$b] = $true; $refused.Add(('{0}: {1} changed file(s), kept' -f (Get-ShownPath $root $t.path), $dirty)); continue }
+        $gitDir = @(Invoke-Git $t.path @('rev-parse', '--absolute-git-dir'))[0]
+        $last = @('HEAD', 'index' | ForEach-Object { Join-Path $gitDir $_ } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc }) + @((Get-Item -LiteralPath $t.path).LastWriteTimeUtc) | Sort-Object | Select-Object -Last 1
+        if (($now.ToUniversalTime() - $last).TotalDays -lt $quietDays) { $kept[$b] = $true; continue }
+        try { Invoke-Git $root @('worktree', 'remove', $t.path) | Out-Null }
+        catch { $kept[$b] = $true; $refused.Add(('{0}: git would not remove it: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
+        $removed.Add(('worktree {0} on {1}' -f (Get-ShownPath $root $t.path), $b))
+    }
+    Invoke-Git $root @('worktree', 'prune') | Out-Null
+    foreach ($b in @(Invoke-Git $root @('for-each-ref', '--format=%(refname:short)', 'refs/heads') | Where-Object { $_ })) {
+        if ($kept.ContainsKey($b) -or -not $finished.ContainsKey($b) -or $live.ContainsKey($b)) { continue }
+        # A squash merge leaves the branch looking unmerged to -d.
+        try { Invoke-Git $root @('branch', '-D', $b) | Out-Null; $removed.Add("branch $b") }
+        catch { $refused.Add(('branch {0}: {1}' -f $b, $_.Exception.Message)) }
+    }
+    return [pscustomobject]@{ Removed = $removed.ToArray(); Refused = $refused.ToArray() }
+}
+
 if ($Load) { return }
 
 # =============================================================== read ===
@@ -333,7 +429,7 @@ if ($Install -or $Uninstall) {
     $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
     if ($have) { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false }
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Hands this clone''s worktrees, stashes and branches to GitHub for the weekly review (#3534). scripts\dev\Report-Clone.ps1.' | Out-Null
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Removes this clone''s finished worktrees and branches (#8915), then hands its worktrees, stashes and branches to GitHub for the weekly review (#3534). scripts\dev\Report-Clone.ps1.' | Out-Null
     Say "the task $taskName runs $self every day at 7:40 AM as $me, and when One comes on after a missed time" 'Green'
     Say '  sending the first report now' 'DarkGray'
 }
@@ -341,6 +437,23 @@ if ($Install -or $Uninstall) {
 # =============================================================== send ===
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Die 'there is no git here.' }
 $dir = if ($Clone) { $Clone } else { Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
+# Before the report, what has finished goes (#8915). -OutFile is a look
+# before sending, so it changes nothing.
+if (-not $OutFile) {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Die 'there is no gh here to read which pull requests have finished.' }
+    $sets = @(@{ Dir = $dir; Repo = $GitHubRepo })
+    $engineDir = Join-Path $dir 'engine/skymp'
+    if (Test-Path -LiteralPath (Join-Path $engineDir '.git')) { $sets += @{ Dir = $engineDir; Repo = 'ThornswoodRP/skymp' } }
+    foreach ($s in $sets) {
+        try {
+            Invoke-Git $s.Dir @('fetch', '--prune', '--quiet', 'origin') | Out-Null
+            $done = Remove-FinishedWork $s.Dir (Get-FinishedHeads $s.Repo) (Get-LiveHeads $s.Dir) (Get-Date)
+        } catch { Die ('finished work in ' + $s.Repo + ' could not be cleared: ' + $_.Exception.Message) }
+        Say ('{0}: removed {1} finished worktree(s) and branch(es)' -f $s.Repo, $done.Removed.Count) 'Green'
+        foreach ($l in $done.Removed) { Say "  $l" 'DarkGray' }
+        foreach ($l in $done.Refused) { Say "  kept $l" 'Yellow' }
+    }
+}
 try { $report = New-CloneReport $dir } catch { Die ('the clone could not be read: ' + $_.Exception.Message) }
 $json = $report | ConvertTo-Json -Depth 8 -Compress
 if ($OutFile) {

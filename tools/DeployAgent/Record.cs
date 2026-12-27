@@ -24,6 +24,11 @@ public sealed class DeployRecord
     [JsonPropertyName("from")] public string From { get; set; } = "";
 }
 
+/// <summary>Lines a game server's own log said, quoted for a deploy
+/// (#5268): what they are, and the lines as the log has them. They go where
+/// only the gate reads them, never into the deploy's served log.</summary>
+public delegate void Quote(string what, IReadOnlyList<string> lines);
+
 public static class Records
 {
     static readonly Regex PartShape = new(@"^[A-Za-z0-9][A-Za-z0-9._-]*$");
@@ -35,6 +40,18 @@ public static class Records
         var leaf = root.Replace('\\', '/').TrimEnd('/').Split('/')[^1];
         if (!PartShape.IsMatch(leaf)) throw new ArgumentException($"cannot name a part after the folder {root}");
         return leaf.ToLowerInvariant();
+    }
+
+    /// <summary>The commit of the Release the server runs, from the record
+    /// beside it, or "" when there is none to read.</summary>
+    public static string Running(Server s)
+    {
+        try
+        {
+            var c = JsonSerializer.Deserialize<DeployRecord>(File.ReadAllBytes(Path.Combine(s.DataDir(), "thornswood-deploy.json")))?.Commit ?? "";
+            return Regex.IsMatch(c, "^[0-9a-f]{40}$") ? c : "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or JsonException) { return ""; }
     }
 
     /// <summary>Leaves the record beside what the server runs, in the store's
@@ -77,7 +94,8 @@ public static class Records
     /// <summary>Leaves a deploy's log in the server's data folder, served on
     /// its resources port, as deploy-&lt;id&gt;.log, the newest ten kept, and
     /// hands back the address a Deployment's log_url names ("" when none).
-    /// Addresses in server.log lines are taken out before they reach it.</summary>
+    /// It holds the agent's own lines only: what the server's log said is
+    /// kept apart (PublishQuotes, #5268).</summary>
     public static string PublishLog(Server s, string id, IEnumerable<string> lines)
     {
         string dir;
@@ -91,17 +109,55 @@ public static class Records
     /// folder on the box served to the outside), named by the Deployment.</summary>
     public static string PublishLog(string dir, string logBase, string id, IEnumerable<string> lines)
     {
-        if (dir == "") return "";
-        var name = $"deploy-{id}.log";
+        if (dir == "" || KeepLog(dir, id, lines, 10) != "") return "";
+        return logBase == "" ? "" : logBase.TrimEnd('/') + "/" + $"deploy-{id}.log";
+    }
+
+    /// <summary>Writes a Deployment's log into a folder as deploy-&lt;id&gt;.log
+    /// and keeps the newest there. "" when it was written, else why not.</summary>
+    public static string KeepLog(string dir, string id, IEnumerable<string> lines, int keep)
+    {
+        try
+        {
+            Files.WriteWhole(Path.Combine(dir, $"deploy-{id}.log"), Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"));
+            var old = new DirectoryInfo(dir).EnumerateFiles("deploy-*.log").Where(f => LogName.IsMatch(f.Name))
+                .OrderByDescending(f => f.LastWriteTimeUtc).Skip(keep);
+            foreach (var f in old) f.Delete();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
+        return "";
+    }
+
+    /// <summary>The folder beside the server, under its root, that nothing
+    /// serves: door.log and deleted-characters.json are kept there too.</summary>
+    public const string PrivateDir = "private";
+    static readonly Regex QuotesShape = new(@"^deploy-([A-Za-z0-9._-]+)\.server\.log$");
+    public static string QuotesName(string id) => $"deploy-{id}.server.log";
+
+    /// <summary>Keeps what a deploy quoted from a game server's own log
+    /// (Quote) in the server's private folder as deploy-&lt;id&gt;.server.log,
+    /// the newest ten kept (#5268). The data folder, where the deploy's log
+    /// goes, is served to anybody, and a server's lines carry Discord ids,
+    /// character and game data, and addresses. This folder is served by
+    /// nothing; Get-Logs brings the file down through the gate. "" when it
+    /// was written, else why not.</summary>
+    public static string PublishQuotes(Server s, string id, IReadOnlyList<string> lines)
+    {
+        if (lines.Count == 0) return "";
+        // The name is a plain file name, never a path, so it stays in the
+        // private folder whatever the Deployment id says.
+        var name = QuotesName(id);
+        if (!QuotesShape.IsMatch(name)) return "the Deployment id " + id + " does not make a file name, so nothing was kept";
+        var dir = Path.Combine(s.Env.Root, PrivateDir);
         try
         {
             Files.WriteWhole(Path.Combine(dir, name), Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"));
-            var old = new DirectoryInfo(dir).EnumerateFiles("deploy-*.log").Where(f => LogName.IsMatch(f.Name))
+            var old = new DirectoryInfo(dir).EnumerateFiles("deploy-*.server.log").Where(f => QuotesShape.IsMatch(f.Name))
                 .OrderByDescending(f => f.LastWriteTimeUtc).Skip(10);
             foreach (var f in old) f.Delete();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
-        return logBase == "" ? "" : logBase.TrimEnd('/') + "/" + name;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
+        return "";
     }
 
     static readonly Regex StepsName = new(@"^deploy-([A-Za-z0-9._-]+)\.after\.json$");

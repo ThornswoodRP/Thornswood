@@ -130,6 +130,8 @@ Yes 'there is no -TaskName any more, since there is no task' ($text -notmatch '\
 # ---- 2. Remove-RunnerWatchers, for real on scratch tasks ----------------------------
 Write-Host ''
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task parts need Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -156,11 +158,11 @@ if (-not $lib) {
             $said = @(Remove-RunnerWatchers $prefix | ForEach-Object { "$_" })
             $said | ForEach-Object { Write-Host "  said: $_" }
             foreach ($n in $goes) {
-                Yes ("Remove-RunnerWatchers takes off '" + $n.Substring($prefix.Length - 6) + "'") (-not (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue))
+                Yes ("Remove-RunnerWatchers takes off '" + $n.Substring($prefix.Length - 6) + "'") (-not (Test-ScratchTask $n))
                 Yes '  and says so' (@($said | Where-Object { $_ -eq ('took off the priority watcher task ' + $n + ' (#1969)') }).Count -eq 1)
             }
             foreach ($n in $stays) {
-                Yes ("  leaves '" + $n.Substring($prefix.Length - 6) + "' alone") ([bool](Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue))
+                Yes ("  leaves '" + $n.Substring($prefix.Length - 6) + "' alone") (Test-ScratchTask $n)
             }
             Yes '  and says nothing failed' (@($said | Where-Object { $_ -like 'COULD NOT*' }).Count -eq 0)
             $again = @(Remove-RunnerWatchers $prefix | ForEach-Object { "$_" })
@@ -168,10 +170,10 @@ if (-not $lib) {
         }
     }
     finally {
-        foreach ($n in $goes + $stays) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
+        Remove-ScratchTask ($goes + $stays)
     }
     if ($skip) { Write-Host ('SKIP  ' + $skip) }
-    Yes 'the scratch tasks are gone again' (@($goes + $stays | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue }).Count -eq 0)
+    Yes 'the scratch tasks are gone again' (@($goes + $stays | Where-Object { Test-ScratchTask $_ }).Count -eq 0)
 }
 
 # ---- 3. what the watcher could do, measured --------------------------------------------
@@ -235,7 +237,10 @@ try {
                               -Principal $mine -ErrorAction Stop | Out-Null
     } catch { $skip = 'a task could not be registered for ' + $me + ': ' + $_.Exception.Message }
     if (-not $skip) {
-        Write-Host ('a scratch task at priority ' + (Get-ScheduledTask -TaskName $name).Settings.Priority + ', ' + $name)
+        # Read by name through the Task Scheduler's own interface: the
+        # Get-ScheduledTask cmdlet walks every task, and the walk fails when a
+        # harness beside this one removes its own task (#7414, #7849).
+        Write-Host ('a scratch task at priority ' + (Get-ScratchTaskFolder).GetTask($name).Definition.Settings.Priority + ', ' + $name)
         Start-ScheduledTask -TaskName $name
         for ($i = 0; $i -lt 40 -and -not $child; $i++) {
             Start-Sleep -Milliseconds 500
@@ -256,11 +261,12 @@ try {
     }
 }
 finally {
-    Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
-    if ($child) { Stop-Process -Id ([int]$child.ProcessId) -Force -ErrorAction SilentlyContinue }
+    Remove-ScratchTask $name
+    # By its mark, as CIM read it: the task's end may have ended it already,
+    # and Windows gives a freed number to the next process that starts (#7922).
+    if ($child) { Stop-MarkedProcess (Get-ProcessMark $child) }
 }
 if ($skip) { Write-Host ('SKIP  ' + $skip) }
-Yes 'the scratch task is gone again' (-not (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue))
+Yes 'the scratch task is gone again' (-not (Test-ScratchTask $name))
 if ($child) { Yes '  and so is its process' (-not (Get-Process -Id ([int]$child.ProcessId) -ErrorAction SilentlyContinue)) }
 Done

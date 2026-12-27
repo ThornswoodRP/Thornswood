@@ -152,7 +152,7 @@ Write-Host 'the command line the scheduled task runs:'
 $root = Join-Path $script:temp 'root'
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 $logPath = Join-Path $root 'voice.log'
-# The log writer the task runs voice under (#2166, tests\test-roll-log.ps1
+# The log writer the task runs voice under (#2166, tests\test-service-log-lines.ps1
 # drives it). The real one, beside the stand-in, so the relay line is shown to
 # reach node through the whole line the box runs and not a line without it.
 $writerPath = Join-Path $root 'server-log.js'

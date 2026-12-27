@@ -1,10 +1,11 @@
 # Issue #2454: the outfits fitted to the covered bodies are built by
 # Build-Generated from the collection's BodySlide projects, not shipped as
-# meshes built on some other machine. Nothing is built from Immersive Armors
-# (Patrick, 17 Oct: used as-is through the collection, nothing built from it is
-# redistributed), and its 18 .tri morphs no longer ship. The travel clothes and
-# the executioner come with the collection revision. No game folder needed;
-# under a second.
+# meshes built on some other machine. Since 14 Dec 2026 (#4571) every set of
+# the outfit projects records\generated.json names is built in the ship root
+# and shipped, Immersive Armors' among them: its authors said yes to Patrick,
+# which lifts his ruling of 17 Oct that nothing built from it is handed on.
+# Its 18 .tri morphs still never ship: no build makes a morph file. No game
+# folder needed; under a second.
 $env:THORNSWOOD_HARNESS = '1'
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
@@ -19,23 +20,27 @@ function Refuses([string]$what, [scriptblock]$do, [string]$like = '*') {
     if ($msg -and $msg -notlike $like) { Write-Host "      said: $msg" }
 }
 
-# Patrick, 17 Oct (relayed by Smeagle): Immersive Armors is used as-is through
-# the collection and nothing built from it is redistributed. No Immersive
-# Armors set is built, and nothing in its Bosmer armour folder is ours.
+# The outfit projects are named in the list, Immersive Armors' and the
+# travel clothes' and the executioner's among them, and the files they build
+# are listed by path for Ship-Rules, which ships each as ours.
 $folder = 'Data\meshes\armor\bosmerarmormaty743\'
 $real = Get-GeneratedBuildList (Join-Path $Repo 'records\generated.json')
-Yes 'records\generated.json builds no Immersive Armors set' (@($real.Outfits | Where-Object { $_ -like 'IA *' -or $_ -like '*Bosmer*' }).Count -eq 0)
-Yes '  and no outfit yet: the travel clothes and the executioner wait for the collection revision' ($real.Outfits.Count -eq 0)
+$listed = @([IO.File]::ReadAllLines((Join-Path $Repo 'records\generated-outfits.txt')) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+Yes 'records\generated.json names no outfit set one by one: the projects build them' ($real.Outfits.Count -eq 0)
 Yes '  and the bodies are unchanged' ($real.Sets.Count -eq 3 -and $real.Sets -contains 'CBBE 3BBB Amazing NeverNude')
 Yes '  no slider is moved for an outfit' (@($real.Outfits | Where-Object { $real.Sliders.ContainsKey($_) }).Count -eq 0)
-
-Yes 'Ship-Rules names no fitted outfit file yet' (@($ShipGeneratedOutfitFiles).Count -eq 0)
-Yes '  and no generated pattern reaches the Bosmer armour folder' (@($ShipGeneratedPatterns | Where-Object { $_ -like ($folder + '*') }).Count -eq 0)
-foreach ($n in 'torsof_0.nif', 'cape\fullcapef_1.nif', 'boots.tri', 'bracersengravedf.tri', 'cape\fullcapef.tri', '1stpersonarmortorso.tri', 'wildhunt\hunttorso.tri') {
-    Yes "  $n does not ship" ((Test-ShipNotOurs ($folder + $n)) -and -not (Test-ShipOurs ($folder + $n)))
+Yes ('Ship-Rules names every outfit file records\generated-outfits.txt lists ({0})' -f $listed.Count) ($listed.Count -gt 1000 -and $ShipGeneratedOutfitFiles.Count -eq $listed.Count)
+foreach ($n in 'torsof_0.nif', 'cape\fullcapef_1.nif') {
+    Yes "  Immersive Armors' $n ships as ours now" ((Test-ShipOurs ($folder + $n)) -and -not (Test-ShipNotOurs ($folder + $n)) -and -not (Test-ShipPermissionHeld ($folder + $n)))
 }
-Yes '  no Bosmer file is left on the built-until-1259 list' (@($ShipBuiltUntil1259 | Where-Object { $_ -like ($folder + '*') }).Count -eq 0)
-Yes '  and the folder is held in permission-held.txt on that ruling' ((Test-ShipPermissionHeld ($folder + 'torso.tri')) -and @($ShipPermissionHeld | Where-Object { $_.Path -ieq $folder -and $_.Reason -match 'as-is through the collection' }).Count -eq 1)
+foreach ($n in 'boots.tri', 'bracersengravedf.tri', 'cape\fullcapef.tri', '1stpersonarmortorso.tri', 'wildhunt\hunttorso.tri') {
+    Yes "  but its morph $n never does" ((Test-ShipNotOurs ($folder + $n)) -and -not (Test-ShipOurs ($folder + $n)))
+}
+foreach ($n in 'Data\meshes\armor\travel clothes\clothes\3clothesf_0.nif', 'Data\meshes\MCE\clothes\executioner\f\body_1.nif') {
+    Yes "  $n, which shipped until #1259 built on another machine, ships as built here" ((Test-ShipGenerated $n) -and (Test-ShipOurs $n))
+}
+Yes '  and the built-until-1259 list is gone' (-not (Test-Path -LiteralPath (Join-Path $Repo ('scripts\release\built-until-' + '1259.txt'))) -and -not (Get-Variable -Name ShipBuiltUntil1259 -ErrorAction SilentlyContinue))
+Yes '  and no hold is left on the Bosmer folder' (@($ShipPermissionHeld | Where-Object { $_.Path -ieq $folder }).Count -eq 0)
 
 # What a set writes, as Build-Generated and Ship-Rules both read it.
 $set = [pscustomobject]@{ Name = 'Common Clothes 1'; OutputPath = 'meshes\armor\travel clothes\clothes'; OutputFile = '1clothesf'; GenWeights = $true }
@@ -87,13 +92,17 @@ $prov = Get-Content -LiteralPath (Join-Path $Repo 'records\asset-provenance.json
 $rows = @($prov.notInRepo)
 function RowOf([string]$like) { @($rows | Where-Object { $_.path -like $like }) }
 Yes 'the register no longer counts 140 built meshes as one row' ((RowOf 'The 140 outfit meshes*').Count -eq 0)
-$tc = @(RowOf 'The 120 travel clothes meshes*')
-Yes '  the 120 travel clothes have a row naming Nexus 83980 and 21305' ($tc.Count -eq 1 -and $tc[0].source -like '*83980*' -and $tc[0].source -like '*21305*' -and $tc[0].issue -eq 2454)
-$ex = @(RowOf 'The 2 executioner meshes*')
-Yes '  the executioner has a row with MCE''s licence (Nexus 44666, CC BY-NC-SA 4.0) and its credit' ($ex.Count -eq 1 -and $ex[0].source -like '*44666*' -and $ex[0].licence -like '*Attribution-NonCommercial-ShareAlike 4.0*' -and $ex[0].attribution -like '*Parapets*')
-Yes '  and no row for a Bosmer build, since none is made or handed on' ((RowOf 'The 18 Bosmer*').Count -eq 0)
-$counted = 0; foreach ($r in @($tc) + @($ex)) { if ($r.path -match '^The (\d+) ') { $counted += [int]$Matches[1] } }
-Yes ('  the rows for built-until-1259 count its {0} lines' -f $ShipBuiltUntil1259.Count) ($counted -eq $ShipBuiltUntil1259.Count)
+Yes '  nor the 122 built until #1259' ((RowOf 'The 120 travel clothes meshes*').Count -eq 0 -and (RowOf 'The 2 executioner meshes*').Count -eq 0)
+$tc = @(RowOf 'The Common Clothes and Armors outfits*')
+Yes '  Common Clothes and Armors has a row naming Nexus 83980 and 21305, on the authors'' word' ($tc.Count -eq 1 -and $tc[0].source -like '*83980*' -and $tc[0].source -like '*21305*' -and $tc[0].status -eq 'agreed-not-written')
+$ex = @(RowOf 'The More Craftable Equipment outfits*')
+Yes '  More Craftable Equipment has a row with its licence (Nexus 44666, CC BY-NC-SA 4.0) and its credit' ($ex.Count -eq 1 -and $ex[0].source -like '*44666*' -and $ex[0].licence -like '*Attribution-NonCommercial-ShareAlike 4.0*' -and $ex[0].attribution -like '*Parapets*')
+$ia = @(RowOf 'The Immersive Armours outfits*')
+Yes '  Immersive Armours has a row naming Hothtrooper44 and Jeir, on the authors'' word' ($ia.Count -eq 1 -and $ia[0].creator -like '*Hothtrooper44*' -and $ia[0].creator -like '*Jeir*' -and $ia[0].status -eq 'agreed-not-written')
+$vn = @(RowOf "The refits of Skyrim's own armour and clothes*")
+Yes '  and the refits of Skyrim''s own outfits are Patrick''s decision, with no leave from Bethesda' ($vn.Count -eq 1 -and $vn[0].status -eq 'owner-decision' -and $vn[0].creator -like '*Bethesda*')
+$cover = @($listed | Where-Object { $r = $_; -not @(@($tc) + @($ex) + @($ia) + @($vn) | Where-Object { $e = $_; @($e.paths | Where-Object { $r -like $_ }).Count -gt 0 }).Count })
+Yes ('  every outfit file is covered by one of those rows ({0} not)' -f $cover.Count) ($cover.Count -eq 0)
 
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
 if ($fail) { exit 1 }

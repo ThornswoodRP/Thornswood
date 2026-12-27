@@ -36,7 +36,11 @@
       first line is "Test task:" or "Roadmap:" keeps its own shape and is
       not measured. A stranger's report and a bot's text are not measured,
       and neither is a staff notice (an issue labelled "notice: staff",
-      #5187): its body is the notice, up to 1800 characters.
+      #5187): its body is the notice, up to 1800 characters. The body of a
+      notice for everybody (labelled "notice: updates", "notice:
+      announcements", "notice: discord" or "notice: event", #7523) is what
+      the bot says in Discord, with the Discord link and channel links it
+      needs, so only its title is held to these rules.
   Nothing made before $Floor is read: that is the re-file's work (#3692).
 
   The token is the workflow's own GITHUB_TOKEN (issues: read). Nothing here
@@ -130,9 +134,13 @@ function Find-NotPlain {
     $comments = @(Get-PlainPages ('issues/comments?since=' + $stamp) | Where-Object { ([string]$_.html_url) -notmatch '/pull/\d+#' -and (& $isNew $_) })
     $found = @()
     foreach ($i in $issues) {
-        $b = @(Test-Plain -Text ([string]$i.title + "`n" + [string]$i.body) -Team $false)
+        $labels = @($i.labels | ForEach-Object { if ($_ -is [string]) { $_ } else { [string]$_.name } })
+        # A notice for everybody (#7523) is Discord's text, links and all:
+        # only its title is read.
+        $said = @($labels | Where-Object { $_ -in 'notice: updates', 'notice: announcements', 'notice: discord', 'notice: event' }).Count -gt 0
+        $b = @(Test-Plain -Text ([string]$i.title + $(if ($said) { '' } else { "`n" + [string]$i.body })) -Team $false)
         # The title is one line; only the body is held to the length.
-        $notice = @($i.labels | ForEach-Object { if ($_ -is [string]) { $_ } else { [string]$_.name } }) -contains 'notice: staff'
+        $notice = $said -or ($labels -contains 'notice: staff')
         $len = @(Test-Plain -Text ([string]$i.body) -Team ((Test-Team $i) -and -not $notice))
         $all = @($b + @($len | Where-Object { $_ -like 'longer*' }) | Select-Object -Unique)
         if ($all.Count) { $found += [pscustomobject]@{ Kind = 'issue'; Number = [int]$i.number; Where = ('issue #' + $i.number); Rules = $all } }

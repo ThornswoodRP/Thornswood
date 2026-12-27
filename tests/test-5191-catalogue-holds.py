@@ -27,6 +27,8 @@ Then it holds Build-NpcPopulation.py's build() to:
      its records is read.
   4. A place the policy names that no plugin has stops it.
   5. The builder names no way into the Last plugin's records.
+     (What that plugin switches in Kolbjorn Barrow, #9928, is told to it the
+     same way: tests/test-9740-kolbjorn-dig.js.)
 
 And Build-ResourceLocations.py, which reads the Last plugin as it is (it
 switches placed things off), is a step of the chain after the catalogue,
@@ -239,6 +241,8 @@ try:
     root = os.path.join(tmp, 'repo')
     shutil.copytree(os.path.join(ROOT, 'scripts', 'dev'), os.path.join(root, 'scripts', 'dev'),
                     ignore=shutil.ignore_patterns('__pycache__'))
+    os.makedirs(os.path.join(root, 'scripts', 'mods'))
+    shutil.copy(os.path.join(ROOT, 'scripts', 'mods', 'kolbjorn_dig.py'), os.path.join(root, 'scripts', 'mods'))
     for rel, doc in (('game/data/npc-population.json', built), ('game/data/hunts.json', {'hunts': {}}),
                      ('game/data/waters.json', {'where': {}, 'waters': {}}),
                      ('game/gamemode-tables/FISH_BY_BASE.json', {}), ('game/gamemode-tables/GAME_BY_BASE.json', {})):

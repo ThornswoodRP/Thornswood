@@ -53,6 +53,7 @@ $tokens = $null; $errors = $null
 Yes 'Fetch-Backups.ps1 parses' ($errors.Count -eq 0)
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: they are about Windows drive paths (C:\... whole, C:... drive-relative) and a scheduled task, which only Windows has'
     Done
@@ -111,21 +112,21 @@ try {
 
     $code = Run @('-Schedule', '-TaskName', $task, '-To', ($drive + 'UsersyouDownloadsThornswood-Repolocalbackups'), '-NoPause')
     Yes ("-Schedule with a drive-relative -To is refused (exit {0})" -f $code) (($code -eq 1) -and (Said 'not a whole path'))
-    Yes '  no task registered' (-not (Get-ScheduledTask -TaskName $task -EA SilentlyContinue))
+    Yes '  no task registered' (-not (Test-ScratchTask $task))
     Yes '  no scripts copied' (-not (Test-Path -LiteralPath (Join-Path $app 'Thornswood\Backups-Fetch')))
     Yes '  nothing made where it ran' ((MadeHere) -eq 0)
 
     $whole = Join-Path $root 'backups'
     $code = Run @('-Schedule', '-TaskName', $task, '-To', $whole, '-KeyFile', ($drive + 'key.txt'), '-NoPause')
     Yes ("-Schedule with a drive-relative -KeyFile is refused (exit {0})" -f $code) (($code -eq 1) -and (Said 'KeyFile is not a whole path'))
-    Yes '  no task registered' (-not (Get-ScheduledTask -TaskName $task -EA SilentlyContinue))
+    Yes '  no task registered' (-not (Test-ScratchTask $task))
     Yes '  no scripts copied' (-not (Test-Path -LiteralPath (Join-Path $app 'Thornswood\Backups-Fetch')))
 
     $code = Run @('-To', $whole, '-PruneOnly', '-NoPause')
     Yes ("a whole -To still works with -PruneOnly (exit {0})" -f $code) (($code -eq 0) -and (Test-Path -LiteralPath (Join-Path $whole 'fetch.log')))
     if ($code -ne 0) { Show }
 } finally {
-    if (Get-ScheduledTask -TaskName $task -EA SilentlyContinue) { Unregister-ScheduledTask -TaskName $task -Confirm:$false -EA SilentlyContinue }
+    Remove-ScratchTask $task
     Remove-Item -LiteralPath $root -Recurse -Force -EA SilentlyContinue
 }
 Done

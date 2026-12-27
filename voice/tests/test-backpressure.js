@@ -36,6 +36,14 @@
 // times a second, so the measurement does not depend on anything the service
 // chooses to report about itself.
 //
+// No check here is judged by the clock (#9139). A busy runner gives this
+// process and the service a fraction of their turns, and checks that allowed
+// so many seconds, or took "backed up" to be two samples with something
+// queued, failed there on a service that was right. What is waited for is
+// counted in turns the two of them have taken (until), what is measured over
+// time is measured over the position ticks the service ran, and a socket is
+// stuck when the service has ticked STUCK_TICKS times without its drain.
+//
 // Read only. Nothing outside the temp folder is touched.
 'use strict';
 const fs = require('fs');
@@ -73,11 +81,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MB = (n) => (n / 1048576).toFixed(2) + ' MB';
 
 /*
-  How long any one answer is waited for before the wait gives up and says
-  what did not come. Each check waits for the thing it reads (#1926), so this
-  only ends a wait on a service that is stuck, as listening() does.
+  How many turns a wait is given before it gives up and says what did not
+  come (see until). About 15 s on an idle machine, and as long as the same
+  work takes on a busy one.
 */
-const BOUND_MS = 15000;
+const TURNS = 60;
+// The position ticks a socket goes without a drain before it counts as stuck.
+const STUCK_TICKS = 10;
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-backpressure-'));
 fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
@@ -144,25 +154,49 @@ function joinToken(port, pid) {
 */
 function probe() {
   const net = require('net');
-  const socks = new Set();
+  // Each socket written to, by its far port: the tick it was first refused
+  // on since its last drain, and at how many ticks it still had something
+  // queued, which are the ticks the service may skip it on.
+  const socks = new Map();
   let falses = 0;
+  // The position ticks the service has run (#9162): its one 200 ms timer.
+  let ticks = 0;
+  const every = global.setInterval;
+  global.setInterval = function (fn, ms) {
+    if (ms === 200 && typeof fn === 'function') {
+      const run = fn;
+      fn = function () {
+        ticks++;
+        for (const [s, k] of socks) if (!s.destroyed && s.writableLength > 0) k.behind++;
+        return run.apply(this, arguments);
+      };
+    }
+    return every.apply(this, [fn, ms].concat(Array.prototype.slice.call(arguments, 2)));
+  };
   const write = net.Socket.prototype.write;
   net.Socket.prototype.write = function () {
-    socks.add(this);
+    let k = socks.get(this);
+    if (!k) {
+      k = { port: this.remotePort, since: null, behind: 0 };
+      socks.set(this, k);
+      this.on('drain', () => { k.since = null; });
+    }
     const ok = write.apply(this, arguments);
-    if (ok === false) falses++;
+    if (ok === false) { falses++; if (k.since === null) k.since = ticks; }
     return ok;
   };
   setInterval(() => {
     let queue = 0;
-    for (const s of socks) {
+    const each = {};
+    for (const [s, k] of socks) {
       if (s.destroyed) { socks.delete(s); continue; }
       if (s.writableLength > queue) queue = s.writableLength;
+      each[k.port] = { queue: s.writableLength, stuck: k.since === null ? 0 : ticks - k.since, behind: k.behind };
     }
     if (global.gc) global.gc();
     const m = process.memoryUsage();
     process.stdout.write('PROBE ' + JSON.stringify({
-      at: Date.now(), queue: queue, falses: falses,
+      at: Date.now(), queue: queue, falses: falses, ticks: ticks, socks: each,
       held: m.heapUsed + m.external, rss: m.rss
     }) + String.fromCharCode(10));
   }, 250).unref();
@@ -173,42 +207,28 @@ let srv = null;
 let log = '';
 const probes = [];
 let partial = '';
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -217,18 +237,26 @@ function listening(srv, port) {
 }
 async function start() {
   SITE = SITE || await siteThatSaysYes();
-  PORT = await freePort('127.0.0.1');
-  BASE = 'http://127.0.0.1:' + PORT;
   srv = spawn(process.execPath, ['--expose-gc', '-r', path.join(dir, 'probe.js'), 'voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT),
+      THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_VOICE_BIND: '127.0.0.1',
       THORNSWOOD_SITE: SITE,
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
       THORNSWOOD_CHAT_BURST: String(CHAT_BURST),
       THORNSWOOD_CHAT_REFILL_MS: String(CHAT_REFILL_MS),
       THORNSWOOD_CHAT_RANGE: '',
+      // The ceiling is what this measures, reached here by one sender's
+      // signalling. Each sender's allowance (#4532) keeps one sender under
+      // it, and test-4532-signal-flood.js holds that, so it is set out of
+      // the way here.
+      THORNSWOOD_SIGNAL_BURST: '1000000',
+      // Nor the closing of a socket that has answered no ping for 75 s, which
+      // test-keepalive.js holds. The sockets here answer none, and on a busy
+      // machine this runs longer than that: the first was closed for silence
+      // and counted as the one closed at the ceiling (#9139).
+      THORNSWOOD_VOICE_SILENT_MS: String(24 * 3600 * 1000),
     }),
   });
   srv.stdout.on('data', (d) => {
@@ -244,7 +272,8 @@ async function start() {
     }
   });
   srv.stderr.on('data', (d) => { log += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
+  BASE = 'http://127.0.0.1:' + PORT;
 }
 
 let feeding = null;
@@ -305,18 +334,27 @@ function bodyOf(n) {
   }))) });
 }
 const BODY = bodyOf(0);
-// The newest feed sent, so its answer can be waited for once the feeding stops.
-let lastFeed = Promise.resolve();
-function feed() {
-  lastFeed = fetch(BASE + '/positions', { method: 'POST', body: bodyOf(++step) }).catch(() => { });
-  return lastFeed;
+// The feeds the service has not answered yet, waited out once the feeding stops.
+let unanswered = 0;
+// How many feeds the service has answered (#9162).
+let fed = 0;
+function feed() { return post(bodyOf(++step)); }
+function post(body) {
+  unanswered++;
+  return fetch(BASE + '/positions', { method: 'POST', body: body })
+    .then(() => { fed++; }, () => { }).then(() => { unanswered--; });
 }
 
 /* Resolves once the probe has printed n more samples, each taken after the
    one before, so what it reports covers the moment this was called. */
 function probed(n) {
   const from = probes.length;
-  return until('probe samples', () => probes.length >= from + n, BOUND_MS);
+  return until('probe samples', () => probes.length >= from + n);
+}
+/* What the newest sample says of one socket the harness holds. */
+function seen(s) {
+  const p = probes[probes.length - 1];
+  return (p && p.socks[s.port]) || { queue: 0, stuck: 0, behind: 0 };
 }
 
 const opened = [];
@@ -328,6 +366,7 @@ async function open(pid) {
   return new Promise((resolve, reject) => {
     const key = crypto.randomBytes(16).toString('base64');
     const s = net.connect(PORT, '127.0.0.1', () => {
+      s.port = s.localPort;
       s.write('GET / HTTP/1.1\r\n' +
               'Host: 127.0.0.1:' + PORT + '\r\n' +
               'Upgrade: websocket\r\n' +
@@ -347,11 +386,11 @@ async function open(pid) {
       // Anything that came in the same read as the handshake is kept for
       // whoever reads this socket next.
       s.rest = head.slice(at + 4);
-      clearTimeout(late); resolve(s);
+      resolve(s);
     };
     s.on('data', onData);
     s.on('error', () => { });
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 
@@ -404,13 +443,26 @@ function read(s, onMsg) {
   s.resume();
 }
 
-async function until(what, cond, ms) {
-  const from = Date.now();
-  while (Date.now() - from < ms) {
+/*
+  Waits for cond, and gives up once both ends have had the turns to make it
+  so, not once so many seconds have gone (#9139). A turn is this process
+  having come round to find a new probe sample from the service: the service
+  has been round its loop, position tick included, since the last one, and
+  this process has read what came of it. Samples that pile up while this
+  process is held off count as the one turn it took to read them. A service
+  that has stopped ends the wait at once, and one that is up and never comes
+  round again is ended by the harness's own clock (Nightly-Harnesses.ps1).
+*/
+async function until(what, cond, turns) {
+  const most = turns || TURNS;
+  let had = 0, at = probes.length;
+  for (;;) {
     if (await cond()) return true;
-    await sleep(100);
+    if (srv.exitCode !== null || srv.signalCode !== null) { console.log('      the service stopped while this waited for: ' + what); return false; }
+    if (had >= most) { console.log('      gave up after ' + most + ' turns of the service waiting for: ' + what); return false; }
+    await sleep(50);
+    if (probes.length > at) { had++; at = probes.length; }
   }
-  return false;
 }
 
 /*
@@ -459,16 +511,26 @@ yes('only the roster is sent newest-only',
   const R = await open(100000);
   let roster = [];
   const got = [];
+  // How many of them were the whole view, which a tick sends after one it skipped.
+  let wholes = 0;
+  // How many rosters it was sent, and whose rows it holds.
+  let rostersR = 0;
+  // Which ticks its position messages came from. Everybody sent one by a tick
+  // is sent the same "at".
+  const ticksR = [];
+  const table = new Set();
   // The largest position message it was sent, which is how much one tick
   // puts behind a socket that does not read.
   let posBytes = 0;
   const heard = [];
-  // Pongs to its own page pings, and the largest gone list it was sent.
-  let appPongs = 0, mostGone = 0;
+  // Pongs to its own page pings.
+  let appPongs = 0;
   read(R, (m) => {
-    if (m.t === 'peers') roster = m.peers;
-    if (m.t === 'pos' || m.t === 'moved') { got.push(Date.now()); posBytes = Math.max(posBytes, JSON.stringify(m).length); }
-    if (m.t === 'moved' && Array.isArray(m.gone)) mostGone = Math.max(mostGone, m.gone.length);
+    if (m.t === 'peers') { roster = m.peers; rostersR++; }
+    if (m.t === 'pos' || m.t === 'moved') { got.push(Date.now()); ticksR.push(m.at); posBytes = Math.max(posBytes, JSON.stringify(m).length); }
+    if (m.t === 'pos') { wholes++; table.clear(); }
+    if (m.t === 'pos' || m.t === 'moved') for (const pid of Object.keys(m.who)) table.add(Number(pid));
+    if (m.t === 'moved') for (const pid of m.gone) table.delete(Number(pid));
     if (m.t === 'chat') heard.push(m);
     if (m.t === 'pong') appPongs++;
   });
@@ -481,7 +543,7 @@ yes('only the roster is sent newest-only',
   const settleR = () => {
     const n = appPongs;
     send(R, { t: 'ping' });
-    return until('pong', () => appPongs > n, BOUND_MS);
+    return until('pong', () => appPongs > n);
   };
   send(R, { t: 'join', profileId: 100000, name: 'keeps up' });
 
@@ -491,61 +553,75 @@ yes('only the roster is sent newest-only',
 
   /*
     Wait for it to back up. The loopback buffers take the first couple of MB,
-    so the queue inside node only starts once they are full. Two samples in a
-    row with something queued is a socket that is really stuck, not a big
-    write caught halfway through.
+    so the queue inside node only starts once they are full. Stuck is
+    STUCK_TICKS position ticks in a row with no drain. It used to be two
+    samples running with something queued, which on a busy Windows runner was
+    a write still being handed over (#9139): the buffers went on taking the
+    ticks, 3 of the next 28 were refused, and what follows was measured on a
+    socket that was not stuck. The bound is for the buffers, which take tens
+    of ticks to fill.
   */
-  let backedAt = 0;
-  await until('backed up', () => {
-    for (let i = 1; i < probes.length; i++) {
-      if (probes[i].queue > 0 && probes[i - 1].queue > 0) { backedAt = probes[i - 1].at; return true; }
-    }
-    return false;
-  }, 25000);
-  yes('a socket that never reads backs the service up, so the rest of this means something', backedAt > 0);
-  if (!backedAt) { throw new Error('nothing backed up in 25 s. log:\n' + log); }
+  yes('a socket that never reads backs the service up, so the rest of this means something',
+      await until('backed up', () => seen(S).stuck >= STUCK_TICKS, 4 * TURNS));
+  if (!seen(S).stuck) { throw new Error('nothing backed up. log:\n' + log); }
 
-  // Six seconds of it: thirty ticks the old code would have queued. A pause
-  // for time itself, which stays: growth over time is what is measured.
+  // Thirty ticks of it, which the old code would have queued. Counted in
+  // ticks: it was six seconds, in which a busy service runs fewer (#9139).
+  const markS = probes.length - 1;
+  const ticksBefore = probes[markS].ticks;
   const gotBefore = got.length;
-  await sleep(6000);
+  const wholesBefore = wholes, fedBefore = fed, droppedBefore = (await health()).droppedPositions;
+  await until('thirty ticks', () => probes[probes.length - 1].ticks - ticksBefore >= 30);
+  // Everything those ticks sent the one who reads is in once its pong is.
+  await settleR();
   const gotDuring = got.length - gotBefore;
+  const wholesAll = wholes;
   const hStuck = await health();
+  await probed(1);
+  const ticksDuring = probes[probes.length - 1].ticks - ticksBefore;
+  const wholesDuring = wholesAll - wholesBefore;
+  // The ticks that found something still queued for it, since it joined.
+  const behindAll = seen(R).behind;
+  console.log('      the one who keeps up: ' + gotDuring + ' positions (' + wholesDuring + ' whole views) over ' +
+              ticksDuring + ' ticks the service ran, ' + (fed - fedBefore) +
+              ' feeds answered, ' + (hStuck.droppedPositions - droppedBefore) + ' positions dropped');
 
-  const after = probes.filter((p) => p.at >= backedAt);
-  const from = after.find((p) => p.at >= backedAt + 1000) || after[0];
+  const after = probes.slice(markS);
+  const from = after[0];
   const last = after[after.length - 1];
-  const peak = Math.max.apply(null, after.map((p) => p.queue));
-  console.log('      queue ' + MB(from.queue) + ' a second in, ' + MB(last.queue) + ' at the end, peak ' + MB(peak));
-  console.log('      held ' + MB(from.held) + ' a second in, ' + MB(last.held) + ' at the end');
+  // Its own queue, and no end to it once the service has closed it, which an
+  // empty queue would hide.
+  const behindIt = (p) => (p.socks[S.port] ? p.socks[S.port].queue : Infinity);
+  const peak = Math.max.apply(null, after.map(behindIt));
+  console.log('      queue ' + MB(behindIt(from)) + ' to begin with, ' + MB(behindIt(last)) + ' at the end, peak ' + MB(peak));
+  console.log('      held ' + MB(from.held) + ' to begin with, ' + MB(last.held) + ' at the end');
 
   yes('the queue behind it stays under the ceiling', peak <= CEILING);
-  /* Read over a second and a half at each end rather than once, and allowed
-     one position message between them. The queue sits at one message, but a
-     socket is backed only from a tick until the kernel takes what it can, so
-     a single read can land after the drain: on the Windows runner on 25
-     September the read a second in was 0.00 MB, every other one was 0.14 MB,
-     and main went red three runs in a row. The code before #275 put one more
-     message on for every tick, thirty in these six seconds. */
-  const WINDOW = 1500;
-  const early = after.filter((p) => p.at >= from.at && p.at < from.at + WINDOW);
-  const late = after.filter((p) => p.at > last.at - WINDOW);
-  const most = (xs) => Math.max.apply(null, xs.map((p) => p.queue));
-  console.log('      largest queue ' + MB(most(early)) + ' over the first ' + WINDOW + ' ms, ' +
+  /* Read over the first and last seven ticks rather than once, and allowed
+     one position message between them. A single read could land just after a
+     drain: on the Windows runner on 25 September the read a second in was
+     0.00 MB, every other one was 0.14 MB, and main went red three runs in a
+     row. The code before #275 put one more
+     message on for every tick, thirty of them here. */
+  const WINDOW = 7;
+  const early = after.filter((p) => p.ticks <= from.ticks + WINDOW);
+  const late = after.filter((p) => p.ticks >= last.ticks - WINDOW);
+  const most = (xs) => Math.max.apply(null, xs.map(behindIt));
+  console.log('      largest queue ' + MB(most(early)) + ' over the first ' + WINDOW + ' ticks, ' +
               MB(most(late)) + ' over the last, one position message ' + MB(posBytes));
   yes('and stops growing rather than climbing with every tick',
       posBytes > 0 && most(late) - most(early) < posBytes + 64 * 1024);
   /* The memory check waits for the thing it is about (#1991): sends to the
-     stuck socket being refused, thirty of them (the six seconds above in
-     ticks), while the backlog behind it stays drained down to one message.
+     stuck socket being refused, thirty of them (as
+     many as the ticks above), while the backlog behind it stays drained down to one message.
      It used to compare two probes six seconds apart, and on a loaded
      machine a collector or a slow tick landing on either end made that red.
      Now a span with a spike in it is let go and the next thirty refused
-     sends are measured from scratch, inside a generous bound. The code
+     sends are measured from scratch. The code
      before #275 grew 3 to 4 MB over every such span, so it never passes. */
   const REFUSED = 30;
   let base = null, grewBy = null;
-  const flat = await until('the memory flat over ' + REFUSED + ' refused sends', async () => {
+  const flat = hStuck.peers === 2 && await until('the memory flat over ' + REFUSED + ' refused sends', async () => {
     const h = await health();
     const now = probes[probes.length - 1];
     if (!base) { base = { dropped: h.droppedPositions, probe: now }; return false; }
@@ -555,7 +631,7 @@ yes('only the roster is sent newest-only',
     if (drained && grewBy < 1024 * 1024) return true;
     base = { dropped: h.droppedPositions, probe: now };
     return false;
-  }, 8 * BOUND_MS);
+  }, 8 * TURNS);
   console.log('      held grew ' + (grewBy === null ? 'n/a' : MB(grewBy)) + ' over the last ' + REFUSED + ' refused sends');
   yes('and the memory the service holds stops growing with it', flat);
   yes('a stuck socket is not closed for positions alone, they are dropped instead',
@@ -565,18 +641,25 @@ yes('only the roster is sent newest-only',
      instant between a tick and its drain, and a single read can land in that
      instant. */
   yes('health counts it as backed up',
-      await until('one backed', async () => (await health()).backed === 1, 3000));
-  /* Polled as well (#6032). A position is dropped only when a tick finds
-     the socket backed, which is from a write the kernel would not take until
-     its drain, and "backed up" above asks only that node's queue held
-     something on two probes running. So six seconds of it promise no
-     refused send, and on Ubuntu 26 runners twice the one read just after
-     them was 0 while the memory check above, which waits for thirty more,
-     passed. What this checks is that the drops are counted, not how soon. */
+      await until('one backed', async () => (await health()).backed === 1));
   yes('and counts the positions it was not sent',
-      await until('a dropped position', async () => (await health()).droppedPositions > 0, BOUND_MS));
-  yes('somebody who keeps up is still sent positions every tick (' + gotDuring + ' in 6 s)',
-      gotDuring >= 20);
+      await until('a dropped position', async () => (await health()).droppedPositions > 0));
+  /*
+    Counted against the ticks the service ran, not the clock (#9162). It
+    used to want 20 positions in the six seconds, thirty ticks by the wall
+    clock, and on a starved Windows share the service ran a fraction of
+    them: 7 in 6 s there, and with every process stopped four tenths of
+    each half second here, 11 positions over the 13 ticks it ran, none
+    skipped. A tick sends this socket only what moved, and a tick that
+    skips it starts it again from the whole view (sendLossy), so no whole
+    view after its first is no tick skipped. This process is the one that
+    reads, and held off long enough by a busy machine it does not keep up,
+    so what is allowed is one whole view for each tick that found something
+    still queued for it, which the probe counts: none when it kept up.
+  */
+  yes('somebody who keeps up is sent positions on the ticks the service ran and is never skipped (' +
+      gotDuring + ' over ' + ticksDuring + ' ticks, ' + wholesDuring + ' whole views, behind at ' + behindAll + ')',
+      ticksDuring > 0 && gotDuring > 0 && wholesAll - 1 <= behindAll);
 
   /*
     A room filling and emptying at once, which is what a restart looks like
@@ -589,25 +672,40 @@ yes('only the roster is sent newest-only',
   */
   const BURST = CROWD;
   const markR = probes.length;
-  const baseQueue = probes.length ? probes[probes.length - 1].queue : 0;
+  const baseQueue = seen(S).queue;
+  const rostersBefore = rostersR;
   const crowd = await Promise.all(Array.from({ length: BURST }, (_, i) => open(200000 + i)));
+  /* What the room took, said on every run (#9139): how long the full roster
+     and then the emptied one took to reach the reader, how many it held when
+     a wait ended, and the longest gap between the position ticks it was sent
+     meanwhile, which is how far behind its 200 ms the service's tick ran. */
+  const gotFrom = got.length;
+  const filling = Date.now();
   crowd.forEach((c, i) => {
     read(c, () => { });
     send(c, { t: 'join', profileId: 200000 + i, name: ('Somebody passing through ' + i + ' ').padEnd(40, 'x') });
   });
-  const full = await until('full', () => roster.length === BURST + 2, 5000);
+  const full = await until('full', () => roster.length === BURST + 2);
+  const fullMs = Date.now() - filling, fullHeld = roster.length;
   const stays = crowd[0];
   const staysName = ('Somebody passing through 0 ').padEnd(40, 'x');
   for (const c of crowd) { if (c !== stays) { try { c.destroy(); } catch (e) { } } }
-  const empty = await until('emptied', () => roster.length === 3, 5000);
+  const emptying = Date.now();
+  const empty = await until('emptied', () => roster.length === 3);
+  const emptyMs = Date.now() - emptying, emptyHeld = roster.length;
+  let tickGap = 0;
+  for (let i = Math.max(1, gotFrom); i < got.length; i++) tickGap = Math.max(tickGap, got[i] - got[i - 1]);
   // Two samples more from the probe, so the peak read below covers the
   // room emptying. It used to wait 600 ms for them (#1926).
   await probed(2);
-  const peakR = Math.max.apply(null, probes.slice(markR).map((p) => p.queue));
+  const peakR = Math.max.apply(null, probes.slice(markR).map(behindIt));
   const hR = await health();
   console.log('      ' + BURST + ' joined and ' + (BURST - 1) + ' left: queue ' + MB(baseQueue) +
               ' before, peak ' + MB(peakR) +
               ', ' + hR.skippedRosters + ' rosters replaced unsent');
+  console.log('      the reader was sent all ' + (BURST + 2) + ' ' + (full ? 'in ' + fullMs + ' ms' : 'not in ' + fullMs + ' ms (it held ' + fullHeld + ')') +
+              ' and the 3 left ' + (empty ? 'in ' + emptyMs + ' ms' : 'not in ' + emptyMs + ' ms (it held ' + emptyHeld + ')') +
+              ', its position ticks at most ' + tickGap + ' ms apart');
   yes('the room filled and all but one left', full && empty);
   yes('the stuck socket is not queued a roster for every join and leave',
       peakR - baseQueue < 64 * 1024);
@@ -618,27 +716,48 @@ yes('only the roster is sent newest-only',
     listener is what clears the flag, so without it this socket would never be
     sent a position again, nor the roster it was holding.
   */
+  /*
+    Current positions are either message. A tick sends the whole view after
+    one it skipped and only what moved after one it sent, so a socket whose
+    last tick got through before it read again is sent 'moved' from then on.
+    This counted 'pos' alone, and on a busy runner waited five seconds for
+    one that was never due while the rows came (#9139). Everybody in the
+    feed walks, so either message names all of them.
+  */
+  await settleR();
+  const rostersOfBurst = rostersR - rostersBefore;
   const resumedAt = Date.now();
   let fresh = 0, rosters = 0, lastRoster = null;
+  const toS = [];
   read(S, (m) => {
-    if (m.t === 'pos' && m.at >= resumedAt) fresh++;
+    if (m.t === 'pos' || m.t === 'moved') toS.push(m);
+    if ((m.t === 'pos' || m.t === 'moved') && m.at >= resumedAt && Object.keys(m.who).length >= ROWS - 1) fresh++;
     if (m.t === 'peers') { rosters++; lastRoster = m.peers; }
   });
-  const caught = await until('fresh', () => fresh > 0, 5000);
+  const caught = await until('fresh', () => fresh > 0);
   yes('once it reads again it is sent current positions again', caught);
+  /* What moved is only true on top of the tick before it, so after a tick it
+     was not sent, and the one who reads was, it has to be the whole view. */
+  await settleR();
+  const missed = (i) => ticksR.some((at) => at > toS[i - 1].at && at < toS[i].at);
+  const gaps = toS.map((m, i) => i).filter((i) => i > 0 && missed(i));
+  yes('and from the whole view, after the ticks it was not sent (' + gaps.length + ' gap(s) in ' + toS.length + ' messages)',
+      gaps.length > 0 && gaps.every((i) => toS[i].t === 'pos'));
   yes('and health no longer counts it as backed up',
-      await until('none backed', async () => (await health()).backed === 0, 3000));
+      await until('none backed', async () => (await health()).backed === 0));
   const current = await until('current roster', () => !!lastRoster && lastRoster.length === 3 &&
       lastRoster.some((p) => p.profileId === 100000) && lastRoster.some((p) => p.profileId === 100001) &&
-      lastRoster.some((p) => p.profileId === 200000 && p.name === staysName), 3000);
+      lastRoster.some((p) => p.profileId === 200000 && p.name === staysName));
   console.log('      ' + rosters + ' rosters reached it after it read again, the last with ' +
               (lastRoster ? lastRoster.length : 0) + ' people');
   yes('and it is sent the roster as it is now, not lost', current);
-  yes('once, rather than every one it missed', rosters <= 5);
+  // Beside what the room was sent before and since, which it reads too: a
+  // feed held up past STALE_MS takes everybody off the roster and back.
+  yes('once, rather than every one it missed', rosters <= 5 + (rostersR - rostersOfBurst));
 
   // The one who stayed leaves, so the room is the two of them again.
   try { stays.destroy(); } catch (e) { }
-  yes('the last of them leaves', await until('two', () => roster.length === 2, 3000));
+  yes('the last of them leaves', await until('two', () => roster.length === 2));
 
   /*
     The ceiling. Positions are dropped, but everything else is reliable: the
@@ -651,28 +770,31 @@ yes('only the roster is sent newest-only',
   send(S2, { t: 'join', profileId: 100002, name: 'never reads either' });
   // Found by profile, not by name: every join is proven since #1303, and a
   // proven one is shown under the name the position feed has for it.
-  await until('roster', () => roster.some((p) => p.profileId === 100002), 3000);
+  await until('roster', () => roster.some((p) => p.profileId === 100002));
   const target = (roster.find((p) => p.profileId === 100002) || {}).peer;
   yes('the second stuck socket is in the room', !!target);
 
   const markB = probes.length;
   // As a description, the shape every page sends: the service passes on
-  // signalling of no other shape (#1350).
-  const offer = 'x'.repeat(60000);
+  // signalling of no other shape (#1350), and none longer than
+  // SIGNAL_SDP_CHARS (#4532).
+  const offer = 'x'.repeat(30000);
   let sent = 0, closed = false;
-  for (let round = 0; round < 40 && !closed; round++) {
+  for (let round = 0; round < 80 && !closed; round++) {
     for (let i = 0; i < 10; i++) { send(R, { t: 'sdp', to: target, sdp: { type: 'offer', sdp: offer } }); sent++; }
-    await sleep(80);
+    // Until the service has handled them, however long that takes it. It was
+    // given 80 ms, and eighty of those could end with offers still unread.
+    if (!await settleR()) break;
     closed = (await health()).peers === 2;
   }
   // The service's line, which comes on its own pipe and can come after the
   // close is seen in /health (#1867), and a probe sample after the close.
   // It used to read 300 ms after the close (#1926).
-  if (closed) { await until('the log line', () => /queue passed \d+ bytes/.test(log), BOUND_MS); }
+  if (closed) { await until('the log line', () => /queue passed \d+ bytes/.test(log)); }
   await probed(1);
   const hB = await health();
   const peakB = Math.max.apply(null, probes.slice(markB).map((p) => p.queue));
-  console.log('      ' + sent + ' offers of 60 KB relayed to it, peak queue ' + MB(peakB));
+  console.log('      ' + sent + ' offers of 30 KB relayed to it, peak queue ' + MB(peakB));
 
   // The probe samples four times a second and can miss the moment, so the
   // service's own line, written as it closes, says how much was waiting.
@@ -688,7 +810,7 @@ yes('only the roster is sent newest-only',
   // Three more ticks to the one who keeps up, as they come, not counted
   // after a second (#1926).
   const gotAt = got.length;
-  yes('the rest of the room carries on', await until('three ticks', () => got.length - gotAt >= 3, BOUND_MS));
+  yes('the rest of the room carries on', await until('three ticks', () => got.length - gotAt >= 3));
 
   /*
     A socket closed in the middle of its own read.
@@ -712,7 +834,7 @@ yes('only the roster is sent newest-only',
   console.log('');
   const S3 = await open(100003);
   send(S3, { t: 'join', profileId: 100003, name: 'talks to itself' });
-  await until('roster', () => roster.some((p) => p.profileId === 100003), 3000);
+  await until('roster', () => roster.some((p) => p.profileId === 100003));
   const self = (roster.find((p) => p.profileId === 100003) || {}).peer;
   yes('a third stuck socket is in the room', !!self);
 
@@ -726,7 +848,7 @@ yes('only the roster is sent newest-only',
   const wroteAt = Date.now();
   S3.write(Buffer.concat(burst));
   const gone = await until('closed', async () => (await health()).closedBacklogged === 2 &&
-      !roster.some((p) => p.profileId === 100003), 10000);
+      !roster.some((p) => p.profileId === 100003));
   const tookMs = Date.now() - wroteAt;
   // R's pong, so every line that went to R before it has come, and the chat
   // log, written before each line is sent, holds them. It used to read
@@ -771,7 +893,7 @@ yes('only the roster is sent newest-only',
   console.log('');
   const S4 = await open(100004);
   send(S4, { t: 'join', profileId: 100004, name: 'pings and never reads' });
-  await until('roster', () => roster.some((p) => p.profileId === 100004), 3000);
+  await until('roster', () => roster.some((p) => p.profileId === 100004));
   const PING = Buffer.from([0x89, 0x80, 0, 0, 0, 0]);   // masked, empty, a zero key
   const PINGS = 1500000;
   const flood = Buffer.alloc(PING.length * PINGS);
@@ -788,7 +910,7 @@ yes('only the roster is sent newest-only',
     flood (#1926).
   */
   S4.write(Buffer.concat([flood, frameOf({ t: 'chat', text: 'after the pings' })]));
-  const readAll = await until('the line after the pings', () => heard.some((m) => m.text === 'after the pings'), 4 * BOUND_MS);
+  const readAll = await until('the line after the pings', () => heard.some((m) => m.text === 'after the pings'), 4 * TURNS);
   await probed(2);
   const during = probes.slice(markP);
   const peakHeld = Math.max.apply(null, during.map((p) => p.held));
@@ -805,17 +927,19 @@ yes('only the roster is sent newest-only',
     The socket that keeps up is backed for the instant between a tick and
     its drain, and a ping landing then is rightly not answered. This used to
     send up to five, 150 ms apart, hoping one missed that instant (#1926).
-    Instead the feed stops, so the tick has nothing more to send R once its
-    rows have gone stale (STALE_MS) and R has read that: nothing is written
-    to R after it, R is not backed, and one ping is answered.
+    Instead the feed stops, and a last one leaves only R in the world. Once R
+    holds nobody else's row and has had the pong to a ping of its page's,
+    everything those ticks sent it is read, nobody is left to move, and one
+    ping is answered. It used to wait for the rows to go stale by the clock.
   */
   clearInterval(feeding);
   feeding = null;
-  await lastFeed;
-  const stale = await until('the rows gone stale', () => mostGone >= ROWS, BOUND_MS);
+  await until('the last feeds answered', () => unanswered === 0);
+  await post(JSON.stringify({ who: JSON.parse(BODY).who.filter((w) => w.profileId === 100000) }));
+  const alone = await until('the others gone', () => Array.from(table).every((pid) => pid === 100000)) && await settleR();
   R.write(PING);
-  yes('a socket that reads is still answered (its rows went stale first: ' + stale + ')',
-      stale && await until('pong', () => (R.pongs || 0) > 0, BOUND_MS));
+  yes('a socket that reads is still answered (the others gone first: ' + alone + ')',
+      alone && await until('pong', () => (R.pongs || 0) > 0));
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');

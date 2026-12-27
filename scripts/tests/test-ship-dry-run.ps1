@@ -42,9 +42,11 @@
        makes the folder (#2662)
     H  -Root naming a folder Vortex deploys into: refused before anything is
        built, installed or published (#1692)
-    I  a folder whose collection cannot build the animation and body files
-       (Build-Generated.ps1 -DryRun exits 1): refused before the launcher is
-       built or installed (#1692, #3715)
+    I  a folder whose collection cannot build the animation, body and outfit
+       files (Build-Generated.ps1 -DryRun exits 1): refused before the
+       launcher is built or installed (#1692, #3715)
+    I2 a root with no Skyrim of its own, so nothing to build those files in:
+       refused before anything is built or published (#4571)
     J  a game folder on a machine with no node: refused before anything is
        built, installed or published, saying why (#1913)
     K  SkyUI's menus could not be read (Check-SkyUIMenus.js exit 1): refused,
@@ -164,7 +166,7 @@ Yes ('  every one is behind -NoPush, or in Send-Baseline' + $(if ($loose.Count) 
 Yes '  and Send-Baseline sends nothing under -NoPush' ($sb.Count -eq 1 -and $sb[0].Extent.Text -match 'if \(\$NoPush\) \{ return \}')
 Yes '  and Ship always gives it the working folder' ($shipSrc -match '\$pubArgs = @\{[^\r\n]*ReleaseDir = \$ReleaseDir')
 
-# ---- a repository, a releases clone and two installs, all stand-ins --------------
+# ---- a repository, the feed store and two installs, all stand-ins ---------------
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-ship-dry-' + [Guid]::NewGuid().ToString('N'))
 $repo = Join-Path $T 'Thornswood'
 $appdata = Join-Path $T 'appdata'
@@ -386,6 +388,33 @@ return [int]$env:TS_DRY_COLLECTION_REVISION
 Copy-Item -LiteralPath (Join-Path $From 'Thornswood.exe') -Destination (Join-Path $Root 'Launcher\Thornswood.exe') -Force
 '@
     Stub 'Go' '[switch]$SkipServer, [string]$Game, [switch]$Vortex' ''
+    # Since 14 Dec 2026 (#4571) a Ship builds the animation, body and outfit
+    # files in the root's own Skyrim and every release carries them, so a root
+    # with no game of its own is refused (I2). Each root here has one, with the
+    # in game plugin in place, and these stand in for what reads it: the build
+    # (tests\test-build-generated.ps1 holds the real one), which writes down
+    # what it was asked, gives the outfit list the repository has, and exits
+    # with TS_GEN_EXIT, 0 when unset; and node, for SkyUI's menu check, which
+    # exits with TS_NODE_EXIT (J, K and L).
+    $genStandIn = (
+        'param([string]$Root, [switch]$DryRun, [switch]$OnlyIfStale, [string]$OutfitList, [switch]$NoPause)' + "`r`n" +
+        '[IO.File]::AppendAllText($env:TS_DRY_CALLS, ("Build-Generated -Root " + $Root + $(if ($DryRun) { " -DryRun" } else { "" }) + $(if ($OnlyIfStale) { " -OnlyIfStale" } else { "" }) + "`r`n"))' + "`r`n" +
+        'if ($OutfitList) { $c = Join-Path $PSScriptRoot ''..\..\records\generated-outfits.txt''; if (Test-Path -LiteralPath $c) { Copy-Item -LiteralPath $c -Destination $OutfitList -Force } else { [IO.File]::WriteAllText($OutfitList, '''') } }' + "`r`n" +
+        'if ([int]$env:TS_GEN_EXIT) { Write-Host "STOP. No slider set named ''CBBE 3BBB Amazing NeverNude'' is in SliderSets (stand-in)." }' + "`r`n" +
+        'exit ([int]$env:TS_GEN_EXIT)' + "`r`n")
+    [void](New-Item -ItemType Directory -Force -Path (Join-Path $repo 'scripts\mods'), (Join-Path $repo 'game\plugins'))
+    [IO.File]::WriteAllText((Join-Path $repo 'scripts\mods\Build-Generated.ps1'), $genStandIn)
+    [IO.File]::WriteAllText((Join-Path $repo 'game\plugins\stand-in.js'), '// the in game plugin, as the source has it')
+    function Add-StandInGame([string]$r) {
+        [void](New-Item -ItemType Directory -Force -Path (Join-Path $r 'Game\Data\Platform\Plugins'))
+        [IO.File]::WriteAllText((Join-Path $r 'Game\SkyrimSE.exe'), 'skyrim')
+        [IO.File]::WriteAllText((Join-Path $r 'Game\Data\Platform\Plugins\stand-in.js'), '// the in game plugin, as the source has it')
+    }
+    foreach ($r in $root, $rootDev) { Add-StandInGame $r }
+    $nodeStandIn = Join-Path $bin 'node.ps1'
+    $nodeLine = '[IO.File]::AppendAllText($env:TS_DRY_CALLS, ((@(''node'') + @($args | ForEach-Object { [string]$_ })) -join '' '') + "`r`n")'
+    $nodeText = $nodeLine + "`r`nexit ([int]`$env:TS_NODE_EXIT)`r`n"
+    [IO.File]::WriteAllText($nodeStandIn, $nodeText)
     Stub 'Build-Front' '[string]$Fork, [string]$Commit, [string]$Out, [switch]$Record' ''
     Stub 'Sync-Client' '[switch]$Check, [switch]$NoPause, [string]$Game' ''
     # The ship root (#2019): passes unless TS_SHIPROOT_EXIT says otherwise, for N.
@@ -434,9 +463,11 @@ if (-not $NoPush) {
     # What follows a tip: the host feed remirror. The real one reaches the VPS
     # and the site, so a dry run must not call it at all and a real Ship calls it
     # once. Ship reads the exit code and says at the end whether it completed,
-    # so this hands back 0 like the rest.
-    Stub 'Publish-PostShip' ('[string]$Channel, [string]$Root, [string]$DistRoot, [string]$Only, ' +
-                             '[switch]$NoPause') ''
+    # so this hands back 0 like the rest. It takes what the real one takes, and
+    # writes a second line for anything else it is handed (#7619).
+    Stub 'Publish-PostShip' '[string]$Channel, [string]$Only, [switch]$NoPause' @'
+if ($args.Count) { [IO.File]::AppendAllText($env:TS_DRY_CALLS, 'Publish-PostShip was also handed ' + ($args -join ' ') + "`r`n") }
+'@
     # The stand-ins are .ps1, not .cmd (issue #1013). PowerShell finds a .ps1 on
     # PATH before an .exe further along it and runs it with every argument
     # whole. A .cmd gets its arguments through cmd.exe, which ends a command at
@@ -585,16 +616,16 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     foreach ($n in 'Publish-Discord', 'Request-Restart') {
         Yes "R $n.ps1 is called" ((Called $r $n).Count -eq 1)
     }
-    # What follows the tip: one call per half, on the main channel, each with the
-    # install and the staging folder. No
-    # switch can hold either half back, so nothing here says -Skip anything, and
-    # no clone is passed: the remirror works its own out from the channel.
+    # What follows the tip: one call, the remirror, on the main channel. No
+    # switch can hold it back, so nothing here says -Skip anything, and no
+    # clone, install or staging folder is passed: the remirror works its own
+    # working copy out from the channel (#7619).
     $post = Called $r 'Publish-PostShip'
-    Yes ('R what follows the tip runs once (remirror) for main, with the install and the staging folder' +
+    Yes ('R what follows the tip runs once (remirror) for main, given the channel and nothing it does not take' +
          $(if ($post.Count) { ' (' + ($post -join '; ') + ')' } else { '' })) (
         $post.Count -eq 1 -and
-        @($post | Where-Object { $_ -match ' -Channel main\b' -and $_.Contains(' -Root ' + $root) -and
-                                 $_.Contains(' -DistRoot ' + $dist) -and $_ -notmatch ' -Skip' -and
+        @($post | Where-Object { $_ -match ' -Channel main\b' -and $_ -notmatch ' -Root\b' -and
+                                 $_ -notmatch ' -DistRoot\b' -and $_ -notmatch ' -Skip' -and
                                  $_ -notmatch ' -ReleaseDir' }).Count -eq 1 -and
         @($post | Where-Object { $_ -match ' -Only Remirror\b' }).Count -eq 1 -and
         @($post | Where-Object { $_ -match ' -Only VirusTotal\b' }).Count -eq 0)
@@ -645,7 +676,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     Yes ("R2 a real main Ship in a cloud session runs to the end (exit {0})" -f $r2.Code) ($r2.Code -eq 0 -and $r2.Out -match 'Everyone in the world has')
     if ($r2.Code -ne 0) { $r2.Out -split "`r?`n" | Select-Object -Last 25 | ForEach-Object { Write-Host ("      " + $_) } }
     $gone = Away $r2
-    $gitRefs = @($gone | Where-Object { $_ -match '^git .*(push|tag)' })
+    $gitRefs = @($gone | Where-Object { $_ -match '^git .*\b(push|tag)\b' })
     Yes ('R2 git makes no tag and pushes nothing' + $(if ($gitRefs.Count) { ' (' + ($gitRefs -join '; ') + ')' } else { '' })) ($gitRefs.Count -eq 0)
     $setRef = Called $r2 'Set-Ref'
     Yes ('R2 Set-Ref.ps1 is asked once for release/main/20990101-0000 on the commit the feed names' + $(if ($setRef.Count) { ' (' + ($setRef -join '; ') + ')' } else { '' })) (
@@ -714,6 +745,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     $relExe = Join-Path $relDevRoot 'Launcher\Thornswood.exe'
     [IO.File]::WriteAllText($relExe, 'the launcher as installed')
     (Get-Item -LiteralPath $relExe).LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-1)
+    Add-StandInGame $relDevRoot
     $shipRoots = Join-Path $appdata 'Thornswood\ship-roots.json'
     [IO.File]::WriteAllText($shipRoots, (ConvertTo-Json -InputObject ([ordered]@{ dev = $relDevRoot })))
     try {
@@ -730,6 +762,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     # #2662 every dev Ship stopped on "No dev build at".
     $bareRoot = Join-Path $T 'Release-Bare'
     New-Item -ItemType Directory -Force -Path (Join-Path $bareRoot 'Game'), (Join-Path $bareRoot 'Profile') | Out-Null
+    Add-StandInGame $bareRoot
     [IO.File]::WriteAllText($shipRoots, (ConvertTo-Json -InputObject ([ordered]@{ dev = $bareRoot })))
     try {
         $g2 = Invoke-Ship @("The map marker points at the right door`n- The marker over a house now sits on the door you walk through", '-Channel', 'dev', '-DryRun', '-DistRoot', $dist, '-NoPause')
@@ -779,13 +812,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     New-Item -ItemType Directory -Force -Path (Join-Path $genRoot 'Launcher'), (Join-Path $genRoot 'Game') | Out-Null
     [IO.File]::WriteAllText((Join-Path $genRoot 'Launcher\Thornswood.exe'), 'the launcher as installed')
     [IO.File]::WriteAllText((Join-Path $genRoot 'Game\SkyrimSE.exe'), 'skyrim')
-    # The build's stand-in writes down what it was asked and exits with
-    # TS_GEN_EXIT, 0 when unset.
-    [IO.File]::WriteAllText((Join-Path $repo 'scripts\mods\Build-Generated.ps1'), (
-        'param([string]$Root, [switch]$DryRun, [switch]$NoPause)' + "`r`n" +
-        '[IO.File]::AppendAllText($env:TS_DRY_CALLS, ("Build-Generated -Root " + $Root + $(if ($DryRun) { " -DryRun" } else { "" }) + "`r`n"))' + "`r`n" +
-        'if ([int]$env:TS_GEN_EXIT) { Write-Host "STOP. No slider set named ''CBBE 3BBB Amazing NeverNude'' is in SliderSets (stand-in)." }' + "`r`n" +
-        'exit ([int]$env:TS_GEN_EXIT)' + "`r`n"))
+    # The build's stand-in (above) exits with TS_GEN_EXIT.
     $oldGenExit = $env:TS_GEN_EXIT
     $env:TS_GEN_EXIT = '1'
     try {
@@ -793,11 +820,24 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     } finally { $env:TS_GEN_EXIT = $oldGenExit }
     $asked = Called $i 'Build-Generated'
     Yes ("I a Ship whose collection cannot build the animation and body files stops (exit {0})" -f $i.Code) (
-        $i.Code -eq 1 -and $i.Out -match 'cannot build Thornswood''s animation and body files \(Build-Generated\.ps1 -DryRun exit 1' -and $i.Out -match 'stand-in')
+        $i.Code -eq 1 -and $i.Out -match 'cannot build Thornswood''s animation, body and outfit files \(Build-Generated\.ps1 -DryRun exit 1' -and $i.Out -match 'stand-in')
     Yes '  after asking the build of that folder, as a dry run that writes nothing' ($asked.Count -eq 1 -and $asked[0] -match ' -DryRun$' -and $asked[0].Contains(' -Root ' + $genRoot))
     Yes '  before the launcher is built or installed, and before anything is published' (
         (Called $i 'Build-Launcher').Count -eq 0 -and (Called $i 'Install-Launcher').Count -eq 0 -and (Called $i 'Publish-Update').Count -eq 0)
     Yes '  and the installed launcher is the one it had' ([IO.File]::ReadAllText((Join-Path $genRoot 'Launcher\Thornswood.exe')) -eq 'the launcher as installed')
+
+    # ---- I2: a root with no Skyrim of its own (#4571) ----------------------------------
+    # The animation, body and outfit files are built in the root's own game and
+    # every release carries them; a release without them would leave every
+    # install with none, so a root that has no game to build them in stops.
+    $noGameRoot = Join-Path $T 'NoGame-DevBuild'
+    New-Item -ItemType Directory -Force -Path (Join-Path $noGameRoot 'Launcher') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $noGameRoot 'Launcher\Thornswood.exe'), 'the launcher as installed')
+    $i2 = Invoke-Ship @("The map marker points at the right door`n- The marker over a house now sits on the door you walk through", '-Channel', 'dev', '-DryRun', '-Root', $noGameRoot, '-DistRoot', $dist, '-NoPause')
+    Yes ("I2 a Ship from a root with no game of its own stops (exit {0})" -f $i2.Code) (
+        $i2.Code -eq 1 -and $i2.Out -match 'There is no own game folder in' -and $i2.Out -match 'no release may go out without them')
+    Yes '  before anything is built, asked or published' (
+        (Called $i2 'Build-Generated').Count -eq 0 -and (Called $i2 'Go').Count -eq 0 -and (Called $i2 'Publish-Update').Count -eq 0)
 
     # ---- J, K, L: SkyUI's menus need node (#1913) ---------------------------------------
     # A game folder that gets as far as the SkyUI menus step: a collection that
@@ -815,8 +855,6 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     foreach ($p in (Join-Path $repo 'game\plugins\stand-in.js'), (Join-Path $skyRoot 'Game\Data\Platform\Plugins\stand-in.js')) {
         [IO.File]::WriteAllText($p, '// the in game plugin, as the source has it')
     }
-    $nodeStandIn = Join-Path $bin 'node.ps1'
-    $nodeLine = '[IO.File]::AppendAllText($env:TS_DRY_CALLS, ((@(''node'') + @($args | ForEach-Object { [string]$_ })) -join '' '') + "`r`n")'
     # PATH without any folder that holds a real node, for J.
     # A real node is node.exe or node.cmd on Windows, and node elsewhere.
     $nodeNames = if ($OnWindows) { @('node.exe', 'node.cmd') } else { @('node') }
@@ -828,6 +866,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     $oldNodeExit = $env:TS_NODE_EXIT
     try {
         # J: no node at all.
+        Remove-Item -LiteralPath $nodeStandIn -Force
         $env:PATH = $noNodePath
         $j = Invoke-Ship $skyArgs
         $env:PATH = $bin + $pathSep + $oldPath
@@ -841,7 +880,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
         Yes '  and the launcher''s source is as it was: no file holds the number' ((Hash $updaterCs) -eq $updaterWas)
         Yes '  and the installed launcher is the one it had' ([IO.File]::ReadAllText($skyExe) -eq 'the launcher as installed')
 
-        [IO.File]::WriteAllText($nodeStandIn, $nodeLine + "`r`nexit ([int]`$env:TS_NODE_EXIT)`r`n")
+        [IO.File]::WriteAllText($nodeStandIn, $nodeText)
 
         # K: the check could not read something.
         $env:TS_NODE_EXIT = '1'
@@ -871,7 +910,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     } finally {
         $env:PATH = $bin + $pathSep + $oldPath
         $env:TS_NODE_EXIT = $oldNodeExit
-        Remove-Item -LiteralPath $nodeStandIn -Force -ErrorAction SilentlyContinue
+        [IO.File]::WriteAllText($nodeStandIn, $nodeText)
     }
 
     # ---- N: this machine's Vortex behind the collection's record (#3597) ---------------

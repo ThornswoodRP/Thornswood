@@ -22,11 +22,15 @@ faction's bounty: murder, assault, trespass, pickpocketing, theft (the item's
 value times the faction's multiplier), escaping jail, and being seen to turn
 into a werewolf. A faction on "Use Defaults" takes its amounts from the
 engine's settings; the rest carry their own, CrimeFactionReach among them, so
-zeroing settings would leave some in place. The answer is on each faction: the
-ignore flags, which tell the game that a crime of that kind against a member
-is not a crime against that faction at all. There are six (murder, assault,
-stealing, trespass, pickpocket, werewolf). game/plugins/thornswood-front.js
-sets all six on every faction this lists, when a game is loaded.
+zeroing settings would leave some in place. The answer is on each faction, in
+seven flags. Six are the Creation Kit's "ignore crimes against non-members"
+(murder, assault, stealing, trespass, pickpocket, werewolf): a member who sees
+such a crime against somebody of another crime faction does not report it. The
+seventh, "do not report crimes against members", covers a crime against the
+faction's own people, which the six do not (#6718: a theft in Belethor's was
+still charged while all six were set). game/plugins/thornswood-front.js sets
+all seven on every faction this lists, when a game is loaded; the json names
+the six, and lacks says which of them each record did not already set.
 
 ESCAPE has no ignore flag. The game adds it only when somebody it has jailed
 leaves before serving the time, and the game jails nobody here: no NPC guard is
@@ -40,9 +44,26 @@ load order carries, the archives too, finds each that calls one of those, and
 asks scripts\\dev\\Audit-PapyrusEvents.py which of them has an event that can
 fire under Thornswood. A report only reaches a faction that now ignores it. A
 direct add or a jailing would not care about the flags, so the json says, for
-each, why it cannot run: no event of it fires on anybody's machine, or it is a
-quest, scene or dialogue fragment, and no Papyrus quest runs under SkyMP
-(docs/systems/quests.md).
+each, why it cannot: canFire is what runs it in a person's own game, server is
+what runs it on the server, and why says both in words.
+
+FRAGMENTS (#8866). A piece of script on a quest's stage, a line of dialogue, a
+scene, a package or a perk waits on no event: it runs when its quest gets that
+far. So each is judged by its quest, read from the record that wins:
+
+  - Thornswood-Last.esp stops it (Start Game Enabled off, and a condition that
+    is never true first among the Story Manager's), as it does every vanilla
+    quest but the creature voices: the piece does not run.
+  - It starts with the game, or nothing here stops something from starting it:
+    the piece counts as able to run in a person's game. A piece no quest owns
+    counts as able to run too.
+  - The server starts the quests that start with the game and runs their stage
+    pieces, where records/papyrus-events.json says it attaches scripts to
+    quests. It has no dialogue, scenes, packages or perks.
+
+THE SERVER HAS NO BOUNTIES. The same record says which of the natives above
+the server has (bountyNatives, read from the fork). It has none, so a script
+that runs there and calls one does nothing.
 
 WHAT IT READS. Nothing but the plugins and their scripts: the five masters,
 then the plugins plugins.txt marks active (a line starting with *), in load
@@ -142,6 +163,16 @@ REPORTS = {'sendassaultalarm', 'sendstealalarm', 'sendtrespassalarm'}
 PAYS = {'playerpaycrimegold', 'paycrimegold'}
 FRAGMENT_PREFIXES = (('qf_', 'quest'), ('tif_', 'dialogue line'), ('sf_', 'scene'),
                      ('pf_', 'package'), ('prkf_', 'perk'))
+FRAGMENT_OF = {b'QUST': 'quest', b'INFO': 'dialogue line', b'SCEN': 'scene',
+               b'PACK': 'package', b'PERK': 'perk'}
+
+# How Build-LastPlugin.py stops a quest (stop_quest): this flag off in DNAM,
+# and this condition straight after NEXT. game/tests/test-papyrus-events.js
+# holds both to that file.
+START_GAME_ENABLED = 0x0001
+NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, bytes(3), 0.0, 47, 0, 0x0000000F, 0, 0, 0, -1)
+LAST = 'Thornswood-Last.esp'
+STOPPED, STARTS, WAITS = 'stopped', 'with the game', 'when something starts it'
 
 
 def top_groups(pl, want):
@@ -226,10 +257,142 @@ def charges(row, defaults):
     return amounts, lacks
 
 
-def read_scripts(data, plugins_txt):
+def quest_starts(pairs):
+    """Whether a quest record starts with the game, is stopped the way
+    Build-LastPlugin.py stops one, or waits for something to start it."""
+    dnam = next((b for t, b in pairs if t == b'DNAM' and len(b) >= 2), b'\0\0')
+    if struct.unpack_from('<H', dnam, 0)[0] & START_GAME_ENABLED:
+        return STARTS
+    for i, (t, _b) in enumerate(pairs):
+        if t == b'NEXT':
+            return STOPPED if pairs[i + 1:i + 2] == [(b'CTDA', NEVER_TRUE)] else WAITS
+    return WAITS
+
+
+def grouped(pl, tops):
+    """Each record in the top groups named, as (tag, flags, form id, offset,
+    size, the record whose child group it is in, or 0)."""
+    buf = pl.buf
+
+    def eat(p, end, parent):
+        while p + 24 <= end:
+            tag, size = buf[p:p + 4], struct.unpack_from('<I', buf, p + 4)[0]
+            if tag == b'GRUP':
+                label, kind = struct.unpack_from('<II', buf, p + 8)
+                # 7 is a dialogue topic's own lines, and its label the topic.
+                for row in eat(p + 24, p + size, label if kind == 7 else parent):
+                    yield row
+                p += size
+                continue
+            flags, fid = struct.unpack_from('<II', buf, p + 8)
+            yield tag, flags, fid, p, size, parent
+            p += 24 + size
+
+    p = 24 + pl.header
+    while p + 24 <= len(buf):
+        size = struct.unpack_from('<I', buf, p + 4)[0]
+        if buf[p + 8:p + 12] in tops:
+            for row in eat(p + 24, p + size, 0):
+                yield row
+        p += size
+
+
+def outside_actions(pairs):
+    """A scene's subrecords without those of its actions. An action opens with
+    an ANAM that holds its kind and ends with an empty one, and one that hands
+    out a package names it in a PNAM, the tag that outside them is the scene's
+    quest."""
+    inside = False
+    for t, b in pairs:
+        if t == b'ANAM':
+            inside = len(b) > 0
+        elif not inside:
+            yield t, b
+
+
+def read_fragments(data, order, wanted):
+    """For each script name in wanted (lower case) that a record carries as a
+    fragment: what it is a fragment of, the plugins that carry it, and the
+    quests it belongs to with how each starts. The last plugin to define a
+    record wins, so a quest Thornswood-Last.esp stops reads as stopped. Then
+    every stopped quest, as Audit-PapyrusEvents.py keys a record, and the
+    records whose scripts cannot be read."""
+    quests, topics, carriers, unread = {}, {}, {}, {}
+    owner_tag = {b'SCEN': b'PNAM', b'PACK': b'QNAM'}
+    for name in order:
+        pl = dt.Plugin(own_plugins.plugin_path(data, name), name)
+        for tag, flags, fid, q, rs, parent in grouped(pl, (b'QUST', b'DIAL', b'SCEN', b'PACK', b'PERK')):
+            d = pl.desc(fid)
+            if not d or (tag != b'DIAL' and tag not in FRAGMENT_OF):
+                continue
+            d = d.lower()
+            pairs = list(dt.subrecords(pl.data(q, rs, flags)))
+            if tag == b'SCEN':
+                pairs = list(outside_actions(pairs))
+            form = lambda sub: next((pl.desc(struct.unpack_from('<I', b, 0)[0])
+                                     for t, b in pairs if t == sub and len(b) >= 4), None)
+            if tag == b'DIAL':
+                topics[d] = form(b'QNAM')
+                continue
+            if tag == b'QUST':
+                edid = next((b.rstrip(bytes([0])).decode('ascii', 'replace') for t, b in pairs if t == b'EDID'), '')
+                quests[d] = {'quest': pl.desc(fid), 'edid': edid, 'starts': quest_starts(pairs), 'from': name}
+            vmad = next((b for t, b in pairs if t == b'VMAD'), None)
+            carriers.pop(d, None)
+            unread.pop(d, None)
+            try:
+                fragment = ape.read_vmad(tag, vmad)[2] if vmad is not None else None
+            except (ValueError, struct.error, IndexError):
+                unread[d] = '%s %s in %s' % (tag.decode('ascii'), pl.desc(fid), name)
+                continue
+            if fragment and fragment.lower() in wanted:
+                owner = d if tag == b'QUST' else pl.desc(parent) if tag == b'INFO' else \
+                    form(owner_tag[tag]) if tag in owner_tag else None
+                carriers[d] = {'script': fragment.lower(), 'tag': tag, 'owner': owner, 'from': name}
+    out = {}
+    for c in carriers.values():
+        row = out.setdefault(c['script'], {'of': FRAGMENT_OF[c['tag']], 'from': set(), 'quests': {}, 'loose': False})
+        row['from'].add(c['from'])
+        owner = c['owner']
+        if c['tag'] == b'INFO' and owner:
+            owner = topics.get(owner.lower())
+        quest = quests.get(owner.lower()) if owner else None
+        if quest:
+            row['quests'][quest['quest']] = quest
+        else:
+            row['loose'] = True
+    stopped = set()
+    for d, quest in quests.items():
+        if quest['starts'] == STOPPED:
+            local, plugin = d.split(':', 1)
+            stopped.add((plugin, int(local, 16)))
+    return out, stopped, sorted(unread.values())
+
+
+def judge_fragment(row, frag, rule, on_server, name):
+    """Fill in a fragment's row: what it belongs to, and what can run it in a
+    person's game and on the server."""
+    quests = sorted(frag['quests'].values(), key=lambda q: q['edid'].lower())
+    of = frag['of']
+    row['fragmentOf'] = of
+    row['attachedBy'] = sorted(set(row['attachedBy']) | frag['from'])
+    row['quests'] = quests
+    part = 'a stage' if of == 'quest' else 'a ' + of
+    runs = ['%s of %s, which starts %s' % (part, q['edid'], q['starts']) for q in quests if q['starts'] != STOPPED]
+    if frag['loose']:
+        runs.append('%s no quest owns' % part)
+    row['canFire'] = sorted(set(row['canFire']) | set(runs))
+    if of == 'quest' and 'quests' in rule.attaches and name in on_server and name not in rule.drops:
+        row['server'] = sorted(set(row['server']) | set(
+            'a stage of %s, which starts %s' % (q['edid'], q['starts']) for q in quests if q['starts'] != STOPPED))
+    if not runs:
+        row['stopped'] = '%s of %s, which %s stops' % (part, ' and '.join(q['edid'] for q in quests), LAST)
+
+
+def read_scripts(data, plugins_txt, record=ape.RECORD):
     """Every script that calls a native touching a bounty, and whether it can
     run under Thornswood, by Audit-PapyrusEvents.py's own reading."""
-    rule = ape.load_rule(ape.RECORD)
+    rule = ape.load_rule(record)
     stats = defaultdict(int)
     stats['unreadable archives'] = []
     order, _missing = ape.load_order(data, plugins_txt)
@@ -242,9 +405,14 @@ def read_scripts(data, plugins_txt):
             hit |= (fn['outside'] | fn['calls']) & (ADDS | REPORTS | PAYS)
         if hit:
             callers[key] = {'name': pex['name'], 'natives': sorted(hit), 'source': index[key][0]}
-    result = ape.audit(data, plugins_txt, rule)
+    fragments, stopped_quests, unread = read_fragments(data, order, set(callers))
+    result = ape.audit(data, plugins_txt, rule, stopped_quests)
     attached, alive, stuck = defaultdict(set), defaultdict(set), set()
+    server = defaultdict(set)
     for p in result['plugins']:
+        for sname, events in p['server']['fires'].items():
+            if sname.lower() in callers:
+                server[sname.lower()].update(events)
         for sname, sc in p.get('scripts', {}).items():
             k = sname.lower()
             if k not in callers:
@@ -254,6 +422,8 @@ def read_scripts(data, plugins_txt):
                 stuck.add(k)
             elif sc.get('alive'):
                 alive[k].update(sc['alive'])
+    on_server = ape.server_storage(rule, data, defaultdict(list), index)
+    there = server_natives(rule)
     rows = {}
     for k, c in callers.items():
         kind = ''
@@ -263,24 +433,45 @@ def read_scripts(data, plugins_txt):
                 break
         row = {'natives': c['natives'], 'source': c['source'],
                'attachedBy': sorted(attached.get(k, [])),
-               'canFire': sorted(alive.get(k, []))}
-        if kind:
-            row['fragmentOf'] = kind
-        if row['canFire']:
-            row['why'] = 'runs on ' + ', '.join(row['canFire']) + ' on the machine of whoever it is on'
+               'canFire': sorted(alive.get(k, [])),
+               'server': sorted(server.get(k, []))}
+        if k in fragments:
+            judge_fragment(row, fragments[k], rule, on_server, k)
         elif kind:
-            row['why'] = "a fragment of a quest's %s, and no Papyrus quest runs under SkyMP" % (
-                'stages' if kind == 'quest' else kind)
+            row['fragmentOf'] = kind
+        stopped = row.pop('stopped', None)
+        if row['canFire']:
+            why = 'can run on the machine of whoever it is on: ' + ', '.join(row['canFire'])
+        elif stopped:
+            why = stopped
         elif k in stuck:
-            row['why'] = 'it waits on a timer, and every event that would start the timer is blocked'
+            why = 'it waits on a timer, and every event that would start the timer is blocked'
         elif row['attachedBy']:
-            row['why'] = 'every event it waits on is blocked'
+            why = 'every event it waits on is blocked'
         else:
-            row['why'] = 'no record in the load order carries it'
+            why = 'no record in the load order carries it'
+        if row['server']:
+            has = sorted(set(c['natives']) & there)
+            why += '; the server runs it on %s, and has %s' % (
+                ', '.join(row['server']), ', '.join(has) if has else 'none of the functions it would touch a bounty with')
+        row['serverHas'] = sorted(set(c['natives']) & there)
+        row['why'] = why
         rows[c['name']] = row
     missing = set((p['plugin'], n) for p in result['plugins'] for n in p.get('missingScripts', []))
     return {'read': len(parsed.parsed), 'unreadable': len(parsed.bad),
+            'questsStopped': len(stopped_quests), 'recordsNotRead': unread,
             'rule': 'records/papyrus-events.json at ' + str(rule.read_at), 'scripts': rows}, missing
+
+
+def server_natives(rule):
+    """The natives above the server has, in lower case, by the record."""
+    rec = rule.record['server']['bountyNatives']
+    unasked = (ADDS | REPORTS | PAYS) - set(n.lower() for n in rec['asked'])
+    if unasked:
+        raise ValueError('records/papyrus-events.json does not say whether the server has %s: '
+                         'BOUNTY_NATIVES in scripts/dev/PapyrusEventList.js lists what it asks'
+                         % ', '.join(sorted(unasked)))
+    return set(n.lower() for n in rec['registered'])
 
 
 def known_missing(path):
@@ -302,6 +493,7 @@ def main():
     ap.add_argument('--no-scripts', action='store_true', help='read the factions only')
     ap.add_argument('--known-missing', default=os.path.join(HERE, '..', '..', 'records', 'papyrus-missing.json'),
                     help='the scripts the load order attaches and does not carry, as measured on a game PC')
+    ap.add_argument('--record', default=ape.RECORD, help="the fork's event list, records/papyrus-events.json unless named")
     args = ap.parse_args()
 
     if not os.path.isfile(args.plugins) or not os.path.isdir(args.data):
@@ -349,7 +541,7 @@ def main():
         print('')
         print('Scripts (Audit-PapyrusEvents.py reads every script; this takes a minute)')
         try:
-            scripts, missing = read_scripts(args.data, args.plugins)
+            scripts, missing = read_scripts(args.data, args.plugins, args.record)
         except ape.NoScripts as exc:
             print('STOP. %s' % exc)
             return 1
@@ -375,6 +567,17 @@ def main():
         print('  %d of them add gold or jail somebody; %d of those can run here' % (len(adds), len(live_adds)))
         for n in sorted(live):
             print('    can run: %-34s %s (%s)' % (n, ', '.join(rows[n]['natives']), rows[n]['why']))
+        print('  %d quests are stopped by %s' % (scripts['questsStopped'], LAST))
+        for what in scripts['recordsNotRead']:
+            print('    its scripts cannot be read, so what it runs is not known: ' + what)
+        served = [n for n in rows if rows[n]['server']]
+        print('  the server runs %d of them; %d call a function there that it has'
+              % (len(served), len([n for n in served if rows[n]['serverHas']])))
+        for n in sorted(served):
+            print('    on the server: %-28s %s' % (n, ', '.join(rows[n]['server'])))
+        pieces = [rows[n] for n in rows if rows[n].get('quests')]
+        print('  %d are a piece of a quest %s stops, %d of one it does not'
+              % (len([r for r in pieces if not r['canFire']]), LAST, len([r for r in pieces if r['canFire']])))
 
     payload = {
         'builtBy': 'scripts/dev/Build-CrimeTable.py',
@@ -387,7 +590,7 @@ def main():
         'ignoreFlags': dict((n, '0x%x' % f) for n, f in IGNORE),
         'escape': 'no ignore flag. The game adds it only when somebody it jailed leaves early, and it '
                   'jails nobody here: no NPC guard is placed, and the scripts that send somebody to '
-                  'jail are under scripts, none of which can run.',
+                  'jail are under scripts, each with why it cannot.',
         'settings': defaults,
         'factions': listed,
     }

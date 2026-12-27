@@ -114,7 +114,7 @@ foreach ($name in @('Install-Voice.ps1', 'Check-Site.ps1')) {
     if (-not (Test-Path -LiteralPath $p)) { Yes "$name is there" $false; continue }
     $t = Get-Content -LiteralPath $p -Raw
     # Through Send-Script.ps1 since #1070, which sends a long script as a file
-    # and removes it (tests\test-send-script.ps1), or with a guard of its own.
+    # and removes it (scripts\tests\test-send-script.ps1), or with a guard of its own.
     $viaHelper = ($t -match 'Invoke-ThornswoodRemote -Target' -and $t -match "Send-Script\.ps1'\)")
     Yes "$name still sends a long script as a file" ($viaHelper -or $t -match '\$cmd\.Length -le')
     Yes "$name still cleans up what it sent" ($viaHelper -or $t -match 'Remove-Item -LiteralPath')

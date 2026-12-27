@@ -33,10 +33,16 @@
 # exactly that until #3006. tests\test-3006-loads-under-stop.ps1 holds every
 # script to it.
 #
-# ONCE PER RUN. A script that calls another (Ship calling Publish-Server)
-# would fetch twice. The first pass writes the commit it passed in
-# THORNSWOOD_FRESH_CHECKED, and a later call at the same commit in the same
-# process skips the fetch.
+# ONCE PER RUN (#4886). A script that calls another (Ship calling
+# Publish-Update) would fetch twice. The first pass keeps the commit it passed
+# and the run it passed in, and a later call at the same commit IN THAT RUN
+# skips the fetch. The run is the outermost frame on PowerShell's call stack:
+# the prompt line, or the -File script, that everything since was called
+# from. Ship and the scripts it calls with & share it; the next line typed in
+# the same window is a new one, so it is checked again. Until #4886 the mark
+# was a process environment variable, which a PowerShell window keeps for as
+# long as it is open, so a deploy typed after an edit or a push to main, at
+# the same commit, skipped the fetch and the status and went out unchecked.
 #
 # GIT IS JUDGED BY ITS EXIT CODE. Under Stop, Windows PowerShell 5.1 turns a
 # line git writes to stderr into a NativeCommandError even through 2>$null,
@@ -191,6 +197,14 @@ function Test-FreshAnyBranch {
     return ($b -like 'hotfix/*')
 }
 
+# The run this call belongs to: the outermost frame's invocation, a new one
+# for each prompt line or -File run, the same one for every script it calls.
+function Get-FreshRun {
+    $f = @(Get-PSCallStack)
+    if (-not $f.Count) { return $null }
+    return $f[-1].InvocationInfo
+}
+
 function Assert-FreshCheckout {
     param(
         [Parameter(Mandatory)][string]$RepoDir,
@@ -202,11 +216,13 @@ function Assert-FreshCheckout {
     if (Test-FreshHarnessStandIn $Target) { Write-Host '  freshness: the harness stand-in box, not checked' -ForegroundColor DarkGray; return }
     $headNow = Invoke-FreshGit $RepoDir @('rev-parse', 'HEAD')
     $key = if ($headNow.Code -eq 0 -and $headNow.Out.Count) { $headNow.Out[0].Trim() + '|' + [bool]$AnyBranch } else { '' }
-    if ($key -and $env:THORNSWOOD_FRESH_CHECKED -eq $key) { return }
+    $run = Get-FreshRun
+    $was = Get-Variable -Name ThornswoodFreshChecked -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+    if ($key -and $run -and $was -and $was.Key -eq $key -and [object]::ReferenceEquals($was.Run, $run)) { return }
     $st = Get-FreshCheckoutState -RepoDir $RepoDir -AnyBranch:$AnyBranch
     if ($st.Ok) {
         Write-Host ("  " + $st.Message) -ForegroundColor DarkGray
-        if ($key) { $env:THORNSWOOD_FRESH_CHECKED = $key }
+        $global:ThornswoodFreshChecked = $(if ($key -and $run) { [pscustomobject]@{ Key = $key; Run = $run } } else { $null })
         return
     }
     if ($AllowStale) {

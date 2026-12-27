@@ -45,6 +45,7 @@ function Done {
 }
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
 if (-not $OnWindows) { Write-Host 'NOT RUN  the site task''s grants and their order happen only on Windows'; exit 0 }
 . (Join-Path $Repo 'scripts\deploy\ServiceAccount.ps1')
 # Deploy-Docs also puts BoxFirewall.ps1's function in the setup script (#3896).
@@ -208,7 +209,7 @@ try {
         Yes 'refused: the setup script has the segment to run' $false
     } else {
         $code = $standIns + "`n" +
-            'function Get-ScheduledTask { }' + "`n" +
+            'function Get-ThornswoodTask { }' + "`n" +
             'function Register-ScheduledTask { $script:log += ''register'' }' + "`n" +
             'function Set-ScheduledTask { $script:log += ''update'' }' + "`n" +
             $seg.Replace($nodeLine, '$node = ''cmd.exe''') + "`n" + "'SETUP DONE'"
@@ -245,12 +246,15 @@ try {
         $box = Join-Path $tmp 'real'
         $docs = NewBox $box
         try {
-            Yes 'real task: there is no such task before the deploy' ($null -eq (Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue))
+            Yes 'real task: there is no such task before the deploy' (-not (Test-ScratchTask $scratchTask))
             Yes 'real task: and its SID has no mapping yet' (-not (Maps $scratchSid))
             $seg = SegmentOf (Build '' $docs $scratchTask)
             $code = $standIns + "`n" + $seg.Replace($nodeLine, '$node = $cmdExe') + "`n" + "'SETUP DONE'"
             try { $r = Run $code } catch { $r = @{ said = 'THREW: ' + $_.Exception.Message; log = @() } }
-            $task = Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue
+            # By its key, which another harness removing its own task at the
+            # same moment cannot make miss, as it could Get-ScheduledTask (#7849).
+            $task = $null
+            try { $task = Get-ThornswoodTask $scratchTask } catch { $r.said += "`nREAD BACK: " + $_.Exception.Message }
             Yes 'real task: one deploy registers the task' ($r.said -match 'scheduled task created' -and $null -ne $task)
             Yes 'real task: on LOCAL SERVICE' ($task -and $task.Principal.UserId -match 'LOCAL SERVICE$')
             Yes 'real task: its SID maps once it is registered' (Maps $scratchSid)
@@ -271,9 +275,9 @@ try {
                 foreach ($l in @($r.said -split "`n" | Select-Object -Last 20)) { Write-Host ('      said: ' + $l) }
             }
         } finally {
-            Unregister-ScheduledTask -TaskName $scratchTask -Confirm:$false -ErrorAction SilentlyContinue
+            Remove-ScratchTask $scratchTask
         }
-        Yes 'real task: the scratch task is gone again' ($null -eq (Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue))
+        Yes 'real task: the scratch task is gone again' (-not (Test-ScratchTask $scratchTask))
     }
 }
 finally {

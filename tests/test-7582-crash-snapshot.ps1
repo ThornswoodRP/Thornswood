@@ -20,7 +20,7 @@
        is gone;
     2. an empty file with no such line: the same;
     3. a crash log that says the write failed beside a file with bytes in it
-       (cut short): the same;
+       (cut short): no offer, but leave the bytes beside the log;
     4. a whole snapshot: said as saved, with its size, and handed on;
     5. no snapshot, and snapshots off: the crash line alone, as before;
     6. NotWritten itself, for each of those.
@@ -131,8 +131,8 @@ try {
 
     $d = New-Crash 'cut-short' $failedText 65536
     $line, $snap = Split-After ($api::After($d, $true))
-    Yes 'a file cut short, with the crash log saying the write failed: not saved' ($line.Contains('says the write failed') -and $snap -eq '' -and
-        -not (Test-Path -LiteralPath (Join-Path $d 'crash-2026-11-29-10-48-14.dmp')))
+    Yes 'a file cut short stays on disk without an upload prompt' ($line.Contains('says the write failed') -and $snap -eq '' -and
+        (Get-Item -LiteralPath (Join-Path $d 'crash-2026-11-29-10-48-14.dmp')).Length -eq 65536)
 
     $d = New-Crash 'whole' $fine (3 * 1024 * 1024)
     $line, $snap = Split-After ($api::After($d, $true))

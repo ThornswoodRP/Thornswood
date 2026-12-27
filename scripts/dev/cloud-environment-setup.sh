@@ -24,6 +24,16 @@ if ! command -v pwsh >/dev/null; then
   apt-get install -y powershell
 fi
 
+# The .NET 10 SDK the launcher builds with: the 10.0 band every workflow's
+# setup-dotnet takes (dotnet-version '10.0.x'). Every harness that compiles
+# launcher code (tests/Launcher-Csc.ps1) stops without it, on "the .NET SDK
+# the launcher builds with is not on this machine" (#7537). Ubuntu 24.04
+# carries it in noble-updates; Microsoft's feed has no .NET for 24.04.
+if ! dotnet --list-sdks 2>/dev/null | grep -q '^10\.0\.'; then
+  apt-get update
+  apt-get install -y dotnet-sdk-10.0
+fi
+
 # Lighthouse (speed, accessibility through axe, SEO, best practices) and
 # linkinator (broken links), pinned.
 npm install -g lighthouse@13.5.0 linkinator@8.1.0
@@ -46,6 +56,7 @@ rm -f /tmp/osv-scanner
 ln -sf "$(ls -d /opt/pw-browsers/chromium-*/chrome-linux/chrome | sort -V | tail -1)" /usr/local/bin/chromium
 
 pwsh -v
+dotnet --version
 chromium --version
 lighthouse --version
 linkinator --version

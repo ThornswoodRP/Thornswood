@@ -194,8 +194,12 @@ function Run {
     $apiField = $G.GetField('Api', $flags)
     $realApi = [string]$apiField.GetValue($null)
     $mForget = $G.GetMethod('Forget', $flags)
-    $succeeded = $U.GetField('deploySucceeded', $flags).GetValue($null)
-    function Fresh { $srv.Clear(); [void]$mForget.Invoke($null, @()); $succeeded.Clear() }
+    # Which release each environment's Deployments name is read once a
+    # minute for every reader (VeloUpdate.cs, DeployedRelease, #6210), so
+    # each case forgets it too.
+    $mForgetDeployed = $U.GetMethod('ForgetDeployed', $flags)
+    Yes 'Updater.ForgetDeployed is in the build' ($null -ne $mForgetDeployed)
+    function Fresh { $srv.Clear(); [void]$mForget.Invoke($null, @()); [void]$mForgetDeployed.Invoke($null, @()) }
 
     $profile = Join-Path $tmp 'Profile'
     $null = New-Item -ItemType Directory -Force -Path $profile
@@ -211,16 +215,18 @@ function Run {
         $pictureBody = "A clearer character panel`n- Keep this text`n- " + $case.line
         $note = $mNote.Invoke($null, @($pictureBody, $null))
         if ($null -eq $case.image) {
-            Yes ('screenshot refused: ' + $case.line) ($null -eq $note.image -and $note.details[1] -eq $case.line)
+            Yes ('screenshot refused: ' + $case.line) ($null -eq $note.images -and $note.details[1] -eq $case.line)
         } else {
-            Yes ('screenshot read: ' + $case.line) ($note.image.Url -eq $case.image.url -and $note.image.Alt -eq $case.image.alt -and $note.details.Count -eq 1)
+            Yes ('screenshot read: ' + $case.line) (@($note.images).Count -eq 1 -and $note.images[0].Url -eq $case.image.url -and $note.images[0].Alt -eq $case.image.alt -and $note.details.Count -eq 1)
         }
         Yes 'the screenshot never removes the text detail' ($note.details[0] -eq 'Keep this text')
     }
     $bareImage = '![Panel](https://thornswood.net/news-panel.png)'
     $bareBody = "A clearer character panel`n" + $bareImage
     $bareNote = $mNote.Invoke($null, @($bareBody, $null))
-    Yes 'a bare image line remains text' ($null -eq $bareNote.image -and $bareNote.body -eq $bareImage)
+    Yes 'a bare image line remains text' ($null -eq $bareNote.images -and $bareNote.body -eq $bareImage)
+    $threeNote = $mNote.Invoke($null, @("A clearer character panel`n- ![One](https://thornswood.net/news-one.png)`n- Another note`n- ![Two](https://thornswood.net/news-two.webp)`n- ![One](https://thornswood.net/news-one.png)", $null))
+    Yes 'every screenshot of a release is kept, each once' ((@($threeNote.images | ForEach-Object { $_.Alt }) -join ',') -eq 'One,Two' -and (@($threeNote.details) -join ',') -eq 'Another note')
     Yes ('the first line is the title: ' + $n.title) ($n.title -eq 'Downloads page names the publisher')
     Yes '  each "- " line is a line of what changed, without its dash' (@($n.details).Count -eq 2 -and $n.details[0] -eq "The line under the installer's button now names who signed it." -and $n.details[1] -eq "The mods button opens Vortex at the server's revision")
     Yes '  any other line is the note''s text' ($n.body -eq 'A line that is not a bullet.')
@@ -232,7 +238,8 @@ function Run {
     Yes 'merge-release.yml''s quiet note is a note, titled with it' (([string]$mNote.Invoke($null, @("Various bug fixes and improvements`n", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements')
     Yes '  and so is a Release from before 9 Nov that said nothing people would notice' (([string]$mNote.Invoke($null, @("Nothing people would notice: every change in this release says none.`n", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements')
     Yes '  and an empty body' (([string]$mNote.Invoke($null, @("  `r`n ", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements' -and ([string]$mNote.Invoke($null, @($null, $null)).title) -eq 'Various bug fixes and improvements')
-    $mr = Get-Content -LiteralPath (Join-Path $Here '.github/workflows/merge-release.yml') -Raw
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $mr = Get-MergeReleaseText
     Yes '  and that is the line merge-release.yml writes' ($mr -match "QUIET_NOTE: 'Various bug fixes and improvements'")
     Yes '  and merge-release.yml titles a Release with notes "Release <tag>"' ($mr -match '--title "Release \$\(\$env:TAG\)"')
 
@@ -289,7 +296,7 @@ function Run {
         $asked = @($srv.Asked())
         $statuses = @($asked | Where-Object { $_ -match '/statuses' })
         Yes ('  the statuses asked are only those of Deployments that name a build Release, newest first, up to the first success: ' + ($statuses -join ' ')) (($statuses -join ' ') -eq "$base/deployments/911/statuses?per_page=1 $base/deployments/908/statuses?per_page=1 $base/deployments/800/statuses?per_page=1")
-        Yes '  Dev and Main''s Deployments, then one list of the newest hundred Releases' ((@($asked | Where-Object { $_ -notmatch '/statuses' }) -join ' ') -eq "$base/deployments?environment=Dev&per_page=20 $base/deployments?environment=Main&per_page=20 $base/releases?per_page=100&page=1")
+        Yes '  Dev and Main''s Deployments, then one list of the newest hundred Releases' ((@($asked | Where-Object { $_ -notmatch '/statuses' }) -join ' ') -eq "$base/deployments?environment=Dev&per_page=100&page=1 $base/deployments?environment=Main&per_page=100&page=1 $base/releases?per_page=100&page=1")
         $heads = @($srv.Headers())
         Yes '  every request asks for GitHub''s JSON with the launcher''s name and no token' (@($heads | Where-Object { $_ -match '(?im)^Accept: application/vnd\.github\+json' -and $_ -match '(?im)^User-Agent: ThornswoodLauncher/' -and $_ -notmatch '(?im)^Authorization:' }).Count -eq $heads.Count -and $heads.Count -eq 6)
 
@@ -311,6 +318,36 @@ function Run {
         $items = @($mRead.Invoke($null, @($false)))
         Yes '  and a main launcher shows nothing' ($items.Count -eq 0)
         Yes '  without asking for the Releases' (@($srv.Asked() | Where-Object { $_ -match '/releases' }).Count -eq 1)
+
+        # A promotion waiting on an approval leaves a Deployment that names no
+        # build. On 23 Dec 2026 45 of them stood in front of the one Main runs.
+        Fresh
+        $srv.Answer("$base/releases", '200 OK', $releases)
+        $waits = @(foreach ($i in 1..100) { Dep (1000 + $i) '{}' })
+        $srv.Answer("$base/deployments?environment=Main&per_page=100&page=1", '200 OK', ('[' + ($waits -join ',') + ']'))
+        $srv.Answer("$base/deployments?environment=Main&per_page=100&page=2", '200 OK', ('[' + (Dep 802 '{}') + ',' + (Dep 800 '{"release":"build-20261101.9"}') + ']'))
+        $srv.Answer("$base/deployments/800/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('a hundred and one promotions waiting do not hide the build Main runs: ' + (Titles $items)) ((Titles $items) -eq 'Downloads page names the publisher|Various bug fixes and improvements|Study at the College')
+
+        # A hotfix (#9810): the build Main ran plus one fix, beside main's own.
+        Fresh
+        $hot = '[' + ((@(
+            (Rel 'build-1.3.28' 'Release build-1.3.28' 'A later build'),
+            (Rel 'build-1.3.27' 'Hotfix build-1.3.27 on build-1.3.20' "The wolf is back`n- It howls"),
+            (Rel 'build-1.3.26' 'Release build-1.3.26' 'Clearer install guide'),
+            (Rel 'build-1.3.20' 'Release build-1.3.20' 'Ten doors'),
+            (Rel 'build-1.3.19' 'Release build-1.3.19' 'Nine doors')
+        )) -join ',') + ']'
+        $srv.Answer("$base/releases", '200 OK', $hot)
+        $srv.Answer("$base/deployments?environment=Dev", '200 OK', ('[' + (Dep 921 '{"release":"build-1.3.28"}') + ']'))
+        $srv.Answer("$base/deployments/921/statuses", '200 OK', (State 'success'))
+        $srv.Answer("$base/deployments?environment=Main", '200 OK', ('[' + (Dep 820 '{"release":"build-1.3.27"}') + ']'))
+        $srv.Answer("$base/deployments/820/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('a main launcher on a hotfix shows its note, then the build it stands on and before, none numbered between: ' + (Titles $items)) ((Titles $items) -eq 'The wolf is back|Ten doors|Nine doors')
+        $items = @($mRead.Invoke($null, @($true)))
+        Yes ('  and a dev launcher marks DEV what that build of Main does not have: ' + (Titles $items)) ((Titles $items) -eq 'A later build*|Clearer install guide*|Ten doors|Nine doors')
 
         # ---- 4. failures throw, so FillNews keeps what it had --------------------------
         Fresh
@@ -348,7 +385,9 @@ function Run {
     $rn = Get-Content -LiteralPath (Join-Path $Src 'ReleaseNews.cs') -Raw
     Yes 'FillNews marks the time before it reads, so a failed read is not asked again on every check' ($rn -match '(?s)if \(ask\) newsAsked = DateTime\.UtcNow;.*?ReadReleaseNews\(dev\)')
     Yes '  and a read that throws leaves the notes it held, with a line in launcher.log' ($rn -match '(?s)NewsItem\[\] read = ReadReleaseNews\(dev\);\s*lock \(newsLock\) \{ if \(newsChannel == channel\) newsHeld = read; \}\s*\}\s*catch \(Exception ex\) \{ Swallow\.Note\("Updater\.FillNews, the Releases on GitHub", ex\); \}')
-    Yes '  and it asks GitHub''s API for the Thornswood repository, through GitHub.cs' ($realApi -eq 'https://api.github.com/repos/ThornswoodRP/Thornswood' -and $rn -match 'GitHub\.Json\(' -and $rn -match 'GitHub\.Releases\(' -and $rn -notmatch 'HttpClient|api\.github\.com')
+    $vu = Get-Content -LiteralPath (Join-Path $Src 'VeloUpdate.cs') -Raw
+    Yes '  and it asks GitHub''s API for the Thornswood repository, through GitHub.cs' ($realApi -eq 'https://api.github.com/repos/ThornswoodRP/Thornswood' -and $rn -match 'GitHub\.Releases\(' -and $rn -notmatch 'HttpClient|api\.github\.com')
+    Yes '  the Deployments through DeployedRelease, which the update check reads them by too (#6210)' ($rn -match 'DeployedRelease\(dev \? "Dev" : "Main"\)' -and $vu -match 'GitHub\.Json\("/deployments\?environment=' -and $vu -match 'string on = DeployedRelease\(environment\);' -and $vu -notmatch 'HttpClient')
 
     # ---- 6. no feed is read ---------------------------------------------------------
     Yes 'the launcher reads no update feed, so no feed''s news either: VersionDoc is gone (#5608)' ($null -eq $asm.GetType('Thornswood.VersionDoc'))
@@ -357,7 +396,7 @@ function Run {
     Yes 'the update check fills the news on its own thread before the window is told' ($su -match '(?s)launcher = Updater\.CheckLauncher\(cfg\);.*?Updater\.FillNews\(cfg\);.*?Dispatcher\.UIThread\.Post\(delegate')
     $sn = Get-Content -LiteralPath (Join-Path $Src 'ShellNews.cs') -Raw
     Yes 'the tab no longer has a files list, which no Release carries' ($sn -notmatch 'n\.files' -and $null -eq $NewsType.GetField('files'))
-    Yes 'an empty tab says where the notes come from, not the update feed' ($sn -notmatch 'writes to the update feed' -and $sn -match 'once the dev server runs it' -and $sn -match 'once the live server runs it')
+    Yes 'an empty tab shows the concise empty state and filters Dev notes for Main' ($sn -notmatch 'writes to the update feed' -and $sn -match 'Nothing posted yet\.' -and $sn -match 'dev \|\| !n\.IsDev')
 }
 
 try {

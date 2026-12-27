@@ -1,7 +1,10 @@
 # Charburner
 
-The kiln is your bench from novice. The book shows its recipes and
-which ones reach the server.
+The kiln is your bench from novice. It opens for a Woodwright too,
+from novice: their own Splint row is there, and as your sister half
+they may make your novice rows, Poor Charcoal, the Tool Handle and
+the Inkwell.
+The book shows its recipes and which ones reach the server.
 
 The full table: [lists/woodworker-charburner.md](../../lists/woodworker-charburner.md).
 
@@ -9,6 +12,7 @@ The full table: [lists/woodworker-charburner.md](../../lists/woodworker-charburn
 | --- | --- | --- | --- |
 | Poor Charcoal | Novice | 2 firewood | 1 |
 | Tool Handle | Novice | 1 firewood | 1 |
+| Inkwell | Novice | 1 charcoal | 1 |
 | Charcoal | Advanced | 4 firewood | 1 |
 | Charcoal Briquette | Expert | 7 firewood | 1 |
 | Coke | Master | 12 firewood | 1 |
@@ -23,14 +27,17 @@ a smith. The Charcoal grade is Skyrim's own Charcoal, so a piece found
 in the world burns the same as one from the kiln. Thornswood's older
 Charcoal is no longer made and does not fire a forge.
 
+The Inkwell is lamp-black ink from one piece of Skyrim's Charcoal. A
+Mage writes a spell tome with it, so every tome needs a Charburner
+(Patrick, 7 December 2026, A on issue 8423).
+
 A hafted weapon takes one tool handle on top of its own ingredients,
 named in the forge's list with them. The handle was not in those
 ingredients when the weapon's rank was set.
 
 ## What you are handed
 
-The half places 1 in Toughness (+10 poison and +10 disease
-resistance), on top of the woodworker's Endurance and Burden.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 ## Fire
 

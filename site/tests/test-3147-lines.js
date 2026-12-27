@@ -59,7 +59,7 @@ yes('and lore lines (' + parsed.lore.length + ')', parsed.lore.length >= 10);
 
 // Every line in the two lists is a "- " line, or under a lore line its
 // source. Anything else would be read as nothing, and silently.
-const body = (LINES || '').replace(/<!--[\s\S]*?-->/g, '');
+const body = (cut ? new Function(cut[1] + '\nreturn noComments;')() : (t) => t)(LINES || '');
 let section = null, after = false;
 const odd = [];
 body.split('\n').forEach(function (l, i) {
@@ -93,20 +93,10 @@ bad('is there twice', (s) => all.indexOf(s) !== all.lastIndexOf(s));
 const world = read('site/data/site/world.md') || '';
 const factions = read('lore/factions.md') || '';
 const account = world.split("<a id='accord'>")[0];
-function article(name) {
-  const at = world.indexOf('## Article the ' + name + ':');
-  if (at < 0) return null;
-  const next = world.indexOf('\n## ', at + 1);
-  return world.slice(at, next < 0 ? world.length : next);
-}
 parsed.lore.forEach(function (x) {
   let where = null;
-  if (x.from === 'Fifty Years of a Free Skyrim') where = account;
+  if (x.from === 'Skyrim in 4E 205') where = account;
   else if (x.from === 'The Factions of Skyrim') where = factions;
-  else {
-    const m = /^The White Harbour Accord, Article the (\w+)$/.exec(x.from);
-    if (m) where = article(m[1]);
-  }
   yes('"' + x.text.slice(0, 40) + '..." is word for word in ' + x.from,
       where !== null && flat(where).indexOf(flat(x.text)) >= 0);
 });
@@ -186,6 +176,7 @@ else {
   const r = spawnSync(py.cmd, py.args.concat(['-c', probe, path.join(ROOT, 'bot')]), {
     input: JSON.stringify(parsed), encoding: 'utf8',
     env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONDONTWRITEBYTECODE: '1',
+                                          THORNSWOOD_BOT_DATA: require('../../tests/bot-python').dataFolder(),
                                           PYTHONIOENCODING: 'utf-8' })
   });
   let out = null;
@@ -239,14 +230,19 @@ function copyTree(from, to) {
       env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
                                             THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') })
     });
-    child.stdout.on('data', function (d) { out += d; });
-    child.stderr.on('data', function (d) { out += d; });
-    child.on('exit', function () { exited = true; });
-    const end = Date.now() + 10000;
-    while (Date.now() < end && !siteFiles.saidPort(out) && !exited) await new Promise((ok) => setTimeout(ok, 20));
-    yes('a copy of the site comes up', siteFiles.saidPort(out) > 0 && !exited);
-    if (exited || !siteFiles.saidPort(out)) { console.log(out.split('\n').slice(-12).join('\n')); return; }
-    port = siteFiles.saidPort(out);
+    // heard() runs each time out grows or the site stops, so a wait on out
+    // sees what out sees, however late the pipe hands it over (#4154).
+    let heard = function () {};
+    child.stdout.on('data', function (d) { out += d; heard(); });
+    child.stderr.on('data', function (d) { out += d; heard(); });
+    child.on('exit', function () { exited = true; heard(); });
+    // Until it says its port or stops, with no clock of this harness's own:
+    // a copy slow to start on a busy Windows share is the machine, not the
+    // site, and the harness clock stops one that never speaks (#5831, #5882).
+    let came = '';
+    try { port = (await siteFiles.listening(child)).port; } catch (e) { came = e.message; }
+    yes('a copy of the site comes up', port > 0 && !exited);
+    if (!port) { console.log('      ' + came.split('\n').slice(-12).join('\n      ')); return; }
 
     const front = await ask(port, '/');
     const q = /<blockquote class="chron" id="loreLine">([\s\S]*?)<cite>([\s\S]*?)<\/cite><\/blockquote>/.exec(front.body);
@@ -264,12 +260,14 @@ function copyTree(from, to) {
     // The site logs this line before it answers, but the answer comes on a
     // socket and the line on the stderr pipe, and nothing orders the two here,
     // so on a busy machine the answer is read first (#4154, #5254). Wait for the line
-    // itself, to the same deadline as "listening on" above.
+    // itself, or the site stopping, with no clock of its own, as above.
     const why = /could not read data\/site\/lines\.md/;
-    const until = Date.now() + 10000;
-    while (Date.now() < until && !why.test(out) && !exited) await new Promise((ok) => setTimeout(ok, 20));
+    await new Promise(function (ok) {
+      heard = function () { if (why.test(out) || exited) { heard = function () {}; ok(); } };
+      heard();
+    });
     yes('and the site says why in its log', why.test(out));
-    if (!why.test(out)) console.log('      in ten seconds the site logged:\n' + out.split('\n').slice(-12).join('\n'));
+    if (!why.test(out)) console.log('      the site stopped, and logged:\n' + out.split('\n').slice(-12).join('\n'));
   } finally {
     if (child && !exited) {
       await new Promise(function (ok) { child.once('exit', ok); try { child.kill(); } catch (e) { ok(); } setTimeout(ok, 3000).unref(); });

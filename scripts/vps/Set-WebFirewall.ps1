@@ -18,7 +18,7 @@
   is not right:
 
     1. The ranges, from scripts\deploy\cloudflare-ranges.txt. The Caddyfile
-       trusts the same list (tests\test-2995-cloudflare-front.ps1 holds the
+       trusts the same list (scripts\tests\test-2995-cloudflare-front.ps1 holds the
        two equal), and Watch-Outside.ps1 says when Cloudflare's published
        list moves away from it.
     2. The box's own key. known_hosts here must hold the host key

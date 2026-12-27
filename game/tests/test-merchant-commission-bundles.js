@@ -38,6 +38,7 @@ const golden=require('../../tests/fixtures/merchant-prebundle-transfers.json');
  const f=ctx.fixture(),made=state.reserve(undefined,human,legacyJob,legacyTerms,at);
  f.states.get(1).commissions=made.next;
  const offer=f.offer();offer.kind='commission';offer.next.commissions=state.finish(made.next,human,legacyJob,made.token,at).next;
+ offer.next.purse=offer.previous.purse;
  const s=settlement.createSettlement({purses:f.purses,transfer:f.transfer,world:'dev:test-ledger',now:()=>at});
  s.begin(offer);assert.deepEqual(copy(f.states.get(1)),golden.full,'pre-bundle v4 full bytes stay exact');
  f.save();s.tick();assert.deepEqual(copy(f.states.get(1)),golden.compact,'pre-bundle v4 compact bytes stay exact');

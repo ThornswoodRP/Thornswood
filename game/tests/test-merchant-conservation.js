@@ -21,7 +21,7 @@ for(const defect of ['gold','purse','metadata','inventory','wrapper','attempt'])
 {
  const f=ctx.fixture(),s=f.make(),offer=f.offer();offer.next.purse=250;offer.credit=[];
  assert.equal(s.begin(offer).accepted,true);assert.ok(f.states.get(1).pending.terms);
- assert.equal(s.canRetire(),true,'new pending work retains validated terms');
+ assert.equal(f.states.get(1).pending.version,3,'new pending work is written with its validated terms');
  f.save();s.tick();f.save();s.tick();assert.equal(f.inv.entries[0].count,40);assert.equal(f.states.get(1).pending,null);
 }
 {
@@ -33,10 +33,10 @@ for(const defect of ['gold','purse','metadata','inventory','wrapper','attempt'])
  assert.equal(f.inv.entries[1].count,9,'a free purchase still transfers the actual goods');assert.equal(f.inv.entries[0].count,40);
 }
 {
- const f=armed();f.states.get(1).pending.version=2;delete f.states.get(1).pending.terms;const s=f.make();
- assert.equal(s.canRetire(),false,'legacy reservations must finish before activating retirement');
- s.tick();assert.equal(f.states.get(1).pending.terms,undefined,'legacy compaction gains no new bytes');
- f.save();s.tick();assert.equal(f.inv.entries[0].count,43);assert.equal(f.states.get(1).pending,null);assert.equal(s.canRetire(),true);
+ const f=armed();f.states.get(1).pending.version=2;delete f.states.get(1).pending.terms;
+ const before=JSON.stringify(f.states.get(1)),s=f.make();
+ assert.throws(()=>s.tick(),/verified/i,'a transfer saved without terms is not read');
+ assert.equal(s.available(),false);assert.equal(f.calls.length,0);assert.equal(JSON.stringify(f.states.get(1)),before);
 }
 {
  const f=ctx.fixture(),goods={baseId:200,count:1,name:'x'.repeat(130000)};
@@ -47,22 +47,6 @@ for(const defect of ['gold','purse','metadata','inventory','wrapper','attempt'])
  assert.ok(JSON.stringify(f.states.get(1).pending.terms).length<512,'retained terms stay constant-size for large metadata');
  f.save();s.tick();f.save();s.tick();assert.equal(f.inv.entries.at(-1).name,goods.name);
  assert.equal(f.states.get(1).pending,null);
-}
-{
- const f=armed(),state=f.states.get(1),p=state.pending;
- p.version=2;delete p.terms;
- const held={baseId:200,count:1,name:'Old stock',entry:{baseId:200,count:1,name:''}};
- state.stock=[copy(held)];p.previous.stock=[copy(held)];p.next.stock.unshift(copy(held));
- function recovery(){
-  const next={...copy(state),...copy(p.next)};next.pending.phase='credit';next.pending.previous={supply:{}};
-  delete next.pending.expected;delete next.pending.debit;delete next.pending.expectedReceipt;return next;
- }
- const oldLimit=512*1024-2*128*1024-64,emptyBytes=Buffer.byteLength(JSON.stringify(recovery()));
- const padding='x'.repeat(Math.floor((oldLimit-emptyBytes)/2));
- state.stock[0].entry.name=padding;p.previous.stock[0].entry.name=padding;p.next.stock[0].entry.name=padding;
- assert.ok(Buffer.byteLength(JSON.stringify(recovery()))<=oldLimit);
- const s=f.make();s.tick();assert.equal(f.states.get(1).pending.terms,undefined,'legacy byte reservations gain no summary');
- f.save();s.tick();assert.equal(f.inv.entries[0].count,43);assert.equal(f.states.get(1).pending,null);
 }
 {
  const f=ctx.fixture(),state=f.states.get(1);state.supply=[1];const before=JSON.stringify(state),s=f.make();
@@ -85,13 +69,13 @@ for(const defect of ['foreign','same-owner','unchanged','sell-change']) {
  if(defect==='unchanged')state.pending.previous.supply=copy(state.pending.next.supply);
  if(defect==='sell-change')state.pending.previous.supply={};
  const before=JSON.stringify(state),reloaded=f.make();f.calls.length=0;
- assert.throws(()=>reloaded.canRetire(),/verified/i,'compact '+defect+' cooldown must fail readiness');
+ assert.throws(()=>reloaded.tick(),/verified/i,'compact '+defect+' cooldown must fail its check');
  assert.equal(reloaded.available(),false);assert.equal(JSON.stringify(f.states.get(1)),before);assert.equal(f.calls.length,0);
 }
 {
  const f=ctx.fixture(),enumerate=f.purses.pendingRecords;let reads=0,s;
  f.purses.pendingRecords=()=>{const all=enumerate();if(++reads===2)s.shutdown();return all;};s=f.make();
- assert.throws(()=>s.canRetire(),/changed/,'shutdown during final enumeration cannot report readiness');
+ assert.throws(()=>s.tick(),/changed/,'shutdown during final enumeration cannot go on');
  assert.equal(s.available(),false);
 }
 for(const phase of ['debit','credit'])for(const callback of ['resolve','identity']) {
@@ -110,7 +94,7 @@ function compactSaved(f) {
 for(const phase of ['debit','credit'])for(const label of [null,123,'']) {
  const f=ctx.fixture(),offer=f.offer(),s=f.make();offer.kind='supply';offer.next.supply={'[4278190096,7,"iron ingot"]':100};s.begin(offer);f.save();s.shutdown();
  if(phase==='credit')compactSaved(f);
- const state=f.states.get(1),p=state.pending;p.version=2;delete p.terms;p.next.supply={[JSON.stringify([0xff000010,7,label])]:100};
+ const state=f.states.get(1),p=state.pending;p.next.supply={[JSON.stringify([0xff000010,7,label])]:100};
  if(phase==='credit')state.supply=copy(p.next.supply);
  const before=JSON.stringify(state);f.calls.length=0;assert.throws(()=>f.make().tick(),/owner.*verified/i);
  assert.equal(JSON.stringify(f.states.get(1)),before);assert.equal(f.calls.length,0);
@@ -122,4 +106,4 @@ for(const phase of ['debit','credit']) {
  assert.throws(()=>f.make().tick(),/verified/i,'new '+phase+' intent cannot downgrade when terms disappear');
  assert.equal(f.calls.length,0);assert.equal(JSON.stringify(f.states.get(1)),before);
 }
-console.log('PASS merchant saved-transfer conservation, zero prices, metadata and legacy retirement gate');
+console.log('PASS merchant saved-transfer conservation, zero prices, metadata, and no transfer read without its terms');

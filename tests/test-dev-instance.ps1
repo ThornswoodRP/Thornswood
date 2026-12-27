@@ -121,7 +121,7 @@ try {
     Put (Join-Path $live 'dist_back\skymp5-server.js') '// the server'
     Put (Join-Path $live 'gamemode.js') '// the gamemode'
     Put (Join-Path $live 'plugins\A.esp') 'plugin'
-    Put (Join-Path $live 'roll-log.ps1') '# roller'
+    Put (Join-Path $live 'server-log.js') '// the log writer the server runs under (#2349)'
     Put (Join-Path $live 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @($liveFwd + '/plugins/A.esp') }) | ConvertTo-Json)
     Put (Join-Path $live 'server.log') 'live log'
     Put (Join-Path $live 'server.log.1') 'live log rolled'
@@ -169,9 +169,9 @@ try {
     Yes 'dev''s private holds its own empty characters.json and nothing else' (
         (@(Get-ChildItem -LiteralPath (Join-Path $dev 'private') -Force | ForEach-Object Name) -join ',') -eq 'characters.json' -and
         (Get (Join-Path $dev 'private\characters.json')).Trim() -eq '[]')
-    Yes 'the program, gamemode, plugins and roller came across' (
+    Yes 'the program, gamemode, plugins and log writer came across' (
         (Test-Path -LiteralPath (Join-Path $dev 'dist_back\skymp5-server.js')) -and (Test-Path -LiteralPath (Join-Path $dev 'gamemode.js')) -and
-        (Test-Path -LiteralPath (Join-Path $dev 'plugins\A.esp')) -and (Test-Path -LiteralPath (Join-Path $dev 'roll-log.ps1')))
+        (Test-Path -LiteralPath (Join-Path $dev 'plugins\A.esp')) -and (Test-Path -LiteralPath (Join-Path $dev 'server-log.js')))
     Yes 'and the manifest and the data scripts and api' (
         (Test-Path -LiteralPath (Join-Path $dev 'data\manifest.json')) -and (Test-Path -LiteralPath (Join-Path $dev 'data\scripts\s.js')) -and (Test-Path -LiteralPath (Join-Path $dev 'data\api\a.json')))
     Yes 'not the world, the old world, the logs or live''s character book' (

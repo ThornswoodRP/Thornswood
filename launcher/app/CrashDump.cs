@@ -378,14 +378,14 @@ namespace Thornswood
 
         /// <summary>
         /// As the game closes: when it crashed (Crash Logger wrote a crash
-        /// log since sinceLocal), the line saying so. With snapshots on at
+        /// log since sinceUtc), the line saying so. With snapshots on at
         /// Play and a snapshot beside the log, it is moved to the chosen
         /// folder and snapshot is its path, for the launcher to show and ask
         /// about. Null when it did not crash. Can take minutes when the
         /// folder is on another drive (a 9 GB copy), so the launcher calls it
         /// off the window's thread.
         /// </summary>
-        public static string AfterSession(DateTime sinceLocal, bool want, string keptIn, out string snapshot)
+        public static string AfterSession(DateTime sinceUtc, bool want, string keptIn, out string snapshot)
         {
             snapshot = null;
             try
@@ -395,8 +395,10 @@ namespace Thornswood
                 foreach (string f in Directory.GetFiles(Folder, "crash-*.log"))
                 {
                     var fi = new FileInfo(f);
-                    if (fi.LastWriteTime < sinceLocal) continue;
-                    if (log == null || fi.LastWriteTime > log.LastWriteTime) log = fi;
+                    // UTC on both sides: a log written in the hour after the
+                    // clocks go back reads as older than the Play (#4954).
+                    if (fi.LastWriteTimeUtc < sinceUtc) continue;
+                    if (log == null || fi.LastWriteTimeUtc > log.LastWriteTimeUtc) log = fi;
                 }
                 if (log == null) return null;
 
@@ -408,13 +410,14 @@ namespace Thornswood
                 // writes it, so a write that fails leaves the file there,
                 // empty or cut short, and its crash log says so. That is no
                 // snapshot: it is said as one that was not written, with the
-                // room left on its drive, and the file goes.
+                // room left on its drive. Only discard a known empty file.
                 long dmpBytes = -1;
                 try { dmpBytes = new FileInfo(dmp).Length; } catch (Exception ex) { Swallow.Note("CrashDump.AfterSession, snapshot size", ex); }
                 string notWritten = NotWritten(ReadShared(log.FullName), dmpBytes);
                 if (notWritten != null)
                 {
                     line += " " + notWritten + FreeLine(dmp);
+                    if (dmpBytes != 0) return line;
                     try { File.Delete(dmp); line += " The file it began was deleted."; }
                     catch (Exception ex) { line += " The file it began could not be deleted (" + Failure.Why("CrashDump.AfterSession, delete", ex) + ")."; }
                     return line;

@@ -75,10 +75,9 @@ $theirs = @(
     # Other mods' scripts: IED, old MCM Helper, the Unofficial Patch, interior mods.
     'Data\Scripts\IED.pex', 'Data\Scripts\MCM.pex', 'Data\Scripts\MCM_ConfigBase.pex',
     'Data\Scripts\dlc1vcmoondialscript.pex', 'Data\Scripts\wbptlightonscript.pex', 'Data\Scripts\rp_trapcactusscript.pex',
-    # A travel clothes file that is byte for byte Common Clothes' own (the
-    # collection installs it), refits nobody traced, and leftovers of mods
-    # nothing loads.
-    'Data\meshes\armor\travel clothes\clothes\3clothesf_0.nif',
+    # Refits nobody traced, and leftovers of mods nothing loads. (The travel
+    # clothes the collection installs are built and shipped as ours since
+    # 14 Dec 2026: below.)
     'Data\meshes\armor\dragon priests\krosis\dragonpriestclothingf_krosis_0.nif', 'Data\meshes\MCE\Clothing\F\0MCE_(1f)_Romper.tri',
     'Data\meshes\0CCE\f\0CCE_Hoodf.tri',
     'Data\meshes\surarmorcustommeshes\redf_0.nif', 'Data\meshes\surwhiterunmeshes\outfit_0.nif',
@@ -101,8 +100,13 @@ $theirs = @(
 foreach ($rel in $theirs) {
     Yes "$rel is not ours and never ships" (Test-ShipNotOurs $rel)
 }
+# RaceMenu's racesex_menu.swf is also one the launcher makes on each machine
+# from its own RaceMenu.bsa (#7087), as SkyUI's journal is, so a scrub of one
+# machine's files takes it out by that rule; the others are left alone.
 Yes 'the rule is not asked through Test-ShipMachine, so a scrub of one machine''s files leaves these alone' (
-    @($theirs | Where-Object { $_ -like 'Data\Interface\*' -or $_ -like 'Data\meshes\*' } | Where-Object { Test-ShipMachine $_ }).Count -eq 0)
+    @($theirs | Where-Object { $_ -like 'Data\Interface\*' -or $_ -like 'Data\meshes\*' } | Where-Object { -not (Test-ShipMadeFromMods $_) } | Where-Object { Test-ShipMachine $_ }).Count -eq 0)
+Yes '  and the one menu of theirs the launcher makes on each machine is a machine''s own file' (
+    (Test-ShipMadeFromMods 'Data\Interface\racesex_menu.swf') -and (Test-ShipMachine 'Data\Interface\racesex_menu.swf'))
 Yes 'any case' (Test-ShipNotOurs 'DATA\INTERFACE\RACESEX_MENU.SWF')
 
 # Ours. Each of these ships.
@@ -111,14 +115,14 @@ $ours = @($ShipOursFiles) + @($ShipOwnArt) + @($ShipClientFiles) + @($ShipRequir
 foreach ($rel in $ours) {
     Yes "$rel is ours" ((Test-ShipOurs $rel) -and -not (Test-ShipNotOurs $rel))
 }
-# Built on each computer (#3715, #3919), so not ours to ship.
+# Built once in the ship root and shipped since 14 Dec 2026 (#4571): ours.
 $generated = @(
     'Data\meshes\animationdatasinglefile.txt', 'Data\meshes\animationsetdatasinglefile.txt',
     'Data\meshes\actors\character\behaviors\0_master.hkx', 'Data\meshes\actors\character\_1stperson\behaviors\mt_behavior.hkx',
     'Data\meshes\actors\character\characters\defaultmale.hkx', 'Data\meshes\actors\character\characters female\defaultfemale.hkx',
-    'Data\Scripts\fnis.pex')
+    'Data\Scripts\fnis.pex', 'Data\meshes\armor\travel clothes\clothes\3clothesf_0.nif')
 foreach ($rel in $generated) {
-    Yes "$rel is generated on each computer and does not ship" (-not (Test-ShipOurs $rel) -and (Test-ShipNotOurs $rel))
+    Yes "$rel is built in the ship root and ships as ours" ((Test-ShipOurs $rel) -and -not (Test-ShipNotOurs $rel))
 }
 Yes 'the client runtime is named by its record, all six' (@($ShipClientFiles).Count -eq 6)
 Yes 'our menu backdrop is the three files Go.ps1 writes' (@($ShipOwnArt).Count -eq 3)
@@ -126,25 +130,15 @@ Yes 'required data is read from game\required-data, README left out' (@($ShipReq
 Yes 'a behaviour graph outside a behaviors folder is not taken for Nemesis''s' (Test-ShipNotOurs 'Data\meshes\actors\character\animations\mt_idle.hkx')
 Yes 'nor a file named like ours in another folder' (Test-ShipNotOurs 'Data\Interface\old\startmenu.swf')
 
-# Ours for now, until #1259: the outfits built in BodySlide keep shipping until
-# Thornswood builds them itself from the collection's BodySlide projects.
-$builtList = Join-Path $Repo 'scripts\release\built-until-1259.txt'
-Yes 'the BodySlide builds shipped for now are listed beside Ship-Rules' (Test-Path -LiteralPath $builtList)
-$builtText = $(if (Test-Path -LiteralPath $builtList) { Get-Content -LiteralPath $builtList -Raw } else { '' })
-Yes '  and the list says it is for now, until #1259 replaces it' ($builtText -match '#1259' -and $builtText -match 'FOR NOW')
-Yes ('  122 of them: the 140 measured on 29 September less the 18 Bosmer morphs #2454 dropped ({0})' -f $ShipBuiltUntil1259.Count) ($ShipBuiltUntil1259.Count -eq 122)
-# Except what is never handed on (#2454,
-# permission-held.txt, tests\test-ship-permission-held.ps1): listed, not shipped.
-$builtHeld = @($ShipBuiltUntil1259 | Where-Object { Test-ShipPermissionHeld $_ })
-$builtOut = @($ShipBuiltUntil1259 | Where-Object { -not (Test-ShipPermissionHeld $_) } | Where-Object { -not (Test-ShipOurs $_) -or (Test-ShipNotOurs $_) })
-Yes ('  every one ships as ours, but the {0} never handed on' -f $builtHeld.Count) ($builtOut.Count -eq 0)
-Yes '  and a held one does not ship' (@($builtHeld | Where-Object { -not (Test-ShipNotOurs $_) }).Count -eq 0)
-$builtWhere = @($ShipBuiltUntil1259 | ForEach-Object { ($_ -split '\\')[0..3] -join '\' } | Sort-Object -Unique)
-Yes ('  all in the two folders still waiting on our build ({0})' -f ($builtWhere -join ', ')) (
-    @($builtWhere | Where-Object { $_ -notin @('Data\meshes\armor\travel clothes', 'Data\meshes\MCE\clothes') }).Count -eq 0)
-Yes '  by exact path: a file beside them that is not listed does not ship' (
-    (Test-ShipNotOurs 'Data\meshes\armor\travel clothes\clothes\3clothesf_0.nif') -and (Test-ShipNotOurs 'Data\meshes\armor\bosmerarmormaty743\new.tri'))
-Yes '  and none is held for the collection, which could not carry built output' (@($ShipBuiltUntil1259 | Where-Object { Test-ShipHeld $_ 1 }).Count -eq 0)
+# Until 14 Dec 2026 (#1259) 122 outfits built in BodySlide on another machine
+# shipped by a list of their own. Built in the ship root now, they ship by
+# records\generated-outfits.txt with every other outfit, by exact path.
+Yes 'the built-until-1259 list is gone' (-not (Test-Path -LiteralPath (Join-Path $Repo ('scripts\release\built-until-' + '1259.txt'))))
+Yes '  by exact path: a file beside the outfits that is not listed does not ship' (
+    (Test-ShipNotOurs 'Data\meshes\armor\travel clothes\clothes\notbuilt_0.nif') -and (Test-ShipNotOurs 'Data\meshes\armor\bosmerarmormaty743\new.tri'))
+# 14 of them sit in two folders held for revision 2 (fitted vanilla robes);
+# built here, they are ours at any revision, not held loose files.
+Yes '  and every one ships as ours at any collection revision' (@($ShipGeneratedOutfitFiles | Where-Object { (Test-ShipNotOurs $_ 1) -or (Test-ShipNotOurs $_ 99) }).Count -eq 0)
 
 # Held for the collection.
 Yes 'something is held for revision 2' (@($ShipHeldForCollection).Count -gt 0)
@@ -253,7 +247,9 @@ try {
             [IO.File]::WriteAllText($p, 'x')
         }
     }
-    $p = Join-Path $dirty 'game\Data\Interface\racesex_menu.swf'
+    # RaceMenu's bottom bar, which nothing makes on the machine, so only the
+    # not-ours rule refuses it (its creation menu is made on each PC, #7087).
+    $p = Join-Path $dirty 'game\Data\Interface\racemenu\bottombar.swf'
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $p) | Out-Null
     [IO.File]::WriteAllText($p, 'x')
     $rc = Invoke-Secrets $clean

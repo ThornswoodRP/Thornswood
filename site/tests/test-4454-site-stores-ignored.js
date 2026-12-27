@@ -161,7 +161,7 @@ const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
         !!(readJson(path.join(DATA, 'linked.json')) || {})['111'] && (readJson(path.join(DATA, 'signins.json')) || []).length >= 1);
 
     // -------------------------------------------------- 3. an upload --
-    r = await ask('POST', '/api/gallery/submit?name=shot.png&by=Tester', { cookie: signedIn, 'content-type': 'image/png' }, PNG);
+    r = await ask('POST', '/api/gallery/submit?name=shot.png&by=Tester&alt=A%20test%20picture', { cookie: signedIn, 'content-type': 'image/png' }, PNG);
     const pending = readJson(path.join(DATA, 'gallery-pending.json')) || [];
     const pictures = fs.existsSync(path.join(SITE, 'uploads')) ? fs.readdirSync(path.join(SITE, 'uploads')).filter((n) => /\.png$/.test(n)) : [];
     yes('a gallery upload is taken (' + r.status + '), queued, and its picture kept in uploads',

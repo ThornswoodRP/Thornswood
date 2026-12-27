@@ -99,6 +99,54 @@ Yes '-SetWebhook sends the address on standard input, never on the command line'
     (Get-Content -LiteralPath $WatchPath -Raw) -match '\$url \| Invoke-ThornswoodNative \{ \$input \| & ssh' -and
     (Get-Content -LiteralPath $WatchPath -Raw) -match '\[Console\]::In\.ReadLine\(\)')
 
+# The webhook post itself (#6589), as the box sends it: the real PostWebhook,
+# against a stand-in on 127.0.0.1 that answers 204 as Discord does and keeps
+# the body. Mentions off, and flags 4 (SUPPRESS_EMBEDS), so a link in a
+# notice stays a line when the bot is down too, as it does when the bot says it
+# (bot\tests\test-watch-services.py, W8). The text goes as it is, so taking a
+# notice back by its text still matches it.
+$hookTcp = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
+$hookTcp.Start()
+$hookServe = [powershell]::Create()
+[void]$hookServe.AddScript({
+    param($tcp)
+    $c = $tcp.AcceptTcpClient()
+    try {
+        $s = $c.GetStream()
+        $raw = New-Object IO.MemoryStream
+        $buf = New-Object byte[] 4096
+        $len = -1
+        while ($true) {
+            $n = $s.Read($buf, 0, $buf.Length)
+            if ($n -le 0) { break }
+            $raw.Write($buf, 0, $n)
+            $all = [Text.Encoding]::UTF8.GetString($raw.ToArray())
+            $end = $all.IndexOf("`r`n`r`n")
+            if ($end -lt 0) { continue }
+            if ($len -lt 0) {
+                $m = [regex]::Match($all.Substring(0, $end), '(?im)^content-length:\s*(\d+)')
+                $len = if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
+            }
+            if ($raw.Length -ge ([Text.Encoding]::UTF8.GetByteCount($all.Substring(0, $end + 4)) + $len)) { break }
+        }
+        $out = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nConnection: close`r`n`r`n")
+        $s.Write($out, 0, $out.Length)
+        $all = [Text.Encoding]::UTF8.GetString($raw.ToArray())
+        return $all.Substring($all.IndexOf("`r`n`r`n") + 4)
+    } finally { $c.Close() }
+}).AddArgument($hookTcp)
+$hookWait = $hookServe.BeginInvoke()
+$hookText = 'Live voice is down. See https://thornswood.example/status for more.'
+$hookWhy = & ([scriptblock]::Create($fns['PostWebhook'].Extent.Text + "`nPostWebhook `$args[0] `$args[1]")) ('http://127.0.0.1:' + $hookTcp.LocalEndpoint.Port + '/api/webhooks/1/stand-in') $hookText
+$hookGot = $null
+try { $hookGot = ConvertFrom-Json (@($hookServe.EndInvoke($hookWait))[0]) } catch { }
+$hookServe.Dispose()
+$hookTcp.Stop()
+Yes ('the webhook post went, and Discord''s stand-in took it (' + $(if ($hookWhy) { $hookWhy } else { 'took' }) + ')') ($hookWhy -eq '' -and $null -ne $hookGot)
+Yes '  with the notice''s text as it is' ($hookGot -and $hookGot.content -ceq $hookText)
+Yes '  with every mention off' ($hookGot -and $null -ne $hookGot.allowed_mentions -and @($hookGot.allowed_mentions.parse).Count -eq 0)
+Yes '  and with link previews suppressed (flags 4)' ($hookGot -and $hookGot.flags -eq 4)
+
 # The watcher as it runs, without the probes that touch the world. The fakes
 # below stand in for those, and $root is a scratch folder.
 $fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'HeldProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'PostWebhook', 'DiskNow')
@@ -316,18 +364,29 @@ try {
     Box 'crashed'
     $d = $script:world['dev game']
     $d.Up = $false; $d.Restart = 'up'
-    $d.Ended = 'its last run crashed with 0xC0000005 (an access violation); the newest dump since it started is C:\Thornswood-Dumps\node.exe.1496.dmp'
+    $d.Ended = 'its last run crashed with 0xC0000005 (an access violation); 1 Node dump candidate since it started in C:\Thornswood-Dumps (shared by both game servers)'
     Step 1
     Yes 'a dev server that crashed is logged as a crash with its code and dump, before the restart' (
-        (LogLines 'dev game is not answering: its last run crashed with 0xC0000005 \(an access violation\); the newest dump since it started is C:\\Thornswood-Dumps\\node\.exe\.1496\.dmp\. Starting Thornswood Dev Server') -eq 1)
+        (LogLines 'dev game is not answering: its last run crashed with 0xC0000005 \(an access violation\); 1 Node dump candidate since it started in C:\\Thornswood-Dumps \(shared by both game servers\)\. Starting Thornswood Dev Server') -eq 1)
     Yes 'and staff are told it crashed, not only that it stopped answering' (
-        (Said 'The dev game server is down\.\*\* It is not answering on port 7788, and its last run crashed with 0xC0000005 \(an access violation\); the newest dump') -eq 1)
+        (Said 'The dev game server is down\.\*\* It is not answering on port 7788, and its last run crashed with 0xC0000005 \(an access violation\); 1 Node dump candidate') -eq 1)
     $d.Ended = ''
     Box 'not-crashed'
     $d = $script:world['dev game']
     $d.Up = $false; $d.Restart = 'up'
     Step 1
     Yes 'one that did not crash is logged as before' ((LogLines 'dev game is not answering\. Starting Thornswood Dev Server') -eq 1)
+
+    Box 'crashed-after-limit'
+    $d = $script:world['dev game']
+    $d.Up = $false; $d.Restart = 'down'
+    Step 3
+    $d.Ended = 'its last run crashed with 0xC0000409 (a fail fast)'
+    Step 1
+    Yes 'a fatal exit is still logged when the watchdog cannot restart again' (
+        (LogLines 'dev game is still down after 3 restarts this hour: its last run crashed with 0xC0000409 \(a fail fast\)\. Leaving it') -eq 1)
+    Yes 'the diagnostic neither restarts a fourth time nor repeats the outage alert' (
+        @($script:runs | Where-Object { $_ -eq 'Thornswood Dev Server' }).Count -eq 3 -and (Said 'The dev game server is down') -eq 1)
 
     # -- HowItEnded itself, against a pretend task and dumps folder -------------
     $script:taskInfo = $null
@@ -344,10 +403,10 @@ try {
     Info 1
     Yes 'any other code is said as it is' ((HowItEnded 'Thornswood Dev Server') -eq 'its last run ended with code 1 (0x00000001)')
     Info 267014
-    Yes 'stopped by request with no hold is said as that (#5155)' ((HowItEnded 'Thornswood Dev Server') -eq 'it was stopped on purpose (0x00041306) and nobody left a hold, so it is started again as if it had stopped by itself')
+    Yes 'stopped by request with no hold is said without promising a restart (#5155)' ((HowItEnded 'Thornswood Dev Server') -eq 'it was stopped on purpose (0x00041306) and nobody left a hold')
     Info ([uint32]3221225477)
     Yes 'the access violation of 29 September, as Task Scheduler gives it, with no dump yet' (
-        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); there is no dump since it started in ' + $dumps))
+        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); there is no Node dump since it started in ' + $dumps))
     Info ([int32]-1073741819)
     Yes 'the same code read signed is the same crash' ((HowItEnded 'Thornswood Dev Server') -match '^its last run crashed with 0xC0000005 \(an access violation\)')
     $old = Join-Path $dumps 'node.exe.1360.dmp'; Set-Content -LiteralPath $old -Value 'x'
@@ -355,8 +414,14 @@ try {
     $new = Join-Path $dumps 'node.exe.1496.dmp'; Set-Content -LiteralPath $new -Value 'x'
     (Get-Item -LiteralPath $new).LastWriteTime = $start.AddMinutes(10)
     Info ([uint32]3221225477)
-    Yes 'a dump written since the run started is named, an older one is not' (
-        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); the newest dump since it started is ' + $new))
+    Yes 'one candidate is reported as shared and an older dump is ignored' (
+        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); 1 Node dump candidate since it started in ' + $dumps + ' (shared by both game servers)'))
+    $other = Join-Path $dumps 'node.exe.1521.dmp'; Set-Content -LiteralPath $other -Value 'x'
+    (Get-Item -LiteralPath $other).LastWriteTime = $start.AddMinutes(11)
+    $unrelated = Join-Path $dumps 'other.exe.1522.dmp'; Set-Content -LiteralPath $unrelated -Value 'x'
+    (Get-Item -LiteralPath $unrelated).LastWriteTime = $start.AddMinutes(12)
+    Yes 'overlapping Node dumps are counted without attributing either one to the task' (
+        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); 2 Node dump candidates since it started in ' + $dumps + ' (shared by both game servers)'))
     Info ([uint32]3221226505)
     Yes 'a fail fast is named too' ((HowItEnded 'Thornswood Dev Server') -match '^its last run crashed with 0xC0000409 \(a fail fast\)')
     $script:taskInfo = $null

@@ -401,7 +401,16 @@
     }
     var back = backSpot(actorId, here);
     var dest, how, templeName = '';
-    if (back) {
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812): back a few steps only when those steps are in it,
+    // else where they arrive.
+    var bound = g.__thornswoodBoundTo ? g.__thornswoodBoundTo(pid) : null;
+    if (bound && back && !bound.inIt(back.desc)) { back = null; }
+    if (bound && !back) {
+      dest = { desc: bound.arrival.desc, pos: bound.arrival.pos.slice(), rot: bound.arrival.rot.slice() };
+      how = bound.how;
+      templeName = bound.name;
+    } else if (back) {
       dest = { desc: back.desc, pos: back.pos.slice(), rot: (back.rot || [0, 0, 0]).slice() };
       how = 'trail';
     } else {

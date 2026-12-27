@@ -135,7 +135,7 @@ async function start(dir) {
   srv.stderr.on('data', (d) => { out += d; });
   const ended = new Promise((ok) => srv.on('exit', (code, signal) => ok(signal || code)));
   let listened = true;
-  try { await siteFiles.listening(srv, 20000); } catch (e) { listened = false; }
+  try { await siteFiles.listening(srv); } catch (e) { listened = false; }
   try { srv.kill(); } catch (e) { /* already gone */ }
   const how = await ended;
   return { out, listened, how };

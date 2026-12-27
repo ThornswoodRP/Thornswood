@@ -24,6 +24,20 @@ for (const server of ['dev', 'main']) {
   [tester, staff, admin, other].forEach(w.arrive);
   w.run(30000);
   const box = w.box(), P = box.__thornswoodProgression, C = box.__thornswoodCharacter;
+  const timeProperty = 'thornswoodPlayTime';
+  yes(server + ': played time is private owner data, never neighbor-visible',
+    w.propertyDefinition(timeProperty).isVisibleByOwner === false && w.propertyDefinition(timeProperty).isVisibleByNeighbors === false);
+  const originalTime = Number(w.prop(other,timeProperty)) || 0;
+  w.run(32000);
+  const elapsedTime = Number(w.prop(other,timeProperty)) || 0;
+  yes(server + ': real online session contributes to durably tracked time', elapsedTime >= originalTime + 30000);
+  w.leave(other);
+  w.run(1000);
+  const disconnectedTime = Number(w.prop(other,timeProperty)) || 0;
+  w.run(32000);
+  yes(server + ': disconnected session cannot inflate playtime', Number(w.prop(other,timeProperty)) === disconnectedTime);
+  w.arrive(other);
+  w.run(3000);
   function seed(actor, profession, half) {
     let s = P.pickClass(P.fresh(), 'miner').state;
     if (profession) s = P.pickProfession(s, profession, half).state;
@@ -44,7 +58,7 @@ for (const server of ['dev', 'main']) {
       text.split(/\s+/), pid, callerActor === undefined ? actor : callerActor);
   }
   function unchanged(actor, text, target, proof, callerActor) {
-    function rules() { const s = state(target); delete s.panel; delete s.asked; return JSON.stringify(s); }
+    function rules() { const s = state(target); delete s.panel; delete s.sent; delete s.asked; return JSON.stringify(s); }
     const before = rules(), count = audit();
     command(actor, text, proof, callerActor);
     return rules() === before && audit() === count;
@@ -124,12 +138,13 @@ for (const server of ['dev', 'main']) {
   yes(server + ': no profession cannot create a profession rank', unchanged(tester, '/rankup profession', tester));
   C.writeState(tester, P.fresh(), true);
   yes(server + ': no class cannot create a class rank', unchanged(tester, '/rankup class', tester));
-  const legacy = seed(tester);
-  delete legacy.ranks.miner;
-  C.writeState(tester, legacy, true);
-  command(tester, '/rankup class');
-  yes(server + ': a legacy class without standing uses the canonical novice migration',
-    state(tester).ranks.miner === 'advanced' && state(tester).points === 1);
+  // pickClass writes a class's novice standing with the class (#7487), so a
+  // class without standing is a damaged record and is refused, not repaired.
+  const broken = seed(tester);
+  delete broken.ranks.miner;
+  C.writeState(tester, broken, true);
+  yes(server + ': a class without standing is refused and nothing changes',
+    unchanged(tester, '/rankup class', tester) && !Object.hasOwn(state(tester).ranks, 'miner'));
 
   seed(tester, 'smith', 'platewright');
   const set = box.mp.set;

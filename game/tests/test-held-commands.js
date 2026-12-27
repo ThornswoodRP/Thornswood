@@ -24,6 +24,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -58,13 +59,19 @@ function rig(world, clock, G, throwOn) {
   const a = src.indexOf('  if (!globalThis.__thornswoodLastActor)');
   const b = a < 0 ? -1 : src.indexOf('  /** key -> where /tp sends staff', a);
   if (a < 0 || b < 0) { return null; }
-  const block = src.slice(a, b);
+  // dispatch() splits a line with commandParts() since #6821, which keeps a
+  // saved page's payload whole. It is declared further down the same scope,
+  // so it is lifted beside the block, as the gamemode hoists it.
+  const p = src.indexOf('  function commandParts(text) {');
+  const q = p < 0 ? -1 : src.indexOf('\n  }\n', p);
+  if (p < 0 || q < 0) { return null; }
+  const block = src.slice(a, b) + '\n' + src.slice(p, q + 4);
   if (block.indexOf('function dispatch(') < 0 || block.indexOf('function drainHeld(') < 0) {
     return null;
   }
 
   const r = { said: [], ran: [], logged: [] };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return world.online.slice(); }
       if (key === 'profileId') {
@@ -73,7 +80,7 @@ function rig(world, clock, G, throwOn) {
       }
       return undefined;
     }
-  };
+  });
   function handle(cmd) {
     const pid = Number(cmd.profileId) || 0;
     const actor = r.api.actorOf(pid);
@@ -181,9 +188,8 @@ if (probe && WORDS) {
   {
     const r = rig({ online: [], pid: {}, gone: {} }, { t: 0 }, {});
     r.api.dispatch(line(8, '/face'));
-    r.api.dispatch(line(8, '/tspicks 1'));
-    yes('a closed race menu and a broken lockpick wait too',
-        r.api.held[8] && r.api.held[8].lines.length === 2);
+    yes('a closed race menu waits too',
+        r.api.held[8] && r.api.held[8].lines.length === 1);
     yes('without telling anybody, because nobody typed them', notices(r, 8) === 0);
     r.api.dispatch(line(8, '/stuck'));
     yes('the first line somebody did type gets the notice', notices(r, 8) === 1);

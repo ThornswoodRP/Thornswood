@@ -6,7 +6,8 @@
   Get-Logs.ps1, issue #453 leftover: the rolled generations of every log
   that rolls come down with the current file. door.log does not roll, so it
   stays current-only. The deploy agent's log of each Deployment comes down
-  too (#6149).
+  too (#6149), and what the game server said during it, which the agent
+  keeps in the server's private folder and out of the log it serves (#5268).
 
   And the pull itself (#1605). On 4 Oct every pull under PowerShell 7.6.6
   printed a MetadataError for every log, said "1 lines" for each, and wrote a
@@ -25,6 +26,10 @@
   And the window (#7060): only generations the box wrote in the last -Days
   days come down, and -Match keeps only the lines holding one of its words,
   so a pull fits under what the gate sends back.
+
+  And one Deployment alone (#9705): -Deployment brings the log of a content
+  build, which the deploy agent keeps in its own folder, or of a server's
+  Deployment, whole, and nothing else.
 
   And the folder after a pull (#4477): a copy an earlier pull left of a log
   this one did not write (not on the box now, a read that failed, outside
@@ -68,6 +73,17 @@ $gateVerbs = Get-Content -Raw -LiteralPath (Join-Path $repo 'scripts\vps\gate\ve
 $glParams = $gateVerbs.verbs.'Get-Logs'.params
 Yes 'the gate takes -Days and -Match for Get-Logs, so a cloud thread can say them' (
     $glParams.Days -eq '^[0-9]{1,3}$' -and ('Loading character,chargen' -match $glParams.Match) -and -not ("it's" -match $glParams.Match))
+
+Yes 'and -Deployment, which takes an id or a <tag>-<stamp> and no path (#9705)' (
+    ('8767913085' -match $glParams.Deployment) -and ('build-1.3.270-20261222-101500' -match $glParams.Deployment) -and
+    -not ('..\server' -match $glParams.Deployment) -and -not ('a/b' -match $glParams.Deployment) -and -not ('' -match $glParams.Deployment))
+$contentCs = [IO.File]::ReadAllText((Join-Path $repo 'tools\DeployAgent\ContentBuild.cs'))
+$agentCs = [IO.File]::ReadAllText((Join-Path $repo 'tools\DeployAgent\Agent.cs'))
+$configCs = [IO.File]::ReadAllText((Join-Path $repo 'tools\DeployAgent\AgentConfig.cs'))
+Yes 'a failed content build''s status names this read as it is typed' ($contentCs.Contains('(Get-Logs -Deployment {id})'))
+Yes 'and the log is read where the agent keeps it' (
+    $configCs.Contains('Home { get; set; } = @"C:\Thornswood-Agent"') -and $agentCs.Contains('Records.KeepLog(Path.Combine(cfg.Home, "logs")') -and
+    $text.Contains('"C:\Thornswood-Agent\logs\deploy-$Deployment.log"'))
 
 foreach ($name in @('server.log', 'thornswood.log', 'voice.log', 'site.log', 'bot.log')) {
     $pat = "Name = '$name'[^`r`n]*Rolls = \`$true"
@@ -156,6 +172,14 @@ Put 'Thornswood-Bot\data\bot.log' 7
 # them that is not one.
 Put 'Thornswood-Server-Dev\data\deploy-7808834094.log' 7
 Put 'Thornswood-Server-Dev\data\deploy-7808834094.after.json' 2
+# What the server said during that Deployment, kept out of the served folder
+# (#5268), and a file beside it that is not one.
+Put 'Thornswood-Server-Dev\private\deploy-7808834094.server.log' 5
+Put 'Thornswood-Server-Dev\private\deleted-characters.json' 1
+# The agent's own folder: its log, and the logs of two content builds (#9705).
+Put 'Thornswood-Agent\logs\agent.log' 7
+Put 'Thornswood-Agent\logs\deploy-8767913085.log' 9
+Put 'Thornswood-Agent\logs\deploy-8767913086.log' 9
 New-Item -ItemType Directory -Path (Join-Path $global:standInBox 'Thornswood-Docs') -Force | Out-Null
 
 # Here, from an earlier pull: an older voice.log.1, which the empty one on
@@ -165,7 +189,7 @@ Set-Content -LiteralPath (Join-Path $pulled 'voice.log.1') -Value 'an older voic
 # box does not have now; server.log.2, whose read fails; server.log.3,
 # outside the window; and the log of a Deployment the box has since
 # dropped. Beside them, files that are not these logs, which must stay.
-foreach ($n in 'site.log', 'server.log.2', 'server.log.3', 'deploy-1111111111.log') {
+foreach ($n in 'site.log', 'server.log.2', 'server.log.3', 'deploy-1111111111.log', 'deploy-1111111111.server.log') {
     Set-Content -LiteralPath (Join-Path $pulled $n) -Value ('an earlier ' + $n) -Encoding UTF8
 }
 Set-Content -LiteralPath (Join-Path $pulled 'load.csv') -Value 'time,cores' -Encoding UTF8
@@ -183,14 +207,14 @@ $global:standInPs = (Get-Process -Id $PID).Path
 $global:standInAsks = New-Object System.Collections.Generic.List[string]
 $global:standInListed = @()
 function global:ssh {
-    $b64 = ([string]$args[-1] -split ' ')[-1]
+    $b64 = [regex]::Match([string]$args[-1], '-EncodedCommand (\S+)').Groups[1].Value
     $remote = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b64))
     $global:standInAsks.Add($remote)
     # The voice service's /health on the box (#3806): no service runs here,
     # so the box answers the way the dev service does to a caller on it.
     if ($remote.Contains('/health')) {
         Write-Error '** WARNING: connection is not using a post-quantum key exchange algorithm.'
-        '{"ok":true,"build":"stand-in-build","bind":"127.0.0.1","auth":"on","peers":0}'
+        '{"ok":true,"build":"stand-in-build","bind":"127.0.0.1","auth":"on","peers":0,"voiceForward":{"on":true,"burst":60,"refillMs":20,"in":501,"out":502,"silenced":3,"tooFast":4,"bad":5,"backed":6,"nobody":7}}'
         $global:LASTEXITCODE = 0
         return
     }
@@ -203,13 +227,13 @@ function global:ssh {
     foreach ($c in $came) {
         if ($c -is [System.Management.Automation.ErrorRecord]) { Write-Error -ErrorRecord $c; continue }
         $s = [string]$c
-        if ($s.StartsWith($global:standInBox)) { $s = 'C:' + $s.Substring($global:standInBox.Length) }
+        if ($s.StartsWith($global:standInBox)) { $s = 'C:' + $s.Substring($global:standInBox.Length).Replace('/', '\') }
         $answer += $s
     }
     if ($remote.Contains('Get-ChildItem')) {
         $global:standInListed = $answer
         # The roll: server.log.2 leaves between the question and the read.
-        Remove-Item -LiteralPath (Join-Path $global:standInBox 'Thornswood-Server-Dev\server.log.2') -Force
+        Remove-Item -LiteralPath (Join-Path $global:standInBox 'Thornswood-Server-Dev\server.log.2') -Force -ErrorAction SilentlyContinue
     }
     $answer
     $global:LASTEXITCODE = $code
@@ -235,8 +259,8 @@ try {
     $healthAsks = @($global:standInAsks | Where-Object { $_.Contains('/health') })
     $reads = @($global:standInAsks | Where-Object { $_ -match "Get-Content -LiteralPath '([^']+)'" } | ForEach-Object { [regex]::Match($_, "Get-Content -LiteralPath '([^']+)'").Groups[1].Value })
     Yes 'it asks the box once which files it has' ($listings.Count -eq 1)
-    Yes ('the box names 9 files, and the pull reads those 9, asks voice once and nothing else ({0} asks)' -f $global:standInAsks.Count) (
-        $global:standInListed.Count -eq 9 -and $reads.Count -eq 9 -and $healthAsks.Count -eq 1 -and $global:standInAsks.Count -eq 11)
+    Yes ('the box names 10 files, and the pull reads those 10, asks voice once and nothing else ({0} asks)' -f $global:standInAsks.Count) (
+        $global:standInListed.Count -eq 10 -and $reads.Count -eq 10 -and $healthAsks.Count -eq 1 -and $global:standInAsks.Count -eq 12)
 
     # ---- voice's /health, on the box (#3806) ----
     # Only a caller on the box is told the build, so the detail is read there,
@@ -246,6 +270,8 @@ try {
     Yes 'health.json holds what the box said' ((Test-Path -LiteralPath (Pulled 'health.json')) -and
         ((Get-Content -LiteralPath (Pulled 'health.json') -Raw) | ConvertFrom-Json).build -eq 'stand-in-build')
     Yes 'and the pull says its build and where it was asked' ($words -match '(?m)^\s*health\.json\s+build stand-in-build, asked on the box at 127\.0\.0\.1:7789')
+    Yes 'and whether voice forwarding is on, with each count, which a gate run hands back only as printed' (
+        $words -match '(?m)^\s*voice forwarding on: in 501, out 502, nobody 7, silenced 3, tooFast 4, bad 5, backed 6\s*$')
     Yes 'the site is asked only whether it carries dev voice' ($global:standInSiteAsks.Count -eq 1 -and $global:standInSiteAsks[0] -eq 'https://thornswood.net/voice-dev/health')
     Yes 'and the pull says it does' ($words -match 'the site carries it: https://thornswood\.net/voice-dev/health says ok')
     Yes 'the raw port is not asked from here any more' ($text -notmatch 'straight at')
@@ -258,8 +284,11 @@ try {
     Yes 'a rolled generation the box has comes down: server.log.1' (Test-Path -LiteralPath (Pulled 'server.log.1'))
     Yes 'one that rolled away between the question and the read is said as not read' ($words -match '(?m)^\s*server\.log\.2\s+could not be read\. ssh exit 1: .*server\.log\.2')
     Yes 'and nothing is written for it' (-not (Test-Path -LiteralPath (Pulled 'server.log.2')))
+    # The server.log.bak here is the one kept by hand (#4477, below), never
+    # the box's, which is 7 lines.
     Yes 'files beside a log that are not its generations are not read: server.log.bak, server.log.1.old' (
-        -not (Test-Path -LiteralPath (Pulled 'server.log.bak')) -and -not (Test-Path -LiteralPath (Pulled 'server.log.1.old')) -and
+        (Get-Content -LiteralPath (Pulled 'server.log.bak') -Raw).Trim() -eq 'kept by hand' -and
+        -not (Test-Path -LiteralPath (Pulled 'server.log.1.old')) -and
         -not ($reads | Where-Object { $_ -match '\.bak$|\.old$' }))
     Yes 'door.log comes down, and door.log.1 does not, because door.log does not roll' (
         (Test-Path -LiteralPath (Pulled 'door.log')) -and -not (Test-Path -LiteralPath (Pulled 'door.log.1')))
@@ -275,16 +304,19 @@ try {
     Yes 'the deploy agent''s log of a Deployment comes down by its own name (#6149)' (
         (Test-Path -LiteralPath (Pulled 'deploy-7808834094.log')) -and $words -match '(?m)^\s*deploy-7808834094\.log\s+3 lines')
     Yes 'and the file beside it that is not a log does not' (-not (Test-Path -LiteralPath (Pulled 'deploy-7808834094.after.json')))
+    Yes 'what the server said during it comes down from the private folder by its own name (#5268)' (
+        (Test-Path -LiteralPath (Pulled 'deploy-7808834094.server.log')) -and $words -match '(?m)^\s*deploy-7808834094\.server\.log\s+3 lines')
+    Yes 'and the private folder''s other files do not' (-not (Test-Path -LiteralPath (Pulled 'deleted-characters.json')))
     Yes 'a generation last written before the window is not named or read: server.log.3, ten days old (#7060)' (
         -not (Test-Path -LiteralPath (Pulled 'server.log.3')) -and -not ($global:standInListed | Where-Object { $_ -match 'server\.log\.3$' }))
 
     # ---- nothing from an earlier pull is left beside this one (#4477) ----
-    foreach ($n in 'site.log', 'server.log.2', 'server.log.3', 'deploy-1111111111.log') {
+    foreach ($n in 'site.log', 'server.log.2', 'server.log.3', 'deploy-1111111111.log', 'deploy-1111111111.server.log') {
         Yes ("an earlier pull's $n, not written by this one, is taken out of the folder") (-not (Test-Path -LiteralPath (Pulled $n)))
         Yes ('and the pull says so') ($words -match ('(?m)^\s*' + [regex]::Escape($n) + "\s+taken out of .*an earlier pull's copy, not read this time"))
     }
     $left = @(Get-ChildItem -LiteralPath $pulled -File | ForEach-Object { $_.Name } | Sort-Object)
-    $fresh = @('bot.log', 'deploy-7808834094.log', 'door.log', 'health.json', 'server.log', 'server.log.1', 'thornswood.log', 'voice.log', 'voice.log.1')
+    $fresh = @('bot.log', 'deploy-7808834094.log', 'deploy-7808834094.server.log', 'door.log', 'health.json', 'server.log', 'server.log.1', 'thornswood.log', 'voice.log', 'voice.log.1')
     $other = @('load.csv', 'server.log.bak')
     Yes ('every log left is one this pull wrote, beside the files that are not these logs (' + ($left -join ', ') + ')') (
         (($left -join ',') -eq ((@($fresh + $other) | Sort-Object) -join ',')))
@@ -311,6 +343,65 @@ try {
     Yes 'and the box is asked with Select-String, as plain text, never Get-Content' (
         @($global:standInAsks | Where-Object { $_.Contains('Select-String') -and $_.Contains('-SimpleMatch') }).Count -ge 1 -and
         -not @($global:standInAsks | Where-Object { $_ -match 'Get-Content -LiteralPath' }).Count)
+
+    # #9648. Only the gate parser still sees the quotes around a comma.
+    . (Join-Path $repo 'scripts/vps/gate/GateRules.ps1')
+    $onePhrase = Test-ThornswoodGateRequest -Line 'Get-Logs -Dev -Lines 3 -Match "ready, on:"' -Verbs $gateVerbs
+    Yes 'the gate keeps a quoted comma in one phrase' ($onePhrase.Ok -and ($onePhrase.Args -join '|') -eq '-NoPause|-Dev|-Lines|3|-LiteralMatch|-Match|ready, on:')
+    $either = Test-ThornswoodGateRequest -Line 'Get-Logs -Match ready,on:' -Verbs $gateVerbs
+    Yes 'the word list still works unquoted' ($either.Ok -and ($either.Args -join '|') -eq '-NoPause|-Match|ready,on:')
+    $ships = Test-ThornswoodGateRequest -Line 'Get-Logs -Match "[ships] ready, on:"' -Verbs $gateVerbs
+    Yes 'the example with a literal tag is accepted' ($ships.Ok -and $ships.Args[-1] -eq '[ships] ready, on:')
+    Yes 'a phrase still refuses command characters' (-not (Test-ThornswoodGateRequest -Line 'Get-Logs -Match "ready, on:;dir"' -Verbs $gateVerbs).Ok)
+    $phraseFolder = Join-Path $work 'phrase'
+    $file = Join-Path $global:standInBox 'Thornswood-Server-Dev/server.log'
+    $long = Join-Path $global:standInBox 'Thornswood-Server-Dev/server.log.1'
+    $oldLong = [IO.File]::ReadAllBytes($long)
+    $before = [IO.File]::ReadAllBytes($file)
+    try {
+        Set-Content -LiteralPath $file -Value @('ready alone','on: alone','ready, on: earlier','[ships] ready, on: 1','ready, on: 2','ready, on: 3') -Encoding UTF8
+        Set-Content -LiteralPath $long -Value ('ready, on: ' + ('x' * 9000)) -Encoding UTF8
+        $gateFlags = @{ LiteralMatch = $onePhrase.Args.Contains('-LiteralMatch'); Match = $onePhrase.Args[-1]; Lines = 3; Dev = $true; NoPause = $true }
+        $receipt = @(& $getLogs -Vps 203.0.113.9 -User tester -Out $phraseFolder @gateFlags *>&1) -join "`n"
+        $kept = @(Get-Content -LiteralPath (Join-Path $phraseFolder 'server.log'))
+        Yes 'the quoted phrase matches together and keeps the last three' (($kept -join '|') -eq '[ships] ready, on: 1|ready, on: 2|ready, on: 3')
+        Yes 'the sealed receipt shows the matched lines, with no other lines' ($receipt.Contains('server.log: [ships] ready, on: 1') -and $receipt.Contains('server.log: ready, on: 3') -and -not ($receipt -match 'alone|on: earlier'))
+        $full = Get-Content -LiteralPath (Join-Path $phraseFolder 'server.log.1') -Raw
+        Yes 'a line too long for the preview stays in the file and is counted once' (
+            $full.Contains('x' * 9000) -and -not $receipt.Contains('x' * 100) -and
+            $receipt.Contains('1 matching line(s) omitted'))
+    } finally {
+        [IO.File]::WriteAllBytes($file, $before)
+        [IO.File]::WriteAllBytes($long, $oldLong)
+    }
+
+    # ---- one Deployment alone (#9705) ----
+    $one = Join-Path $work 'one'
+    New-Item -ItemType Directory -Path $one -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $one 'server.log') -Value 'an earlier server.log' -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $one 'deploy-8767913085.server.log') -Value 'an earlier copy' -Encoding UTF8
+    function Pull-One([hashtable]$With) {
+        $global:standInAsks.Clear()
+        $global:LASTEXITCODE = 0
+        $said = @(& { $ErrorActionPreference = 'Continue'; try { & $getLogs -Vps 203.0.113.9 -User tester -Out $one -NoPause @With *>&1 } catch { $_ } })
+        [pscustomobject]@{ Code = $LASTEXITCODE; Words = ($said | ForEach-Object { "$_" }) -join "`n"
+            Errors = @($said | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }).Count; Asks = $global:standInAsks.Count }
+    }
+    function Lines-Of([string]$name) { $p = Join-Path $one $name; if (Test-Path -LiteralPath $p) { @(Get-Content -LiteralPath $p).Count } else { -1 } }
+    $c = Pull-One @{ Deployment = '8767913085' }
+    Yes ('a content build''s log comes whole, all 9 lines, with no error and exit 0 ({0} lines, exit {1})' -f (Lines-Of 'deploy-8767913085.log'), $c.Code) (
+        (Lines-Of 'deploy-8767913085.log') -eq 9 -and $c.Code -eq 0 -and $c.Errors -eq 0)
+    Yes 'and nothing else is asked for or brought: one question, one read, no health' (
+        $c.Asks -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $one 'health.json')) -and (Lines-Of 'deploy-8767913086.log') -eq -1 -and (Lines-Of 'agent.log') -eq -1)
+    Yes 'an earlier copy of that Deployment''s goes, and other logs in the folder stay' (
+        (Lines-Of 'deploy-8767913085.server.log') -eq -1 -and (Get-Content -LiteralPath (Join-Path $one 'server.log') -Raw).Trim() -eq 'an earlier server.log')
+    $c = Pull-One @{ Deployment = '8767913085'; Lines = 2 }
+    Yes '-Lines given takes the tail of it' ((Lines-Of 'deploy-8767913085.log') -eq 2)
+    $c = Pull-One @{ Deployment = '7808834094' }
+    Yes 'a dev Deployment''s two logs come by its id, without -Dev' (
+        (Lines-Of 'deploy-7808834094.log') -eq 7 -and (Lines-Of 'deploy-7808834094.server.log') -eq 5 -and $c.Code -eq 0)
+    $c = Pull-One @{ Deployment = '999' }
+    Yes 'one the box holds no log of is said, with exit 1' ($c.Code -eq 1 -and $c.Words -match 'the box holds no log of Deployment 999')
 } finally {
     Remove-Item -Path function:global:ssh -ErrorAction SilentlyContinue
     Remove-Item -Path function:global:Invoke-RestMethod -ErrorAction SilentlyContinue

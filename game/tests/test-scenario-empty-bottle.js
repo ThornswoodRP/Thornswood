@@ -20,12 +20,12 @@ assert(benchBase, 'the compiled cookpot must have furniture');
 const w = standIn.world({ name: '4652-empty-bottle', start: Date.UTC(2026, 11, 21, 12) });
 try {
   const CITY = '1691d:Skyrim.esm', POS = [1000, 0, 0];
-  const MILK = w.idOf('3534:HearthFires.esm'), EMPTY = w.idOf(raw.out), FULL = w.idOf('13f598:WindhelmSSE.esp');
+  const MILK = w.idOf('3534:HearthFires.esm'), EMPTY = w.idOf(raw.out), FULL = w.idOf('18042:Thornswood-Content.esp');
   const LADLE = w.idOf('319e5:Skyrim.esm');
   w.record(benchBase, 'FURN');
   w.record('6681e:Skyrim.esm', 'NPC_');
   w.record('18030:Thornswood-Content.esp', 'ACTI');
-  w.record('13f598:WindhelmSSE.esp', 'ALCH');
+  w.record('18042:Thornswood-Content.esp', 'ALCH');
   w.record('3534:HearthFires.esm', 'ALCH');
   const pot = w.ref(0xff004650, { base: benchBase, cell: CITY, pos: POS });
   const cow = w.ref(0xff004651, { base: '6681e:Skyrim.esm', type: 'NPC_', isDead: false, cell: CITY, pos: POS });

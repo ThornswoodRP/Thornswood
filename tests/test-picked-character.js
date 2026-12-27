@@ -44,6 +44,7 @@ const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8').split(CR).join(''); }
@@ -83,7 +84,10 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
+  addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
+  mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
@@ -94,7 +98,10 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The login steps chargenTick runs read it (#3080), so it is the real one too.
+const PICKED = (/\nconst PICKED_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(src);
@@ -102,13 +109,14 @@ let CHARGEN = null;
 }
 const missing = Object.keys(FNS).filter(function (k) { return !FNS[k]; })
   .concat(NUMS.filter(function (n) { return K[n] === null; }))
-  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(HALL_SRC ? [] : ['HALL'])
+  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(PICKED ? [] : ['PICKED_PROPERTY'])
+  .concat(HALL_SRC ? [] : ['HALL'])
   .concat(CHARGEN ? [] : ['CHARGEN']);
 yes('the chargen tick and everything it calls are in gamemode.js' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); return; }
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const TOWN_BY_KEY = {};
 for (const desc in CHARGEN.towns) { TOWN_BY_KEY[CHARGEN.towns[desc].key] = desc; }
 const TICK = K.CHARGEN_TICK_MS;
@@ -117,7 +125,7 @@ const TICK = K.CHARGEN_TICK_MS;
 function server() {
   const S = { clock: { now: 1790000000000 }, props: {}, online: [], said: [], logs: [], errors: [],
               raceMenu: [], moved: [] };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
       const p = S.props[id] || {};
@@ -129,7 +137,7 @@ function server() {
       S.props[id][key] = JSON.parse(JSON.stringify(v));
     },
     setRaceMenuOpen: function (id, open) { if (open) { S.raceMenu.push(id); } },
-  };
+  });
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
     __thornswoodSpoils: { GOLD: 0x0000000F },
@@ -150,18 +158,19 @@ function server() {
     log: function () { S.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
   };
   const PARAMS = ['mp', 'Date', 'globalThis', 'HALL', 'SHIFT', 'PASSAGES', 'TOWN_BY_KEY',
-    'CHARGEN_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
+    'CHARGEN_PROPERTY', 'PICKED_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
   const BODY = 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') +
     '\nreturn { chargenTick: chargenTick, chargenOf: chargenOf };';
   const make = Function.apply(null, PARAMS.concat([BODY]));
   S.load = function () {
-    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, true]
+    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, PICKED, true]
       .concat(NUMS.map(function (n) { return K[n]; }))
       .concat(Object.keys(stubs).map(function (k) { return stubs[k]; })));
   };
   S.load();
   S.mp = mp;
+  S.idOf = stubs.idOf;
   S.run = function (n) {
     for (let i = 0; i < n; i++) {
       S.clock.now += TICK;
@@ -180,7 +189,7 @@ function server() {
   return S;
 }
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
-const CREATION = /creation hall|-> appearance|-> choosing|is new/;
+const CREATION = /creation cellar|-> appearance|-> choosing|is new/;
 
 // A finished record, in every place and state that could look new.
 const CASES = [
@@ -213,10 +222,23 @@ for (const c of CASES) {
   const S = server();
   S.join(ME, HALL.desc, 902356861, []);
   S.run(SETTLE_TICKS);
+  S.load();
+  S.run(SETTLE_TICKS);
+  const pack = S.mp.get(ME, 'inventory').entries;
+  const provisions = ['65c98:Skyrim.esm', '18042:Thornswood-Content.esp'];
+  yes('the new character gets two bread and two clean water, once even across a reload',
+      provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
+        .reduce((total, entry) => total + entry.count, 0) === 2));
+  const faults = S.logs.filter(function (l) { return / could not /.test(l); });
+  yes('the replayed session: every login step the chargen tick runs ran without a fault' +
+      (faults.length ? ' (' + faults.join('; ') + ')' : ''), faults.length === 0 && S.errors.length === 0);
+
   yes('the session of 28 Sep replayed (a new actor, no record, empty pack, in the hall) is new, ' +
       'as the dev log says: the character was not on the server, not misread',
       S.stage(ME) === 'appearance' &&
-      S.logs.some(function (l) { return /profile 902356861 is new, in the hall with nothing/.test(l); }));
+      // Since #7769 no record is all that makes a character new, so the line
+      // no longer says where they stood or what they carried.
+      S.logs.some(function (l) { return /profile 902356861 is new$/.test(l); }));
 }
 
 // =================================================== B. the held report
@@ -240,10 +262,10 @@ function rosterRun(opts) {
     }
   };
   const actors = opts.actors || {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) { return key === 'onlinePlayers' ? [] : undefined; },
     getActorsByProfileId: opts.noLookup ? undefined : function (pid) { return actors[pid] ? [actors[pid]] : []; },
-  };
+  });
   const ctx = {
     mp: mp, console: { log: function () { } }, URL: URL, Buffer: Buffer, JSON: JSON,
     require: function (m) { return m === 'https' ? fakeHttps : require(m); },
@@ -431,12 +453,11 @@ function partD() {
       /\/api\/play\/roster/.test(rosterCs));
   yes('the menu list gets "gone":true for such a character (Chars.WriteCharacters)',
       /Roster\.Gone\(r\.Id, r\.Played\)/.test(charsCs) && /,\\"gone\\":true/.test(charsCs));
-  yes('the card says the server no longer has it and that playing makes a new character',
-      /not on this server/.test(page) &&
-      /The server no longer has this character\. Playing this slot makes a new character in the creation hall\./.test(page));
-  yes('and the status line says creation hall, not "Joining as"',
-      /e\.c && !e\.c\.gone \? 'Joining as '/.test(page));
-  const words = page.match(/'[^']*no longer has[^']*'/g) || [];
+  yes('the card says it is not on the server and its button makes a new one',
+      /'Not on the server'/.test(page) && /c\.gone \? 'Make new in this slot' : 'Play'/.test(page));
+  yes('and the status line says a new character, not "Joining as"',
+      /e\.c && !e\.c\.gone \? 'Joining as '/.test(page) && /'Making a new character\./.test(page));
+  const words = page.match(/'(Not on the server|Make new in this slot|Making a new character[^']*)'/g) || [];
   yes('the new words carry no "player" and no em dash',
       words.every(function (w) { return !/player/i.test(w) && w.indexOf(String.fromCharCode(0x2014)) < 0; }));
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }

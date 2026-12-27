@@ -21,17 +21,10 @@ const progression={table:name=>TABLES.read(name,tablesDir)};
 require('node:vm').runInNewContext(old.slice(old.indexOf('// ==== thornswood progression ===='),old.indexOf('// ==== end thornswood progression ====')),progression);
 const gates=require(path.join(root,'game/quest-eligibility.js')).createQuestEligibility({
   table:progression.__thornswoodProgression.TABLE,spellIds:progression.__thornswoodProgression.SPELL_IDS});
-const scarceGeodes=require(path.join(root,'scripts/dev/MerchantScarceGeodeSources.js')).validateScarceGeodes(
- require(path.join(root,'game/data/merchant-scarce-geodes.json')),require(path.join(root,'game/data/npc-population.json')));
-const scarceHarvest=require(path.join(root,'scripts/dev/MerchantScarceHarvestSources.js')).validateScarceHarvest(
- require(path.join(root,'game/data/merchant-scarce-harvest.json')),require(path.join(root,'game/data/npc-population.json')));
 const scarceFishing=require(path.join(root,'scripts/dev/MerchantScarceFishingSources.js')).validateScarceFishing(
  require(path.join(root,'game/data/merchant-scarce-fishing.json')),require(path.join(root,'game/data/resource-locations.json')));
 const scarceLongfin=require(path.join(root,'scripts/dev/MerchantScarceLongfinSources.js')).longfinSources(
  require(path.join(root,'game/data/quest-content.json')));
-const retrievalData=require(path.join(root,'scripts/dev/MerchantRetrievalSources.js')).validateRetrievalSources(
- require(path.join(root,'game/data/merchant-retrievals.json')),require(path.join(root,'game/data/npc-population.json')),
- fs.readFileSync(path.join(root,'game/content/Thornswood-Content.esp')),require(path.join(root,'game/data/merchant-roster.json')));
 const orchardData=require(path.join(root,'game/data/merchant-orchard.json'));
 const sites = JSON.parse(fs.readFileSync(path.join(root, 'game/data/guild-sites.json'), 'utf8')).sites;
 const traders = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-traders.json'), 'utf8'));
@@ -39,13 +32,18 @@ const roster = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-ro
 const roles = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-role-tables.json'), 'utf8'));
 const quests = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-quests.json'), 'utf8'));
 const activation = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-quest-activation.json'), 'utf8'));
+// Parcel changes never change the NPC population. Keep the two pin lists
+// separate so the runner can build fresh parcels from the same NPC records.
+const parcels=JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-commission-activation.json'),'utf8'));
+if(parcels.version!==1)throw Error('Invalid commission activation manifest');
 const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).validateRankedQuests(
   JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-ranked-quests.json'),'utf8')),
   {legacy:quests.quests,roster:roster.merchants,roles,gates,
-   published:Object.fromEntries((Array.isArray(activation.commissions)?activation.commissions:[]).map(pin=>[pin.id,pin.sha256])),
+   commissionQuestGates:require(path.join(root,'scripts/dev/CommissionQuestGates.json')),
+   published:Object.fromEntries((Array.isArray(parcels.commissions)?parcels.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
-if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>4 ||
+if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>11 ||
     new Set(activation.killScenes.map(row=>row.id)).size!==activation.killScenes.length)
   throw new Error('Invalid merchant quest activation manifest');
 const expandedRows = activation.killScenes.map(pin=>{
@@ -56,24 +54,24 @@ const expandedRows = activation.killScenes.map(pin=>{
   return Object.assign({},row,{sourceHash:pin.sha256});
 });
 const publishedCommissions=require(path.join(root,'game/merchant-commissions.js')).publication;
-if(!Array.isArray(activation.commissions)||activation.commissions.length!==Object.keys(publishedCommissions).length||
-    activation.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
-    new Set(activation.commissions.map(row=>row.id)).size!==activation.commissions.length)
+if(!Array.isArray(parcels.commissions)||parcels.commissions.length!==Object.keys(publishedCommissions).length||
+    parcels.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
+    new Set(parcels.commissions.map(row=>row.id)).size!==parcels.commissions.length)
   throw new Error('Invalid commission activation manifest');
 const commissionSources=quests.quests.concat(ranked);
-const commissionRows=activation.commissions.map(pin=>{
+const commissionRows=parcels.commissions.map(pin=>{
   const matches=commissionSources.filter(row=>row.id===pin.id);
   if(matches.length!==1||matches[0].kind!=='commission')
     throw new Error('An activated commission changed. Preserve published definitions and use a new ID.');
-  const {itemTypes,accepting,...row}=matches[0];
-  if((row.deliveryVersion!==2&&(itemTypes!==undefined||accepting!==undefined))||
+  const {itemTypes,...row}=matches[0];
+  if((row.deliveryVersion!==2&&itemTypes!==undefined)||
     require('node:crypto').createHash('sha256').update(JSON.stringify(row)).digest('hex')!==pin.sha256)
     throw new Error('An activated commission changed. Preserve published definitions and use a new ID.');
   const firstItem=row.goods[0].item;
   const type=row.deliveryVersion===2?itemTypes?.[firstItem]:roles.records[firstItem]?.type;
   if(!type)throw new Error('Commission item has no verified source record.');
   return Object.assign({},row,{sourceHash:pin.sha256,itemType:type,
-    ...(row.deliveryVersion===2?{itemTypes}:{}),...(accepting===false?{accepting:false}:{})});
+    ...(row.deliveryVersion===2?{itemTypes}:{})});
 });
 // THE GUILD'S STARTING REWARD PRICES (#6180, Patrick's answer on the page,
 // 15 Nov 2026, q-6180-guild-prices: "Guild work should be set by staff, give
@@ -107,8 +105,8 @@ const stage = {version:1,history:roster.history,merchants:roster.merchants,table
 // each caller gets its own copy, as it did when the literal stood in the code.
 const tables = {
   MERCHANT_GUILD_SITES: sites, MERCHANT_TRADERS: traders, MERCHANT_STAGE: stage,
-  MERCHANT_COMMISSION_ROWS: commissionRows, MERCHANT_ORCHARD: orchardData, MERCHANT_RETRIEVALS: retrievalData,
-  MERCHANT_SCARCE_LONGFIN: scarceLongfin, MERCHANT_SCARCE_GEODES: scarceGeodes, MERCHANT_SCARCE_HARVEST: scarceHarvest,
+  MERCHANT_COMMISSION_ROWS: commissionRows, MERCHANT_ORCHARD: orchardData,
+  MERCHANT_SCARCE_LONGFIN: scarceLongfin,
   MERCHANT_SCARCE_FISHING: scarceFishing, MERCHANT_KILL_SCENES: expandedRows,
   COMMISSION_REWARD_PRICES: rewardPrices,
 };

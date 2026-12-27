@@ -10,18 +10,28 @@
       it turns;
     - the server's clock: the zone the box keeps (Mountain time,
       scripts/vps/vps-harden.ps1's $BoxTimeZone, the clock staff give times
-      in), as its offset from UTC in minutes and its short name.
+      in), as its offset from UTC in minutes and its short name;
+    - which clock the game hour is on (#9741): 'utc' while the realm's game
+      clock is the real one in UTC, 'staff' once staff set an hour or a rate
+      on the staff panel (staff-world.ts), '' when the engine cannot say.
+      The engine answers with the time now as realMs, the game's time at that
+      moment as gameMs, and the rate (ScampServer::GetRealmClock). It never
+      hands back the anchor staff set, so the clock is the plain one exactly
+      when the two times are the same and the rate is 1. The front shows the game hour from the game itself and
+      this word after it, so the game's hour next to the server clock and
+      yours no longer reads as a third clock that disagrees.
 
   The date itself is the game's calendar, which the engine's TimeService
-  writes from today's date in UTC, the year 4E 252 in 2026. The front reads
+  writes from today's date in UTC, the year 4E 205 in 2026. The front reads
   it from the same globals the game's own map line reads, so the two never
   disagree, and nothing here sends it.
 
   One property, seen by its owner only. The pass below sets it on everybody
   online whose value is not the one wanted now: once each time somebody
-  comes on, then only when a season turns or the clock goes on or off
-  summer time. What each character was last given is kept here, so the pass asks
-  the engine nothing. A property is kept on the character, so whoever joins
+  comes on, then only when a season turns, the clock goes on or off summer
+  time, or staff change the game clock. What each character was last given
+  is kept here, so the pass asks the engine nothing about anybody, only its
+  game clock, once a pass. A property is kept on the character, so whoever joins
   has the last value at once, and a value that went out of date while they
   were away is put right within one pass.
 */
@@ -52,10 +62,22 @@
     return { off: -d.getTimezoneOffset(), tz: name };
   }
 
+  /* Which clock the game hour is on: 'utc', 'staff' or ''. */
+  function gameClockAt() {
+    try {
+      if (typeof mp.getRealmClock !== 'function') { return 'utc'; }
+      var c = mp.getRealmClock();
+      if (!c || typeof c.realMs !== 'number' || typeof c.gameMs !== 'number' || typeof c.rate !== 'number') { return ''; }
+      return c.gameMs === c.realMs && c.rate === 1 ? 'utc' : 'staff';
+    } catch (e) {
+      return '';
+    }
+  }
+
   /* What everybody should hold at now. */
   function calendarAt(now) {
     var z = zoneAt(now);
-    var v = { season: '', next: '', turns: 0, off: z.off, tz: z.tz };
+    var v = { season: '', next: '', turns: 0, off: z.off, tz: z.tz, clock: gameClockAt() };
     var S = g.__thornswoodSeason;
     if (S && S.seasonAt && S.turnsAt) {
       v.season = S.seasonAt(now);
@@ -66,7 +88,7 @@
   }
 
   function signature(v) {
-    return [v.season, v.next, v.turns, v.off, v.tz].join('|');
+    return [v.season, v.next, v.turns, v.off, v.tz, v.clock].join('|');
   }
 
   /*
@@ -83,11 +105,12 @@
       '    if (!v || typeof v !== "object") { return; }',
       '    var st = ctx.state;',
       '    if (!st) { return; }',
-      '    var sig = [v.season, v.next, v.turns, v.off, v.tz].join("|");',
+      '    var sig = [v.season, v.next, v.turns, v.off, v.tz, v.clock].join("|");',
       '    if (st.thornswoodCalendar === sig) { return; }',
       '    if (typeof globalThis === "undefined" || typeof globalThis.thornswoodCalendar !== "function") { return; }',
       '    globalThis.thornswoodCalendar({ season: String(v.season || ""), next: String(v.next || ""),',
-      '      turns: Number(v.turns) || 0, off: Number(v.off), tz: String(v.tz || "") });',
+      '      turns: Number(v.turns) || 0, off: Number(v.off), tz: String(v.tz || ""),',
+      '      clock: String(v.clock || "") });',
       '    st.thornswoodCalendar = sig;',
       '  } catch (e) { }',
       '})();'

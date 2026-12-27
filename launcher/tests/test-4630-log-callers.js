@@ -11,7 +11,7 @@ function yes(name, ok) {
 const expected = {
   'Discord.cs': 1,
   'LocalKeep.cs': 1,
-  'OwnGame.cs': 3,
+  'OwnGame.cs': 6,
   'Shell.cs': 5,
   'ShellUninstall.cs': 1,
   'Stall.cs': 1,
@@ -36,6 +36,6 @@ const keep = fs.readFileSync(path.join(app, 'LocalKeep.cs'), 'utf8');
 yes('age pruning takes the same gate', keep.includes('LauncherLog.Holding(delegate { return PruneLogHeld(path, now); })'));
 yes('age pruning covers the older file too', keep.includes('PruneLog(LauncherLog.Older(Paths.LogFile), now)'));
 const diag = fs.readFileSync(path.join(app, 'Diag.cs'), 'utf8');
-yes('the report snapshot takes the same gate', /LauncherLog\.Holding\(delegate\s*\{\s*Grab\(work, "launcher.log", Paths\.LogFile\);\s*LauncherLog\.AppendRefusedToReport\(Path\.Combine\(work, "launcher.log"\)\);\s*return 0;\s*\}\)/.test(diag));
+yes('the report snapshot takes the same gate', /LauncherLog\.Holding\(delegate\s*\{\s*Grab\(work, "launcher.log", Paths\.LogFile\);\s*LauncherLog\.AppendRefusedToReport\(Path\.Combine\(work, "launcher.log"\)\);\s*LeaveOut\(Path\.Combine\(work, "launcher.log"\), cfg\.ServerAddress\);\s*return 0;\s*\}\)/.test(diag));
 console.log(failed + ' failed');
 process.exitCode = failed ? 1 : 0;

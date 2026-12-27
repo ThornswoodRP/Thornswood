@@ -18,6 +18,13 @@
   the staff log and the bot's line say it. And the rules page says staff can
   end a character for good.
 
+  Patrick, 28 Nov 2026 (#7475): "We will use Soul Cairn as the place for
+  PKs". The dead character is no longer shut out: the join pass lets it in
+  (a ban on the character itself still refuses it), the door keeps it on its
+  list but off every role and office, the menu plays it, the site keeps it
+  in no slot, and the staff block no longer ends its session. Keeping it in
+  the Soul Cairn is tests/test-7475-soul-cairn.js.
+
   EIGHT PARTS.
 
   1. The site, the real site\server.js from a scratch copy on a loopback port:
@@ -25,7 +32,7 @@
      keyed routes, and what the join pass (/api/play/pass), the check in
      (/api/play/join), the door's list (/api/allowed) and the launcher's
      roster (/api/play/roster) each say about them. A new character on a PKed
-     account is let in; one on a banned account is not. The PKed character is
+     account is let in, and so is the PKed one; one on a banned account is not. The PKed character is
      still in linked.json, roster.json and pk.json.
   2. Lengths and expiry: a chosen length is kept, for good is 0, and a ban
      that runs out lets the character or the account back at once.
@@ -35,19 +42,20 @@
      staff only.
   4. The gamemode's staff block against a pretend world: /ban, /banaccount,
      /unban, /unbanaccount and /pk reach the site, answer in chat, end the
-     right sessions, and write moderation.log. A PK tells only the staff
-     member and the one playing it. Staff can be banned by staff, and a staff
+     right sessions (never a dead one's), and write moderation.log. A PK
+     tells only the staff member. Staff can be banned by staff, and a staff
      member whose account is banned can use nothing. A ban lifted in the game
      is not enforced again from the door's older list.
   5. The Linked accounts page and the character menu: each character's PK or
      ban shows under its account with who and why, the dead are listed, and
      the menu puts a dead character in no slot, so that slot offers a new
-     character, and will not play a dead or banned one.
+     character, plays a dead one into the Soul Cairn and will not play a
+     banned one.
   6. The launcher: Roster reads the site's pk and banned lists (the lifted C#
      compiled with the build's compiler, tests/launcher-csc.js), and Chars
      draws the site's list, where the site (site/lib/characters.js, run here)
-     moves a dead character out of its slot, never picks it and lets it be
-     forgotten, and puts one an admin brought back into the lowest free slot.
+     moves a dead character out of its slot, picks it in no slot and lets it
+     be forgotten, and puts one an admin brought back into the lowest free slot.
   7. Undoing a PK: /unpk in the game (by the character in the world, by name,
      by profile number), refused while every slot is held, refused to staff
      who are not an admin; Undo PK on the hub; pk.json keeps every PK and
@@ -69,13 +77,12 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const hubPage = require('./fixtures/hub-page');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const SITE = path.join(ROOT, 'site', 'server.js');
-// The hub's script moved out of index.html into hub.js in #1479 (no inline
-// script under the content security policy), so its functions are read there.
-const PAGE = path.join(ROOT, 'site', 'public', 'hub.js');
 const MENU = path.join(ROOT, 'game', 'ui', 'thornswood-select.js');
 const CR = String.fromCharCode(13);
 const read = (f) => fs.readFileSync(f, 'utf8').split(CR).join('');
@@ -188,7 +195,7 @@ const WORLD = {
 };
 function loadStaff(opts) {
   const w = { said: [], logs: [], kicked: [], timeouts: [] };
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return Object.keys(WORLD).map(Number);
       const a = WORLD[id];
@@ -203,7 +210,7 @@ function loadStaff(opts) {
     getServerSettings() { return { privDir: PRIV }; },
     getUserByActor(a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
     kick(u) { w.kicked.push(u); }
-  };
+  });
   const later = Date.now() + 600000;
   const g = {
     __thornswoodToProfile(pid, text) { w.said.push({ pid, text: String(text) }); },
@@ -221,7 +228,7 @@ function loadStaff(opts) {
   if (opts && opts.staffState) g.__thornswoodStaffState = opts.staffState;
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
     'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors', 'Date',
-    STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
+    require('./fixtures/character-number-source')(src) + '\n' + STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
   w.api = run(mp, require, g, { log() { } }, URL, Buffer,
     function () { w.logs.push(Array.prototype.join.call(arguments, ' ')); },
     function (n, fn) { return fn; }, function () { return 1; },
@@ -362,7 +369,7 @@ async function adminRoleOnly() {
     yes('the Gamemaster is staff and not an admin', r.status === 200 && r.j.me.dev === true && r.j.me.admin === false);
     r = await request(port2, 'POST', '/api/staff/unpk', modC, { id: ids.mira, profileId: 8203, why: 'made by mistake' });
     yes('Undo PK on the hub refuses the Gamemaster with a plain line, and nothing changes',
-        r.status === 403 && r.j.message === 'Only an admin can undo a PK.' && !pk2()['8203'].undone);
+        r.status === 403 && r.j.error === 'admins only' && !pk2()['8203'].undone);
     r = await request(port2, 'POST', '/api/staff/game/unpk', { 'X-Thornswood-Key': key2 },
                       { profileId: 8203, why: 'made by mistake', byProfileId: 8002, byName: 'Gamemaster' });
     yes('and so does the game\'s /unpk route, asking Discord itself',
@@ -408,6 +415,17 @@ async function adminRoleOnly() {
     let r = await passFor(BJORN_D, 2002);
     yes('to start with, Bjorn gets a join pass for both his characters',
         r.status === 200 && !!r.j.pass && (await passFor(BJORN_D, 2003)).status === 200);
+
+    const linkedBeforeDelete = readData('linked.json', {});
+    const temporaryDelete = JSON.parse(JSON.stringify(linkedBeforeDelete));
+    temporaryDelete[BJORN_D].retired = [2002];
+    temporaryDelete[BJORN_D].chars = [{ id: 2003, slot: 1 }];
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(temporaryDelete));
+    const retiredPass = await passFor(BJORN_D, 2002);
+    yes('the pass route rejects retired IDs even while the account still holds an old check-in',
+        retiredPass.status === 403 && retiredPass.j.why === 'deleted character' &&
+        (await passFor(BJORN_D, 2003)).status === 200);
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(linkedBeforeDelete));
 
     // ------------------------------------------------ 1. one character --
     console.log('\none character:');
@@ -484,9 +502,14 @@ async function adminRoleOnly() {
         pk['2003'].name === 'Hrefna' && Math.abs(pk['2003'].at - pkAt) < 5000);
     yes('a PK is not a ban', !readData('bans.json', {})['p:2003'] && !readData('bans.json', {})[BJORN_D]);
     r = await passFor(BJORN_D, 2003);
-    yes('the join pass refuses the dead character, and says to pick or make another',
-        r.status === 403 && r.j.why === 'pk' && !r.j.pass && /make a new one/.test(r.j.message));
-    yes('without staff\'s reason', r.j.message.indexOf('siege') < 0);
+    yes('the join pass lets the dead character in, for the Soul Cairn (#7475)',
+        r.status === 200 && !!r.j.pass && JSON.stringify(r.j).indexOf('siege') < 0);
+    r = await game('ban', Object.assign({ profileId: 2003, name: 'Hrefna', why: 'haunting the hub', minutes: 0 }, by));
+    r = await passFor(BJORN_D, 2003);
+    yes('but a ban on the dead character itself still refuses its pass',
+        r.status === 403 && r.j.why === 'banned character' && !r.j.pass && /haunting the hub/.test(r.j.message));
+    r = await game('unban', Object.assign({ profileId: 2003, name: 'Hrefna' }, by));
+    yes('and lifting that ban lets it back to the Soul Cairn', r.j.was === true && (await passFor(BJORN_D, 2003)).status === 200);
     yes('the account\'s other character still gets a pass', (await passFor(BJORN_D, 2002)).status === 200);
     r = await join(BJORN_D, 2005);
     yes('the account checks a new character in at Play', r.status === 200 && r.j.claimed === true);
@@ -495,9 +518,14 @@ async function adminRoleOnly() {
     yes('the dead character is kept: still on the account', lk.indexOf(2003) >= 0 && lk.indexOf(2005) >= 0);
     yes('and still in the game server\'s roster', readData('roster.json', {}).who['2003'].name === 'Hrefna the Bold');
     r = await allowed();
-    yes('the door\'s list leaves it out of every list and sends it as pk',
-        r.j.profiles.indexOf(2003) < 0 && JSON.stringify(r.j.pk) === '[2003]' &&
-        !r.j.people.some((p) => p.profiles.indexOf(2003) >= 0));
+    yes('the door\'s list lets it in and keeps it with its account, and sends it as pk (#7475)',
+        r.j.profiles.indexOf(2003) >= 0 && JSON.stringify(r.j.pk) === '[2003]' &&
+        r.j.people.some((p) => p.profiles.indexOf(2003) >= 0));
+    yes('and it holds nothing of the living: no staff, admin, business, company, line or office',
+        ['devProfiles', 'adminProfiles', 'staffRoleProfiles', 'businessOwnerProfiles', 'devRoleProfiles',
+         'companyProfiles', 'priorityProfiles', 'frontProfiles'].every((k) => r.j[k].indexOf(2003) < 0) &&
+        !r.j.offices['2003'] &&
+        Object.keys(r.j.factionLeaderProfiles).every((k) => r.j.factionLeaderProfiles[k].indexOf(2003) < 0));
     yes('and it is not sent as a ban', !(r.j.bans || []).some((b) => b.profiles.indexOf(2003) >= 0));
     r = await roster(BJORN_D);
     yes('the launcher\'s roster names it as dead, keeps its row, and says no why',
@@ -507,7 +535,8 @@ async function adminRoleOnly() {
     yes('a second PK changes nothing and says it was already done',
         r.status === 200 && r.j.was === true && readData('pk.json', {})['2003'].why === 'fell at the siege of Whiterun');
     r = await game('unban', Object.assign({ profileId: 2003, name: 'Hrefna' }, by));
-    yes('/unban does not bring a dead character back', r.j.was === false && (await passFor(BJORN_D, 2003)).status === 403);
+    yes('/unban does not undo a PK', r.j.was === false && !readData('pk.json', {})['2003'].undone &&
+        JSON.stringify((await allowed()).j.pk) === '[2003]');
     yes('/unban and /unbanaccount are not how a PK is undone: that is /unpk, the admin role\'s (part 7)',
         siteSrc.indexOf('staff\\/(ban|unban|note|pk|unpk)') >= 0 && /'\/unpk'/.test(src));
 
@@ -571,7 +600,7 @@ async function adminRoleOnly() {
     yes('PK on the hub kills that character for good, kept with who and why',
         r.status === 200 && readData('pk.json', {})['4002'].by === 'Aela' &&
         readData('pk.json', {})['4002'].why === 'executed by the Jarl' && readData('pk.json', {})['4002'].from === 'the hub');
-    yes('which the join pass refuses', (await passFor(CARA_D, 4002)).j.why === 'pk');
+    yes('which the join pass lets in, for the Soul Cairn (#7475)', (await passFor(CARA_D, 4002)).status === 200);
     r = await hub('ban', { id: STAFF2_D, profileId: 1002, minutes: 30, why: 'testing on live' });
     yes('staff can ban another staff member\'s character', r.status === 200 && (await passFor(STAFF2_D, 1002)).status === 403);
     await hub('unban', { id: STAFF2_D, profileId: 1002 });
@@ -604,7 +633,7 @@ async function adminRoleOnly() {
     r = await request(port, 'GET', '/api/all', staffC);
     yes('staff get the linked accounts and every record in the hub\'s page data',
         r.status === 200 && r.j.linked.length === 5 && r.j.records.notes[STAFF_D] && r.j.records.pk['2003']);
-    yes('the Linked accounts page is a staff page now, so every staff role reaches it', r.j.level.linked === 'staff');
+    yes('the Linked accounts page is admin only', r.j.level.linked === 'admin');
     r = await game('note', Object.assign({ profileId: 2002, name: 'Bjorn', text: 'keeps asking about the vault' }, by));
     yes('a note from the game answers ok and hands no notes back', r.status === 200 &&
         JSON.stringify(Object.keys(r.j).sort()) === '["ok"]');
@@ -617,9 +646,9 @@ async function adminRoleOnly() {
         noteReads === 2 && /function staffRecords[\s\S]*?jsonFile\(NOTES/.test(siteSrc) &&
         /function putNote[\s\S]*?jsonFile\(NOTES/.test(siteSrc));
     const recUses = siteSrc.split('staffRecords(Date.now())').length - 1;
-    yes('and hands the records only behind a staff role',
-        recUses === 2 && /records: w\.dev \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
-        /if \(!w\.dev\) return sendJson\(res, 403, \{ error: 'staff only' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
+    yes('and hands the records only behind the admin role and record permission',
+        recUses === 2 && /records: w\.admin && staffPolicy\.allowed\('main', w, 'record', Date\.now\(\), 'admin'\) \? staffRecords\(Date\.now\(\)\)/.test(siteSrc) &&
+        /if \(!w\.admin\) return sendJson\(res, 403, \{ error: 'admins only' \}\);\s*if \(!staffPolicy\.allowed\('main',w,'record',Date\.now\(\),'admin'\)\) return sendJson\(res, 403, \{ error: 'staff record permission required' \}\);\s*return sendJson\(res, 200, staffRecords/.test(siteSrc));
     yes('the game server has no word that reads a note back',
         !/notes\.json/.test(STAFF_SRC || '') && !/'\/notes'/.test(STAFF_SRC || ''));
 
@@ -846,8 +875,9 @@ async function adminRoleOnly() {
       yes('4484 no fresh ban-related end or kick follows the site lift',
           covers.every((pid) => !w.to(pid).some((line) => /banned/.test(line))
             && ((after.pk || []).includes(pid) || !w.kicked.includes(70 + pid))));
+      // Dead for good is no longer ended (#7475): the Soul Cairn block keeps it.
       if (whole) yes("4484 the account lift preserves Dara's independent canonical PK",
-          w.to(4002).some((line) => /died for good/.test(line)) && w.kicked.includes(70 + 4002));
+          !!w.api.pkNow(clock)[4002] && !w.kicked.includes(70 + 4002));
       const reinstated = Object.assign({}, before, { bansRequestedAt: stamp(clock + 1), at: stamp(clock + 2) });
       const still = snapshot(reinstated);
       yes('4484 a current site ' + scope + ' ban still enforces after local retirement',
@@ -945,15 +975,15 @@ async function adminRoleOnly() {
     }
 
     w = loadStaff();
-    staffLine(w, '/pk Sigrid fell to the dragon at Helgen');
+    staffLine(w, '/pk #6006 fell to the dragon at Helgen');
     yes('/pk answers the moderator and says nobody else was told',
         await until(() => w.to(1001).some((t) => /^Sigrid is dead for good\. .*Nobody else was told\.$/.test(t))));
-    yes('the one playing it is told the character died for good and how to make another',
-        w.to(6006).length === 1 && /^This character has died for good and cannot be played again\..*make a new one\.$/.test(w.to(6006)[0]));
-    yes('and nobody else hears a word: quiet',
-        w.said.every((s) => s.pid === 1001 || s.pid === 6006));
+    // The Soul Cairn block tells them and takes them there (#7475,
+    // tests/test-7475-soul-cairn.js); the staff block no longer ends it.
+    yes('and nobody else hears a word from the staff block: quiet',
+        w.said.every((s) => s.pid === 1001));
     w.timeouts.filter((t) => t.ms > 1000).forEach((t) => t.fn());
-    yes('their session is ended', w.kicked.indexOf(70 + 6006) >= 0);
+    yes('their session is not ended: the dead play on in the Soul Cairn', w.kicked.indexOf(70 + 6006) < 0);
     yes('the site keeps it', readData('pk.json', {})['6006'] && readData('pk.json', {})['6006'].why === 'fell to the dragon at Helgen');
     log = modlog();
     yes('moderation.log says pk, who did it and why, for the staff channel',
@@ -964,10 +994,9 @@ async function adminRoleOnly() {
     fs.writeFileSync(path.join(PRIV, 'allowed.json'), JSON.stringify({ at: new Date().toISOString(), profiles: [], bans: [], pk: [2003] }));
     w = loadStaff();
     w.api.banSweep();
-    yes('the sweep ends a dead character the door\'s list names, with the dead line, not a ban',
-        w.to(2003).length === 1 && /^This character has died for good/.test(w.to(2003)[0]) && w.timeouts.length === 1);
-    w.api.banSweep();
-    yes('and says it once', w.to(2003).length === 1);
+    yes('the sweep leaves a dead character the door\'s list names in the world, and says nothing (#7475)',
+        w.to(2003).length === 0 && w.timeouts.length === 0);
+    yes('and the staff block still counts it dead, for the Soul Cairn block', !!w.api.pkNow(Date.now())[2003]);
 
     // Staff can be banned too.
     w = loadStaff();
@@ -982,72 +1011,77 @@ async function adminRoleOnly() {
 
     // ------------------------------------------------ 5. the hub page and the menu --
     console.log('\nthe Linked accounts page and the menu:');
-    const page = read(PAGE);
-    const escM = /var esc = function \(s\) \{[\s\S]*?\n\};/.exec(page);
-    const names = ['banUntil', 'byLine', 'charName', 'charLine', 'pcLine', 'linkedNotes', 'lengthPick', 'linkedControls', 'looseBans', 'deadList'];
-    const fns = names.map((n) => braceGrab(page, 'function ' + n + '('));
-    yes('the page has the character lines, the controls and the dead list', !!escM && fns.every(Boolean));
-    if (escM && fns.every(Boolean)) {
-      const P = new Function(escM[0] + '\n' + fns.join('\n') + '\nreturn { ' + names.map((n) => n + ': ' + n).join(', ') + ' };')();
-      const rec = {
-        bans: { 'p:2002': { active: true, until: Date.now() + 3600000, why: 'griefing <b>', by: 'Aela', from: 'the live server', at: Date.now() },
-                'p:7007': { active: true, until: 0, why: 'stranger', by: 'Aela' } },
-        notes: {},
-        pk: { 2003: { at: Date.now(), by: 'Brynja', why: 'fell at the siege', account: BJORN_D, from: 'the dev server' } },
-        names: { 2002: 'Bjorn Iron-Hand', 2003: 'Hrefna the Bold' }
-      };
-      const u = { id: BJORN_D, profiles: [2002, 2003] };
-      const line = P.linkedNotes(u, rec, Date.now());
-      yes('under the account, the banned character says so, until when, why and by whom',
-          /Bjorn Iron-Hand <span class="said">profile 2002<\/span> <span class="pill fail">Character banned until [^<]+<\/span> griefing &lt;b&gt; \(by Aela, from the live server/.test(line));
-      yes('and the dead one says dead for good, why and by whom',
-          /Hrefna the Bold <span class="said">profile 2003<\/span> <span class="pill fail">Dead for good \(PK\)<\/span> fell at the siege \(by Brynja, from the dev server/.test(line));
-      const ctl = P.linkedControls(u, rec, Date.now());
-      yes('the controls ban the account, and ban, lift or PK each living character',
-          /data-act="ban" data-id="333333333">Ban account/.test(ctl) &&
-          /data-act="ban" data-id="333333333" data-pid="2002">Ban character/.test(ctl) &&
-          /data-act="unban" data-id="333333333" data-pid="2002">Lift character ban/.test(ctl) &&
-          /data-act="pk" data-id="333333333" data-pid="2002"/.test(ctl) && /value="0">for good/.test(ctl));
-      yes('and offer no ban or PK on a dead character',
-          !/data-act="(ban|unban|pk)" data-id="333333333" data-pid="2003"/.test(ctl));
-      yes('to staff who are not an admin, a dead character says only an admin can undo a PK, with no button',
-          /Hrefna the Bold is dead for good\.<\/span> <span class="said">Only an admin can undo a PK\.<\/span>/.test(ctl) &&
-          !/data-act="unpk"/.test(ctl));
-      const ctlAdmin = P.linkedControls(u, rec, Date.now(), true);
-      yes('to an admin it offers Undo PK, with a reason box',
-          /<input class="unpkwhy" data-id="333333333:2003" placeholder="Why the PK is undone" aria-label="Why the PK of [^"]+ is undone">/.test(ctlAdmin) &&
-          /data-act="unpk" data-id="333333333" data-pid="2003" data-name="Hrefna the Bold">Undo PK/.test(ctlAdmin) &&
-          !/data-act="unpk"[^>]*data-pid="2002"/.test(ctlAdmin));
-      const undoneRec = JSON.parse(JSON.stringify(rec));
-      undoneRec.pk['2003'] = { at: 1, by: 'Brynja', why: 'fell at the siege', from: 'the dev server', account: BJORN_D,
-                               undone: { at: 2, by: 'Aela', why: 'made by mistake', from: 'the hub' },
-                               history: [{ at: 0, by: 'Aela', why: 'an older PK', undone: { at: 0.5, by: 'Aela', why: 'also a mistake' } }] };
-      const undoneLine = P.linkedNotes(u, undoneRec, Date.now());
-      yes('a PK an admin undid no longer shows as dead, and its whole record stays under the character, oldest first',
-          !/Dead for good \(PK\)/.test(undoneLine) &&
-          /PK an older PK \(by Aela[^)]*\), undone by an admin: also a mistake \(by Aela/.test(undoneLine) &&
-          /PK fell at the siege \(by Brynja, from the dev server[^)]*\), undone by an admin: made by mistake \(by Aela, from the hub/.test(undoneLine) &&
-          undoneLine.indexOf('an older PK') < undoneLine.indexOf('fell at the siege'));
-      const undoneCtl = P.linkedControls(u, undoneRec, Date.now(), true);
-      yes('and the character it brought back can be banned or PKed again like any other',
-          /data-act="pk" data-id="333333333" data-pid="2003"/.test(undoneCtl) && !/data-act="unpk"/.test(undoneCtl));
-      yes('and it is not in the dead list', P.deadList(undoneRec) === '');
-      yes('the Undo PK words are plain', fair(ctlAdmin) && fair(undoneLine));
-      const wire = braceGrab(page, 'function wireLinked(') || '';
-      yes('Undo PK asks for why and to confirm, and shows the site\'s own sentence when it says no',
-          /act === 'unpk'/.test(wire) && /pick\('unpkwhy', key\)/.test(wire) && /confirm\('Undo the PK of '/.test(wire) &&
-          /alert\(said \|\| 'The site did not take that\.'\)/.test(wire));
-      yes('drawLinked tells linkedControls whether the one looking is an admin',
-          /linkedControls\(u, S\.records, Date\.now\(\), !!S\.me\.admin\)/.test(page));
-      const dead = P.deadList(rec);
-      yes('the dead are listed for staff with their name, profile, account and why',
-          /Hrefna the Bold <span class="said">profile 2003, Discord 333333333<\/span>: fell at the siege/.test(dead));
-      yes('a ban on one of an account\'s characters is not listed again as a loose profile',
-          !/Profile 2002/.test(P.looseBans(rec, Date.now(), [u])) && /Profile 7007/.test(P.looseBans(rec, Date.now(), [u])));
-      yes('the page\'s words are plain', fair(line) && fair(ctl) && fair(dead) &&
-          fair(page.slice(page.indexOf('function drawLinked'), page.indexOf('function wireLinked'))));
-      yes('PK asks the staff member to confirm first', /confirm\('PK '/.test(braceGrab(page, 'function wireLinked(') || ''));
-    }
+    const rec = {
+      bans: { 'p:2002': { active: true, until: Date.now() + 3600000, why: 'griefing <b>', by: 'Aela', from: 'the live server', at: Date.now() },
+              'p:7007': { active: true, until: 0, why: 'stranger', by: 'Aela' } },
+      notes: {},
+      pk: { 2003: { at: Date.now(), by: 'Brynja', why: 'fell at the siege', account: BJORN_D, from: 'the dev server' } },
+      names: { 2002: 'Bjorn Iron-Hand', 2003: 'Hrefna the Bold', 2004: 'Farkas' }
+    };
+    const u = { id: BJORN_D, name: 'Bjorn', profiles: [2002, 2003, 2004] };
+    const see = async (records, admin, say) => {
+      const h = await hubPage({ path: '/linked', data: { linked: [u], records }, level: { linked: 'staff', uploads: 'staff' },
+        me: { member: true, dev: true, admin, name: 'Aela' },
+        answer: (at) => at.startsWith('/api/staff/') ? say || { status: 200, body: { ok: true } } : undefined }).ready();
+      h.press('[data-open="' + BJORN_D + '"]');
+      h.act = (what, pid) => h.one('[data-act="' + what + '"]' + (pid ? '[data-pid="' + pid + '"]' : ''));
+      return h;
+    };
+    const staffSee = await see(rec, false);
+    const line = staffSee.html('linkedlist');
+    yes('under the account, the banned character says so, until when, why and by whom',
+        /<b>Bjorn Iron-Hand<\/b> <span class="faint">profile 2002<\/span> <span class="pill bug">Character banned until [^<]+<\/span> griefing &lt;b&gt; <span class="dim">Aela, from the live server/.test(line));
+    yes('and the dead one says dead for good, why and by whom',
+        /<b>Hrefna the Bold<\/b> <span class="faint">profile 2003<\/span> <span class="pill bug">Dead for good \(PK\)<\/span> fell at the siege <span class="dim">Brynja, from the dev server/.test(line));
+    yes('the buttons ban the account, and ban, lift or PK each living character',
+        !!staffSee.act('ban') && staffSee.act('ban').getAttribute('data-pid') === null &&
+        !!staffSee.act('ban', 2004) && !staffSee.act('unban', 2004) && !!staffSee.act('unban', 2002) && !staffSee.act('ban', 2002) &&
+        !!staffSee.act('pk', 2002) && !!staffSee.act('pk', 2004));
+    yes('and offer no ban or PK on a dead character',
+        !staffSee.act('ban', 2003) && !staffSee.act('unban', 2003) && !staffSee.act('pk', 2003));
+    yes('staff who are not an admin get no Undo PK', !staffSee.act('unpk'));
+    const dead = staffSee.html('page').slice(staffSee.html('page').indexOf('Dead for good</h2>'));
+    yes('the dead are listed for staff with their name, profile, account and why',
+        /Hrefna the Bold <span class="faint">profile 2003<\/span>[\s\S]*<code>333333333<\/code>[\s\S]*fell at the siege/.test(dead));
+    const loose = line.slice(line.indexOf('Banned characters, not linked'));
+    yes('a ban on one of an account\'s characters is not listed again as a loose profile',
+        /profile 7007/.test(loose) && !/profile 2002/.test(loose.slice(0, loose.indexOf('</table>'))));
+    let words = staffSee.text('page');
+
+    staffSee.press(staffSee.act('pk', 2004));
+    yes('PK asks first, by the character\'s name, and says it is for good',
+        /PK Farkas/.test(staffSee.popup().textContent) && /Dead for good/.test(staffSee.popup().textContent) && !staffSee.sent('/api/staff/pk').length);
+    words += ' ' + staffSee.popup().textContent;
+    staffSee.press('#boxgo'); await staffSee.settle();
+    yes('a PK with no reason is not sent', staffSee.text('boxsaid') === 'Say why.' && !staffSee.sent('/api/staff/pk').length);
+    staffSee.type('#boxwhy', 'fell at the gate'); staffSee.press('#boxgo'); await staffSee.settle();
+    yes('and with one it is sent for that character',
+        JSON.stringify(staffSee.sent('/api/staff/pk').map((c) => c.body)) === JSON.stringify([{ id: BJORN_D, profileId: 2004, why: 'fell at the gate' }]));
+
+    const adminSee = await see(rec, true, { status: 409, body: { error: 'Hrefna is not dead.' } });
+    yes('an admin gets Undo PK on the dead character only', !!adminSee.act('unpk', 2003) && adminSee.all('[data-act="unpk"]').length === 1);
+    adminSee.press(adminSee.act('unpk', 2003));
+    yes('Undo PK asks for why', /Undo the PK of Hrefna the Bold/.test(adminSee.popup().textContent) && !!adminSee.id('boxwhy'));
+    words += ' ' + adminSee.popup().textContent;
+    adminSee.type('#boxwhy', 'made by mistake'); adminSee.press('#boxgo'); await adminSee.settle();
+    yes('and shows the site\'s own sentence when it says no',
+        adminSee.sent('/api/staff/unpk').length === 1 && adminSee.sent('/api/staff/unpk')[0].body.profileId === 2003 &&
+        adminSee.text('boxsaid') === 'Hrefna is not dead.');
+
+    const undoneRec = JSON.parse(JSON.stringify(rec));
+    undoneRec.pk['2003'] = { at: 1, by: 'Brynja', why: 'fell at the siege', from: 'the dev server', account: BJORN_D,
+                             undone: { at: 2, by: 'Aela', why: 'made by mistake', from: 'the hub' },
+                             history: [{ at: 0, by: 'Aela', why: 'an older PK', undone: { at: 0.5, by: 'Aela', why: 'also a mistake' } }] };
+    const undone = await see(undoneRec, true), undoneLine = undone.html('linkedlist');
+    yes('a PK an admin undid no longer shows as dead, and its whole record stays under the character, oldest first',
+        !/Dead for good \(PK\)/.test(undoneLine) &&
+        /PK an older PK <span class="dim">Aela[^<]*<\/span>, undone: also a mistake <span class="dim">Aela/.test(undoneLine) &&
+        /PK fell at the siege <span class="dim">Brynja, from the dev server[^<]*<\/span>, undone: made by mistake <span class="dim">Aela, from the hub/.test(undoneLine) &&
+        undoneLine.indexOf('an older PK') < undoneLine.indexOf('fell at the siege'));
+    yes('and the character it brought back can be banned or PKed again like any other',
+        !!undone.act('ban', 2003) && !!undone.act('pk', 2003) && !undone.act('unpk'));
+    yes('and it is not in the dead list', !/Dead for good/.test(undone.html('page')));
+    yes('the page\'s words are plain', fair(words + ' ' + undone.text('page')));
 
     const menu = read(MENU);
     const slotsSrc = braceGrab(menu, 'function slots(');
@@ -1061,10 +1095,12 @@ async function adminRoleOnly() {
       yes('so the slot it held offers a new character on the spare id', freed[1].id === 99 && !freed[1].c && freed[2].id === 12);
     }
     const playSrc = braceGrab(menu, 'function play(') || '';
-    yes('the menu will not play a dead or a banned character, and says why',
-        /if \(e\.c && \(e\.c\.pk \|\| e\.c\.banned\)\)/.test(playSrc) && playSrc.indexOf('sent = true') > playSrc.indexOf('e.c.pk'));
-    yes('the dead card says it cannot be played and to make a new one',
-        /This character has died for good and cannot be played again\. Make a new character in an empty slot\./.test(menu));
+    yes('the menu will not play a banned character, and says why',
+        /if \(e\.c && e\.c\.banned\)/.test(playSrc) && playSrc.indexOf('sent = true') > playSrc.indexOf('e.c.banned'));
+    yes('and plays a dead one into the Soul Cairn, saying so (#7475)',
+        /Joining the Soul Cairn\./.test(playSrc) && playSrc.indexOf('Joining the Soul Cairn') > playSrc.indexOf('sent = true'));
+    yes('the dead card says so, and its button plays it in the Soul Cairn',
+        /'Died for good'/.test(menu) && /c\.pk \? 'Play in the Soul Cairn'/.test(menu));
 
     // ------------------------------------------------ 6. the launcher --
     console.log('\nthe launcher:');
@@ -1115,7 +1151,8 @@ async function adminRoleOnly() {
     yes('before the id played last is chosen: Prepare asks the site for the list after the roster',
         prep.indexOf('Roster.Refresh(cfg)') > 0 && prep.indexOf('Ask("", 0, 0, out fetched)') > prep.indexOf('Roster.Refresh(cfg)') &&
         prep.indexOf('Ask("", 0, 0, out fetched)') < prep.indexOf('LastPlayedId(rows)'));
-    yes('a dead character is never picked', chars.choose(L, '101', 'main', 12, 1) !== null);
+    yes('a dead character is picked for the Soul Cairn and stays in no slot (#7475)',
+        chars.choose(L, '101', 'main', 12, 1) === null && L['101'].chars.find((c) => c.id === 12).slot === chars.DEAD);
     yes('and can be forgotten with the bin', chars.forget(L, '101', 'main', 12) === null && L['101'].retired.indexOf(12) >= 0);
     const write = lift(charsCs, 'static string CharactersJson(List<Row> rows, int last, int spare, int slots)') || '';
     yes('the menu list carries the dead with "pk":true in slot 0, and a banned character with "banned":true',
@@ -1149,19 +1186,23 @@ async function adminRoleOnly() {
     fs.writeFileSync(path.join(PRIV, 'allowed.json'), JSON.stringify({ at: new Date().toISOString(), profiles: [], bans: [], pk: [2003] }));
     await wait(20);
     w = loadStaff();
+    staffLine(w, '/unpk #2002 made by mistake');
+    yes('an exact living ID cannot select the dead character on its account',
+        await until(() => w.to(1001).some((t) => t === 'Character #2002 is not dead for good.')) &&
+        !readData('pk.json', {})['2003'].undone);
     staffLine(w, '/unpk Hrefna made by mistake');
     yes('with both of the account\'s slots held by living characters, /unpk says so and changes nothing',
         await until(() => w.to(1001).some((t) => t === 'Every character slot on that account is taken (2 of 2), so Hrefna is still ' +
           'dead for good and nothing changed. Its owner can forget a character in the launcher to free a slot, then undo the PK again.')) &&
-        !readData('pk.json', {})['2003'].undone && (await passFor(BJORN_D, 2003)).status === 403);
+        !readData('pk.json', {})['2003'].undone && (await roster(BJORN_D)).j.pk.indexOf(2003) >= 0);
     roster0 = readData('roster.json', { who: {} });
     delete roster0.who['2005'];
     fs.writeFileSync(path.join(DATA, 'roster.json'), JSON.stringify(roster0));
     const unAt = Date.now();
-    staffLine(w, '/unpk Hrefna made by mistake');
+    staffLine(w, '/unpk #2003 made by mistake');
     yes('with a slot free, /unpk from an admin in the game brings the character back and says so',
-        await until(() => w.to(1001).some((t) => t === 'Hrefna is no longer dead for good and can be played again from a free slot. ' +
-          'The PK stays on the record with your reason beside it.')));
+        await until(() => w.to(1001).some((t) => t === 'Hrefna is no longer dead for good and can be played again from a free slot, ' +
+          'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.')));
     let pkRow = readData('pk.json', {})['2003'];
     yes('pk.json keeps the PK as it was and adds the undo: who, which account, from where, when and why',
         pkRow.why === 'fell at the siege of Whiterun' && pkRow.by === 'Aela' && pkRow.undone &&
@@ -1236,7 +1277,7 @@ async function adminRoleOnly() {
     yes('a new PK after an undo holds again, and the old PK and its undo move into its history',
         r.status === 200 && r.j.was === false && !pkRow.undone && pkRow.why === 'executed again, for real' &&
         pkRow.history.length === 1 && pkRow.history[0].why === 'executed by the Jarl' &&
-        pkRow.history[0].undone.why === 'wrong Dara' && (await passFor(CARA_D, 4002)).j.why === 'pk');
+        pkRow.history[0].undone.why === 'wrong Dara' && (await roster(CARA_D)).j.pk.indexOf(4002) >= 0);
     await hub('unpk', { id: CARA_D, profileId: 4002, why: 'still a mistake' });
     pkRow = readData('pk.json', {})['4002'];
     yes('and undoing that keeps all of it: nothing in pk.json is ever deleted',

@@ -24,10 +24,11 @@
        ore table gives under that name, each in one of the nine holds, none
        twice, and every hold has 2 or 3 of them
     M  the manifest was built from that policy: the same resources, each with
-       placements left standing in its hold, and its counts add up
+       placements left standing in its hold, and its counts add up; an ore
+       seam outside its hold is the same vein of an ordinary ore (#7477)
     P  every reference the manifest switches off is in the plugin, initially
        disabled, keeping only its base and place, and its base is a base of
-       its resource
+       its resource; every seam it turns stands there on its new vein
     D  the gatherer and miner pages (docs/systems/classes) name every one
     G  the ones the server holds off instead are in the gamemode's
        HELD_BY_SERVER block
@@ -135,10 +136,19 @@ const empty = ho ? ho.resources.filter((r) => !(r.kept > 0)) : [];
 yes('M3 each still grows in its own hold' + (empty.length ? ' (not: ' + empty.map((r) => r.name).join(', ') + ')' : ''),
     !!ho && ho.resources.length > 0 && !empty.length);
 const outside = ho ? ho.resources.reduce((n, r) => n + r.outside, 0) : -1;
-yes('M4 what stands outside a hold is switched off here, left as a plugin has it, or held off by the server, and ' +
-    'nothing else (' + outside + ')', !!ho &&
-    outside === ho.off.length + ho.deleted.length + ho.alreadyOff.length + ho.heldByServer.length &&
+// #7477: an ore seam outside its hold is the same vein of an ordinary ore
+// (swapped), and only one with no such vein is switched off. A manifest built
+// before that has no swapped list.
+const swapped = ho ? (ho.swapped || []) : [];
+yes('M4 what stands outside a hold is switched off here, turned to an ordinary ore, left as a plugin has it, or ' +
+    'held off by the server, and nothing else (' + outside + ')', !!ho &&
+    outside === ho.off.length + swapped.length + ho.deleted.length + ho.alreadyOff.length + ho.heldByServer.length &&
     manifest.counts.holdOnlyOff === ho.off.length);
+const oreBases = new Set(rows.filter((r) => r.kind === 'ore').map((r) => r.name));
+const badSwaps = swapped.filter((w) => !oreBases.has(w.was) || oreBases.has(w.is) || !ores[w.base] ||
+  ores[w.base].name !== w.is);
+yes('M5 each one turned was a hold-only ore and is now the vein of an ore no hold keeps (' + swapped.length + ')' +
+    (badSwaps.length ? ' (not: ' + badSwaps.slice(0, 3).map((w) => w.ref).join(', ') + ')' : ''), !badSwaps.length);
 
 // ---------------------------------------------------------------- P
 if (lastMade.buf) {
@@ -152,8 +162,15 @@ if (lastMade.buf) {
   yes('P1 every one it switches off is in the plugin, initially disabled, keeping only its base and place, ' +
       'and is a hold-only plant or ore' + (wrong.length ? ' (not: ' + wrong.slice(0, 5).join(', ') + ')' : ''),
       !wrong.length);
+  const unturned = swapped.filter((w) => {
+    const r = refs.get(w.ref);
+    return !r || (r.flags & (DISABLED | DELETED)) || lower(r.base) !== lower(w.base);
+  });
+  yes('P2 every one it turns to an ordinary ore is in the plugin, standing, with that ore\'s vein as its base' +
+      (unturned.length ? ' (not: ' + unturned.slice(0, 5).map((w) => w.ref).join(', ') + ')' : ''), !unturned.length);
 } else {
   console.log('SKIP  P1: ' + lastMade.why);
+  console.log('SKIP  P2: ' + lastMade.why);
 }
 
 // ---------------------------------------------------------------- D

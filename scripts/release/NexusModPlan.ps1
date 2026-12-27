@@ -110,8 +110,10 @@ function Get-NexusModPlan([string]$SevenZip, [string]$Archive, [string]$Work, $C
     New-Item -ItemType Directory -Force -Path $u | Out-Null
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $SevenZip
-    foreach ($a in @('x', '-y', '-ssc-', ('-o' + $u), $Archive)) { $psi.ArgumentList.Add($a) }
+    foreach ($a in @('x', '-sccUTF-8', '-y', '-ssc-', ('-o' + $u), $Archive)) { $psi.ArgumentList.Add($a) }
     $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    # 7-Zip writes UTF-8 with -sccUTF-8, read as such whatever the console is (#8235).
+    $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
     $p = [Diagnostics.Process]::Start($psi)
     $err = $p.StandardError.ReadToEndAsync()
     [void]$p.StandardOutput.ReadToEnd()
@@ -124,8 +126,10 @@ function Get-NexusModPlan([string]$SevenZip, [string]$Archive, [string]$Work, $C
     if (-not $IsWindows) {
         $psi = New-Object Diagnostics.ProcessStartInfo
         $psi.FileName = $SevenZip
-        foreach ($a in @('l', '-slt', $Archive)) { $psi.ArgumentList.Add($a) }
+        foreach ($a in @('l', '-sccUTF-8', '-slt', $Archive)) { $psi.ArgumentList.Add($a) }
         $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        # 7-Zip writes UTF-8 with -sccUTF-8, read as such whatever the console is (#8235).
+        $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
         $p = [Diagnostics.Process]::Start($psi)
         $err = $p.StandardError.ReadToEndAsync()
         $listed = $p.StandardOutput.ReadToEnd()

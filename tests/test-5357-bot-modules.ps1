@@ -122,7 +122,8 @@ else { try {
     Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
 } }
 
-$wf = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\merge-release.yml'))
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$wf = Get-MergeReleaseText
 Yes 'merge-release.yml starts a Release when bot.py or one of its modules changes' ($wf -match "(?m)^\s+- 'bot/bot\.py'\s*$" -and $wf -match "(?m)^\s+- 'bot/bot_\*\.py'\s*$")
 
 # ---- 6. what the harnesses read the bot through

@@ -12,7 +12,10 @@
 
   It refuses while people are online unless you say -Now, because a restart
   reads from a chair as the world freezing and then everything carrying on.
-  Check first, then decide, rather than finding out afterwards.
+  Check first, then decide, rather than finding out afterwards. It refuses
+  too when it cannot tell who is online, as when the server does not answer
+  for online.json or answers with no count: that is when people may be on
+  without anybody knowing (#4856).
 
   The game and dev servers' restart is said in Discord first (#5784): with
   nobody on, Request-Restart.ps1 says it (#updates for the live server,
@@ -98,19 +101,30 @@ if ($it.Svc) { Say "  service $($it.Svc)" 'DarkGray' } else { Say "  task $($it.
 # ------------------------------------------------------------- who is on ----
 if (-not $Now -and $it.Port -gt 0) {
   Head 'Who is online'
+  # Who is online is a number the server says, or it is not known. Not known
+  # stops it like people online would, because it is the case where they may
+  # be (#4856): the server busy, slow or out of reach from here. A count with
+  # no number in it is not known either, rather than read as nobody.
   $n = -1
+  $unknown = ''
   try {
     $r = Invoke-WebRequest -Uri ("http://{0}:{1}/online.json" -f $Vps, $it.Port) `
                            -TimeoutSec 15 -UseBasicParsing
-    $n = [int](($r.Content | ConvertFrom-Json).now)
+    $said = ($r.Content | ConvertFrom-Json).now
+    if (($said -is [int] -or $said -is [long]) -and $said -ge 0) { $n = [int]$said }
+    else { $unknown = 'online.json gave no count of who is on' }
   } catch {
-    Say '  could not read online.json, so this is treated as unknown' 'Yellow'
+    $unknown = 'online.json could not be read (' + $_.Exception.Message + ')'
+  }
+  if ($n -lt 0) {
+    Say "  $unknown" 'Yellow'
+    Die "Who is online is not known, so nothing was restarted: anybody on would be dropped. Check the server is up and answering, then run this again, or pass -Now if you know nobody is on or it is too broken to wait."
   }
   if ($n -gt 0) {
     Say "  $n online." 'Yellow'
     Die "They would be dropped. Warn them with Request-Restart.ps1, or pass -Now."
   }
-  elseif ($n -eq 0) { Say '  nobody is online' 'Green' }
+  Say '  nobody is online' 'Green'
 }
 
 # ------------------------------------------------------------- said first ---
@@ -150,12 +164,29 @@ Start-Sleep -Seconds 12
     Die ("$($it.Svc) did not come back: " + $(if ($state.Count) { "its $($state[0]) after the restart" } else { 'the box said no state after the restart' }) + '. The watchdog takes it up; Get-Logs says why.')
   }
 } else {
-  $out = Remote ($ThornswoodRestartNoticeText + @"
+  # A game server (#9056) is asked to write every save and stop before its
+  # task is stopped (StopAndMove.ps1, Request-ThornswoodSavedStop), and what
+  # is still running after that is ended and waited for until it has exited.
+  # The other tasks are stopped and given four seconds, as before.
+  $stop = "Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue`nStart-Sleep -Seconds 4"
+  $stopText = ''
+  if ($it.Port -gt 0) {
+    $stopText = [IO.File]::ReadAllText([IO.Path]::Combine($Here, '..', 'deploy', 'StopAndMove.ps1')) + "`n"
+    $stop = @"
+`$at = Get-ThornswoodServerPlaces '$($it.Root)'
+if (`$at.Why) { `$at.Why }
+`$held = @(Get-ThornswoodProcessHeld @(`$at.Pids))
+`$ThornswoodNotHeld
+Request-ThornswoodSavedStop `$held '$($it.Root)'
+Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue
+Stop-ThornswoodProcessHeld `$held
+"@
+  }
+  $out = Remote ($ThornswoodRestartNoticeText + $stopText + @"
 $(Get-ThornswoodHoldScript -Script 'Restart-Server.ps1')
 # Held from the stop to the start (#5155, ServerHold.ps1), so the watchdog leaves it.
 Set-ThornswoodHold -Target '$($it.Task)' -Why 'restarting it' -By `$HoldBy
-Stop-ScheduledTask -TaskName '$($it.Task)' -EA SilentlyContinue
-Start-Sleep -Seconds 4
+$stop
 # A start the box refuses is said, never let go silently (#4204).
 try { Start-ScheduledTask -TaskName '$($it.Task)' -ErrorAction Stop } catch { 'COULD NOT START: ' + `$_.Exception.Message }
 Clear-ThornswoodHold -Target '$($it.Task)'

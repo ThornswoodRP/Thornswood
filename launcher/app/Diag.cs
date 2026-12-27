@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Thornswood
 {
@@ -23,6 +24,9 @@ namespace Thornswood
     /// </summary>
     static class Diag
     {
+        // How long a zip stays here is LocalKeep's one rule (LocalKeep.Days,
+        // deleted at start by LocalKeep.Tidy), which the privacy page and the
+        // words below both say. Diag kept its own, the three newest, until #4817.
         public static string ReportDir { get { return Path.Combine(Paths.ProfileDir, "Reports"); } }
 
         /*
@@ -78,9 +82,6 @@ namespace Thornswood
             new Part("disk free", "the free disk space"),
         };
 
-        /// <summary>How many reports Report() keeps in ReportDir; it deletes older ones (#3565).</summary>
-        public const int KeptReports = 3;
-
         static Part Held(Part[] list, string key)
         {
             foreach (Part p in list) if (p.Key == key) return p;
@@ -106,7 +107,8 @@ namespace Thornswood
             return "It holds " + Said(InTheZip) + ". The summary says " + Said(InTheSummary) + ". " +
                    "File paths in these carry your Windows user name, and the launcher log names the Discord account you linked " +
                    "and the microphone the game used. Beyond those, nothing in it names you or this PC. " +
-                   "The " + KeptReports + " newest reports stay in Profile, Reports on this PC, and building another deletes the oldest. " +
+                   "The zip's copy of the launcher log leaves out the server's address and your profile number. " +
+                   "Each report stays in Profile, Reports on this PC for " + LocalKeep.Days + " days, then the launcher deletes it the next time it starts. " +
                    "Nothing sends them anywhere; you choose who gets one.";
         }
 
@@ -146,74 +148,76 @@ namespace Thornswood
         // machine merely being switched on. voiceUp: whether the voice
         // service's /health answered, null before it has been asked. Both
         // were on the Server page until it was cut (#3146).
+        // reach: the last server test whole, null before the first one, for
+        // a name this PC could not look up (#8908).
         public static List<Reading> Readings(Config cfg, bool serverUp, bool serverServing, string pingText,
-                                             bool? voiceUp, string talkKey)
+                                             Reach.Result reach, int port, bool? voiceUp, string talkKey)
         {
             var l = new List<Reading>();
 
             // ---- which Skyrim actually ran
             string ran = Checks.LastRunFrom();
             if (ran.Length == 0)
-                l.Add(new Reading(1, "The game has not run from here yet",
-                    "Nothing to read. This fills in the first time you press Play and quit."));
+                l.Add(new Reading(1, "Not run from here yet", ""));
             else if (Checks.RanFromBuild())
-                l.Add(new Reading(0, "The last session ran this build",
-                    ran + ". That is the folder this launcher manages, which is what you want."));
+                l.Add(new Reading(0, "Last session ran this build", ran));
             else
-                l.Add(new Reading(2, "The last session ran a different Skyrim",
-                    "It ran from " + ran + ", so none of this build's mods were loaded and none of its settings applied. " +
-                    "Start the game from this launcher rather than from Steam or a desktop shortcut."));
+                l.Add(new Reading(2, "Last session ran a different Skyrim", ran + ". Start it with Play."));
 
             // ---- mod list
             int blocking = 0, total = 0;
             try { foreach (Issue i in Verify.Run()) { total++; if (i.Blocking) blocking++; } } catch (Exception ex) { Swallow.Note("Diag.Readings, Verify.Run", ex); }
             if (blocking > 0)
                 l.Add(new Reading(2, blocking == 1 ? "1 problem with your mod list" : blocking + " problems with your mod list",
-                    "The server compares your plugin list against the one this build shipped with and will refuse the connection. Press Fix above."));
+                    "The server will refuse the connection. Press Fix."));
             else if (total > 0)
                 l.Add(new Reading(1, total == 1 ? "1 note about your mod list" : total + " notes about your mod list",
-                    "Nothing that stops you connecting. Press Scan above to read them."));
+                    "You can still connect."));
             else
-                l.Add(new Reading(0, "Your mod list matches the server", Checks.EnabledPlugins() + " plugins, in the order it expects."));
+                l.Add(new Reading(0, "Mod list matches the server", Checks.EnabledPlugins() + " plugins, in order"));
 
             // ---- crash
             Entry crash = null;
             try { crash = Files.NewestCrash(); } catch (Exception ex) { Swallow.Note("Diag.Readings, NewestCrash", ex); }
             if (crash == null)
-                l.Add(new Reading(0, "No crash logs", "Nothing has fallen over on this machine."));
+                l.Add(new Reading(0, "No crash logs", ""));
             else
             {
                 string who = CrashCulprit();
                 string dmp = CrashDump.Beside(crash.FullPath);
                 l.Add(new Reading(1, "Newest crash: " + crash.Name,
-                    (who.Length > 0 ? "The log points at " + who + ". " : "") +
-                    "Send the report below rather than reading it yourself." +
-                    (dmp != null ? " Its full crash snapshot is " + dmp + ". The report leaves it out: it holds what was in the game's memory, so it stays on this PC." : "")));
+                    (who.Length > 0 ? "Points at " + who : "") +
+                    (dmp != null ? (who.Length > 0 ? "\n" : "") + "Snapshot, kept on this PC: " + dmp : "")));
             }
 
             // ---- server
-            if (serverUp && serverServing)
-                l.Add(new Reading(0, "The server answers", "round trip " + pingText + "."));
+            if (reach != null && reach.At(port) == Reach.Where.NoName)
+                l.Add(new Reading(2, "This PC could not look up the server's name",
+                    Reach.Line(reach, port)));
+            else if (serverUp && serverServing)
+                l.Add(new Reading(0, "The server answers", pingText + " round trip"));
             else if (serverUp)
                 l.Add(new Reading(1, "The server's machine answers, but the server is not listening",
-                    "Round trip " + pingText + ". The server is probably not running. It is not something on this PC."));
-            else
+                    pingText + " round trip. Nothing on this PC."));
+            else if (reach != null)
                 l.Add(new Reading(1, "The server did not answer",
-                    "That is not always a problem. Plenty of hosts drop the kind of packet this test uses, so try connecting before assuming it is down."));
+                    reach.Host + " is " + reach.Address + ", and nothing there answered on port " + port + " or to a ping. " +
+                    Reach.NoAnswerAdvice));
+            else
+                l.Add(new Reading(1, "The server has not been tested yet", ""));
 
             // ---- voice
             if (voiceUp == true)
                 l.Add(new Reading(0, "Voice answers",
-                    "The server's voice service is running. Keep this launcher open while you play: voice runs in it." +
-                    (string.IsNullOrEmpty(talkKey) ? "" : " Hold " + talkKey + " to talk.")));
+                    string.IsNullOrEmpty(talkKey) ? "" : "Hold " + talkKey + " to talk"));
             else if (voiceUp == false)
                 l.Add(new Reading(1, "Voice did not answer",
-                    "The server's voice service is not running, so nobody will hear anybody until it is. It is not something on this PC."));
+                    "Nobody can be heard until it does. Nothing on this PC."));
 
             // ---- steam
             l.Add(Checks.SteamRunning()
-                ? new Reading(0, "Steam is running", "Skyrim still checks ownership through it, even though this build sits outside your Steam folder.")
-                : new Reading(2, "Steam is not running", "Start Steam and sign in. The game will not launch without it."));
+                ? new Reading(0, "Steam is running", "")
+                : new Reading(2, "Steam is not running", "Start it and sign in."));
 
             // ---- disk
             try
@@ -221,17 +225,17 @@ namespace Thornswood
                 var d = new DriveInfo(Path.GetPathRoot(Paths.Root));
                 long free = d.AvailableFreeSpace;
                 l.Add(free < 3L * 1024 * 1024 * 1024
-                    ? new Reading(2, "Almost no disk space left", Size(free) + " free on " + d.Name + ". Saves and updates both need room.")
-                    : new Reading(0, "Disk space is fine", Size(free) + " free on " + d.Name + "."));
+                    ? new Reading(2, "Almost no disk space left", Size(free) + " free on " + d.Name)
+                    : new Reading(0, "Disk space", Size(free) + " free on " + d.Name));
             }
             catch (Exception ex) { Swallow.Note("Diag.Readings, disk space", ex); }
 
             // ---- leftovers
             if (Checks.GameRunning())
-                l.Add(new Reading(2, "Skyrim is running right now",
+                l.Add(new Reading(2, "Skyrim is running now",
                     Checks.GameVisible()
-                        ? "There is a window for it somewhere."
-                        : "With no window anywhere. It is left over from a crash. Press Play and the launcher will clear it."));
+                        ? ""
+                        : "No window: left over from a crash. Play clears it."));
 
             return l;
         }
@@ -258,6 +262,7 @@ namespace Thornswood
                 {
                     Grab(work, "launcher.log", Paths.LogFile);
                     LauncherLog.AppendRefusedToReport(Path.Combine(work, "launcher.log"));
+                    LeaveOut(Path.Combine(work, "launcher.log"), cfg.ServerAddress);
                     return 0;
                 });
                 Grab(work, "SkyrimPrefs.ini", Path.Combine(Paths.LiveMyGames, "SkyrimPrefs.ini"));
@@ -271,7 +276,6 @@ namespace Thornswood
                 string zip = Path.Combine(ReportDir, "thornswood-" + stamp + ".zip");
                 if (File.Exists(zip)) File.Delete(zip);
                 ZipFile.CreateFromDirectory(work, zip, CompressionLevel.Optimal, false);
-                KeepNewest();
                 return zip;
             }
             finally
@@ -280,23 +284,38 @@ namespace Thornswood
             }
         }
 
+        static void Grab(string into, string part, string file) { Grab(into, part, file, null); }
+
         /// <summary>
-        /// Every press used to leave its zip in ReportDir for good (#3565).
-        /// The page says KeptReports are kept, so the older ones go. The names
-        /// carry yyyyMMdd-HHmm, so their order is the order they were built.
+        /// The zip's copy of launcher.log, held to the rule Summary keeps
+        /// (#3565): which server, never its address, since a zip posted to
+        /// Discord is a page too. launcher.log on this PC still writes the
+        /// server's address each time voice and the server check are set up,
+        /// and the profile number each time voice is ("as profile 123"), and
+        /// the privacy page says it does. Until #4816 Report copied it whole,
+        /// so both went to Discord with the zip. The copy, never the log, has
+        /// them left out. A copy that cannot be written stops the report
+        /// rather than going out with them in.
         /// </summary>
-        static void KeepNewest()
+        static void LeaveOut(string copy, string address)
         {
-            string[] made = Directory.GetFiles(ReportDir, "thornswood-*.zip");
-            Array.Sort(made, StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < made.Length - KeptReports; i++)
-            {
-                try { File.Delete(made[i]); }
-                catch (Exception ex) { Swallow.Note("Diag.KeepNewest, deleting " + Path.GetFileName(made[i]), ex); }
-            }
+            if (!File.Exists(copy)) return;
+            File.WriteAllText(copy, LeftOut(File.ReadAllText(copy, Encoding.UTF8), address), new UTF8Encoding(false));
         }
 
-        static void Grab(string into, string part, string file) { Grab(into, part, file, null); }
+        /// <summary>
+        /// <paramref name="text"/> with the server's address and every
+        /// "profile 123" the launcher writes left out, for the support zip.
+        /// </summary>
+        public static string LeftOut(string text, string address)
+        {
+            if (string.IsNullOrEmpty(text)) return text ?? "";
+            string a = address == null ? "" : address.Trim();
+            if (a.Length > 0) text = text.Replace(a, "(the server)", StringComparison.OrdinalIgnoreCase);
+            return ProfileNumber.Replace(text, "$1 (number left out)");
+        }
+
+        static readonly Regex ProfileNumber = new Regex(@"\b(profile)\s+\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         static void Grab(string into, string part, string file, string rename)
         {

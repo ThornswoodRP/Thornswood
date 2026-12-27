@@ -153,7 +153,7 @@ function global:Invoke-TsFarEnd([string]$command, [string]$shell, [string[]]$std
     $line = ''
     # -ExecutionPolicy Bypass as well: the runner's line always has it, and a
     # caller's -Bypass puts it on an inline one.
-    $m = [regex]::Match($command, '^pwsh -NoProfile (-ExecutionPolicy Bypass )?-EncodedCommand ([A-Za-z0-9+/=]+)$')
+    $m = [regex]::Match($command, '^pwsh -NoProfile (-ExecutionPolicy Bypass )?-EncodedCommand ([A-Za-z0-9+/=]+) -OutputFormat Text$')
     if ($m.Success) {
         $text = ''
         try { $text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($m.Groups[2].Value)) } catch { }

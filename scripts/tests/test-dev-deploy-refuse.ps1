@@ -28,6 +28,9 @@ $script = Join-Path (Split-Path -Parent (Split-Path -Parent $here)) 'scripts\dep
 # The counting function Deploy-DevGamemode sends up with the block (#2011).
 . (Join-Path (Split-Path -Parent (Split-Path -Parent $here)) 'scripts\deploy\ServerOrder.ps1')
 $script:fullIndexDef = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
+# And where a new character starts, sent up with it: the creation cellar.
+$script:startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+                   'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
 
 $script:pass = 0
 $script:fail = 0
@@ -67,6 +70,7 @@ function Run-Block([string]$value, $settings, [string]$npcValue = '') {
     $orderWire = ''
     $remotePlugins = 'C:/nowhere'
     $fullIndexDef = $script:fullIndexDef
+    $startDef = $script:startDef
     $lightDef = ''
     $devRecordLight = $false
     $VoicePort = 7789
@@ -87,7 +91,11 @@ $base = [ordered]@{
     port = 7787; thornswoodVoicePort = 7789; thornswoodServer = 'dev'
     equipmentSlotCheckEnabled = $false; equipmentSpellCheckEnabled = $false; equipmentInventoryCheckEnabled = $false; equipItemAttemptEnabled = $true
     npcAllowCrimeFaction = $true; npcAllowEssential = $true
-    loadOrder = @('C:/p/Skyrim.esm'); maxPlayers = 10
+    # The two reloot settings a right box holds (#4152).
+    forbiddenReloot = @('CONT', 'WEAP', 'ARMO', 'AMMO', 'MISC', 'ALCH', 'INGR', 'BOOK', 'SLGM', 'SCRL', 'LIGH', 'KEYM', 'NOTE'); forbiddenBaseContainer = @('CONT')
+    loadOrder = @('C:/p/Skyrim.esm', 'C:/p/Thornswood-Content.esp'); maxPlayers = 10
+    # The creation cellar, where a new character starts (ServerOrder.ps1).
+    startPoints = @([ordered]@{ pos = @(1568, -224, 0); worldOrCell = '0x0102A000'; angleZ = 180 })
 }
 
 try {
@@ -118,7 +126,7 @@ try {
     foreach ($bad in @('{ "port": 77', '')) {
         Get-ChildItem $tmp -Filter 'server-settings.json.before-*' | Remove-Item -Force
         [IO.File]::WriteAllText($p, $bad)
-        $rootWin = $tmp; $orderWire = ''; $remotePlugins = 'C:/nowhere'; $fullIndexDef = $script:fullIndexDef
+        $rootWin = $tmp; $orderWire = ''; $remotePlugins = 'C:/nowhere'; $fullIndexDef = $script:fullIndexDef; $startDef = $script:startDef
         $lightDef = ''; $devRecordLight = $false; $VoicePort = 7789; $maxOnline = 0; $seats = 0
         $LoadOrderRefuse = 'on'; $RequirePass = ''; $Npcs = ''
         $file = Join-Path $tmp 'block.ps1'

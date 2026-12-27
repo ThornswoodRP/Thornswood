@@ -111,24 +111,28 @@
     if (known) return known;
     if (looked[id] !== undefined) return looked[id];
 
-    var name = '';
+    // The name the race menu shows, when the plugin holds it as words. A
+    // localized plugin holds a number there, so its editor id is read instead.
+    var name = '', shown = '';
     try {
       var found = mp.lookupEspmRecordById(id);
       var rec = found && found.record;
       var fields = (rec && rec.fields) || [];
       for (var i = 0; i < fields.length; i++) {
-        if (String(fields[i].type) !== 'EDID') continue;
+        var type = String(fields[i].type);
+        if (type !== 'EDID' && !(type === 'FULL' && found.isLocalized === false)) continue;
         var bytes = fields[i].data || [];
         var text = '';
         for (var b = 0; b < bytes.length; b++) {
           if (!bytes[b]) break;
           text += String.fromCharCode(bytes[b]);
         }
-        name = spaced(text);
-        break;
+        if (type === 'FULL') shown = text.trim();
+        else name = spaced(text);
       }
     } catch (e) { name = ''; }
 
+    name = shown || name;
     looked[id] = name;
     return name;
   }
@@ -324,7 +328,11 @@
       if (why !== writeFailed) { console.log('[thornswood] could not write ' + FILE + ': ' + why); }
       writeFailed = why;
     }
-    push();
+    // A change is posted once (#4362). Before, every write posted, and a
+    // write that failed was tried again every EVERY_MS with dirty still set,
+    // so the same book went to the site every four seconds until the disk
+    // took it.
+    if (unsent) { unsent = false; push(); }
     return wrote;
   }
 
@@ -391,6 +399,22 @@
     return { checked: ids, held: held };
   }
 
+  /*
+    The held report is measured on its own timer (#4362): once before the
+    first post and every HELD_EVERY_MS, not on every post. Every post carries
+    the last one measured, because the site reads held on each post when it
+    clears its deletion marks (#3677): a post with no held list would count
+    as this server holding none of them.
+  */
+  var heldLast = null;
+  var heldMeasured = false;
+  function measureHeld() {
+    heldLast = heldReport();
+    heldMeasured = true;
+  }
+
+  var unsent = false;
+
   var pushSaid = false;
   function push() {
     var conf;
@@ -403,13 +427,17 @@
     var u;
     try { u = new URL(String(conf.site).replace(/\/+$/, '') + '/api/roster'); } catch (e) { return; }
     var msg = { key: String(conf.key), who: book, server: serverName };
-    var rep = heldReport();
+    if (!heldMeasured) measureHeld();
+    var rep = heldLast;
     if (rep) { msg.checked = rep.checked; msg.held = rep.held; }
     var body = JSON.stringify(msg);
     try {
       var req = https.request({
         host: u.hostname, port: u.port || 443, path: u.pathname, method: 'POST', timeout: 5000,
-        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+        // The key in the header lets the site turn a request away before it
+        // reads the body (#5498); the body's key is for a site from before.
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+                   'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         resp.resume();
         if (resp.statusCode !== 200 && !pushSaid) {
@@ -427,13 +455,14 @@
       req.end(body);
     } catch (e) { }
   }
-  setTimeout(push, 15000);
+  function pushHeld() { measureHeld(); push(); }
+  setTimeout(pushHeld, 15000);
   // The held report goes again every five minutes, a new character included.
   // Stored so a hot reload replaces it rather than adding another.
   if (globalThis.__thornswoodHeldPush) {
     try { clearInterval(globalThis.__thornswoodHeldPush); } catch (e) { }
   }
-  globalThis.__thornswoodHeldPush = setInterval(push, HELD_EVERY_MS);
+  globalThis.__thornswoodHeldPush = setInterval(pushHeld, HELD_EVERY_MS);
 
   var dirty = false;
 
@@ -441,6 +470,43 @@
   // added another copy of each and none of them ever stopped.
   if (globalThis.__thornswoodRoster) {
     try { clearInterval(globalThis.__thornswoodRoster); } catch (e) { }
+  }
+  // Only renderable appearance and worn basic items leave the realm. Store
+  // plugin descriptors so a collection revision cannot reinterpret a form ID.
+  function previewOf(id, look) {
+    if (!look || !look.raceId || !Array.isArray(look.headpartIds)) return '';
+    function desc(form) {
+      if (!Number.isSafeInteger(form) || form <= 0 || form >= 0xff000000) throw Error('preview form');
+      var name = String(mp.getDescFromId(form));
+      if (!/^[0-9a-f]{1,6}:[^\\/:]{1,120}$/i.test(name)) throw Error('preview descriptor');
+      return name;
+    }
+    try {
+      var a = { race:desc(look.raceId), female:!!look.isFemale,
+        weight:Number(look.weight), skin:Number(look.skinColor), hair:Number(look.hairColor),
+        head:look.headpartIds.slice(0,32).map(desc), texture:look.headTextureSetId?desc(look.headTextureSetId):'',
+        options:(look.options||[]).slice(0,19).map(Number), presets:(look.presets||[]).slice(0,4).map(Number),
+        tints:(look.tints||[]).slice(0,32).map(function(t){return {texturePath:String(t.texturePath||'').slice(0,200),argb:Number(t.argb),type:Number(t.type)};}) };
+      var eq=mp.get(id,'equipment');
+      var worn=eq&&eq.inv&&Array.isArray(eq.inv.entries)?eq.inv.entries:[];
+      a.worn=[];
+      worn.filter(function(e){return e&&e.count>0&&(e.worn||e.wornLeft)&&e.baseId<0xff000000;}).slice(0,32).forEach(function(e){
+        var form=desc(e.baseId);
+        if(e.worn)a.worn.push({form:form,count:1,worn:true,wornLeft:false});
+        if(e.wornLeft)a.worn.push({form:form,count:1,worn:false,wornLeft:true});
+      });
+      var json=JSON.stringify(a);
+      return json.length<=10000?json:'';
+    } catch(e) { return ''; }
+  }
+  // "Smith · Miner", the profession and the class by name, for the character
+  // screen. A class left for later says so.
+  function calling(ch, state) {
+    var table = globalThis.__thornswoodProgression && globalThis.__thornswoodProgression.TABLE;
+    function named(key, of) { return key ? String((of && of[key] && of[key].name) || key) : ''; }
+    var prof = named((ch && ch.prof) || (state && state.class), table && table.professions);
+    var cls = named(ch && ch.cls, table && table.classes);
+    return prof || cls ? (prof || 'Later') + ' \u00b7 ' + (cls || 'Later') : '';
   }
   function refresh() {
     var online = [];
@@ -467,13 +533,14 @@
           name: String((look && look.name) || ''),
           race: look ? raceName(look.raceId) : '',
           female: !!(look && look.isFemale),
-          trade: String((ch && ch.prof) || (state && state.class) || ''),
+          trade: calling(ch, state),
           town: String((state && state.destination) || ''),
           // Where they were standing the last time the server looked. Kept on
           // the row rather than thrown away when they log out, because the
           // only person who ever reads this is looking at a launcher with the
           // game shut, and "last seen in" is the whole point of it.
           where: where,
+          preview: previewOf(id, look),
           at: Date.now()
         };
 
@@ -484,9 +551,10 @@
         // is churn nobody asked for.
         if (!was || was.name !== row.name || was.race !== row.race ||
             was.female !== row.female || was.trade !== row.trade ||
-            was.town !== row.town || was.where !== row.where) {
+            was.town !== row.town || was.where !== row.where || was.preview !== row.preview) {
           book[String(pid)] = row;
           dirty = true;
+          unsent = true;
         }
       } catch (e) { }
     }
@@ -494,7 +562,27 @@
     // Still dirty when the write was refused: the file is behind the book.
     if (dirty) { dirty = !write(); }
   }
+  /*
+    A deleted character's row goes from the book at once (#9567): the
+    release block's releaseNow, as server-log.js takes it out of
+    characters.json at a start; write() sends the site the book without it.
+    True once the file no longer has the row.
+  */
+  globalThis.__thornswoodRosterForget = function (pid) {
+    var key = String(Number(pid) || 0);
+    var had = Object.prototype.hasOwnProperty.call(book, key);
+    // Not in the book, and the file is not behind it: nothing to write.
+    if (!had && !dirty) { return true; }
+    delete book[key];
+    // A changed book is posted once, by write() (#4362).
+    unsent = true;
+    dirty = !write();
+    return !dirty;
+  };
   globalThis.__thornswoodRefreshRoster = refresh;
+  // A place's name and its hold, for the words a claimed storage goes by (#7471).
+  globalThis.__thornswoodPlaceName = placeName;
+  globalThis.__thornswoodRaceName = raceName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
 
   console.log('[thornswood] character roster published at ' + FILE);

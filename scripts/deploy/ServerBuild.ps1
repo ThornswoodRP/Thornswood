@@ -215,11 +215,62 @@ function Get-ThornswoodBoxBuildProblem([string]$BoxSum, [string]$BoxCommit, [str
   Returns Name (the zip's, '' when nothing was taken), Said (lines to print)
   and Problem ('' or why nothing was taken). Only the record's files are
   written; on a problem some may be there, and the caller clears its stage.
-  A store .json for the commit that does not read is a problem too: the store
-  then cannot say which build it keeps. It reads them with
-  ConvertFrom-ThornswoodJson, so the caller has Read-JsonFile.ps1 loaded: the
-  installer does, and Deploy-Server sends its text in front of this file's.
+  Which .json is the record's is Find-ThornswoodStoredServerBuild's, the one
+  rule for it: Get-ThornswoodStoredServerBuild (ServerArtifact.ps1) sends this
+  file to the box and asks the same function before anything is staged, so
+  the check a deploy passes is the one the box then holds it to (#4898).
 #>
+<#
+  Which of the store's .json files for the record's commit are the record's
+  (#4898). Mine holds each as Json (its path) and Meta (what it says): one
+  whose recordSha256 is $RecordSum and whose commit is $Commit. Others names
+  the commit's other .json files. Problem is '' or why the store cannot give
+  one build for the record, and Unreadable is the same when the reason is the
+  first of these:
+
+    - a store .json for the commit that does not read: the store then cannot
+      say which build it keeps;
+    - none of them is the record's, with the others named;
+    - more than one is, and one record makes one zip.
+
+  It reads them with ConvertFrom-ThornswoodJson, so the caller has
+  Read-JsonFile.ps1 loaded: the installer does, and Deploy-Server and
+  Get-ThornswoodStoredServerBuild send its text in front of this file's.
+#>
+function Find-ThornswoodStoredServerBuild([string]$Store, [string]$Commit, [string]$RecordSum) {
+    $r = [pscustomobject]@{ Mine = @(); Others = @(); Problem = ''; Unreadable = '' }
+    $Commit = ([string]$Commit).ToLowerInvariant()
+    $RecordSum = ([string]$RecordSum).ToLowerInvariant()
+    $mine = @()
+    $others = @()
+    if (Test-Path -LiteralPath $Store) {
+        foreach ($j in @(Get-ChildItem -LiteralPath $Store -Filter ('server-' + $Commit.Substring(0, 12) + '-*.json') -File -ErrorAction SilentlyContinue)) {
+            $meta = $null
+            try { $meta = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($j.FullName)) $j.FullName }
+            catch {
+                $r.Problem = ('the store cannot say which build it keeps for ' + $Commit.Substring(0, 8) + ': ' + $_.Exception.Message)
+                $r.Unreadable = $r.Problem
+                return $r
+            }
+            $sum = ''
+            if ($null -ne $meta) { $sum = ([string](Get-ThornswoodServerRecordValue $meta 'recordSha256')).ToLowerInvariant() }
+            if ($sum -and $sum -eq $RecordSum -and ([string](Get-ThornswoodServerRecordValue $meta 'commit')).ToLowerInvariant() -eq $Commit) { $mine += [pscustomobject]@{ Json = $j.FullName; Meta = $meta } }
+            else { $others += $j.BaseName }
+        }
+    }
+    $r.Mine = $mine
+    $r.Others = $others
+    if ($mine.Count -eq 0) {
+        $r.Problem = ('the store (' + $Store + ') holds no server build of ' + $Commit.Substring(0, 8) + ' with this record' +
+                      $(if ($others.Count) { '; it has ' + ($others -join ', ') + ', built from the same commit with another record' } else { '' }) +
+                      '. A Publish-Server.ps1 or full Deploy-Server.ps1 from a machine with that build puts it there, or -ServerBuild sends one CI made')
+    }
+    elseif ($mine.Count -gt 1) {
+        $r.Problem = ('the store holds ' + $mine.Count + ' server builds for one record (' + (($mine | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Json) }) -join ', ') +
+                      '), and one record makes one zip, so the store is not what its records say')
+    }
+    return $r
+}
 function Expand-ThornswoodStoredServerBuild([string]$Store, $Record, [string]$RecordSum, [string]$Into) {
     $r = [pscustomobject]@{ Name = ''; Said = @(); Problem = '' }
     $commit = ([string](Get-ThornswoodServerRecordValue (Get-ThornswoodServerRecordValue $Record 'source') 'commit')).ToLowerInvariant()
@@ -229,34 +280,9 @@ function Expand-ThornswoodStoredServerBuild([string]$Store, $Record, [string]$Re
         return $r
     }
     $RecordSum = ([string]$RecordSum).ToLowerInvariant()
-    $short = $commit.Substring(0, 12)
-    $mine = @()
-    $others = @()
-    if (Test-Path -LiteralPath $Store) {
-        foreach ($j in @(Get-ChildItem -LiteralPath $Store -Filter ('server-' + $short + '-*.json') -File -ErrorAction SilentlyContinue)) {
-            $meta = $null
-            try { $meta = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($j.FullName)) $j.FullName }
-            catch {
-                $r.Problem = ('the store cannot say which build it keeps for ' + $commit.Substring(0, 8) + ': ' + $_.Exception.Message)
-                return $r
-            }
-            $sum = ''
-            if ($null -ne $meta) { $sum = ([string](Get-ThornswoodServerRecordValue $meta 'recordSha256')).ToLowerInvariant() }
-            if ($sum -and $sum -eq $RecordSum -and ([string](Get-ThornswoodServerRecordValue $meta 'commit')).ToLowerInvariant() -eq $commit) { $mine += [pscustomobject]@{ Json = $j.FullName; Meta = $meta } }
-            else { $others += $j.BaseName }
-        }
-    }
-    if ($mine.Count -eq 0) {
-        $r.Problem = ('the store (' + $Store + ') holds no server build of ' + $commit.Substring(0, 8) + ' with this record' +
-                      $(if ($others.Count) { '; it has ' + ($others -join ', ') + ', built from the same commit with another record' } else { '' }) +
-                      '. A Publish-Server.ps1 or full Deploy-Server.ps1 from a machine with that build puts it there, or -ServerBuild sends one CI made')
-        return $r
-    }
-    if ($mine.Count -gt 1) {
-        $r.Problem = ('the store holds ' + $mine.Count + ' server builds for one record (' + (($mine | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Json) }) -join ', ') +
-                      '), and one record makes one zip, so the store is not what its records say')
-        return $r
-    }
+    $found = Find-ThornswoodStoredServerBuild $Store $commit $RecordSum
+    if ($found.Problem) { $r.Problem = $found.Problem; return $r }
+    $mine = @($found.Mine)
     $zip = [IO.Path]::ChangeExtension($mine[0].Json, '.zip')
     $name = [IO.Path]::GetFileName($zip)
     $r.Name = $name

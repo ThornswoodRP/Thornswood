@@ -112,6 +112,49 @@
       "bind": "any",
       "process": "*",
       "why": "Windows LLMNR, part of the OS; shut from outside. Turning it off is a separate call for Patrick"
+    },
+    {
+      "proto": "tcp",
+      "port": 139,
+      "bind": "any",
+      "process": "System",
+      "why": "Windows NetBIOS session service, part of the OS, on the box's own address; no rule in inboundRules opens it"
+    },
+    {
+      "proto": "udp",
+      "port": 137,
+      "bind": "any",
+      "process": "System",
+      "why": "Windows NetBIOS name service, part of the OS, on the box's own address; no rule in inboundRules opens it"
+    },
+    {
+      "proto": "udp",
+      "port": 138,
+      "bind": "any",
+      "process": "System",
+      "why": "Windows NetBIOS datagram service, part of the OS, on the box's own address; no rule in inboundRules opens it"
+    },
+    {
+      "proto": "udp",
+      "port": 3478,
+      "bind": "any",
+      "process": "thornswood-turn",
+      "why": "dev voice's TURN relay, on the relay's own address (scripts/turn/Install-PionRelay.ps1, udpPort of the dev role in records/turn/relay-policy.json, #6561)"
+    },
+    {
+      "proto": "udp",
+      "port": 3479,
+      "bind": "any",
+      "process": "thornswood-turn",
+      "why": "live voice's TURN relay, on the relay's own address (scripts/turn/Install-PionRelay.ps1, udpPort of the main role in records/turn/relay-policy.json, #6561)"
+    }
+  ],
+  "listenerRanges": [
+    {
+      "proto": "udp",
+      "process": "thornswood-turn",
+      "from": "records/turn/relay-policy.json",
+      "why": "TURN relay ports: Pion opens one for each voice allocation and closes it when the allocation ends, inside each role's minPort to maxPort in the relay policy, so which ones are open changes from one look to the next (#8953)"
     }
   ],
   "tasks": [
@@ -203,12 +246,52 @@
       "why": "scripts/deploy/Install-Tunnel.ps1, cloudflared, which carries the site, both feeds and the ssh bridge (#5334), LOCAL SERVICE, Limited, with a SID of its own, started when the box's network connects (NetworkProfile event 10000), not at boot (#5779)"
     },
     {
+      "name": "Thornswood Admin",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-AdminService.ps1, the GitHub admin service (scripts/vps/admin/admin.js on 127.0.0.1:7791) that the ops repo's github-admin.yml asks, from boot as LOCAL SERVICE, Limited, with a SID of its own (#3107, #2578); -AsSystem is only the way back if LOCAL SERVICE cannot run it, so SYSTEM here is a row to review (#4979)"
+    },
+    {
       "name": "Thornswood Gate",
       "user": "SYSTEM",
       "triggers": [
         "Boot"
       ],
       "why": "scripts/deploy/Install-Gate.ps1, from boot as SYSTEM (#2841): the deploy gate's broker, which runs only the verbs of scripts/vps/gate/verbs.json, each a script of main, and those reach the box as Administrator over loopback because the deploys' box halves need administrator (the ops repo's DEPLOY-IDENTITIES.md sections 2a and 9)"
+    },
+    {
+      "name": "Thornswood Runner Firewall",
+      "user": "SYSTEM",
+      "triggers": [
+        "Weekly"
+      ],
+      "why": "scripts/vps/Refresh-RunnerFirewall.ps1 -Install, weekly as SYSTEM (#4141), by design: rewrites each build runner's outbound rules in the box's policy store from GitHub's published lists and the package feeds, with Install-Runner.ps1's own code, and tells the watchdog's outbox when it cannot"
+    },
+    {
+      "name": "Thornswood Dev TURN",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/turn/Install-PionRelay.ps1 -Role dev, dev voice's TURN relay, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6561, #2578)"
+    },
+    {
+      "name": "Thornswood Main TURN",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/turn/Install-PionRelay.ps1 -Role main, live voice's TURN relay, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6561, #2578)"
+    },
+    {
+      "name": "Thornswood Send Backups",
+      "user": "SYSTEM",
+      "triggers": [
+        "Event"
+      ],
+      "why": "scripts/vps/Send-Backups.ps1 -Install, sends each nightly backup off the box, started when the Thornswood Backup task ends (#2862), as SYSTEM by design: its ssh key and the backup passphrase may be read by SYSTEM and the Administrators, not by a LOCAL SERVICE task"
     }
   ],
   "services": [
@@ -234,21 +317,28 @@
     },
     {
       "live": "C:\\Thornswood-Docs\\server.js",
-      "repo": "site/server.js"
+      "repo": "site/server.js",
+      "at": "deployed",
+      "why": "the site goes in with its own Deployment, from a Release, so it is held to the commit its thornswood-deploy.json names, not to this checkout of main, which is ahead of it whenever the site changed since (#7564)"
     },
     {
       "live": "C:\\Thornswood-Docs\\lib",
       "repo": "site/lib",
       "folder": true,
-      "why": "the site's modules (#5357): every .js on each side, by name"
+      "at": "deployed",
+      "why": "the site's modules (#5357): every .js on each side, by name, held to the commit the site was deployed from, as server.js is (#7564)"
     },
     {
       "live": "C:\\Thornswood-Voice\\voice-server.js",
-      "repo": "voice/voice-server.js"
+      "repo": "voice/voice-server.js",
+      "at": "deployed",
+      "why": "live voice goes in only with main's Deployment, from the Release main runs (#5610), so it is held to the commit its thornswood-deploy.json names, not to this checkout of main, which is ahead of it whenever voice changed since (#6581)"
     },
     {
       "live": "C:\\Thornswood-Voice-Dev\\voice-server.js",
-      "repo": "voice/voice-server.js"
+      "repo": "voice/voice-server.js",
+      "at": "deployed",
+      "why": "dev voice goes in with dev's Deployment, from that Release (#5187), so it is held to the commit its thornswood-deploy.json names, as live voice is (#6581)"
     }
   ],
   "envMustBeAbsent": [
@@ -256,6 +346,12 @@
     "THORNSWOOD_VOICE_AUTH"
   ],
   "certMinDays": 14,
+  "certAbout": "The certificates Caddy serves, from the folder the live Caddyfile's storage line names (#7710). certNames: each name Caddy gets a certificate for, which the site needs while cloudflared checks the certificate (records/cloudflare-tunnel.json). certMinDays: the days each must have left. certRenewBy: the part of its life left below which a certificate is one Caddy failed to renew, since Caddy renews once a third is left; 0.25 says so about 8 days after the renewal was due, with about 22 days still to fix it.",
+  "certNames": [
+    "thornswood.net",
+    "www.thornswood.net"
+  ],
+  "certRenewBy": 0.25,
   "inboundRulesAbout": "Every enabled inbound Allow firewall rule the box keeps, by its Name or DisplayName (#3807). scripts/vps/Set-InboundRules.ps1 turns off every other one, and Check-ProdParity.ps1 marks one outside this list for review. required: the rule must be there and on, or Set-InboundRules refuses to turn anything off. Not on the list, so off: WinRM, the old SkyMP copies of the game rules, Teredo, IP-HTTPS and IPv6-in-IPv4 tunnels, Delivery Optimization, DIAL, Cast to Device, AllJoyn, mDNS, Media Foundation and the Store apps' rules.",
   "inboundRules": [
     {
@@ -312,6 +408,16 @@
       "rule": "Thornswood Docs",
       "required": false,
       "why": "made by Deploy-Docs.ps1 only with THORNSWOOD_DOCS_EXPOSE=1; otherwise it takes the rule away (#2185)"
+    },
+    {
+      "rule": "Thornswood-dev-TURN-UDP",
+      "required": false,
+      "why": "dev voice's TURN relay, UDP 3478 and its allocation range, for the relay's program and address only (scripts/turn/Install-PionRelay.ps1 -Step Activate, #6561); -Step Stop takes it away"
+    },
+    {
+      "rule": "Thornswood-main-TURN-UDP",
+      "required": false,
+      "why": "live voice's TURN relay, UDP 3479 and its allocation range, for the relay's program and address only (scripts/turn/Install-PionRelay.ps1 -Step Activate, #6561); -Step Stop takes it away"
     },
     {
       "rule": "OpenSSH-Server-In-TCP",

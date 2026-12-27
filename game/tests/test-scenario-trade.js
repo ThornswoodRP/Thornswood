@@ -19,7 +19,8 @@
   Corvin carries iron ore and 40 gold. Dagny is across Windhelm.
 
     A  Dagny is too far: the trade does not open.
-    B  Brenna asks Corvin, he accepts, and both windows open.
+    B  Brenna asks Corvin, he accepts, and both windows open. They have
+       never met, so each is Stranger to the other (#7476).
     C  The window shows each piece on its own line: the sword at 90% and the
        plain one are two. Brenna puts up the 90% one and Corvin sees it under
        the same name; more gold than she holds is refused; she puts up 10.
@@ -92,12 +93,13 @@ yes('A1 Dagny is across Windhelm: the trade does not open (' + farYes + ')', !wi
 
 // ------------------------------------------------------------- B. opening --
 const asked = say(BRENNA, '/trade ' + hex(CORVIN));
-yes('B1 Brenna asks Corvin (' + asked + ')', /^Asked Corvin\. They have 45 seconds\./.test(asked));
+yes('B1 Brenna asks Corvin (' + asked + ')', /^Asked a stranger\. They have 45 seconds\./.test(asked));
+yes('B1 Corvin still gets a trade request in chat', w.heard(CORVIN).some((s) => /stranger.*trade|trade.*stranger/i.test(s)));
 heardAt = w.heard(BRENNA).length;
 say(CORVIN, '/yes');
 yes('B2 he accepts and both windows open (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  win(BRENNA).open === true && win(CORVIN).open === true && win(BRENNA).them === 'Corvin' && win(CORVIN).them === 'Brenna' &&
-  w.heardSince(BRENNA, heardAt).indexOf('Trading with Corvin.') !== -1);
+  win(BRENNA).open === true && win(CORVIN).open === true && win(BRENNA).them === 'Stranger' && win(CORVIN).them === 'Stranger' &&
+  w.heardSince(BRENNA, heardAt).indexOf('Trading with Stranger.') !== -1);
 
 // ------------------------------------------------------------ C. the table --
 const names = (win(BRENNA).pack || []).map(function (l) { return l.n + ' x' + l.c; });
@@ -115,7 +117,7 @@ heardAt = w.heard(CORVIN).length;
 say(BRENNA, '/trade agree ' + win(BRENNA).offerVersion);
 yes('D1 she agrees, and Corvin is told (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
   win(BRENNA).iAgreed === true && win(CORVIN).theyAgreed === true &&
-  w.heardSince(CORVIN, heardAt).indexOf('Brenna has agreed. Agree on the trade when you are ready.') !== -1);
+  w.heardSince(CORVIN, heardAt).indexOf('Stranger has agreed. Agree on the trade when you are ready.') !== -1);
 say(CORVIN, '/trade add ' + line(CORVIN, 'Iron Ore') + ' 2');
 yes('D2 Corvin putting up two ore takes her agreement back (' + JSON.stringify(win(BRENNA).theirs) + ')',
   win(BRENNA).iAgreed === false && (win(BRENNA).theirs || []).length === 1 && win(BRENNA).theirs[0].c === 2);
@@ -124,12 +126,21 @@ yes('D2 Corvin putting up two ore takes her agreement back (' + JSON.stringify(w
 say(BRENNA, '/trade agree ' + win(BRENNA).offerVersion);
 heardAt = w.heard(BRENNA).length;
 const corvinHeard = w.heard(CORVIN).length;
+const completedSession = win(CORVIN).sessionId;
 say(CORVIN, '/trade agree ' + win(CORVIN).offerVersion);
-yes('E1 both agree: traded, and each is told what went each way (' + w.heardSince(BRENNA, heardAt).join(' | ') + ' || ' +
-  w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
-  w.heardSince(BRENNA, heardAt).some(function (l) { return /^Traded\. You gave .*Iron Sword \(90%\).* and got .*Iron Ore.*\.$/.test(l); }) &&
-  w.heardSince(CORVIN, corvinHeard).some(function (l) { return /^Traded\. You gave .*Iron Ore.* and got .*Iron Sword \(90%\).*\.$/.test(l); }) &&
+yes('E1 both agree and both windows close without a completion message',
+  w.heardSince(BRENNA, heardAt).length === 0 && w.heardSince(CORVIN, corvinHeard).length === 0 &&
   !win(BRENNA).open && !win(CORVIN).open);
+yes('D3 both owner views identify the successfully completed trade',
+  typeof completedSession === 'string' && completedSession.length === 48 &&
+  win(BRENNA).completedSessionId === completedSession && win(CORVIN).completedSessionId === completedSession);
+const tradeAudit = w.box().__thornswoodLedgerState.rows.filter((row) => row.kind === 'trade');
+const tradeLog = w.logged(/\[thornswood trade\].*traded:.*Iron Sword.*Iron Ore/);
+yes('E1 the server audit records both sides and the console retains its trade entry (' + JSON.stringify(tradeAudit) + ' || ' + tradeLog.join(' | ') + ')',
+  tradeAudit.length === 1 && tradeAudit[0].from.pid === w.row(BRENNA).profileId && tradeAudit[0].to.pid === w.row(CORVIN).profileId &&
+  tradeAudit[0].gold === 10 && tradeAudit[0].things.some((item) => item.n === 'Iron Sword (90%)') &&
+  tradeAudit[0].backThings.some((item) => item.n === 'Iron Ore' && item.c === 2) &&
+  tradeLog.length === 1);
 yes('E2 the piece put up crosses as it was, and the plain sword stays (' + show(BRENNA) + ' / ' + show(CORVIN) + ')',
   named(CORVIN, 'Iron Sword (90%)') === 1 && named(BRENNA, 'Iron Sword (90%)') === 0 && named(BRENNA, '') === 1 && named(CORVIN, '') === 0);
 yes('E3 the gold and the ore move (' + gold(BRENNA) + ', ' + gold(CORVIN) + ', ' + w.count(BRENNA, id(ORE)) + ', ' + w.count(CORVIN, id(ORE)) + ')',
@@ -140,7 +151,7 @@ say(BRENNA, '/trade ' + hex(CORVIN));
 say(CORVIN, '/yes');
 yes('F1 a second trade opens', win(BRENNA).open === true && win(CORVIN).open === true);
 yes('F2 asking somebody else mid-trade brings this window back instead (' + say(BRENNA, '/trade ' + hex(DAGNY)) + ')',
-  last(BRENNA) === 'You are already in a trade. Its window is open again.' && win(BRENNA).them === 'Corvin');
+  last(BRENNA) === 'You are already in a trade. Its window is open again.' && win(BRENNA).them === 'Stranger');
 
 // ------------------------------------------------------------- G. ending --
 say(BRENNA, '/trade add ' + line(BRENNA, 'Iron Sword') + ' 1');
@@ -152,7 +163,8 @@ heardAt = w.heard(BRENNA).length;
 w.moveTo(CORVIN, WINDHELM, at(1200, 0));
 w.run(3000);
 yes('G2 walking away ends it with nothing moved (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  !win(BRENNA).open && !win(CORVIN).open && show(BRENNA) + show(CORVIN) === before &&
+  !win(BRENNA).open && !win(CORVIN).open && !win(BRENNA).completedSessionId &&
+  !win(CORVIN).completedSessionId && show(BRENNA) + show(CORVIN) === before &&
   w.heardSince(BRENNA, heardAt).indexOf('You moved too far apart, so the trade is off.') !== -1);
 w.moveTo(CORVIN, WINDHELM, at(200, 0));
 w.run(500);

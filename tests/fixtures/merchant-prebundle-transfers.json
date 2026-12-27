@@ -66,7 +66,7 @@
         }
       },
       "next": {
-        "purse": 247,
+        "purse": 250,
         "stock": [
           {
             "baseId": 100,
@@ -134,7 +134,7 @@
         "gold": 3,
         "goods": "347d24b9ed7f6917ecb5e3bc8464585e5e4618ce25c1c5ddf63fb494efa7c12a",
         "credit": "8afe34a104e0df4a1d7b9ca3531507199002b2772a0fdeef27c010e6443ca77d",
-        "next": "da1c3e13dfab4f0791746376abc9852a49df392dc0efd0f0705559c83601c58c",
+        "next": "90514a2cb4bfc76f2a989ab17919adb0fa53c42b9f643ba5a43547862d171140",
         "previousSupply": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "previousCommissions": "fb7fe2b5851d84e12c2f6fc60b28cee33777caa8a6b72b5ef45e3d6a0adcc1f2"
       }
@@ -144,7 +144,7 @@
     "reference": "1:Skyrim.esm",
     "base": "a:Skyrim.esm",
     "revision": 3,
-    "purse": 247,
+    "purse": 250,
     "stock": [
       {
         "baseId": 100,
@@ -204,7 +204,7 @@
         }
       },
       "next": {
-        "purse": 247,
+        "purse": 250,
         "stock": [
           {
             "baseId": 100,
@@ -243,7 +243,7 @@
         "gold": 3,
         "goods": "347d24b9ed7f6917ecb5e3bc8464585e5e4618ce25c1c5ddf63fb494efa7c12a",
         "credit": "8afe34a104e0df4a1d7b9ca3531507199002b2772a0fdeef27c010e6443ca77d",
-        "next": "da1c3e13dfab4f0791746376abc9852a49df392dc0efd0f0705559c83601c58c",
+        "next": "90514a2cb4bfc76f2a989ab17919adb0fa53c42b9f643ba5a43547862d171140",
         "previousSupply": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "previousCommissions": "fb7fe2b5851d84e12c2f6fc60b28cee33777caa8a6b72b5ef45e3d6a0adcc1f2"
       },
