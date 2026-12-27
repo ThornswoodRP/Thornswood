@@ -946,6 +946,11 @@ if ($Record) {
     $ml.Description = 'The mods the Thornswood servers run: collection ' + $nameSlug + ', revision ' + $nameRev + ', in a portable Mod Organizer 2.'
     $ml.Version = [string]$nameRev + '.0.0.0'
     # Mod Organizer 2 itself, from its own release on GitHub, held to the pin.
+    # With THORNSWOOD_NEXUS_STANDIN set, the harness's stand-in answers for
+    # GitHub at the same path, so a download GitHub refuses, or one that is
+    # not the pinned archive, can be made on purpose (#8542).
+    $mo2From = [string]$mo2.url
+    if (Test-NexusStandIn) { $mo2From = (Get-NexusBase) + '/github' + ([Uri]$mo2From).AbsolutePath }
     $mo2Dir = Join-Path $Cache 'mo2'
     New-Item -ItemType Directory -Force -Path $mo2Dir | Out-Null
     $mo2File = Join-Path $mo2Dir ([string]$mo2.name)
@@ -956,7 +961,7 @@ if ($Record) {
       $part = $mo2File + '.part'
       $http = New-Object Net.Http.HttpClient
       try {
-        $resp = $http.GetAsync([string]$mo2.url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        $resp = $http.GetAsync($mo2From, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
         if (-not $resp.IsSuccessStatusCode) { Die ('GitHub answered ' + [int]$resp.StatusCode + ' for ' + $mo2.url + '.') }
         $in = $resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult(); $outF = [IO.File]::Create($part)
         try { $in.CopyTo($outF) } finally { $outF.Dispose(); $in.Dispose() }

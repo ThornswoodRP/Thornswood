@@ -55,10 +55,10 @@ const READERS = ['rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesOf
                  'isStewardOf', 'stewardHoldsOf', 'isSteward'];
 const readerSrc = READERS.map(fnSrc);
 const tables = (lift('  var OFFICE_KINDS = [', ';') || '') + '\n' + (lift('  var HOLD_TOWN = {', '};') || '');
-const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd) {', '\n  }\n');
+const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
 // A steward ends a claim only in their own hold (#2551): the building's hold, and the rule;
 // staff at any door (settleAs), which test-2551-building-holds.js drives.
-const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
+const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('seatTitle'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
                     fnSrc('settleWhere'), fnSrc('staffRecord')];
 
 yes('the office readers are in the gamemode, each once', readerSrc.every(function (s) { return !!s; }));
@@ -119,6 +119,8 @@ function evict(opts) {
     'isStewardOf', 'BUILDING_HOLD', 'HOLD_TOWN', 'g', 'personName',
     // What an evicted holder owed stays theirs (#3950): tests/test-3893-rent-arrears.js; no rent here.
     'keepOwed',
+    // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
+    'claimEnded',
     ownHoldSrc.join('\n') + '\n' + evictBlock + '\nreturn evict;');
   const call = fn(
     null, null, null,
@@ -137,9 +139,10 @@ function evict(opts) {
     buildingHold, { whiterun: 'Whiterun', riften: 'Riften' },
     // Nobody here is staff: staff at any door is test-2551-building-holds.js's.
     { __thornswoodIsStaff: function () { return false; } }, function () { return 'somebody'; },
-    function () { });
+    function () { },
+    function (b) { pushed.ended = (pushed.ended || []).concat([b]); });
   call(0xff000058, opts.by, function (pid, m) { told.push(m); });
-  return { told: told, claims: claims, pushes: pushed.n, redraws: pushed.redraws || 0 };
+  return { told: told, claims: claims, pushes: pushed.n, redraws: pushed.redraws || 0, ended: pushed.ended || [] };
 }
 
 if (readerSrc.every(function (s) { return !!s; })) {
@@ -192,6 +195,7 @@ if (evictBlock !== null) {
     yes('S6 somebody who is not a steward cannot end a claim',
         r.claims[HOUSE] && r.claims[HOUSE].by === ALICE);
     yes('S6 and is told the rule', r.told[0] === 'Only a steward ends a claim.');
+    yes('S6 and the lock is left as it was (#9062)', r.ended.length === 0);
   }
 
   {
@@ -202,6 +206,7 @@ if (evictBlock !== null) {
     yes('S7 and the person who lost it is named to the steward',
         r.told[0].indexOf('Alice') !== -1);
     yes('S7 and the steward\'s Office page is written again', r.redraws === 1);
+    yes('S7 and its lock goes with the claim (#9062)', r.ended.length === 1 && r.ended[0] === HOUSE);
   }
 
   {
@@ -244,9 +249,9 @@ if (evictBlock !== null) {
       /'\/evict', '\/rent',/.test(code) && /'\/office',/.test(code) && !/'\/box'/.test(code));
   yes('and the dispatcher hands /office and /evict to the property block',
       /word === '\/office'/.test(code) && /word === '\/evict'/.test(code));
-  yes('the roles are read from outside, and the register keeps only which character holds an office: no stewards register, no guards or seats',
+  yes('the roles are read from outside, and the register keeps only the cells and which character holds an office: no stewards register, no guards or seats',
       /g\[onRecord \? '__thornswoodOfficesOnRecord' : '__thornswoodOffices'\]/.test(code) && !/claims: claims, stewards: stewards/.test(code) &&
-      /JSON\.stringify\(\{ cells: law\.cells, held: law\.held \}/.test(code) && !/law\.jarls|law\.guards/.test(code));
+      /JSON\.stringify\(\{ cells: law\.cells, held: law\.held, cellTimes: law\.cellTimes, cellBy: law\.cellBy, cellIn: law\.cellIn \}/.test(code) && !/law\.jarls|law\.guards/.test(code));
   yes('__thornswoodOffices is defined on the door loader (not only read), and the Jarl answer that came before it is gone',
       /__thornswoodOffices = function\s*\(/.test(code) && !/__thornswoodIsJarl/.test(code));
   yes('no office is on the character any more: nothing writes or reads s.office',

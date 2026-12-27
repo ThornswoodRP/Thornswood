@@ -2,7 +2,7 @@
 //
 //     node launcher\tests\test-3565-report-words.js
 //
-// The words under "One zip for Discord" on the Diagnostics page say every
+// The words under "One zip of the logs" on the Diagnostics page say every
 // file in the support report and every part of its summary (#3565).
 //
 // The page used to say "Nothing personal beyond your Windows user name in
@@ -143,7 +143,7 @@ const words = member(diag, 'public static string WhatTheReportHolds()');
 yes('WhatTheReportHolds says both lists', /Said\(InTheZip\)/.test(words) && /Said\(InTheSummary\)/.test(words));
 const box = /<TextBlock x:Name="TxtDiagHolds"[^>]*\/>/.exec(xaml);
 yes('the Diagnostics page has the TxtDiagHolds line, with no words of its own', !!box && !/\bText="/.test(box[0]));
-yes('the page is under "One zip for Discord"', /Text="One zip for Discord"\/>\s*(<!--[^>]*-->\s*)?<TextBlock x:Name="TxtDiagHolds"/.test(xaml));
+yes('the page is under "One zip of the logs"', /Text="One zip of the logs"\/>\s*(<!--[^>]*-->\s*)?<TextBlock x:Name="TxtDiagHolds"/.test(xaml));
 yes('the old promise is gone from the page', xaml.indexOf('Nothing personal beyond your Windows user name') < 0);
 yes('Pages.cs fills it from WhatTheReportHolds',
     /txtDiagHolds = win\.TxtDiagHolds;/.test(pages) && /txtDiagHolds\.Text = Diag\.WhatTheReportHolds\(\);/.test(pages));

@@ -1,0 +1,166 @@
+'use strict';
+/*
+  test-9823-tree-branches.js
+
+  #9823. The skill tree's Combat, Magic and Stealth branches, as Patrick
+  approved the drawing on 16 Dec and set 5 points a skill on 18 Dec. The whole
+  of game/gamemode.js over the stand-in server, and the rules read straight
+  from it:
+
+    A  The tree has the drawing's four branches in its order, Body's fifteen
+       skills and the eighteen of Combat, Magic and Stealth, each with the
+       drawing's words and a cap of 5.
+    B  What a point gives is named by the engine's own actor values, so the
+       server's hits (valueAdds) and the client both take it.
+    C  The gates: an unlock bought first, a school held, and a skill whose
+       point the game cannot give yet takes none and says why.
+    D  What the points add up to, and a perk that is not in the game yet is
+       not counted held.
+    E  The view the menu draws carries the tree, with this character's points.
+    F  What the tree does to a hit the server works out (hitMods, the engine
+       fork's HitMods.h): Backstab's points, Assassin, Juggernaut, Shield Wall
+       and Riposte, written on the character with every write.
+
+  Read only, apart from its temp folders, which it removes.
+
+      node game\tests\test-9823-tree-branches.js
+*/
+const standIn = require('../../tests/stand-in-server.js');
+const fs = require('fs'), path = require('path');
+const t = standIn.checks(), yes = t.yes;
+
+const w = standIn.world({ name: 'tree-branches' });
+const who = w.person(0xff009823, { profileId: 9823, name: 'Brenna' });
+yes('the whole gamemode loads', w.boot());
+if (!w.loaded()) { t.done(w); return; }
+w.arrive(who);
+w.run(5000);
+const box = w.box(), P = box.__thornswoodProgression, C = box.__thornswoodCharacter;
+
+// ---- A -----------------------------------------------------------------
+const DRAWN = {
+  Body: ['vitality', 'fortitude', 'might', 'resilience', 'toughness', 'capacity', 'clarity', 'potency',
+         'ward', 'efficiency', 'endurance', 'vigor', 'agility', 'burden', 'precision'],
+  Combat: ['onehanded', 'twohanded', 'archery', 'dualwield', 'block', 'lightarmour', 'heavyarmour',
+           'unarmed', 'mounted'],
+  Magic: ['destruction', 'restoration', 'alteration', 'conjuration', 'illusion'],
+  Stealth: ['sneak', 'lockpicking', 'pickpocket', 'backstab']
+};
+const tree = P.treeBranches(P.fresh());
+yes('A the branches are the drawing\'s, in its order',
+  JSON.stringify(tree.map(b => b.name)) === JSON.stringify(['Body', 'Combat', 'Magic', 'Stealth']));
+for (const b of tree) {
+  const keys = [].concat(...b.groups.map(gr => gr.skills.map(k => k.key)));
+  yes('A ' + b.name + ' has the drawing\'s skills', JSON.stringify(keys) === JSON.stringify(DRAWN[b.name]), keys.join(','));
+}
+const all = [].concat(...tree.map(b => [].concat(...b.groups.map(gr => gr.skills))));
+yes('A every skill has what a point gives, a perk and what it does, and a cap of 5',
+  all.every(k => k.perPoint && k.perk && k.perk.name && k.perk.does && k.cap === 5),
+  all.filter(k => !(k.perPoint && k.perk.name && k.perk.does && k.cap === 5)).map(k => k.key).join(','));
+const one = all.find(k => k.key === 'onehanded');
+yes('A One-handed reads as drawn', one.name === 'One-handed' && one.perPoint === '+5% one-handed damage' &&
+  one.perk.name === 'Riposte' && one.perk.does === 'A hit straight after a block deals 30% more');
+
+// ---- B -----------------------------------------------------------------
+/*
+  The engine's names, libespm ActorValue.h in the fork. Read from the engine
+  checkout when it is there; this list is what that file says for the values
+  used, so the check holds without one.
+*/
+let engineNames = ['OneHandedMod', 'TwoHandedMod', 'MarksmanMod', 'BlockMod', 'LightArmorMod', 'HeavyArmorMod',
+  'UnarmedDamage', 'DestructionPowerMod', 'RestorationPowerMod', 'IllusionPowerMod', 'SneakMod',
+  'LockpickingMod', 'PickPocketMod'];
+const header = path.join(__dirname, '..', '..', 'engine', 'skymp', 'libespm', 'include', 'libespm', 'ActorValue.h');
+if (fs.existsSync(header)) {
+  const text = fs.readFileSync(header, 'utf8');
+  engineNames = engineNames.filter(n => new RegExp('\\b' + n + '\\b').test(text));
+  yes('B every name is in the engine\'s ActorValue.h', engineNames.length === 13, engineNames.join(','));
+} else {
+  console.log('SKIP  B the engine checkout is not here, so its ActorValue.h is not read');
+}
+const newKeys = [].concat(DRAWN.Combat, DRAWN.Magic, DRAWN.Stealth);
+const gives = newKeys.filter(k => P.TUNING.perPoint[k]);
+// Backstab's point is a hit mod (F), not a value the game sets.
+yes('B each new skill that takes a point gives an engine value, and those that wait and Backstab give none',
+  gives.every(k => Object.keys(P.TUNING.perPoint[k]).every(n => engineNames.indexOf(n) >= 0)) &&
+  JSON.stringify(newKeys.filter(k => !P.TUNING.perPoint[k]).sort()) ===
+    JSON.stringify(['alteration', 'backstab', 'conjuration', 'dualwield', 'mounted']));
+
+// ---- C -----------------------------------------------------------------
+function withPoints(s, n) { s = P.clone(s); s.points = n; return s; }
+const plain = withPoints(P.pickClass(P.fresh(), 'miner').state, 10);
+let r = P.spendPoint(plain, 'onehanded');
+yes('C a point goes in One-handed with nothing needed', r.ok && r.state.tree.onehanded === 1 && r.state.points === 9);
+r = P.spendPoint(plain, 'lockpicking');
+yes('C Lockpicking needs Pick locks first', !r.ok && /Pick locks first/.test(r.why), r.why);
+const locks = P.buyUnlock(plain, 'locks');
+r = locks.ok ? P.spendPoint(locks.state, 'lockpicking') : locks;
+yes('C with Pick locks bought, a point goes in Lockpicking', r.ok && r.state.tree.lockpicking === 1, r.why);
+r = P.spendPoint(plain, 'destruction');
+yes('C Destruction is for somebody who holds the school', !r.ok && /holds the Destruction school/.test(r.why), r.why);
+const mage = withPoints(P.pickProfession(P.fresh(), 'mage', ['destruction', 'restoration']).state, 4);
+r = P.spendPoint(mage, 'destruction');
+yes('C a mage who holds Destruction puts a point in it', r.ok && r.state.tree.destruction === 1, r.why);
+r = P.spendPoint(mage, 'illusion');
+yes('C and not in Illusion, a school they do not hold', !r.ok);
+const dual = P.buyUnlock(plain, 'dual');
+r = P.spendPoint(plain, 'backstab');
+yes('C Backstab needs Sneak attacks first', !r.ok && /Sneak attacks first/.test(r.why), r.why);
+const stabber = P.buyUnlock(plain, 'sneak');
+r = stabber.ok ? P.spendPoint(stabber.state, 'backstab') : stabber;
+yes('C with Sneak attacks bought, a point goes in Backstab', r.ok && r.state.tree.backstab === 1, r.why);
+for (const k of ['dualwield', 'mounted', 'alteration', 'conjuration']) {
+  const from = k === 'dualwield' && dual.ok ? dual.state : plain;
+  r = P.spendPoint(from, k);
+  yes('C ' + k + ' takes no point yet and says why', !r.ok && /not (set|in the game|count)/.test(r.why), r.why);
+}
+const view = P.treeBranches(plain);
+const lp = [].concat(...view.map(b => [].concat(...b.groups.map(gr => gr.skills)))).find(k => k.key === 'lockpicking');
+yes('C the tree says why a point cannot go in', !lp.open && /Pick locks/.test(lp.why) && lp.needs.unlock === 'locks');
+
+// ---- D -----------------------------------------------------------------
+let s = withPoints(plain, 10);
+for (let i = 0; i < 5; i++) s = P.spendPoint(s, 'onehanded').state;
+s = P.spendPoint(s, 'unarmed').state;
+const sums = P.treeApplies(s);
+yes('D five in One-handed is OneHandedMod 25, one in Unarmed is UnarmedDamage 3',
+  sums.OneHandedMod === 25 && sums.UnarmedDamage === 3, JSON.stringify(sums));
+yes('D five in One-handed holds Riposte, which is in the game', P.perks(s).indexOf('riposte') >= 0);
+const filled = P.treeBranches(s)[1].groups[0].skills[0];
+yes('D the tree says Riposte is held', filled.key === 'onehanded' && filled.points === 5 && filled.perk.inGame === true &&
+  filled.perk.held === true && filled.open === false);
+let s2 = withPoints(plain, 10);
+for (let i = 0; i < 5; i++) s2 = P.spendPoint(s2, 'twohanded').state;
+yes('D a full skill whose perk is not in the game yet is not counted held',
+  s2.tree.twohanded === 5 && P.perks(s2).indexOf('cleave') < 0);
+const cleave = P.treeBranches(s2)[1].groups[0].skills[1];
+yes('D the tree says the perk is not in the game yet', cleave.key === 'twohanded' && cleave.points === 5 &&
+  cleave.perk.inGame === false && cleave.perk.held === false && cleave.open === false);
+
+// ---- E -----------------------------------------------------------------
+const panel = C.forPanel(s, false, who);
+yes('E the view the menu draws carries the tree with this character\'s points',
+  panel && Array.isArray(panel.treeBranches) && panel.treeBranches.length === 4 &&
+  panel.treeBranches[1].groups[0].skills[0].points === 5);
+
+// ---- F -----------------------------------------------------------------
+yes('F nothing in the tree is no hit mods', JSON.stringify(P.hitModsOf(plain)) === '{}');
+let st = withPoints(stabber.state, 10);
+for (let i = 0; i < 3; i++) st = P.spendPoint(st, 'backstab').state;
+yes('F three in Backstab is a sneak attack three tenths more',
+  JSON.stringify(P.hitModsOf(st)) === JSON.stringify({ sneakAttackMult: 1.3 }), JSON.stringify(P.hitModsOf(st)));
+for (let i = 0; i < 2; i++) st = P.spendPoint(st, 'backstab').state;
+yes('F five in Backstab holds Assassin: half again on a sneak attack, and a dagger\'s three times that',
+  JSON.stringify(P.hitModsOf(st)) === JSON.stringify({ sneakAttackMult: 1.5, daggerSneakAttackMult: 3 }), JSON.stringify(P.hitModsOf(st)));
+let tank = withPoints(plain, 20);
+for (const k of ['onehanded', 'block', 'heavyarmour']) for (let i = 0; i < 5; i++) tank = P.spendPoint(tank, k).state;
+yes('F Riposte, Shield Wall and Juggernaut each write their names',
+  JSON.stringify(P.hitModsOf(tank)) === JSON.stringify({ afterBlockMult: 1.3, afterBlockSeconds: 2, blockStopsShots: 1, heavySetIncomingMult: 0.9 }),
+  JSON.stringify(P.hitModsOf(tank)));
+C.writeState(who, tank, true);
+yes('F a write puts them on the character for the server\'s hits',
+  JSON.stringify(w.prop(who, 'hitMods')) === JSON.stringify(P.hitModsOf(tank)), JSON.stringify(w.prop(who, 'hitMods')));
+C.writeState(who, plain, true);
+yes('F and a write with none takes them off', JSON.stringify(w.prop(who, 'hitMods')) === '{}');
+
+t.done(w);

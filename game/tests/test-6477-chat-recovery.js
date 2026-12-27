@@ -43,7 +43,7 @@ function page(brokenLog) {
 }
 check('a failed diagnostic sink cannot prevent chat cleanup and recovery', () => {
   const p=page(true); p.sockets[0].admit(); p.advance(100000);
-  assert(p.lines.some(l=>l.includes('Chat lost the server')));
+  assert(p.lines.some(l=>l.includes('Chat lost its connection')));
   assert(p.asks.includes('token? 7'));
   p.window.thornswoodNet.setToken('after-log-failed');
   assert.equal(p.sockets[1].token,'after-log-failed');
@@ -75,7 +75,7 @@ check('a late old close cannot mark the replacement disconnected or stop its hea
   old.finishClose();
   assert.equal(p.logs.filter(l=>l.startsWith('[chat] heartbeat ')).length,1);
   assert.equal(JSON.parse(p.logs.find(l=>l.startsWith('[chat] heartbeat ')).slice(17)).reason,'rename');
-  assert(!p.lines.some(x=>x.includes('Chat lost the server')));
+  assert(!p.lines.some(x=>x.includes('Chat lost its connection')));
   p.advance(26000);
   assert(replacement.sent.some(x=>x.t==='ping'));
 });
@@ -98,7 +98,7 @@ check('changing character survives the old close without losing the new profile 
   p.advance(26000);
   assert.equal(next.readyState,1);
   assert(next.sent.some(m=>m.t==='ping'));
-  assert(!p.lines.some(x=>x.includes('Chat lost the server')));
+  assert(!p.lines.some(x=>x.includes('Chat lost its connection')));
 });
 check('the front waits for the file response to the current ask instead of handing over an unseen old token', () => {
   const start=front.indexOf('  const TOKEN_FILES =');
@@ -110,11 +110,12 @@ check('the front waits for the file response to the current ask instead of handi
   assert(start>=0&&end>start&&tickStart>=0&&tickEnd>tickStart&&readerStart>=0&&readerEnd>readerStart);
   let file='v2.7.100.old-response.mac'; const delivered=[], asks=[];
   const window={thornswoodNet:{setToken:t=>delivered.push(t)}};
-  // The watch reads in the background (#4765): a read answers on the next
-  // turn of the loop, which the game runs before each update.
+  // The watch reads in the background (#4765, #8344): the engine's
+  // sp.readFileInBackground answers on a later tick.
   const queued=[];
-  const fakeFs={writeFileSync:(f,v)=>asks.push([f,v]),readFile:(f,enc,cb)=>{const t=file;queued.push(()=>cb(null,t));}};
-  const context={readText:()=>file,require:()=>fakeFs,Date:{now:()=>1000000},log:()=>{},window,Error};
+  const fakeFs={writeFileSync:(f,v)=>asks.push([f,v])};
+  const sp={readFileInBackground:(f,cb)=>{const t=file;queued.push(()=>cb(t));}};
+  const context={readText:()=>file,require:()=>fakeFs,sp,Date:{now:()=>1000000},log:()=>{},window,Error};
   context.T={js:code=>vm.runInContext(code,context)};
   vm.createContext(context);
   vm.runInContext(front.slice(readerStart,readerEnd+4)+front.slice(start,end)+'\nlet lastToken="already-used";let tokenAt=0;const tokenRead=backgroundReader(TOKEN_FILES);\nfunction frame(now){'+front.slice(tickStart,tickEnd)+'}\nthis.ask=askToken;this.frame=frame;',context);

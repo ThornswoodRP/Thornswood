@@ -248,7 +248,7 @@
     var step = Number(v.step) || 0;
     if (step < 0 || step > RANK_STEPS.length - 1) { step = 0; }
     return { by: Number(v.by) || 0, crop: v.crop, at: at, ms: ms, step: step,
-             fed: v.fed === 1 ? 1 : 0 };
+             fed: v.fed === 1 ? 1 : 0, ripe: v.ripe === 1 ? 1 : 0 };
   }
 
   /*
@@ -394,6 +394,8 @@
     sown, and the minutes left are the wait minus the time the clock ran.
   */
   function minutesLeft(plot,strict) {
+    // Ripened by staff: the season's clock has no say in it (Staff, People, Claims).
+    if (plot.ripe) { return 0; }
     var left = plot.ms - grownSoFar(plot,strict);
     return left > 0 ? Math.ceil(left / 60000) : 0;
   }
@@ -720,7 +722,8 @@
       var x = Number(c.x), y = Number(c.y);
       if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
-                          cell: cell, x: x, y: y };
+                          cell: cell, x: x, y: y, sown: Array.isArray(c.sown) ? c.sown.map(String) : [] };
+      if (typeof c.label === 'string' && c.label) { out[String(by)].label = c.label; }
       kept++;
     }
     flog('read', kept, 'farm claims from', claimsPath());
@@ -963,10 +966,15 @@
     line the refresh silently found nothing and the claim lapsed under somebody
     who had worked it every day.
   */
-  function touchClaim(ground, profileId) {
+  function touchClaim(ground, profileId, sownId) {
     var c = claimCovering(ground);
     if (!c || c.by !== profileId) { return; }
     c.at = Date.now();
+    // The plots sown on a farm of their own, for the Claims page (farmOf).
+    if (sownId && c === claims[String(profileId)]) {
+      var sown = descOfForm(sownId);
+      c.sown = stillSown(c).filter(function (d) { return d !== sown; }).concat(sown);
+    }
     saveClaims();
   }
 
@@ -1070,7 +1078,11 @@
       plot they sowed themselves; a row somebody else planted and walked away
       from pays what is on it and no more.
     */
-    if(!grant && addItem(actorId, crop.produce, 1))economyGathered(actorId, crop.produce, 1);
+    if(!grant && addItem(actorId, crop.produce, 1)) {
+      economyGathered(actorId, crop.produce, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
+    }
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
     if(grant && !grant.current())return "The orchard work has changed.";
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1139,7 +1151,7 @@
         }
         return 'Sowing did not complete. Check your pack and this plot.';
       }
-      if(grant.current())touchClaim(ground,mine);
+      if(grant.current())touchClaim(ground,mine,refrId);
       showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
@@ -1156,7 +1168,7 @@
              ' is back in your pack.';
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, refrId);
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
@@ -1311,7 +1323,11 @@
       keeping the plot's state off whoever is looking at it: a Master walking a
       Novice's row brings in a Novice's crop.
     */
-    if(!grant && addItem(actorId, crop.produce, n))economyGathered(actorId, crop.produce, n);
+    if(!grant && addItem(actorId, crop.produce, n)) {
+      economyGathered(actorId, crop.produce, n);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
+    }
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
     if(grant && !grant.current())return 'The orchard work has changed.';
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1427,7 +1443,7 @@
       return;
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, found.refrId);
     var mins = Math.ceil(ms / 60000);
     toProfile(profileId, 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.');
     flog(actorId.toString(16), 'sowed', crop.name, 'at', found.refrId.toString(16),
@@ -1717,12 +1733,21 @@
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
+  function startingSeedGoods() {
+    var t = tuning();
+    return startingSeedCrops().map(function (d) {
+      return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
+    });
+  }
+
   function giveSeeds(actorId) {
     var t = tuning();
     var given = [];
-    for (var i = 0; i < t.startingCrops.length; i++) {
-      var d = t.startingCrops[i];
-      if (!P.has(CROPS, d)) { continue; }
+    for (var d of startingSeedCrops()) {
       if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
         given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
@@ -1809,7 +1834,20 @@
     if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return null; }
     var lapse = tuning().claimLapseDays;
     var left = lapse > 0 ? lapse * 86400000 - (Date.now() - claims[key].at) : 0;
-    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius };
+    var c = claims[key], economy = g.__thornswoodEconomy;
+    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius,
+             lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, cell: c.cell, pos: [c.x, c.y, 0], sown: stillSown(c).length,
+             hold: economy && economy.holdOfPlace ? economy.holdOfPlace(c.cell, [c.x, c.y, 0]) : '' };
+  }
+
+  /* The plots of a farm that still have its holder's crop in the ground. */
+  function stillSown(c) {
+    return (c.sown || []).filter(function (desc) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(desc)) >>> 0; } catch (e) { return false; }
+      var plot = id ? readPlot(id) : null;
+      return !!plot && plot.by === c.by;
+    });
   }
 
   /*
@@ -1873,6 +1911,92 @@
   }
 
   /*
+    THE FARMS, FOR STAFF (Staff, People, Claims). staff-people.ts checks who
+    asks and writes the log; what is here only reads and changes the farms.
+
+    plotsAround answers the crops standing in a farm's circle. A neighbour
+    list is one grid square, so the middle and the four corners of the circle
+    are asked, and a crop is counted once. Which crops stand where is the
+    world's own record and never moves, so it is read once for each farm and
+    kept; what is sown in them is read every time.
+  */
+  var plotsKept = {};
+  function plotsAround(cell, pos) {
+    var r = tuning().claimRadius, key = cell + ' ' + Math.round(pos[0]) + ' ' + Math.round(pos[1]), z = Number(pos[2]) || 0;
+    if (P.has(plotsKept, key)) { return plotsKept[key]; }
+    var found = {}, read = false;
+    [[0, 0], [-r, -r], [-r, r], [r, -r], [r, r]].forEach(function (d) {
+      var near = [];
+      try { near = mp.getNeighborsByPosition(cell, [pos[0] + d[0], pos[1] + d[1], z]) || []; read = true; } catch (e) {
+        flog('could not read the ground around', key, e); return;
+      }
+      near.forEach(function (id) {
+        if (P.has(found, String(id))) { return; }
+        var base = '';
+        try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return; /* gone from the world since the list was made */ }
+        if (!P.has(CROPS, base) || orchardRef(id)) { return; }
+        var at = groundOf(id);
+        if (at && at.cell === cell && flatDistance2(at.pos, pos) <= r * r) { found[id] = base; }
+      });
+    });
+    var out = Object.keys(found).map(function (id) { return { id: Number(id), base: found[id] }; });
+    if (read && out.length) { plotsKept[key] = out; }
+    return out;
+  }
+  function staffFarms() {
+    var lapse = tuning().claimLapseDays;
+    return Object.keys(claims).filter(function (k) { return P.has(claims, k) && !lapsed(k); }).map(function (k) {
+      var c = claims[k], plots = plotsAround(c.cell, [c.x, c.y, 0]), sown = [];
+      plots.forEach(function (row) {
+        var plot = readPlot(row.id);
+        if (!plot) { return; }
+        var left = minutesLeft(plot);
+        sown.push({ id: row.id, crop: CROPS[plot.crop].name, at: plot.at, left: left, by: plot.by });
+      });
+      sown.sort(function (a, b) { return a.left - b.left || a.id - b.id; });
+      return { pid: c.by, name: c.name, label: c.label || '', cell: c.cell, pos: [c.x, c.y], seen: c.at,
+               lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, plots: plots.length, sown: sown };
+    });
+  }
+  function staffRenameFarm(profileId, name) {
+    var c = P.has(claims, String(profileId)) && !lapsed(String(profileId)) ? claims[String(profileId)] : null, was = c && c.label;
+    if (!c) { return { ok: false, said: 'Nobody holds that farm now.' }; }
+    c.label = name;
+    if (!saveClaims()) { if (was) { c.label = was; } else { delete c.label; } return { ok: false, said: 'The farm claims could not be written, so nothing changed.' }; }
+    return { ok: true, said: 'The farm is now ' + name + '.', name: c.name };
+  }
+  function staffAssignFarm(profileId, toPid, toName) {
+    var key = String(profileId), to = String(toPid), c = P.has(claims, key) && !lapsed(key) ? claims[key] : null;
+    if (!c) { return { ok: false, said: 'Nobody holds that farm now.' }; }
+    if (key === to) { return { ok: false, said: c.name + ' holds it already.' }; }
+    if (P.has(claims, to) && !lapsed(to)) { return { ok: false, said: toName + ' holds a farm already. End that claim first.' }; }
+    claims[to] = Object.assign({}, c, { by: toPid, name: toName, at: Date.now() });
+    delete claims[key];
+    if (!saveClaims()) { claims[key] = c; delete claims[to]; return { ok: false, said: 'The farm claims could not be written, so nothing changed.' }; }
+    return { ok: true, said: 'The farm is ' + toName + '\'s now.', name: c.name };
+  }
+  function farmPlot(profileId, refrId) {
+    var c = P.has(claims, String(profileId)) ? claims[String(profileId)] : null;
+    return c && plotsAround(c.cell, [c.x, c.y, 0]).some(function (row) { return row.id === refrId; }) ? readPlot(refrId) : null;
+  }
+  function staffRipen(profileId, refrId) {
+    var plot = farmPlot(profileId, refrId);
+    if (!plot) { return { ok: false, said: 'Nothing is sown there now.' }; }
+    var next = { by: plot.by, crop: plot.crop, at: plot.at, ms: plot.ms, step: plot.step, ripe: 1 };
+    if (plot.fed) { next.fed = 1; }
+    try { setPlotValue(refrId, next); } catch (e) { flog('could not ripen', refrId.toString(16) + ':', e); return { ok: false, said: 'The plot could not be written, so nothing changed.' }; }
+    showLook(refrId);
+    return { ok: true, said: 'The ' + CROPS[plot.crop].name + ' is ripe.', crop: CROPS[plot.crop].name };
+  }
+  function staffClear(profileId, refrId) {
+    var plot = farmPlot(profileId, refrId);
+    if (!plot) { return { ok: false, said: 'Nothing is sown there now.' }; }
+    if (!clearPlot(refrId)) { return { ok: false, said: 'The plot could not be written, so nothing changed.' }; }
+    showLook(refrId);
+    return { ok: true, said: 'The ' + CROPS[plot.crop].name + ' is cleared.', crop: CROPS[plot.crop].name };
+  }
+
+  /*
     A DELETED CHARACTER'S FARM, LET GO (#2351). Asked once, as this block
     loads, through __thornswoodRelease (the release of deleted characters,
     above), with the list Delete-Person.ps1 wrote: the farm
@@ -1904,9 +2028,18 @@
     // The look of the sown plots, looked at again (#7472): the timer's work,
     // for a harness to run without waiting on it.
     lookAgain: lookAgain,
-    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
+    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds, startingSeedGoods: startingSeedGoods,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
-    farmOf: farmOf,
+    farmOf: farmOf, plotsAround: plotsAround,
+    holderName: function (pid) { return P.has(claims, String(pid)) ? claims[String(pid)].name : ''; },
+    staff: { farms: staffFarms, rename: staffRenameFarm, assign: staffAssignFarm, ripen: staffRipen, clear: staffClear },
+    // Every farm somebody still holds, for the weekly tax a hold takes on one (countTaxes, the property block).
+    farms: function () {
+      return Object.keys(claims).filter(function (key) { return !lapsed(key); }).map(function (key) {
+        var c = claims[key];
+        return { pid: Number(key), name: c.name, cell: c.cell, x: c.x, y: c.y };
+      });
+    },
     // For the property block's /claim (#2250): is this id a crop plot, and is
     // there one in reach, so a word that is not about a field stays with it.
     isPlotId: function (raw) {

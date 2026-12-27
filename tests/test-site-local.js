@@ -175,7 +175,7 @@ if (headAt >= 0) {
     rows.push({
       routes: (cells[0] || '').match(/`\/[^`]*`/g) ? cells[0].match(/`\/[^`]*`/g).map(function (s) { return s.slice(1, -1); }) : [],
       method: cells[1] || '',
-      files: uniq(((cells[2] || '').match(new RegExp('(?:tools|game|launcher|installer|bot|voice)' + BS + BS + '[A-Za-z0-9_.' + BS + BS + '-]+', 'g')) || [])
+      files: uniq(((cells[2] || '').match(new RegExp('(?:tools|game|launcher|installer|bot|voice|scripts)' + BS + BS + '[A-Za-z0-9_.' + BS + BS + '-]+', 'g')) || [])
         .map(function (p) { return p.replace(/[.]+$/, ''); })),
       text: cells[2] || ''
     });

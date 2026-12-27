@@ -193,8 +193,11 @@ if (-not $BuiltBy) {
   }
 }
 
+# Nothing here is of the moment it is written, so recording one build twice
+# gives the same record, byte for byte (#4600). Until 22 Dec 2026 it held the
+# time it was recorded, so two engine.yml runs of one commit never gave the
+# same one. builtUtc is the build's own time.
 $record = [ordered]@{
-  recordedUtc          = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
   builtUtc             = $newest.ToString('yyyy-MM-ddTHH:mm:ssZ')
   fork                 = 'https://github.com/ThornswoodRP/skymp'
   forkBranch           = $branch

@@ -22,6 +22,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -71,7 +72,7 @@ function rig(settings) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn) { r.interval = fn; return 1; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return Object.assign({ privDir: PRIV }, settings); },
       getUserByActor: function (actorId) { return actorId === 0xff000a01 ? 7 : (actorId === 0xff000a02 ? 8 : -1); },
       get: function (id, what) {
@@ -80,7 +81,7 @@ function rig(settings) {
         throw new Error('no such actor');
       },
       kick: function (userId) { r.kicked.push(userId); }
-    }
+    })
   };
   vm.createContext(box);
   vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });
@@ -362,26 +363,24 @@ door(null);
   const pa = front.indexOf('  function passProfile(raw) {');
   const pb = front.indexOf('\n  }\n', pa);
   yes('passProfile is in the front plugin', pa > 0 && pb > pa);
-  // The files are read in the background (#4765): fs.readFile answers through
-  // the loop, which the game runs once before each update's handlers. One
-  // round here is the update that starts a read and the updates it takes to
-  // land; test-4765-reads-off-thread.js runs it frame by frame.
+  // The files are read in the background (#4765, #8344): the engine's
+  // sp.readFileInBackground answers on a later tick. One round here is the
+  // update that starts a read and the frames it takes to land;
+  // test-4765-reads-off-thread.js runs it frame by frame.
   const ra = front.indexOf('  function backgroundReader(paths) {');
   const rb = front.indexOf('\n  }\n', ra);
   yes('backgroundReader is in the front plugin', ra > 0 && rb > ra);
   const queued = [];
-  const fakeFs = {
-    readFile: function (p, enc, cb) {
-      const text = p === 'Data/Platform/thornswood-pass.txt' ? f.file
-        : p === 'Data/Platform/thornswood-pass-key.txt' ? (f.key || '') : '';
-      queued.push(function () { if (text) { cb(null, text); } else { cb(new Error('ENOENT')); } });
-    },
-    readFileSync: function () { throw new Error('a synchronous read in the join pass sender'); }
+  const readFileInBackground = function (p, cb) {
+    const text = p === 'Data/Platform/thornswood-pass.txt' ? f.file
+      : p === 'Data/Platform/thornswood-pass-key.txt' ? (f.key || '') : '';
+    queued.push(function () { if (text) { cb(text); } else { cb(undefined, 'could not open ' + p); } });
   };
+  const fakeFs = { readFileSync: function () { throw new Error('a synchronous read in the join pass sender'); } };
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: {} },
+    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: require('./fixtures/engine-storage')(), readFileInBackground: readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return fakeFs; },
     tellServer: function (line) { f.sent.push(line); },
@@ -407,7 +406,7 @@ door(null);
   yes('a file that is not a pass is not sent', f.sent.length === 0);
   f.now += 5000; f.file = mint({ p: 701, s: 'dev', i: T0, x: T0 + 600000 }) + '\r\n'; f.round();
   yes('another character\'s pass, left from before a change of character, is not sent or stored (#3128)',
-      f.sent.length === 0 && !box.sp.storage.thornswoodJoinPass);
+      f.sent.length === 0 && !('thornswoodJoinPass' in box.sp.storage));
   f.now += 5000; f.file = p1 + '\r\n'; f.round();
   yes('the launcher\'s pass is sent as "/joinpass <pass>" as soon as it is there', f.sent.length === 1 && f.sent[0] === '/joinpass ' + p1);
   f.now += 1000; f.round();
@@ -421,10 +420,10 @@ door(null);
 
   // The pass's own key, for the fork's login challenge (#1320).
   const st = box.sp.storage;
-  yes('no key file: nothing is put in storage for the login', st.thornswoodJoinPass === undefined);
+  yes('no key file: nothing is put in storage for the login', !('thornswoodJoinPass' in st));
   const K2 = 'k2-the-key-the-site-gave-with-p2';
   f.now += 5000; f.key = p1.split('.')[2] + ' ' + K2; f.round();
-  yes('a key named for another pass is not paired with this one', st.thornswoodJoinPass === undefined);
+  yes('a key named for another pass is not paired with this one', !('thornswoodJoinPass' in st));
   f.now += 5000; f.key = p2.split('.')[2] + ' ' + K2 + '\r\n'; f.round();
   yes('the key named for this pass goes in storage beside it',
       !!st.thornswoodJoinPass && st.thornswoodJoinPass.pass === p2 && st.thornswoodJoinPass.key === K2);

@@ -213,6 +213,17 @@ function Get([string]$path) {
     $fs = New-Object IO.FileStream($path, 'Open', 'Read', 'ReadWrite')
     try { $r = New-Object IO.StreamReader($fs); return $r.ReadToEnd() } finally { $fs.Dispose() }
 }
+# #10331. A failed start before midnight can be rolled as the previous
+# server comes back. Read today's file first, then the writer's numbered
+# copies beside it. A file in the failed payload is not evidence of carry.
+function Has-FailedStart([string]$dir) {
+    $line = 'Error: this gamemode will not start'
+    if ((Get (Join-Path $dir 'server.log')) -match $line) { return $true }
+    foreach ($file in Get-ChildItem -LiteralPath $dir -File -Filter 'server.log.*') {
+        if ($file.Name -match '^server\.log\.\d+$' -and (Get $file.FullName) -match $line) { return $true }
+    }
+    return $false
+}
 # A real task by the name the stand-ins use means a stand-in did not take.
 # Only this run's own tasks carry $TaskPrefix, so only those are taken off
 # again; any other 'Thornswood Test*' task (another run's, or a real one) is
@@ -544,6 +555,7 @@ function Install([string]$zip, [string[]]$more) {
 # root, with its output going to server.log through cmd.
 $stubJs = @'
 const fs = require('fs');
+const path = require('path');
 const dgram = require('dgram');
 const net = require('net');
 const root = process.cwd();
@@ -555,7 +567,18 @@ const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = gm.indexOf('udp-only') < 0 ? net.createServer(function (c) { c.end(); }).listen(res, '127.0.0.1') : null;
 console.log('listening on ' + s.port);
-setTimeout(function () { udp.close(); if (tcp) tcp.close(); }, 600000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
+const watch = setInterval(function () { if (askedToStop()) { end(); } }, 250);
+const life = setTimeout(end, 600000);
 '@
 
 $script:zipN = 0
@@ -680,7 +703,11 @@ try {
     $liveDoor = [ordered]@{ site = 'https://door.harness.invalid'; key = 'harness-door-key-not-a-real-one'; passKey = 'harness-pass-key-not-a-real-one' }
     Put (Join-Path $root 'private\door.json') ($liveDoor | ConvertTo-Json)
     Put (Join-Path $root 'data\book.txt') 'the character book'
+    # Last written a day ago, so the log writer moves it to its dated name at
+    # the next roll or start (#2166) whatever the hour. Written as today's, it
+    # kept its name only while this run did not cross midnight (#10217).
     Put (Join-Path $root 'thornswood.log') 'the gamemode log'
+    [IO.File]::SetLastWriteTime((Join-Path $root 'thornswood.log'), (Get-Date).AddDays(-1))
     $before = Tree $root
     $running = Owner $P
 
@@ -714,6 +741,17 @@ try {
         if ($script:fail -gt $failed) { Show }
     }
 
+    # #10331. Force the midnight shape without waiting for the clock or
+    # touching the test server's own files.
+    $logs = Join-Path $work 'rollback-logs'
+    [void][IO.Directory]::CreateDirectory($logs)
+    $sample = 'Error: this gamemode will not start'
+    [IO.File]::WriteAllText((Join-Path $logs 'server.log'), 'the old server is up again')
+    [IO.File]::WriteAllText((Join-Path $logs 'server.log.bak'), $sample)
+    Yes 'a stray backup cannot stand in for the returned server logs' (-not (Has-FailedStart $logs))
+    [IO.File]::WriteAllText((Join-Path $logs 'server.log.20261227000000000'), $sample)
+    Yes 'a failed start is still seen when midnight rolls the log during rollback' (Has-FailedStart $logs)
+
     # ---- a payload that does not start -------------------------------------
     $bad = Payload -Gamemode '// v3, will-not-start'
     $out = Install $bad @()
@@ -725,7 +763,7 @@ try {
     $kept = @(Beside '.failed-*')
     Yes '  and the new one is kept to read, beside it' ($kept.Count -eq 1 -and (Get (Join-Path $kept[0] 'gamemode.js')) -match 'will-not-start')
     Yes '  and no .prev is left, since the old root is the root again' (@(Beside '.prev-*').Count -eq 0)
-    Yes '  and the logs came back with it, the failed start in them' ((Get (Join-Path $root 'server.log')) -match 'will not start')
+    Yes '  and the logs came back with it, the failed start in them' (Has-FailedStart $root)
     if ($script:fail -gt $failed) { Show }
 
     # ---- a good one ----------------------------------------------------------
@@ -764,7 +802,9 @@ try {
         (Get (Join-Path $root 'world\w.txt')) -eq 'every character' -and (Get (Join-Path $root 'private\door.json')) -match 'site')
     Yes '  and the runtime data came too, while what the payload ships is the new one' (
         (Get (Join-Path $root 'data\book.txt')) -eq 'the character book' -and (Get (Join-Path $root 'data\shipped.txt')) -eq 'shipped v2')
-    Yes '  and the logs were carried, not deleted' ((Get (Join-Path $root 'thornswood.log')) -eq 'the gamemode log')
+    $aged = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $_.Name -match '^thornswood\.log\.\d+$' })
+    Yes ('  and the logs were carried, not deleted, the gamemode''s from an earlier day under one dated name (' + $aged.Count + ' there)') (
+        $aged.Count -eq 1 -and (Get $aged[0].FullName) -eq 'the gamemode log')
     $prev = @(Beside '.prev-*')
     Yes '  and the old root is kept beside it as .prev, with what it shipped' (
         $prev.Count -eq 1 -and (Get (Join-Path $prev[0] 'gamemode.js')) -eq '// v1' -and
@@ -967,8 +1007,12 @@ try {
     $failed = $script:fail
     Yes 'a root that cannot be moved aside is INSTALL REFUSED' (($out -contains 'INSTALL REFUSED') -and $script:lastCode -ne 0)
     # Tried once, saying the Windows error and what holds it (#2928): this
-    # harness, which has the file open.
-    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
+    # harness, which has the file open. The refusal names each process
+    # started in the 2 minutes before with its command line as it is, line
+    # breaks kept (#3214), and a harness beside this one can start one that
+    # holds one (Publish-Update's -Notes, test-2308), so the match crosses
+    # lines with (?s), as test-2928-stop-and-move's do since #4961.
+    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('(?s)could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
     Yes '  and the root is as it was, with no stage left' (((Tree $root) -eq $before) -and @(Beside '.stage-*').Count -eq 0)
     Yes '  and the old server was started again' ((WaitUp $P) -and ((Owner $P) -ne $running))
     if ($script:fail -gt $failed) { Show }
@@ -996,7 +1040,14 @@ try {
     if ($D -gt 0) {
         $devRoot = Join-Path $box 'Thornswood-Server-Dev'
         $dist = Join-Path $work 'dist'
-        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json)
+        # A built server's settings, as Publish-Server reads them before it
+        # sends: Thornswood-Content.esp is a full plugin of the order and new
+        # characters start in its creation cellar, or the publish stops at
+        # "Where new characters start" (#9614). The start is ServerOrder.ps1's
+        # own, so the two cannot drift apart.
+        . (Join-Path $Here 'scripts\deploy\ServerOrder.ps1')
+        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm', 'c:/x/Thornswood-Content.esp')
+                                                          startPoints = @(Get-ThornswoodCreationStart 1) }) | ConvertTo-Json -Depth 8)
         Put (Join-Path $dist 'gamemode.js') '// the dist copy'
         $global:TsScpFail = ''
 
@@ -1063,13 +1114,61 @@ try {
         Put (Join-Path $box 'Thornswood-Docs\server.js') '// the site'
         $deploys = Join-Path $box 'Thornswood-Deploys'
         $siteBuild = Join-Path $box 'Thornswood-Docs\data\deployed-build.json'
-        # The gamemode artifact this checkout makes, which Publish-Server
+        # The checkout the publishes below run from (#8879): this one's
+        # scripts, records and gamemode, committed in a scratch repository,
+        # with the content build laid over this checkout laid over it as the
+        # dev build of that commit's own inputs, the way
+        # test-459-publish-dist.ps1 lays one. Publish-Server takes only a
+        # build of its commit's inputs, and the gate lays the newest build the
+        # box kept, which is of older inputs whenever a change to them has
+        # not been built yet. Run from this checkout then, the publish went
+        # to GitHub's Releases for a build of these inputs, which a harness
+        # has no token for and the install it tests does not need.
+        $pubRepo = Join-Path $work 'checkout'
+        $laidHere = & {
+            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
+            $at = Get-ThornswoodLaidBuildFile $Here
+            if (-not (Test-Path -LiteralPath $at -PathType Leaf)) { throw "no content build is laid over $Here (there is no temp\content-laid.json); pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays the newest the box kept" }
+            , [string[]]@(([IO.File]::ReadAllText($at) | ConvertFrom-Json -AsHashtable).files.Keys)
+        }
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
+        foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
+        foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
+        $laidThere = [ordered]@{}
+        foreach ($n in $laidHere) {
+            $from = Join-Path $Here $n
+            if (-not (Test-Path -LiteralPath $from -PathType Leaf)) { throw "the content build laid over $Here names $n, which is not there; pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays it again" }
+            $to = Join-Path $pubRepo $n
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
+            Copy-Item -LiteralPath $from -Destination $to -Force
+            $laidThere[$n] = (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            $null = & git -C $pubRepo init -q 2>&1
+            $null = & git -C $pubRepo -c core.autocrlf=false add -A 2>&1
+            $null = & git -C $pubRepo -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -q -m 'the publishes'' checkout' 2>&1
+            $committed = ($LASTEXITCODE -eq 0)
+        } finally { $ErrorActionPreference = $eap }
+        if (-not $committed) { throw "the publishes' checkout at $pubRepo could not be committed" }
+        $pubLaid = & {
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            $head = (& git -C $pubRepo rev-parse HEAD) -join ''
+            $key = (Get-ThornswoodContentKey -Repo $pubRepo -Commit $head -Server dev -Paths (Get-ThornswoodContentPaths -Repo $pubRepo -Tool 'scripts/mods/Add-ContentRecords.py').Paths).Key
+            Save-ThornswoodLaidBuild -Repo $pubRepo -Server dev -Key $key -Commit $head -From 'the harness' -Files $laidThere
+            Get-ThornswoodLaidBuild -Repo $pubRepo -Server dev
+        }
+        Yes ('the publishes run from a committed copy of this checkout, the content build laid over it as its own ({0} files, #8879)' -f $laidThere.Count) (
+            $laidThere.Count -gt 0 -and $pubLaid.Files.Count -eq $laidThere.Count -and -not @(& git -C $pubRepo ls-files -- game/gamemode-tables).Count)
+        $publish = [IO.Path]::GetFullPath((Join-Path $pubRepo 'scripts\release\Publish-Server.ps1'))
+        # The gamemode artifact that checkout makes, which Publish-Server
         # builds and holds the payload to (#459).
         $art = & {
-            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
-            . (Join-Path $Here 'scripts/deploy/Artifact.ps1')
-            $null = Use-ThornswoodContentBuild -Repo $Here -Server dev
-            New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            . (Join-Path $pubRepo 'scripts/deploy/Artifact.ps1')
+            New-ThornswoodArtifact -Component gamemode -RepoDir $pubRepo -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
         }
         $artGm = Join-Path $art.Folder 'game\gamemode.js'
         $script:PayloadGamemodeFrom = $artGm

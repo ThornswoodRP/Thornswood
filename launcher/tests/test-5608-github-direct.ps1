@@ -163,6 +163,23 @@ namespace Thornswood
         static string releasesJson = "[]";
         static readonly Dictionary<string, string> byTag = new Dictionary<string, string>(StringComparer.Ordinal);
         static long spentReset;   // when set, every call is answered 403 with no calls left
+        // Deployments by environment (the list as JSON) and each one's state (#6210).
+        static readonly Dictionary<string, string> deploys = new Dictionary<string, string>(StringComparer.Ordinal);
+        static readonly Dictionary<string, string> states = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        static void Deploy(string environment, params string[] idTagState)
+        {
+            var list = new List<string>();
+            lock (gate)
+            {
+                for (int i = 0; i + 2 < idTagState.Length; i += 3)
+                {
+                    list.Add("{\"id\":" + idTagState[i] + ",\"environment\":\"" + environment + "\",\"payload\":{\"release\":\"" + idTagState[i + 1] + "\"}}");
+                    states[idTagState[i]] = idTagState[i + 2];
+                }
+                deploys[environment] = "[" + string.Join(",", list) + "]";
+            }
+        }
         static string api;
 
         static int Calls(string prefix)
@@ -171,20 +188,63 @@ namespace Thornswood
         }
         static int AllCalls() { lock (gate) return calls.Values.Sum(); }
 
-        static void Serve(HttpListener l)
+        // A request as the stand-in reads it, and the answer it builds. The
+        // stand-in serves from a TcpListener on a port the system picked and
+        // this driver keeps to its end, so nothing else can take the port
+        // between the pick and the use (#1703, #9106): HttpListener cannot
+        // listen on a port the system picks.
+        sealed class Req
         {
-            while (l.IsListening)
+            public string PathAndQuery = "/", Authority = "";
+            public readonly Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+        sealed class Res
+        {
+            public int StatusCode = 200;
+            public string RedirectLocation;
+            public readonly Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        static void Serve(TcpListener l)
+        {
+            while (true)
             {
-                HttpListenerContext c;
-                try { c = l.GetContext(); } catch { return; }
-                try { Answer(c); } catch (Exception ex) { Console.WriteLine("stand-in: " + ex.Message); }
+                TcpClient c;
+                try { c = l.AcceptTcpClient(); } catch { return; }
+                try { using (c) Exchange(c.GetStream()); } catch (Exception ex) { Console.WriteLine("stand-in: " + ex.Message); }
             }
         }
 
-        static void Answer(HttpListenerContext c)
+        static void Exchange(NetworkStream s)
         {
-            string p = c.Request.Url.PathAndQuery;
-            var res = c.Response;
+            var q = new Req();
+            var r = new StreamReader(s, Encoding.ASCII, false, 1024, true);
+            string first = r.ReadLine() ?? "";
+            string[] parts = first.Split(' ');
+            if (parts.Length > 1) q.PathAndQuery = parts[1];
+            string line;
+            while (!string.IsNullOrEmpty(line = r.ReadLine()))
+            {
+                int i = line.IndexOf(':');
+                if (i > 0) q.Headers[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+            }
+            string host;
+            q.Authority = q.Headers.TryGetValue("Host", out host) ? host : "";
+            var res = new Res();
+            byte[] body = Answer(q, res) ?? new byte[0];
+            var head = new StringBuilder("HTTP/1.1 " + res.StatusCode + " " + (res.StatusCode == 200 ? "OK" : res.StatusCode == 302 ? "Found" : res.StatusCode == 403 ? "Forbidden" : "Not Found") + "\r\n");
+            foreach (var kv in res.Headers) head.Append(kv.Key + ": " + kv.Value + "\r\n");
+            if (res.RedirectLocation != null) head.Append("Location: " + res.RedirectLocation + "\r\n");
+            head.Append("Content-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
+            byte[] h = Encoding.ASCII.GetBytes(head.ToString());
+            s.Write(h, 0, h.Length);
+            s.Write(body, 0, body.Length);
+            s.Flush();
+        }
+
+        static byte[] Answer(Req c, Res res)
+        {
+            string p = c.PathAndQuery;
             if (!p.StartsWith("/storage/", StringComparison.Ordinal))
             {
                 lock (gate) { int n; calls.TryGetValue(p, out n); calls[p] = n + 1; }
@@ -212,10 +272,10 @@ namespace Thornswood
             }
             else if (p.StartsWith("/repos/x/y/releases/assets/", StringComparison.Ordinal))
             {
-                lock (gate) accepts.Add(c.Request.Headers["Accept"] ?? "");
+                lock (gate) accepts.Add((c.Headers.ContainsKey("Accept") ? c.Headers["Accept"] : null) ?? "");
                 // GitHub answers a file's API address with 302 to its storage.
                 res.StatusCode = 302;
-                res.RedirectLocation = "http://" + c.Request.Url.Authority + "/storage/" + p.Substring("/repos/x/y/releases/assets/".Length);
+                res.RedirectLocation = "http://" + c.Authority + "/storage/" + p.Substring("/repos/x/y/releases/assets/".Length);
             }
             else if (p.StartsWith("/storage/", StringComparison.Ordinal))
             {
@@ -223,13 +283,24 @@ namespace Thornswood
                 byte[] b;
                 if (files.TryGetValue(id, out b)) body = b; else res.StatusCode = 404;
             }
-            else if (p.StartsWith("/repos/x/y/deployments", StringComparison.Ordinal))
+            else if (p.StartsWith("/repos/x/y/deployments?environment=", StringComparison.Ordinal))
             {
-                body = Encoding.UTF8.GetBytes("[]");
+                // Each environment's Deployments, newest first, as GitHub lists them.
+                string env = p.Substring("/repos/x/y/deployments?environment=".Length).Split('&')[0];
+                string json;
+                lock (gate) { if (!deploys.TryGetValue(env, out json)) json = "[]"; }
+                body = Encoding.UTF8.GetBytes(json);
+            }
+            else if (p.StartsWith("/repos/x/y/deployments/", StringComparison.Ordinal))
+            {
+                // A Deployment's statuses, newest first: its state now.
+                string id = p.Substring("/repos/x/y/deployments/".Length).Split('/')[0];
+                string state;
+                lock (gate) { if (!states.TryGetValue(id, out state)) state = "pending"; }
+                body = Encoding.UTF8.GetBytes("[{\"state\":\"" + state + "\"}]");
             }
             else res.StatusCode = 404;
-            if (body != null) res.OutputStream.Write(body, 0, body.Length);
-            res.Close();
+            return body;
         }
 
         static string Sha(byte[] b) { return Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant(); }
@@ -249,20 +320,34 @@ namespace Thornswood
                    ",\"assets\":[" + string.Join(",", assets) + "]}";
         }
 
-        static string MainFeed(string version)
+        static string MainFeed(string version) { return Feed("main", version); }
+
+        static string Feed(string channel, string version)
         {
             return "{\"Assets\":[{\"PackageId\":\"Thornswood\",\"Version\":\"" + version + "\",\"Type\":\"Full\",\"FileName\":\"Thornswood-" + version +
-                   "-main-full.nupkg\",\"SHA1\":\"\",\"SHA256\":\"" + new string('0', 64) + "\",\"Size\":100,\"NotesMarkdown\":\"\",\"NotesHTML\":\"\"}]}";
+                   "-" + channel + "-full.nupkg\",\"SHA1\":\"\",\"SHA256\":\"" + new string('0', 64) + "\",\"Size\":100,\"NotesMarkdown\":\"\",\"NotesHTML\":\"\"}]}";
+        }
+
+        // The version of the newest package the channel's source hands
+        // Velopack, as the update check reads it, or "threw: <why>".
+        static string ChannelOn(string channel)
+        {
+            GitHub.Forget();
+            Updater.ForgetDeployed();
+            try
+            {
+                var feed = new Updater.ChannelSource(channel, 1).GetReleaseFeed(new Velopack.Logging.NullVelopackLogger(), "Thornswood", channel).GetAwaiter().GetResult();
+                var top = Updater.NewestFull(feed == null ? null : feed.Assets);
+                return top == null ? "none" : top.Version.ToString();
+            }
+            catch (Exception ex) { return "threw: " + ex.Message; }
         }
 
         public static int Main(string[] args)
         {
-            int port;
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
-            var l = new HttpListener();
-            l.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            var l = new TcpListener(IPAddress.Loopback, 0);
             l.Start();
+            int port = ((IPEndPoint)l.LocalEndpoint).Port;
             new Thread(() => Serve(l)) { IsBackground = true }.Start();
             api = "http://127.0.0.1:" + port + "/repos/x/y";
 
@@ -340,10 +425,59 @@ namespace Thornswood
             Yes("  and one GitHub has not is said so: " + why, why.Contains("GitHub has no Release build-9.9.9"));
 
             Console.WriteLine("main's launcher number through ChannelSource (MainVersion.cs)");
+            Deploy("Main", "801", "build-1.3.21", "success");
             GitHub.Forget();
+            Updater.ForgetDeployed();
             string mainOn = "";
             try { mainOn = Updater.MainLauncherVersion(null); } catch (Exception ex) { mainOn = "threw: " + ex.Message; }
             Yes("main's newest Release by publishing is the one named: " + mainOn, mainOn == "1.3.21");
+
+            // ---- #6210: a channel's launchers take the release its server ran ----
+            Console.WriteLine("a channel is on the Release its newest successful Deployment names (#6210)");
+            byte[] dev21 = Encoding.UTF8.GetBytes(Feed("dev", "1.3.21"));
+            byte[] dev22 = Encoding.UTF8.GetBytes(Feed("dev", "1.3.22"));
+            byte[] main22 = Encoding.UTF8.GetBytes(Feed("main", "1.3.22"));
+            string d21 = Release("build-1.3.21", "2026-11-15T21:00:00Z", false, Asset(121, "releases.dev.json", dev21));
+            string d22 = Release("build-1.3.22", "2026-11-15T22:14:00Z", false, Asset(122, "releases.dev.json", dev22));
+            string mm21 = Release("main-build-1.3.21", "2026-11-15T20:00:00Z", false, Asset(221, "releases.main.json", feed21));
+            string mm22 = Release("main-build-1.3.22", "2026-11-15T23:00:00Z", false, Asset(222, "releases.main.json", main22));
+            // A main-build Release that carried dev's feed would be no dev Release.
+            string odd = Release("main-build-1.3.23", "2026-11-15T23:30:00Z", false, Asset(223, "releases.dev.json", Encoding.UTF8.GetBytes(Feed("dev", "1.3.23"))));
+            releasesJson = "[" + string.Join(",", d21, d22, mm21, mm22, odd) + "]";
+            // build-1.3.22 is published, and the box refused its Deployment to
+            // Dev, as it refused build-1.3.72's on 15 Nov 2026.
+            Deploy("Dev", "902", "build-1.3.22", "failure", "901", "build-1.3.21", "success");
+            string devOn = ChannelOn("dev");
+            Yes("a published Release whose Deployment to Dev was refused is not taken; dev stays on the one before: " + devOn, devOn == "1.3.21");
+            Deploy("Dev", "903", "build-1.3.22", "in_progress", "902", "build-1.3.22", "failure", "901", "build-1.3.21", "success");
+            devOn = ChannelOn("dev");
+            Yes("  nor while its Deployment is still running: " + devOn, devOn == "1.3.21");
+            states["903"] = "success";
+            devOn = ChannelOn("dev");
+            Yes("  and once the box has the dev server on it, dev's launchers take it: " + devOn, devOn == "1.3.22");
+            Deploy("Dev", "904", "build-1.3.23", "success");
+            devOn = ChannelOn("dev");
+            Yes("  a main Release that carries a dev feed is never dev's: " + devOn, devOn == "1.3.22");
+            // Main's package goes out on main-build-1.3.22 before the Deployment
+            // to Main is made (promote-main.yml): main waits the same way.
+            Deploy("Main", "812", "build-1.3.22", "failure", "811", "build-1.3.21", "success");
+            mainOn = ChannelOn("main");
+            Yes("main's launchers keep the release main's server runs while a newer main Release's Deployment did not go in: " + mainOn, mainOn == "1.3.21");
+            states["812"] = "success";
+            mainOn = ChannelOn("main");
+            Yes("  and take the newer one once it did: " + mainOn, mainOn == "1.3.22");
+            Deploy("Main", "813", "build-1.3.21", "success", "812", "build-1.3.22", "success");
+            mainOn = ChannelOn("main");
+            Yes("  a promotion of an older build takes main's launchers back to it: " + mainOn, mainOn == "1.3.21");
+            Deploy("Dev", "905", "build-1.3.22", "failure");
+            devOn = ChannelOn("dev");
+            Yes("a channel with no Deployment that ended in success takes nothing, and says why: " + devOn, devOn.StartsWith("threw: ") && devOn.Contains("dev channel is on no release yet"));
+            Deploy("Dev", "906", "build-1.3.22", "success");
+            int dBefore = Calls("/repos/x/y/deployments");
+            GitHub.Forget();
+            Updater.ForgetDeployed();
+            Updater.DeployedRelease("Dev"); Updater.DeployedRelease("Dev"); Updater.DeployedRelease("Main");
+            Yes("  one read of an environment's Deployments serves every reader within the minute (" + (Calls("/repos/x/y/deployments") - dBefore) + " calls for Dev twice and Main once)", Calls("/repos/x/y/deployments") - dBefore == 4);
 
             Console.WriteLine("the hour's sixty (GitHub.Refusal)");
             GitHub.Forget();

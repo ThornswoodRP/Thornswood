@@ -22,10 +22,21 @@ public sealed class Manifest
     [JsonPropertyName("tag")] public string Tag { get; set; } = "";
     [JsonPropertyName("version")] public string Version { get; set; } = "";
     [JsonPropertyName("made")] public string Made { get; set; } = "";
+    /// <summary>What a hotfix stands on and carries (#9810); null for every
+    /// other Release (New-SignedManifest.ps1).</summary>
+    [JsonPropertyName("hotfix")] public HotfixOn? Hotfix { get; set; }
     /// <summary>What the Release carries, by part: "gamemode" and "server"
     /// (the server build's zip and its record) on a build Release, "agent" on
     /// an agent Release. A part not applied yet is named in the log.</summary>
     [JsonPropertyName("parts")] public Dictionary<string, List<ManifestFile>> Parts { get; set; } = new();
+}
+
+/// <summary>The build a hotfix stands on, the one Main ran when it was made,
+/// and the commits of main it carries on it.</summary>
+public sealed class HotfixOn
+{
+    [JsonPropertyName("of")] public string Of { get; set; } = "";
+    [JsonPropertyName("fixes")] public List<string> Fixes { get; set; } = new();
 }
 
 public sealed class ManifestFile

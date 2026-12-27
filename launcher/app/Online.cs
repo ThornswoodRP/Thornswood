@@ -125,18 +125,23 @@ namespace Thornswood
             if (error != null) Swallow.Note("Online.AskPort", error);
             if (why != null)
                 Swallow.Say("Online.AskPort", "how many are awake could not be read from " + url + ": " + why +
-                    ". The Play page shows the seats alone until it reads. Said again when that changes.");
+                    ". The Play page shows no count until it reads. Said again when that changes.");
             else if (was != null)
                 Swallow.Say("Online.AskPort", "how many are awake reads again from " + url + ".");
         }
 
-        /// <summary>What to put on the Play page. Empty when there is nothing worth saying.</summary>
+        /// <summary>
+        /// What to put on the Play page: the server's own headcount, or
+        /// nothing until it has read. It used to say "room for 30" from this
+        /// launcher's own copy of the seats when the server did not answer,
+        /// so the server line read "no reply · room for 30", which looked like
+        /// an answer beside "no reply" (#8908). The seats are only shown as
+        /// the server said them.
+        /// </summary>
         public static string Line(Count c)
         {
-            if (c == null) return "";
-            if (c.Known) return c.Now + (c.Max > 0 ? " of " + c.Max : "") + " awake";
-            if (c.Max > 0) return "room for " + c.Max;
-            return "";
+            if (c == null || !c.Known) return "";
+            return c.Now + (c.Max > 0 ? " of " + c.Max : "") + " awake";
         }
     }
 }

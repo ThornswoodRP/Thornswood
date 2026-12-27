@@ -41,9 +41,9 @@ $windowSrc = [IO.File]::ReadAllText((Join-Path $app 'InstallWindow.cs'))
 
 # 4. The source's order, and no catch left behind the write.
 $record = [regex]::Match($agreeSrc, '(?ms)^        public static void Record\(.*?^        \}\r?\n').Value
-$write = [regex]::Match($agreeSrc, '(?ms)^        public static void Write\(string profileDir, DateTime at, string\[\] shas\)\r?\n.*?^        \}\r?\n').Value
+$write = [regex]::Match($agreeSrc, '(?ms)^        public static void Write\(string profileDir, DateTime at, string\[\] shas, DateTime pagesRead\)\r?\n.*?^        \}\r?\n').Value
 Yes '4. InstallAgreements has Write, the note''s own write' ($write.Length -gt 0)
-Yes '   Record writes through it, after the pages' ($record.Contains('Write(profileDir, at, shas);') -and -not $record.Contains('File.WriteAllText'))
+Yes '   Record writes through it, after the pages' ($record.Contains('Write(profileDir, at, shas, read);') -and -not $record.Contains('File.WriteAllText'))
 Yes '   and its one catch throws a stop rather than saying a line' ($write.Contains('throw new InstallStop(') -and -not $write.Contains('say('))
 $work = [regex]::Match($windowSrc, '(?ms)^        void Work\(InstallChoice choice, DateTime acceptedAt\)\r?\n.*?^        \}\r?\n').Value
 $rec = $work.IndexOf('InstallAgreements.Record(profile, acceptedAt, Line);')
@@ -64,7 +64,7 @@ namespace Thornswood
     {
         public static string Note(string profile)
         {
-            try { InstallAgreements.Write(profile, System.DateTime.UtcNow, new string[] { "", "", "" }); }
+            try { InstallAgreements.Write(profile, System.DateTime.UtcNow, new string[] { "", "", "" }, System.DateTime.UtcNow); }
             catch (InstallStop s) { return "STOP:" + s.Message; }
             return "WENT ON";
         }

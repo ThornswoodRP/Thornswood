@@ -24,7 +24,68 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   }
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
-  const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
+  const digest=value=>require('crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const checksum=doc=>doc.bodyJournal===undefined ? digest([doc.version,doc.entries]) : digest([doc.version,doc.entries,doc.bodyJournal]);
+  // The existing private marker travels with the snapshot on backups and wipes.
+  // Its legacy first byte is followed by one synced line per death or stand.
+  const journal=name==='dungeon-rewards' && !engine && typeof durableWriter!=='function';
+  let size=1,base='',tip='',blocked=false;
+  function replace(target,bytes) {
+    const tmp=target+'.tmp';
+    fs.writeFileSync(tmp,bytes);
+    const fd=fs.openSync(tmp,'r+');
+    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    fs.renameSync(tmp,target);
+  }
+  function resetJournal() {
+    blocked=true;
+    replace(marker,'1');
+    size=1;
+    tip='';
+    blocked=false;
+  }
+  function replay(doc) {
+    const raw=fs.readFileSync(marker);
+    const bytes=raw.toString('utf8');
+    base=doc.sha256;
+    size=raw.length;
+    tip='';
+    if(bytes==='1') return;
+    if(!bytes.startsWith('1\n') || !bytes.endsWith('\n')) throw new Error('Incomplete dungeon journal');
+    const lines=bytes.slice(2,-1).split('\n');
+    // A crash after installing the snapshot can leave its already applied
+    // journal in place. Never replay that over a paid or cleared body.
+    const last=JSON.parse(lines[lines.length-1]);
+    if(doc.bodyJournal && doc.bodyJournal===last.hash) {
+      resetJournal();
+      return;
+    }
+    for(const line of lines) {
+      const {key,body,hash}=JSON.parse(line);
+      if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+         hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
+      if(body===null) delete doc.entries[key];
+      else doc.entries[key]=body;
+      tip=hash;
+    }
+  }
+  function saveBody(key,body) {
+    checkPrivate();
+    if(!base || blocked || !fs.existsSync(file)) throw new Error('Dungeon ledger unavailable');
+    const hash=digest([tip || base,key,body]);
+    const line=(size===1?'\n':'')+JSON.stringify({key,body,hash})+'\n';
+    const fd=fs.openSync(marker,'r+');
+    try {
+      if(fs.fstatSync(fd).size!==size) throw new Error('Dungeon journal changed');
+      blocked=true;
+      const written=fs.writeSync(fd,line,size,'utf8');
+      if(written!==require('buffer').Buffer.byteLength(line)) throw new Error('Incomplete dungeon write');
+      fs.fsyncSync(fd);
+      size+=written;
+      tip=hash;
+      blocked=false;
+    } finally {fs.closeSync(fd);}
+  }
   const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
   const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
@@ -34,18 +95,27 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   function save(state) {
     checkPrivate();
     const doc=kept(state);
-    const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
+    if(blocked) throw new Error('Dungeon journal needs recovery');
+    const snapshot={version:doc.version,entries:doc.entries};
+    if(journal) snapshot.bodyJournal=tip || null;
+    const hash=checksum(snapshot);
+    const bytes=JSON.stringify({...snapshot,sha256:hash});
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
       if(durableWriter(name,bytes)!==true) throw new Error('Durable merchant save acknowledgement is missing');
       return true;
     }
     fs.mkdirSync(dir,{recursive:true});
-    const tmp=file+'.tmp';
-    fs.writeFileSync(tmp,bytes);
-    const fd=fs.openSync(tmp,'r+');
-    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
-    fs.renameSync(tmp,file);
+    replace(file,bytes);
+    if(journal) {
+      base=hash;
+      // The snapshot is now committed. A failed rotation must not tell
+      // the caller that payment failed and leave the old balance live.
+      if(tip) {
+        try { resetJournal(); }
+        catch(error) { console.log('[dungeon] journal needs recovery on restart: '+error); }
+      }
+    }
     return true;
   }
   function load() {
@@ -57,6 +127,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         throw new Error('Merchant initialization manifest is required');
       const entries=Object.create(null);
       for(const reference of references) entries[reference]=null;
+      if(journal) {
+        fs.mkdirSync(dir,{recursive:true});
+        replace(marker,'1');
+      }
       save({version:1,entries});
     }
     const stored=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -67,14 +141,22 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     requireMerchantEvidence();
     if(typeof durableWriter==='function') save(doc);
     // This marker distinguishes a first deployment from a deleted ledger.
-    if(name!=='merchant' && !fs.existsSync(marker)) {
-      fs.writeFileSync(marker,'1');
-      const fd=fs.openSync(marker,'r+');
-      try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    // Made with 'wx', so the file system says whether it was there: no look
+    // first and write after, which another start could slip between
+    // (CodeQL js/file-system-race, alerts 190 and 191).
+    if(journal && stored.bodyJournal!==undefined && !fs.existsSync(marker)) throw new Error('Missing dungeon journal');
+    if(name!=='merchant' && stored.bodyJournal===undefined) {
+      let fd=-1;
+      try {fd=fs.openSync(marker,'wx');}
+      catch(e) {if(!e || e.code!=='EEXIST') throw e;}
+      if(fd>=0) {
+        try {fs.writeSync(fd,'1'); fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+      }
     }
+    if(journal) replay(doc);
     return doc;
   }
-  return {load,save,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
+  return {load,save,saveBody:journal ? saveBody : undefined,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
 }
 function npcMerchantManifest(data) {
   const kept=data.keep.filter(row=>row[6]==='trader');
@@ -169,6 +251,23 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));
+  // A trader the history names that the saved ledger has no entry for joined
+  // the guild after the ledger was first written (the roster grows: #9606
+  // named eight townspeople, and Dev's ledger held the 249 before them). It
+  // starts as null, which is what a trader nobody has traded with is (the
+  // first trade gives it its starting purse, prepareState), the same entry a
+  // first start or a wipe writes for every trader. Only the alpha roster
+  // allows a null purse for an active trader, so only it lets one join. An
+  // entry the history does not name is still refused below: a ledger never
+  // loses a trader.
+  if(data.merchantRoster && data.merchantRoster.worldMode==='alpha') {
+    let joined=false;
+    const entries=Object.assign({},ledger.entries);
+    for(const reference of references.keys()) {
+      if(!Object.prototype.hasOwnProperty.call(entries,reference)) {entries[reference]=null;joined=true;}
+    }
+    if(joined) ledger=Object.assign({},ledger,{entries});
+  }
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -296,6 +395,30 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     return pending;
   }
+  function staffLedgerView(reference) {
+    assertOwner();
+    const identity=references.get(reference);
+    if(!identity||!identity.active)return null;
+    const state=ledger.entries[reference];if(!state)return {reference,purse:null,revision:null,pending:false,stock:[]};
+    const stock=state.stock.map(row=>{
+      const desc=typeof api.getDescFromId==='function'?String(api.getDescFromId(row.baseId)||''):'';
+      const entry=row.entry||{};
+      return {desc,name:String(row.name||entry.name||desc||'Goods').slice(0,100),count:row.count,
+        named:typeof entry.name==='string'&&entry.name!==row.name,ageUnknown:row.ageUnknown===true};
+    });
+    return {reference,purse:state.purse,revision:state.revision||0,pending:!!state.pending,stock};
+  }
+  // Every active trader's purse and how many kinds of goods it has, for the
+  // staff list, which looks once a second: nothing is copied.
+  function staffRoster() {
+    assertOwner();
+    const out=[];
+    for(const identity of catalogue.values()) {
+      const state=identity.active ? ledger.entries[identity.reference] : null;
+      if(state) out.push({reference:identity.reference,purse:state.purse,wares:state.stock.length});
+    }
+    return out;
+  }
   function ledgerStates() {
     assertOwner();
     // Include inactive historical identities and null entries: a later roster
@@ -352,6 +475,22 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   function isFormId(n) {
     return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
+  }
+  // A trader's own copy, asked of the world. The guild's history names every
+  // trader it ever had, and one it no longer places is switched off in the
+  // plugins, so the engine never makes them and says so in its own words
+  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
+  // have no copy to let go: only prepareState and commitState write one, onto
+  // an active trader in the world, and a trader who comes back is given the
+  // ledger's by prepareState before anybody trades with them (#9884). Any
+  // other refusal is thrown on, and stops the part.
+  function worldCopy(id) {
+    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
+    try {return {inWorld:true,copy:api.get(id,property)};}
+    catch(error) {
+      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
+      throw error;
+    }
   }
   function release(who) {
     return mutate(()=>{
@@ -425,7 +564,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       // for the next start and finds the copy again.
       for(const [id,identity] of catalogue) {
         assertOwner();
-        if(!names(api.get(id,property))) continue;
+        const held=worldCopy(id);
+        if(!held.inWorld || !names(held.copy)) continue;
         const state=ledger.entries[identity.reference];
         if(names(state)) throw new Error('Merchant state still names a released character');
         api.set(id,property,state===null ? null : copyOut(JSON.parse(JSON.stringify(state))));
@@ -436,7 +576,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END

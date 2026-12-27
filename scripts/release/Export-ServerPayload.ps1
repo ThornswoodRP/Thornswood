@@ -62,45 +62,13 @@ if (-not (Test-Path -LiteralPath $Dist)) { throw "server dist not found: $Dist" 
 . (Join-Path $PSScriptRoot '..\deploy\ServerSettings.ps1')
 . (Join-Path $PSScriptRoot '..\deploy\ServerBuild.ps1')
 
-# ---- settings no server should get, and the dev ones for live ----------------
-# Until #1114 a dev Publish-Server rewrote the build's own settings to port
-# 7787, voice 7789 and the name Thornswood Dev and never put them back, so the
-# next live publish packed them and live came up on the dev port. Nothing
-# writes dev settings into the build now, but a build left that way by an
-# older run, or by Deploy-DevGamemode pointed at the wrong folder, still stops
-# here, before anything is copied or zipped. So does an npcSettings "default"
-# key on either channel, which refuses every NPC (#1222): the installer keeps
-# the running server's own npcSettings, but a first install has none to keep.
-$liveWhy = @(Get-ThornswoodServerSettingsProblems (ConvertFrom-ThornswoodJson (Get-Content -LiteralPath (Join-Path $Dist 'server-settings.json') -Raw) (Join-Path $Dist 'server-settings.json')) $Channel)
-if ($liveWhy.Count) {
-    $whose = if ($Channel -eq 'main') { "is not the live server's" } else { 'is not fit for any server' }
-    throw ("server-settings.json in $Dist $($whose): " + ($liveWhy -join '; ') +
-           '. Run .\scripts\deploy\Deploy-Gamemode.ps1, which writes the live ones, then publish again. Nothing was packed.')
-}
-
-# ---- every server file is the recorded build (#1214) -------------------------
-# Deploy-Server refused a scam_native.node that is not the one
-# records\server-build.json names, and the installer on the box refused one
-# that is not its payload's record, but a payload carried no record, so a
-# publish sent whatever binary sat in the build, and whatever JavaScript half
-# beside it, which nothing recorded at all. Every file the record lists is
-# held here, and any server file it does not list refuses the payload, before
-# anything is copied; the record goes into the payload.
-if (-not (Test-Path -LiteralPath $Record)) { throw "there is no build record at $Record, so nothing says which build these server files are. Nothing was packed." }
-$rec = $null
-try { $rec = [IO.File]::ReadAllText($Record) | ConvertFrom-Json } catch { throw "$Record does not parse: $($_.Exception.Message). Nothing was packed." }
+# ---- the build may be packed at all ------------------------------------------
+# Its settings fit the channel (#1114, #1222) and every server file is the
+# recorded build (#1214), before anything is copied or zipped. The same check
+# Publish-Server.ps1 makes before it builds the gamemode artifact (#9635).
 . (Join-Path $PSScriptRoot 'RecordShape.ps1')   # #2180: a version this checkout knows, every field
-$recBad = @(Get-ThornswoodRecordProblems -Doc $rec -Kind server-build)
-if ($recBad.Count) { throw ("$Record is not a server-build record this checkout can trust: " + ($recBad -join '; ') + '. Nothing was packed.') }
-$why = @(Get-ThornswoodServerBuildProblems $rec (Get-ThornswoodServerFolderSums $Dist) $Dist $Record)
-if ($why.Count) {
-    # Said a line each rather than inside the error, which Windows PowerShell
-    # wraps at the window's width, words cut in half.
-    Write-Host "the server files in $Dist are not the build $Record names:" -ForegroundColor Red
-    foreach ($w in $why) { Write-Host ('  ' + $w) -ForegroundColor Red }
-    Write-Host '  If it was rebuilt on purpose, record it with .\scripts\release\New-ServerBuildRecord.ps1 and commit that; if not, find out what changed.' -ForegroundColor Yellow
-    throw 'the server files are not the recorded build; the lines above say which. Nothing was packed.'
-}
+. (Join-Path $PSScriptRoot 'PayloadBuild.ps1')
+$rec = Assert-ThornswoodPayloadBuild -Dist $Dist -Record $Record -Channel $Channel
 $recFiles = Get-ThornswoodServerRecordFiles $rec
 Write-Host ('every server file is the recorded build of ' + ([string]$rec.source.commit).Substring(0, 8) + ': ' + $recFiles.Count + ' files, scam_native.node ' + ([string]$rec.sha256).Substring(0, 12)) -ForegroundColor Cyan
 

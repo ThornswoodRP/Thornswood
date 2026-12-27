@@ -27,7 +27,7 @@
     freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
 
   The file's numbers are today's numbers in gamemode.js, and
-  tests/test-512-trading-company.js fails the day the two differ.
+  game/tests/test-512-trading-company.js fails the day the two differ.
 
   WHAT IT REFUSES. Terms that do not check are refused, never replaced with a
   default: a negative fee, a percent outside 0 to 100, two sale cuts over 100,

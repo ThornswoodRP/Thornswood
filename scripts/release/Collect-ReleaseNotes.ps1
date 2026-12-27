@@ -63,10 +63,27 @@ function Test-MainServerChange($files) {
     return $live
 }
 
-function Read-Api([string]$path) {
-    $raw = & gh api $path 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "GitHub would not answer $path ($(@($raw) -join ' '))" }
+function Read-Api([string]$path, [string[]]$query = @()) {
+    # stdout alone is the answer: gh also writes tips to stderr, which are not JSON.
+    # A query goes as gh's own -f fields with GET, never after a ? in the path.
+    $more = @(); foreach ($q in $query) { $more += @('-f', $q) }
+    if ($more.Count) { $more = @('--method', 'GET') + $more }
+    $all = @(& gh api $path @more 2>&1)
+    $raw = @($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+    if ($LASTEXITCODE -ne 0) { throw "GitHub would not answer $path ($(@($all) -join ' '))" }
     return (@($raw) -join "`n") | ConvertFrom-Json
+}
+
+# The files a pull request changed: PullsFile gives them, GitHub otherwise.
+function Get-PullFiles($p) {
+    if ($PullsFile -or $null -ne $p.files) { return @($p.files | Where-Object { $_ }) }
+    $files = @()
+    for ($page = 1; $page -le 30; $page++) {
+        $got = @(Read-Api "repos/$Repo/pulls/$($p.number)/files" @('per_page=100', "page=$page"))
+        foreach ($x in $got) { $files += [string]$x.filename; if ($x.previous_filename) { $files += [string]$x.previous_filename } }
+        if ($got.Count -lt 100) { break }
+    }
+    return $files
 }
 
 $pulls = New-Object System.Collections.Generic.List[object]
@@ -79,20 +96,28 @@ try {
             if (-not $refs.Count) { throw 'there is no release/dev/* tag to start from; pass -Since' }
             $Since = $refs[-1]
         }
-        $cmp = Read-Api "repos/$Repo/compare/$([uri]::EscapeDataString($Since))...$([uri]::EscapeDataString($Until))"
-        if ($cmp.total_commits -gt @($cmp.commits).Count) { throw "$Since to $Until is $($cmp.total_commits) commits, more than GitHub gives in one answer ($(@($cmp.commits).Count)); pass a later -Since" }
-        Write-Host ("Since {0}: {1} commit(s) to {2}" -f $Since, $cmp.total_commits, $Until)
-        foreach ($c in @($cmp.commits)) {
+        # The commits come a page at a time (#9173): one answer holds at most
+        # 250, and after a stuck Dev release (558 commits since 4 Dec 2026)
+        # the run stopped here and nothing was released.
+        $base = "repos/$Repo/compare/$([uri]::EscapeDataString($Since))...$([uri]::EscapeDataString($Until))"
+        $commits = New-Object System.Collections.Generic.List[object]
+        $total = -1
+        for ($page = 1; $page -le 100; $page++) {
+            $cmp = Read-Api $base @('per_page=100', "page=$page")
+            if ($total -lt 0) { $total = [int]$cmp.total_commits }
+            $got = @($cmp.commits)
+            foreach ($c in $got) { $commits.Add($c) }
+            if ($commits.Count -ge $total -or $got.Count -eq 0) { break }
+        }
+        if ($commits.Count -ne $total) { throw "$Since to $Until is $total commits, and GitHub gave $($commits.Count) of them" }
+        Write-Host ("Since {0}: {1} commit(s) to {2}" -f $Since, $total, $Until)
+        foreach ($c in $commits) {
             $subject = ([string]$c.commit.message -split "`n")[0]
             if ($subject -notmatch '\(#(\d+)\)\s*$') { Write-Host "  not a pull request merge, left out: $subject"; continue }
             $pr = Read-Api "repos/$Repo/pulls/$($Matches[1])"
-            $files = @()
-            for ($page = 1; $page -le 30; $page++) {
-                $got = @(Read-Api "repos/$Repo/pulls/$($pr.number)/files?per_page=100&page=$page")
-                foreach ($x in $got) { $files += [string]$x.filename; if ($x.previous_filename) { $files += [string]$x.previous_filename } }
-                if ($got.Count -lt 100) { break }
-            }
-            $pulls.Add([pscustomobject]@{ number = $pr.number; title = $pr.title; body = [string]$pr.body; author = $pr.user.login; files = $files })
+            # Its files are read only when its note is one people read (below),
+            # so a long run of merges asks GitHub for no more than it needs.
+            $pulls.Add([pscustomobject]@{ number = $pr.number; title = $pr.title; body = [string]$pr.body; author = $pr.user.login; files = $null })
         }
     }
 } catch {
@@ -108,7 +133,7 @@ foreach ($p in $pulls) {
     if ($p.author -eq 'dependabot[bot]') { Write-Host "  none (Dependabot): $label"; continue }
     if (-not $n.Found) { $missing += $label; continue }
     if ($n.None) { Write-Host "  none: $label"; continue }
-    if (Test-MainServerChange $p.files) { Write-Host "  main server, posted in #news by the bot: $label"; continue }
+    if (Test-MainServerChange (Get-PullFiles $p)) { Write-Host "  main server, posted in #news by the bot: $label"; continue }
     Write-Host "  note: $label"
     $bodies += [string]$p.body
 }

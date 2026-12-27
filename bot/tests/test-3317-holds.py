@@ -121,8 +121,8 @@ yes('H2 #choose-your-hold is in Start Here, where Patrick moved it on 28 Nov 202
     and choose[0]['mode'] == 'testersread')
 
 # ------------------------------------------------------------- H3 to H6 --
-OFFICERS = ('Jarl of %s', '%s Court', 'Steward of %s', 'Guard of %s')
-for h in ('Whiterun', 'Raven Rock'):
+for h, SEAT in (('Whiterun', 'Jarl of %s'), ('Raven Rock', 'Councilor of %s')):
+    OFFICERS = (SEAT, '%s Court', 'Steward of %s', 'Guard of %s')
     slug = B.hold_slug(h)
     places = dict((s['name'], B.spec_overwrites(guild, s, roles)) for s in plan[h])
     hall = places[slug]
@@ -135,19 +135,19 @@ for h in ('Whiterun', 'Raven Rock'):
     yes('H4 %s announcements: its citizens and guards read and cannot post' % h,
         can(ann, 'Citizen of ' + h) == 'read' and can(ann, 'Guard of ' + h) == 'read')
     yes('H4 %s announcements: the Jarl, Steward and Court post' % h,
-        all(can(ann, n % h) == 'talk' for n in ('Jarl of %s', 'Steward of %s', '%s Court')))
+        all(can(ann, n % h) == 'talk' for n in (SEAT, 'Steward of %s', '%s Court')))
     yes('H4 %s announcements: another hold\'s Jarl gets nothing' % h,
         can(ann, 'Jarl of Falkreath') is None)
 
     court = places[slug + '-court']
     yes('H5 %s court: the Jarl, Steward and Court talk' % h,
-        all(can(court, n % h) == 'talk' for n in ('Jarl of %s', 'Steward of %s', '%s Court')))
+        all(can(court, n % h) == 'talk' for n in (SEAT, 'Steward of %s', '%s Court')))
     yes('H5 %s court: not the guards, not its citizens' % h,
         can(court, 'Guard of ' + h) is None and can(court, 'Citizen of ' + h) is None)
 
     guard = places[slug + '-guard']
     yes('H6 %s guard: the Jarl and the guards talk' % h,
-        can(guard, 'Jarl of ' + h) == 'talk' and can(guard, 'Guard of ' + h) == 'talk')
+        can(guard, SEAT % h) == 'talk' and can(guard, 'Guard of ' + h) == 'talk')
     yes('H6 %s guard: not the Court, not the Steward, not its citizens' % h,
         all(can(guard, n % h) is None for n in ('%s Court', 'Steward of %s', 'Citizen of %s')))
 

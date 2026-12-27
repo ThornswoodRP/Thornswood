@@ -223,13 +223,45 @@ function Test-ThornswoodFromOutside([string]$Address, [int]$Port, [int]$Witness)
 # with ssh-keyscan and matched against Patrick's known_hosts, which had held
 # them since the box was set up.
 #
-# A rebuilt box has new keys. Put its fingerprints in vps.json (read them in
-# the provider's console on the box itself: for each
-# C:\ProgramData\ssh\ssh_host_*_key.pub, ssh-keygen -lf <file>), then
-# ssh-keygen -R <address> on each machine and Setup-SshKey.ps1 again.
+# "hostKeyLines" beside it holds the public keys those are the fingerprints
+# of, as sshd shows them, so known_hosts is written from the checkout and
+# nobody asks the box first (#9789). Asking is ssh-keyscan, which opens six
+# connections, one for each kind of key it knows, and logs in on none.
+# OpenSSH 10.4 on the box counts each connection that never logs in as one
+# second against the address it came from (sshd_config, PerSourcePenalties),
+# and turns that address away once more than 15 have gathered. Every login
+# reaches sshd from 127.0.0.1, so three box runs that each asked first locked
+# out themselves and everybody else for a quarter of a minute.
+#
+# A rebuilt box has new keys. Put its fingerprints in "hostKeys" and the keys
+# in "hostKeyLines" (read them in the provider's console on the box itself:
+# for each C:\ProgramData\ssh\ssh_host_*_key.pub, ssh-keygen -lf <file> and
+# the file's first two words), then ssh-keygen -R <address> on each machine
+# and Setup-SshKey.ps1 again. tests\test-ssh-host-keys.ps1 holds the two
+# lists to each other.
 
 function Get-ThornswoodVpsHostKeys {
     return @(@((Get-ThornswoodVps).hostKeys) | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() })
+}
+
+# The pinned keys themselves, as known_hosts lines for the address, from the
+# tracked vps.json's "hostKeyLines". All of them or none: none when -Pinned
+# names a key vps.json does not carry, as it does while a new box is set up
+# (docs\MOVING-THE-SERVER.md in the ops repository), because the lines left
+# would be another box's and ssh would refuse the new one.
+function Get-ThornswoodPinnedKeyLines {
+    param(
+        [Parameter(Mandatory = $true)][string]$Address,
+        [string[]]$Pinned = (Get-ThornswoodVpsHostKeys)
+    )
+    $lines = @((Get-ThornswoodVpsCommitted).hostKeyLines | Where-Object { $_ } | ForEach-Object { $Address + ' ' + ([string]$_).Trim() })
+    $keep = @(); $covered = @()
+    foreach ($l in $lines) {
+        $fp = Get-ThornswoodSshFingerprint $l
+        if ($Pinned -contains $fp) { $keep += $l; $covered += $fp }
+    }
+    if (@($Pinned | Where-Object { $covered -notcontains $_ }).Count) { return @() }
+    return $keep
 }
 
 # The SHA256 fingerprint of one known_hosts or ssh-keyscan line
@@ -300,10 +332,13 @@ function Test-ThornswoodKnownHost {
     return [pscustomobject]@{ Status = $status; Pinned = $good; Wrong = $bad }
 }
 
-# The setup step. Asks the machine at the address for its host keys and writes
-# into known_hosts only the ones vps.json pins. Throws, writing nothing, when
-# known_hosts already holds a key that is not pinned or when the machine shows
-# none of the pinned keys. Returns how many lines it added (0 when it already
+# The setup step. Writes the box's pinned keys into known_hosts, from vps.json
+# and with no connection (#9789, above); ssh itself then refuses a machine
+# that does not hold one of them. Only for a box whose keys vps.json does not
+# carry is the machine at the address asked for them, and then only the ones
+# that are pinned are written. Throws, writing nothing, when known_hosts
+# already holds a key that is not pinned or when the machine asked shows none
+# of the pinned keys. Returns how many lines it added (0 when it already
 # trusted the box).
 #   -Scanned  the key lines, already asked for some other way, in place of
 #             ssh-keyscan, which cannot go through a ProxyCommand. A cloud
@@ -326,7 +361,9 @@ function Add-ThornswoodKnownHost {
     }
     if ($now.Status -eq 'trusted') { return 0 }
 
+    $known = @(Get-ThornswoodPinnedKeyLines -Address $Address -Pinned $Pinned)
     if ($null -ne $Scanned) { $scan = @($Scanned) }
+    elseif ($known.Count) { $scan = $known }
     else { $scan = @(Invoke-ThornswoodNative { & ssh-keyscan -T 10 $Address } 2>$null) }
     $keep = @()
     foreach ($line in $scan) {
@@ -594,10 +631,12 @@ function Test-ThornswoodBridgeSsh([string]$Address) {
     return [bool](@($out | Where-Object { $_ -match '^proxycommand .*connect\.js' }).Count)
 }
 
-# The box's host key through the bridge. ssh-keyscan cannot run a
-# ProxyCommand, so it asks listen.js, a port on this machine's loopback that
-# carries each connection to the box through the bridge the same way, and
-# what it is shown goes through the same pin as every other key
+# The box's host key, for a machine that reaches it through the bridge: from
+# vps.json, with no connection, as Add-ThornswoodKnownHost writes it. A box
+# whose keys vps.json does not carry is asked through the bridge. ssh-keyscan
+# cannot run a ProxyCommand, so it asks listen.js, a port on this machine's
+# loopback that carries each connection to the box through the bridge the
+# same way, and what it is shown goes through the same pin as every other key
 # (Add-ThornswoodKnownHost -Scanned). The token comes from the environment or
 # the token file, as it does for ssh. Returns how many lines were added.
 function Add-ThornswoodKnownHostThroughBridge {
@@ -611,6 +650,7 @@ function Add-ThornswoodKnownHostThroughBridge {
         throw ("known_hosts here holds a key for $Address that scripts\vps\vps.json does not pin (" + ($now.Wrong -join ', ') + "). ssh-keygen -R $Address, then run this again.")
     }
     if ($now.Status -eq 'trusted') { return 0 }
+    if (@(Get-ThornswoodPinnedKeyLines -Address $Address).Count) { return (Add-ThornswoodKnownHost -Address $Address) }
     # listen.js prints the port it took, then carries each connection to the
     # box until its standard input closes. Arguments as one string, which
     # Windows PowerShell 5.1's .NET takes as well as 7's.

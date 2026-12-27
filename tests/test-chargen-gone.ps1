@@ -275,7 +275,12 @@ function Get-CsLine([string]$text, [string]$pattern) {
 
 $og = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\OwnGame.cs'))
 $ck = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\Checks.cs'))
+# UnwantedCreation asks LoadOrder which Creation Club plugins are free (14 Dec 2026).
+$lo = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\LoadOrder.cs'))
 $lifted = [ordered]@{
+    'LoadOrder.IsCreation'     = Get-CsMember $lo 'public static bool IsCreation(string name)'
+    'LoadOrder.FreeCreation'   = (Get-CsMember $lo 'public static readonly string[] FreeCreation =') + ';'
+    'LoadOrder.IsFreeCreation' = Get-CsMember $lo 'public static bool IsFreeCreation(string name)'
     'OwnGame.Skip'             = Get-CsMember $og 'static string Skip(string rel)'
     'OwnGame.CrashesUs'        = Get-CsMember $og 'static bool CrashesUs(string rel)'
     'OwnGame.RetiredFiles'     = (Get-CsMember $og 'static readonly string[] RetiredFiles =') + ';'
@@ -340,6 +345,12 @@ namespace $ns
     public static class Checks
     {
         $($lifted['Checks.OffSuffix'])
+    }
+    public static class LoadOrder
+    {
+        $($lifted['LoadOrder.IsCreation'])
+        $($lifted['LoadOrder.FreeCreation'])
+        $($lifted['LoadOrder.IsFreeCreation'])
     }
     public static class OwnGame
     {

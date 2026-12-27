@@ -67,16 +67,21 @@ yes('the gold button goes to /downloads',
     gold.length === 1 && gold[0].href === '/downloads');
 yes('the gold button says Download',
     gold.length === 1 && gold[0].text === 'Download');
-yes('the gold button is the last link in the bar, where the narrow screen rule for .enter sets it apart',
-    inBar.length > 0 && inBar[inBar.length - 1].classes.indexOf('enter') >= 0);
+// Sign in is at the end since #9206, in the box home.js puts the name in.
+yes('the gold button is the last page link in the bar, and only Sign in comes after it',
+    inBar.length > 1 && inBar[inBar.length - 2].classes.indexOf('enter') >= 0 && inBar[inBar.length - 1].text === 'Sign in');
 yes('the bar names /downloads once, not as a plain link and a button both',
     inBar.filter(function (l) { return l.href === '/downloads'; }).length === 1);
-yes('nothing in the bar goes to /hub',
-    inBar.filter(function (l) { return l.href === '/hub'; }).length === 0);
+yes('the only Hub link starts hidden and has no gold highlight',
+    inBar.filter(function (l) { return l.href === '/hub'; }).length === 1 &&
+    /<a id="navHub" href="\/hub" hidden>Hub<\/a>/.test(bar));
+const homeJs = fs.readFileSync(path.join(REPO_DIR, 'site', 'public', 'home.js'), 'utf8');
+yes('the public header only reveals Hub after a staff identity is confirmed',
+    /fetch\('\/api\/hello'/.test(homeJs) && /hub\.hidden = !\(me\.admin \|\| me\.dev \|\| me\.sharedLive\)/.test(homeJs));
 yes('nothing in the bar says Admin login',
     inBar.filter(function (l) { return /admin login/i.test(l.text); }).length === 0);
-yes('the bar still has its other links (Rules, Professions, Roadmap, News, Patreon, Discord)',
-    ['Rules', 'Professions', 'Roadmap', 'News', 'Patreon', 'Discord'].every(function (t) {
+yes('the bar has its other links (The World, Rules, Professions, Roadmap, Known issues, Gallery, News)',
+    ['The World', 'Rules', 'Professions', 'Roadmap', 'Known issues', 'Gallery', 'News'].every(function (t) {
       return inBar.some(function (l) { return l.text === t; });
     }));
 
@@ -98,6 +103,8 @@ yes('the footer Admin login still goes to /hub, since the hub is not deleted',
     admin.length === 1 && admin[0].href === '/hub');
 yes('the footer Admin login is a plain link, not a second gold button',
     admin.length === 1 && admin[0].classes.indexOf('enter') < 0);
+yes('the footer has Patreon and Discord, which the bar gave up their room',
+    ['Patreon', 'Discord'].every(function (t) { return inFoot.some(function (l) { return l.text === t; }); }));
 yes('the footer still has its Download link',
     inFoot.some(function (l) { return l.text === 'Download' && l.href === '/downloads'; }));
 
