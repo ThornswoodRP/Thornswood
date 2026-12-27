@@ -55,7 +55,7 @@ namespace Thornswood
         // Fix can say which ones are still there (IssueKind).
         public string Kind = "";
         // The problem alone, without the sentence about what Fix does, for
-        // the report after Fix: "Fix fetches the server's copy" read after a
+        // the report after Fix: a promise to repair a file after a
         // Fix that could not is the sentence that made Fix look broken.
         public string Problem;
         // Fix has something to do for it. The Fix button is on while any
@@ -368,7 +368,7 @@ namespace Thornswood
             // place off. Read from the server's own two lists, never worked
             // out. The flag is part of the file, so the collection installs it
             // and Vortex puts it right; the launcher no longer writes it
-            // (#3022). Ours are left to Bytes, whose Fix fetches the server's
+            // (#3022). Ours are left to Bytes, whose Fix uses the release's
             // copy. Before the order, so one problem reads as one problem.
             foreach (KeyValuePair<string, bool> f in FlagNotServers(cfg))
                 issues.Add(Issue.Of(IssueKind.Plugins,
@@ -434,7 +434,7 @@ namespace Thornswood
                                 issues.Add(OrderIssue(cfg, lines, theirs,
                                     "Your light plugins are not in the server's order from light position " + li + ": you have " + yours +
                                     " there, the server has " + theirs + ". Hair, beards and other parts from light plugins would show as the wrong ones.",
-                                    "Fix puts the server's order into this build's plugin list, and fetches and adds a plugin of ours the list lacks."));
+                                    "Fix puts the server's order into this build's plugin list, and adds our missing plugin from the release."));
                             }
                         }
                     }
