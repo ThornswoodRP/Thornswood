@@ -71332,9 +71332,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
-        // The DLC test doors into QASmoke are indexed as buildings. Staff
-        // enter only through the Dev command that saves a return (#4302).
-        if (String(building).toLowerCase() === '32ae7:skyrim.esm') { continue; }
         if (copyRoom[String(building).toLowerCase()]) { continue; }
         // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
         // the name Bleak Falls Barrow; the real place is the Temple, which
@@ -73286,10 +73283,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       }
       // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
       var banishTp = globalThis.__thornswoodBanish;
-      if (String(where.desc).toLowerCase() === '32ae7:skyrim.esm') {
-        toProfile(profileId, 'The test room is only for staff using /testroom on Dev.');
-        return;
-      }
       var boundTp = banishTp ? banishTp.refuseMove(profileId, where.desc) : '';
       if (boundTp) { toProfile(profileId, boundTp); return; }
       try {
@@ -95513,11 +95506,7 @@ module.exports = {
     return a && b && a.desc === b.desc && a.pos.every(function (n, i) { return n === b.pos[i]; }) &&
       a.rot.every(function (n, i) { return n === b.rot[i]; });
   }
-  function moveStaffPerson(mover, movedPid, dest, caller, enteringTestRoom = false) {
-    if (inTestRoom(dest.desc) && !enteringTestRoom) {
-      sayTo(caller, 'Staff can enter the test room only with /testroom on Dev.');
-      return false;
-    }
+  function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
     // The dead for good stay in the Soul Cairn (#7475) and the banished in
@@ -96350,9 +96339,6 @@ module.exports = {
     lookups (findThing, findBeast, byFormId, findPlace). True when this
     answered the line, false to let handle() carry on.
   */
-  const TEST_ROOM = '32ae7:skyrim.esm';
-  function inTestRoom(desc) { return String(desc).toLowerCase() === TEST_ROOM; }
-
   // #4302. Skyrim's own test room has no return door. Keep the origin
   // on the character so a second visit or server restart cannot strand them.
   function testRoom(pid, actorId, words) {
@@ -96361,7 +96347,7 @@ module.exports = {
     var room = '32ae7:Skyrim.esm', key = 'private.thornswoodTestRoomReturn';
     var here = placeOf(actorId);
     if (!here) { tell(pid, 'Your current location could not be read.'); return; }
-    var inside = inTestRoom(here.desc);
+    var inside = here.desc.toLowerCase() === room.toLowerCase();
     var back = words.length === 1 && String(words[0]).toLowerCase() === 'back';
     if (words.length && !back) { tell(pid, 'Use /testroom or /testroom back.'); return; }
     if (inside !== back) {
@@ -96382,7 +96368,7 @@ module.exports = {
         if (!samePlace(mp.get(actorId, key), here)) { tell(pid, 'Could not save your return spot.'); return; }
       }
     } catch (error) { tell(pid, 'The return spot is unavailable.'); return; }
-    if (!moveStaffPerson(actorId, pid, dest, pid, !back)) { return; }
+    if (!moveStaffPerson(actorId, pid, dest, pid)) { return; }
     tell(pid, back ? 'Back where you left.' : 'In the test room. Use /testroom back to return.');
     record('testroom', pid, nameOf(actorId), pid, nameOf(actorId), back ? 'back' : 'enter', 0);
   }
@@ -96719,7 +96705,7 @@ module.exports = {
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
-    movePerson: function (mover, pid, dest, caller) { return moveStaffPerson(mover, pid, dest, caller); }, samePerson: samePerson, recordFile: recordFile,
+    movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

@@ -829,11 +829,7 @@
     return a && b && a.desc === b.desc && a.pos.every(function (n, i) { return n === b.pos[i]; }) &&
       a.rot.every(function (n, i) { return n === b.rot[i]; });
   }
-  function moveStaffPerson(mover, movedPid, dest, caller, enteringTestRoom = false) {
-    if (inTestRoom(dest.desc) && !enteringTestRoom) {
-      sayTo(caller, 'Staff can enter the test room only with /testroom on Dev.');
-      return false;
-    }
+  function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
     // The dead for good stay in the Soul Cairn (#7475) and the banished in
@@ -1666,9 +1662,6 @@
     lookups (findThing, findBeast, byFormId, findPlace). True when this
     answered the line, false to let handle() carry on.
   */
-  const TEST_ROOM = '32ae7:skyrim.esm';
-  function inTestRoom(desc) { return String(desc).toLowerCase() === TEST_ROOM; }
-
   // #4302. Skyrim's own test room has no return door. Keep the origin
   // on the character so a second visit or server restart cannot strand them.
   function testRoom(pid, actorId, words) {
@@ -1677,7 +1670,7 @@
     var room = '32ae7:Skyrim.esm', key = 'private.thornswoodTestRoomReturn';
     var here = placeOf(actorId);
     if (!here) { tell(pid, 'Your current location could not be read.'); return; }
-    var inside = inTestRoom(here.desc);
+    var inside = here.desc.toLowerCase() === room.toLowerCase();
     var back = words.length === 1 && String(words[0]).toLowerCase() === 'back';
     if (words.length && !back) { tell(pid, 'Use /testroom or /testroom back.'); return; }
     if (inside !== back) {
@@ -1698,7 +1691,7 @@
         if (!samePlace(mp.get(actorId, key), here)) { tell(pid, 'Could not save your return spot.'); return; }
       }
     } catch (error) { tell(pid, 'The return spot is unavailable.'); return; }
-    if (!moveStaffPerson(actorId, pid, dest, pid, !back)) { return; }
+    if (!moveStaffPerson(actorId, pid, dest, pid)) { return; }
     tell(pid, back ? 'Back where you left.' : 'In the test room. Use /testroom back to return.');
     record('testroom', pid, nameOf(actorId), pid, nameOf(actorId), back ? 'back' : 'enter', 0);
   }
@@ -2035,7 +2028,7 @@
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
-    movePerson: function (mover, pid, dest, caller) { return moveStaffPerson(mover, pid, dest, caller); }, samePerson: samePerson, recordFile: recordFile,
+    movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

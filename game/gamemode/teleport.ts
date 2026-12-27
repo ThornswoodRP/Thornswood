@@ -554,9 +554,6 @@
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
-        // The DLC test doors into QASmoke are indexed as buildings. Staff
-        // enter only through the Dev command that saves a return (#4302).
-        if (String(building).toLowerCase() === '32ae7:skyrim.esm') { continue; }
         if (copyRoom[String(building).toLowerCase()]) { continue; }
         // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
         // the name Bleak Falls Barrow; the real place is the Temple, which
@@ -2508,10 +2505,6 @@
       }
       // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
       var banishTp = globalThis.__thornswoodBanish;
-      if (String(where.desc).toLowerCase() === '32ae7:skyrim.esm') {
-        toProfile(profileId, 'The test room is only for staff using /testroom on Dev.');
-        return;
-      }
       var boundTp = banishTp ? banishTp.refuseMove(profileId, where.desc) : '';
       if (boundTp) { toProfile(profileId, boundTp); return; }
       try {

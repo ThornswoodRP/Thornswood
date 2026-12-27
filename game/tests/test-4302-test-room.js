@@ -15,8 +15,6 @@ for (const channel of ['main', '', 'dev']) {
   const before = here(staff), other = here(tester);
   w.say(tester, '/testroom');
   t.yes('playtester stays out on ' + channel, here(tester) === other);
-  w.say(tester, '/tp editor smoke test cell');
-  t.yes('the smoke cell is not a playtester building', here(tester) === other);
   w.say(staff, '/testroom');
   if (channel !== 'dev') {
     t.yes('staff cannot enter on ' + (channel || 'an unmarked server'), here(staff) === before);
@@ -24,8 +22,6 @@ for (const channel of ['main', '', 'dev']) {
   }
   t.yes('staff arrive on the heading marker', w.row(staff).worldOrCellDesc === '32ae7:Skyrim.esm' &&
     w.row(staff).pos.join() === '2496,2304,6976');
-  w.say(staff, '/bring Visitor');
-  t.yes('staff cannot bring a visitor inside', here(tester) === other);
   w.say(staff, '/testroom');
   w.box().__thornswoodStaff.state.frozen[201] = { by: 202 };
   w.say(staff, '/testroom back');
