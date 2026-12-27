@@ -101,11 +101,11 @@ namespace Thornswood
                 string said;
                 Exception unopened;
                 string why = Signature.Refusal(setup, ExpectedSigner, out said, out unopened);
-                if (why.Length > 0 && unopened != null) why = why.TrimEnd('.') + ": " + unopened.Message;
+                if (unopened != null) what = "the downloaded setup";
                 if (why.Length > 0)
                 {
                     TryDelete(setup);
-                    throw new Exception("The new launcher's setup that was downloaded " + why + " Nothing was installed.");
+                    throw unopened ?? new Exception("The new launcher's setup that was downloaded " + why + " Nothing was installed.");
                 }
 
                 // 4.

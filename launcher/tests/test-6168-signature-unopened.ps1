@@ -12,8 +12,8 @@
   3. Read from the source: every check in launcher/app asks through
      SignatureSaid, and the scripts and programs that compile Signature.cs
      outside the launcher (Assert-PublishSigned.ps1, Install-DeployAgent.ps1,
-     the deploy agent, the move program) take the exception and keep saying
-     it in their own logs as before.
+     the deploy agent) log the reason. The move program sends the original
+     exception through its existing Failure.Why handler (#8399).
 
   A file that is not there fails at the open on any machine, before Windows'
   signature check is asked, so all of it runs everywhere. Never starts the
@@ -56,9 +56,11 @@ Yes 'the deploy agent takes the exception and its log still says it' (
     $agent.Contains('Thornswood.Signature.Refusal(path, signer, out var said, out var unopened)') -and
     $agent.Contains('if (!string.IsNullOrEmpty(why) && unopened != null) why = why.TrimEnd(''.'') + ": " + unopened.Message;'))
 $move = Text 'launcher/move/Program.cs'
-Yes 'the move program takes the exception and says it as before' (
+Yes 'the move program keeps the refusal and sends an open error to its usual handler' (
     $move.Contains('Signature.Refusal(setup, ExpectedSigner, out said, out unopened)') -and
-    $move.Contains('if (why.Length > 0 && unopened != null) why = why.TrimEnd(''.'') + ": " + unopened.Message;'))
+    $move.Contains('throw unopened ?? new Exception(') -and
+    $move.Contains('Failure.Why("the move to the new launcher", ex, what)') -and
+    -not $move.Contains('unopened.Message'))
 
 # ---- 1 and 2, compiled ----------------------------------------------------------
 $driver = @'
