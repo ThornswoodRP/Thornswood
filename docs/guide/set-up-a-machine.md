@@ -4,7 +4,7 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
 
 Do this once on a new Windows PC. Stay in order. On every PC is the steps. Setting up a machine and Shipping from another machine are for a PC that will publish a release. You can read those two after the clone works.
 
-Use your own GitHub account. Patrick adds that account as a collaborator on the private repository before a clone will work. Say so in Discord and wait for that. Before your first change, read `LICENSE` at the root of the repository and say in #staff-updates that you agree to its contributor terms. You agree once, and it covers anything you contributed before. Use your own clone. The clone on the shipping machine is for the Ship that builds from it. Where your clone goes is in [Clone the repository](#clone-the-repository).
+Use your own GitHub account. The repository is public, so a clone works at once; Patrick adds the account as a collaborator so that you can push and run workflows. Say so in Discord. Before your first change, read `LICENSE` at the root of the repository and say in #staff-updates that you agree to its contributor terms. You agree once, and it covers anything you contributed before. Use your own clone. The clone on the shipping machine is for the Ship that builds from it. Where your clone goes is in [Clone the repository](#clone-the-repository).
 
 ## Contents
 
@@ -95,7 +95,7 @@ gh auth login
 gh auth status
 ```
 
-Choose GitHub.com, then HTTPS, then login with a browser, as the GitHub user that has access to the repository. `gh auth status` should name your account and say the token can see private repositories. More on the website is in [A. GitHub](tools.md#a-github).
+Choose GitHub.com, then HTTPS, then login with a browser, as the GitHub user Patrick added to the repository. `gh auth status` should name your account. More on the website is in [A. GitHub](tools.md#a-github).
 
 ### Clone the repository
 
@@ -108,7 +108,7 @@ cd C:\Thornswood-Repo
 git status
 ```
 
-`git status` should say you are on `main` and the working tree is clean. If the clone asks for a login and then fails, you are not a collaborator yet. Stop and say so in Discord.
+`git status` should say you are on `main` and the working tree is clean. If a later push is refused, you are not a collaborator yet. Stop and say so in Discord.
 
 Then turn on the checks that run before every push:
 
@@ -116,7 +116,7 @@ Then turn on the checks that run before every push:
 git config core.hooksPath .githooks
 ```
 
-It prints nothing. From then on `git push` first checks that every script parses and that the writing rules hold in what you are pushing, in about twenty seconds (#5291). When one fails, the push stops and names the file and line; fix it, commit, and push again. A cloud session turns this on by itself.
+It prints nothing. From then on `git push` first checks that every script parses and that the writing rules hold in what you are pushing, in about twenty seconds (#5291). It also refuses a commit message that names a Claude session or a Claude, Cursor or Anthropic co-author, since main keeps only the team's names (#5231). When one fails, the push stops and names the file and line, or the message's line; fix it, commit (or amend the message), and push again. A cloud session turns this on by itself.
 
 Then lay the content build over the clone. The content plugin and the tables read out of the load order are built on the box and are not committed (#5191); each merge release keeps the newest as an artifact once its content checks pass, and the harnesses read it:
 
@@ -141,13 +141,13 @@ The branch name is in the status bar at the bottom left. Open the terminal from 
 
 ### Reach the VPS
 
-You do not get the server password. Your PC creates a key and gets a token of its own, and reaches the server through the bridge, so your home address never matters. You send the public line. Patrick adds it and sends you the token.
+You get neither the server password nor a key: since 31 Oct 2026 every job on the box is a verb of the deploy gate, run from your clone with `gh` signed in as somebody who may run workflows in the private ops repository (Patrick's answer A on q-retire-box-keys, #2862).
 
 ```powershell
-.\scripts\vps\Setup-SshKey.ps1
+pwsh scripts/vps/Box-Run.ps1 -Line 'ping'
 ```
 
-The script prints one line that starts with `ssh-ed25519`. Copy that whole line into Discord, and press Enter when it asks for the token. Leave the private key file where the script put it. Once the token comes, run it again and paste it. The whole guide is `docs\BOX-ACCESS.md` in the private ops repo; the reads, the test, and what the VPS is are in [E. VPS](tools.md#e-vps).
+A good answer says `ENDED 0`. The verbs, the reads and what the VPS is are in [E. VPS](tools.md#e-vps), and `docs\BOX-ACCESS.md` in the private ops repo has the machines that hold a key from before.
 
 ## Setting up a machine
 
@@ -179,7 +179,7 @@ the first worked. The nightly does the same into a venv of its own on the VPS,
 because the live bot runs on that box's Python.
 
 Every change goes to the dev channel first. To play on it, switch the launcher:
-on the Play page, the Server dropdown, "Dev". It checks your Discord roles,
+on the Play page, the Realm list, "Dev". It checks your Discord roles,
 then puts the install on the dev channel and takes the dev launcher from
 GitHub; there is no second launcher for dev since #5608. To ship it, this
 machine builds the dev release from a release folder of its own, recorded once
@@ -264,8 +264,9 @@ a build from the clone into the install in one run: the content plugin, the
 recorded SkyMP client, the gamemode and the preflight check when the machine
 has a server build, and the launcher. By default it then publishes the result
 to the dev channel (`Ship.ps1 -Channel dev`), so it needs everything above:
-the VPS access, signing and the dev release folder. It never publishes to
-main. `Install-Everything.cmd -NoShip` only installs, and publishes nothing.
+the VPS access, signing and the dev release folder. That Ship builds from the
+dev folder this machine records, never from the install it just put the
+build in (#4425). It never publishes to main. `Install-Everything.cmd -NoShip` only installs, and publishes nothing.
 The `.cmd` runs `scripts\dev\Install-Thornswood.ps1`, which takes the same
 `-NoShip`, and `-Only` or `-Skip` with the step names its header lists. A PC
 that does not ship needs neither: its first run is the launcher's.
@@ -440,7 +441,7 @@ launcher refuses a Thornswood game folder as Vortex's folder since #2210
 (docs/COLLECTION-REVISION-2.md step 8). A machine that keeps its release
 folder apart from its installs records it once. On One it is `local\release-devbuild` in the
 repository folder since 5 Oct, because Thornswood work on One lives only in
-the repository and the vault (Patrick); give
+the repository (Patrick); give
 the whole path, since every clone and worktree reads what is recorded:
 
 ```
@@ -453,9 +454,8 @@ Check-ShipReady and Build-Generated then take that folder without `-Root`.
 Ship and Check-ShipReady refuse a folder Vortex deploys into, before
 anything is built.
 
-Moving a release folder needs nothing built afterwards: no release carries
-the animation and body files since #3715, and every launcher builds its own
-before Play.
+After a release folder moves, the next Ship from it builds the animation,
+body and outfit files again when its record of them is stale (#4571).
 
 `tests\test-ship-machine.ps1` walks this section: every script it names is
 in the repository with the parameters it is given, the template holds paths

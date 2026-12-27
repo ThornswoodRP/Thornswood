@@ -16,7 +16,7 @@
        failure, not a SKIP that leaves the runtime's files unread.
     3. test-collection-revision-2.ps1, given servers that do not answer: a
        failure naming each, not a SKIP; -Offline still leaves them out.
-    4. test-skyui-menus.js, given a dev install (Where.ps1 InstallDev, so
+    4. test-skyui-menus.js, given an install (Where.ps1 Install, so
        THORNSWOOD_INSTALL moves it) whose game folder has no SkyUI: a failure,
        not a SKIP for a folder it never looked in.
 #>
@@ -134,9 +134,9 @@ try {
 
     # ---- 4. test-skyui-menus: the dev game folder ----------------------------------
     $env:THORNSWOOD_INSTALL = Join-Path $T 'inst'
-    [void](Dir (Join-Path ($env:THORNSWOOD_INSTALL + '-DevBuild') (Join-Path 'Game' 'Data')))
+    [void](Dir (Join-Path $env:THORNSWOOD_INSTALL (Join-Path 'Game' 'Data')))
     $l = Lines (& node (Join-Path $PSScriptRoot 'test-skyui-menus.js') 2>&1 | Out-String)
-    Yes '4. test-skyui-menus looks in the dev install Where.ps1 names' (Any $l ([regex]::Escape($env:THORNSWOOD_INSTALL + '-DevBuild')))
+    Yes '4. test-skyui-menus looks in the install Where.ps1 names' (Any $l ([regex]::Escape($env:THORNSWOOD_INSTALL)))
     Yes '   and fails when its game folder has no SkyUI' (Any $l '^FAIL\s+.*dev game folder.*SkyUI_SE\.bsa')
     Yes '   with no SKIP for it' (-not (Any $l '^SKIP\s+.*dev game folder'))
     if (-not (Any $l '^FAIL\s+.*dev game folder')) { Show $l '(dev game|SKIP)' }

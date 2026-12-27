@@ -134,6 +134,7 @@ if (!PLUGINS) return;
 
 // The form types a fire can be. STAT is in the scan so the unlit versions are
 // seen and counted as dropped rather than silently missing.
+const potBases = new Set();
 const TYPES = ['MSTT', 'ACTI', 'FURN', 'STAT'];
 
 // Rule 1: the flame itself, by model path.
@@ -329,6 +330,11 @@ function walk(b, start, end) {
       } catch (e) { rec = null; }
       if (rec) {
         const s = subrecords(rec);
+        if (type === 'FURN' && /^CraftingCookingPot(?!Invisible)/i.test(s.EDID)) {
+          const idx = (formId >>> 24) & 0xff, local=formId & 0x00ffffff;
+          const file = idx < here.masters.length ? here.masters[idx] : here.file;
+          potBases.add(file.toLowerCase()+':'+local.toString(16));
+        }
         let kind = '';
         let why = '';
         for (let i = 0; i < FLAME_MODELS.length; i++) {
@@ -432,7 +438,7 @@ const REF_DISABLED = 0x800;
 
 // reference desc -> [place, x, y, z, scale, kind], and desc + ' fire' for
 // the fire a station draws (STATION_FIRES).
-const spots = {};
+const spots = {}, pots = {};
 let refsRead = 0;
 
 function refSubs(rec) {
@@ -494,6 +500,9 @@ function walkRefs(b, start, end, masters, self, world, cell) {
         const fk = colon > 0 ? base.slice(colon + 1).toLowerCase() + ':' + base.slice(0, colon) : '';
         const kind = fk ? fireKind[fk] : '';
         const place = world || cell;
+        if (potBases.has(fk) && s.DATA && place && !(flags & (REF_DELETED | REF_DISABLED)))
+          pots[key] = [place,s.DATA[0],s.DATA[1],s.DATA[2]];
+        else delete pots[key];
         delete spots[key + ' fire'];
         if (!kind || !s.DATA || !place || (flags & (REF_DELETED | REF_DISABLED))) {
           delete spots[key];
@@ -535,7 +544,8 @@ Object.keys(spots).forEach(function (k) {
   spotCount++;
   if (/ fire$/.test(k)) { stationFires++; }
 });
-const placed = {};
+const placed = {}, cookingPots = {};
+Object.keys(pots).sort().forEach(function(key){const p=pots[key];(cookingPots[p[0]] || (cookingPots[p[0]]=[])).push(p.slice(1).map(r1));});
 Object.keys(byPlace).sort().forEach(function (p) {
   placed[p] = byPlace[p].sort(function (a, b) {
     for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return a[i] - b[i]; } }
@@ -582,7 +592,8 @@ if (process.exitCode === 1) {
   const changed = TABLES.write('FIRE_SPOTS', {
     reach: REACH.flame,
     inside: INSIDE,
-    items: placed
+    items: placed,
+    cookingPots: cookingPots
   }, TABLES_DIR || undefined);
   console.log((changed ? 'wrote ' : 'already current: ') + spotCount + ' fire spots in ' +
               TABLES.file('FIRE_SPOTS', TABLES_DIR || undefined));

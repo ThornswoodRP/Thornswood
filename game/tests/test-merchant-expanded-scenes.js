@@ -1,6 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module'),crypto=require('node:crypto');
+const orchardFixture=require('../../tests/quest-orchard-fixture');
+const {createQuestOrchardSources}=require('../quest-resource-sources');
+const {createOrchardPlots}=require('../quest-orchard-plots');
 const author=require('../../game/data/merchant-quests.json'),activation=require('../../game/data/merchant-quest-activation.json');
 const rows=activation.killScenes.map(pin=>{
  const row=author.quests.find(row=>row.id===pin.id);
@@ -12,14 +15,14 @@ const rows=activation.killScenes.map(pin=>{
 const published={
  'q-whiterun-tailor-cloth-road':'6f6cf4c63de266dff8edfee2ab72213ed9699756c274004d62f775ec3cbfb68f',
  'q-winterhold-enchanter-coast':'518c9b2210f63ee6ec1b6b6f388c862c6f5ed9dca284dfb21b115f9350928146',
- 'q-rift-tailor-northwind-work':'fcddb1a76415ade5c37bd149b28a0235a90d9a57ffb7c07176a6ccfd6a0ad239',
+ 'q-rift-tailor-northwind-job':'46cf2c99f63637230e6014fb9bb00086ae196d2f533a4dae157d9d53bac6f82b',
  'q-whiterun-enchanter-shimmermist':'402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4'
 };
 for(const [id,hash] of Object.entries(published))assert.equal(activation.killScenes.find(row=>row.id===id)?.sha256,hash);
 const mode=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')),bundleContext={require,Buffer,Uint8Array};
 vm.createContext(bundleContext);
 vm.runInContext(mode.slice(mode.indexOf('// MERCHANT TRADING BUNDLE BEGIN'),mode.indexOf('// MERCHANT TRADING BUNDLE END'))+
- '\nglobalThis.rows=MERCHANT_TRADING.expandedScenes();',bundleContext);
+ '\nglobalThis.rows=MERCHANT_TRADING.expandedScenes();globalThis.orchard=MERCHANT_TRADING.orchardSources();',bundleContext);
 assert.deepEqual(JSON.parse(JSON.stringify(bundleContext.rows)),rows,'the actual hot-reload bundle carries only the reviewed published rows');
 const buildFile=path.join(__dirname,'../../scripts/dev/Build-MerchantTables.js');
 // The builder runs wrapped as node wraps a CommonJS file, so its top-level
@@ -49,9 +52,31 @@ globalThis.fixture={boot,form,clock,fault,npcIds,npcStates,PROP,block,
 const fixture=context.fixture,copy=value=>JSON.parse(JSON.stringify(value));
 const positions=Object.fromEntries(Object.entries(fixture.npcStates).map(([id,row])=>[id,row.pos.slice()]));
 const roster=require('../../game/data/merchant-roster.json').merchants;
+const orchard=bundleContext.orchard;
+const orchardRefs=Array.from(orchard.sources,row=>row.reference).sort();
+function mountOrchard(ctx) {
+ const {mp}=orchardFixture(orchard.sources);
+ const {getIdFromDesc,getDescFromId,get}=ctx.mp;
+ ctx.mp.getIdFromDesc=desc=>mp.getIdFromDesc(desc) ?? getIdFromDesc(desc);
+ ctx.mp.getDescFromId=id=>mp.getDescFromId(id) ?? getDescFromId(id);
+ ctx.mp.get=(id,key)=>mp.get(id,key) ?? get(id,key);
+ ctx.mp.lookupEspmRecordById=mp.lookupEspmRecordById;
+ ctx.mp.getServerSettings=()=>({});
+ ctx.mp.writeFileWhole=()=>{throw new Error('Orchard tests must use the in-memory store');};
+ ctx.require=name=>name==='fs'?{readFileSync(){return JSON.stringify(ctx.questRulesFixture||{leaveSeconds:0,pay:{},revision:0});}}:require(name);
+ ctx.mp.writeFileWhole=(file,value)=>{if(!file.endsWith('guild-quest-rules.json'))throw Error('Unexpected persistent write');ctx.questRulesFixture=JSON.parse(value);};
+ ctx.MERCHANT_TRADING.orchardSources=()=>orchard;
+ ctx.MERCHANT_TRADING.createQuestOrchardSources=createQuestOrchardSources;
+ ctx.MERCHANT_TRADING.orchardPlots={createOrchardPlots,createOrchardStorage:()=>({
+  durable:true,load:()=>({version:1,entries:Object.fromEntries(orchardRefs.map(ref=>[ref,null]))})
+ })};
+}
 function world(reset=true) {
  if(reset){fixture.reset();for(const [id,row] of Object.entries(fixture.npcStates))row.pos=positions[id].slice();}
- const result=fixture.boot(undefined,undefined,rows);
+ const result=fixture.boot(undefined,undefined,rows,mountOrchard);
+ assert.deepEqual(Object.values(result.ctx.__thornswoodQuestOrchardRefs || {}).sort(),orchardRefs,
+  'quest startup registers every laid orchard reference');
+ assert.equal(result.ctx.__thornswoodOrchardPlots?.available(),true,'quest startup loads the orchard plots');
  assert.ok(result.svc,result.logged.join('\n'));
  result.ctx.__questRankRead=()=>({v:1,cls:'miner',prof:'warrior',ranks:{warrior:'master',mage:'master'}});
  result.ctx.__thornswoodMerchantTrade.questRole=id=>roster.find(row=>row.reference===fixture.npcStates[id]?.ref)?.role;
@@ -226,10 +251,9 @@ for(const row of rows) {
  // Every owned target history can coexist with the three original-term
  // records and the largest valid remaining paid list for the 60 gold already held.
  const legacySources=require('../../game/kill-contracts').createKillContracts({mp:w.ctx.mp,
-   population:{keep:require('../../game/data/npc-population.json').npcs.filter(row=>row.keep).map(row=>
-     [row.ref,row.base,row.world||row.cell,row.pos,row.leash,row.returnMinutes,row.role,row.habitat,row.tier,row.cap,row.populationBucket,0,row.species])},
+   population:require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA'),
    raceOf:id=>fixture.npcStates[id].race,identity:()=> 'actor:1'}).rows;
- saved.killHistory={};
+ saved.killHistory={'380b8:Skyrim.esm':Number.MAX_SAFE_INTEGER};
  for(const ref of legacySources.flatMap(row=>row.refs).concat(rows.flatMap(row=>row.targets.map(target=>target.ref))))
    saved.killHistory[ref]=Number.MAX_SAFE_INTEGER;
  assert.equal(Object.keys(saved.killHistory).length,32);
@@ -237,4 +261,29 @@ for(const row of rows) {
  assert.equal(require('../../game/scene-reward-budget').inspect(copy(saved.sceneBudget),now).ok,true);
  console.log('PASS full scene property capacity:',size,'UTF-8 bytes, including1024 retained unknown bytes');
 }
-console.log('PASS shared allowance, recovery, receipt-safe competition, lifecycle and property-capacity boundaries');
+{
+ const w=world(),row=rows[0], original=row.rewardGold;
+ assert.equal(w.take(row).ok,true);
+ assert.equal(w.svc.changeSettings(['pay',row.id,String(original+5),'new']).ok,true);
+ assert.equal(w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id).gold,original);
+ assert.equal(w.svc.changeSettings(['pay',row.id,String(original+10),'live']).ok,true);
+ assert.equal(w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id).gold,original+10);
+ assert.equal(w.svc.changeSettings(['pay',row.id,String(original+15),'new']).ok,true);
+ assert.equal(w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id).gold,original+10);
+ w.defeat(row);
+ assert.equal(w.finish(row).gold,original+10);
+ assert.equal(w.record().sceneBudget.paid[0][1],original+10);
+ assert.equal(w.svc.staffSettings().rows.find(q=>q.id===row.id).gold,original+15);
+ assert.equal(w.svc.changeSettings(['pay',row.id,'151','live']).ok,false);
+}
+{
+ const w=world(),row=rows[0];assert.equal(w.take(row).ok,true);
+ assert.equal(w.svc.changeSettings(['leave','90']).ok,true);
+ assert.equal(w.action('abandon',row).ok,true);
+ const cooldown=w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id);
+ assert.equal(cooldown.state,'cooldown');assert.equal(cooldown.left,true);
+ assert.equal(cooldown.waitUntil,fixture.clock.now+90000);
+ assert.equal(w.take(row).why,'cooldown');fixture.clock.now+=90000;
+ assert.equal(w.take(row).ok,true);
+}
+console.log('PASS shared allowance, recovery, receipt-safe competition, lifecycle and property-capacity boundaries; staff reward revisions and leave timers');

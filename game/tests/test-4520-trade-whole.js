@@ -31,6 +31,7 @@ const observedOfferVersion = require('../../tests/fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 
@@ -109,7 +110,7 @@ function tradeWorld(company) {
       }
     };
   }
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (prop === 'onlinePlayers') { return Object.keys(store).map(Number); }
       const p = store[id];
@@ -143,7 +144,7 @@ function tradeWorld(company) {
       if (!r) { return { record: null }; }
       return { record: { type: r.type, editorId: r.name.replace(/ /g, ''), fields: [{ type: 'FULL', data: r.name }] } };
     }
-  };
+  });
   const said = [];
   const logged = [];
   new Function(
@@ -265,9 +266,9 @@ attempt('E: both piles move in one engine call', function () {
       w.count(B, SWORD) === 1 && w.count(B, LEEK) === 1 && w.count(B, GOLD) === 0);
   yes('E3 one together write, of both packs, and no pack set on its own',
       w.writes.length === 1 && w.writes[0][0] === A && w.writes[0][1] === B && w.lone.length === 0);
-  yes('E4 both are told it traded',
-      w.said.some(function (s) { return s[0] === A && /^Traded\./.test(s[1]); }) &&
-      w.said.some(function (s) { return s[0] === B && /^Traded\./.test(s[1]); }));
+  yes('E4 the completed trade stays out of chat and goes to the server log',
+      !w.said.some(function (s) { return /^Traded\./.test(s[1]); }) &&
+      w.logged.some(function (line) { return /traded: .*Iron Sword.*for.*50 gold/i.test(line); }));
 });
 
 // ------------------------------------------- F. a sale to a worker, whole --

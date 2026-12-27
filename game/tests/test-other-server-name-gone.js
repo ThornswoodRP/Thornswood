@@ -36,6 +36,11 @@
 //   - A plugin (.esp, .esm, .esl): its header and every record, compressed
 //     records inflated first, all of them, in any case. That is where the
 //     short forms last lived, on 33 editor ids and one attached script.
+//     A dead body's pose (XRGD: 28 bytes a bone, its number, three unused
+//     bytes and six floats) holds no text, so all but the numbers are blanked
+//     first: any three letters turn up there by chance (measured 23 December:
+//     the three letter form in the unused bytes of one body Dawnguard.esm
+//     places, in each of the four copies of its dungeon).
 //   - Pictures, video, sound and fonts: the name and the six letter form, as
 //     single bytes and as UTF-16. Not the three letter form: these are
 //     compressed or pixel data, where three letters turn up by chance
@@ -49,6 +54,13 @@
 //     chance (measured 16 November: 13 of revision 8's 35,443 hold the
 //     three letter form, in mixed case), so those are blanked first, as a
 //     PEM block is.
+//   - site/lib/picture-codecs.js (#5279): the site's picture codecs, each a
+//     package's file written as base64, where any three letters turn up by
+//     chance (measured 14 December: the three letter form twice, in mixed
+//     case). Each piece is blanked in the text, as a PEM block is, and
+//     searched decoded instead, as the file it is, all of them, as single
+//     bytes and as UTF-16, in any case, its WebAssembly as strictly as any
+//     other program.
 //   - Every other binary file (meshes, interface files, programs): all of
 //     them, as single bytes and as UTF-16, in any case.
 //   - Thornswood-Last.esp, which no repository holds since #2791 step 3: it
@@ -135,6 +147,23 @@ yes('a PEM block is blanked and nothing else is',
       .split('\n').length === 6 &&
     new RegExp(ALL_SRC, 'gi').exec(withoutPem('a\n-----BEGIN CERTIFICATE-----\nAB' + SHORT3 + 'Z\n-----END CERTIFICATE-----\n' + SHORT3 + '\n')).index > 40);
 
+// A record's fields with every body pose blanked, at the same length.
+// A pose that is not whole 28 byte rows is no pose, and is left to be searched.
+function withoutPoses(data) {
+  let out = data, p = 0, big = 0;
+  while (p + 6 <= data.length) {
+    const tag = data.toString('latin1', p, p + 4);
+    let size = data.readUInt16LE(p + 4);
+    if (tag === 'XXXX') { big = data.readUInt32LE(p + 6); p += 6 + size; continue; }
+    if (big) { size = big; big = 0; }
+    if (tag === 'XRGD' && size > 0 && size % 28 === 0 && p + 6 + size <= data.length) {
+      if (out === data) out = Buffer.from(data);
+      for (let row = p + 6; row < p + 6 + size; row += 28) out.fill(0, row + 1, row + 28);
+    }
+    p += 6 + size;
+  }
+  return out;
+}
 // A plugin's header and every record, compressed ones inflated, as one string.
 // Null when it does not read as records, which is itself a finding.
 function pluginText(buf) {
@@ -149,7 +178,8 @@ function pluginText(buf) {
         if (tag === 'GRUP') { walk(p + 24, p + size); p += size; continue; }
         const raw = buf.subarray(p + 24, p + 24 + size);
         parts.push(buf.subarray(p, p + 24));
-        parts.push((buf.readUInt32LE(p + 8) & 0x00040000) ? zlib.inflateSync(raw.subarray(4)) : raw);
+        const data = (buf.readUInt32LE(p + 8) & 0x00040000) ? zlib.inflateSync(raw.subarray(4)) : raw;
+        parts.push(tag === 'ACHR' || tag === 'REFR' ? withoutPoses(data) : data);
         p += 24 + size;
       }
       if (p !== end) throw new Error('a group does not add up');
@@ -194,6 +224,43 @@ yes('an xxHash64 in base64 is blanked and nothing else is',
     withoutHashes('{"Hash":"NW\\u002Bt1' + SHORT3 + 'eQY=","To":"' + SHORT3 + '"}').indexOf(SHORT3) === withoutHashes('{"Hash":"NW\\u002Bt1' + SHORT3 + 'eQY=","To":"' + SHORT3 + '"}').lastIndexOf(SHORT3) &&
     withoutHashes('"' + SHORT3.toUpperCase() + 'FbvVgYZk="').toLowerCase().indexOf(SHORT3) < 0 && withoutHashes('"a path, not a hash="') === '"a path, not a hash="');
 
+// The codec module's pieces: each a quoted base64 string after "base64:".
+// withoutCodecs blanks them to as many spaces, so line numbers still match;
+// codecPieces gives each decoded, with the line it starts on.
+const CODECS = 'site/lib/picture-codecs.js';
+const CODEC_PIECE = /(base64: ')([A-Za-z0-9+\/=]*)(')/g;
+function withoutCodecs(s) {
+  return s.replace(CODEC_PIECE, function (all, a, b64, z) { return a + ' '.repeat(b64.length) + z; });
+}
+function codecPieces(s) {
+  const out = [];
+  let m;
+  CODEC_PIECE.lastIndex = 0;
+  while ((m = CODEC_PIECE.exec(s)) !== null) out.push({ line: lineOf(s, m.index), bytes: Buffer.from(m[2], 'base64') });
+  return out;
+}
+// Every spelling and both short forms, folded to lower case byte by byte (A
+// to Z only), as single bytes and as UTF-16. Each form found is one hit.
+function bytesHits(buf, forms) {
+  const low = Buffer.from(buf);
+  for (let i = 0; i < low.length; i++) if (low[i] >= 65 && low[i] <= 90) low[i] += 32;
+  const found = [];
+  forms.forEach(function (sp) {
+    if (low.indexOf(Buffer.from(sp, 'latin1')) >= 0) found.push('as bytes');
+    if (low.indexOf(Buffer.from(sp, 'utf16le')) >= 0) found.push('as UTF-16');
+  });
+  return found;
+}
+{
+  const planted = "    base64: '" + Buffer.from('ab' + SHORT3.toUpperCase() + 'c').toString('base64') + "'\n    base64: 'QV" + SHORT3 + "Q='\n";
+  const blank = withoutCodecs(planted);
+  yes('a codec piece is blanked in the text and nothing else is',
+      blank.split('\n').length === 3 && !new RegExp(ALL_SRC, 'i').test(blank) && blank.indexOf("    base64: '") === 0);
+  const pieces = codecPieces(planted);
+  yes('  and found decoded, with the line it starts on',
+      pieces.length === 2 && pieces[0].line === 1 && pieces[1].line === 2 &&
+      bytesHits(pieces[0].bytes, [SHORT3]).length === 1 && bytesHits(pieces[1].bytes, [SHORT3]).length === 0);
+}
 function searchModlist(rel, buf) {
   let entries;
   try { entries = zipEntries(buf); } catch (e) { hits.push(rel + ' (a modlist that does not read as a zip, so it could not be searched: ' + e.message + ')'); return; }
@@ -244,22 +311,24 @@ searched.forEach(function (rel) {
   }
   if (buf.indexOf(0) < 0) {
     text++;
-    const s = withoutPem(buf.toString('utf8'));
+    let s = withoutPem(buf.toString('utf8'));
+    if (rel === CODECS) {
+      codecPieces(s).forEach(function (p) {
+        bytesHits(p.bytes, SPELLINGS.concat([SHORT6, SHORT3])).forEach(function (how) {
+          hits.push(rel + ':' + p.line + ' (its codec piece, decoded, ' + how + ')');
+        });
+      });
+      s = withoutCodecs(s);
+    }
     ALL.lastIndex = 0;
     while ((m = ALL.exec(s)) !== null) hits.push(rel + ':' + lineOf(s, m.index) + '  ' + JSON.stringify(m[0]));
     return;
   }
   binary++;
-  // Folded to lower case byte by byte (A to Z only), then searched natively
-  // for every spelling, as single bytes and as UTF-16: a string of a large
+  // Searched natively for every spelling (bytesHits): a string of a large
   // video is slow to build and search with a regular expression.
-  const low = Buffer.from(buf);
-  for (let i = 0; i < low.length; i++) if (low[i] >= 65 && low[i] <= 90) low[i] += 32;
   const forms = SPELLINGS.concat([SHORT6]).concat(MEDIA.test(rel) ? [] : [SHORT3]);
-  forms.forEach(function (sp) {
-    if (low.indexOf(Buffer.from(sp, 'latin1')) >= 0) hits.push(rel + ' (binary, as bytes)');
-    if (low.indexOf(Buffer.from(sp, 'utf16le')) >= 0) hits.push(rel + ' (binary, as UTF-16)');
-  });
+  bytesHits(buf, forms).forEach(function (how) { hits.push(rel + ' (binary, ' + how + ')'); });
 });
 
 yes('read the tracked and laid text files (' + text + '), plugins (' + plugins + ') and other binary files (' + binary + '), the build\'s ' + laid.length + ' among them',
@@ -269,6 +338,18 @@ if (last.buf) { searchPlugin('Thornswood-Last.esp (made from game/data/last-plug
 else { console.log('SKIP  Thornswood-Last.esp: ' + last.why); }
 hits.forEach(function (h) { console.log('      ' + h); });
 yes('no tracked file names the server the content plugin was salvaged from, or its short forms (' + hits.length + ' found)', hits.length === 0);
+
+// A body's pose is blanked, and nothing else of its record is.
+{
+  const sub = function (tag, data) { const h = Buffer.alloc(6); h.write(tag, 0, 'latin1'); h.writeUInt16LE(data.length, 4); return Buffer.concat([h, data]); };
+  const pose = Buffer.alloc(56); pose.write(SHORT3, 29, 'latin1'); pose.write(SHORT3, 40, 'latin1');
+  const named = sub('EDID', Buffer.from(SHORT3 + 'Body\x00', 'latin1'));
+  const count = function (b) { return (b.toString('latin1').match(new RegExp(ALL_SRC, 'gi')) || []).length; };
+  const body = Buffer.concat([named, sub('XRGD', pose), sub('XEMI', Buffer.from(SHORT3 + 'a', 'latin1'))]);
+  const read = withoutPoses(body);
+  yes('a body\'s pose is blanked and nothing else of its record is', count(body) === 4 && count(read) === 2 && read.length === body.length);
+  yes('  and one that is not whole rows is still searched', count(withoutPoses(sub('XRGD', Buffer.from(SHORT3, 'latin1')))) === 1);
+}
 
 // The plugin reader finds a short form inside a compressed record, where a
 // byte search of the file cannot see it.

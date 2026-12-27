@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const ctx={Map,Set,Number,JSON,require};vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),source.indexOf('// NPC MERCHANT PURSES END')),ctx);
@@ -10,8 +11,8 @@ function make(entry,marker={version:1,worldMode:'alpha'}) {
   const data={keep:[['2:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
     merchantHistory:[['1:Skyrim.esm','a:Skyrim.esm'],['2:Skyrim.esm','a:Skyrim.esm']],merchantRoster:marker};
   const ledger={version:2,entries:{'1:Skyrim.esm':null,'2:Skyrim.esm':entry}};
-  const api={makeProperty(){},getIdFromDesc:desc=>parseInt(desc,16),get(){throw Error('no actor access during admission');},
-    getNpcAIState(){throw Error('no actor access during admission');},set(){writes++;}};
+  const api=standInEngine({makeProperty(){},getIdFromDesc:desc=>parseInt(desc,16),get(){throw Error('no actor access during admission');},
+    getNpcAIState(){throw Error('no actor access during admission');},set(){writes++;}});
   const service=ctx.createNpcMerchantPurses(api,data,{load:()=>copy(ledger),save(){writes++;},durable:true,namespace:{}});
   assert.equal(writes,0,'admission performs no grants or projections');
   return service;
@@ -21,7 +22,7 @@ for(const marker of [null,{},true,{version:1,worldMode:'new'},{version:1,worldMo
   assert.throws(()=>make(copy(state),marker),/roster/i);
 assert.deepEqual(copy(make(copy(state)).read(2)),state,'depleted state and saved metadata survive activation admission');
 assert.throws(()=>require('../../game/merchant-trading').installMerchantTrading({
-  mp:{getIdFromDesc:()=>1,makeProperty(){throw Error('panel registration failure');}},
+  mp:standInEngine({getIdFromDesc:()=>1,makeProperty(){throw Error('panel registration failure');}}),
   catalog:{byRef:{}},purses:{},g:{},suspended:true
 }),/panel registration failure/,'failed panel registration must not become a usable controller');
 const {createRequire}=require('node:module');
@@ -41,7 +42,7 @@ vm.runInContext(fs.readFileSync(tradingFixture,'utf8').split('const roleMarket='
 }
 {
   let reads=0;
-  const mp={makeProperty(){},getIdFromDesc:()=>1};
+  const mp=standInEngine({makeProperty(){},getIdFromDesc:()=>1});
   for(const name of ['validateInventoryTransaction','compareAndSetInventory','getInventoryReceipt',
       'getSavedInventoryReceipt','getNpcAIState','getDescFromId','get']) mp[name]=()=>true;
   const purses={durable:true,namespace:'dev:timer',read:()=>null,compareAndCommit(){},
@@ -95,7 +96,7 @@ for(const boundary of [1]) {
 }
 
 for(const fails of [false,true]) {
-  const mp={makeProperty(){},getIdFromDesc:()=>1};
+  const mp=standInEngine({makeProperty(){},getIdFromDesc:()=>1});
   for(const name of ['validateInventoryTransaction','compareAndSetInventory','getInventoryReceipt',
       'getSavedInventoryReceipt','getNpcAIState','getDescFromId','get'])mp[name]=()=>true;
   const purses={durable:true,namespace:'dev:teardown-test',read:()=>null,compareAndCommit(){},pendingRecords:()=>[]};

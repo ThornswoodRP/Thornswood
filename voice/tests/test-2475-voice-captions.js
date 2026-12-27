@@ -175,11 +175,11 @@ async function join(svc, profileId, name) {
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; svc.socks.push(c); done(c); }
       if (m.t === 'caption') { c.caps.push(m); }
     };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 const send = (c, m) => c.ws.send(JSON.stringify(m));
@@ -252,8 +252,8 @@ function words() {
 // ----------------------------------------------------------------- off ----
 async function off() {
   console.log('');
-  console.log('THORNSWOOD_CAPTIONS unset, which is how every service is left until #2475 is decided:');
-  const svc = await service(null);
+  console.log('THORNSWOOD_CAPTIONS=off:');
+  const svc = await service('off');
   try {
     const a = await join(svc, 101, 'Aela');
     await join(svc, 104, 'Dagny');

@@ -21,11 +21,10 @@
                     ops repository, ThornswoodRP/Thornswood-Ops, since
                     this one went public (#4013, Patrick's A on #3685).
                     records/build-runners.json is the build cap
-                    (#2994). A record may also list off-box runners by
-                    name (offBox, thornswood-pr-*), which carry its label
-                    too (build runners on One, 26 Oct 2026); they never
-                    carry thornswood-vps, so box-only jobs never reach
-                    them. It stops for a record whose runners GitHub does
+                    (#2994). A runner the box does not number (One's
+                    thornswood-pr-*, which a record could list by name
+                    until One's runners went, #9159) carries no record's
+                    label. It stops for a record whose runners GitHub does
                     not have, since every job asking for its label would
                     then wait for a runner that never comes. A label of
                     our own that no record names any more comes off every
@@ -356,9 +355,6 @@ function checkRecords(records) {
     if (!nums.length) throw new Error(r.file + ' lists no runners, so no job asking for ' + label + ' could ever run');
     if (nums.some(n => !Number.isInteger(n) || n < 1)) throw new Error(r.file + ' lists a runner that is not a number from 1');
     if (new Set(nums).size !== nums.length) throw new Error(r.file + ' lists a runner twice');
-    const off = Array.isArray(r.offBox) ? r.offBox : [];
-    if (off.some(n => !/^thornswood-pr-[a-z0-9-]{1,40}$/.test(String(n)))) throw new Error(r.file + ' lists an off-box runner whose name is not thornswood-pr-<machine>[-<n>]');
-    if (new Set(off).size !== off.length) throw new Error(r.file + ' lists an off-box runner twice');
   }
 }
 
@@ -368,26 +364,22 @@ function checkRecords(records) {
 function planLabels(record, runners) {
   const label = record.label;
   const want = record.runners;
-  const offBox = Array.isArray(record.offBox) ? record.offBox : [];
   const changes = [];
   const lines = [];
   let carry = 0;
   for (const r of runners) {
     const n = runnerNumber(r.name);
     const has = (r.labels || []).some(l => l.name === label);
-    // An off-box runner carries it only by its name in the record, and never
-    // one that carries thornswood-vps too, which would take box-only jobs.
-    const vps = (r.labels || []).some(l => l.name === 'thornswood-vps');
-    const should = (n > 0 && want.indexOf(n) >= 0) || (n === 0 && !vps && offBox.indexOf(r.name) >= 0);
+    // Only a box runner the record numbers carries it: One's runners, which a
+    // record could name until they and their drive went (#9098, #9159), are
+    // gone, and any runner not numbered here has it taken off.
+    const should = n > 0 && want.indexOf(n) >= 0;
     if (should) carry++;
     if (has && !should) changes.push({ id: r.id, name: r.name, do: 'take off' });
     else if (should && !has) changes.push({ id: r.id, name: r.name, do: 'put on' });
   }
   for (const n of want) {
     if (!runners.some(r => runnerNumber(r.name) === n)) lines.push('runner ' + n + ' is in ' + record.file + ' but not registered on GitHub');
-  }
-  for (const name of offBox) {
-    if (!runners.some(r => r.name === name)) lines.push('off-box runner ' + name + ' is in ' + record.file + ' but not registered on GitHub');
   }
   const refuse = carry ? '' : 'no runner ' + record.file + ' lists is registered on GitHub, so every job asking for ' + label + ' would wait for a runner that never comes';
   return { changes, lines, refuse };
@@ -695,7 +687,7 @@ async function mainRecords(token) {
     let j;
     try { j = JSON.parse(Buffer.from(got.body.content, 'base64').toString('utf8').replace(/^﻿/, '')); }
     catch (e) { throw new Error('records/' + f.name + ' on main is not JSON'); }
-    out.push({ file: 'records/' + f.name, label: String(j.label || '').trim(), runners: Array.isArray(j.runners) ? j.runners.map(Number) : [], offBox: Array.isArray(j.offBox) ? j.offBox.map(String) : [] });
+    out.push({ file: 'records/' + f.name, label: String(j.label || '').trim(), runners: Array.isArray(j.runners) ? j.runners.map(Number) : [] });
   }
   return out;
 }
@@ -1179,14 +1171,19 @@ const BOT_FILE = 'github-token.json';
    App already holds, every BOT_EVERY seconds for the hour GitHub gives it,
    into FOR_SITE, which only SYSTEM, Administrators, this task and the site's
    own task may read (Install-AdminService.ps1). site\lib\feed.js reads it at
-   each call. */
-const SITE_PERMISSIONS = { contents: 'read' };
+   each call. Deployments read too (#8474): the Downloads page hands out each
+   channel's setup program only from a Release that channel's server runs,
+   which the newest successful Deployment to Dev or Main says, as the
+   launcher's update check reads it (#6210). Those Deployments are public on
+   this repository already; the App holds Deployments write for the deploy
+   agent, so read asks nothing new of the installation. */
+const SITE_PERMISSIONS = { contents: 'read', deployments: 'read' };
 
 // What each token is for: its folder, its permissions and what the log and
 // a refusal call it.
 const TOKENS = {
   bot: { dir: () => FOR_BOT, permissions: BOT_PERMISSIONS, what: 'issues', grant: 'Issues write', said: '' },
-  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents', grant: 'Contents read', said: '' }
+  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents and deployments', grant: 'Contents read and Deployments read', said: '' }
 };
 
 function tokenLog(kind, line) {

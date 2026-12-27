@@ -104,17 +104,19 @@ public static class ServerPlugins
     /// from its recipe into stage\plugins, and returns them as repository
     /// style paths under the server's root ("plugins/Thornswood-Content.esp")
     /// to the staged files. The Last plugin reads the staged content plugin
-    /// first, then the server's own plugins; its string tables come loose or
+    /// first, then adds, the folder the plugins the Release's load order adds
+    /// are staged in (ServerOrder.Stage; "" for none), then the server's own
+    /// plugins; its string tables come loose or
     /// out of the archives of gameData and then of those folders, in name
     /// order as if they were one Data folder (last_recipe.py, Folders).
     /// Throws InvalidDataException with the reason when it cannot be made.</summary>
-    public static Dictionary<string, string> Stage(string root, string stage, Want w, string gameData, Action<string> log)
+    public static Dictionary<string, string> Stage(string root, string stage, Want w, string gameData, Action<string> log, string adds = "")
     {
         var into = Path.Combine(stage, Dir);
         Directory.CreateDirectory(into);
         var content = Path.Combine(into, Content);
         Files.WriteWhole(content, w.ContentBytes);
-        var datas = new[] { into, Path.Combine(root, Dir) };
+        var datas = new[] { into, adds, Path.Combine(root, Dir) }.Where(d => d != "").ToArray();
         var tables = new[] { gameData }.Concat(datas).Where(d => d != "").ToArray();
         byte[] made;
         try { made = Thornswood.LastPlugin.Apply(w.Recipe, s => s.IsTable ? Table(tables, s.Name) : Plugin(datas, s.Name)); }

@@ -53,9 +53,8 @@
     Heavy   25% more on the next power attack within 8 seconds. Applied here,
             by taking a quarter again of what that hit took.
     Break   the next hit within 8 seconds staggers. Sent to a person's own
-            game with Debug.SendAnimationEvent; a creature is animated by
-            whoever hosts it and the server cannot reach that machine, so a
-            creature takes no stagger yet.
+            game with Debug.SendAnimationEvent, and to whoever hosts a
+            creature with the engine's staggerNpc.
     Wreck   50% more on the next power attack within 8 seconds, and it
             staggers, both as above.
 
@@ -318,6 +317,12 @@
   function engineMost(actorId, which) {
     var at = Object.prototype.hasOwnProperty.call(ENGINE_MOST, which) ? ENGINE_MOST[which] : null;
     if (!at) { return 0; }
+    if ('getPlayerBaseValues' in mp && typeof mp.getPlayerBaseValues === 'function') {
+      try {
+        var resolved = mp.getPlayerBaseValues(actorId);
+        if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
+      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+    }
     var raceId = 0, baseId = 0;
     try {
       var r = mp.callPapyrusFunction('method', 'Actor', 'GetRace', selfOf(actorId), []);
@@ -384,21 +389,24 @@
     already counts (samePartyNear), so the two rows agree on who they guard.
     0 when nobody in your party is that near.
   */
-  function coverWho(actorId) {
+  function coverChoices(actorId) {
     var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return 0; }
-    var best = 0, bestD = Infinity;
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+    var result = [];
     var mine = null;
-    try { mine = mp.get(actorId, 'pos'); } catch (e) { return 0; }
+    try { mine = mp.get(actorId, 'pos'); } catch (e) { return []; }
+    var social = g.__thornswoodSocial;
     for (var i = 0; i < online.length; i++) {
       var id = online[i];
-      if (id === actorId || deadOf(id) || !samePartyNear(actorId, id, MANEUVERS.cover.metres)) { continue; }
-      var q = null;
+      if (id === actorId || deadOf(id) || !samePartyNear(actorId, id, MANEUVERS.cover.metres)) continue;
+      var q;
       try { q = mp.get(id, 'pos'); } catch (e) { continue; }
-      var d = (q[0] - mine[0]) * (q[0] - mine[0]) + (q[1] - mine[1]) * (q[1] - mine[1]) + (q[2] - mine[2]) * (q[2] - mine[2]);
-      if (d < bestD) { bestD = d; best = id; }
+      var d = Math.sqrt((q[0] - mine[0]) * (q[0] - mine[0]) + (q[1] - mine[1]) * (q[1] - mine[1]) + (q[2] - mine[2]) * (q[2] - mine[2]));
+      var pid = social.profileOf(id);
+      var label = social.nameSeenBy ? social.nameSeenBy(actorId, id) : nameOf(id);
+      if (pid) result.push({ id: id, profile: pid, name: label, metres: Math.round(d / UNITS_PER_METRE * 10) / 10 });
     }
-    return best;
+    return result.sort(function (a, b) { return a.metres - b.metres; });
   }
 
   /*
@@ -436,19 +444,14 @@
       var key = ORDER[i];
       if (!mine[key]) { continue; }
       var m = MANEUVERS[key];
-      var row = { key: key, name: m.name, stamina: m.stamina, cooldown: m.cooldown, ready: !(readyAt(actorId, key) > t) };
-      /*
-        PLANT IS ON, for the front plugin, which refuses every stagger on
-        the person's own machine while it is (#1386). on moves twice a use,
-        like ready: the start redraws (push in use) and so does the end
-        (tick). seconds never moves; it is how long the front holds it if
-        the end never reaches it.
-      */
-      if (key === 'plant') {
-        var rec = onOf(actorId, false);
-        row.seconds = m.seconds;
-        if (rec && rec.plant && rec.plant > t) { row.on = true; }
-      }
+      var rec = onOf(actorId, false);
+      var until = rec && (key === 'cover' ? rec.cover && rec.cover.until : rec[key]);
+      var row = { key: key, name: m.name, stamina: m.stamina, cooldown: m.cooldown, seconds: m.seconds,
+        ready: !(readyAt(actorId, key) > t), waitMs: Math.max(0, readyAt(actorId, key) - t), activeMs: Math.max(0, (until || 0) - t) };
+      if (row.activeMs) row.on = true;
+      // A row off the half they did not pick says which half it is.
+      if (m.half !== s.half) row.half = HALF_NAME[m.half];
+      if (key === 'cover') row.choices = coverChoices(actorId);
       out.push(row);
     }
     return out.length ? out : null;
@@ -460,8 +463,8 @@
     wall: 'Wall, for 10 seconds. You, and your party within 3 metres of you, take 20% less damage.',
     rush: 'Rush: +4 speed for 5 seconds.',
     heavy: 'Heavy. Your next power attack in the next 8 seconds deals 25% more.',
-    'break': 'Break. Your next hit in the next 8 seconds staggers a person. Staggering a creature is not in the game yet.',
-    wreck: 'Wreck. Your next power attack in the next 8 seconds deals 50% more, and staggers a person. Staggering a creature is not in the game yet.'
+    'break': 'Break. Your next hit in the next 8 seconds staggers a person or a creature.',
+    wreck: 'Wreck. Your next power attack in the next 8 seconds deals 50% more, and staggers a person or a creature.'
   };
 
   /** What you hold and when each is ready, for a /maneuver with no name. */
@@ -484,7 +487,7 @@
 
   /** /maneuver <name>, as the maneuver panel sends it. Answers the line to
       say, always. */
-  function use(actorId, word) {
+  function use(actorId, word, targetProfile) {
     var key = String(word || '').trim().toLowerCase();
     var ch = g.__thornswoodCharacter;
     if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Tell staff with /helpme.'; }
@@ -505,7 +508,16 @@
       if (!partyOfActor(actorId)) {
         return 'Cover is for somebody in your party, and you are not in one. Nothing happens.';
       }
-      who = coverWho(actorId);
+      var choices = coverChoices(actorId);
+      if (targetProfile !== undefined && targetProfile !== '') {
+        var target = Number(targetProfile);
+        var picked = choices.find(function (c) { return c.profile === target; });
+        if (!picked) return 'That party member is no longer within 3 metres. Nothing happens.';
+        who = picked.id;
+      } else if (choices.length) {
+        // Compatibility with the previous client; current panels always pick.
+        who = choices[0].id;
+      }
       if (!who) { return 'Cover is for somebody in your party within 3 metres of you, and nobody is. Nothing happens.'; }
     }
     var paid = spend(actorId, m.stamina);
@@ -523,7 +535,7 @@
       ST.block[actorId] = false;
       mlog(actorId.toString(16), 'Cover on', who.toString(16));
       push(actorId);
-      return 'Cover on ' + nameOf(who) + ', of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.';
+      return 'Cover on ' + (g.__thornswoodSocial.nameSeenBy ? g.__thornswoodSocial.nameSeenBy(actorId, who) : nameOf(who)) + ', of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.';
     }
     rec[key] = t + m.seconds * 1000;
     mlog(actorId.toString(16), m.name);
@@ -631,9 +643,9 @@
     beside mp.onCraft), the way the weather half writes NEEDS.wear.woven.mark.
     The two marks differ, so a garment carries one half and never both: the
     needs block reads only its own. One worn is enough and two do not give
-    back 20%. A piece with an enchantment on it is not one, for the reason
-    the needs block gives: anybody can name a piece at the enchanting table,
-    and the engine only enchants a plain one, which a woven garment is not.
+    back 20%. A name typed at the enchanting table never makes one, for the
+    reason the needs block gives (the engine names what is worn as the pack
+    names it, #4707), so an enchanted lined garment is still lined.
     Only a person's clothes count, the way only a person's gear wears.
   */
   var WOVEN = { mark: 'Master-Lined ', less: 0.1 };
@@ -655,7 +667,7 @@
     var worn = wornBy(target);
     for (var i = 0; i < worn.length; i++) {
       var e = worn[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(WOVEN.mark) === 0) { return WOVEN.less; }
     }
     return 0;
@@ -830,11 +842,16 @@
     Debug.SendAnimationEvent in the fork runs on the machine of the actor it
     names, and only when that actor is somebody's own character
     (SpSnippet::Execute returns for anything else). A person hit by Break or
-    Wreck staggers in their own game; a creature does not yet. Plant refuses
-    this stagger, and so does Unshakeable while the person blocks (#1385).
+    Wreck staggers in their own game; a creature is staggered by the engine's
+    staggerNpc, on the machine that hosts it. Plant refuses this stagger, and
+    so does Unshakeable while the person blocks (#1385).
   */
   function staggerOf(target) {
-    if (!personOf(target) || deadOf(target)) { return; }
+    if (deadOf(target)) return;
+    if (!personOf(target)) {
+      try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
+      return;
+    }
     var rec = onOf(target, false);
     if (rec && rec.plant && rec.plant > now()) { return; }
     if (unshaken(target)) { return; }
@@ -881,6 +898,7 @@
       var h = share(target, 'health');
       if (list.length && list[list.length - 1].after === null) { list[list.length - 1].after = h; }
       var change = 0, killer = 0, stagger = false, tired = 0;
+      var usedBy = new Set();
       for (var i = 0; i < list.length; i++) {
         var e = list[i];
         var took = e.before - e.after;
@@ -895,12 +913,14 @@
         // The reduction belongs to the defender, regardless of who now owns
         // the attacker's ID. Only the attacker's effects need this identity.
         if (!e.identity || MERCHANT_TRADING.actorIdentity(mp, e.by) !== e.identity) { continue; }
+        if (e.used && e.used.length) usedBy.add(e.by);
         if (e.more) { change -= took * e.more; killer = e; }
         if (e.stagger) { stagger = true; }
       }
       if (h > 0 && change !== 0) { setHealth(target, h, change, killer); }
       if (tired > 0) { tire(target, tired); }
       if (stagger) { staggerOf(target); }
+      usedBy.forEach(function (id) { if (onlineOf(id)) push(id); });
     }
   }
 
@@ -1008,6 +1028,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   if (hurt && hurt.blow) {
     try { hurt.blow(targetId, aggressor, source, projectile, power, sneak, bash, blocked); }
     catch (e) { log('injury: the blow threw:', e); }
+  }
+  // A blow on a werewolf (#9579): silver wounds stay, the rest mend. In the
+  // werewolf wounds block, measured on the next turn, on its own.
+  var wolf = globalThis.__thornswoodWerewolf;
+  if (wolf && wolf.hit) {
+    try { wolf.hit(targetId, aggressor, source); } catch (e) { log('werewolf: the hit threw:', e); }
   }
 });
 // ==== end thornswood warrior maneuvers ====

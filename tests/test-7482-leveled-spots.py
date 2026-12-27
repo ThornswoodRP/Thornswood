@@ -16,7 +16,12 @@ the game:
   2  the base is the picked creature, in the base's own place, and the list's
      head the spot placed is named nowhere, so it makes no master;
   3  a field the copy does not know, and a record with no base or no
-     position, stop the build.
+     position, stop the build;
+  4  a parent won by a plugin policy never copies from is copied only when
+     the record below it says the same;
+  5  a spot keeps every NPC of its chain that owns something of its own
+     (#9465), copied as the plugin's own records, the list's step aimed at
+     the pick, and places the pick itself only when its NPCs own nothing.
 
     python tests/test-7482-leveled-spots.py
 
@@ -87,6 +92,11 @@ FIELDS = [
     (b'VMAD', VMAD),
     (b'NAME', u32(HEAD)),
     (b'XEZN', u32(0x01000800)),
+    (b'XPRD', struct.pack('<f', 1.75)),
+    (b'XPPA', b''),
+    (b'INAM', u32(0x02000500)),
+    (b'PDTO', u32(0) + u32(0x02000400)),
+    (b'PDTO', u32(1) + b'ATCK'),
     (b'XLCM', struct.pack('<i', 2)),
     (b'XLKR', u32(0x0000ABCD) + u32(0x02001234)),
     (b'XAPD', bytes([1])),
@@ -138,6 +148,10 @@ yes('1 the script stays, its object property moved',
 yes('1 the editor id, level, scale, activate flags and position are the record\'s own bytes',
     all(got[t] == b for t, b in FIELDS if t in (b'EDID', b'XLCM', b'XSCL', b'XAPD', b'DATA')))
 
+yes('1 the patrol keeps idle time and marker, remaps references and keeps the subtype',
+    got[b'XPRD'] == struct.pack('<f', 1.75) and got[b'XPPA'] == b'' and got[b'INAM'] == u32(own | 0x500) and
+    [b for t, b in pairs if t == b'PDTO'] == [u32(0) + u32(own | 0x400), u32(1) + b'ATCK'])
+
 # 2
 yes('2 the base is the picked creature, where the base was',
     got[b'NAME'] == u32((idx['skyrim.esm'] << 24) | 0x023AB9) and tags.index(b'NAME') == 2)
@@ -148,13 +162,132 @@ yes('2 the head the spot placed (here one of the plugin\'s own) is named nowhere
     rn2.named == {'skyrim.esm'})
 
 # 3
-odd = Source(bl.pack_subrecords(FIELDS[:-1] + [(b'XRGD', b'\x00' * 28), FIELDS[-1]]))
+odd = Source(bl.pack_subrecords(FIELDS[:-1] + [(b'XQQQ', b'\x00' * 28), FIELDS[-1]]))
 yes('3 a field the copy does not know stops the build',
-    'XRGD, which this does not know how to copy' in stops(made, odd))
+    'XQQQ, which this does not know how to copy' in stops(made, odd))
 yes('3 a record with no base stops the build',
     'one base and its position' in stops(made, Source(bl.pack_subrecords([f for f in FIELDS if f[0] != b'NAME']))))
 yes('3 a record with no position stops the build',
     'one base and its position' in stops(made, Source(bl.pack_subrecords([f for f in FIELDS if f[0] != b'DATA']))))
+
+bad_topic = Source(bl.pack_subrecords(FIELDS + [(b'PDTO', u32(2) + u32(1))]))
+yes('3 unknown patrol-topic encodings stop instead of copying old IDs',
+    'unknown patrol topic type' in stops(made, bad_topic))
+
+# 4: a winning restricted parent is not emitted. Compare the logical data,
+# including the CELL name after localization, before choosing either source.
+def parent(name, pairs, flags=0, localised=False):
+    source = Source(bl.pack_subrecords(pairs))
+    source.name = name
+    source.localised = localised
+    return source, bl.Entry(b'CELL', flags, 0x900, 0, 0, (None, None, 0, None, None), 0)
+
+cell = [(b'EDID', b'SleepingTreeCave01\x00'), (b'FULL', u32(1)), (b'DATA', b'\x01\x00')]
+allowed, a = parent('Skyrim.esm', cell, localised=True)
+restricted, r = parent('Blocked.esp', [cell[0], (b'FULL', b'Sleeping Tree Cave\x00'), cell[2]])
+altered, changed = parent('Blocked.esp', [cell[0], (b'FULL', b'Renamed Cell\x00'), cell[2]])
+def names(source, kind):
+    return {1: b'Sleeping Tree Cave'}
+def parent_changes(source, e):
+    if not hasattr(bl, 'parent_changes'):
+        return None
+    return bl.parent_changes(source, e, allowed, a, bl.Renumber(), names, 'CELL fixture')
+yes('4 a matching restricted parent can use the allowed lower record',
+    parent_changes(restricted, r) == [])
+yes('4 a changed restricted parent is rejected by the equivalence proof',
+    parent_changes(altered, changed) == ['FULL'])
+flagged, flagged_cell = parent('Blocked.esp', [cell[0], (b'FULL', b'Sleeping Tree Cave\x00'), cell[2]],
+                              flags=0x800)
+yes('4 different header flags also reject an otherwise identical parent',
+    parent_changes(flagged, flagged_cell) == ['record flags'])
+
+# 5: a spot's chain (#9465). The game takes each group (factions, AI data,
+# scripts and the rest) from the first NPC down the chain that owns it, so a
+# spot keeps every NPC that owns one, copied as the plugin's own, with only
+# the list's step aimed at the pick. Halldir's Cairn's ghost: the head owns
+# its AI data (unaggressive) and takes its factions from the NPC under it,
+# which owns them (the draugr's faction) and takes its traits from a list.
+class Masters(object):
+    """Skyrim.esm with several records, each by its object id."""
+
+    def __init__(self, records):
+        self.name = 'Skyrim.esm'
+        self.masters = []
+        self.localised = False
+        self.records = records
+
+    def owner(self, fid):
+        return self.name
+
+    def gid(self, fid):
+        return (self.owner(fid).lower(), fid & 0xFFFFFF)
+
+    def data(self, e):
+        return self.records[e.fid]
+
+
+def npc(flags, template, extra=()):
+    acbs = struct.pack('<IhhHHHHhHhH', 0, 0, 0, 1, 0, 0, 100, 0, flags, 0, 0)
+    pairs = [(b'EDID', b'Npc\x00'), (b'ACBS', acbs), (b'SNAM', u32(0x2430D) + bytes([0, 0, 0, 0]))]
+    pairs += [(b'TPLT', u32(template))] if template else []
+    return bl.pack_subrecords(pairs + list(extra) + [(b'AIDT', bytes(20))])
+
+
+def lvln(*entries):
+    return bl.pack_subrecords([(b'EDID', b'List\x00')] +
+                              [(b'LVLO', struct.pack('<HHIHH', 1, 0, x, 1, 0)) for x in entries])
+
+
+H, M, L, P, Q = 0xB28A5, 0xB289E, 0x104B62, 0x104B5E, 0x104B61
+G, H2, M2, L2 = 0x1B0D5, 0x74360, 0x74361, 0x1A321
+records = {
+    H: npc(0xDCF, M), M: npc(0xDFB, L), L: lvln(Q, 0x104B70), 0x104B70: lvln(P), Q: npc(0x1D77, 0x39D4A),
+    P: npc(0x1D77, 0x39D4A), 0x39D4A: npc(0, 0),
+    G: npc(0x1FFF, L2), L2: lvln(P),
+    H2: npc(0x1FEF, M2), M2: npc(0x1FEF, L2),
+}
+masters = Masters(records)
+win = {}
+for fid, body in records.items():
+    tag = b'LVLN' if body.startswith(b'EDID') and b'LVLO' in body else b'NPC_'
+    win[(tag, masters.gid(fid))] = bl.Entry(tag, 0, fid, 0, 0, None, 0)
+plugins = [masters]
+sk = lambda o: ('skyrim.esm', o)
+layers = bl.spot_layers(plugins, win, sk(H), sk(P))
+yes('5 the chain runs from the head through the NPC under it and two lists to the pick',
+    layers is not None and [x.fid for x in layers] == [H, M])
+yes('5 both are kept: the head owns its AI data, the one under it its factions',
+    [x.fid for x in bl.spot_kept(plugins, layers)] == [H, M])
+yes('5 a head that takes everything from its list keeps nothing, so the spot places the pick',
+    bl.spot_kept(plugins, bl.spot_layers(plugins, win, sk(G), sk(P))) == [])
+yes('5 an NPC that owns only what the head already owns is left out of the chain',
+    [x.fid for x in bl.spot_kept(plugins, bl.spot_layers(plugins, win, sk(H2), sk(P)))] == [H2])
+yes('5 a pick the chain cannot reach is none', bl.spot_layers(plugins, win, sk(H), sk(0x12345)) is None)
+ids = bl.spot_head_ids({('b',), ('a',), ('c',)}, {0xFFF, 0xFFD})
+yes('5 the copies take the plugin\'s own ids from the top down, past the taken ones, in key order',
+    ids == {('a',): 0xFFE, ('b',): 0xFFC, ('c',): 0xFFB})
+yes('5 more copies than a light plugin has ids stop the build',
+    'ids left' in stops(bl.spot_head_ids, set(range(3000)), set()))
+rn3 = bl.Renumber()
+rn3.masters = ['skyrim.esm']
+head_copy = dict(bl.spot_head(masters, win[(b'NPC_', sk(H))], (bl.PLUGIN.lower(), 0xFFE), rn3, None, 'H'))
+mid_copy = dict(bl.spot_head(masters, win[(b'NPC_', sk(M))], sk(P), rn3, None, 'M'))
+yes('5 the head\'s copy is the head, with the next copy as its template',
+    head_copy[b'TPLT'] == u32((1 << 24) | 0xFFE) and head_copy[b'ACBS'] == dict(bl.subrecords(records[H]))[b'ACBS'] and
+    head_copy[b'SNAM'] == u32(0x2430D) + bytes(4))
+yes('5 the last copy names the picked creature as its template', mid_copy[b'TPLT'] == u32(P))
+records[0x999] = npc(0xDCF, M, [(b'COED', u32(0x14) + u32(0) + struct.pack('<f', 1))])
+win[(b'NPC_', sk(0x999))] = bl.Entry(b'NPC_', 0, 0x999, 0, 0, None, 0)
+yes('5 an NPC carrying item extra data stops the build',
+    'COED, which this does not know how to copy' in
+    stops(bl.spot_head, masters, win[(b'NPC_', sk(0x999))], sk(P), rn3, None, 'COED'))
+rn4 = bl.Renumber()
+bl.picked_spot(alone, e, (bl.PLUGIN.lower(), 0xFFE), rn4, None, 'Marsh.esp ACHR')
+named = set(rn4.named)
+rn4.masters = []
+spot = dict(bl.picked_spot(alone, e, (bl.PLUGIN.lower(), 0xFFE), rn4, None, 'Marsh.esp ACHR'))
+yes('5 a spot whose base is a copy names it in the plugin\'s own numbering, and no master for it',
+    named == set() and spot[b'NAME'] == u32(0xFFE))
 
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

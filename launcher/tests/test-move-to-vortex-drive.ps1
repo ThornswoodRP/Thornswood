@@ -36,7 +36,8 @@
     4. a move whose steps fail, or whose checks at the end fail, takes the
        new folder away whole and leaves the record where it was.
     5. a move refuses a folder with files in it, and a launcher setup did
-       not install, and writes nothing.
+       not install, and writes nothing. The folder it makes lets only this
+       account, the system and administrators in (InstallRights, #4699).
     6. once the own folder is made in the new place, TidyOld removes the
        names Thornswood put in the old folder and nothing else, the folder
        too once empty, and the note; with the own folder not made yet it
@@ -95,8 +96,10 @@ $scanFix = Read-App 'ShellScanFix.cs'
 $shellMove = Read-App 'ShellMove.cs'
 $shellOwn = Read-App 'ShellOwnGame.cs'
 $window = Read-App 'InstallWindow.cs'
+$rights = Read-App 'InstallRights.cs'
 
 Yes 'launcher\app\InstallMove.cs is there' ($move.Length -gt 0)
+Yes 'launcher\app\InstallRights.cs is there' ($rights.Length -gt 0)
 $skyrimFor = Body $place 'public static string SkyrimForInstall('
 Yes 'InstallPlace has SkyrimForInstall' ($skyrimFor.Length -gt 0)
 $deleteTree = Body $uninstall 'internal static void DeleteTree(string dir)'
@@ -114,10 +117,11 @@ Yes '7. the move runs with the folder to itself, says a failure, and restarts th
 Yes '7. the first start after a move, and the make after it, remove the old folder (TidyOld)' (
     ([regex]::Matches($shellOwn, 'InstallMove\.TidyOld\(\)')).Count -ge 2)
 Yes '7. the install window starts on the drive Vortex deploys into' (
-    $window -match 'InstallPlace\.SkyrimForInstall\(Steam\.SkyrimPath\(\), OwnGame\.VortexFolderAtInstall\(\), Steam\.IsSkyrimCopy, out skyrimDrive\)' -and
+    $window -match 'vortexFound = OwnGame\.VortexFolderAtInstall\(\);' -and
+    $window -match 'InstallPlace\.SkyrimForInstall\(Steam\.SkyrimPath\(\), vortexFound, Steam\.IsSkyrimCopy, out skyrimDrive\)' -and
     $window -match 'installRoot = InstallPlace\.StartRoot\(skyrimDrive\);')
 
-if ($move.Length -eq 0 -or $skyrimFor.Length -eq 0 -or $deleteTree.Length -eq 0) { Done }
+if ($move.Length -eq 0 -or $rights.Length -eq 0 -or $skyrimFor.Length -eq 0 -or $deleteTree.Length -eq 0) { Done }
 
 # ---- 1 to 6. built ------------------------------------------------------------
 $stubs = @'
@@ -190,6 +194,20 @@ $driver = @'
         static void Put(string path, string text) { Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path, text); }
         static string Text(string path) { return File.Exists(path) ? File.ReadAllText(path) : null; }
 
+        // Whether only this account, the system and administrators are let
+        // into the folder, with nothing taken from the folder above (#4699).
+        static bool OnlyOurs(string dir)
+        {
+            if (!OperatingSystem.IsWindows()) return true;
+            var acl = new DirectoryInfo(dir).GetAccessControl();
+            if (!acl.AreAccessRulesProtected) return false;
+            var who = new HashSet<string>();
+            foreach (System.Security.AccessControl.FileSystemAccessRule r in acl.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)))
+                who.Add(r.IdentityReference.Value);
+            var want = new HashSet<string> { System.Security.Principal.WindowsIdentity.GetCurrent().User.Value, "S-1-5-18", "S-1-5-32-544" };
+            return who.SetEquals(want);
+        }
+
         static string Old(string work)
         {
             string old = Path.Combine(work, "C", "Thornswood");
@@ -250,6 +268,7 @@ $driver = @'
                 c != null && c.Root == to && c.MakeOwnGame && c.VortexGame == vortexD && c.SteamGame == "STEAMCOPY" && c.SteamRoot == "STEAMROOT");
             Yes("3. the new Profile notes the old folder, and the record names the new one",
                 Text(Path.Combine(to, "Profile", InstallMove.MovedFromName)).Trim() == old && InstallPlace.Recorded == to);
+            Yes("3. the new folder lets only this account, the system and administrators in", OnlyOurs(to));
             Yes("3. the old folder is untouched until the new own folder is made",
                 Text(Path.Combine(old, "Game", "SkyrimSE.exe")) == "GAME" && Text(Path.Combine(old, "Profile", "discord.txt")) == "SIGNED-IN");
 
@@ -314,7 +333,10 @@ $driver = @'
 # InstallMove.cs as it is, with its namespace closed by the driver's.
 $moveBody = $move.Substring(0, $move.LastIndexOf('}')).Replace('using System;', '').Replace('using System.Collections.Generic;', '').Replace('using System.IO;', '').Replace('using System.Text;', '').Replace('namespace Thornswood', '').Trim()
 $moveBody = $moveBody.Substring($moveBody.IndexOf('{') + 1)
-$src = $stubs.Replace('__DELETETREE__', $deleteTree).Replace('__SKYRIMFOR__', $skyrimFor) + "`n" + $moveBody + "`n" + $driver
+# InstallRights.cs the same way (#4699).
+$rightsBody = $rights.Substring(0, $rights.LastIndexOf('}')).Replace('using System;', '').Replace('using System.IO;', '').Replace('namespace Thornswood', '').Trim()
+$rightsBody = $rightsBody.Substring($rightsBody.IndexOf('{') + 1)
+$src = $stubs.Replace('__DELETETREE__', $deleteTree).Replace('__SKYRIMFOR__', $skyrimFor) + "`n" + $rightsBody + "`n" + $moveBody + "`n" + $driver
 
 $built = $null
 try { $built = Build-LauncherCode -Source $src -Exe }

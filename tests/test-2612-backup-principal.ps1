@@ -9,7 +9,8 @@
       Limited, a SID of the task's own), has -AsSystem as the way back, runs
       the fail-safe before Register-ScheduledTask, grants only the task's SID
       (never LOCAL SERVICE as a whole) and goes back on SYSTEM when it cannot;
-    - vps-nightly-backup.ps1 gives its stage in the shared TEMP to the task's
+    - vps-nightly-backup.ps1 gives its stage, in a temp folder of its own
+      under the backup folder (#4309), to the task's
       SID when it runs as LOCAL SERVICE, and says NO ACCESS by name and ends
       non-zero for a folder it cannot read, or a file in a folder it cannot
       list (the deletion record, #2833), run for real on scratch folders
@@ -144,8 +145,8 @@ $allowed = @(
     @('scripts/vps/Send-Backups.ps1', "-UserId 'SYSTEM'", 'sends each nightly off the box to the Oracle VM (Thornswood Send Backups, #2862): it opens each backup with the passphrase, which only SYSTEM, Administrators and the backup task may read, and its ssh key must be readable by nobody but SYSTEM and Administrators or ssh refuses it, so it cannot run as the backup task''s LOCAL SERVICE, whose key every LOCAL SERVICE service could reach; it runs its own copy from C:\Thornswood-Backup\offbox, which only SYSTEM and Administrators may open'),
     @('scripts/vps/gate/Update-Gate.ps1', "-UserId 'SYSTEM'", 'one-shot restart of the deploy gate on main''s files (Thornswood Gate Update, #5178): stopping and starting the SYSTEM task Thornswood Gate and putting the broker''s files back need administrator, and the restart must outlive the verb run that asked for it; it runs update\restart.ps1 from C:\Thornswood-Gate, which only SYSTEM and Administrators may change, and removes itself; tests\test-2841-deploy-gate.ps1 holds it'),
     @('scripts/deploy/Install-Gate.ps1', "-UserId 'SYSTEM'", 'the deploy gate''s broker (Thornswood Gate, #2841): it runs the verbs of scripts/vps/gate/verbs.json, each a script of main read from GitHub with a read-only key, and their box halves need administrator; it holds every line to that list itself and runs nothing it is handed but those words, and its folder, C:\Thornswood-Gate, only SYSTEM and Administrators may change; tests\test-2841-deploy-gate.ps1 holds it'),
-    @('scripts/deploy/New-RunnerDrive.ps1', "-UserId 'SYSTEM'", 'the runner drive at startup (Thornswood Runner Drive, #3861): attaching a disk file, giving its partition a letter and starting services need administrator, before anybody signs in; it runs start.ps1 from the disk file''s folder, which only SYSTEM and Administrators may open; scripts\tests\test-runner-drive.ps1 holds it'),
-    @('scripts/vps/Keep-RunnerLogs.ps1', '/ru SYSTEM /rl HIGHEST', 'the runner log keeper (Thornswood Runner Logs): removes old logs from the _diag folder of every runner, each under its own runner account; SYSTEM by design (#2578)')
+    @('scripts/vps/Keep-RunnerLogs.ps1', '/ru SYSTEM /rl HIGHEST', 'the runner log keeper (Thornswood Runner Logs): removes old logs from the _diag folder of every runner, each under its own runner account; SYSTEM by design (#2578)'),
+    @('scripts/vps/Refresh-RunnerFirewall.ps1', '/ru SYSTEM /rl HIGHEST', 'the runner firewall renewal (Thornswood Runner Firewall, #4141): rewrites each build runner''s outbound rules in the box''s policy store and refreshes Group Policy, which need administrator, and writes its log and alerts into the watchdog''s folder and outbox, C:\Thornswood-Watch, which only SYSTEM and Administrators may write; SYSTEM by design (#2578)')
 )
 $names = @($allowed | ForEach-Object { $_[0] })
 $found = @()

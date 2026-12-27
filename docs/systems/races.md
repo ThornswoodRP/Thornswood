@@ -58,6 +58,14 @@ riekling Haberdasher makes those and the fur cloak.
 The riekling smith makes the fur and chief armour. Decided by Patrick on
 12 October 2026.
 
+## Riekling skirmishing
+
+Both playable Riekling variants have 25 points of Frost Resistance and
+5 points of passive movement speed. The first sprint when Skirmish is ready
+adds 15 points of movement speed while sprinting for an eight-second window.
+The next window can start 90 seconds after the previous one began. Stopping
+and starting again within the same window uses the time left on it.
+
 ## What does not lock
 
 A material is a smithing tier. Any smith of the right half and rank makes

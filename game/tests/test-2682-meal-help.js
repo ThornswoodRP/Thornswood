@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -44,10 +45,10 @@ yes('the strip is a key of the food list, not a second list', !!strip && !!GROUP
 yes('the stripped groups are the six food groups, not drugs, ale or potion',
   !!strip && JSON.stringify((strip.groups || []).slice().sort()) ===
   JSON.stringify(['cooked', 'drink', 'ingredient', 'prepared', 'raw', 'soup']));
-const KEEP = ['12010f:WindhelmSSE.esp', '12f9c4:WindhelmSSE.esp', '17167b:WindhelmSSE.esp'];
-yes('the three frost foods are exempt from whole-record scaling',
-  !!strip && !!strip.keep && JSON.stringify(Object.keys(strip.keep).sort()) === JSON.stringify(KEEP) &&
-  KEEP.every(function (d) { return /Resist Frost/.test(strip.keep[d]) && !!GROUPS.items[d]; }));
+// The three frost foods that kept their Resist Frost were Capital Windhelm
+// Expansion's and left the collection with it (#9569): nothing is kept now.
+yes('no food is exempt from whole-record scaling since the frost foods left',
+  !!strip && !!strip.keep && Object.keys(strip.keep).length === 0);
 // A fine dish (#2906) is in its plain dish's group, so it loses its own
 // magic with it; it is counted on its own.
 const FINE = new Set(Object.values((GROUPS && GROUPS.quality && GROUPS.quality.fine) || {}));
@@ -62,11 +63,11 @@ if (strip && GROUPS) {
     }
   }
 }
-yes('118 records lose their own magic, the list in the design comment', stripCount === 118);
+yes('139 records lose their own magic, the 116 of the design comment and the fishing plugin\'s 23 (#9902)', stripCount === 139);
 // The four fine feasts (#3152) are in the feast group, which keeps its own
 // magic: a feast carries only the effect that says what the server does.
-yes('and so do the 63 original fine dishes (#2906)', [...FINE].filter(function (d) { return !SEASONED[d]; }).length === 67 &&
-  fineStripped === 63);
+yes('and so do the 78 fine dishes (#2906)', [...FINE].filter(function (d) { return !SEASONED[d]; }).length === 82 &&
+  fineStripped === 78);
 yes('every seasoned dish loses its own magic before the server applies the extra', seasonedStripped === Object.keys(SEASONED).length);
 yes('a soup warms by default, and nothing else does', !!season && JSON.stringify(season.plain) === JSON.stringify({ soup: 'warm' }));
 yes('garlic gives the guard and salt gives stamina',
@@ -114,18 +115,18 @@ function idOf(d) { return ids[d] || 0; }
 function rig(groups, hurtHas) {
   const store = {}, calls = [];
   let online = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const hurt = { exposed: function () { return false; } };
   if (hurtHas.guarded) { hurt.guarded = function (id, feast) { calls.push(['guarded', id, feast]); return true; }; }
   if (hurtHas.unguarded) { hurt.unguarded = function (id) { calls.push(['unguarded', id]); return true; }; }
   const g = { __thornswoodHurt: hurt };
   const N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, groups);
   return { N: N, store: store, calls: calls, setOnline: function (o) { online = o; } };
@@ -144,12 +145,10 @@ if (ok) {
   yes('raw venison, bread, a cabbage and a sweet roll land none',
     ['669a2:Skyrim.esm', '65c98:Skyrim.esm', '64b3f:Skyrim.esm', '64b3d:Skyrim.esm'].every(function (d) { return N.effectScale(1, idOf(d)) === 0; }));
   yes('a jug of milk lands none', N.effectScale(1, idOf('3534:HearthFires.esm')) === 0);
-  yes('Frostwheat Bread, Frostwheat Flour and Snowberry Juice keep their Resist Frost (whole)',
-    KEEP.every(function (d) { return N.effectScale(1, idOf(d)) === 1; }));
   yes('skooma (drugs) and an ale keep their own systems',
     N.effectScale(1, idOf('57a7a:Skyrim.esm')) === 1 && N.effectScale(1, idOf('65c39:Skyrim.esm')) === 1);
-  yes('Goodberry is still a potion in the potion window, first one whole',
-    N.effectScale(77, idOf('2844d3:Triumvirate - Mage Archetypes.esp')) === 1);
+  yes('a healing potion is still a potion in the potion window, first one whole',
+    N.effectScale(77, idOf('3eadd:Skyrim.esm')) === 1);
   yes('a brewed potion and an unknown record are not stripped',
     N.effectScale(78, 0xff000123) === 1 && N.effectScale(1, 0x7777777) === 1);
 

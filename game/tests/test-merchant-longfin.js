@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module');
+const standInEngine = require('../../tests/stand-in-engine');
 const file=path.join(__dirname,'test-1621-quest-state.js'),fixture=fs.readFileSync(file,'utf8');
 const realm={require:createRequire(file),__dirname,console:{log(){}},Buffer};
 vm.runInNewContext(fixture.slice(0,fixture.indexOf('let w = boot();'))+
@@ -31,7 +32,7 @@ function setup() {
  };
  const w=h.boot(into),gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8'));
  const at=gm.indexOf('function fish(actorId'),end=gm.indexOf('\n}',at)+2;
- Object.assign(w.ctx,{isFish:()=>true,FISH_BY_BASE:{[doc.sources[0].base]:{produce:item,name:'Abecean Longfin',from:'Longfin Water',rank:'master'}},
+ Object.assign(w.ctx,{isFish:()=>true,LONGFIN_WATER:'154a5:Thornswood-Content.esp',FISH_BY_BASE:{[doc.sources[0].base]:{produce:item,name:'Abecean Longfin',from:'Longfin Water',rank:'master'}},
   withinResourceReach:()=>true,FISH_TUNING:{cooldownMs:{master:14400000},yieldByStep:{2:[3,3]}},
   RANK_LADDER:['novice','advanced','master','master'],rankStep:()=>standing==='master'?2:0,rankWord:v=>v,
   waitWord:v=>String(v),randInt:()=>3,addItemsAtomic:()=>{normalGrants++;return true;},
@@ -123,8 +124,8 @@ console.log('PASS longfin actual fishing path: appointed Alchemist, Master rank/
 }
 {
  const s=setup();assert.equal(s.take().ok,true);let runtime='100';
- s.w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> 'ff0001f4:Skyrim.esm',
-  getNpcAIState:()=>({isHuman:true,profileId:500,lifeGeneration:0})};
+ s.w.ctx.__runtimeIdentityApi=standInEngine({getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> '1f4',
+  getNpcAIState:()=>({isHuman:true,profileId:500,lifeGeneration:0})});
  s.w.ctx.__questRankRead=()=>{runtime='101';return {v:1,cls:'fisher',ranks:{fisher:'master'}};};
  assert.match(s.fish(),/unavailable|Master/);assert.equal(h.have(500,item),0);assert.equal(s.stock.left(6000),0);
  assert.equal(h.form(500).props.thornswoodQuests.open.longfin.drawn,0);

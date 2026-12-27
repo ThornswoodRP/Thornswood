@@ -40,6 +40,7 @@ const net = require('net');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -301,8 +302,8 @@ async function sweep() {
   yes('and marks the expired queue before the removed uploads prune, so the file goes in the same pass',
       rs.indexOf('expirePending(now)') >= 0 && rs.indexOf('expirePending(now)') < rs.indexOf('pruneRemovedUploads(now)'));
   yes('every write to the inbox goes through the keeping time',
-      (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 4 && !/putJson\(INBOX, obj\)/.test(site));
-  yes('and so does the hub\'s read of it', /inbox: w\.admin \? trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\) : \[\]/.test(site));
+      (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 5 && !/putJson\(INBOX, obj\)/.test(site));
+  yes('and so does the hub\'s read of it', /inbox: w\.admin && staffPolicy\.allowed\('main', w, 'reports', Date\.now\(\), 'admin'\) \? reportInboxFor\(trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\),\s*w\.id\) : \[\]/.test(site));
   yes('the staff records are aged on the way in and on the way out',
       /freshBans\(readB\.table, Date\.now\(\)\)/.test(grab(site, 'putBan')) &&
       /freshBans\(readB\.table, Date\.now\(\)\)/.test(grab(site, 'dropBan')) &&
@@ -335,14 +336,14 @@ function gameServer() {
     const said = [];
     let refuse = '';
     const writes = [];
-    const mp = {
+    const mp = standInEngine({
       getServerSettings: () => ({ privDir: priv }),
       writeFileWhole: (p, t) => {
         if (refuse) throw new Error(refuse);
         writes.push(p);
         fs.writeFileSync(p + '.tmp', t); fs.renameSync(p + '.tmp', p);
       }
-    };
+    });
     const timers = [];
     const g = {};
     new Function('mp', 'require', 'log', 'setInterval', 'clearInterval', 'globalThis', block)(

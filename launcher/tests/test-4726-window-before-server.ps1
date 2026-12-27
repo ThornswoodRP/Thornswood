@@ -6,7 +6,7 @@
   WHY THIS EXISTS. Issue #4726. On every start the launcher asked the game
   server for its plugin list and read every plugin's bytes before its window
   was first drawn, so with the server slow or down there was nothing on screen
-  for seconds. Cause: Shell.Run called RunScan before win.Show, and OffThread
+  for seconds. Cause: Shell.RunLauncher called RunScan before win.Show, and OffThread
   (Waiting.cs) runs its work on the calling thread until the window is up, so
   the server's wait was spent on the window's thread with no window. Now the
   check starts once the window has drawn (Shell.StartupCheck, from
@@ -14,11 +14,11 @@
   says when the window and the first status came, once each.
 
   What it checks:
-    1. In Shell.Run (source): nothing that asks the server runs on Run's own
+    1. In Shell.RunLauncher (source): nothing that asks the server runs on Run's own
        path. RunScan, RunScanAsync, Verify.Run and StartupCheck appear only
        inside the ContentRendered delegate, and the status line says it is
        checking before win.Show.
-    2. The start, run: Shell.Run's steps are read from the real Shell.cs in
+    2. The start, run: Shell.RunLauncher's steps are read from the real Shell.cs in
        the order it has them and replayed against the real Waiting.cs
        (OffThread, Begin), the real RunScan and RunScanAsync from
        ShellScanFix.cs and the real StartupCheck, LogStartTime, SinceStart
@@ -97,7 +97,7 @@ $waiting = Src 'Waiting.cs'
 
 # ---- 1. Shell.Run, read -------------------------------------------------------------
 Write-Host 'Shell.Run, read'
-$runAt = $shell.IndexOf('static void Run(string[] args)')
+$runAt = $shell.IndexOf('static void RunLauncher(string root)')
 Yes 'Shell.cs has Run' ($runAt -ge 0)
 $runBlock = Block $shell $runAt
 $run = Code ($shell.Substring($runBlock.Open, $runBlock.Close - $runBlock.Open + 1))
@@ -155,7 +155,7 @@ Yes 'Shell.cs has LogFirstStatus, the first status line' ($shellLifts['static vo
 $stubs = @'
 // Fields the start's own methods use on one side of #4726 and not the other.
 #pragma warning disable 0169, 0414, 0649
-namespace Avalonia.Controls { class Unused { } }
+namespace Avalonia.Controls { public class Window { public void Close() { } public void Show() { } } }
 namespace Avalonia.Input
 {
     public enum StandardCursorType { Arrow, Wait }
@@ -201,8 +201,21 @@ namespace Thornswood
     using System.Threading.Tasks;
     using Avalonia.Threading;
 
+    public class InstallWindow : Avalonia.Controls.Window
+    {
+        public void Fetching() { }
+        public void LetGo() { }
+    }
+    public class StartWindow : Avalonia.Controls.Window { }
+    public class Control
+    {
+        public bool IsEnabled = true;
+        public string Text;
+        public object Stroke;
+    }
     public class MainWindow
     {
+        public Control VerifyRows = new Control(), TxtVerifyCount = new Control();
         public object Content = new Avalonia.Input.InputElement();
         public Avalonia.Input.Cursor Cursor;
         public bool IsVisible;
@@ -251,7 +264,9 @@ namespace Thornswood
     {
         static MainWindow win;
         static Config cfg = new Config();
-        static bool fixing = false;
+        static bool fixing = false, scanning;
+        static Control btnScan = new Control(), btnFix = new Control(), txtVerifyTitle = new Control(), dotVerify = new Control();
+        static object Res(string key) { return key; }
         static readonly HashSet<string> triedByFix = new HashSet<string>(StringComparer.Ordinal);
         static double startScanSeconds = -1;
         static bool firstStatusLogged;
@@ -282,7 +297,7 @@ namespace Thornswood
             while (Dispatcher.UIThread.RunOne()) { }
         }
 
-        /// <summary>Shell.Run's steps in the order Shell.cs has them, then the first frame's.</summary>
+        /// <summary>Shell.RunLauncher's steps in the order Shell.cs has them, then the first frame's.</summary>
         public static string[] Replay(string mode, string[] top, string[] rendered)
         {
             Model.Reset(mode);

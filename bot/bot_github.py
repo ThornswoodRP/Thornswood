@@ -120,6 +120,41 @@ def merged_fix(comments):
     return False
 
 
+# The two ways an issue names the merge that fixed it, as
+# scripts\release\Close-ShippedIssues.ps1 reads them to close it when a main
+# release carries that merge: done-on-merge.yml's comment, "Pull request #N
+# merged (<merge>)" with its footer, and a staff member's hand line, "Fixed by
+# <merge> (pull request #N).", for a fix that spans pull requests, a pin or a
+# box change (#3411). The bot read neither when it asked whether main has the
+# fix, only pull requests and commits that mention the issue, so a fix named
+# only these ways was refused as "not in the latest main release" for good
+# (#8223): #4890's and #7689's, whose engine fix reached main through a pin
+# pull request named on its Fixed by line.
+MERGE_FOOTER = '_Done on merge, .github/workflows/done-on-merge.yml_'
+HAND_FIX = re.compile(r'^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #[1-9][0-9]*\)\.')
+MERGED_AS = re.compile(r'^Pull request #\d+ merged \(([0-9a-fA-F]{7,40})\)')
+FIX_AUTHORS = ('OWNER', 'MEMBER', 'COLLABORATOR')
+
+
+def fix_commits_said(comments):
+    """The merge commits the issue's comments name as its fix, in order, once
+       each: done-on-merge.yml's, by DONE_ON_MERGE_BY with its footer, and a
+       Fixed by line that opens a comment by the team (FIX_AUTHORS). Anybody
+       else's Fixed by line names nothing, as for prepared_main_task."""
+    shas = []
+    for c in comments or []:
+        body = str(c.get('body') or '').replace('\r\n', '\n').strip()
+        who = str(((c.get('user') or {}).get('login')) or '')
+        m = None
+        if who == DONE_ON_MERGE_BY and MERGE_FOOTER in body:
+            m = MERGED_AS.match(body)
+        elif str(c.get('author_association') or '') in FIX_AUTHORS:
+            m = HAND_FIX.match(body)
+        if m and m.group(1).lower() not in shas:
+            shas.append(m.group(1).lower())
+    return shas
+
+
 # The token the box admin service's App makes for the bot (#5184, Patrick's A
 # of 1 Nov 2026): issues write on KNOWN_REPO alone, for the hour GitHub gives
 # it, written by scripts\vps\admin\admin.js every half hour into a folder

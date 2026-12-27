@@ -30,12 +30,72 @@ namespace Thornswood
         /// <summary>HttpWebRequest's ReadWriteTimeout when nothing set it.</summary>
         public const int DefaultReadMs = 300000;
 
-        static readonly HttpClient Client = new HttpClient(new SocketsHttpHandler { UseCookies = false })
+        // No MaxConnectionsPerServer, on purpose (#4518). The .NET Framework
+        // kept two connections to a host, a request waited for a free one
+        // inside its own timeout, and in October a character's check-in ran
+        // out its 15 seconds in that queue behind the feed watch and the
+        // gallery, so the character was never linked to its owner.
+        // launcher\tests\test-4518-checkin-not-queued.ps1 holds it.
+        //
+        // Each connection goes to the address Reach.Lookup gives, which
+        // asks Windows and Cloudflare's resolver at once, so a request does
+        // not stop when this PC's own lookup (DNS) fails alone (#8908).
+        static readonly HttpClient Client = new HttpClient(new SocketsHttpHandler { UseCookies = false, ConnectCallback = Reach.Open })
         {
             // The waits are the caller's, below; the client's own would be a
             // third, for the whole body, which the old requests never had.
             Timeout = Timeout.InfiniteTimeSpan
         };
+
+#if THORNSWOOD_SMOKE
+        // Compiled only into the scratch executable built by the start check.
+        // Answer at the transport boundary so normal endpoint selection still
+        // runs, but the test cannot fall through to the real feed.
+        static readonly string SmokeFeedDir = Environment.GetEnvironmentVariable("THORNSWOOD_SMOKE_FEED_DIR");
+        static readonly object smokeFeedLog = new object();
+
+        static HttpResponseMessage SmokeAnswer(HttpRequestMessage request)
+        {
+            Uri uri = request.RequestUri;
+            string path = uri.AbsolutePath;
+            // Pin the expected repository independently of the caller so a
+            // change to the launcher's repository cannot also move the fixture.
+            const string repo = "/repos/ThornswoodRP/Thornswood";
+            const string deployments = repo + "/deployments";
+            const string releases = repo + "/releases";
+            bool api = uri.Host == "api.github.com";
+            bool update = api && (path.Equals(deployments, StringComparison.OrdinalIgnoreCase) ||
+                path.Equals(releases, StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith(deployments + "/", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith(releases + "/", StringComparison.OrdinalIgnoreCase));
+            bool feed = uri.Host == "thornswood.net" &&
+                (path.Equals("/feed", StringComparison.OrdinalIgnoreCase) ||
+                 path.Equals("/feed-dev", StringComparison.OrdinalIgnoreCase) ||
+                 path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase) ||
+                 path.StartsWith("/feed-dev/", StringComparison.OrdinalIgnoreCase));
+            string fixture = null;
+            if (api && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && request.Method == HttpMethod.Get)
+            {
+                if (path == deployments) fixture = "deployments";
+                if (path == releases) fixture = "releases";
+            }
+            if (fixture != null)
+            {
+                byte[] bytes = File.ReadAllBytes(Path.Combine(SmokeFeedDir, fixture + ".json"));
+                SmokeNote("fixture " + (Thread.CurrentThread.Name == "launcher update poll" ? "poll" : "startup") + " " + fixture);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+            }
+            if (!update && !feed) return null;
+            SmokeNote("refused " + request.Method + " " + uri.Host + path);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable);
+        }
+
+        static void SmokeNote(string line)
+        {
+            lock (smokeFeedLog) File.AppendAllText(Path.Combine(SmokeFeedDir, "requests.log"), line + Environment.NewLine);
+        }
+
+#endif
 
         /// <summary>
         /// Sends the request and hands back the answer once its status line
@@ -45,6 +105,10 @@ namespace Thornswood
         /// </summary>
         public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)
         {
+#if THORNSWOOD_SMOKE
+            HttpResponseMessage fixture = SmokeAnswer(request);
+            if (fixture != null) return fixture;
+#endif
             using (var wait = new CancellationTokenSource(waitMs))
             {
                 try { return Client.Send(request, HttpCompletionOption.ResponseHeadersRead, wait.Token); }
