@@ -251,9 +251,9 @@ public static class ServerOrder
         var going = MayDrop(dropped, record);
         if (going.Count == 0) return o;
         using var d = JsonDocument.Parse(dropped);
-        foreach (var x in d.RootElement.GetProperty("dropped").EnumerateArray())
+        foreach (var x in d.RootElement.GetProperty("dropped").EnumerateArray().Where(r => r.TryGetProperty("becomes", out _)))
         {
-            if (!x.TryGetProperty("becomes", out var b)) continue;
+            var b = x.GetProperty("becomes");
             var name = x.GetProperty("name").GetString() ?? "";
             if (b.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes is not an object of item to item");
             foreach (var p in b.EnumerateObject())

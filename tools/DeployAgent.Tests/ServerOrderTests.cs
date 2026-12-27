@@ -58,7 +58,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains("this Release's gamemode runs on 3 plugins, and dev loads 2", log);
         Assert.Contains($"{Eyes} from the box's store of 7essxf revision 8", log);
         Assert.Contains("on its load order of 3 plugins", log);
@@ -115,7 +115,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-2\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        Assert.Contains("dev loads the 2 plugins this Release's gamemode runs on", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Contains("dev loads the 2 plugins this Release's gamemode runs on", s.Read(Path.Join("data", $"deploy-{id}.log")));
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal(2, seen()!["loadOrder"]!.AsArray().Count);
     }
@@ -139,7 +139,7 @@ public sealed partial class AgentTests
         var last = gh.Last(id)!;
         Assert.Equal("failure", (string)last["state"]!);
         Assert.StartsWith("not applied: the load order: ", (string)last["description"]!);
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains(how switch
         {
             "drop" => "leaves out Thornswood.esp, which the server loads",
@@ -171,7 +171,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains("Thornswood.esp leaves the server's order: records/collection-dropped.json takes it out with 7essxf revision 8", log);
         Assert.Equal(new[] { "Skyrim.esm", Eyes }, OrderOf(s).Select(ServerOrder.NameOf));
         Assert.Equal(new[] { "Skyrim.esm", Eyes }, seen()!["loadOrder"]!.AsArray().Select(x => ServerOrder.NameOf(x!.GetValue<string>())));
@@ -204,7 +204,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains("every 13f598:Thornswood.esp in dev's saves becomes 18042:Skyrim.esm while the server is stopped", log);
         Assert.Single(gate.Asked, SwapLine);
         Assert.True(log.IndexOf("the saves first: " + SwapLine, StringComparison.Ordinal) > log.IndexOf("swapped in ", StringComparison.Ordinal));
@@ -233,7 +233,7 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,failure");
-        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
         Assert.Contains(how == "stops" ? "the saves were not swapped: STOP 1 thing(s) above keep a swapped item" : "this agent runs no gate", log);
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
@@ -243,7 +243,7 @@ public sealed partial class AgentTests
     [InlineData("13f598:Skyrim.esm", "18042:Skyrim.esm", "is not an item of Thornswood.esp")]
     [InlineData("13f598:Thornswood.esp", "18042:Thornswood.esp", "not an item of a plugin the revision keeps")]
     [InlineData("13f598:Thornswood.esp", "water", "not an item of a plugin the revision keeps")]
-    public void ASwapIsAnItemOfTheRowsPluginForOneOfAPluginKept(string from, string to, string said)
+    public void ASwapIsAnItemOfTheRowsPluginForOneOfAPluginKept(string from, string to, string refusal)
     {
         var doc = B(new JsonObject
         {
@@ -252,7 +252,7 @@ public sealed partial class AgentTests
         }.ToJsonString());
         var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp"))));
         var e = Assert.Throws<InvalidDataException>(() => ServerOrder.Becomes(doc, record));
-        Assert.Contains(said, e.Message);
+        Assert.Contains(refusal, e.Message);
         Assert.Empty(ServerOrder.Becomes(DroppedRecord(8, "Thornswood.esp", "x"), record));
     }
 
@@ -470,7 +470,7 @@ public sealed partial class AgentTests
         // The cellar's plugin is at 02 now, on dev and on the bot pass's copy.
         foreach (var on in new[] { JsonNode.Parse(s.Read("server-settings.json"))!, copy! })
             Assert.Equal("[{\"pos\":[1568,-224,0],\"worldOrCell\":\"0x0202A000\",\"angleZ\":180}]", on["startPoints"]!.ToJsonString());
-        Assert.Contains("a new character starts in 2a000:Thornswood-Content.esp, 0x0202A000 in this order", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Contains("a new character starts in 2a000:Thornswood-Content.esp, 0x0202A000 in this order", s.Read(Path.Join("data", $"deploy-{id}.log")));
         Assert.True(s.Running);
     }
 
@@ -545,7 +545,7 @@ public sealed partial class AgentTests
         Assert.Equal("failure", (string)last["state"]!);
         Assert.StartsWith("not applied: the load order: ", (string)last["description"]!);
         Assert.Contains(how == "another revision" ? "leaves out Thornswood.esp, which the server loads" : "without a plugin's file name and why it can go",
-            s.Read(Path.Combine("data", $"deploy-{id}.log")));
+            s.Read(Path.Join("data", $"deploy-{id}.log")));
         Assert.Null(seen());
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
