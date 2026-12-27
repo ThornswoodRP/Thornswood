@@ -33811,7 +33811,7 @@ module.exports = {
     if (!Object.prototype.hasOwnProperty.call(claims, building) || nobodysPlace(building)) { return null; }
     var c = claims[building];
     var days = lapseDays();
-    if (days > 0 && Date.now() > lapsesAt(c)) {
+    if (days > 0 && Date.now() >= lapsesAt(c)) {
       // What the holder owed, counted up to the lapse and no further, stays theirs (#3950).
       keepOwed(building, c, lapsesAt(c));
       delete claims[building];
@@ -59921,19 +59921,6 @@ return module.exports;
         same count /rent makes, so the page and the steward agree.
       */
       if (W.rentDue) { W.rentDue(); }
-      /*
-        AND WHAT YOU STILL OWE ON A PLACE YOU NO LONGER HOLD (#3893): the
-        deed went to somebody else and the debt stayed yours, so it is here,
-        where you would look, and not only on the steward's page.
-      */
-      var before = {};
-      var arrears = W.arrears ? W.arrears() : {};
-      for (var a in arrears) {
-        if (!Object.prototype.hasOwnProperty.call(arrears, a)) { continue; }
-        for (var ai = 0; ai < arrears[a].length; ai++) {
-          if (arrears[a][ai].by === profileId) { before[a] = arrears[a][ai].owed; }
-        }
-      }
       var claims = W.claims();
       for (var b in claims) {
         if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
@@ -59944,7 +59931,7 @@ return module.exports;
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
         rows.push({ ...W.pageRow(b), mine: true, since: held.at, lapses: lapse ? held.touched + lapse : 0, locked: W.buildingLocked(b), rent: rent, tax: W.taxOn ? W.taxOn(b, null) : 0,
-                    before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
+                    before: 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
                     upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
@@ -60004,11 +59991,30 @@ return module.exports;
           break;
         }
       }
+      /*
+        AND WHAT YOU STILL OWE ON A PLACE YOU NO LONGER HOLD (#3893): the
+        deed went to somebody else and the debt stayed yours, so it is here,
+        where you would look, and not only on the steward's page. Read it
+        after holderOf has ended any unused claims above. The first look at
+        the page can itself move the last rent into arrears (#5058).
+      */
+      var before = {};
+      var arrears = W.arrears ? W.arrears() : {};
+      for (var a in arrears) {
+        if (!Object.prototype.hasOwnProperty.call(arrears, a)) { continue; }
+        for (var ai = 0; ai < arrears[a].length; ai++) {
+          if (arrears[a][ai].by === profileId) { before[a] = arrears[a][ai].owed; }
+        }
+      }
       // The places you owe on from before, on the row of a key you carry to one, or a row of their own.
       for (var ob in before) {
         if (!Object.prototype.hasOwnProperty.call(before, ob)) { continue; }
-        var onRow = rows.filter(function (x) { return !x.mine && x.b === ob; })[0];
-        if (onRow) { onRow.owes = before[ob]; continue; }
+        var onRow = rows.find(function (x) { return x.b === ob; });
+        if (onRow) {
+          if (onRow.mine) { onRow.before = before[ob]; }
+          else { onRow.owes = before[ob]; }
+          continue;
+        }
         if (seen[ob] || rows.length >= PROPERTY_PAGE_MAX) { continue; }
         seen[ob] = true;
         var oh = W.holderOf(ob);
