@@ -257,16 +257,16 @@ function thornswoodOffice(env) {
     refresh(key);
   }
   /*
-    The group robbed when this person takes out of this chest (#9080): its
-    name, or ''. Nobody is robbed by somebody whose role has its storage, nor
-    by a member at the coffer while it stands open to them: what they may not
-    have of it, refuseTake keeps from them. Past a picked lock a member is a
-    thief like anybody.
+    A member at an unlocked coffer may take goods. refuseTake has already
+    refused gold if their role lacks Gold. After a break-in, check the right
+    for the item taken: Storage never grants Gold or the other way round.
   */
-  function robbed(refrId, actorId) {
-    var key = chestKey(refrId), pid = env.pidOf(actorId);
-    if (!key || can(key, pid, 'Storage') || (inGroup(key, pid) && !forced[rowOf(key).coffer.desc])) { return ''; }
-    return providerOf(key).name(key);
+  function robbed(refrId, actorId, baseId) {
+    var key = chestKey(refrId);
+    if (!key) { return ''; }
+    var pid = env.pidOf(actorId);
+    if (inGroup(key, pid) && !forced[rowOf(key).coffer.desc]) { return ''; }
+    return can(key, pid, Number(baseId) === GOLD ? 'Gold' : 'Storage') ? '' : nameOf(key);
   }
   function lockOpened(refrId, how) {
     var key = chestKey(refrId);

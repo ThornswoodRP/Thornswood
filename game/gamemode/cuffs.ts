@@ -1003,7 +1003,7 @@ function auditOwner(owner) {
 
 function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
   var officeTheft = globalThis.__thornswoodOffice;
-  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId) : '';
+  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId, baseId) : '';
   if (!(Number(owner) > 0) && !group) { return; }
   log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
       'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),

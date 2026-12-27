@@ -168,6 +168,17 @@ w.say(AELA, '/storage lock ' + CHEST.toString(16));
 // --------------------------------------------------------- D. a robbery --
 yes('D1 it is locked again, and Kodlak cannot open it', locked() && !w.activate(CHEST, KODLAK).opened);
 yes('D2 he picks the lock and it opens', w.pick(CHEST, KODLAK) && w.activate(CHEST, KODLAK).opened);
+// A picked lock does not give a member the Gold right, and the right
+// to move the chest's other contents is separate from Gold (#9080).
+const office = w.box().__thornswoodOffice;
+const clerkRights = ['Read', 'Speak', 'Gold', 'Storage', 'Coffer', 'Board'];
+send(YSOLDA, 'perms', KEY, 'Clerk', clerkRights.filter(p => p !== 'Gold'));
+yes('D2a a storage clerk taking gold through the picked lock robs the group',
+    office.robbed(CHEST, AELA, GOLD) === 'The Bee' && !office.robbed(CHEST, AELA, HONEY));
+send(YSOLDA, 'perms', KEY, 'Clerk', clerkRights.filter(p => p !== 'Storage'));
+yes('D2b a gold clerk can still take gold, not goods, through the picked lock',
+    !office.robbed(CHEST, AELA, GOLD) && office.robbed(CHEST, AELA, HONEY) === 'The Bee');
+send(YSOLDA, 'perms', KEY, 'Clerk', clerkRights);
 yes('D3 he takes 200', w.take(CHEST, KODLAK, GOLD, 200).moved && gold(CHEST) === 50);
 w.activate(CHEST, KODLAK);
 c = row(YSOLDA).coffer;
