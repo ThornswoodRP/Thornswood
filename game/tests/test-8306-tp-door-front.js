@@ -24,6 +24,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let pass = 0, fail = 0;
 function yes(what, ok) { if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); } }
@@ -87,8 +88,11 @@ Object.keys(IDS).forEach(function (d) { BY_ID[IDS[d]] = d; });
 
 const posReads = [];
 function rig() {
-  const a = src.indexOf('  function places() {');
-  const b = src.indexOf('\n  function round1(', a);
+  // The teleport block's lookup: its places() is the last one before its
+  // round1(). Other blocks have a places() of their own (the dungeon
+  // rumours, #8113), so the first one in the file is not always teleport's.
+  const b = src.indexOf('\n  function round1(v)');
+  const a = b >= 0 ? src.lastIndexOf('  function places() {', b) : -1;
   if (a < 0 || b < 0) { return null; }
   const fn = new Function(
     'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_CODE', 'DATA', 'g', 'idOf', 'mp', 'log', 'Object', 'String',
@@ -96,7 +100,7 @@ function rig() {
   // No site in this fixture has a code (#8931), so none goes after a name.
   return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, {}, { cellToHold: {}, capitals: {} },
     {}, function (d) { return IDS[d] || 0; },
-    {
+    standInEngine({
       lookupEspmRecordById: function (id) {
         const rec = RECORDS[id];
         if (!rec) { throw new Error('no record'); }
@@ -109,7 +113,7 @@ function rig() {
         if (key === 'worldOrCellDesc') { return CELL[d]; }
         return undefined;
       }
-    },
+    }),
     function () { }, Object, String);
 }
 

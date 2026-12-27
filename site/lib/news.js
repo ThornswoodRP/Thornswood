@@ -91,37 +91,49 @@ function newsDate(published) {
     String(parts.dayPeriod || '').toUpperCase();
 }
 // One Release's body as a note, as ReleaseNews.cs NoteOf reads it: the first
-// line is the title, each "- " line after it one line of what changed, any
-// other line the note's text.
+// line is the title, each "- " line after it one line of what changed or one
+// captioned screenshot, any other line the note's text.
 function noteOf(body, published) {
   let text = String(body || '');
   if (!text.trim() || NEWS_WAS_NOTHING.test(text)) text = NEWS_QUIET;
-  let title = '', image = null;
-  const details = [], lines = [];
+  let title = '';
+  const details = [], lines = [], images = [];
   for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
     const line = raw.trim();
     if (!line) continue;
     const bullet = line.startsWith('- ');
     const said = bullet ? line.slice(2).trim() : line;
     if (!said) continue;
-    const picture = bullet && title && !image ? newsPictures.parse(said) : null;
-    if (picture) { image = picture; continue; }
+    const picture = bullet && title ? newsPictures.parse(said) : null;
+    if (picture) { if (!images.some((i) => i.url === picture.url)) images.push(picture); continue; }
     if (!title) title = said;
     else if (bullet) details.push(said);
     else lines.push(said);
   }
   const note = { date: newsDate(published), title, body: lines.join('\n'), details };
-  if (image) note.image = image;
+  if (images.length) note.images = images;
   return note;
 }
 // The notes of the build Releases at or before on, newest first, at most
 // NEWS_KEEP, as ReleaseNews.cs NewsOf picks them: published, a build tag, and
 // the title merge-release.yml gives a Release with notes, "Release " and its
-// tag.
+// tag. A hotfix (#9810) is the build main ran plus one fix, titled "Hotfix
+// <tag> on <that build>": while main is on one, its note is first, then the
+// notes of the build it stands on and before, never those of the builds
+// numbered between, which main does not run.
+const NEWS_HOTFIX = /^Hotfix (build-1\.3\.\d{1,5}) on (build-1\.3\.\d{1,5})$/;
 function newsOf(releases, on) {
-  const top = newsKey(on);
+  let top = newsKey(on);
   if (!Array.isArray(releases) || top < 0n) return [];
   const picked = [], seen = new Set();
+  for (let tag = on; ;) {
+    const r = releases.find((x) => x && !x.draft && x.tag === tag);
+    const m = r && NEWS_HOTFIX.exec(String(r.name || ''));
+    if (!m || m[1] !== tag || newsKey(m[2]) >= top) break;
+    picked.push({ k: top, note: noteOf(r.body, r.published_at) });
+    tag = m[2];
+    top = newsKey(tag);
+  }
   for (const r of releases) {
     if (!r || r.draft) continue;
     const k = newsKey(r.tag);

@@ -7,11 +7,15 @@ List-ScriptCalls.py
 
 What a game script does, read out of its compiled .pex: for each script
 named, and each script it extends up to the game's own native ones, its
-properties, its states, and in every function and event of every state the
+properties with the value each starts at where the script gives one (a
+placed thing that sets none has that one, #9928), its states, and in every function and event of every state the
 calls it makes in order (a method on a thing, a global function, its
 parent's version), the properties it reads and sets on other things, and
-the words it passes (animation and event names). At the end, every engine
-function the scripts call, by the native script that declares it.
+the words it passes (animation and event names), and then the function's
+instructions, numbered, so what it decides and in what order can be read
+(a call list alone does not say whether a loop activates every second or
+only when two states differ). At the end, every engine function the
+scripts call, by the native script that declares it.
 
 WHY (#9022, #8190, #8994, #8991). The server is about to run the game's
 own scripts (#5035), and the gamemode blocks that answered Skyrim's
@@ -156,12 +160,12 @@ def parse(data):
     r.u16()
     r.u32()
     obj['auto'] = names[r.u16()]
-    obj['vars'] = {}
+    obj['vars'], starts = {}, {}
     for _ in range(r.u16()):
         vname = names[r.u16()]
         vtype = names[r.u16()]
         r.u32()
-        r.value()
+        starts[vname.lower()] = r.value()
         obj['vars'][vname.lower()] = vtype
     obj['props'] = []
     for _ in range(r.u16()):
@@ -170,14 +174,15 @@ def parse(data):
         r.u16()
         r.u32()
         f = r.u8()
+        start = None
         if f & 4:
-            r.u16()
+            start = starts.get(names[r.u16()].lower())
         else:
             if f & 5 == 1:
                 read_function(r, names)
             if f & 6 == 2:
                 read_function(r, names)
-        obj['props'].append((pname, ptype))
+        obj['props'].append((pname, ptype, start))
     obj['states'] = []
     for _ in range(r.u16()):
         state = names[r.u16()]
@@ -188,6 +193,36 @@ def parse(data):
         obj['states'].append((state, fns))
     obj['names'] = names
     return obj
+
+
+def operand(names, v):
+    """One operand as the listing shows it: a name bare, words quoted."""
+    kind, x = v
+    if kind == 0:
+        return 'none'
+    if kind == 1:
+        return names[x]
+    if kind == 2:
+        return repr(names[x])
+    if kind == 5:
+        return 'true' if x else 'false'
+    if kind == 4:
+        return '%g' % x
+    return str(x)
+
+
+def code_lines(obj, fn):
+    """Every instruction of a function, numbered, a jump with the number it
+    goes to: what a function decides and in which order, which the calls
+    alone do not say (a loop that activates only when two states differ)."""
+    names = obj['names']
+    out = []
+    for i, (op, args) in enumerate(fn['code']):
+        shown = [operand(names, a) for a in args]
+        if op in (0x14, 0x15, 0x16) and args and args[-1][0] == 3:
+            shown[-1] = '-> %d' % (i + args[-1][1])
+        out.append('%3d %s %s' % (i, OPNAMES[op], ' '.join(shown)))
+    return out
 
 
 def declared(obj):
@@ -351,8 +386,9 @@ def main():
                 print('== %s (extends %s) from %s: the game\'s own, with native functions' % (obj['name'], obj['parent'] or '-', src))
                 break
             print('== %s (extends %s) from %s' % (obj['name'], obj['parent'] or '-', src))
-            for pname, ptype in obj['props']:
-                print('   property %s %s' % (ptype, pname))
+            for pname, ptype, start in obj['props']:
+                print('   property %s %s%s' % (ptype, pname, '' if start is None or start[0] == 0
+                                               else ' = ' + operand(obj['names'], start)))
             if obj['auto']:
                 print('   starts in state %s' % obj['auto'])
             for state, fns in obj['states']:
@@ -366,6 +402,8 @@ def main():
                         print('      ' + text)
                     if words:
                         print('      words: ' + ', '.join(repr(w) for w in words))
+                    for line in code_lines(obj, fn):
+                        print('      | ' + line)
                     engine_calls(lib, [(obj['name'], w, m, k) for _t, w, m, k in calls], natives)
     print('')
     print('ENGINE FUNCTIONS CALLED (%d)' % len(set(k.lower() for k in natives)))

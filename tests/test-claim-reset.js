@@ -249,7 +249,7 @@ test('rent migration matches current real-source keepOwed at boundaries, lapse, 
       if (!existing) before.property.arrears = {};
       const sandbox = { arrears: copy(before.property.arrears), lapseDays: () => lapseDays, Date: { now: () => request.at } };
       vm.createContext(sandbox);
-      vm.runInContext(['arrearsRow','arrearsAdd','countRent','keepOwed'].map(realFunction).join('\n'), sandbox);
+      vm.runInContext(['arrearsRow','arrearsAdd','countRent','lapsesAt','keepOwed'].map(realFunction).join('\n'), sandbox);
       sandbox.keepOwed('house', copy(c), request.at);
       assert.deepEqual(plan(request, before).after.property.arrears, copy(sandbox.arrears)); cases++;
     }

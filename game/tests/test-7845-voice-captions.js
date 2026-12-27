@@ -24,7 +24,7 @@
      A6 Change character says nothing for the new character until its own
         view comes.
   B. The gamemode, the whole of game/gamemode.js over the stand-in server:
-     B1 a character's P view starts with share off and see on;
+     B1 a character's P view starts with share on and see on (R75);
      B2 /captions share on and /captions see off, which P's buttons send,
         set them, say so, and are kept on the character over a restart;
      B3 the P view's script hands the switches to the chat connection;

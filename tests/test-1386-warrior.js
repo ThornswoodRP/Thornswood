@@ -21,27 +21,11 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const root = path.join(__dirname, '..');
 const gm = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const page = fs.readFileSync(path.join(root, 'docs', 'systems', 'professions', 'warrior.md'), 'utf8').replace(/\r/g, '');
 
 let pass = 0, fail = 0;
@@ -230,7 +214,7 @@ yes('the race is matched whatever its case', K.warriorPieces('', 'dragonrace') =
 // The engine read: the race comes from Actor.GetRace on the dead actor.
 function engine(base, raceAnswer) {
   const asked = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) { if (prop === 'baseDesc') { return base; } throw new Error('no ' + prop); },
     getDescFromId: function (id) { return id.toString(16); },
     callPapyrusFunction: function (type, cls, fn, self, args) {
@@ -238,7 +222,7 @@ function engine(base, raceAnswer) {
       if (raceAnswer instanceof Error) { throw raceAnswer; }
       return raceAnswer;
     }
-  };
+  });
   const box = killBox(mp);
   return { pieces: box.killPieces(0xff000201), asked: asked };
 }
@@ -261,7 +245,7 @@ function engine(base, raceAnswer) {
 const NPC = 0xff002001, HUMAN = 0xff000101, OTHER = 0xff000102, BANDIT = 0xff002002;
 function deathBox(opts) {
   const states = new Map([
-    [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm' }],
+    [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm', thornswoodNpcCommanded: opts.marker }],
     [BANDIT, { profileId: -1, baseDesc: 'bandit:Skyrim.esm' }],
     [HUMAN, { profileId: 17, baseDesc: 'person:Skyrim.esm' }],
     [OTHER, { profileId: 18, baseDesc: 'person:Skyrim.esm' }]
@@ -269,12 +253,12 @@ function deathBox(opts) {
   const credits = [];
   const box = {
     console: { log: function () {} },
-    mp: {
+    mp: standInEngine({
       get: function (id, prop) { const s = states.get(id); if (!s) { throw new Error('no actor'); } return s[prop]; },
       set: function () {},
       getDescFromId: function (id) { return id.toString(16); },
       callPapyrusFunction: function () { return { type: 'espm', desc: raceDesc(opts.race || 'DragonRace') }; }
-    },
+    }),
     guard: function (n, fn) { return fn; },
     HUNT_TUNING: { bodySeconds: 300 },
     isCarcass: function () { return false; },
@@ -317,6 +301,26 @@ function deathBox(opts) {
   const z = deathBox({});
   z.box.mp.onDeath(NPC, 0);
   yes('a death with no killer and no maneuver blow is credited nothing', z.credits.length === 0);
+  // #4776: what staff made with /spawn pays nothing, kept or not; what the
+  // world placed pays each time it is back.
+  const tmp = deathBox({ marker: { run: 'r1', keep: false } });
+  tmp.box.mp.onDeath(NPC, HUMAN);
+  yes('a creature staff spawned and did not keep is credited nothing', tmp.credits.length === 0);
+  const kept = deathBox({ marker: { run: 'r1', keep: true } });
+  kept.box.mp.onDeath(NPC, HUMAN);
+  kept.box.mp.onDeath(NPC, HUMAN);
+  yes('a kept spawn is credited nothing, the first time or when it is back', kept.credits.length === 0);
+  const blown = deathBox({ marker: { run: 'r1', keep: true }, blow: HUMAN });
+  blown.box.mp.onDeath(NPC, 0);
+  yes('a spawn the maneuver blow killed is credited nothing either', blown.credits.length === 0);
+  const world = deathBox({});
+  world.box.mp.onDeath(NPC, HUMAN);
+  world.box.mp.onDeath(NPC, HUMAN);
+  yes('a body the world placed is credited again each time it is back',
+    world.credits.length === 2 && world.credits.every(function (c) { return c.n === 16; }));
+  const odd = deathBox({ marker: { keep: true } });
+  odd.box.mp.onDeath(NPC, HUMAN);
+  yes('a marker with no run, which no spawn writes, is not a spawn', odd.credits.length === 1);
 }
 
 // ---------------------------------------------------------- creditWork n --
@@ -374,7 +378,8 @@ RECORDS[PERSON_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(50) }
 RECORDS[ZERO_RACE] = { type: 'RACE', fields: [{ type: 'DATA', data: raceData(0) }] };
 RECORDS[ZERO_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(0) }] };
 const effectsMaps = new Map();
-const mpFake = {
+const mpFake = standInEngine({
+  staggerNpc: function () { return true; },
   getActorRuntimeIdentity: function(id) {
     const a=world.actors.get(id);
     if (!a) throw new Error('no actor');
@@ -426,7 +431,7 @@ const mpFake = {
     if (fn === 'SendAnimationEvent') { world.staggers.push(parseInt(args[0].desc, 16)); }
     return null;
   }
-};
+});
 const states = new Map();
 const party = { leader: 1, members: [] };
 const box = {
@@ -1121,11 +1126,11 @@ later(200000);
   mpFake.staggerNpc = function (target) { creatureStagger = target; return true; };
   world.actors.get(BER).p.stamina = 1;
   heal(WOLF);
-  yes('Break advertises creature stagger when the engine supports it', /person or creature/.test(M.use(BER, 'break')));
+  yes('Break says it staggers a creature too (R85)', /staggers a person or a creature\./.test(M.use(BER, 'break')));
   strike(BER, WOLF, 0.1, {});
   settle();
   yes('a confirmed weapon hit invokes the NPC native', creatureStagger === WOLF);
-  delete mpFake.staggerNpc;
+  mpFake.staggerNpc = function () { return true; };
 }
 // The panel the maneuver key opens: the view.
 later(200000);
@@ -1135,7 +1140,8 @@ later(200000);
     !!v && v.map(function (r) { return r.key + ':' + r.stamina; }).join() === 'rush:15,heavy:20,break:25,wreck:40' &&
     v.every(function (r) { return r.ready === true && typeof r.name === 'string'; }));
   yes('somebody who holds none has no rows', M.view(FRIEND, states.get(FRIEND)) === null && M.view(1, null) === null);
-  yes('a cook taught Berserker has the novice row', M.view(COOK, states.get(COOK)).map(function (r) { return r.key; }).join() === 'rush');
+  yes('a cook taught Berserker has the novice row, tagged with the half', M.view(COOK, states.get(COOK)).map(function (r) { return r.key + ':' + r.half; }).join() === 'rush:Berserker');
+  yes('a row of the half they picked carries no tag', v.every(function (r) { return r.half === undefined; }));
   world.actors.get(BER).p.stamina = 1;
   const writes = world.writes.length;
   M.use(BER, 'heavy');
@@ -1213,13 +1219,12 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
 {
   yes('the maneuver key is 9, scan code 10, in the plugin, the template and Settings in the game',
     /(?:const|let) MANEUVER_KEY = iniNumber\(ini, 'ManeuverKey', 10\);/.test(front) && /^ManeuverKey = 10$/m.test(ini) &&
-    /\{ ini: 'ManeuverKey', def: 10,/.test(settingsPage));
+    /ManeuverKey: 10,/.test(front) && /\['ManeuverKey', 'Maneuvers'\]/.test(settingsPage));
   const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
   yes('the front fetches the maneuver panel with the other overlays',
     !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-maneuvers.js') !== -1);
-  yes('the cap closes it like every other panel', /maneuvers: 'thornswoodManeuvers'/.test(slice(front, 'const CAP_CLOSES = {', '};') || ''));
   yes('the key is heard in the world, and the panel\'s open and close move the claim',
-    /if \(e\.code === MANEUVER_KEY\) \{ maneuverKeyPressed\(\); return; \}/.test(front) &&
+    /if \(code === MANEUVER_KEY\) \{ maneuverKeyPressed\(\); return; \}/.test(front) &&
     /if \(what === 'maneuvers:opened'\) \{ T\.claimFocus\('maneuvers', true\); return; \}/.test(front) &&
     /if \(what === 'maneuvers:closed'\) \{ T\.claimFocus\('maneuvers', false\); return; \}/.test(front));
   yes('the rows are read off the same view the tree hand reads',
@@ -1227,13 +1232,13 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   yes('the front sends no /maneuver line of its own: the page does, on a pick',
     front.indexOf("'/maneuver") === -1 && front.indexOf('"/maneuver') === -1);
 
-  const parts = ['  function maneuversToPage() {', '  function maneuversFromView(json) {', '  function maneuverKeyPressed() {']
+  const parts = ['  function maneuversToPage() {', '  function maneuversFromView(json) {', '  function maneuverKeyPressed() {', '  function maneuverStaminaToPage() {']
     .map(function (h) { return slice(front, h, '\n  }\n'); });
-  yes('the front\'s three maneuver functions are there', parts.every(Boolean));
-  const env = { js: [], notes: [], busy: '', creating: false, claims: {} };
+  yes('the front\'s four maneuver functions are there', parts.every(Boolean));
+  const env = { js: [], notes: [], busy: '', creating: false, claims: {}, stamina: 42.7 };
   const F = new Function('T', 'MANEUVER_NAME', 'claims', 'busyMenuOpen', 'note', 'say', 'env',
-    'var skillsCreating = false, maneuverSeenAt = 0;\nfunction treeForwardInstall() {}\nfunction tellServer() {}\nfunction plantSeen() { }\n' + parts.join('\n') +
-    '\nreturn { fromView: maneuversFromView, key: function () { skillsCreating = env.creating; return maneuverKeyPressed(); }, rows: function () { return maneuverRows; } };'
+    'var skillsCreating = false, maneuverSeenAt = 0, maneuverStamina = -1, sp = { Game: { getPlayer: function () { return { getActorValue: function () { return env.stamina; } }; } } };\nfunction treeForwardInstall() {}\nfunction tellServer() {}\nfunction plantSeen() { }\n' + parts.join('\n') +
+    '\nreturn { fromView: maneuversFromView, key: function () { skillsCreating = env.creating; return maneuverKeyPressed(); }, stamina: maneuverStaminaToPage, rows: function () { return maneuverRows; } };'
     .replace('return {', 'var maneuverRows = [];\nreturn {'))(
     { js: function (src) { env.js.push(src); return true; } }, '9', env.claims,
     function () { return env.busy; }, function (t) { env.notes.push(t); }, function () {}, env);
@@ -1248,6 +1253,12 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   yes('the same rows again are not sent again', env.js.length === 1);
   F.key();
   yes('with rows the key opens the panel', /thornswoodManeuvers\.open\(\)/.test(env.js[env.js.length - 1]));
+  yes('and hands it the stamina first, so a row they cannot pay for is faded', /setStamina\(42\)/.test(env.js[env.js.length - 2]));
+  const n0 = env.js.length;
+  F.stamina();
+  yes('the same stamina is not sent again', env.js.length === n0);
+  env.stamina = 50; F.stamina();
+  yes('and a change is', env.js.length === n0 + 1 && /setStamina\(50\)/.test(env.js[n0]));
   const n = env.js.length;
   env.claims.chat = true; F.key(); env.claims.chat = false;
   env.busy = 'InventoryMenu'; F.key(); env.busy = '';
@@ -1282,7 +1293,7 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   yes('it opens and says so, and draws each row with its number, its stamina and whether it is ready',
     W.isOpen() && told[1] === 'maneuvers:opened' && /<span class="key">1<\/span><span class="name">Set<\/span><span class="cost">15 stamina · 8 s<\/span><span data-countdown="0" class="ready">ready/.test(box2.innerHTML) &&
     /<span class="key">2<\/span><span class="name">Plant<\/span><span class="cost">20 stamina · 8 s<\/span><span data-countdown="1" class="wait">[1-5] s/.test(box2.innerHTML));
-  yes('and names the keys that close it', /9 or Escape closes this/.test(box2.innerHTML));
+  yes('and explains nothing: no line about keys', !/closes this|starts one/.test(box2.innerHTML));
   let prevented = 0;
   docOn.keydown({ key: '2', preventDefault: function () { prevented++; } });
   yes('a number sends that row as the panel\'s line and closes the panel',
@@ -1317,8 +1328,20 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   W.open();
   docOn.keydown({ key: '1', preventDefault: function () {} });
   yes('Cover opens a validated choice picker, without immediately starting', /Cover who/.test(box2.innerHTML) && /data-profile="1234"/.test(box2.innerHTML));
+  yes('under the rows, with a letter for each person and no number for them', /<span class="key">A<\/span><span class="name">Friend<\/span><span class="cost">2 m/.test(box2.innerHTML) &&
+    /<span class="name">Cover/.test(box2.innerHTML) && !/#1234/.test(box2.innerHTML));
   yes('an active maneuver has an independent HUD bar', /Cover [1-4] s<i/.test(doc.body.children[1].innerHTML));
   win.thornswoodNet = { say: function (line) { said.push(line); } };
+  docOn.keydown({ key: 'b', preventDefault: function () {} });
+  yes('a letter with nobody on it sends nothing', W.isOpen() && said[said.length - 1] !== '/maneuver cover 1234');
+  docOn.keydown({ key: 'a', preventDefault: function () {} });
+  yes('A covers the first person', said[said.length - 1] === '/maneuver cover 1234' && !W.isOpen());
+  W.setRows([{ key: 'cover', name: 'Cover', stamina: 25, half: 'Bulwark', seconds: 8, waitMs: 9000, choices: [] }], '9');
+  W.setStamina(10);
+  W.open();
+  yes('a sister half\'s row says the half, and one they lack the stamina for is faded', /class="row poor"/.test(box2.innerHTML) && /<span class="half">BULWARK<\/span>/.test(box2.innerHTML));
+  docOn.keydown({ key: '1', preventDefault: function () {} });
+  yes('Cover still waiting asks nobody: the server says how long', said[said.length - 1] === '/maneuver cover' && !W.isOpen());
   W.cover(1234);
   yes('selected Cover profile goes to the server and closes the panel', said[said.length - 1] === '/maneuver cover 1234' && !W.isOpen());
 }
@@ -1335,7 +1358,7 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   // The help is a panel since #1633: its Work topic, as a fresh install reads it.
   const helpWork = helpTopic('work');
   yes('the help names the maneuver key, not the line it sends',
-    !!helpWork && helpWork.indexOf('/maneuver') === -1 && /maneuvers open on 9\./.test(helpWork));
+    !!helpWork && helpWork.indexOf('/maneuver') === -1 && /9 opens a warrior's maneuvers\./.test(helpWork));
   yes('the chat router hands /maneuver to the maneuvers block', /if \(word === '\/maneuver'\) \{[\s\S]{0,400}mvs\.use\(actorId, parts\[1\], parts\[2\]\)/.test(gm));
   const reg = gm.split('\n').filter(function (l) { return /^mp\['onPapyrusEvent:OnHit'\]\s*=/.test(l); });
   yes('OnHit is registered once, through guard()', reg.length === 1 && reg[0].indexOf("guard('onPapyrusEvent:OnHit', function") !== -1);
@@ -1470,9 +1493,12 @@ for (const field of ['life','runtime']) {
   yes('the front has a Plant block beside the maneuver rows', !!fromView && a >= 0 && b > a && c > b);
   if (fromView && a >= 0 && b > a && c > b) {
     const clock = { t: 1000000 };
-    const hooks = [], updates = [], said = [];
+    // The fork's hook scripts (#9057): the script's own clock is the same pretend one.
+    const hook = require('./hook-scripts').newHook({ Date: { now: function () { return clock.t; } } });
+    const updates = [], said = [];
     const sp = {
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
     const api = new Function('sp', 'guard', 'say', 'log', 'Date', 'maneuversToPage',
@@ -1481,12 +1507,12 @@ for (const field of ['life','runtime']) {
       sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); }, function (t) { said.push(String(t)); },
       { now: function () { return clock.t; } }, function () { });
     yes('Plant hooks staggerStart on your own character and nobody else\'s',
-      hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14 && hooks[0].pattern === 'staggerStart');
+      hook.adds.length === 1 && hook.adds[0].first === 0x14 && hook.adds[0].last === 0x14 && hook.adds[0].pattern === 'staggerStart');
+    yes('...as a hook script, run on the game thread where the event is', typeof hook.adds[0].what === 'string');
     const stagger = function () {
-      const ctx = { animEventName: 'staggerStart', selfId: 0x14 };
-      hooks[0].h.enter(ctx);
+      const out = hook.send(0x14, 'staggerStart', true);
       updates.forEach(function (f) { f(); });
-      return ctx.animEventName;
+      return out;
     };
     const view = function (on) {
       const row = { key: 'plant', name: 'Plant', stamina: 20, cooldown: 60, ready: !on, seconds: 8 };
@@ -1512,6 +1538,9 @@ for (const field of ['life','runtime']) {
     view(true);
     api.fromView(JSON.stringify({ v: 1, panel: { maneuvers: [{ key: 'rush', name: 'Rush', stamina: 15, cooldown: 30, ready: true }] } }));
     yes('a view with no Plant row in it ends Plant', stagger() === 'staggerStart');
+    view(true);
+    yes('another character\'s stagger is never this file\'s', hook.send(0x15, 'staggerStart', true) === 'staggerStart');
+    yes('the hook script never threw', hook.errors.length === 0);
   }
 }
 

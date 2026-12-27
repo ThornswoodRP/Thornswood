@@ -16,6 +16,7 @@ function say(id,line){w.say(id,line);w.run(2100);return w.heard(id).at(-1)||'';}
 function packs(){return JSON.stringify([w.row(a).inventory,w.row(b).inventory]);}
 function writes(){return w.did.filter(row=>row[2]==='set'&&row[3]==='inventory').length;}
 function begin(){if(trade().tradeOf(a))trade().cancel(a);yes('a fresh trade opens',trade().begin(a,b)==='');}
+const split=p=>p.doc.getElementById('ts-trade-split').innerHTML;
 function ui(v){const p=makePage();p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));p.run('trade',fs.readFileSync(process.env.TRADE_UI||path.join(root,'game/ui/thornswood-trade.js'),'utf8'));p.win.thornswoodTrade.setData(v);return p;}
 function click(p){p.doc.getElementById('ts-trade-ok').click();return p.sent.at(-1)||'';}
 yes('the whole gamemode loads',w.boot());
@@ -68,9 +69,9 @@ if(w.loaded()){
   yes('a changed canonical payout invalidates the old offer before recording agreement',!trade().tradeOf(a).okA&&!trade().tradeOf(a).okB&&view(a).offerVersion!==soldVersion&&packs()===beforeTermsPacks&&writes()===beforeTermsWrites);
   yes('the refreshed sale preview uses the canonical changed payout',view(a).sale.cut===companyApi.saleCuts(10).worker&&view(a).sale.seller===companyApi.saleCuts(10).seller);
   const zeroWorker=ui({...view(a),sale:{...view(a).sale,available:true,price:10,cut:0,gone:2,seller:8}});
-  yes('the actual sale page shows a remaining fee even when the worker cut is zero',/you receive 8/.test(zeroWorker.doc.getElementById('ts-trade-mine').innerHTML)&&/2 leaves the world/.test(zeroWorker.doc.getElementById('ts-trade-mine').innerHTML));
+  yes('the actual sale page shows a remaining fee even when the worker cut is zero',/You receive<\/b><span>8 gold/.test(split(zeroWorker))&&/Leaves Skyrim<\/b><span>2 gold/.test(split(zeroWorker)));
   const noFees=ui({...view(a),sale:{...view(a).sale,available:true,price:50,cut:0,gone:0,seller:50}});
-  yes('a configured fee-free payout does not invent the old price threshold',/whole 50/.test(noFees.doc.getElementById('ts-trade-mine').innerHTML)&&!/Under 10/.test(noFees.doc.getElementById('ts-trade-mine').innerHTML));
+  yes('a configured fee-free payout does not invent the old price threshold',/You receive<\/b><span>50 gold/.test(split(noFees))&&/Leaves Skyrim<\/b><span>No gold/.test(split(noFees)));
   const samePayout=view(a).offerVersion;
   const unrelatedTerms=companyApi.propose({...companyApi.terms(),haulFee:terms.haulFee+1},'Fixture staff');
   yes('an unrelated canonical term can change without altering the payout',unrelatedTerms.ok&&companyApi.confirm(unrelatedTerms.pending.at,'Fixture reviewer').ok);
@@ -137,7 +138,7 @@ if(w.loaded()){
   w.row(a).inventory.entries.push({baseId:15,count:7,name:'Kept coin stack'});
   begin();say(a,'/trade add '+w.idOf(SWORD).toString(16)+' 1');say(b,'/trade gold 50');say(b,'/trade sale');
   const zeroSellerView=view(a),zeroSellerA=ui(zeroSellerView),zeroSellerB=ui(view(b));
-  yes('the actual page displays and permits an explicitly offered zero seller share',zeroSellerView.sale.available===true&&zeroSellerView.sale.seller===0&&/you receive 0/.test(zeroSellerA.doc.getElementById('ts-trade-mine').innerHTML)&&!zeroSellerA.doc.getElementById('ts-trade-ok').disabled);
+  yes('the actual page displays and permits an explicitly offered zero seller share',zeroSellerView.sale.available===true&&zeroSellerView.sale.seller===0&&/You receive<\/b><span>0 gold/.test(split(zeroSellerA))&&!zeroSellerA.doc.getElementById('ts-trade-ok').disabled);
   const sellerGold=w.count(a,15),workerGold=w.count(b,15),sellerItems=w.count(a,w.idOf(SWORD)),workerItems=w.count(b,w.idOf(SWORD)),zeroWrites=writes();
   const zeroAgreeA=click(zeroSellerA),zeroAgreeB=click(zeroSellerB);say(a,zeroAgreeA);say(b,zeroAgreeB);
   yes('two explicit approvals commit canonical zero proceeds without minting a zero-count gold row',!trade().tradeOf(a)&&writes()===zeroWrites+2&&w.count(a,15)===sellerGold&&w.row(a).inventory.entries.some(row=>row.baseId===15&&row.name==='Kept coin stack'&&row.count===7)&&w.count(b,15)===workerGold-40&&w.count(a,w.idOf(SWORD))===sellerItems-1&&w.count(b,w.idOf(SWORD))===workerItems&&[a,b].every(id=>w.row(id).inventory.entries.every(row=>row.count>0)));

@@ -55,6 +55,31 @@ const PANELS = 'The panels the game shows you';
 const ORDERS = 'what the server tells your game to do';
 const MARKS = 'marks that say a step was already done';
 const KEPT = {
+  thornswoodCarcassView: { page: PANELS },
+  thornswoodDelves: { page: 'the quests you finished' },
+  thornswoodLootView: { page: PANELS },
+  thornswoodDungeonRune: { page: PANELS },
+  thornswoodLegend: { page: 'titles and renown' },
+  thornswoodEmoteSlots: { page: 'your emote wheel' },
+  thornswoodWrittenQuests: { page: 'the work and quests it has taken' },
+  thornswoodStaffGuild: { page: PANELS },
+  thornswoodStaffQuests: { page: PANELS },
+  thornswoodFishingNode: { not: 'a fishing spot and its remaining catches' },
+  thornswoodFishingView: { not: 'a session view of the rod, never saved' },
+  thornswoodNpcSummon: { not: 'a summoned actor and its caster' },
+  thornswoodNpcPet: { not: 'the spawned animal, removed when the server restarts' },
+  thornswoodPet: { page: 'your pet' },
+  thornswoodPetView: { page: PANELS },
+  thornswoodOwnCells: { page: 'the buildings you can enter' },
+  thornswoodOfficeView: { page: PANELS },
+  thornswoodLogos: { page: PANELS },
+  thornswoodHallBoard: { page: PANELS },
+  thornswoodCourtPoured: { not: 'a court chest and the gold put into it' },
+  thornswoodSocialJournals: { not: 'a session copy, cleared on disconnect or character change' },
+  thornswoodPurseHistory: { page: 'your last 30 changes in gold' },
+  thornswoodStaffPeople: { page: PANELS },
+  thornswoodFavorites: { page: 'the items, spells and shouts you mark as favourites' },
+  thornswoodFavoritesShow: { page: ORDERS },
   thornswoodAlchemy: { page: 'what it has learned' },
   thornswoodAlchemyLearn: { page: ORDERS },
   thornswoodRideView: { page: PANELS },
@@ -97,7 +122,6 @@ const KEPT = {
   thornswoodNpcActivity: { not: 'an NPC, what it is doing (npc-server-runtime.ts)' },
   thornswoodDoor: { page: 'the last door and bench it used' },
   thornswoodBench: { page: 'the last door and bench it used' },
-  thornswoodLocks: { page: ORDERS },
   thornswoodDoorLine: { page: PANELS },
   thornswoodStorageLine: { page: PANELS },
   thornswoodBoxView: { page: PANELS },
@@ -154,7 +178,7 @@ const KEPT = {
   thornswoodMapMarkers: { page: 'the places it has found on the map' },
   thornswoodMapMarkersShow: { page: ORDERS },
   thornswoodCartJourney: { page: PANELS },
-  thornswoodTradeReceipts: { page: 'its last ten trades: the name of the character it traded with' }
+  thornswoodTradeReceipts: { page: 'your last ten trades we keep what changed hands' }
 };
 
 // ------------------------------------------- 1. every property kept
@@ -186,6 +210,7 @@ const SOCIAL = {
   textOff: 'chat text',
   namesOff: 'name over their head',
   namesAll: 'whether you hid every name',
+  strangersOff: 'whether you muted everyone outside your friends list',
   blocked: 'who you blocked',
   captionShare: 'whether others see your voice as words',
   captionSee: 'whether you see theirs',
@@ -212,8 +237,10 @@ yes('the page says what a journal keeps: each page\'s title and text', said('eac
 yes('the page says a friend is kept with their name and when you became friends',
     said('the name their character had when you became friends'));
 yes('the page says who can read a shared journal or page', said('read only by the friends you shared it with'));
-yes('the page says your name is on the lists of people who added or muted you',
-    said('friends and mute lists of the people who added or muted you'));
+yes('the page explains how long a shared page lasts', said('until they disconnect or switch characters') &&
+    /mp\.makeProperty\(JOURNAL_PROPERTY, \{[^}]*isSession: true/.test(social));
+yes('the page covers removal from other characters’ lists', said('it also removes your profile') &&
+    /function releaseDeleted\(who\)/.test(social) && /delete list\[pid\]/.test(social));
 
 // ------------------------------------- 3. deletion takes them with the character
 // write() sets it with mp.set on that actor's own id, and on no other.

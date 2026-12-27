@@ -28,6 +28,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // the tests are i
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -131,7 +132,7 @@ function engine(startGold) {
   });
   let at = 'whiterun';
   return {
-    mp: {
+    mp: standInEngine({
       get: function (actor, key) {
         // All three are in the world, for the tick that pays what is owed (#4258).
         if (actor === 0 && key === 'onlinePlayers') { return [ALICE, BOB, CYRUS].map(function (p) { return p.actor; }); }
@@ -148,7 +149,7 @@ function engine(startGold) {
       set: function (actor, key, v) {
         if (key === 'inventory') { packs[actor] = v.entries; }
       }
-    },
+    }),
     boardHere: function () { return at; },
     standAt: function (hold) { at = hold; },
     gold: function (p) {
@@ -190,6 +191,7 @@ function boot(dir, eng) {
     'var boxes = loadPart(\'boxes\', {});',
     'var dropbox = loadPart(\'dropbox\', {});',
     'var rideJourneys = loadPart(\'rideJourneys\', {});',
+    'var givenNames = {}, lockCuts = {};',
     'var funds = loadPart(\'funds\', {});',
     'var notices = loadPart(\'notices\', {});',
     'var boards = loadPart(\'boards\', { whiterun: { where: \'Whiterun\' }, riften: { where: \'Riften\' } });',
@@ -199,6 +201,7 @@ function boot(dir, eng) {
     'var POST_TITLE_CHARS = ' + TITLE_CHARS + ';',
     'var POST_BODY_CHARS = ' + BODY_CHARS + ';',
     'var boardReads = {};',
+    /  var WALL_ROWS = \d+;/.exec(prop)[0],
     // The register's one-shot marks (#502), which save() writes with the rest.
     'var steps = loadPart(\'steps\', {});',
     'var g = { __thornswoodSocial: { push: function (actorId, now) { pushed.push(actorId); } } };'
@@ -370,21 +373,21 @@ try {
     }
 
     /*
-      U9: THE OLDER COUNT COUNTS WHAT IS STILL UP. Twelve notices, the newest
-      taken down: ten shown, one older, not two.
+      U9: THE OLDER COUNT COUNTS WHAT IS STILL UP. 42 notices, the newest
+      taken down: 40 shown, one older, not two.
     */
     {
       const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-unpin-'));
       try {
         const e2 = engine(1000);
         const b = boot(dir2, e2);
-        for (let i = 1; i <= 12; i++) { b.say(ALICE, '/notice', 'Notice ' + i + ' :: Number ' + i + '.'); }
-        b.say(ALICE, '/unpin', '12');
+        for (let i = 1; i <= 42; i++) { b.say(ALICE, '/notice', 'Notice ' + i + ' :: Number ' + i + '.'); }
+        b.say(ALICE, '/unpin', '42');
         const read = wall(b, BOB);
-        yes('U9 the newest one taken down is not shown', !row(read, 12));
-        yes('U9 the ten shown are the ten newest still up',
-            read.rows.length === 10 && !!row(read, 11) && !!row(read, 2) && !row(read, 1) &&
-            read.rows[0].n === 11);
+        yes('U9 the newest one taken down is not shown', !row(read, 42));
+        yes('U9 the 40 shown are the 40 newest still up',
+            read.rows.length === 40 && !!row(read, 41) && !!row(read, 2) && !row(read, 1) &&
+            read.rows[0].n === 41);
         yes('U9 and it says one older, not two', read.older === 1);
       } finally {
         fs.rmSync(dir2, { recursive: true, force: true });

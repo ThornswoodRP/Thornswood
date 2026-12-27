@@ -20,6 +20,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js');
 const FRONT = process.env.FRONT || path.join(ROOT, 'game', 'plugins', 'thornswood-front.js');
@@ -55,7 +56,7 @@ const shippedTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 
 function boot(room, table, box) {
   const made = {};
   const sets = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     get: function (id, what) {
       if (id === 0 && what === 'onlinePlayers') { return Object.keys(room).map(Number); }
@@ -64,7 +65,7 @@ function boot(room, table, box) {
     },
     set: function (id, name, value) { sets.push({ id: id, name: name, value: value === null ? null : JSON.parse(JSON.stringify(value)) }); },
     writeFileWhole: function (p) { throw new Error('the block wrote ' + p); }
-  };
+  });
   let tick = null;
   const logged = [];
   const sandbox = {
@@ -107,10 +108,10 @@ if (block) {
     const counts = {};
     let total = 0;
     files.forEach(function (f) { counts[f] = Object.keys(TABLE[f]).length; total += counts[f]; });
-    yes('78 settings can be set (got ' + total + ')', total === 78);
-    yes('across four menus, with the audit\'s counts (got ' + JSON.stringify(counts) + ')',
-        counts['Apocalypse - Magic of Skyrim.esp'] === 31 && counts['AHZmoreHUD.esp'] === 40 &&
-        counts['Skyrim Unbound.esp'] === 6 && counts['chfshVariousActions.esp'] === 1 && files.length === 4);
+    yes('47 settings can be set (got ' + total + ')', total === 47);
+    yes('across three menus, with the audit\'s counts (got ' + JSON.stringify(counts) + ')',
+        counts['AHZmoreHUD.esp'] === 40 &&
+        counts['Skyrim Unbound.esp'] === 6 && counts['chfshVariousActions.esp'] === 1 && files.length === 3);
     let idsOk = true;
     files.forEach(function (f) {
       Object.keys(TABLE[f]).forEach(function (n) {
@@ -151,13 +152,13 @@ if (block) {
 
     // ---- a staff table
     const staff = {
-      values: { AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, WB_General_Global_XP: 1.5,
+      values: { AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, DelayDragonLevel1: 1.5,
                 Bogus: 1, __proto__x: 2, AHZHotKey: 'five', DelayDragonMin: Infinity, AHZIconSize: 2e9 }
     };
     const two = boot({ 10: 77, 11: 78 }, staff, box);
     const T = two.api;
     yes('staff values with known names and plain numbers are taken (got ' + JSON.stringify(T.table) + ')',
-        JSON.stringify(T.table) === JSON.stringify({ AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, WB_General_Global_XP: 1.5 }));
+        JSON.stringify(T.table) === JSON.stringify({ AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, DelayDragonLevel1: 1.5 }));
     yes('the rest are dropped and logged', two.logged.some(function (l) {
       return /dropped from mod-settings\.json/.test(l) && /Bogus/.test(l) && /AHZHotKey/.test(l) && /DelayDragonMin/.test(l) && /AHZIconSize/.test(l);
     }));

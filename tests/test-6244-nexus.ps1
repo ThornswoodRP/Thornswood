@@ -85,7 +85,8 @@ using System.Threading;
 
 public class TsNexusStandIn
 {
-    HttpListener listener;
+    // Holds its port from the moment the system gives it (#9106).
+    TcpListener listener;
     public int Port;
     public string ClientId = "", Back = "", Challenge = "", Code = "";
     public string Access = "", Refresh = "";
@@ -108,11 +109,9 @@ public class TsNexusStandIn
 
     public void Start()
     {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start(); Port = ((IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
-        listener = new HttpListener();
-        listener.Prefixes.Add("http://127.0.0.1:" + Port + "/");
+        listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
+        Port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var t = new Thread(Loop); t.IsBackground = true; t.Start();
     }
 
@@ -122,20 +121,72 @@ public class TsNexusStandIn
     {
         while (true)
         {
-            HttpListenerContext c;
-            try { c = listener.GetContext(); } catch (Exception) { return; }
-            try { Serve(c); } catch (Exception e) { Console.Error.WriteLine("stand-in: " + e.Message); try { c.Response.Abort(); } catch (Exception) { return; } }
+            TcpClient c;
+            try { c = listener.AcceptTcpClient(); } catch (Exception) { return; }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                using (c)
+                {
+                    try { c.ReceiveTimeout = 15000; c.SendTimeout = 15000; Serve(Read(c.GetStream()), c.GetStream()); }
+                    catch (Exception e) { Console.Error.WriteLine("stand-in: " + e.Message); }
+                }
+            });
         }
+    }
+
+    // One request: its method, path, headers and body.
+    sealed class Req
+    {
+        public string Method = "", Path = "", Body = "";
+        public readonly Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public string Header(string name) { string v; return Headers.TryGetValue(name, out v) ? v : null; }
+    }
+
+    static Req Read(Stream s)
+    {
+        // Byte by byte up to the blank line, so the body stays in the stream.
+        var head = new StringBuilder();
+        while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
+        {
+            int b = s.ReadByte();
+            if (b < 0) throw new IOException("the request ended before its headers did");
+            head.Append((char)b);
+        }
+        string[] lines = head.ToString().Split(new[] { "\r\n" }, StringSplitOptions.None);
+        string[] first = lines[0].Split(' ');
+        var r = new Req { Method = first[0] };
+        string target = first[1];
+        int q = target.IndexOf('?');
+        r.Path = Uri.UnescapeDataString(q < 0 ? target : target.Substring(0, q));
+        for (int i = 1; i < lines.Length; i++)
+        {
+            int c = lines[i].IndexOf(':');
+            if (c > 0) r.Headers[lines[i].Substring(0, c).Trim()] = lines[i].Substring(c + 1).Trim();
+        }
+        int length = 0;
+        string cl = r.Header("Content-Length");
+        if (cl != null) length = int.Parse(cl);
+        var body = new byte[length];
+        int got = 0;
+        while (got < length)
+        {
+            int k = s.Read(body, got, length - got);
+            if (k <= 0) throw new IOException("the request ended before its body did");
+            got += k;
+        }
+        r.Body = Encoding.UTF8.GetString(body);
+        return r;
     }
 
     static string Url64(byte[] b) { return Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_'); }
 
-    void Send(HttpListenerContext c, int status, string type, byte[] body)
+    static void Send(Stream c, int status, string type, byte[] body)
     {
-        c.Response.StatusCode = status; c.Response.ContentType = type; c.Response.ContentLength64 = body.Length;
-        c.Response.OutputStream.Write(body, 0, body.Length); c.Response.Close();
+        byte[] h = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + " " + (status == 200 ? "OK" : "No") + "\r\nContent-Type: " + type +
+                                           "\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
+        c.Write(h, 0, h.Length); c.Write(body, 0, body.Length); c.Flush();
     }
-    void Json(HttpListenerContext c, int status, string json) { Send(c, status, "application/json", Encoding.UTF8.GetBytes(json)); }
+    static void Json(Stream c, int status, string json) { Send(c, status, "application/json", Encoding.UTF8.GetBytes(json)); }
 
     string Token()
     {
@@ -144,13 +195,13 @@ public class TsNexusStandIn
         return "{\"access_token\":\"" + Access + "\",\"refresh_token\":\"" + Refresh + "\",\"expires_in\":" + ExpiresIn + ",\"token_type\":\"Bearer\"}";
     }
 
-    void Serve(HttpListenerContext c)
+    void Serve(Req r, Stream c)
     {
-        string path = c.Request.Url.AbsolutePath;
-        string body = new StreamReader(c.Request.InputStream).ReadToEnd();
-        lock (Seen) Seen.Add(c.Request.HttpMethod + " " + path + " name=" + c.Request.Headers["Application-Name"] + " version=" + c.Request.Headers["Application-Version"] + (body.Length > 0 ? " " + body : ""));
-        string bearer = c.Request.Headers["Authorization"] ?? "";
-        string apikey = c.Request.Headers["apikey"] ?? "";
+        string path = r.Path;
+        string body = r.Body;
+        lock (Seen) Seen.Add(r.Method + " " + path + " name=" + r.Header("Application-Name") + " version=" + r.Header("Application-Version") + (body.Length > 0 ? " " + body : ""));
+        string bearer = r.Header("Authorization") ?? "";
+        string apikey = r.Header("apikey") ?? "";
         lock (Seen) Keys.Add(apikey);
         bool byKey = ApiKey.Length > 0 && apikey == ApiKey;
         if (path == "/v1/users/validate.json")
@@ -158,7 +209,7 @@ public class TsNexusStandIn
             if (!byKey) { Json(c, 401, "{\"message\":\"Please provide a valid API Key\"}"); return; }
             Json(c, 200, "{\"user_id\":8,\"key\":\"" + ApiKey + "\",\"name\":\"Bea\",\"is_premium?\":" + (Premium ? "true" : "false") + ",\"is_supporter?\":false,\"email\":\"bea@example.invalid\",\"profile_url\":\"\",\"is_supporter\":false,\"is_premium\":" + (Premium ? "true" : "false") + "}"); return;
         }
-        if (path == "/oauth/token" && c.Request.HttpMethod == "POST")
+        if (path == "/oauth/token" && r.Method == "POST")
         {
             var f = new Dictionary<string, string>();
             foreach (string kv in body.Split('&')) { int i = kv.IndexOf('='); if (i > 0) f[Uri.UnescapeDataString(kv.Substring(0, i))] = Uri.UnescapeDataString(kv.Substring(i + 1).Replace('+', ' ')); }
@@ -262,10 +313,8 @@ try {
     Yes 'N0 the launcher uses the registered loopback address in production' ($registered -ceq 'http://127.0.0.1:18150/nexus') $registered
     $port = [int]$N.GetField('Port', $flags).GetValue($null)
     Yes 'N0 and its port is outside Windows'' and Linux''s ephemeral ranges, so no outgoing connection holds it (#6378)' ($port -ge 1024 -and $port -lt 32768) $port
-    # A separate callback prefix can share the stand-in's already-bound port.
-    # Keep the real loopback callback without competing for the production port.
-    $callback = $base + '/nexus'
-    $srv.Back = $callback
+    # The sign in here listens on a port the system picks (0), so it never competes
+    # for the production port or takes one something else could have (#9106).
     $kept = Join-Path $profile 'nexus.txt'
     $signIn = $N.GetMethod('SignInOnLoopbackPort', $flags)
     $who = $N.GetProperty('Who', $flags)
@@ -280,6 +329,7 @@ try {
         $srv.Challenge = $q['code_challenge']
         $srv.Code = 'code-' + [Guid]::NewGuid().ToString('N').Substring(0, 6)
         $to = $q['redirect_uri']
+        $srv.Back = $to
         # Not awaited: the launcher only reads the answer once open returns.
         $real = $to + '?code=' + $srv.Code + '&state=' + [Uri]::EscapeDataString($q['state'])
         switch ($script:browse) {
@@ -288,14 +338,14 @@ try {
             'refused' { [TsNexusBrowser]::Go($to + '?error=access_denied&error_description=' + [Uri]::EscapeDataString('The person said no') + '&state=' + [Uri]::EscapeDataString($q['state'])) }
         }
     }
-    function Sign-In { return $signIn.Invoke($null, [object[]]@($open, [TimeSpan]::FromSeconds(20), $srv.Port)) }
+    function Sign-In { return $signIn.Invoke($null, [object[]]@($open, [TimeSpan]::FromSeconds(20), 0)) }
 
     # ------------------------------------------------------------------ N ----
     $acct = Sign-In
     $q = Query $script:sentTo[0]
     Yes 'N1 the browser goes to Nexus''s sign in page with the client id, the address back, a state and an S256 challenge' (
         $script:sentTo[0].StartsWith($base + '/oauth/authorize?') -and $q['response_type'] -eq 'code' -and $q['client_id'] -eq 'thornswood-test' -and
-        $q['redirect_uri'] -ceq $callback -and $q['code_challenge_method'] -eq 'S256' -and $q['state'].Length -ge 32 -and $q['code_challenge'].Length -eq 43) $script:sentTo[0]
+        $q['redirect_uri'] -cmatch '^http://127\.0\.0\.1:[1-9]\d*/nexus$' -and $q['code_challenge_method'] -eq 'S256' -and $q['state'].Length -ge 32 -and $q['code_challenge'].Length -eq 43) $script:sentTo[0]
     $token = @($srv.Asked() | Where-Object { $_.StartsWith('POST /oauth/token') })
     Yes 'N2 the code is traded with the verifier the challenge was made from' ($token.Count -eq 1 -and $token[0].Contains('grant_type=authorization_code') -and $srv.Issued -eq 1) ($srv.Asked() -join ' | ')
     Yes 'N3 who signed in, and that the account is Premium' ($acct.Name -eq 'Ada' -and $acct.Premium)

@@ -63,6 +63,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
 const SRC = path.resolve(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
@@ -119,7 +120,7 @@ const HOUSE = '16778:Skyrim.esm';
 yes('P0 the building table has the house this claims', gm.indexOf('"' + HOUSE + '":') >= 0);
 const ME = 0xff000800, PID = 1000;
 const HALL = 0xff000801;
-const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR, locked: true };
+const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR };
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: { [HOUSE]: CLAIM } }));
 function claimsOnDisk() {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).claims; }
@@ -172,22 +173,13 @@ function makeMp() {
     getEspmLoadOrder: function () { return ['Skyrim.esm', 'Update.esm']; },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     getUserByActor: function (a) { return online.indexOf(a); },
-    getActorByUser: function (u) { return online[u] || 0; },
+    getUserActor: function (u) { return online[u] || 0; },
     getUserGuid: function (u) { return 'guid-' + u; },
     setRaceMenuOpen: function (a) { saw(a, 'raceMenu', '', null); },
     writeFileWhole: function (f, text) { fs.writeFileSync(f, text); },
     clear: function () { }
   };
-  // Anything else the engine has answers nothing, the way an engine call
-  // that finds nothing does.
-  return new Proxy(base, {
-    get: function (t, k) {
-      if (k in t) { return t[k]; }
-      if (typeof k === 'string' && !/^on/.test(k)) { return function () { return undefined; }; }
-      return undefined;
-    },
-    set: function (t, k, v) { t[k] = v; return true; }
-  });
+  return standInEngine(base);
 }
 
 function fakeRequire(name) {
@@ -299,8 +291,11 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // arrival (#3480), and the pack's spoil clock looks at the pack at a login
 // and counts none of the time away (#4978). The down state is republished so
 // it does not inherit another character's controls. The found map markers go
-// out under a new stamp so the map is shown them again at each arrival (#9059).
-const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow'];
+// out under a new stamp so the map is shown them again at each arrival, and
+// the favourites go out the same way so the menus mark them again (#9059).
+// So do their groups' pages (#9838).
+const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow',
+                'thornswoodFavoritesShow', 'thornswoodOfficeView', 'thornswoodLogos'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;

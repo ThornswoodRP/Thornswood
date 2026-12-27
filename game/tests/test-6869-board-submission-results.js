@@ -17,7 +17,7 @@ const owner=()=>[1000,mp.getDescFromId(a),mp.getActorRuntimeIdentity(a)];
 // A letter is for a friend, picked by profile (#4834): Lydia "Red" Stone is Brenna's, as profile 1002.
 const LYDIA='1002';
 const letter=(n,hold='windhelm',to=LYDIA,body='SEALED-6869-'+n)=>['letter',id(n),hold,owner(),to,body];
-const haul=(n,hold='windhelm',pay='15',dest='whiterun',cargo='Full crates  with "labels"')=>['haul',id(n),hold,owner(),pay,dest,cargo];
+const haul=(n,hold='windhelm',pay='15',dest='whiterun',cargo='Full crates  with "labels"',forWho='')=>['haul',id(n),hold,owner(),pay,dest,cargo,forWho];
 function send(payload,actor=a){w.say(actor,wire(payload));w.run(2200);}
 const doc=()=>w.readPrivate('property.json');
 const rows=()=>doc().notices.windhelm||[];
@@ -56,7 +56,7 @@ try{
   const unicodeGold=w.count(a,15);send(letter(18,'windhelm',LYDIA,'Good \ud83d\ude00\nSecond line'));
   yes('well-formed emoji newline quotes and spaces retain canonical posting',rows().at(-1)?.text==='Good \ud83d\ude00\nSecond line'&&rows().at(-1)?.to==='Lydia "Red" Stone'&&w.count(a,15)===unicodeGold-35&&!!result(id(18)));
   const saved=JSON.stringify(doc()),funds=doc().funds.windhelm,priorGold=w.count(a,15);
-  const bad=[[],letter(4).slice(0,4),[...letter(4),'extra'],['job',id(4),'windhelm','A','B'],letter(4).map((x,i)=>i===1?'bad':x),letter(4).map((x,i)=>i===2?'unknown':x),letter(4).map((x,i)=>i===4?3:x),letter(4,'windhelm','A'.repeat(61)),letter(4,'windhelm',LYDIA,'B'.repeat(301)),letter(4,'windhelm','Bad\nName'),letter(4,'windhelm','Lydia'),letter(4,'windhelm','1001'),haul(4,'windhelm','1.5'),haul(4,'windhelm','15 whiterun forged'),haul(4,'windhelm','9007199254740992'),haul(4,'windhelm','15','windhelm'),haul(4,'windhelm','15','whiterun','   ')];
+  const bad=[[],letter(4).slice(0,4),[...letter(4),'extra'],['job',id(4),'windhelm','A','B'],letter(4).map((x,i)=>i===1?'bad':x),letter(4).map((x,i)=>i===2?'unknown':x),letter(4).map((x,i)=>i===4?3:x),letter(4,'windhelm','A'.repeat(61)),letter(4,'windhelm',LYDIA,'B'.repeat(601)),letter(4,'windhelm','Bad\nName'),letter(4,'windhelm','Lydia'),letter(4,'windhelm','1001'),haul(4,'windhelm','1.5'),haul(4,'windhelm','15 whiterun forged'),haul(4,'windhelm','9007199254740992'),haul(4,'windhelm','15','windhelm'),haul(4,'windhelm','15','whiterun','   '),haul(4).slice(0,7),haul(4,'windhelm','15','whiterun','Crates','no-such-business')];
   for(const p of bad){send(p);yes('invalid private payload never changes notice ledger or pack '+JSON.stringify(p).slice(0,70),JSON.stringify(doc())===saved&&w.count(a,15)===priorGold);}
   for(const text of [' '+wire(letter(4)),wire(letter(4))+' extra','/board-submit-v1 nope',wire(letter(4))+' '.repeat(8200)]){w.say(a,text);w.run(2200);yes('invalid private outer boundary is refused whole',JSON.stringify(doc())===saved&&w.count(a,15)===priorGold);}
   const run=w.run;w.run=()=>{};try{w.say(a,wire(letter(5)));}finally{w.run=run;}

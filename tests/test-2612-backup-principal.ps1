@@ -9,7 +9,8 @@
       Limited, a SID of the task's own), has -AsSystem as the way back, runs
       the fail-safe before Register-ScheduledTask, grants only the task's SID
       (never LOCAL SERVICE as a whole) and goes back on SYSTEM when it cannot;
-    - vps-nightly-backup.ps1 gives its stage in the shared TEMP to the task's
+    - vps-nightly-backup.ps1 gives its stage, in a temp folder of its own
+      under the backup folder (#4309), to the task's
       SID when it runs as LOCAL SERVICE, and says NO ACCESS by name and ends
       non-zero for a folder it cannot read, or a file in a folder it cannot
       list (the deletion record, #2833), run for real on scratch folders

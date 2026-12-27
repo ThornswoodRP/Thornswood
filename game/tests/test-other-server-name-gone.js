@@ -36,6 +36,11 @@
 //   - A plugin (.esp, .esm, .esl): its header and every record, compressed
 //     records inflated first, all of them, in any case. That is where the
 //     short forms last lived, on 33 editor ids and one attached script.
+//     A dead body's pose (XRGD: 28 bytes a bone, its number, three unused
+//     bytes and six floats) holds no text, so all but the numbers are blanked
+//     first: any three letters turn up there by chance (measured 23 December:
+//     the three letter form in the unused bytes of one body Dawnguard.esm
+//     places, in each of the four copies of its dungeon).
 //   - Pictures, video, sound and fonts: the name and the six letter form, as
 //     single bytes and as UTF-16. Not the three letter form: these are
 //     compressed or pixel data, where three letters turn up by chance
@@ -142,6 +147,23 @@ yes('a PEM block is blanked and nothing else is',
       .split('\n').length === 6 &&
     new RegExp(ALL_SRC, 'gi').exec(withoutPem('a\n-----BEGIN CERTIFICATE-----\nAB' + SHORT3 + 'Z\n-----END CERTIFICATE-----\n' + SHORT3 + '\n')).index > 40);
 
+// A record's fields with every body pose blanked, at the same length.
+// A pose that is not whole 28 byte rows is no pose, and is left to be searched.
+function withoutPoses(data) {
+  let out = data, p = 0, big = 0;
+  while (p + 6 <= data.length) {
+    const tag = data.toString('latin1', p, p + 4);
+    let size = data.readUInt16LE(p + 4);
+    if (tag === 'XXXX') { big = data.readUInt32LE(p + 6); p += 6 + size; continue; }
+    if (big) { size = big; big = 0; }
+    if (tag === 'XRGD' && size > 0 && size % 28 === 0 && p + 6 + size <= data.length) {
+      if (out === data) out = Buffer.from(data);
+      for (let row = p + 6; row < p + 6 + size; row += 28) out.fill(0, row + 1, row + 28);
+    }
+    p += 6 + size;
+  }
+  return out;
+}
 // A plugin's header and every record, compressed ones inflated, as one string.
 // Null when it does not read as records, which is itself a finding.
 function pluginText(buf) {
@@ -156,7 +178,8 @@ function pluginText(buf) {
         if (tag === 'GRUP') { walk(p + 24, p + size); p += size; continue; }
         const raw = buf.subarray(p + 24, p + 24 + size);
         parts.push(buf.subarray(p, p + 24));
-        parts.push((buf.readUInt32LE(p + 8) & 0x00040000) ? zlib.inflateSync(raw.subarray(4)) : raw);
+        const data = (buf.readUInt32LE(p + 8) & 0x00040000) ? zlib.inflateSync(raw.subarray(4)) : raw;
+        parts.push(tag === 'ACHR' || tag === 'REFR' ? withoutPoses(data) : data);
         p += 24 + size;
       }
       if (p !== end) throw new Error('a group does not add up');
@@ -315,6 +338,18 @@ if (last.buf) { searchPlugin('Thornswood-Last.esp (made from game/data/last-plug
 else { console.log('SKIP  Thornswood-Last.esp: ' + last.why); }
 hits.forEach(function (h) { console.log('      ' + h); });
 yes('no tracked file names the server the content plugin was salvaged from, or its short forms (' + hits.length + ' found)', hits.length === 0);
+
+// A body's pose is blanked, and nothing else of its record is.
+{
+  const sub = function (tag, data) { const h = Buffer.alloc(6); h.write(tag, 0, 'latin1'); h.writeUInt16LE(data.length, 4); return Buffer.concat([h, data]); };
+  const pose = Buffer.alloc(56); pose.write(SHORT3, 29, 'latin1'); pose.write(SHORT3, 40, 'latin1');
+  const named = sub('EDID', Buffer.from(SHORT3 + 'Body\x00', 'latin1'));
+  const count = function (b) { return (b.toString('latin1').match(new RegExp(ALL_SRC, 'gi')) || []).length; };
+  const body = Buffer.concat([named, sub('XRGD', pose), sub('XEMI', Buffer.from(SHORT3 + 'a', 'latin1'))]);
+  const read = withoutPoses(body);
+  yes('a body\'s pose is blanked and nothing else of its record is', count(body) === 4 && count(read) === 2 && read.length === body.length);
+  yes('  and one that is not whole rows is still searched', count(withoutPoses(sub('XRGD', Buffer.from(SHORT3, 'latin1')))) === 1);
+}
 
 // The plugin reader finds a short form inside a compressed record, where a
 // byte search of the file cannot see it.

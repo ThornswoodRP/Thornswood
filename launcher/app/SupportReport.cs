@@ -9,7 +9,24 @@ namespace Thornswood
 {
     internal static class SupportReport
     {
-        const int Limit = 8000;
+        // The site keeps 8000 characters of a report (site\lib\serve.js,
+        // /api/support/launcher). First has room for what comes before the
+        // log: the note, 1000 at most (MainWindow.axaml), and the summary,
+        // 4000 at most (FromZip), with their line ends and names.
+        const int Limit = 8000, First = 5100;
+        const string Cut = "\n(older lines left out)\n";
+
+        /// <summary>
+        /// The text as it is when it fits, else its start and its end. The log
+        /// comes last, so what goes is its oldest lines and its newest stay:
+        /// cutting the end took the lines that say what went wrong (#9975).
+        /// </summary>
+        internal static string Fit(string text)
+        {
+            if (text.Length <= Limit) return text;
+            return text.Substring(0, First) + Cut + text.Substring(text.Length - (Limit - First - Cut.Length));
+        }
+
         public static string FromZip(string path, Config config)
         {
             // Only the explicitly listed report's summary and tail of its launcher log are sent.
@@ -38,8 +55,7 @@ namespace Thornswood
             if (string.IsNullOrEmpty(ticket)) { error = "Sign in with Discord first."; return null; }
             try
             {
-                string cleaned = Discord.Scrub((note ?? "") + "\n" + (details ?? ""));
-                if (cleaned.Length > Limit) cleaned = cleaned.Substring(0, Limit);
+                string cleaned = Fit(Discord.Scrub((note ?? "") + "\n" + (details ?? "")));
                 var body = "{\"consent\":true,\"subject\":\"" + Discord.Escape(Discord.Scrub(subject)) + "\",\"details\":\"" + Discord.Escape(cleaned) + "\"}";
                 using var request = new HttpRequestMessage(HttpMethod.Post, Discord.Site + "/api/support/launcher");
                 request.Headers.TryAddWithoutValidation("Authorization", "Ticket " + ticket);

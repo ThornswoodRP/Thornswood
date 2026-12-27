@@ -15,8 +15,9 @@
 #     line starts "Box step output:", is opened again with a comment saying
 #     why; a step under deploy/after writes that comment itself when it runs
 #     (scripts/release/After-Deploy.js);
-#   - each day the same for every labelled issue closed in the last two
-#     days, for a close no event reached.
+#   - with each close, and each day, the same for every such issue closed in
+#     the last two days, so one run does many closes and a close no event
+#     reached is caught as well.
 # docs/guide/the-board.md, "Box steps", is the rule.
 #
 # The run's own token, issues write only. No secret. Every action is named by
@@ -36,8 +37,13 @@ on:
 permissions:
   contents: read
   issues: write
+# Every close shares one line with the daily sweep: GitHub keeps one running
+# and the newest waiting, and each run of a close does the two-day sweep too,
+# so it stands for every close whose run was cancelled. With a run for each,
+# 110 closes in half an hour on 23 Dec 2026 held up a Dev release's runners.
+# An issue opened or edited keeps a line of its own: nothing sweeps those.
 concurrency:
-  group: box-step-${{ github.event.issue.number || 'sweep' }}
+  group: box-step-${{ (github.event.action == 'opened' || github.event.action == 'edited') && github.event.issue.number || 'closes' }}
   cancel-in-progress: false
 jobs:
   hold:

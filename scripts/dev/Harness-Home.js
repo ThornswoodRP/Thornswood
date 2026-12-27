@@ -37,6 +37,24 @@
 // older ones as plain lines. Exit 1 when a new one reads only one product, 2
 // when the map or the history cannot be read, 0 otherwise. gate-map.yml runs
 // it on the map it has just built.
+//
+// BEFORE THE MERGE (#9702). A map is of what main holds, so that check named
+// a harness in the wrong place only once it had landed: it turned main's
+// gate map red on 16 and 21 Dec 2026, seven harnesses in all, until somebody
+// moved each one. A pull request's own harness has no map, so build.yml's job
+// "homes" traces the harnesses the change adds to tests/, those alone, on the
+// pull request and again in the merge queue, and holds them by the same rule:
+//
+//   node scripts/dev/Harness-Home.js --added <base commit> <plan.json>
+//   node scripts/dev/Harness-Home.js --judge <map.json> <name> [<name> ...]
+//
+// --added prints the harnesses in tests/ that are in HEAD and not in the base
+// commit, one a line, a harness moved into tests/ among them, less those the
+// pick's plan (Run-Gate.ps1 -Pick) does not run: one off the gate has no map
+// on main either, and a content check the laid build cannot check would stop
+// before it had read what it reads. --judge reads the map of their trace.
+// Exit 1 when one reads only one product, and when one did not pass or the
+// trace lost its run, since what it reads is then not known.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -115,9 +133,65 @@ function check(map, root, since) {
   return { fresh: fresh, older: older };
 }
 
-module.exports = { oneProduct: oneProduct, check: check, SINCE: SINCE, PRODUCTS: PRODUCTS };
+// The harnesses HEAD has in tests/ and the base commit does not, by name, less
+// those the pick's plan does not run.
+function addedBy(root, base, plan) {
+  const d = git(root, ['diff', '--name-only', '--no-renames', '--diff-filter=A', base, 'HEAD', '--', 'tests']);
+  if (d.status !== 0) { throw new Error('git could not list what the change adds to tests/ against ' + base + ': ' + (d.stderr || '').trim()); }
+  const run = new Set([].concat(...(plan.shares || []), ...((plan.linux || {}).shares || [])));
+  return d.stdout.split('\n').map(l => /^tests\/(test-[^/\s]+\.(?:js|ps1))$/.exec(l.trim()))
+    .filter(m => m && run.has(m[1])).map(m => m[1]).sort();
+}
+
+// The traced harnesses named, by the rule: {wrong: [{name, product}],
+// unknown: [{name, why}], fine: [{name, why}]}. One that did not pass, or
+// whose run the trace lost, was not read, so what it reads is not known. One
+// that always runs for another reason is not judged, as main's map does not
+// judge it: it asks git about the tree, or it started a window, whose files
+// Windows itself (csrss.exe) opened from the build in out/, which is no
+// product's.
+const NOT_KNOWN = /^did not pass when traced|^the trace holds no read of its own file/;
+function judge(map, root, names) {
+  const out = { wrong: [], unknown: [], fine: [] };
+  for (const name of names) {
+    const entry = (map.harnesses || {})[name];
+    if (!entry) { out.unknown.push({ name: name, why: 'the trace has no entry for it' }); continue; }
+    if (entry.always && NOT_KNOWN.test(entry.always)) { out.unknown.push({ name: name, why: entry.always }); continue; }
+    const prod = oneProduct(name, entry, root);
+    if (prod) { out.wrong.push({ name: name, product: prod }); }
+    else { out.fine.push({ name: name, why: entry.always ? 'not judged, as main\'s map does not judge it: ' + entry.always : 'does not read one product alone' }); }
+  }
+  return out;
+}
+
+module.exports = { oneProduct: oneProduct, check: check, addedBy: addedBy, judge: judge, SINCE: SINCE, PRODUCTS: PRODUCTS };
+
+function added(base, file) {
+  if (!base || !file) { console.error('give the base commit and the plan: node scripts/dev/Harness-Home.js --added <base commit> <plan.json>'); return 2; }
+  try {
+    for (const n of addedBy(REPO, base, JSON.parse(fs.readFileSync(file, 'utf8')))) { console.log(n); }
+  } catch (e) { console.error(e.message); return 2; }
+  return 0;
+}
+
+function judged(file, names) {
+  if (!file || !names.length) { console.error('give the map and the harnesses: node scripts/dev/Harness-Home.js --judge <map.json> <name> [<name> ...]'); return 2; }
+  let got;
+  try { got = judge(JSON.parse(fs.readFileSync(file, 'utf8')), REPO, names); } catch (e) {
+    console.log('::error::the new harnesses in tests/ were not held to their homes: ' + e.message);
+    return 2;
+  }
+  for (const h of got.fine) { console.log('tests/' + h.name + ' stays in tests/: ' + h.why); }
+  for (const h of got.wrong) {
+    console.log('::error file=tests/' + h.name + '::tests/' + h.name + ' reads only ' + h.product + '/, so it belongs in ' + h.product + '/tests/ (#6107). Move it there: git mv tests/' + h.name + ' ' + h.product + '/tests/, and find the repository two folders up from it.');
+  }
+  for (const h of got.unknown) { console.log('::error file=tests/' + h.name + '::what tests/' + h.name + ' reads is not known, so whether it belongs in tests/ is not either: ' + h.why); }
+  return got.wrong.length || got.unknown.length ? 1 : 0;
+}
 
 function main(argv) {
+  if (argv[2] === '--added') { return added(argv[3], argv[4]); }
+  if (argv[2] === '--judge') { return judged(argv[3], argv.slice(4)); }
   const file = argv[2];
   if (!file) { console.error('give the map: node scripts/dev/Harness-Home.js <map.json>'); return 2; }
   let got;

@@ -41,6 +41,9 @@ $repo = Split-Path -Parent (Split-Path -Parent $here)
 $script = Join-Path $repo 'scripts\deploy\Deploy-DevGamemode.ps1'
 . (Join-Path $repo 'scripts\deploy\ServerOrder.ps1')
 $fullIndexDefText = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
+# And where a new character starts, sent up with it: the creation cellar.
+$script:startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+                   'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
 
 $script:pass = 0
 $script:fail = 0
@@ -75,6 +78,7 @@ function Run-Block([string]$json) {
     $orderWire = ''
     $remotePlugins = 'C:/nowhere'
     $fullIndexDef = $fullIndexDefText
+    $startDef = $script:startDef
     $lightDef = ''
     $devRecordLight = $false
     $VoicePort = 7789
@@ -102,7 +106,9 @@ function Right {
         equipmentSlotCheckEnabled = $false; equipmentSpellCheckEnabled = $false; equipmentInventoryCheckEnabled = $false; equipItemAttemptEnabled = $true
         npcAllowCrimeFaction = $true; npcAllowEssential = $true
         forbiddenReloot = $reloot; forbiddenBaseContainer = @('CONT')
-        loadOrder = @('C:/p/Skyrim.esm'); maxPlayers = 10
+        loadOrder = @('C:/p/Skyrim.esm', 'C:/p/Thornswood-Content.esp'); maxPlayers = 10
+        # The creation cellar, where a new character starts (ServerOrder.ps1).
+        startPoints = @([ordered]@{ pos = @(1568, -224, 0); worldOrCell = '0x0102A000'; angleZ = 180 })
     }
 }
 function Json($o) { return ($o | ConvertTo-Json -Depth 10) }

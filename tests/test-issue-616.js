@@ -25,7 +25,7 @@
 //      twelve this build has, so an override that flipped a race on or off
 //      would be caught.
 //
-//   2. CREATION KEEPS A DELIBERATE, TWICE ASKED WAY TO CLOSE SKYRIM. The K
+//   2. CREATION KEEPS A DELIBERATE, TWICE ASKED WAY TO CLOSE SKYRIM. The
 //      panel's Close Skyrim and the RaceSex Menu's close key both ask twice.
 //      The shipped Thornswood.ini carries the key, the front plugin's default
 //      matches it, and the on screen and button words a person reads are all
@@ -110,7 +110,7 @@ if (RACES && json) {
 
 // ========================================================= the close half
 
-const skills = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
+const creation = read(path.join(ROOT, 'game', 'ui', 'thornswood-creation.js'));
 const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
 const ini = read(path.join(ROOT, 'launcher', 'Thornswood.ini'));
 
@@ -123,18 +123,18 @@ yes('the front plugin reads CloseGameKey with a default', !!frontDefault);
 yes('the shipped ini key and the front plugin default are the same key',
     !!iniKey && !!frontDefault && iniKey[1] === frontDefault[1]);
 
-// The words a person reads while creating, on the K panel and on the line
+// The words a person reads while creating, on the panel and on the line
 // over the RaceSex Menu. Both ask twice; both must still say so.
-yes('the K panel offers Close Skyrim while creating', skills.indexOf("return 'Close Skyrim';") !== -1);
-yes('and after one press asks again before it closes',
-    skills.indexOf("'Press again to close Skyrim'") !== -1 && skills.indexOf("'Closing Skyrim'") !== -1);
+yes('the panel offers Close Skyrim while creating, and asks before it closes',
+    /K\.press\(closing \? 'Closing Skyrim' : 'Close Skyrim', askQuit, 'bad'\)/.test(creation) &&
+    /question\('Close Skyrim\?',[\s\S]{0,160}tell\('quit'\)/.test(creation));
 yes('the RaceSex Menu line says the key closes Skyrim, twice',
     /' twice closes Skyrim'/.test(front) && /' again to close Skyrim'/.test(front));
 
 // The one place the game is actually ended, reached only after a second
-// press: the front plugin's closeGame, off the K panel's skills:quit, the
+// press: the front plugin's closeGame, off the panel's skills:quit, the
 // character page's select:quit and the RaceSex close key.
-yes('the K panel\'s quit is taken only when the server still says this character is being created',
+yes('the panel\'s quit is taken only when the server still says this character is being created',
     /if \(what === 'skills:quit'\) \{[\s\S]*?if \(!skillsCreating\) \{[\s\S]*?return;/.test(front));
 yes('and the close key ends the game only with the RaceSex Menu open',
     /if \(!raceMenuOpen\(\)\) \{ closeArmedAt = 0; return; \}/.test(front));

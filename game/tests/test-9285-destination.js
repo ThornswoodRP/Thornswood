@@ -26,7 +26,7 @@ function tick(){now+=300;box.tick();}
   focused=false;tick();menu=true;nativeResult='centered';tick();
   yes('native map uses the requested coordinate and real world id',methods.some(m=>m.join(',')==='center,60,15,22'));
   box.PROFILE=42;tick();
-  yes('profile switch clears the bearing and diagram',page[page.length-1].includes('closeDestinationMap'));
+  yes('profile switch clears the bearing and diagram',page.slice(-3).some(s=>s.includes('closeDestinationMap'))&&page[page.length-1].includes('setQuestMarks([])'));
   methods.length=0;box.place(JSON.stringify({...target,pos:[Infinity,2,3]}));tick();
   yes('invalid source coordinate does not invoke native',methods.length===0);
   handlers.loadGame();yes('load drops old location and closes diagram',page.slice(-2).some(s=>s.includes('closeDestinationMap')));

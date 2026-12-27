@@ -97,7 +97,11 @@ if ($Commit) {
             $null = & git -C $Repo cat-file -e ($remote + '^{commit}') 2>$null
             $known = ($LASTEXITCODE -eq 0)
         }
-        if ($known) { $new = @(& git -C $Repo rev-list ($remote + '..' + $s) 2>$null) }
+        # What no remote branch has yet: not on the ref being pushed to, and not
+        # on any other remote branch either. A branch that merged main sends
+        # main's commits past its own old tip, and they are already on GitHub,
+        # written and checked by whoever pushed them (#9215).
+        if ($known) { $new = @(& git -C $Repo rev-list $s --not $remote --remotes 2>$null) }
         else { $new = @(& git -C $Repo rev-list $s --not --remotes 2>$null) }
         if ($LASTEXITCODE -ne 0) { Stop-Here ("git could not list the commits {0} sends." -f $parts[0]) }
         Add-Sent $new

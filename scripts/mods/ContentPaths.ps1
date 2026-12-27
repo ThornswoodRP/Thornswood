@@ -43,58 +43,84 @@ if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:Thornswood
 
   Writes: every path a step of the chain says it writes, in the chain's
   order, each once.
+
+  -Without names steps to leave out of Paths, by their tool: what only they
+  read is then not in it (Get-ThornswoodStaleInputs).
 #>
 function Get-ThornswoodContentPaths {
     param(
         [Parameter(Mandatory = $true)][string]$Repo,
-        [string]$Tool = ''
+        [string]$Tool = '',
+        [string[]]$Without = @()
     )
     # As hashtables, read by key: a step names only the lists it has (reads,
     # readsBack, uses, writes), and a missing key reads as nothing even under
     # Set-StrictMode, which Ship.ps1 runs with (#5191).
     $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
-    $paths = @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')
-    foreach ($s in @($chain['steps'])) {
-        foreach ($p in @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) + @($s['writes']) | Where-Object { $_ })) {
+    # Plain loops, not a pipeline for each path: this runs for every deploy,
+    # artifact and gate share, and the pipelines took 0.3 to 0.6 s a call
+    # (#9635). The same lists in the same order.
+    $paths = New-Object 'Collections.Generic.List[string]'
+    foreach ($p in @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')) { $paths.Add($p) }
+    $kept = New-Object 'Collections.Generic.List[object]'
+    foreach ($s in @($chain['steps'])) { if ($Without -cnotcontains [string]$s['tool']) { $kept.Add($s) } }
+    foreach ($s in $kept) {
+        foreach ($p in @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) + @($s['writes']))) {
+            if (-not $p) { continue }
             $p = [string]$p
-            if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
+            if (-not (Test-ThornswoodPathUnder $paths $p)) { $paths.Add($p) }
         }
     }
-    $watch = @('game', 'records', 'docs/systems')
-    $writes = @()
-    foreach ($p in @($chain['steps'] | ForEach-Object { @($_['writes']) } | Where-Object { $_ })) {
-        $p = [string]$p
-        if ($writes -notcontains $p) { $writes += $p }
-        if (-not @($watch | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $watch += $p }
+    $watch = New-Object 'Collections.Generic.List[string]'
+    foreach ($p in @('game', 'records', 'docs/systems')) { $watch.Add($p) }
+    $writes = New-Object 'Collections.Generic.List[string]'
+    foreach ($s in @($chain['steps'])) {
+        foreach ($p in @($s['writes'])) {
+            if (-not $p) { continue }
+            $p = [string]$p
+            if ($writes -notcontains $p) { $writes.Add($p) }
+            if (-not (Test-ThornswoodPathUnder $watch $p)) { $watch.Add($p) }
+        }
     }
     $load = New-Object 'Collections.Generic.Queue[string]'
     # This reader also runs inside the packed checkout. Its own transitive
     # helpers must travel even when the requested tool is the plugin builder.
-    $tools = @('scripts/mods/ContentPaths.ps1') + @(@($chain['steps'] | ForEach-Object { [string]$_['tool'] }) + @($chain['steps'] | ForEach-Object { @($_['uses']) } | Where-Object { $_ -like '*.js' -or $_ -like '*.ps1' }))
-    if ($Tool) { $tools += $Tool }
-    foreach ($t in $tools) { $load.Enqueue([string]$t) }
+    $load.Enqueue('scripts/mods/ContentPaths.ps1')
+    foreach ($s in $kept) { $load.Enqueue([string]$s['tool']) }
+    foreach ($s in $kept) { foreach ($u in @($s['uses'])) { if ($u -and ($u -like '*.js' -or $u -like '*.ps1')) { $load.Enqueue([string]$u) } } }
+    if ($Tool) { $load.Enqueue($Tool) }
     $seen = @{}
+    $loads = [regex]"\.\s+\(Join-Path\s+\`$PSScriptRoot\s+'([^']+)'\)"
+    $requires = [regex]"require\(\s*['""](\.\.?/[^'""]+)['""]\s*\)"
     while ($load.Count) {
         $t = $load.Dequeue()
         if ($seen.ContainsKey($t)) { continue }
         $seen[$t] = $true
         $full = Join-Path $Repo $t
-        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+        if (-not [IO.File]::Exists($full)) { continue }
         $text = [IO.File]::ReadAllText($full)
-        $found = @([regex]::Matches($text, "\.\s+\(Join-Path\s+\`$PSScriptRoot\s+'([^']+)'\)") + [regex]::Matches($text, "require\(\s*['""](\.\.?/[^'""]+)['""]\s*\)"))
-        foreach ($m in $found) {
+        $dir = $t.Substring(0, $t.LastIndexOf('/'))
+        foreach ($m in @($loads.Matches($text)) + @($requires.Matches($text))) {
             $parts = New-Object 'Collections.Generic.List[string]'
-            foreach ($w in @(($t.Substring(0, $t.LastIndexOf('/')) + '/' + $m.Groups[1].Value.Replace('\', '/')).Split('/'))) {
+            foreach ($w in ($dir + '/' + $m.Groups[1].Value.Replace('\', '/')).Split('/')) {
                 if ($w -eq '..') { if ($parts.Count) { $parts.RemoveAt($parts.Count - 1) } } elseif ($w -and $w -ne '.') { $parts.Add($w) }
             }
             $p = $parts -join '/'
             if ($t -like '*.js' -and -not [IO.Path]::GetExtension($p)) { $p += '.js' }
-            if ($p -notmatch '^(scripts|game)/' -or -not (Test-Path -LiteralPath (Join-Path $Repo $p) -PathType Leaf)) { continue }
-            if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
+            if ($p -notmatch '^(scripts|game)/' -or -not [IO.File]::Exists((Join-Path $Repo $p))) { continue }
+            if (-not (Test-ThornswoodPathUnder $paths $p)) { $paths.Add($p) }
             $load.Enqueue($p)
         }
     }
-    return [pscustomobject]@{ Paths = $paths; Watch = $watch; Writes = $writes }
+    return [pscustomobject]@{ Paths = [string[]]$paths.ToArray(); Watch = [string[]]$watch.ToArray(); Writes = [string[]]$writes.ToArray() }
+}
+
+# Whether -Path is one of -List or sits under one of them, the way
+# Get-ThornswoodContentPaths has always matched: the name as -eq matches it,
+# a folder by its own case.
+function Test-ThornswoodPathUnder($List, [string]$Path) {
+    foreach ($x in $List) { if ($Path -eq $x -or $Path.StartsWith($x + '/')) { return $true } }
+    return $false
 }
 
 <#
@@ -118,14 +144,25 @@ function Get-ThornswoodServerOrder($Record, [string[]]$Order, [string[]]$Drop = 
     foreach ($d in @($Drop)) { if ($d) { $gone[([string]$d).ToLowerInvariant()] = $true } }
     $list = New-Object 'Collections.Generic.List[string]'
     $loads = @{}
-    foreach ($n in @(@($Order) + @(@($Record.plugins) | Where-Object { $_.enabled -ne $false } | ForEach-Object { [string]$_.name }))) {
+    # A row says enabled only when it is switched off, and master only when
+    # it is one, so each is read by name: a row is a hashtable or an object,
+    # and Set-StrictMode, which Build-SetupFiles.ps1 runs, refuses a missing
+    # property read as one (#9569).
+    $field = {
+        param($row, [string]$name)
+        if ($row -is [Collections.IDictionary]) { return $row[$name] }
+        $p = $row.PSObject.Properties[$name]
+        if ($p) { return $p.Value }
+        return $null
+    }
+    foreach ($n in @(@($Order) + @(@($Record.plugins) | Where-Object { (& $field $_ 'enabled') -ne $false } | ForEach-Object { [string](& $field $_ 'name') }))) {
         if (-not $n) { continue }
         $k = ([string]$n).ToLowerInvariant()
         if ($loads.ContainsKey($k) -or $gone.ContainsKey($k)) { continue }
         $loads[$k] = $true
         $list.Add([string]$n)
     }
-    $isMaster = { param($n) $k = $n.ToLowerInvariant(); if ($byKey.ContainsKey($k)) { [bool]$byKey[$k].master } else { $n -match '\.(esm|esl)$' } }
+    $isMaster = { param($n) $k = $n.ToLowerInvariant(); if ($byKey.ContainsKey($k)) { [bool](& $field $byKey[$k] 'master') } else { $n -match '\.(esm|esl)$' } }
     $rest = @($list | Where-Object { $_ -ine 'Thornswood-Last.esp' })
     return [string[]]@(@($rest | Where-Object { & $isMaster $_ }) + @($rest | Where-Object { -not (& $isMaster $_) }) + @($list | Where-Object { $_ -ieq 'Thornswood-Last.esp' }))
 }
@@ -165,7 +202,6 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
             if (-not $path -or -not $scopes[$path]) { continue }
             switch -CaseSensitive ($scopes[$path].Value) {
                 'phase' { $proofs[$path] = Get-LoadOrderName $phase }
-                'masters' { $proofs[$path] = Get-LoadOrderName ($Order[0..4]) }
                 default { throw "content-tables.json has no valid order proof for $path" }
             }
         }
@@ -174,6 +210,107 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
         if (-not $proofs.ContainsKey($entry.Name)) { throw ('content-tables.json has no writer for order proof ' + $entry.Name) }
     }
     return $proofs
+}
+
+<#
+  THE RUNNER'S OWN STEPS (#9629). The steps of the chain a checkout can run
+  with no game: those that take no Data folder ("data") and no load order
+  ("plugins"), and whose files no step that does take one reads, reads back
+  or uses. A step whose table a box step reads stays the box's, or the box's
+  tables after it would be of other inputs than the table they read. In
+  chain order, as -Chain (content-tables.json, read with -AsHashtable) holds
+  them. Rebuild-RunnerTables.ps1 runs them over a laid build of older inputs.
+#>
+function Get-ThornswoodRunnerSteps($Chain) {
+    $steps = @($Chain['steps'])
+    $box = @($steps | Where-Object { $_['data'] -or $_['plugins'] })
+    $reads = @($box | ForEach-Object { @($_['reads']) + @($_['readsBack']) + @($_['uses']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $out = @()
+    foreach ($s in $steps) {
+        if ($s['data'] -or $s['plugins']) { continue }
+        $writes = @(@($s['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        $read = $false
+        foreach ($w in $writes) { foreach ($r in $reads) { if (& $meets $w $r) { $read = $true; break } }; if ($read) { break } }
+        if (-not $read) { $out += , $s }
+    }
+    return , $out
+}
+
+<#
+  Which of the runner's own steps can run over a build of other inputs, given
+  -Changed, the chain's inputs changed since that build's commit. A game
+  step's table is the box's, of the old source, when its tool or a file it
+  reads is among them; a runner's step that reads such a table is left as the
+  build's, and so is each after it that reads what a left one writes. Run is
+  the steps to run, in chain order; Left is each other step's tool and why.
+  -Held is the files the laid build holds. A step that writes a table the
+  build does not hold has no table of the build's to be left with, so it is
+  in Run, over the tables the build does hold, and in New with the reason it
+  would have been left: PR 10013 added Build-NpcNames.js, whose source the
+  box builds, and with the step left the gamemode did not start for want of
+  NPC_NAMES.json. What it writes still counts as of an older source.
+  Rebuild-RunnerTables.ps1 runs Run, and Get-ThornswoodStaleInputs counts on
+  it, so the two cannot disagree.
+#>
+function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed, [string[]]$Held = $null) {
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $names = { param($Step, [string[]]$Keys) @($Keys | ForEach-Object { @($Step[$_]) } | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+    $stale = [ordered]@{}
+    foreach ($b in @(@($Chain['steps']) | Where-Object { $_['data'] -or $_['plugins'] })) {
+        $hit = $null
+        foreach ($src in @([string]$b['tool']) + (& $names $b @('reads', 'readsBack', 'uses'))) {
+            foreach ($c in $Changed) { if (& $meets $src $c) { $hit = $c; break } }
+            if ($hit) { break }
+        }
+        if (-not $hit) { continue }
+        foreach ($w in (& $names $b @('writes'))) {
+            if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} builds on the box from {2}' -f $w, [string]$b['tool'], $hit }
+        }
+    }
+    $run = @(); $left = [ordered]@{}; $new = [ordered]@{}
+    foreach ($s in (Get-ThornswoodRunnerSteps $Chain)) {
+        $why = $null
+        foreach ($n in (& $names $s @('reads', 'readsBack', 'uses'))) {
+            foreach ($k in $stale.Keys) { if (& $meets $n $k) { $why = $stale[$k]; break } }
+            if ($why) { break }
+        }
+        if (-not $why) { $run += , $s; continue }
+        $writes = @(& $names $s @('writes'))
+        $missing = @(if ($Held) { $writes | Where-Object { $w = $_; -not @($Held | Where-Object { & $meets $w $_ }).Count } })
+        if ($missing.Count) { $run += , $s; $new[[string]$s['tool']] = '{0} is not in the build, and it reads {1}' -f ($missing -join ', '), $why }
+        else { $left[[string]$s['tool']] = $why }
+        foreach ($w in $writes) {
+            if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} was left to build from' -f $w, [string]$s['tool'] }
+        }
+    }
+    return [pscustomobject]@{ Run = $run; Left = $left; New = $new }
+}
+
+# The chain's inputs (-Paths) that differ between commit -Built and HEAD.
+function Get-ThornswoodChangedInputs([string]$Repo, [string]$Built, [string[]]$Paths) {
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $diff = @(& git -C $Repo diff --name-only $Built HEAD -- @Paths 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    if ($code -ne 0) { throw ("git could not compare the build's commit $Built with HEAD, so there is no telling which game tables are of an older source: " + ($diff -join ' ')) }
+    return , [string[]]@($diff | Where-Object { $_ })
+}
+
+<#
+  The inputs whose change leaves a table of the build -Built (a commit) of an
+  older source on a gate runner: the chain's, less what only the steps the
+  runner builds again itself read (Rebuild-RunnerTables.ps1, run by every
+  share before its harnesses). Those tables are this checkout's by then, so a
+  harness that reads them and a changed source holds the one to the other
+  rightly. On 22 Dec 2026 (#9824) #9804 changed one gamemode part, which the merchant
+  tables' builder reads and the runner had built again, and 386 harnesses
+  were left out of its pull request and its merge queue run for it.
+#>
+function Get-ThornswoodStaleInputs([string]$Repo, [string]$Tool, [string]$Built) {
+    $all = (Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool).Paths
+    $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
+    $plan = Get-ThornswoodRunnerPlan $chain (Get-ThornswoodChangedInputs $Repo $Built $all)
+    $again = [string[]]@($plan.Run | ForEach-Object { [string]$_['tool'] })
+    return , [string[]]@((Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool -Without $again).Paths)
 }
 
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {
@@ -218,7 +355,17 @@ function Get-ThornswoodContentOrder {
             $drop = @(@($dd.dropped) | ForEach-Object { [string]$_.name } | Where-Object { $_ })
         }
     }
-    $names = Get-ThornswoodServerOrder $record $recorded $drop
+    # Only what the published revision installs. records\collection.json can
+    # already name a plugin a merged change adds before that change is
+    # published and laid on the servers; ordering it in then named a plugin
+    # no server holds, and every lister and content build on both servers
+    # stopped on Hunterborn.esp and Bowgasm.esp from the merge of #9787 on.
+    # The plugin joins the order in the pull request that records its
+    # published revision, as WHEN says.
+    $published = @{}
+    foreach ($p in @($plugins.plugins)) { $published[([string]$p.name).ToLowerInvariant()] = $true }
+    $installed = [pscustomobject]@{ plugins = @(@($record.plugins) | Where-Object { $published.ContainsKey(([string]$_.name).ToLowerInvariant()) }) }
+    $names = Get-ThornswoodServerOrder $installed $recorded $drop
     # The Skyrim.ccc plugins records\creation-plugins.json names, in that
     # record's order (Skyrim.ccc's own), straight after the five masters,
     # where the game loads them whatever any list says. Every plugin after

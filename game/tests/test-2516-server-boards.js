@@ -40,6 +40,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -114,7 +115,7 @@ function idOfDesc(desc) {
   const m = /^([0-9a-f]+)(:.*)?$/i.exec(d);
   return m ? parseInt(m[1], 16) : 0;
 }
-const mp = {
+const mp = standInEngine({
   writeFileWhole: function (file, text) { fs.writeFileSync(file + ".whole", text); fs.renameSync(file + ".whole", file); },
   makeProperty: function () { },
   get: function (id, key) {
@@ -165,7 +166,7 @@ const mp = {
     if (fn === 'SetAngle') { me.angle = [args[0], args[1], args[2]]; return null; }
     throw new Error('unexpected Papyrus ' + fn);
   }
-};
+});
 
 const logged = [];
 function makeBlock() {

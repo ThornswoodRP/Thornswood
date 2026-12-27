@@ -50,7 +50,8 @@ if (-not (Test-Path -LiteralPath $assert)) {
 
 $shipSrc = [IO.File]::ReadAllText($ship, $Utf8)
 $buildSrc = [IO.File]::ReadAllText($build, $Utf8)
-$mergeSrc = [IO.File]::ReadAllText($mergeRelease, $Utf8)
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$mergeSrc = Get-MergeReleaseText
 $runnerSrc = [IO.File]::ReadAllText($signOnRunner, $Utf8)
 
 Yes 'Ship dotsources Assert-PublishSigned' ($shipSrc -match 'Assert-PublishSigned\.ps1')
