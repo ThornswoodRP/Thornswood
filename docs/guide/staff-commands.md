@@ -82,11 +82,22 @@ The other needs first account for their elapsed time. The selected value is then
 ## For yourself
 
 On Dev, staff with movement permission can use `/testroom` to enter QASmoke.
-Use `/testroom back` inside to return to the same spot and facing. The room
-has a forge, anvil, grindstone, armour bench, smelter, tanning rack, cooking
-spit, alchemy lab and enchanting table. Farming plots, mining, fishing,
-housing and the notice board still need separate fixtures. Use the ordinary
-locations for those checks. The command moves only the staff member using it.
+Use `/testroom back` inside to return to the same spot and facing.
+The workstations are west of where you arrive. Bring your trade's tools.
+Your normal profession and rank still apply.
+
+| Where | What you can test |
+| --- | --- |
+| West end | Forge, smelter and cooking spit |
+| Middle | Alchemy and enchanting, each with a standing and a tabletop version |
+| Near the entrance, west of the marker | Anvil and tanning rack |
+
+The grindstone and armour bench should both refuse tempering. The closed
+pot beside the anvil is scenery.
+
+Farming plots, mining, fishing, housing and the notice board still need
+separate fixtures. Use the ordinary locations for those checks. The command
+moves only the staff member using it.
 
 | Command | What it does |
 | --- | --- |
