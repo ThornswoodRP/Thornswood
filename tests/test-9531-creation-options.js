@@ -15,7 +15,9 @@
 //   - leaves the name box holding the name the list gives;
 // that a look step fails naming what is not as it was, that the pictures of
 // what others see put the client's setting and the camera back, also when the
-// step runs out of time, and that the list's own page steps only ever forget
+// step runs out of time, that the step for other people's numbers (#10240)
+// passes only when a stranger and a friend each have theirs and takes both
+// away again, and that the list's own page steps only ever forget
 // or play the run's own character.
 // Reads only.
 'use strict';
@@ -124,22 +126,44 @@ function menuGame(steps, broken) {
     getFaceMorph: i => me.shapes[i] || 0, getFacePreset: () => 0, getNumHeadParts: () => 1,
     getNthHeadPart: () => ({ getType: () => 3, getFormID: () => 0x500 + me.part })
   };
+  let inUpdate = false;
+  const only = fn => function () { if (!inUpdate) { throw new Error('a game call outside update'); } return fn.apply(null, arguments); };
+  // The world model skymp5-client keeps, with the character alone in it, and
+  // the texts over heads: the client's name for each other person it holds,
+  // and the front's number under it for each on the near list.
+  const world = { playerCharacterFormIdx: 0, forms: [{ refrId: 0xff000001, appearance: { name: 'Menu Check' }, movement: { pos: [0, 0, 0], rot: [0, 0, 0], worldOrCell: 1 } }] };
+  const texts = {};
+  let lastText = 0;
+  Object.assign(state, { world: world, turns: 0 });
+  function heads() {
+    const table = {};
+    Object.keys(texts).forEach(k => { delete texts[k]; });
+    const near = (world.forms[0].thornswoodNear || { w: {} }).w;
+    world.forms.forEach((f, i) => {
+      if (!i || (broken.wall && state.turns < 3)) { return; }
+      table[f.refrId] = ++lastText;
+      texts[lastText] = { text: f.appearance.name, pos: [100 * i, 500] };
+      const row = near[f.refrId.toString(16)];
+      if (row && !(broken.noNumber && !row.f)) { texts[++lastText] = { text: '#' + row.p, pos: [100 * i, 526] }; }
+    });
+    sp.storage.idTextNickname = table;
+  }
   const pc = {
     getFormID: () => 0x14, getParentCell: () => ({ getName: () => 'Cellar', getFormID: () => 1 }), getBaseObject: () => base,
     getRace: () => ({ getFormID: () => me.race }), is3DLoaded: () => true, isSprinting: () => false, isWeaponDrawn: () => false,
     queueNiNodeUpdate: () => { state.drawn.push(['own', pushed.own]); },
-    getPositionX: () => 0, getPositionY: () => 0, getPositionZ: () => 0
+    getPositionX: () => 0, getPositionY: () => 0, getPositionZ: () => 0, getAngleZ: () => 90, setAngle: only(() => { state.turns++; })
   };
   // In the world the client puts back only the tints with a colour.
   const pushed = { own: null, copy: null };
   const tints = () => pushed.own || [[6, me.skin, 'Skin.dds'], [7, me.paints[0], 'MaleHeadNordWarPaint_01.dds'], [7, me.paints[1], 'MaleHeadWarPaint_01.dds']];
-  let inUpdate = false;
-  const only = fn => function () { if (!inUpdate) { throw new Error('a game call outside update'); } return fn.apply(null, arguments); };
   const handlers = {};
   const sp = {
     on: (name, fn) => { (handlers[name] = handlers[name] || []).push(fn); },
     printConsole: () => { }, getPlatformVersion: () => 'test', browser: { executeJavaScript: () => { } },
-    settings: state.settings,
+    settings: state.settings, storage: { worldModel: world },
+    getTextString: id => { if (!texts[id]) { throw new Error('map::at'); } return texts[id].text; },
+    getTextPos: id => { if (!texts[id]) { throw new Error('map::at'); } return texts[id].pos; },
     Actor: { from: a => a }, ActorBase: { from: b => b },
     Utility: { getINIFloat: only(() => state.ini), setINIFloat: only((k, v) => { state.ini = v; state.camera = v === 1 ? 1 : 9; }) },
     Ui: {
@@ -153,7 +177,7 @@ function menuGame(steps, broken) {
     Game: {
       getPlayer: only(() => pc), getCurrentCrosshairRef: () => null,
       getNumTintMasks: () => tints().length, getNthTintMaskType: i => tints()[i][0], getNthTintMaskColor: i => tints()[i][1] | 0, getNthTintMaskTexturePath: i => tints()[i][2],
-      forceThirdPerson: only(() => { }), getCameraState: () => state.camera,
+      forceThirdPerson: only(() => { }), forceFirstPerson: only(() => { }), getCameraState: () => state.camera,
       findClosestActor: only(() => (state.settings['skymp5-client']['show-me'] && !broken.noCopy ? { getFormID: () => 0xff000801, is3DLoaded: () => true } : null)),
       getFormEx: id => ({ id: id, queueNiNodeUpdate: () => { state.drawn.push(['copy', pushed.copy]); } })
     },
@@ -192,6 +216,7 @@ function menuGame(steps, broken) {
   function frame() {
     now += 16;
     state.queue.splice(0).forEach(fn => fn());
+    heads();
     inUpdate = true; fire('update'); inUpdate = false;
     fire('tick');
     const text = files[OUT] || '';
@@ -305,6 +330,23 @@ const walk = { do: 'racemenu', what: 'all', last: { race: 'Nord', sex: 1 }, shot
   const g = menuGame([{ do: 'look', what: 'paints' }, { do: 'end' }]);
   g.until(g.done);
   yes('with no war paints known the step fails and says so', g.step(0).ok === false && /listed 0 war paints/.test(g.step(0).note), g.step(0));
+}
+
+// ---- other people's numbers (#10240) ----
+{
+  const g = menuGame([{ do: 'look', what: 'people', name: 'ids', timeout: 120000 }, { do: 'end' }], { wall: true });
+  g.state.world.forms[0].thornswoodNear = { w: { ff000009: { n: 'Stranger', p: 5 } }, hideAll: 0, at: 1 };
+  g.until(g.done);
+  const said = g.lines().filter(l => l.t === 'people').map(l => l.when + ': ' + l.seen.map(t => t.name + ' ' + t.number).join(', '));
+  yes('a stranger and a friend each with their number pass, after turning to where they can be seen', g.step(0).ok === true && g.state.turns === 3 &&
+    said.join(' / ') === 'strangers: Stranger #1234500002, Stranger #987600003 / friend: Corvin Check #1234500002, Stranger #987600003' && g.state.shots.join() === 'ids-strangers,ids-friend', [g.step(0), said]);
+  yes('  and both are gone after, with the near list as it was', g.state.world.forms.filter(Boolean).length === 1 &&
+    Object.keys(g.state.world.forms[0].thornswoodNear.w).join() === 'ff000009');
+}
+{
+  const g = menuGame([{ do: 'look', what: 'people', timeout: 120000, task: 1 }, { do: 'end' }], { noNumber: true });
+  g.until(g.done);
+  yes('a stranger with no number fails, saying whose', g.step(0).ok === false && /friend: "Corvin Check" with #1234500002 for #1234500002, "Stranger" with no number for #987600003/.test(g.step(0).note), g.step(0));
 }
 
 // ---- the list: whose character it touches ----
