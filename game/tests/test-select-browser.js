@@ -17,7 +17,8 @@
     T  no words under 12 pixels anywhere, and the box fits a small screen
        and a large one, and stands beside the character on a wide one.
     H  the thorn border (thornswood-thorns.js, #10377): round the box, over
-       no click, on the screen, drawn, and never stretched.
+       no click, on the screen, drawn, and never stretched; and the box as
+       big on every screen as in D'ren's picture.
     R  the server's half: profession and class by name, and the priority
        rank on the place it sends.
 
@@ -135,6 +136,7 @@ const expression = '(' + (async function (source, UI) {
   p.api.previewState(0, 'ready');
   p.doc.getElementById('ts-select').classList.add('preview-live');
   yes('T3 beside a character it stays on the screen', p.fits());
+  const D3 = Object.assign({}, LIST, { characters: [Object.assign({}, CHARS[0], { gone: true, name: '' }), Object.assign({}, CHARS[0], { profileId: 2, slot: 2 }), Object.assign({}, CHARS[0], { profileId: 3, slot: 3, where: 'Skyrim Unbound Room01, Falkreath Hold' })] });
   const thorns = (q) => q.$('.panel > .ts-thorns');
   const drawn = async (q) => { for (let i = 0; i < 100 && !thorns(q).drawn; i++) await new Promise((r) => setTimeout(r, 50)); return !!thorns(q).drawn; };
   const inside = (q, w, h) => { const r = thorns(q).getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= h && r.right <= w; };
@@ -145,8 +147,14 @@ const expression = '(' + (async function (source, UI) {
     yes('H1 ' + size + ': the thorns are drawn round the box, on the screen', await drawn(p) && inside(p, w, h));
     const c = thorns(p), r = c.getBoundingClientRect();
     yes('H1 ' + size + ': with a pixel for each of the screen\'s', Math.abs(c.width - r.width) <= 1 && Math.abs(c.height - r.height) <= 1, [c.width, Math.round(r.width)]);
+    // D'ren's picture: with three slots the box is nine tenths of the screen's height, at every size of screen.
+    const three = await page(D3, w, h), box = three.$('.panel').getBoundingClientRect();
+    yes('H5 ' + size + ': the box fills the height it has in the picture', box.height / h > 0.87 && box.height / h < 0.93 && inside(three, w, h), Math.round(box.height / h * 100));
+    yes('H5 ' + size + ': and stands in the middle', Math.abs(box.left + box.width / 2 - w / 2) <= 1 && Math.abs(box.top + box.height / 2 - h / 2) <= 1);
+    three.frame.remove();
     p.api.previewState(0, 'ready');
     p.doc.getElementById('ts-select').classList.add('preview-live');
+    await Promise.resolve(); // the scaler hears of the class before the page is painted
     // The box and its border whole, on the right half, with the character on the left.
     yes('H2 ' + size + ': beside a character both are whole, in the right half', p.fits() && inside(p, w, h) && p.$('.panel').getBoundingClientRect().left >= w * 0.45,
       Math.round(p.$('.panel').getBoundingClientRect().left));
@@ -157,7 +165,7 @@ const expression = '(' + (async function (source, UI) {
   yes('H3 and a box gets them once', p.all('.ts-thorns').length === 1);
   // An arm of any length: as long as asked, each stretch starting where the last one ended, so no seam and nothing stretched.
   const bad = [];
-  for (const [whole, turn] of [[768, [160, 638]], [512, [160, 432]]]) {
+  for (const [whole, turn] of [[768, [160, 638]], [331, [160, 320]]]) {
     for (let need = 140; need < 4000; need += 7) {
       const run = p.win.thornswoodThorns.run(need, whole, turn);
       const long = run.reduce((n, s) => n + Math.abs(s[1] - s[0]), 130);
@@ -169,7 +177,7 @@ const expression = '(' + (async function (source, UI) {
   }
   yes('H4 an arm is as long as its side, in one piece, at any length', !bad.length, bad.slice(0, 3));
   return results;
-}).toString() + ')(' + JSON.stringify(['scale', 'thorns', 'select'].map((n) => read('ui/thornswood-' + n + '.js'))) + ',' + JSON.stringify(C.fileUrl(path.join(__dirname, '..', 'ui')) + '/') + ')';
+}).toString() + ')(' + JSON.stringify(['scale', 'theme', 'thorns', 'select'].map((n) => read('ui/thornswood-' + n + '.js'))) + ',' + JSON.stringify(C.fileUrl(path.join(__dirname, '..', 'ui')) + '/') + ')';
 
 C.evaluate(browser, expression, 45000).then((rows) => {
   const roster = read('gamemode/character-roster.ts'), a = roster.indexOf('  function calling(ch, state) {'), b = roster.indexOf('\n  }\n', a) + 4;

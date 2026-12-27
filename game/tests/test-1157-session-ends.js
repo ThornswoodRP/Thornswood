@@ -52,7 +52,8 @@ function capCloses(text) {
   return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
 }
 const chatJs = read('game/ui/thornswood-chat.js');
-const page = read('game/ui/thornswood-select.js');
+// Its colours come from thornswood-theme.js, which index.html loads before it.
+const page = read('game/ui/thornswood-theme.js') + '\n' + read('game/ui/thornswood-select.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {

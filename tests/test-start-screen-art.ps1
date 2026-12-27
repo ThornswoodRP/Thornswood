@@ -67,8 +67,11 @@ $named = @([regex]::Matches($page, 'src="(thornswood-[A-Za-z0-9-]+\.(?:webp|png|
 $thorns = [IO.File]::ReadAllText((Join-Path $ui 'thornswood-thorns.js'))
 Yes 'the page puts the thorn border round its box' ($page.Contains('window.thornswoodThorns.put(elPanel)'))
 $named += 'thornswood-thorns.js'
+# Its colours are the look's, in a file the plugins load as well.
+Yes 'the page takes its colours from the look' ($page.Contains('window.thornswoodTheme.GREEN'))
+$named += 'thornswood-theme.js'
 $named += @([regex]::Matches($thorns, "art\.src = '(thornswood-[A-Za-z0-9-]+\.webp)'") | ForEach-Object { $_.Groups[1].Value })
-Yes "the page names its pictures: $($named -join ', ')" ($named.Count -eq 4)
+Yes "the page names its pictures: $($named -join ', ')" ($named.Count -eq 5)
 $list = @()
 if ((Get-Variable ShipTravelsWith -EA SilentlyContinue) -and $ShipTravelsWith.ContainsKey($pageKey)) { $list = @($ShipTravelsWith[$pageKey]) }
 foreach ($n in $named) {

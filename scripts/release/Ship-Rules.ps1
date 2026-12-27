@@ -2080,6 +2080,7 @@ $ShipTravelsWith = @{
     'Data\Platform\UI\thornswood-select.js' = @(
         'Data\Platform\UI\thornswood-scroll.webp',
         'Data\Platform\UI\thornswood-scroll-open.webp',
+        'Data\Platform\UI\thornswood-theme.js',
         'Data\Platform\UI\thornswood-thorns.js',
         'Data\Platform\UI\thornswood-thorns.webp'
     )

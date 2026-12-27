@@ -23,7 +23,9 @@
   something, holding its box, .panel. The box is scaled with a
   transform about its centre, so its layout and its own max sizes are what
   they were; the root's flex centring keeps it in the middle. A box that
-  stands at one side of the screen says transform-origin in its own styles.
+  stands at one side of the screen says transform-origin in its own styles,
+  and --room, the share of the window's width it may use. One with a border
+  that hangs over its edge says --over, by how many pixels.
 
   WHEN. When a root is added to <body>, when one is shown (its style, class
   or hidden changes), when the window changes size, and when the front hands
@@ -62,12 +64,17 @@
     return (TEXT_CHOICES.indexOf(n) >= 0 ? n : 100) / 100;
   }
 
-  function scaleFor(w, h, bw, bh) {
-    var s = screen(w, h) * text();
-    if (bw > 0) { s = Math.min(s, (w - 2 * EDGE) / bw); }
-    if (bh > 0) { s = Math.min(s, (h - 2 * EDGE) / bh); }
-    if (!isFinite(s) || s < 1) { s = 1; }
-    return s;
+  // room is the share of the window's width the box may use, all of it when left
+  // out. over is what hangs over each of its edges, in its own pixels: it stays on
+  // the screen too, and takes the place of the pixels to spare.
+  function scaleFor(w, h, bw, bh, room, over) {
+    var most = Infinity, spare = over ? 0 : 2 * EDGE, more = 2 * (over || 0);
+    if (bw > 0) { most = Math.min(most, (w * (room || 1) - spare) / (bw + more)); }
+    if (bh > 0) { most = Math.min(most, (h - spare) / (bh + more)); }
+    // A box that fits is never drawn under its own size. One that does not is
+    // drawn by the screen, so it is one size whatever is in it.
+    if (most < 1) { return Math.min(most, w / BASE_W, h / BASE_H); }
+    return Math.max(1, Math.min(screen(w, h) * text(), most));
   }
 
   function fit(panel) {
@@ -75,7 +82,8 @@
     panel.style.setProperty('--scale', (screen(window.innerWidth, window.innerHeight) * text()).toFixed(3));
     var bw = panel.offsetWidth, bh = panel.offsetHeight;
     if (!bw || !bh) { return; }
-    var s = scaleFor(window.innerWidth, window.innerHeight, bw, bh);
+    var says = window.getComputedStyle(panel);
+    var s = scaleFor(window.innerWidth, window.innerHeight, bw, bh, parseFloat(says.getPropertyValue('--room')), parseFloat(says.getPropertyValue('--over')));
     panel.style.transform = s === 1 ? '' : 'scale(' + s.toFixed(3) + ')';
   }
 

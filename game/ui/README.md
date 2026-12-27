@@ -161,10 +161,12 @@ run out, and asks the server once what is so now.
 `thornswood-thorns.js` is in the page from its start and draws D'ren's thorn
 border round a box of any size: `window.thornswoodThorns.put(box)`, once, for a
 box that has a position of its own and cuts nothing off at its edge. The vine
-runs along the box's edge; leave 16 pixels inside it for the thorns, and 27
-outside. Nothing is stretched, on a wide screen either: a longer side gets more
+runs along the box's edge; leave 26 pixels inside it for the thorns. Outside it
+wants 46, which the box says as `--over:46px` so `thornswood-scale.js` keeps them
+on the screen. Nothing is stretched, on a wide screen either: a longer side gets more
 vine, and the gems stay in the middle. The picture is
-`thornswood-thorns.webp`. The character choice has it.
+`thornswood-thorns.webp`. The character choice has it, and the green colours
+that go with it are `window.thornswoodTheme.GREEN` in `thornswood-theme.js`.
 
 ### Updates change what changed (#4475)
 

@@ -20,7 +20,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
-const page = read('game/ui/thornswood-select.js');
+// Its colours come from thornswood-theme.js, which index.html loads before it.
+const page = read('game/ui/thornswood-theme.js') + '\n' + read('game/ui/thornswood-select.js');
 const front = read('game/plugins/thornswood-front.js');
 
 let pass = 0, fail = 0;

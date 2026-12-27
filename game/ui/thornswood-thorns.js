@@ -4,7 +4,7 @@
 
   D'ren gave it for the character choice: two vines with red thorns, a gem in
   the middle of the top and the bottom, and a small star half way down each
-  side. thornswood-thorns.webp is that one picture, and this file puts it
+  side, which only a low box shows. thornswood-thorns.webp is that one picture, and this file puts it
   round a box of any size:
 
       window.thornswoodThorns.put(box)
@@ -16,10 +16,11 @@
 
   NOTHING IS STRETCHED. Each of the four corners is drawn at its own size
   with its two arms, and an arm runs to the middle of its side. Where a side
-  is longer than the drawing's, the arm turns back on itself in the middle of
+  is longer than its two arms, the arm turns back on itself in the middle of
   the vine and forward again, which has no seam: the vine is the same pixel
-  on both sides of each turn. Where a side is shorter, the two arms stop in
-  the middle and the gem or the star lies over the place they meet.
+  on both sides of each turn. The gem lies over the place the arms meet at
+  the top and the bottom. Down a long side they meet in plain vine, and down
+  a short one the star lies over the place.
 
   It is a canvas and not a border-image because border-image can only stretch
   or repeat a side, and the gem is in the middle of it. The canvas takes no
@@ -32,9 +33,12 @@
   var W = 1536, H = 1024;
   var CORNER = 130;                                      // a corner's square, and how deep a side is
   var VINE = { left: 45, top: 53, right: 46, bottom: 57 }; // from the picture's edge to the middle of the vine
-  var SIZE = 0.5;                                        // a pixel of the drawing, in the page's
+  var SIZE = 0.8;                                        // a pixel of the drawing, in the page's, as in D'ren's menu
   // Where an arm may turn: plain vine, clear of the corner and of the middle's own curls.
-  var TURN = { across: [160, W / 2 - 130], down: [160, H / 2 - 80] };
+  // Down a side the arms stop short of the star, which that menu has not got: 331 pixels from
+  // the top and from the bottom the vine looks the same, so the two arms meet there unseen.
+  var TURN = { across: [160, W / 2 - 130], down: [160, 320] };
+  var WHOLE = { across: W / 2, down: 331 };
   // What lies over the middle of each side: its centre and its points, half as wide and half as high.
   var MIDDLES = [
     { x: 768, y: 54, w: 35, h: 46, side: 'top' }, { x: 768, y: 966, w: 35, h: 46, side: 'bottom' },
@@ -89,7 +93,7 @@
       right ? w - CORNER : 0, bottom ? h - CORNER : 0, CORNER, CORNER);
     [false, true].forEach(function (down) {
       var at = CORNER;
-      run(down ? h / 2 : w / 2, down ? H / 2 : W / 2, down ? TURN.down : TURN.across).forEach(function (p) {
+      run(down ? h / 2 : w / 2, down ? WHOLE.down : WHOLE.across, down ? TURN.down : TURN.across).forEach(function (p) {
         piece(p[0], p[1], at, down);
         at += Math.abs(p[1] - p[0]);
       });
@@ -111,6 +115,8 @@
     corner(g, art, false, false, w, h); corner(g, art, true, false, w, h);
     corner(g, art, false, true, w, h); corner(g, art, true, true, w, h);
     MIDDLES.forEach(function (m) {
+      // Only a side too short for the arms to meet in plain vine has its star, over the place they meet.
+      if ((m.side === 'left' || m.side === 'right') && h / 2 >= WHOLE.down) { return; }
       var x = m.side === 'left' ? m.x : m.side === 'right' ? w - (W - m.x) : w / 2;
       var y = m.side === 'top' ? m.y : m.side === 'bottom' ? h - (H - m.y) : h / 2;
       g.save();
