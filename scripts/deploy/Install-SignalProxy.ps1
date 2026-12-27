@@ -57,6 +57,9 @@ param(
   [string]$CaddyVersion = '2.11.4',
   [string]$CaddySha512  = 'cd5ccfd86a4b40732cf715890d0dca5bf3f63adefec5a7914de85adf240c60ce7e5d2791631b88ef9758e46b23bb1730e020b9c5d696889740b284ffd4788e35',
   [switch]$Check,
+  # Renew-SignalCerts.ps1's half: a newer certificate goes in and nothing else
+  # is looked at or changed, and with somebody on voice it waits.
+  [switch]$CertificatesOnly,
   [switch]$NoPause
 )
 
@@ -69,6 +72,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here '..\vps\BoxFirewall.ps1')
 . (Join-Path $Here '..\vps\Get-ProdFacts.ps1') -Define
 . (Join-Path $Here 'ServiceAccount.ps1')
+. (Join-Path $Here 'SignalCerts.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 
@@ -86,12 +90,13 @@ function Remote($script) { return Invoke-ThornswoodRemote -Target "$User@$Vps" -
 # What this run was asked, as the box half's first lines.
 $asked = @"
 `$check = [bool]$([int][bool]$Check)
+`$only = [bool]$([int][bool]$CertificatesOnly)
 `$root = 'C:\Thornswood-DevSignal'
 `$config = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($config)))'))
 `$version = '$CaddyVersion'
 `$sha512 = '$CaddySha512'
 "@
-$helpers = (Get-ThornswoodServiceAccountScript) + (Get-ThornswoodFirewallScript) +
+$helpers = (Get-ThornswoodServiceAccountScript) + (Get-ThornswoodSignalCertScript) + (Get-ThornswoodFirewallScript) +
   'function Get-ConfigBodyHash {' + ${function:Get-ConfigBodyHash}.ToString() + "}`r`n"
 $lock = Get-ThornswoodLockedFolderScript 'C:\Thornswood-DevSignal'
 
@@ -101,29 +106,12 @@ $ProgressPreference = 'SilentlyContinue'
 $task = 'Thornswood Dev Signal'
 $port = 44789
 $rule = 'Thornswood Dev Signal TCP 44789'
-$names = @(
-  @{ Host = 'dev-signal.thornswood.net';  Crt = 'tls.crt';      Key = 'tls.key' },
-  @{ Host = 'main-signal.thornswood.net'; Crt = 'main-tls.crt'; Key = 'main-tls.key' }
-)
 $runtime = Join-Path $root 'runtime'
 $exe = Join-Path $runtime 'caddy.exe'
 $file = Join-Path $runtime 'Caddyfile'
 $before = Join-Path $runtime '.before'
 $arg = 'run --adapter caddyfile --config "' + $file + '"'
 
-# The certificate and key at these paths, for this name: when it ends, or why
-# it cannot be used. Neither is ever shown.
-function Read-Pair([string]$Crt, [string]$Key, [string]$Name) {
-    foreach ($p in $Crt, $Key) { if (-not (Test-Path -LiteralPath $p)) { return @{ Ends = $null; Why = 'there is no ' + (Split-Path -Leaf $p) } } }
-    try { $c = [Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPemFile($Crt, $Key) }
-    catch { return @{ Ends = $null; Why = 'the certificate and its key do not go together: ' + $_.Exception.Message } }
-    try {
-        $for = @($c.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' } | ForEach-Object { $_.EnumerateDnsNames() })
-        if ($for.Count -ne 1 -or $for[0] -ne $Name) { return @{ Ends = $null; Why = 'the certificate is for ' + ($for -join ', ') } }
-        if ($c.NotAfter -le (Get-Date)) { return @{ Ends = $null; Why = 'the certificate ended ' + $c.NotAfter.ToString('d MMM yyyy') } }
-        return @{ Ends = $c.NotAfter; Why = '' }
-    } finally { $c.Dispose() }
-}
 function Get-OurCaddy { return @(Get-Process -Name caddy -EA SilentlyContinue | Where-Object { $_.Path -eq $exe }) }
 function Get-Listener { return @(Get-NetTCPConnection -LocalPort $port -State Listen -EA SilentlyContinue | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique) }
 # How many are on voice, on both servers. A voice service that is not running
@@ -172,6 +160,8 @@ $stopped = $false
 try {
     # 1 to 4: what differs. Nothing is changed here.
     $differs = @()
+    # A new box gets its certificates before it has a proxy to put them in.
+    if ($only -and -not (Get-ThornswoodTask $task)) { 'SIGNAL OK: there is no proxy here yet, so nothing goes in. Install-SignalProxy makes it, with what is in acme\certificates.'; exit 0 }
     foreach ($n in $names) {
         $have = Read-Pair (Join-Path $runtime $n.Crt) (Join-Path $runtime $n.Key) $n.Host
         $src = Join-Path (Join-Path $root 'acme\certificates') $n.Host
@@ -184,8 +174,16 @@ try {
         elseif ($have.Ends) { 'certificate  ' + $n.Host + ', ends ' + $have.Ends.ToString('d MMM yyyy') + ', ' + [int][math]::Floor(($have.Ends - (Get-Date)).TotalDays) + ' days left' }
         else { throw ('no certificate to serve for ' + $n.Host + ' (' + $have.Why + '; in acme\certificates, ' + $new.Why + '). Put one there first (#6574). Nothing was changed.') }
     }
+    if ($only) {
+        # The live Caddyfile stays, so the new certificate is tried with that one.
+        if (-not $differs.Count) { 'SIGNAL OK: no newer certificate waits. Nothing was changed.'; exit 0 }
+        if (-not @(Get-OurCaddy).Count -or -not @(Get-Listener).Count) { throw 'the proxy is not running, so a new certificate has nothing to go into. Install-SignalProxy puts the proxy right. Nothing was changed.' }
+        $on = Get-OnVoice
+        if ($on) { 'waits        ' + $on + ' on voice, and a new certificate needs the proxy started again'; 'SIGNAL WAITS'; exit 0 }
+        $config = [IO.File]::ReadAllText($file)
+    }
     $has = if (Test-Path -LiteralPath $exe) { [string](& $exe version 2>&1 | Select-Object -First 1) } else { 'none' }
-    $fetch = ($has -notmatch ('^v' + [regex]::Escape($version) + '(\s|$)'))
+    $fetch = (-not $only -and $has -notmatch ('^v' + [regex]::Escape($version) + '(\s|$)'))
     if ($fetch) { $differs += 'caddy.exe: ' + $has + ', not ' + $version }
     if (-not (Test-Path -LiteralPath $file) -or (Get-ConfigBodyHash ([IO.File]::ReadAllText($file))) -ne (Get-ConfigBodyHash $config)) {
         $put += @{ To = $file; Text = $config }
@@ -219,6 +217,7 @@ try {
     }
     if (-not $fwRight) { $differs += 'the firewall rule ' + $(if ($fw.Count) { 'is off, or not for caddy.exe and TCP ' + $port } else { 'is not there' }) }
 
+    if ($only) { $differs = @($differs | Where-Object { $_ -like 'the certificate for *' }); $sameRun = $true; $sameSet = $true; $fwRight = $true; $restart = $true }
     foreach ($d in $differs) { 'differs      ' + $d }
     if (-not $differs.Count) {
         $said = Test-Names
@@ -333,11 +332,12 @@ try {
     } catch { 'AND PUTTING IT BACK FAILED, so voice may be down: ' + $_.Exception.Message }
     'SIGNAL REFUSED'; exit 1
 } finally {
-    foreach ($x in 'caddy.zip', '.caddy') { $p = Join-Path $root $x; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    if (-not $check) { foreach ($x in 'caddy.zip', '.caddy') { $p = Join-Path $root $x; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } } }
 }
 '@
 
-$out = @(Remote ($asked + "`r`n" + $helpers + $(if (-not $Check) { $lock + "`r`n" }) + $box) | ForEach-Object { Say "  $_"; "$_".Trim() })
+$out = @(Remote ($asked + "`r`n" + $helpers + $(if (-not $Check -and -not $CertificatesOnly) { $lock + "`r`n" }) + $box) | ForEach-Object { Say "  $_"; "$_".Trim() })
+if ($out -contains 'SIGNAL WAITS') { Say '  The new certificate goes in on the next run with nobody on voice. Nothing was changed.' 'Yellow'; exit 0 }
 if ($out -contains 'SIGNAL DIFFERS') { Say '  The box is not as the repository says; the lines above say where. Nothing was changed.' 'Yellow'; exit 2 }
 if (-not @($out | Where-Object { $_ -like 'SIGNAL OK*' }).Count) { Die 'The signaling proxy is not as it should be. The lines above say why.' }
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }

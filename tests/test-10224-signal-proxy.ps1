@@ -134,11 +134,12 @@ function New-Box([string]$Name) {
 # The box half with the stand-ins, in a child scope of this process; its exit
 # is read as a return.
 $lib = Join-Path $repo 'scripts/deploy/ServiceAccount.ps1'
-function Run([switch]$Check) {
+. (Join-Path $repo 'scripts/deploy/SignalCerts.ps1')
+function Run([switch]$Check, [switch]$Only) {
     $script:World.Did = @()
     $code = [regex]::Replace($box[0], '(?<![\w-])exit (\d)', '$$World.Exit = $1; return').Replace('acme\certificates''', 'acme/certificates''')
-    $sb = [scriptblock]::Create("param(`$World, `$check, `$root, `$config, `$version, `$sha512)`n. '$lib'`n" + $standIns + "`n" + $code)
-    $script:said = (@(& $sb $script:World ([bool]$Check) $script:root $script:config '2.11.4' ('0' * 128)) -join "`n")
+    $sb = [scriptblock]::Create("param(`$World, `$check, `$only, `$root, `$config, `$version, `$sha512)`n. '$lib'`n" + (Get-ThornswoodSignalCertScript) + "`n" + $standIns + "`n" + $code)
+    $script:said = (@(& $sb $script:World ([bool]$Check) ([bool]$Only) $script:root $script:config '2.11.4' ('0' * 128)) -join "`n")
     return [int]$script:World.Exit
 }
 # Every file under runtime but the logs, as one line, to see that nothing moved.
@@ -179,6 +180,23 @@ else {
     Yes '  one that ends sooner does not' ((Run) -eq 0 -and -not $World.Did.Count)
     New-Pair $new 'dev-signal.thornswood.net' 95
     Yes '  nor one for another name' ((Run) -eq 0 -and -not $World.Did.Count)
+
+    # Renew-SignalCerts.ps1's half (#6574), on a box where more than that differs.
+    $rt = New-Box 'only'; $World.Task.Settings.Priority = 7; $World.Rule = $false; [IO.File]::WriteAllText((Join-Path $rt 'Caddyfile'), "older`n"); $was = Files $rt
+    Yes '-CertificatesOnly with none waiting: it says so and looks no further' ((Run -Only) -eq 0 -and $said -match 'no newer certificate waits' -and -not $World.Did.Count -and (Files $rt) -eq $was)
+    $new = Join-Path $root 'acme/certificates/main-signal.thornswood.net'; New-Pair $new 'main-signal.thornswood.net' 89; $World.OnVoice = 1
+    Yes '  with one waiting and somebody on voice, it waits, which is not a failure' ((Run -Only) -eq 0 -and $said -match '(?m)^SIGNAL WAITS$' -and -not $World.Did.Count -and (Files $rt) -eq $was)
+    $World.OnVoice = 0
+    Yes '  with nobody there that certificate goes in, and the settings, the rule and the live configuration stay' ((Run -Only) -eq 0 -and $said -match 'SIGNAL OK' -and ($World.Did -join ',') -eq 'stop,start' -and
+        [IO.File]::ReadAllText((Join-Path $rt 'main-tls.crt')) -eq [IO.File]::ReadAllText($new + '.crt') -and [IO.File]::ReadAllText((Join-Path $rt 'Caddyfile')) -eq "older`n" -and $World.Task.Settings.Priority -eq 7 -and -not $World.Rule)
+    $rt = New-Box 'onlybad'; New-Pair (Join-Path $root 'acme/certificates/main-signal.thornswood.net') 'main-signal.thornswood.net' 89
+    $World.BadText = [IO.File]::ReadAllText((Join-Path $rt 'Caddyfile')).Substring(0, 20); $was = Files $rt
+    Yes '  one the proxy does not work with is put back, and the run fails' ((Run -Only) -eq 1 -and $said -match 'SIGNAL REFUSED' -and (Files $rt) -eq $was -and $World.Up)
+    $rt = New-Box 'onlydown'; New-Pair (Join-Path $root 'acme/certificates/main-signal.thornswood.net') 'main-signal.thornswood.net' 89; $World.Up = $false; $was = Files $rt
+    Yes '  and with the proxy not running it is a failure that says what puts that right' ((Run -Only) -eq 1 -and $said -match 'the proxy is not running' -and -not $World.Did.Count -and (Files $rt) -eq $was)
+
+    $rt = New-Box 'onlynew'; Remove-Item (Join-Path $rt '*') -Recurse -Force; $World.Up = $false; $World.Task = $null; $World.Rule = $false
+    Yes '  on a new box there is no proxy yet, which is not a failure: the certificates come first' ((Run -Only) -eq 0 -and $said -match 'no proxy here yet' -and -not $World.Did.Count)
 
     $rt = New-Box 'nocert'; Remove-Item (Join-Path $rt 'tls.key'); $was = Files $rt
     Yes 'a name with no certificate stops it, and says where one goes' ((Run) -eq 1 -and $said -match 'no certificate to serve for dev-signal' -and $said -match 'acme\\certificates' -and -not $World.Did.Count -and (Files $rt) -eq $was)

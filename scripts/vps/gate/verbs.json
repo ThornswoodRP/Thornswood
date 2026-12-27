@@ -1854,6 +1854,7 @@
       "reads": [
         "scripts/deploy/Caddyfile.signal",
         "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
         "scripts/vps/BoxFirewall.ps1",
         "scripts/vps/Get-ProdFacts.ps1",
         "scripts/vps/Lock-Folder.ps1",
@@ -1869,6 +1870,7 @@
       "reads": [
         "scripts/deploy/Caddyfile.signal",
         "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
         "scripts/vps/BoxFirewall.ps1",
         "scripts/vps/Get-ProdFacts.ps1",
         "scripts/vps/Lock-Folder.ps1",
@@ -1879,6 +1881,32 @@
       "build": true,
       "fixed": ["-NoPause"],
       "params": {}
+    },
+    "Renew-SignalCerts": {
+      "script": "scripts/deploy/Renew-SignalCerts.ps1",
+      "reads": [
+        "records/cloudflare-tunnel.json",
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/Install-SignalProxy.ps1",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Seal.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 20,
+      "fixed": [
+        "-NoPause"
+      ],
+      "params": {
+        "Check": "switch",
+        "SealKey": "switch",
+        "Sealed": "^[A-Za-z0-9+/]{400,560}={0,2}$",
+        "Rehearse": "switch"
+      }
     },
     "Install-Backup": {
       "script": "scripts/deploy/Install-Backup.ps1",

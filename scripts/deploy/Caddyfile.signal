@@ -9,7 +9,8 @@
 # It passes on one thing for each name, the WebSocket the launcher and the
 # in-game chat open, to the voice service on loopback. Anything else is a 404.
 # The certificates are files, because Caddy cannot ask for them itself from
-# here: nothing reaches this box on 80 or 443. #6574 renews them.
+# here: nothing reaches this box on 80 or 443. Renew-SignalCerts.ps1 renews
+# them (#6574).
 # The log leaves out headers and the address asked for, which carry the join
 # ticket.
 {

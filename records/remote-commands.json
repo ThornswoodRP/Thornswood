@@ -1328,6 +1328,42 @@
                       "reason":  "only used for the site feed mirror"
                   },
                   {
+                      "script":  "scripts/deploy/Renew-SignalCerts.ps1",
+                      "scope":  "Remote",
+                      "via":  "Invoke-ThornswoodRemote",
+                      "anchor":  "function Remote($script) { return Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script }",
+                      "does":  "sends a script or file for its caller",
+                      "class":  "transport",
+                      "reason":  "carries what its caller hands it; each caller is mapped"
+                  },
+                  {
+                      "script":  "scripts/deploy/Renew-SignalCerts.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "{ \u0027RENEW DUE\u0027 } else { \u0027RENEW NOT DUE\u0027 }",
+                      "does":  "reads when the two signaling certificates end, served and waiting",
+                      "class":  "read-status",
+                      "reason":  "reads only; the gate runs it as Renew-SignalCerts -Check"
+                  },
+                  {
+                      "script":  "scripts/deploy/Renew-SignalCerts.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "(Get-ThornswoodSealLockFunction) + \"`r`n\" + (Get-ThornswoodSealKeyBlock)",
+                      "does":  "makes the box\u0027s seal key in C:\\Thornswood-Seal if it has none, locks the folder, prints the public half",
+                      "class":  "admin",
+                      "reason":  "writes a private key and an ACL; the gate runs it as Renew-SignalCerts -SealKey"
+                  },
+                  {
+                      "script":  "scripts/deploy/Renew-SignalCerts.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "$read + $open + $renew",
+                      "does":  "opens the sealed API token with the box\u0027s key and has the recorded lego get the certificates that are due into acme\\certificates, writing and taking away its DNS record at Cloudflare",
+                      "class":  "admin",
+                      "reason":  "reads a private key and changes DNS at Cloudflare; the gate runs it as Renew-SignalCerts -Sealed"
+                  },
+                  {
                       "script":  "scripts/deploy/Rotate-BotToken.ps1",
                       "scope":  "Remote",
                       "via":  "Invoke-ThornswoodRemote",
