@@ -115,6 +115,11 @@ function Get-CollectionPublishSwaps($R, $Kept, $Cs, $Page) {
             if (-not @(& $listOf $e).Count -and -not (& $has $e 'patches')) {
                 $dinput = (& $has $e 'details') -and (Get-CollectionKeys $e.details) -contains 'type' -and [string]$e.details.type -eq 'dinput'
                 $rmv.hashes = [object[]]@(@($wasPlugins[[string]$e.source.fileId]) | Where-Object { $_ } | ForEach-Object { [ordered]@{ path = $(if ($dinput) { 'Data\' } else { '' }) + [string]$_; md5 = $stand } })
+                # The publisher reads a nonempty archive. For a plugin-free
+                # entry, model one non-plugin file in this offline check only.
+                if (-not $rmv.hashes.Count -and $wasPlugins.ContainsKey([string]$e.source.fileId)) {
+                    $rmv.hashes = [object[]]@([ordered]@{ path = 'archive-file.txt'; md5 = $stand })
+                }
             }
         }
         $swaps.Add($rmv)

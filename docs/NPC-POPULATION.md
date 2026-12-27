@@ -445,7 +445,7 @@ than one is on more than one row, and the rows add up to the hold table.
 | DLC1IcewaterJetty | Haafingar | wilderness |  | 1 | animal 1 | 20 |
 | Dainty Sload | Haafingar | wilderness |  | 2 | enemy 2 | 45 |
 | Dragon Bridge Farm | Haafingar | farm |  | 1 | transport 1 | 45 |
-| East Empire Company Warehouse | Haafingar | wilderness |  | 1 | animal 1 | 20 |
+| Free Skyrim Trading Company Warehouse | Haafingar | wilderness |  | 1 | animal 1 | 20 |
 | Fort Hraggstad | Haafingar | wilderness |  | 4 | enemy 4 | 45 |
 | Ironback Hideout | Haafingar | wilderness |  | 3 | enemy 3 | 45 |
 | IrontreeMillExterior | Haafingar | wilderness |  | 1 | animal 1 | 20 |

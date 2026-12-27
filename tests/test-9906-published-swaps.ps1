@@ -192,6 +192,13 @@ try {
     $r = Invoke-Check (New-Fixture 'p3-one' { param($c) $c.Record.mods = @(@($c.Record.mods) | Where-Object { $_.fileId -ne 5000 }) })
     Yes 'P3b one of its two files taken out: YES, and the publisher takes that entry out' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed') $r.Out
 
+    # Nemesis on revision 18 has neither a hash list nor any plugins.
+    $r = Invoke-Check (New-Fixture 'p3-no-list' { param($c)
+        ($c.Kept.published.mods | Where-Object { $_.source.fileId -eq 5000 }).Remove('hashes')
+        $c.Record.mods = @($c.Record.mods | Where-Object { $_.fileId -ne 5000 })
+    })
+    Yes 'P3c removing an archive without plugins or published hashes' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed') $r.Out
+
     $r = Invoke-Check (New-Fixture 'p4' { param($c) $c.Kept.revision = 5 })
     Yes 'P4 a kept file of another revision than the record: NO' ($r.Code -eq 1 -and $r.Out -match 'collection-published\.json is revision 5 of 7essxf, and the record follows revision 6') $r.Out
 
@@ -223,6 +230,35 @@ try {
         Yes "B3 ($on) its published is nexus-collection.json as it was" ($k -and (($k.published | ConvertTo-Json -Depth 12 -Compress) -eq ($nexusText | ConvertFrom-Json | ConvertTo-Json -Depth 12 -Compress)))
         $r = Invoke-Check $root
         Yes "B4 ($on) Check-CollectionRecord.ps1 says no change for Nexus on it" ($r.Code -eq 0 -and $r.Out -match 'no change for Nexus') $r.Out
+    }
+    # The workflow and publisher call the writer inside their own pwsh and
+    # read $LASTEXITCODE. Running the writer with -File only checks the
+    # shell's process exit code, which can be 0 even without an explicit exit.
+    $probe = Join-Path $tmp 'writer-exit.ps1'
+    @'
+param($Writer, $From, $Out, [int]$PriorExit)
+$ErrorActionPreference = 'Stop'
+if ($PriorExit) {
+    $PSNativeCommandUseErrorActionPreference = $false
+    & (Get-Process -Id $PID).Path -NoProfile -Command "exit $PriorExit"
+    if ($LASTEXITCODE -ne $PriorExit) { throw "Could not set the prior exit code to $PriorExit" }
+} elseif ($null -ne $LASTEXITCODE) {
+    throw 'Expected no exit code in a fresh shell'
+}
+& $Writer -From $From -Out $Out
+$code = $LASTEXITCODE
+if ($null -eq $code) { Write-Host 'Writer exit code: unset' }
+else { Write-Host "Writer exit code: $code" }
+if ($code -ne 0) { exit 1 }
+exit 0
+'@ | Set-Content -LiteralPath $probe
+    $writer = Join-Path $Repo 'scripts/release/New-CollectionPublished.ps1'
+    foreach ($prior in @(0, 23)) {
+        $out = Join-Path $tmp "writer-exit-$prior.json"
+        $o = @(& $shell -NoProfile -File $probe -Writer $writer -From $art -Out $out -PriorExit $prior 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        $code = $LASTEXITCODE
+        $case = if ($prior) { "after exit $prior" } else { 'in a fresh shell' }
+        Yes "New-CollectionPublished.ps1 writes the file and returns 0 $case" ($code -eq 0 -and $o -match '(?m)^Writer exit code: 0\r?$' -and (Test-Path -LiteralPath $out -PathType Leaf)) $o
     }
     Remove-Item -LiteralPath (Join-Path $art 'nexus-collection.json')
     $lost = Join-Path $tmp 'lost.json'

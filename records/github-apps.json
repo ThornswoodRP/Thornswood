@@ -161,7 +161,7 @@
   {
    "slug": "thornswood-pin-robot",
    "id": 5562975,
-   "for": "the engine pin robot (.github/workflows/engine-pin.yml, #5148, #5256): pushes engine-pin/next and opens the pin's pull request; and auto-merge.yml, which turns auto-merge on for every ready pull request (q-automerge-app-token, 2 Nov 2026); and merge-release.yml's name-content job, which names the newest kept content builds in the repository variable CONTENT_DEV_NEWEST (#8283)",
+   "for": "the engine pin robot (.github/workflows/engine-pin.yml, #5148, #5256): pushes engine-pin/next and opens the pin's pull request; and auto-merge.yml, which turns auto-merge on for every ready pull request (q-automerge-app-token, 2 Nov 2026); and merge-release.yml's name-content job, which names the newest kept content builds in the repository variable CONTENT_DEV_NEWEST (#8283); and collection-published.yml, which pushes a records/collection-published.json made from a publish's collection-record artifact and opens its pull request (#9937)",
    "held_by": "the engine-pin environment of Thornswood, main only (PIN_APP_KEY)",
    "installed_on": [
     "ThornswoodRP/Thornswood"

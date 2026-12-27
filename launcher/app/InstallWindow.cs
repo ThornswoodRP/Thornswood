@@ -1898,11 +1898,13 @@ namespace Thornswood
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
                 var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),
-                                             () => stopAsked, OnStep);
+                                             () => stopAsked, OnStep, Log);
                 steps.OnFiles = (n, of) => { filesOf = of; filesDone = n; };
                 steps.Run();
+                // The checks at the end that failed, by name, as the log's
+                // last line says (#5274).
                 if (steps.Bad > 0)
-                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
+                    why = steps.FailedLine();
                 else
                     InstallPlace.Record(choice.Root, recordFile ?? InstallPlace.RecordFile);
             }
