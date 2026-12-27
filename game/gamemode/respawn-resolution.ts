@@ -187,9 +187,13 @@ function resolveArrival(site) {
   //    Retching Netch. A worldspace with none of the three (every other one,
   //    measured 5 Oct) wakes where a death in the hold of the door they came
   //    in by would wake (Patrick, 5 Oct; see THE DOOR A PERSON CAME IN BY
-  //    below), via came-in-by. Only a person with no door recorded into this
-  //    worldspace, or none with a hold, wakes at the fallback temple, and the
-  //    death log says which: own-world-no-door or own-world-no-hold.
+  //    below), via came-in-by. Somebody with no door recorded into it (staff
+  //    brought them) wakes in the hold they were last in, via last-hold, as
+  //    in a room no hold names (step 3). Two did in the Soul Cairn on
+  //    27 Nov, last in the Rift and Eastmarch, and woke in Whiterun
+  //    (#10246). Only a person with no hold recorded at all wakes at the
+  //    fallback temple, and the death log says which: own-world-no-door or
+  //    own-world-no-hold.
   const own = ownWorldOf(site.desc);
   if (own) {
     let best = null;
@@ -201,12 +205,12 @@ function resolveArrival(site) {
     if (!best) {
       const came = site.cameIn;
       const here = String(site.desc).toLowerCase();
-      if (!came || !came.world || String(came.world).toLowerCase() !== here) {
-        return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-door');
-      }
-      if (!came.hold) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-hold');
-      return holdWake(came.hold, capitalPos(came.hold) || { x: 0, y: 0 }, 'own-ground', 'came-in-by') ||
-        arrive(FALLBACK_DESTINATION, came.hold, 'fallback', null, 'came-in-by');
+      const byDoor = !!(came && came.world && String(came.world).toLowerCase() === here);
+      const from = (byDoor ? came.hold : came && came.lastHold) || null;
+      if (!from) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
+      const via = byDoor ? 'came-in-by' : 'last-hold';
+      return holdWake(from, capitalPos(from) || { x: 0, y: 0 }, 'own-ground', via) ||
+        arrive(FALLBACK_DESTINATION, from, 'fallback', null, via);
     }
     return {
       destination: best.destination || '',
@@ -263,7 +267,7 @@ function resolveArrival(site) {
 
 /**
  * Where a death in this hold wakes: its own consecrated ground, or, for a
- * hold with none of its own (the Pale, Hjaalmarch, Winterhold, Falkreath), the
+ * hold with none of its own (the Pale, Hjaalmarch and Winterhold), the
  * nearest temple or Hall of the Dead door to `from`, which must be a position
  * genuinely in Tamriel's frame. Null when neither answers.
  */

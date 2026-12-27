@@ -233,12 +233,35 @@ if (typeof next === 'function') {
     a.destination === 'windhelm' && a.slot === 'temple' && a.hold === 'EastmarchHoldLocation' && a.via === 'came-in-by');
   // A door recorded into another worldspace is not the door they came in by.
   a = resolve({ desc: '1ee62:Skyrim.esm', pos: [0, 0, 0], cameIn: rec });
-  yes('a record for the Pit says nothing about Blackreach: the fallback, own-world-no-door', a.via === 'own-world-no-door' && a.destination === 'whiterun');
+  yes('a record for the Pit is no door into Blackreach: the hold they were last in, Eastmarch (' + a.destination + ', ' + a.via + ')',
+    a.via === 'last-hold' && a.destination === 'windhelm' && a.hold === 'EastmarchHoldLocation');
+  // Main's log, 27 Nov: brought to the Soul Cairn by staff, last in the Rift,
+  // and woke in Whiterun (#10246).
+  a = resolve({ desc: '1408:Dawnguard.esm', pos: [0, 0, 0], cameIn: { lastHold: 'RiftHoldLocation', world: '', hold: null, door: '' } });
+  yes('no door into the Soul Cairn and last in the Rift: Riften\'s temple (' + a.destination + ', ' + a.via + ')',
+    a.via === 'last-hold' && a.destination === 'riften' && a.hold === 'RiftHoldLocation');
   a = resolve({ desc: '38c22:WindhelmSSE.esp', pos: [0, 0, 0], cameIn: { lastHold: null, world: '38c22:WindhelmSSE.esp', hold: null, door: '18b3c7:WindhelmSSE.esp' } });
   yes('a door in with no hold anywhere behind it: the fallback, own-world-no-hold', a.via === 'own-world-no-hold' && a.destination === 'whiterun');
   // Solstheim is unchanged by a record.
   a = resolve({ desc: SOLSTHEIM, pos: [netchDoor[0], netchDoor[1], 0], cameIn: rec });
   yes('Solstheim, which has places of its own, is unchanged by the door they came in by (' + a.cell + ')', a.cell === 'DLC2RRTheRetchingNetch' && a.via === 'own-world');
+}
+// data.json is written by hand, so the build names a hold it says has nowhere
+// to wake while the load order has a hall of the dead or temple in it (#10246).
+{
+  const W = require('../../scripts/dev/Build-WakeTable.js');
+  const t = {
+    cells: { hall: { edid: 'FalkreathHouseofArkay' }, inn: { edid: 'DeadMansDrink' } },
+    doors: {
+      out: { world: '3c:Skyrim.esm', cell: '', to: 'in' }, in: { world: '', cell: 'hall', to: 'out' },
+      outInn: { world: '3c:Skyrim.esm', cell: '', to: 'inInn' }, inInn: { world: '', cell: 'inn', to: 'outInn' }
+    }
+  };
+  const kinds = { hall: 'temple', inn: 'inn' }, holds = { hall: 'FalkreathHoldLocation', inn: 'FalkreathHoldLocation' };
+  const says = function (to) { return W.missedHolds(t, new Set(['3c:Skyrim.esm']), kinds, { FalkreathHoldLocation: to }, holds); };
+  yes('a hold data.json gives nowhere to wake, with a temple in the load order, is named (' + says(null).join() + ')',
+    says(null).length === 1 && /FalkreathHouseofArkay/.test(says(null)[0]));
+  yes('and not once data.json has a place for it', says('falkreath').length === 0);
 }
 // The press and the death are wired to it.
 const store = {};

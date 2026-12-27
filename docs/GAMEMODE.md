@@ -468,8 +468,9 @@ doors of a room whose only ways out lead back into it are left out).
 `onActivate` writes the one a person presses on the character
 (`CAME_IN_PROPERTY`, `nextCameIn`) with the hold they pressed it from, and a
 worldspace with no place of its own wakes them where a death in that hold
-would (`came-in-by`); with no door written down it wakes at the fallback
-temple, logged `own-world-no-door` or `own-world-no-hold`. `climateOf` still
+would (`came-in-by`); with no door written down it is the hold they were last
+in (`last-hold`), and with no hold written down at all the fallback temple,
+logged `own-world-no-door` or `own-world-no-hold`. `climateOf` still
 measures such a worldspace against the mainland's map. Run it with
 Build-WorldspaceTable.js; it writes `game\data\own-worlds.json` and the DATA
 table, and `--check` says whether both hold what the load order says. Older comments named

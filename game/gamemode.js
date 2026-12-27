@@ -6245,9 +6245,13 @@ function resolveArrival(site) {
   //    Retching Netch. A worldspace with none of the three (every other one,
   //    measured 5 Oct) wakes where a death in the hold of the door they came
   //    in by would wake (Patrick, 5 Oct; see THE DOOR A PERSON CAME IN BY
-  //    below), via came-in-by. Only a person with no door recorded into this
-  //    worldspace, or none with a hold, wakes at the fallback temple, and the
-  //    death log says which: own-world-no-door or own-world-no-hold.
+  //    below), via came-in-by. Somebody with no door recorded into it (staff
+  //    brought them) wakes in the hold they were last in, via last-hold, as
+  //    in a room no hold names (step 3). Two did in the Soul Cairn on
+  //    27 Nov, last in the Rift and Eastmarch, and woke in Whiterun
+  //    (#10246). Only a person with no hold recorded at all wakes at the
+  //    fallback temple, and the death log says which: own-world-no-door or
+  //    own-world-no-hold.
   const own = ownWorldOf(site.desc);
   if (own) {
     let best = null;
@@ -6259,12 +6263,12 @@ function resolveArrival(site) {
     if (!best) {
       const came = site.cameIn;
       const here = String(site.desc).toLowerCase();
-      if (!came || !came.world || String(came.world).toLowerCase() !== here) {
-        return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-door');
-      }
-      if (!came.hold) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-hold');
-      return holdWake(came.hold, capitalPos(came.hold) || { x: 0, y: 0 }, 'own-ground', 'came-in-by') ||
-        arrive(FALLBACK_DESTINATION, came.hold, 'fallback', null, 'came-in-by');
+      const byDoor = !!(came && came.world && String(came.world).toLowerCase() === here);
+      const from = (byDoor ? came.hold : came && came.lastHold) || null;
+      if (!from) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
+      const via = byDoor ? 'came-in-by' : 'last-hold';
+      return holdWake(from, capitalPos(from) || { x: 0, y: 0 }, 'own-ground', via) ||
+        arrive(FALLBACK_DESTINATION, from, 'fallback', null, via);
     }
     return {
       destination: best.destination || '',
@@ -6321,7 +6325,7 @@ function resolveArrival(site) {
 
 /**
  * Where a death in this hold wakes: its own consecrated ground, or, for a
- * hold with none of its own (the Pale, Hjaalmarch, Winterhold, Falkreath), the
+ * hold with none of its own (the Pale, Hjaalmarch and Winterhold), the
  * nearest temple or Hall of the Dead door to `from`, which must be a position
  * genuinely in Tamriel's frame. Null when neither answers.
  */
@@ -94098,8 +94102,8 @@ module.exports = {
   inside is an interior, so the distance is measured to its door on the
   map outside:
     - standing outdoors in Tamriel or one of the five walled cities, which all
-      share Tamriel's coordinates: from where they stand, over the five
-      mainland temples;
+      share Tamriel's coordinates: from where they stand, over the six
+      mainland places below;
     - on Solstheim: Raven Rock's, the only temple on that map;
     - indoors, or on any other map (Blackreach, Sovngarde, the Soul Cairn):
       from the newest trail point on one of those two maps, which is where
@@ -94140,6 +94144,9 @@ module.exports = {
     sent people to since it shipped, read out of the Respawn - Death Overhaul
     marker in that cell (REFR DATA, radians turned to degrees), kept in
     game\data\data.json as destinations.<key>.temple and installed in DATA.
+    Falkreath's is its Hall of the Dead, the one place of the kind in that
+    hold, so it is destinations.falkreath.hallOfTheDead, at the point its own
+    front door puts anybody who walks in (#10246).
     door and doorWorld: the temple's door on the map outside, the same
     record's entrancePos and entranceWorld. The cell names are the load
     order's own, out of BUILDING_NAME. tests\test-stuck.js checks every number
@@ -94162,6 +94169,9 @@ module.exports = {
     { key: 'riften', name: 'the Temple of Mara in Riften', frame: 'tamriel',
       desc: '16bd7:Skyrim.esm', pos: [-1408, -384, 68], rot: [0, 0, 0],
       door: [176376, -97022], doorWorld: '16bb4:Skyrim.esm' },
+    { key: 'falkreath', name: 'the Hall of the Dead in Falkreath', frame: 'tamriel',
+      desc: '13a71:Skyrim.esm', pos: [-1721.4, -332.2, 0], rot: [0, 0, 2.4],
+      door: [-34593.5, -84340.3], doorWorld: '3c:Skyrim.esm' },
     { key: 'ravenrock', name: 'the temple in Raven Rock', frame: 'solstheim',
       desc: '17ec3:Dragonborn.esm', pos: [1.4, -542.8, 0], rot: [0, 0, -1.28],
       door: [32848.4, 35142], doorWorld: '800:Dragonborn.esm' }
@@ -94170,7 +94180,7 @@ module.exports = {
 
   /*
     Which maps share which coordinates. Tamriel (3c) and the five walled
-    cities, whose worldspaces are the doorWorld of the five mainland temples
+    cities, whose worldspaces are the doorWorld of the five city temples
     above and are laid out in Tamriel's coordinates; and Solstheim, which is
     not. Anything else has coordinates of its own and is never measured
     against these.

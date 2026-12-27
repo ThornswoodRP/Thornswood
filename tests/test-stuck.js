@@ -251,7 +251,8 @@ function records(w) { return w.records.map(function (r) { return JSON.parse(r.te
 function moves(w, actor) {
   return w.set.filter(function (s) { return s.id === actor && s.key === 'locationalData'; });
 }
-function temple(key) { return DATA.destinations[key].temple; }
+// A town's temple, or its Hall of the Dead where that is all it has (Falkreath).
+function temple(key) { return DATA.destinations[key].temple || DATA.destinations[key].hallOfTheDead; }
 
 const w = load();
 yes('the blocks load, and the stuck block is on globalThis with its two timers armed',
@@ -262,7 +263,7 @@ yes('the blocks load, and the stuck block is on globalThis with its two timers a
 console.log('\nthe temple table:');
 {
   const T = w.stuck.TEMPLES;
-  const keys = Object.keys(DATA.destinations).filter(function (k) { return DATA.destinations[k].temple; }).sort();
+  const keys = Object.keys(DATA.destinations).filter(temple).sort();
   yes('one row for every temple the death respawn knows (' + keys.join(', ') + ')',
       T.map(function (t) { return t.key; }).sort().join() === keys.join());
   let same = true, named = true;
@@ -274,12 +275,12 @@ console.log('\nthe temple table:');
         parseInt(t.doorWorld.split(':')[0], 16) !== (parseInt(d.entranceWorld, 16) & 0xffffff)) {
       same = false; console.log('      differs: ' + t.key);
     }
-    if (!/temple/i.test(BUILDING_NAME[t.desc] || '')) { named = false; console.log('      not a temple: ' + t.key + ' ' + BUILDING_NAME[t.desc]); }
+    if (!/temple|hall of the dead/i.test(BUILDING_NAME[t.desc] || '')) { named = false; console.log('      not a temple or hall: ' + t.key + ' ' + BUILDING_NAME[t.desc]); }
   }
   yes('every cell, point, facing, door and door map is the one DATA.destinations holds', same);
-  yes('and every cell is a temple by the load order\'s own name for it', named);
-  yes('the five mainland temples are on Tamriel\'s map and Raven Rock\'s on Solstheim\'s',
-      T.filter(function (t) { return t.frame === 'tamriel'; }).length === 5 &&
+  yes('and every cell is a temple or a Hall of the Dead by the load order\'s own name for it', named);
+  yes('the six mainland places are on Tamriel\'s map and Raven Rock\'s on Solstheim\'s',
+      T.filter(function (t) { return t.frame === 'tamriel'; }).length === 6 &&
       T.filter(function (t) { return t.frame === 'solstheim'; }).map(function (t) { return t.key; }).join() === 'ravenrock');
   yes('each door\'s map is the map of that frame',
       T.every(function (t) { return w.stuck.frameOf(t.doorWorld) === t.frame; }));
