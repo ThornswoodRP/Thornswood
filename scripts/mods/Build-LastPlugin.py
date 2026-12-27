@@ -311,6 +311,10 @@ WHAT IT PUTS IN THE PLUGIN
       hung over the statue. kept_switch_offs.py carries the winning copy
       switched off, and stops when the reference is no longer what was read.
 
+  10i. The pine growing through the paving outside Solitude (#9520).
+      kept_switch_offs.py switches off only Update.esm's fcc and checks
+      both it and the road it grew through before doing so.
+
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
       which the server never hears of, and the engine's world cleaner
