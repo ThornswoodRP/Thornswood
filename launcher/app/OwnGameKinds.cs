@@ -445,6 +445,8 @@ namespace Thornswood
             "Data\\Interface\\inventorymenu.swf",
             // RaceMenu's creation menu, one page of sliders (#7087).
             "Data\\Interface\\racesex_menu.swf",
+            // Its list of extra face sliders, without those that do nothing (#10406).
+            "Data\\meshes\\actors\\character\\FaceGenMorphs\\RaceMenu.esp\\sliders\\human.ini",
             // Made from the person's own plugins by the release's recipe (#2791).
             LastPlugin.File,
         };
