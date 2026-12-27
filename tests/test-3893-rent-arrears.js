@@ -367,6 +367,15 @@ o = owing(STEWARD);
 yes('L4 the claim lapses after 14 days with nobody going in, and what Bob owed up to then stays his (' +
     JSON.stringify(o) + ')',
     !claim() && owedBefore(BOB.pid) === 20 && owedBefore(ALICE.pid) === 10 && o.length === 2);
+const extended = clock.t;
+W.claims()[HOUSE] = { by: BOB.pid, name: 'Bob', at: extended, touched: extended, stays: extended + 16 * DAY };
+clock.t = extended + 14 * DAY;
+yes('L5 two extra days from staff keep the house beyond the usual two weeks',
+    inDir(function () { return W.holderOf(HOUSE); })?.by === BOB.pid);
+clock.t = extended + 16 * DAY;
+door(STEWARD);
+yes('L6 at the end of the extra days the steward sees a free house with both old debts',
+    !claim() && owing(STEWARD).length === 2 && owedBefore(BOB.pid) === 20 && owedBefore(ALICE.pid) === 10);
 inDir(function () { delete W.arrears()[HOUSE]; });
 
 // ------------------------------------------------- H. a deleted character
