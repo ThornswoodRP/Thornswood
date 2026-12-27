@@ -40,8 +40,9 @@
   asks the system for a port is handed one still bound), and is used only
   once it says it listens there.
 
-  Windows only: it says NOT RUN elsewhere. The scratch folder, the sshd and
-  every process it starts are gone when it ends.
+  Windows only: it says NOT RUN elsewhere. It puts the throwaway files
+  in the repository's temp folder. It removes its folder and stops sshd
+  and every other process it starts at the end.
 #>
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -68,7 +69,7 @@ function Wait-Said([string]$file, [string]$pattern) {
     }
     return $null
 }
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-2932-ssh-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$tmp = & (Join-Path $Repo 'scripts/release/Get-ScratchDir.ps1') ('ts-2932-ssh-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path $tmp
 $script:procs = @()
 $hold = $null
