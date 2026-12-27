@@ -95,27 +95,64 @@ Yes '  rules built before it, taking nothing from above' ($creates.Count -eq 1 -
 $late = @($commands | Where-Object { @('New-Item', 'Set-Acl', 'icacls', 'icacls.exe') -contains $_.GetCommandName() -and $_.Extent.Text -match '\$ownedStage\b' })
 Yes ('  and no New-Item, Set-Acl or icacls makes or locks it afterwards' + $(if ($late.Count) { ': line ' + (($late | ForEach-Object { $_.Extent.StartLineNumber }) -join ', ') })) ($late.Count -eq 0)
 
-# What the script relies on, on the machine that has it.
-if ($OnWindows) {
-    $root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ts-4309-' + [Guid]::NewGuid().ToString('N'))
+# Run only the backup's environment assignments against a scratch output path.
+# This never starts the backup or reads its inputs.
+$root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ts-4309-' + [Guid]::NewGuid().ToString('N'))
+$prior = @($env:TEMP, $env:TMP, $env:PSModulePath, $env:ProgramFiles, $env:SystemRoot)
+try {
+    $Out = Join-Path $root 'backup output'
+    $foreign = Join-Path $root 'shared profile'
+    $env:TEMP = $foreign
+    $env:TMP = $foreign
+    $env:PSModulePath = $foreign
+    $env:ProgramFiles = Join-Path $root 'Program Files'
+    $env:SystemRoot = Join-Path $root 'Windows'
+    if ($ownTemp.Count -eq 1 -and $modPath.Count -eq 1 -and $temp.Count -eq 1 -and $tmp.Count -eq 1) {
+        $setup = @($ownTemp[0], $modPath[0], $temp[0], $tmp[0]) | Sort-Object { $_.Extent.StartOffset }
+        & ([scriptblock]::Create(($setup.Extent.Text -join "`n")))
+        $expectedTemp = [IO.Path]::Combine($Out, 'temp')
+        $expectedModules = @(
+            [IO.Path]::Combine($PSHOME, 'Modules')
+            [IO.Path]::Combine($env:ProgramFiles, 'PowerShell', 'Modules')
+            [IO.Path]::Combine($env:SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules')
+        ) -join [IO.Path]::PathSeparator
+        Yes 'the backup replaces both inherited temp paths with its own' ($env:TEMP -ceq $expectedTemp -and $env:TMP -ceq $expectedTemp)
+        Yes 'the backup replaces the inherited module path with machine paths only' ($env:PSModulePath -ceq $expectedModules)
+    } else {
+        Yes 'the backup has exactly one assignment for each isolated path' $false
+    }
+} finally {
+    $env:TEMP, $env:TMP, $env:PSModulePath, $env:ProgramFiles, $env:SystemRoot = $prior
+}
+
+# On Windows run only the production ACL construction and stage creation.
+if ($OnWindows -and $creates.Count -eq 1 -and $protect.Count -eq 1) {
     [void][IO.Directory]::CreateDirectory($root)
     try {
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        $acl = [Security.AccessControl.DirectorySecurity]::new()
-        $acl.SetAccessRuleProtection($true, $false)
-        foreach ($sid in @($me, [Security.Principal.SecurityIdentifier]::new('S-1-5-18'))) {
-            [void]$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+        $ownedStage = [IO.Path]::Combine($root, 'stage')
+        $aclStart = @(Assigned 'acl')
+        if ($aclStart.Count -ne 1 -or $aclStart[0].Extent.StartOffset -ge $creates[0].Extent.EndOffset) {
+            throw 'Could not isolate the backup stage ACL statements.'
         }
-        $dir = [IO.DirectoryInfo]::new([IO.Path]::Combine($root, 'stage'))
-        [IO.FileSystemAclExtensions]::Create($dir, $acl)
-        $got = [IO.FileSystemAclExtensions]::GetAccessControl($dir)
-        $who = @($got.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
-        Yes 'a folder made by [IO.FileSystemAclExtensions]::Create takes nothing from above and has only the rules it was given' (
-            $got.AreAccessRulesProtected -and (($who -join ',') -eq ((@($me.Value, 'S-1-5-18') | Sort-Object -Unique) -join ',')))
+        $start = $aclStart[0].Extent.StartOffset
+        $text = $ast.Extent.Text.Substring($start - $ast.Extent.StartOffset, $creates[0].Extent.EndOffset - $start)
+        & ([scriptblock]::Create($text))
+
+        $got = [IO.FileSystemAclExtensions]::GetAccessControl([IO.DirectoryInfo]::new($ownedStage))
+        $rules = @($got.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+        $who = @($rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $expected = @($me, 'S-1-5-18', 'S-1-5-32-544') | Sort-Object -Unique
+        $wrong = @($rules | Where-Object {
+            $_.IsInherited -or $_.AccessControlType -ne 'Allow' -or $_.FileSystemRights -ne 'FullControl' -or
+            $_.InheritanceFlags -ne 'ContainerInherit, ObjectInherit' -or $_.PropagationFlags -ne 'None'
+        })
+        Yes 'the actual backup stage starts with only the expected explicit inheritable rules' (
+            $got.AreAccessRulesProtected -and $wrong.Count -eq 0 -and (($who -join ',') -eq ($expected -join ',')))
     } finally {
         Remove-Item -LiteralPath $root -Recurse -Force
     }
-} else {
+} elseif (-not $OnWindows) {
     Write-Host 'SKIP  the folder''s rules as made: they are NTFS rules, which only Windows has'
 }
 
