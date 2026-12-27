@@ -24,13 +24,12 @@ function yes(name, ok, why) {
   if (!ok) failed++;
 }
 
-// The window's opening text, as the person reads it: the string pieces of
-// txtBody joined.
+// The window's own code: its Steam row names the build it found.
 const win = read('launcher/app/InstallWindow.cs');
-yes('the window detects and shows the Steam build', /Checks\.AddressLibraryFile\(skyrimPath, out string build\)/.test(win));
-yes('an incompatible build is marked Downgrade later', /build == "1\.6\.1170" \? "" : " · Downgrade later"/.test(win));
+yes('the window detects and shows the Steam build', /Checks\.AddressLibraryFile\(skyrimPath, out steamBuild\)/.test(win));
+yes('an incompatible build is marked Downgrade later', /Text = "Downgrade later"/.test(win));
 yes('the choice needs a Steam copy, regardless of build', /InstallPlace\.CanInstall\(skyrimPath, true\)/.test(win));
-yes('the choice describes how the own folder leaves Steam intact', /InstallPlace\.SayOwnGame/.test(win) && /Nothing is written into your Steam copy/.test(read('launcher/app/InstallPlace.cs')));
+yes('the own folder choice is on the window, with what turning it off needs', /InstallPlace\.SayOwnGame/.test(win) && /Off: also needs about/.test(read('launcher/app/InstallPlace.cs')));
 // What the window says has to stay true.
 const steps = read('launcher/app/InstallSteps.cs');
 yes('setup still installs on another build: a wrong build is a next step for the Downgrade button',

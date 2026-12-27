@@ -15,7 +15,7 @@ const rows=activation.killScenes.map(pin=>{
 const published={
  'q-whiterun-tailor-cloth-road':'6f6cf4c63de266dff8edfee2ab72213ed9699756c274004d62f775ec3cbfb68f',
  'q-winterhold-enchanter-coast':'518c9b2210f63ee6ec1b6b6f388c862c6f5ed9dca284dfb21b115f9350928146',
- 'q-rift-tailor-northwind-work':'fcddb1a76415ade5c37bd149b28a0235a90d9a57ffb7c07176a6ccfd6a0ad239',
+ 'q-rift-tailor-northwind-job':'46cf2c99f63637230e6014fb9bb00086ae196d2f533a4dae157d9d53bac6f82b',
  'q-whiterun-enchanter-shimmermist':'402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4'
 };
 for(const [id,hash] of Object.entries(published))assert.equal(activation.killScenes.find(row=>row.id===id)?.sha256,hash);

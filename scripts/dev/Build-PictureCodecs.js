@@ -2,12 +2,14 @@
 /*
   Build-PictureCodecs.js: writes site/lib/picture-codecs.js, the picture
   decoders, the resizer and the WebP encoder the site makes a gallery
-  picture's smaller copies with (#5279), from jSquash's npm packages.
+  picture's smaller copies with (#5279), from jSquash's npm packages and
+  the WebP decoder scripts/dev/Build-WebPDecoder.sh builds (#9101).
 
       npm pack --ignore-scripts @jsquash/jpeg@1.6.0 @jsquash/png@3.1.1 @jsquash/webp@1.5.0 @jsquash/resize@2.1.1
+      bash scripts/dev/Build-WebPDecoder.sh <emsdk folder> <inputs folder> <decoder folder>
 
-      node scripts/dev/Build-PictureCodecs.js <folder holding the four .tgz files>
-      node scripts/dev/Build-PictureCodecs.js <folder> --check
+      node scripts/dev/Build-PictureCodecs.js <folder holding the four .tgz files> <decoder folder>
+      node scripts/dev/Build-PictureCodecs.js <folder> <decoder folder> --check
 
   WHY THE CODE IS INSIDE A .js FILE. The site installs no packages and both
   ways it reaches the box carry only the .js files at the top of site/lib:
@@ -25,8 +27,16 @@
   builds it. --check builds it in memory and fails when the file in the
   repository is not that.
 
-  The folder is downloaded data: this script only reads its bytes, and runs
-  nothing in it.
+  THE WEBP DECODER is not the package's. Its decoder is libwebp 1.1.0,
+  older than the fix for CVE-2023-4863 in libwebp's lossless decoder
+  (1.3.2), so the site could not open a lossless or see-through WebP.
+  Build-WebPDecoder.sh builds jSquash's same decoder on libwebp 1.6.0, its
+  inputs held to their sha256 there, and its two files are held to the
+  sha256 that build gives (DECODER). The package's encoder is still taken:
+  it writes the copies from pixels the site drew, and reads no picture.
+
+  Both folders are downloaded or built data: this script only reads their
+  bytes, and runs nothing in them.
 */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -47,11 +57,23 @@ const PACKAGES = [
     files: ['codec/pkg/squoosh_png.js', 'codec/pkg/squoosh_png_bg.wasm'] },
   { name: '@jsquash/webp', version: '1.5.0', tgz: 'jsquash-webp-1.5.0.tgz',
     integrity: 'sha512-KggLoj2MnRSfIqTeKe1EmbljTX2vuV7mh79k89PCL1pyqiDULcPM1L47twxXt0hkb68F70bXiL31MxsuoZtKFw==',
-    files: ['codec/dec/webp_dec.js', 'codec/dec/webp_dec.wasm', 'codec/enc/webp_enc.js', 'codec/enc/webp_enc.wasm'] },
+    files: ['codec/enc/webp_enc.js', 'codec/enc/webp_enc.wasm'] },
   { name: '@jsquash/resize', version: '2.1.1', tgz: 'jsquash-resize-2.1.1.tgz',
     integrity: 'sha512-0R5UL1ZLHUT+carjVikcE1QfA+kfNQ2YamYyGVRmhfh4zttU5EY3bQBGxPIPtY2xIAw1P4Kgyxm2xrceRw1r2w==',
     files: ['lib/resize/pkg/squoosh_resize.js', 'lib/resize/pkg/squoosh_resize_bg.wasm'] }
 ];
+
+// The WebP decoder, as scripts/dev/Build-WebPDecoder.sh writes it: each
+// file's sha256 as that build gives it (two builds in different folders gave
+// the same bytes, measured 14 December). It goes in before the encoder.
+const DECODER = {
+  from: 'libwebp 1.6.0, built by scripts/dev/Build-WebPDecoder.sh',
+  files: [
+    { name: 'webp_dec.js', sha256: '8e7d86deff3815b2eafbb4be4156a3fab6ab5e316a47343df597436442215bb5' },
+    { name: 'webp_dec.wasm', sha256: '48662466c70aa8d39bce72169f075d352cf3257f4594b0b32ddffeae50f029c6' }
+  ],
+  before: 'webp_enc.js'
+};
 
 // The files in a .tgz, by their path in it.
 function untar(buf) {
@@ -73,7 +95,7 @@ function untar(buf) {
   return out;
 }
 
-function build(folder) {
+function build(folder, decoderFolder) {
   const pieces = [];
   for (const p of PACKAGES) {
     const tgz = fs.readFileSync(path.join(folder, p.tgz));
@@ -87,16 +109,24 @@ function build(folder) {
         sha256: crypto.createHash('sha256').update(bytes).digest('hex'), base64: Buffer.from(bytes).toString('base64') });
     }
   }
+  const built = DECODER.files.map((f) => {
+    const bytes = fs.readFileSync(path.join(decoderFolder, f.name));
+    const got = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (got !== f.sha256) throw new Error(path.join(decoderFolder, f.name) + ' is not the decoder Build-WebPDecoder.sh builds (its sha256 is ' + got + ')');
+    return { key: f.name, from: DECODER.from, sha256: got, base64: bytes.toString('base64') };
+  });
+  pieces.splice(pieces.findIndex((x) => x.key === DECODER.before), 0, ...built);
   const lines = [
     '/*',
     '  The picture codecs the site makes a gallery picture\'s smaller copies with',
     '  (#5279): jSquash\'s JPEG, PNG and WebP decoders, its resizer and its WebP',
     '  encoder, by Jamie Sinclair and Google, under the Apache License 2.0, with',
     '  the codecs\' own licences (THIRD-PARTY.md, "Making the gallery\'s smaller',
-    '  copies, on the site").',
+    '  copies, on the site"). The WebP decoder is jSquash\'s, built on libwebp',
+    '  1.6.0 by scripts/dev/Build-WebPDecoder.sh (#9101).',
     '',
     '  WRITTEN BY scripts/dev/Build-PictureCodecs.js; do not edit. Each piece is',
-    '  the package\'s file byte for byte, as base64, with its sha256.',
+    '  its file byte for byte, as base64, with its sha256.',
     '  site/lib/picture-maker.js reads them.',
     '*/',
     '',
@@ -117,16 +147,16 @@ function build(folder) {
 
 function main() {
   const args = process.argv.slice(2);
-  const folder = args.filter((a) => a !== '--check')[0];
-  if (!folder) {
-    console.error('Name the folder that holds the four .tgz files (see the top of this script).');
+  const [folder, decoderFolder] = args.filter((a) => a !== '--check');
+  if (!folder || !decoderFolder) {
+    console.error('Name the folder that holds the four .tgz files and the one Build-WebPDecoder.sh wrote the decoder to (see the top of this script).');
     return 2;
   }
-  const text = build(path.resolve(folder));
+  const text = build(path.resolve(folder), path.resolve(decoderFolder));
   if (args.indexOf('--check') >= 0) {
     const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').split('\r\n').join('\n') : '';
-    if (now === text) { console.log('site/lib/picture-codecs.js is what the four packages build'); return 0; }
-    console.error('site/lib/picture-codecs.js is not what the four packages build; run this without --check');
+    if (now === text) { console.log('site/lib/picture-codecs.js is what the four packages and the decoder build'); return 0; }
+    console.error('site/lib/picture-codecs.js is not what the four packages and the decoder build; run this without --check');
     return 1;
   }
   const temp = OUT + '.tmp';

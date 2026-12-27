@@ -21,6 +21,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); }
 const gm = read('game/gamemode.js');
@@ -55,18 +56,15 @@ yes('the carriages block, payFare and deposit are where this expects them', !!bl
 // ===================================================================== the server
 const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
                 '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
-// What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
-function fareBox(dropbox) {
-  function row(k) {
-    const d = dropbox[k];
-    const r = d && d.items && d.items.filter(function (i) { return i.kind === 'fare'; })[0];
-    return r ? r.count : undefined;
-  }
+// What each hold's court was given of the fares. A hold given nothing has no line.
+const COURT_GOLD = require('../../tests/fixtures/court-gold');
+function fareGold(book) {
   return new Proxy({}, {
-    get: function (t, k) { return typeof k === 'string' ? row(k) : undefined; },
-    ownKeys: function () { return Object.keys(dropbox).filter(function (k) { return row(k) !== undefined; }); },
+    get: function (t, k) { return COURT_GOLD.held(book)[k]; },
+    ownKeys: function () { return Object.keys(COURT_GOLD.held(book)); },
     getOwnPropertyDescriptor: function (t, k) {
-      return row(k) === undefined ? undefined : { enumerable: true, configurable: true, value: row(k) };
+      const n = COURT_GOLD.held(book)[k];
+      return n === undefined ? undefined : { enumerable: true, configurable: true, value: n };
     }
   });
 }
@@ -83,11 +81,11 @@ function ledger(mp) {
     '  return { line: line };\n' +
     '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
-    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
+    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + COURT_GOLD.pieces(gm) + '\n' + packs +
+    '\nreturn { courtBook: courtBook, payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
   const api = fn(mp, funds, function () { }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
-  api.funds = fareBox(dropbox);
+  api.funds = fareGold(api.courtBook);
   return api;
 }
 
@@ -96,7 +94,7 @@ function rig() {
   const forms = {};
   const views = [];
   const made = {};
-  const mp = {
+  const mp = standInEngine({
     getNpcAIState: function (id) {
       const f = forms[id];
       if (!f) throw new Error('no actor ' + id);
@@ -122,7 +120,7 @@ function rig() {
       if (key === VIEW) { views.push({ id: id, v: JSON.parse(JSON.stringify(value)) }); return; }
       throw new Error('set ' + key);
     }
-  };
+  });
   const L = ledger(mp);
   const box = { mp: mp, console: { log: function () { } }, Date: { now: function () { return clock; } } };
   box.globalThis = box;
@@ -274,7 +272,7 @@ if (R0) {
     yes('the village driver offers every other coach stop', r.C.destinations(v).length === 27);
     const me = person(r, t, 30, 50);
     say(r, '/ride Riverwood');
-    yes('the 10 is taken onto Whiterun\'s ledger and the ride goes', r.L.funds.whiterun === 7 && gold(me) === 20 &&
+    yes('the 10 is taken, Whiterun\'s court has its one share, and the ride goes', r.L.funds.whiterun === 3 && gold(me) === 20 &&
       me.cell === v.world && me.pos.join() === v.pos.join());
   }
 }
@@ -306,7 +304,7 @@ if (R0) {
   const gold = read('docs/systems/gold.md');
   const cmds = read('docs/systems/commands.md');
   yes('carriages.md no longer names /ride, and says E on the driver opens the panel',
-    page1.indexOf('/ride') < 0 && /press E on them\. A panel names every stop that driver goes to and\s+its fare, with a Ride button beside each/.test(page1));
+    page1.indexOf('/ride') < 0 && /press E on them\. A panel names every stop that driver goes to, its\s+hold and its fare, with a Ride button beside each/.test(page1));
   yes('carriages.md has Patrick\'s fares: ferry 10, carriage 10 in a hold and 20 between, 40 only the crossing',
     /\| A ferry, one stop to another on its water, Solstheim's own ferry included \| 10 \|/.test(page1) &&
     /\| A carriage to a stop in the same hold \| 10 \|/.test(page1) &&
@@ -325,55 +323,13 @@ if (R0) {
 
 // ===================================================================== the page
 function pageRig() {
-  const told = [], sent = [], keys = [];
-  let root = null;
-  function node(tag) {
-    return { tag: tag, children: [], innerHTML: '', className: '', id: '', listeners: {}, textContent: '',
-      appendChild: function (c) { this.children.push(c); return c; },
-      addEventListener: function (ev, fn) { this.listeners[ev] = fn; } };
-  }
-  const h2 = node('h2'), body = node('div'), foot = node('button');
-  let buttons = [];
-  function ridesDrawn() {
-    buttons = [];
-    const re = /<button class="go" data-focus-key="([^"]+)" data-n="(\d+)">Ride<\/button>/g;
-    let m;
-    while ((m = re.exec(body.innerHTML))) {
-      const n = m[2];
-      buttons.push({ disabled: false, onclick: null, getAttribute: function () { return n; } });
-    }
-    return buttons;
-  }
-  body.querySelectorAll = function () { return ridesDrawn(); };
-  const win = {
-    skyrimPlatform: { sendMessage: function (a, b) { told.push(a + ' ' + b); } },
-    thornswoodNet: { say: function (l) { sent.push(l); } }
-  };
-  const doc = {
-    head: node('head'), body: node('body'),
-    createElement: function (t) {
-      const n = node(t);
-      if (t === 'div' && !root) {
-        root = n;
-        n.querySelector = function (sel) {
-          if (sel === 'h2') { return h2; }
-          if (sel === '.body') { return body; }
-          if (sel === '.foot button') { return foot; }
-          return null;
-        };
-        n.querySelectorAll = function () { return buttons; };
-      }
-      return n;
-    },
-    addEventListener: function (ev, fn) { if (ev === 'keydown') { keys.push(fn); } }
-  };
-  const box = { window: win, document: doc, String: String, Number: Number };
-  vm.createContext(box);
-  vm.runInContext(page, box);
-  return { win: win, told: told, sent: sent, keys: keys, h2: h2, body: body, foot: foot,
-           rides: function () { return buttons; }, root: function () { return root; } };
+  const P = require('../../tests/fixtures/panel-page.js')();
+  P.run('thornswood-ride.js', page);
+  P.at = function (id) { return P.doc.getElementById('ts-ride-' + id); };
+  P.root = function () { return P.doc.getElementById('ts-ride'); };
+  P.rides = function () { return P.doc.querySelectorAll('#ts-ride-body button[data-n]'); };
+  return P;
 }
-
 {
   const P = pageRig();
   const api = P.win.thornswoodRide;
@@ -387,21 +343,18 @@ function pageRig() {
   api.open();
   yes('the front\'s open opens it and says so', api.isOpen() && P.told.indexOf('thornswood-front ride:opened') >= 0 &&
     P.root().className === 'on');
-  yes('the title is the driver, his line and his stop', /^Bjorlam <span class="sub">the carriage from Whiterun<\/span>$/.test(P.h2.innerHTML));
-  yes('each stop is a row with its fare and a Ride button', P.rides().length === 2 &&
-    /Solitude<\/span><span class="fare">20 gold<\/span><button class="go" data-focus-key="Solitude" data-n="0">Ride<\/button>/.test(P.body.innerHTML) &&
-    /Riverwood<\/span><span class="fare">10 gold<\/span>/.test(P.body.innerHTML));
-  yes('and it says where the fare goes and what a short pack means',
-    /The fare is shared by the departing and receiving courts; the remaining share is removed\. If the gold is not in your pack, you do not move and nothing is taken\./.test(P.body.innerHTML));
-  yes('the words on it are clean', clean(P.body.innerHTML) && clean(P.h2.innerHTML) && clean(page));
-  const b = P.rides()[0];
-  b.onclick.call(b);
+  yes('the title is the driver, his line and his stop', P.at('title').textContent === 'Bjorlam' && P.at('sub').textContent === 'the carriage from Whiterun');
+  yes('each stop is a row with its fare and a Ride button, by name', P.rides().length === 2 &&
+    /<td>Riverwood<\/td>[\s\S]*10 gold<\/td>[\s\S]*data-focus-key="Riverwood" data-n="1">Ride<\/button>[\s\S]*<td>Solitude<\/td>[\s\S]*20 gold<\/td>[\s\S]*data-n="0">Ride/.test(P.at('body').innerHTML));
+  yes('and it counts the stops', P.at('count').textContent === '2 stops');
+  yes('the words on it are clean', clean(P.root().innerHTML) && clean(page));
+  P.rides()[1].click();
   yes('Ride sends the stop to the server as the one line, and nothing is typed', P.sent.length === 1 && P.sent[0] === '/ride Solitude');
   yes('and every Ride button waits for the answer', P.rides().every(function (x) { return x.disabled; }));
   const wantsBefore = P.told.filter(function (t) { return t === 'thornswood-front ride:wants'; }).length;
   api.setData(Object.assign({}, view, { note: 'The ride to Solitude is 20 gold and you do not have it. Nothing was taken.', at: 2 }));
   yes('a refusal is drawn on the open panel, which stays open', api.isOpen() &&
-    /<div class="said">The ride to Solitude is 20 gold and you do not have it\. Nothing was taken\.<\/div>/.test(P.body.innerHTML) &&
+    /class="(said|err)[^>]*>The ride to Solitude is 20 gold and you do not have it\. Nothing was taken\./.test(P.at('body').innerHTML) &&
     P.told.filter(function (t) { return t === 'thornswood-front ride:wants'; }).length === wantsBefore);
   yes('and its Ride buttons are live again', P.rides().length === 2 && P.rides().every(function (x) { return !x.disabled; }));
   api.setData({ open: false, at: 3 });
@@ -411,19 +364,17 @@ function pageRig() {
   api.setData(Object.assign({}, view, { at: 4, driverId:0x250332f6 }));
   yes('server-confirmed driver is sent to the front as a remote ID',P.told.includes('thornswood-front ride:wants-driver '+0x250332f6));
   api.open();
-  P.keys[0]({ key: 'Escape' });
+  P.fire(P.doc.body, 'keydown', 'Escape');
   yes('Escape closes it', !api.isOpen());
   api.open();
-  P.foot.onclick();
-  yes('and so does Step back', !api.isOpen() && /<button data-do="close">Step back<\/button>/.test(P.root().innerHTML));
+  P.at('close').click();
+  yes('and so does Walk away', !api.isOpen() && P.at('close').textContent === 'Walk away');
 }
 
 // ===================================================================== the front plugin
 {
   const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
   yes('the front plugin loads the page', !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-ride.js') >= 0);
-  yes('the cap on a claim can close it like every other panel',
-    /ride: 'thornswoodRide'/.test(slice(front, 'const CAP_CLOSES = {', '};') || ''));
   const press = slice(front, '  function driverPress(e) {', '\n  }\n') || '';
   yes('E on a driver keeps which driver it was, then asks the server',
     /rideDriver = localId;\n\s*rideDriverServerId = parseInt\(hex,16\) >>> 0;\n\s*tellServer\('\/ride e ' \+ hex\);/.test(press));

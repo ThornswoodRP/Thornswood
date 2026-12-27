@@ -91,6 +91,10 @@ function build(src) {
   const linuxWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.linux_shares != '[]' }}\n";
   if (body.split(linuxWaits).length !== 2) { fail('build.yml no longer has the gate\'s Linux shares waiting for the tested and pick jobs, and skipped when the pick gave none'); }
   body = body.replace(linuxWaits, "    needs: pick\n    if: ${{ needs.pick.outputs.linux_shares != '[]' }}\n");
+  // The new harnesses' own trace the same way (#9702).
+  const homesWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.added != '' }}\n";
+  if (body.split(homesWaits).length !== 2) { fail('build.yml no longer has the job "homes" waiting for the tested and pick jobs, and skipped when the change adds no harness to tests/'); }
+  body = body.replace(homesWaits, "    needs: pick\n    if: ${{ needs.pick.outputs.added != '' }}\n");
   const launcherWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n";
   if (body.split(launcherWaits).length !== 2) { fail('build.yml no longer has the launcher job waiting for the tested job, and on Linux when the pick\'s path rule says it has nothing to build'); }
   body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
@@ -147,7 +151,9 @@ function build(src) {
     counts as passed only when the pick said exactly that and the pick itself
     passed; any other skip, a failure or a cancel cannot merge. The tree
     checks and the complete bot suite (#5958) always run and must pass. The gate's Linux shares (#5293) the same
-    way: skipped counts only when the pick gave none (linux_shares=[]).
+    way: skipped counts only when the pick gave none (linux_shares=[]). The
+    job "homes" (#9702) too: skipped counts only when the pick named no
+    harness the change adds to tests/ (added empty).
 
     A PULL REQUEST HELD IN THE QUEUE (#7111). GitHub's merge queue lands a
     pull request that was made a draft, or had auto-merge turned off, after
@@ -173,7 +179,7 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux, bot, map]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, homes, bot, map]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
@@ -211,9 +217,11 @@ function build(src) {
     '          BUILD: ${{ needs.launcher.result }}',
     '          GATE: ${{ needs.gate.result }}',
     "          GATE_LINUX: ${{ needs['gate-linux'].result }}",
+    '          HOMES: ${{ needs.homes.result }}',
     '          REACHES_LAUNCHER: ${{ needs.pick.outputs.launcher }}',
     '          SHARES: ${{ needs.pick.outputs.shares }}',
     '          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}',
+    '          ADDED: ${{ needs.pick.outputs.added }}',
     '        run: |',
     '          echo "Pick the gate harnesses: $PICK"',
     '          echo "Tree checks: $CHECKS"',
@@ -221,6 +229,7 @@ function build(src) {
     '          echo "Launcher builds: $BUILD (the change reaches it: $REACHES_LAUNCHER)"',
     '          echo "Gate harnesses, every share: $GATE (shares: $SHARES)"',
     '          echo "Gate harnesses on Linux, every share: $GATE_LINUX (shares: $LINUX_SHARES)"',
+    '          echo "New harnesses are in the right folder: $HOMES (new in tests/: $ADDED)"',
     '          ok=1',
     '          [ "$PICK" = success ] || ok=0',
     '          [ "$CHECKS" = success ] || ok=0',
@@ -232,8 +241,11 @@ function build(src) {
     '          if [ "$GATE_LINUX" != success ]; then',
     '            if [ "$GATE_LINUX" = skipped ] && [ "$PICK" = success ] && [ "$LINUX_SHARES" = "[]" ]; then echo "The gate on Linux was skipped: the change reaches no harness that runs there (#5293)"; else ok=0; fi',
     '          fi',
+    '          if [ "$HOMES" != success ]; then',
+    '            if [ "$HOMES" = skipped ] && [ "$PICK" = success ] && [ -z "$ADDED" ]; then echo "No new harness to place: the change adds none to tests/ (#9702)"; else ok=0; fi',
+    '          fi',
     '          if [ "$ok" = 1 ]; then exit 0; fi',
-    '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build or a share of the gate did not pass, so this pull request may not merge"',
+    '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate or the new harnesses\' folder check did not pass, so this pull request may not merge"',
     '          exit 1',
     '',
   ].join('\n');
@@ -263,7 +275,7 @@ function build(src) {
     would name a tree that never lands.
   */
   const stepsAt = body.split('\n    steps:\n').length - 1;
-  if (stepsAt !== 9) { fail('expected the nine jobs pick, bot, gate, gate-linux, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
+  if (stepsAt !== 10) { fail('expected the ten jobs pick, bot, gate, gate-linux, homes, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
   body = body.split('\n    steps:\n').join('\n    steps:\n' + [
     '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
     '      - name: The merge queue still holds this group',

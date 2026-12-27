@@ -19,13 +19,15 @@
     1. the reader over planted workflow text: a job that runs
        Run-Gate.ps1 -Shard, Run-Gate.ps1 for the whole gate or
        Nightly-Harnesses.ps1 is a harness job, and one that only runs
-       Run-Gate.ps1 -Pick, or names either in a comment, is not; a harness
+       Run-Gate.ps1 -Pick or -Stale, or names either in a comment, is not; a harness
        job with no action, with the action after its harnesses, or with
        its own setup-node, setup-python, setup-dotnet, eslint install or
        Install-HarnessTools.ps1 is named;
     2. the action: it sets up Node 24, Python 3.12 and .NET 10.0.x and runs
        Install-HarnessTools.ps1, and nothing else in .github runs that
-       script;
+       script (a push trigger's paths list that names it, as
+       dotnet-cache.yml's does, runs nothing); on Windows it first marks every VCTIP.EXE unstable, so no
+       harness that builds native code leaves it running (#6056);
     3. the real workflows: every harness job there passes, and the ones that
        exist today are named, so a reader that stopped matching cannot pass
        by finding none.
@@ -80,13 +82,14 @@ function Get-Jobs([string]$text) {
 }
 
 # The index of the first line that runs harnesses, or -1. Run-Gate.ps1 -Pick
-# only chooses the shares; every other Run-Gate.ps1 and every
+# only chooses the shares, and -Stale only names the content checks the
+# shares do not judge (#8873); every other Run-Gate.ps1 and every
 # Nightly-Harnesses.ps1 runs harnesses.
 function Get-RunAt($job) {
     for ($i = 0; $i -lt $job.Lines.Count; $i++) {
         $l = $job.Lines[$i]
         if ($l -match 'Nightly-Harnesses\.ps1') { return $i }
-        if ($l -match 'Run-Gate\.ps1' -and $l -notmatch 'Run-Gate\.ps1\s+-Pick\b') { return $i }
+        if ($l -match 'Run-Gate\.ps1' -and $l -notmatch 'Run-Gate\.ps1\s+-(Pick|Stale)\b') { return $i }
     }
     return -1
 }
@@ -144,6 +147,8 @@ $r = Test-Workflow (Plant ($shard + $tools)) 'late.yml'
 Yes 'the action after the harnesses is named' ($r.Faults.Count -eq 1 -and $r.Faults[0] -match 'after it runs them')
 $r = Test-Workflow (Plant (@('      - name: Pick', '        run: ./scripts/dev/Run-Gate.ps1 -Pick 5 -LinuxShares 4'))) 'pick.yml'
 Yes 'a job that only picks the shares is no harness job' ($r.Jobs.Count -eq 0 -and $r.Faults.Count -eq 0)
+$r = Test-Workflow (Plant (@('      - name: Name', '        run: ./scripts/dev/Run-Gate.ps1 -Stale'))) 'stale.yml'
+Yes 'nor is one that only names the content checks not judged' ($r.Jobs.Count -eq 0 -and $r.Faults.Count -eq 0)
 $r = Test-Workflow (Plant (@('      # .\scripts\dev\Run-Gate.ps1 -Shard 1 runs them, so this says why', '      - name: Say', '        run: echo hi'))) 'said.yml'
 Yes 'a comment that names Run-Gate.ps1 makes no harness job' ($r.Jobs.Count -eq 0)
 foreach ($own in @(
@@ -170,9 +175,16 @@ Yes 'on Windows it puts .NET under RUNNER_TEMP and takes the SDK from main''s ca
 $at = @{ dotnet = $act.IndexOf('DOTNET_INSTALL_DIR'); setup = $act.IndexOf('actions/setup-dotnet@'); install = $act.IndexOf('Install-HarnessTools.ps1''') }
 Yes 'it names the work drive before setup-dotnet, and installs last' ($at.dotnet -ge 0 -and $at.dotnet -lt $at.setup -and $at.setup -lt $at.install)
 Yes 'it runs Install-HarnessTools.ps1 and fails when that does' ($act -match "Install-HarnessTools\.ps1'\)\s*\n\s*exit \`$LASTEXITCODE")
+# #6056: MSVC's compilers start VCTIP.EXE, which waits for the next build,
+# unless it is marked unstable; marked here, no harness leaves it running.
+$tip = [regex]::Match($act, "(?s)- name: Keep MSVC's telemetry uploader from starting\s*\n\s*if: runner\.os == 'Windows'\s*\n.*?(?=\n    - name:|\z)").Value
+Yes 'on Windows it marks every VCTIP.EXE of every Visual Studio install unstable, and fails when one will not take it (#6056)' (
+    $tip -match 'vswhere\.exe' -and $tip -match '-all -products \*' -and $tip.Contains('VC\Tools\MSVC\*\bin\*\*\vctip.exe') -and
+    $tip -match '-unstable:mark' -and $tip -match 'if \(\$LASTEXITCODE\) \{.*; exit 1 \}')
+Yes '  before any harness tool is installed' ($act.IndexOf("Keep MSVC's telemetry uploader") -ge 0 -and $act.IndexOf("Keep MSVC's telemetry uploader") -lt $act.IndexOf('Install-HarnessTools.ps1'''))
 
 $elsewhere = @(Get-ChildItem -LiteralPath $GithubDir -Recurse -File | Where-Object { $_.Extension -in '.yml', '.yaml' -and $_.FullName -ne (Resolve-Path -LiteralPath $ActionFile).Path } |
-        Where-Object { @(([IO.File]::ReadAllText($_.FullName) -split "`r?`n") | Where-Object { $_.TrimStart() -notmatch '^#' -and $_ -match 'Install-HarnessTools\.ps1' }).Count })
+        Where-Object { @(([IO.File]::ReadAllText($_.FullName) -split "`r?`n") | Where-Object { $_.TrimStart() -notmatch '^(#|paths:)' -and $_ -match 'Install-HarnessTools\.ps1' }).Count })
 Yes ('nothing else in .github runs Install-HarnessTools.ps1 (' + (($elsewhere | ForEach-Object { $_.Name }) -join ', ') + ')') ($elsewhere.Count -eq 0)
 
 # ---- 3. the real workflows --------------------------------------------------
@@ -187,8 +199,8 @@ foreach ($f in $files) {
 foreach ($k in @($found.Keys | Sort-Object)) { Write-Host ("      {0}: {1}" -f $k, $found[$k]) }
 # The ones that exist today, named rather than counted.
 foreach ($want in @(
-        @{ File = 'build-pr.yml'; Jobs = 'gate,gate-linux' },
-        @{ File = 'build.yml'; Jobs = 'gate,gate-linux' },
+        @{ File = 'build-pr.yml'; Jobs = 'gate,gate-linux,homes' },
+        @{ File = 'build.yml'; Jobs = 'gate,gate-linux,homes' },
         @{ File = 'gate-map.yml'; Jobs = 'trace,linux' },
         @{ File = 'harnesses.yml'; Jobs = 'harnesses' },
         @{ File = 'merge-release.yml'; Jobs = 'checks,checks-linux' },

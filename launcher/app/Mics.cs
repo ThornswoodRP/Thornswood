@@ -87,6 +87,26 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether the microphone voice opens can go without its noise
+        /// filter. False when there is none.
+        /// </summary>
+        public static bool FilterCanGoOff(Config cfg)
+        {
+            bool com = VoiceCom.Enter();
+            VoiceCom.IMMDeviceEnumerator en = null;
+            VoiceCom.IMMDevice dev = null;
+            try
+            {
+                en = VoiceCom.Enumerator(out _);
+                if (en == null) return false;
+                dev = OpenForVoice(en, cfg, out _, out _);
+                return dev != null && VoiceCom.RawSupported(dev);
+            }
+            catch (Exception ex) { Swallow.Note("Mics.FilterCanGoOff", ex); return false; }
+            finally { VoiceCom.Release(dev); VoiceCom.Release(en); VoiceCom.Leave(com); }
+        }
+
+        /// <summary>
         /// The recording device voice opens: the one chosen in the launcher's
         /// settings when a device by that name is plugged in, otherwise the
         /// one Windows holds for communications, otherwise its console

@@ -31,6 +31,12 @@ try {
                       'Release-Baseline', 'Release-Name', 'Source-Notice', 'Reference-List', 'RepoPlugins') {
         Copy-Item -LiteralPath (Join-Path $release "$name.ps1") -Destination $scripts
     }
+    # The reference list is the servers' order (Reference-List.ps1, #9569).
+    $mods = Join-Path $scratch 'repo/scripts/mods'
+    $null = New-Item -ItemType Directory -Force -Path $mods
+    foreach ($name in 'ContentPaths', 'CreationPlugins') {
+        Copy-Item -LiteralPath (Join-Path $release "..\mods\$name.ps1") -Destination $mods
+    }
     $root = Join-Path $scratch 'repo'
     $lic = Join-Path $root 'installer/licences'
     $required = 'Fixture-LICENSE.txt'
@@ -54,7 +60,8 @@ try {
         forkCommit = $forkCommit; files = @{}; ports = @{}
     })
     Put (Join-Path $root 'records/load-order.json') (ConvertTo-Json -InputObject @{ loadOrder = @($ThornswoodRepoPlugins) })
-    Put (Join-Path $root 'records/collection.json') '{"plugins":[]}'
+    Put (Join-Path $root 'records/collection.json') '{"collection":"x","revision":1,"plugins":[]}'
+    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"x","revision":1,"plugins":[{"name":"Skyrim.esm","size":1,"sha256":"' + ('0' * 64) + '"}]}')
 
     $site = Join-Path $scratch 'site'
     $assets = Join-Path $site 'feed-dev/assets'

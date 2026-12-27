@@ -53,9 +53,8 @@
     Heavy   25% more on the next power attack within 8 seconds. Applied here,
             by taking a quarter again of what that hit took.
     Break   the next hit within 8 seconds staggers. Sent to a person's own
-            game with Debug.SendAnimationEvent; a creature is animated by
-            whoever hosts it and the server cannot reach that machine, so a
-            creature takes no stagger yet.
+            game with Debug.SendAnimationEvent, and to whoever hosts a
+            creature with the engine's staggerNpc.
     Wreck   50% more on the next power attack within 8 seconds, and it
             staggers, both as above.
 
@@ -450,6 +449,8 @@
       var row = { key: key, name: m.name, stamina: m.stamina, cooldown: m.cooldown, seconds: m.seconds,
         ready: !(readyAt(actorId, key) > t), waitMs: Math.max(0, readyAt(actorId, key) - t), activeMs: Math.max(0, (until || 0) - t) };
       if (row.activeMs) row.on = true;
+      // A row off the half they did not pick says which half it is.
+      if (m.half !== s.half) row.half = HALF_NAME[m.half];
       if (key === 'cover') row.choices = coverChoices(actorId);
       out.push(row);
     }
@@ -462,8 +463,8 @@
     wall: 'Wall, for 10 seconds. You, and your party within 3 metres of you, take 20% less damage.',
     rush: 'Rush: +4 speed for 5 seconds.',
     heavy: 'Heavy. Your next power attack in the next 8 seconds deals 25% more.',
-    'break': 'Break. Your next hit in the next 8 seconds staggers a person. Staggering a creature is not in the game yet.',
-    wreck: 'Wreck. Your next power attack in the next 8 seconds deals 50% more, and staggers a person. Staggering a creature is not in the game yet.'
+    'break': 'Break. Your next hit in the next 8 seconds staggers a person or a creature.',
+    wreck: 'Wreck. Your next power attack in the next 8 seconds deals 50% more, and staggers a person or a creature.'
   };
 
   /** What you hold and when each is ready, for a /maneuver with no name. */
@@ -543,7 +544,7 @@
     if (key === 'rush') {
       setTimeout(function () { push(actorId); }, m.seconds * 1000 + 50);
     }
-    return typeof mp.staggerNpc === 'function' ? STARTED[key].replace('staggers a person. Staggering a creature is not in the game yet.', 'staggers a person or creature.') : STARTED[key];
+    return STARTED[key];
   }
 
   // -------------------------------------------------------------- the hits --
@@ -841,15 +842,14 @@
     Debug.SendAnimationEvent in the fork runs on the machine of the actor it
     names, and only when that actor is somebody's own character
     (SpSnippet::Execute returns for anything else). A person hit by Break or
-    Wreck staggers in their own game; a creature does not yet. Plant refuses
-    this stagger, and so does Unshakeable while the person blocks (#1385).
+    Wreck staggers in their own game; a creature is staggered by the engine's
+    staggerNpc, on the machine that hosts it. Plant refuses this stagger, and
+    so does Unshakeable while the person blocks (#1385).
   */
   function staggerOf(target) {
     if (deadOf(target)) return;
     if (!personOf(target)) {
-      if (typeof mp.staggerNpc === 'function') {
-        try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
-      }
+      try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
       return;
     }
     var rec = onOf(target, false);
@@ -1028,6 +1028,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   if (hurt && hurt.blow) {
     try { hurt.blow(targetId, aggressor, source, projectile, power, sneak, bash, blocked); }
     catch (e) { log('injury: the blow threw:', e); }
+  }
+  // A blow on a werewolf (#9579): silver wounds stay, the rest mend. In the
+  // werewolf wounds block, measured on the next turn, on its own.
+  var wolf = globalThis.__thornswoodWerewolf;
+  if (wolf && wolf.hit) {
+    try { wolf.hit(targetId, aggressor, source); } catch (e) { log('werewolf: the hit threw:', e); }
   }
 });
 // ==== end thornswood warrior maneuvers ====

@@ -121,7 +121,8 @@ try {
 
     # ---- 4. where it runs in the release --------------------------------------------
     Write-Host ''; Write-Host 'merge-release.yml'
-    $wf = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\merge-release.yml'))
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $wf = Get-MergeReleaseText
     $iSetup = $wf.IndexOf('./scripts/release/Build-SetupFiles.ps1 -Out')
     $iLauncher = $wf.IndexOf('- name: The launcher, built and signed')
     $iPack = $wf.IndexOf('- name: Pack the launcher and the game files with Velopack')

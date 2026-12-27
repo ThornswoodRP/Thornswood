@@ -15,6 +15,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 const front = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
@@ -43,23 +44,20 @@ yes('payFare and deposit are in the property block', takeSrc.every(Boolean) && !
 
 const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
                 '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
-// What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
-function fareBox(dropbox) {
-  function row(k) {
-    const d = dropbox[k];
-    const r = d && d.items && d.items.filter(function (i) { return i.kind === 'fare'; })[0];
-    return r ? r.count : undefined;
-  }
+// What each hold's court was given of the fares. A hold given nothing has no line.
+const COURT_GOLD = require('../../tests/fixtures/court-gold');
+function fareGold(book) {
   return new Proxy({}, {
-    get: function (t, k) { return typeof k === 'string' ? row(k) : undefined; },
-    ownKeys: function () { return Object.keys(dropbox).filter(function (k) { return row(k) !== undefined; }); },
+    get: function (t, k) { return COURT_GOLD.held(book)[k]; },
+    ownKeys: function () { return Object.keys(COURT_GOLD.held(book)); },
     getOwnPropertyDescriptor: function (t, k) {
-      return row(k) === undefined ? undefined : { enumerable: true, configurable: true, value: row(k) };
+      const n = COURT_GOLD.held(book)[k];
+      return n === undefined ? undefined : { enumerable: true, configurable: true, value: n };
     }
   });
 }
-/* The real payFare, deposit and landFare, over a ledger and drop boxes the test can read.
-   funds here is the fares in each hold's box; ledger is the fee ledger, which a fare never touches. */
+/* The real payFare, deposit and landFare, over a ledger and courts the test can read.
+   funds here is what each court was given; ledger is the fee ledger, which a fare never touches. */
 function ledger(mp) {
   const funds = {};
   const dropbox = {};
@@ -74,11 +72,11 @@ function ledger(mp) {
     '  return { line: line };\n' +
     '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc.join('\n') + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
-    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
-  const api = fn(mp, funds, function () { saved.push(JSON.stringify(dropbox)); }, function () { }, GOLD, dropbox, 500);
+    takeSrc.join('\n') + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + COURT_GOLD.pieces(gm) + '\n' + packs +
+    '\nreturn { courtBook: courtBook, payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
+  const api = fn(mp, funds, function () { saved.push(JSON.stringify(COURT_GOLD.held(api.courtBook))); }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
-  api.funds = fareBox(dropbox);
+  api.funds = fareGold(api.courtBook);
   api.saved = saved;
   return api;
 }
@@ -88,7 +86,7 @@ function world() {
   const forms = {};
   const sets = [];
   const refs = {};
-  const mp = {
+  const mp = standInEngine({
     getNpcAIState: function (id) {
       const f = forms[id];
       if (!f) throw new Error('no actor ' + id);
@@ -121,7 +119,9 @@ function world() {
       if (key === 'thornswoodRideView') { f.view = JSON.parse(JSON.stringify(value)); return; }
       throw new Error('set ' + key);
     }
-  };
+    // A server that can read no record has no cabin to ask for, so a crossing
+    // here is the ticket alone. The cabin is test-scenario-carriages.js's.
+  }, { without: ['lookupEspmRecordById'] });
   return { forms: forms, sets: sets, mp: mp, refs: refs };
 }
 
@@ -135,15 +135,17 @@ let clock = 1000000;
 function rig(extraProp) {
   const w = world();
   const L = ledger(w.mp);
+  const timers = [];
   const box = {
-    mp: w.mp, console: { log: function () { } },
-    Date: { now: function () { return clock; } }
+    mp: w.mp, require, console: { log: function () { } },
+    Date: { now: function () { return clock; } },
+    setInterval(fn, ms) { timers.push({fn,ms}); return timers.length; }
   };
   box.globalThis = box;
   box.__thornswoodStaffState = { frozen: {} };
   box.__thornswoodProperty = Object.assign({ payFare: L.payFare, deposit: L.deposit }, extraProp || {});
   vm.runInNewContext(block, box);
-  return { w: w, L: L, C: box.__thornswoodCarriages, box: box };
+  return { w: w, L: L, C: box.__thornswoodCarriages, box: box, timers };
 }
 
 let C0 = null;
@@ -316,9 +318,8 @@ if (C0) {
     const line = say(r, '/ride solitude');
     yes('a ride says what it cost and where it went', line === 'You pay the 20 gold fare and ride to Solitude.');
     yes('the fare left the pack', gold(me) === 30);
-    // Since #2298 a fare goes into the departure hold's drop box, as real gold.
     yes('the departure share is saved to that hold', r.L.funds.whiterun === 6 && r.L.saved.length === 1 &&
-      JSON.parse(r.L.saved[0]).whiterun.items[0].count === 6);
+      JSON.parse(r.L.saved[0]).whiterun === 6);
     yes('the receiving share is in the destination hold and never the fee ledger', r.L.funds.solitude === 8 && Object.keys(r.L.funds).length === 2 &&
       !r.L.ledger.whiterun);
     yes('the removed share is six and the remaining gold is conserved', gold(me) + r.L.funds.whiterun + r.L.funds.solitude === 44);
@@ -390,8 +391,8 @@ if (C0) {
     const me = person(r, by('carriage:whiterun'), 15, 10);
     const line = say(r, '/ride riverwood');
     const t = by('carriage:riverwood');
-    yes('Whiterun\'s carriage to Riverwood is 10 onto Whiterun\'s ledger', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
-      r.L.funds.whiterun === 7 && gold(me) === 5);
+    yes('Whiterun\'s carriage to Riverwood is 10, and a ride inside one hold gives its court one share', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
+      r.L.funds.whiterun === 3 && gold(me) === 5);
     yes('and puts you down on the mod\'s Riverwood marker', moves(r).length === 1 && me.cell === t.world && me.pos.join() === t.pos.join());
     yes('Riverwood has a driver who offers a ride back; the five-gold purse is short', /you do not have it/.test(say(r, '/ride whiterun')) &&
       gold(me) === 5);
@@ -489,6 +490,115 @@ if (C0) {
     yes('idle non-cabin recovery reads the cell and skips position',idleReads.includes('worldOrCellDesc')&&!idleReads.includes('pos'));
     me.cell=cabin;me.pos=[0,0,6];r.C.voyageTick();
     yes('an orphaned cabin occupant can reach a safe landing without another fare',me.cell===start.world&&paid===40&&moves(r).length===4&&idleReads.includes('pos'));
+  }
+
+  // Headless production voyage: durable fare, authored deck, owner motion,
+  // reconnect, world transfer and final disposal. Keep the real route plan
+  // and tick logic; only the native world binding is represented here.
+  {
+    let trip=null, paid=0, online=true, runtime='99', next=0xff005000, retired=0, carries=0;
+    const r=rig({
+      rideJourney:()=>trip,
+      boardRideJourney:()=>{trip.deckBoarded=true;return true;},
+      finishRideJourney:()=>{trip=null;return true;},
+      payFare:function(actor,hold,amount,reason,split,to,details){
+        paid+=amount;trip=Object.assign({},details,{at:clock,life:0,desc:'rider'});return {line:''};
+      }
+    });
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones'),me=person(r,start,50,0);
+    const native=r.w.mp, originalGet=native.get, originalSet=native.set, originalId=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?(online?[ME]:[]):originalGet(id,k);
+    native.set=(id,k,v)=>{if(k==='isDisabled'){r.w.forms[id].off=v;return;}return originalSet(id,k,v);};
+    native.getDescFromId=()=> 'rider';
+    native.getActorRuntimeIdentity=()=>runtime;
+    native.getIdFromDesc=desc=>desc==='50368:Skyrim.esm'?0x50368:desc==='97ed4:Skyrim.esm'?0x97ed4:desc.startsWith('2900')?0x5029000:originalId(desc);
+    native.lookupEspmRecordById=id=>id===0x5029000?{record:{type:'CELL'}}:null;
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
+    const markers=new Map();
+    native.placeFerryDeck=(base,marker,world,pos,yaw)=>{
+      if(markers.has(marker))return markers.get(marker);
+      const id=++next;markers.set(marker,id);r.w.forms[id]={cell:world,pos:pos.slice(),yaw,off:true};return id;
+    };
+    native.retireFerryDeck=(id,marker)=>{if(markers.get(marker)!==id)throw Error('identity mismatch');markers.delete(marker);delete r.w.forms[id];retired++;};
+    native.carryFerryPassengers=(id,marker,pos,yaw,lo,hi,passengers)=>{
+      if(markers.get(marker)!==id||r.w.forms[id].off)throw Error('invalid active deck');
+      const boat=r.w.forms[id],delta=pos.map((p,i)=>p-boat.pos[i]);boat.pos=pos.slice();boat.yaw=yaw;
+      const ids=[];for(const rider of passengers){if(rider.runtimeIdentity===runtime&&rider.actorId===ME){me.pos=me.pos.map((p,i)=>p+delta[i]);ids.push(ME);carries++;}}
+      return ids;
+    };
+    const plan=r.C.ferryPlan(start,dest);
+    yes('the measured Ilinalta route reaches both stops in one exterior leg',plan.length===1&&plan[0].route.world===start.world);
+    yes('the Northern Maiden and disconnected waters use two exterior legs with a cabin during the transition',r.C.ferryPlan(by('maiden:windhelm'),by('maiden:ravenrock')).length===3&&r.C.ferryPlan(by('honrich:riften'),by('honrich:ivarstead')).length===3);
+    say(r,'/ride Guardian Stones');
+    yes('the durable ticket selects an available authored ferry deck once',paid===10&&typeof trip.deckMarker==='string'&&!moves(r).length);
+    clock+=1000;r.C.voyageTick();
+    yes('the settled ticket boards the moving exterior ferry once',trip.deckBoarded&&markers.size===1&&moves(r).length===1&&me.cell===start.world);
+    const boarded=me.pos.slice();clock+=1000;r.C.voyageTick();
+    yes('the ferry carries its admitted rider without another door teleport',carries===1&&moves(r).length===1&&me.pos.some((v,i)=>v!==boarded[i]));
+    online=false;r.C.voyageTick();
+    yes('a disconnected rider keeps their ticket and retires the old vessel',trip&&markers.size===0&&retired===1);
+    runtime='100';online=true;clock+=1000;r.C.voyageTick();
+    yes('reconnect recreates the boat and resumes the same paid ticket',paid===10&&trip&&markers.size===1&&moves(r).length===2);
+    clock+=trip.durationMs;r.C.voyageTick();
+    yes('arrival disembarks once and retires the vessel',!trip&&markers.size===0&&me.cell===dest.world&&me.pos.every((v,i)=>v===dest.pos[i])&&paid===10);
+  }
+  {
+    const r=rig({rideJourney:()=>null,finishRideJourney:()=>true});
+    const start=by('ilinalta:brittleshinpass');
+    person(r,start,10,0);
+    const mp=r.w.mp,oldGet=mp.get;
+    let onlineReads=0;
+    mp.get=(id,key)=>{if(id===0&&key==='onlinePlayers'){onlineReads++;return [ME];}return oldGet(id,key);};
+    const heartbeat=r.timers.find(t=>t.ms===500);
+    yes('the ferry carrier heartbeat runs every half second',!!heartbeat);
+    heartbeat.fn();clock+=500;heartbeat.fn();clock+=500;heartbeat.fn();
+    yes('with no ferry running the heartbeat discovers passengers only once per second',onlineReads===2);
+    r.box.__thornswoodLiveFerryDecks.set('active',{});
+    clock+=500;heartbeat.fn();
+    yes('an active ferry advances on the next half-second heartbeat',onlineReads===3);
+  }
+
+  // Real durable fare settlement joins a bounded sailing and assigns slots.
+  {
+    const journeys={};
+    const settle=new Function('rideJourneys','plog','dropboxOf','boxLog','recordFare','Date','LEDGER_HOLDS','courtCredit',
+      takeSrc[2]+'\nreturn landFare;')(journeys,()=>{},()=>({items:[]}),()=>{},()=>{}, {now:()=>clock}, ['riften'],()=>{});
+    const route={from:'honrich:riften',to:'honrich:heartwoodmill',durationMs:120000,deckCapacity:2};
+    const paid=(pid,marker)=>settle({data:{hold:'riften',n:10,reason:'fare',split:[100,0,0],trip:{...route,deckMarker:marker}},human:{profileId:pid,life:0,desc:'rider'+pid}},true);
+    paid(7,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa00');paid(8,'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb00');paid(9,'cccccccc-cccc-cccc-cccc-cccccccccc00');
+    yes('two durably settled fares share one scheduled sailing and separate slots',journeys[7].deckMarker===journeys[8].deckMarker&&journeys[7].at===journeys[8].at&&journeys[7].deckSlot!==journeys[8].deckSlot);
+    yes('a full ferry creates a new sailing instead of overbooking',journeys[9].deckMarker!==journeys[7].deckMarker&&journeys[9].deckSlot===0);
+  }
+  {
+    const trips={},marker='dddddddd-dddd-dddd-dddd-dddddddddd00',OTHER=0x15;
+    let sailings=0,calls=0,lastCarried=[],online=[ME,OTHER],next=0xff006000;
+    const r=rig({rideJourney:pid=>trips[pid],boardRideJourney:pid=>{trips[pid].deckBoarded=true;return true;},finishRideJourney:pid=>{delete trips[pid];return true;}});
+    const start=by('ilinalta:brittleshinpass'),dest=by('ilinalta:guardianstones');
+    const first=person(r,start,10,0),second={...first,pid:8,pos:start.pos.slice(),inv:[]};r.w.forms[OTHER]=second;
+    for(const [pid,slot] of [[7,0],[8,1]])trips[pid]={from:start.key,to:dest.key,kind:'ferry',board:{cell:start.world,pos:start.pos.slice()},cabin:'29002:Thornswood-Content.esp',deckMarker:marker,deckSlot:slot,at:clock+5000,durationMs:120000,life:0,desc:'rider'+pid};
+    const native=r.w.mp,get=native.get,set=native.set,idOf=native.getIdFromDesc;
+    native.get=(id,k)=>id===0&&k==='onlinePlayers'?online:get(id,k);
+    native.set=(id,k,v)=>{if(k!=='isDisabled')return set(id,k,v);};
+    native.getDescFromId=id=>'rider'+r.w.forms[id].pid;
+    native.getIdFromDesc=d=>d==='50368:Skyrim.esm'?0x50368:d==='97ed4:Skyrim.esm'?0x97ed4:d.startsWith('2900')?0x5029002:idOf(d);
+    native.lookupEspmRecordById=id=>({record:{type:'CELL'}});
+    native.canPlaceFerryDeck=id=>id===0x50368||id===0x97ed4;
+    native.placeFerryDeck=(base,key,cell,pos)=>{const id=++next;r.w.forms[id]={cell,pos:pos.slice()};sailings++;return id;};
+    native.retireFerryDeck=id=>{delete r.w.forms[id];};
+    native.carryFerryPassengers=(id,key,pos,yaw,lo,hi,passengers)=>{
+      calls++;lastCarried=passengers.map(p=>p.actorId);const boat=r.w.forms[id],delta=pos.map((v,i)=>v-boat.pos[i]);boat.pos=pos.slice();
+      for(const p of passengers)r.w.forms[p.actorId].pos=r.w.forms[p.actorId].pos.map((v,i)=>v+delta[i]);return lastCarried;
+    };
+    r.C.voyageTick();
+    yes('two passengers board the same physical ferry in distinct seats',sailings===1&&calls===1&&trips[7].deckBoarded&&trips[8].deckBoarded&&first.pos.some((v,i)=>v!==second.pos[i]));
+    clock+=6000;r.C.voyageTick();
+    yes('the shared sailing moves once with both passengers on the server',sailings===1&&calls===2&&lastCarried.length===2&&lastCarried.includes(ME)&&lastCarried.includes(OTHER));
+    online=[OTHER];clock+=1000;r.C.voyageTick();
+    yes('one disconnect preserves the other rider and the sailing',sailings===1&&calls===3&&lastCarried.length===1&&lastCarried[0]===OTHER&&trips[7]);
+    online=[ME,OTHER];clock+=1000;r.C.voyageTick();
+    yes('returning to a live sailing does not spawn a second vessel',sailings===1&&calls===4&&trips[7]&&trips[8]);
+    clock+=120000;r.C.voyageTick();
+    yes('both tickets settle independently at the shared destination',!trips[7]&&!trips[8]&&first.pos.every((v,i)=>v===dest.pos[i])&&second.pos.every((v,i)=>v===dest.pos[i]));
   }
 
   // Pressing E on a driver who has wandered off his spot.
@@ -591,18 +701,18 @@ if (C0) {
       L.deposit('whiterun', 2.5, 'x') === false && L.deposit('whiterun', 'ten', 'x') === false && L.ledger.whiterun === 20);
     yes('deposit refuses a hold that is not one of the ten', L.deposit('__proto__', 5, 'x') === false &&
       L.deposit('', 5, 'x') === false && L.deposit('skyrim', 5, 'x') === false && L.saved.length === 1);
-    // A fare into the box (#2298), out of a pack through packFirst (#5908).
+    // A fare to a court, out of a pack through packFirst (#5908).
     const w0 = world();
     w0.forms[0xff000555] = { pid: 555, inv: [{ baseId: GOLD, count: 50 }] };
     const L2 = ledger(w0.mp);
     const paid = L2.payFare(0xff000555, 'Whiterun', 20, 'test');
-    yes('payFare takes a whole number out of the pack and into a known hold\'s box, and saves', !!paid && !paid.why &&
+    yes('payFare takes a whole number out of the pack and to a known hold\'s court, and saves', !!paid && !paid.why &&
       gold(w0.forms[0xff000555]) === 30 && L2.funds.whiterun === 20 && L2.saved.length === 1);
     yes('payFare refuses nothing, less than nothing, part of a coin and more than the pack holds, with nothing taken',
       !!L2.payFare(0xff000555, 'whiterun', 0, 'x').why && !!L2.payFare(0xff000555, 'whiterun', -5, 'x').why &&
       !!L2.payFare(0xff000555, 'whiterun', 2.5, 'x').why && !!L2.payFare(0xff000555, 'whiterun', 500, 'x').why &&
       gold(w0.forms[0xff000555]) === 30 && L2.funds.whiterun === 20);
-    yes('a paid fare for a hold that is not one of the ten goes into no box', !L2.payFare(0xff000555, 'skyrim', 5, 'x').why &&
+    yes('a paid fare for a hold that is not one of the ten goes to no court', !L2.payFare(0xff000555, 'skyrim', 5, 'x').why &&
       L2.funds.skyrim === undefined && gold(w0.forms[0xff000555]) === 25);
     yes('and a fare never touches the fee ledger', L.ledger.whiterun === 20);
   }

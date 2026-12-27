@@ -50,6 +50,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const APP = path.join(ROOT, 'site');
@@ -70,8 +71,8 @@ function yes(what, cond) {
 // ---- what the files say ----------------------------------------------------
 // Linked accounts became a staff page with #1010: every staff role bans and
 // PKs there. Sessions and the inbox stay admin.
-yes('the hub Gallery and Linked accounts pages are staff pages and the other two stay admin',
-    /uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin'/.test(SERVER));
+yes('the hub Gallery is a staff page and Linked accounts, Sessions and Inbox are admin',
+    /uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin'/.test(SERVER));
 yes('the page gate reads admin as the admin pair and staff as w.dev',
     /LEVEL\[key\] === 'admin' \? !!w\.admin/.test(SERVER) &&
     /LEVEL\[key\] === 'staff' \? !!w\.dev/.test(SERVER));
@@ -85,18 +86,26 @@ yes('the member lists in /api/all are held back from staff who are not members',
 
 yes('the uploads door sends a waiting shot through the one staff gate, not a second check of its own',
     /const gs = waiting \? await galleryStaff\(req, url, w\) : null;/.test(SERVER) &&
-    (SERVER.match(/await galleryStaff\(req, url, w\)/g) || []).length === 6);
+    (SERVER.match(/await galleryStaff\(req, url, w\)/g) || []).length === 7);
 
 yes('the hub page knows a staff page from an admin one',
     /if \(S\.level\[k\] === 'staff'\) return !!\(S\.me\.dev \|\| S\.me\.admin\);/.test(HUB));
 yes('and has one answer for who the hub opens for at all',
     /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev \|\| S\.me\.sharedLive\); \}/.test(HUB));
-yes('the home cards are drawn for staff, not for admins alone',
-    /if \(inHub\(\)\) \{\s*\n\s*out \+= '<div class="cards">'/.test(HUB));
-yes('the corner says signed in for staff rather than offering them a sign in',
-    /el\('whoami'\)\.innerHTML = inHub\(\)/.test(HUB));
-yes('a tab, a card and a page heading say which level they are',
-    (HUB.match(/levelTag\(/g) || []).length >= 4);
+async function hubAsStaff() {
+  const hub = await hubPage({ path: '/hub', me: { member: false, dev: true, admin: false, name: 'Lydia' },
+    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin' } }).ready();
+  const tabs = hub.all('a.tab').map((t) => t.textContent.trim()), tiles = hub.all('a.tile').map((t) => t.querySelector('b').textContent.trim());
+  yes('staff who are not an admin get Home\'s tiles, for the staff pages and no admin one (' + tiles.join(', ') + ')',
+      tiles.length === 2 && tiles.every((t) => /^(Gallery|Live) *staff$/.test(t)));
+  yes('and the same tabs, each saying it is a staff page (' + tabs.join(', ') + ')',
+      tabs.length === 3 && tabs.filter((t) => /staff$/.test(t)).length === 2);
+  yes('the corner says signed in for staff rather than offering them a sign in',
+      /Signed in as Lydia *staff/.test(hub.text('whoami')) && !!hub.id('out'));
+  const admin = await hubPage({ path: '/hub' }).ready();
+  yes('an admin\'s pages say which level they are too', ['staff', 'admin'].every((l) =>
+      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 7);
+}
 yes('nothing in the hub page says admin where the server said staff',
     !/S\.level\[k\] === 'admin' \? '<span/.test(HUB) &&
     !/S\.level\[S\.at\] === 'admin' \?/.test(HUB));
@@ -144,6 +153,7 @@ fs.writeFileSync(path.join(dir, 'uploads', 'uploads.json'), JSON.stringify({
   'a-shot.png': { orig: 'a-shot.png', by: 'Djinn', note: '', at: Date.now() },
   'a-log.txt': { orig: 'launcher.log', by: 'Djinn', note: '', at: Date.now() }
 }));
+fs.writeFileSync(path.join(dir, 'data', 'inbox.json'), JSON.stringify([{ id: 'report-test', kind: 'bug', title: 'Test report', at: Date.now(), state: 'new', discordId: TESTER_ID }]));
 fs.writeFileSync(path.join(dir, 'data', 'gallery-pending.json'), JSON.stringify([
   { name: 'a-shot.png', by: 'Djinn', note: '', alt: 'A test picture', at: Date.now(), from: 'web' }
 ]));
@@ -169,7 +179,9 @@ function stub() {
     // In the Discord with no role yet (#4878).
     member(process.env.TS_STUB_GUEST, 'Guest', [])
   ];
-  function answer(where) {
+  function answer(where, data) {
+    if (where === '/api/v10/users/@me/channels' && data.recipient_id === process.env.TS_STUB_TESTER) return { id: '828282828282828282' };
+    if (where === '/api/v10/channels/828282828282828282/messages' && data.content.includes('Staff response') && data.enforce_nonce && data.allowed_mentions.parse.length === 0) return { id: '818181818181818181' };
     // The startup check, the roles and the whole member list: the three the
     // site asks for with a bot token set.
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
@@ -190,11 +202,11 @@ function stub() {
     req.setTimeout = () => req;
     req.destroy = () => { };
     req.write = () => true;
-    req.end = () => {
+    req.end = (data) => {
       if (ended) return;
       ended = true;
       // GitHub is not asked here: the copy asks it at 127.0.0.1:1 (#5547).
-      const body = host === 'discord.com' ? answer(where) : null;
+      const body = host === 'discord.com' ? answer(where, data ? JSON.parse(data) : {}) : null;
       say((body ? 'STUBBED ' : 'OUTBOUND ') + host + where);
       setImmediate(() => {
         if (!body) { req.emit('error', new Error('the harness lets no request leave this machine')); return; }
@@ -259,6 +271,7 @@ function ask(method, where, headers, body) {
 const asJson = { 'content-type': 'application/json' };
 
 (async () => {
+  await hubAsStaff();
   PORT = 0;
   const srv = spawn(process.execPath, ['-r', path.join(dir, 'stub.js'), 'server.js'], {
     cwd: dir,
@@ -295,13 +308,14 @@ const asJson = { 'content-type': 'application/json' };
     const rosterPath = path.join(dir, 'data', 'roster.json');
     fs.writeFileSync(linkedPath, JSON.stringify({
       [TESTER_ID]: { chars: [{id: 7000}], dev: {chars: [{id: 7001}]} },
-      [LORE_ID]: { chars: [{id: 7002}] }
+      [LORE_ID]: { chars: [{id: 7002}] },
+      [OWNER_ID]: { chars: [{id: 7003}], profiles: [7003] }
     }));
     fs.writeFileSync(rosterPath, JSON.stringify({books: {main: {7000: {name: 'Main Character'}, 7002: {name: 'Someone Else'}}, dev: {7001: {name: 'Dev Character'}}}}));
     r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
     yes('the signed-in reporter has their Discord name as credit', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
-    r = await ask('POST', '/api/gallery/submit?credit=1&by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
-    yes('an opted-in web sender cannot claim another identity', r.status === 400 && r.json.why === 'credit');
+    r = await ask('POST', '/api/gallery/submit?by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
+    yes('a web sender cannot claim another identity', r.status === 400 && r.json.why === 'credit');
     const testerBearer = {authorization:'Bearer ' + ticket(TESTER_ID, 'Tester')};
     r = await ask('GET', '/api/gallery/who', testerBearer);
     yes('launcher ticket receives the same gallery credit choices', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
@@ -326,6 +340,19 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('POST', '/api/gallery/withdraw', {...testerBearer, ...asJson}, JSON.stringify({name:waitingName}));
     yes('owner withdraw removes waiting entry and file', r.status === 200 && !fs.existsSync(path.join(dir, 'uploads', waitingName)) &&
       !JSON.parse(fs.readFileSync(pendingPath, 'utf8')).some(x => x.name === waitingName));
+    const reportFile = path.join(dir, 'data', 'for-bot', 'inbox.json');
+    const reportRows = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+    reportRows.push({id:'private-owner-report',kind:'report',title:'Private claim',at:Date.now(),state:'new',discordId:TESTER_ID,aboutProfileId:7003});
+    fs.writeFileSync(reportFile, JSON.stringify(reportRows));
+    const privateReply = JSON.stringify({id:'private-owner-report', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({cookie:cookieFor(OWNER_ID,'Owner')},asJson), privateReply);
+    yes('the reported account cannot send a direct reply to its own case', r.status === 400 && !r.json.inbox);
+    const reply = JSON.stringify({id:'report-test', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(LORE_ID, 'Lore') }, asJson), reply);
+    yes('ordinary staff cannot send an admin inbox reply', r.status === 403);
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(OWNER_ID, 'Owner') }, asJson), reply);
+    yes('admin reply records the stubbed Discord delivery receipt', r.status === 200 && r.json.inbox.find(x=>x.id === 'report-test').replies[0].messageId === '818181818181818181');
+    yes('reply outcome does not disclose a case about the requesting staff account', !r.json.inbox.some(x=>x.id === 'private-owner-report'));
 
     // ---- the hub gate (#742) -------------------------------------------------
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
@@ -333,8 +360,8 @@ const asJson = { 'content-type': 'application/json' };
     yes('a Loremaster opens the hub api (' + r.status + ')', r.status === 200);
     yes('and is told the Gallery page is a staff page',
         lore.level && lore.level.uploads === 'staff');
-    yes('and that Linked accounts is a staff page too (#1010), and the other two are admin',
-        lore.level && lore.level.linked === 'staff' && lore.level.sessions === 'admin' &&
+    yes('and that Linked accounts, Sessions and Inbox are admin',
+        lore.level && lore.level.linked === 'admin' && lore.level.sessions === 'admin' &&
         lore.level.inbox === 'admin');
     yes('and is handed who the server says they are, staff and not admin',
         lore.me && lore.me.dev === true && lore.me.admin === false);
@@ -345,11 +372,12 @@ const asJson = { 'content-type': 'application/json' };
     yes('and none of the admin material either',
         Array.isArray(lore.sessions) && lore.sessions.length === 0 &&
         Array.isArray(lore.inbox) && lore.inbox.length === 0);
-    yes('but the linked accounts and the staff records, bans, PKs and notes, do come to a Loremaster (#1010)',
-        Array.isArray(lore.linked) && lore.records && typeof lore.records.bans === 'object' &&
-        typeof lore.records.pk === 'object' && typeof lore.records.notes === 'object');
+    yes('the linked accounts, bans, PKs and notes are withheld from a Loremaster',
+        Array.isArray(lore.linked) && lore.linked.length === 0 && lore.records &&
+        Object.keys(lore.records.bans).length === 0 && Object.keys(lore.records.pk).length === 0 &&
+        Object.keys(lore.records.notes).length === 0);
     r = await ask('GET', '/api/staff/records', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('and a Loremaster reads the records directly (' + r.status + ')', r.status === 200 && r.json && !!r.json.notes);
+    yes('and a Loremaster cannot read the records directly (' + r.status + ')', r.status === 403);
     r = await ask('GET', '/api/staff/records', { cookie: cookieFor(TESTER_ID, 'Tester') });
     yes('a Playtester cannot read the records, notes included (' + r.status + ')', r.status === 401 || r.status === 403);
     yes('and no document or board is sent to them',

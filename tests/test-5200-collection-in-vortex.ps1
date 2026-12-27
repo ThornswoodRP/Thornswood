@@ -92,9 +92,9 @@ Yes 'it hands Vortex the link only when Vortex answers nxm links' ($open.Contain
 Yes 'and opens the revision''s page otherwise' ($open.Contains('string page = CollectionLink();') -and $open.Contains('new ProcessStartInfo(page)') -and
     $open.IndexOf('new ProcessStartInfo(page)') -gt $open.IndexOf('new ProcessStartInfo(nxm)'))
 Yes 'a failure to open says so in the log' ($open.Contains('Log("Could not open the collection: " + Failure.Say('))
-Yes 'the card''s button, the missing-mods box and the Diagnostics cards are OpenCollection' (
+Yes 'the card''s button, Play''s two boxes about the mods and the Diagnostics cards are OpenCollection' (
     (Code (Method $update 'static void InstallNowPressed()')).Contains('OpenCollection();') -and
-    ([regex]::Matches((Code $play), 'OpenCollection\(\);')).Count -eq 1 -and
+    ([regex]::Matches((Code $play), 'OpenCollection\(\);')).Count -eq 2 -and
     $packs.Contains('b.Click += delegate { OpenCollection(); };'))
 Yes 'nothing else opens the collection''s page or link' (-not ([regex]::IsMatch((Code ($update + $play + $packs + $watch + $sf)), 'ProcessStartInfo\((CollectionLink\(\)|url|nxm|page)\)')))
 
@@ -118,7 +118,7 @@ Yes 'and OpenCollection starts Vortex for it, with no link and no page' ($branch
 Yes 'the button says Update in Vortex for an older revision and Open Vortex for another' ($words.Contains('if (mine > 0) return wants > mine ? "Update in Vortex" : "Open Vortex";') -and
     $words.IndexOf('if (mine > 0)') -lt $words.IndexOf('"Open revision "'))
 $bar = Method $shell 'static void ShowCollectionBar(int revision = -1)'
-Yes 'the card above Play says to press Update in Vortex, not to install from Nexus' ($bar.Contains('press Update on the Thornswood collection') -and $bar.Contains('InstallLabel(CollectionButtonText(revision));') -and
+Yes 'the card above Play says the mods need updating, on a button that says Update in Vortex, not to install from Nexus' ($bar.Contains('"Your mods need updating"') -and $bar.Contains('InstallLabel(CollectionButtonText(revision));') -and
     -not $bar.Contains('install that one in Vortex'))
 Yes 'and so does the Diagnostics card' ((Method $packs 'static Control CollectionStatusCard()').Contains('press Update on the Thornswood collection'))
 Yes 'the join guide says to update inside Vortex' (([IO.File]::ReadAllText((Join-Path $repo 'site\data\site\join.md')) -replace '\s+', ' ').Contains('press Update on the Thornswood collection'))

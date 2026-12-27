@@ -44,6 +44,7 @@ const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8').split(CR).join(''); }
@@ -99,7 +100,8 @@ for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
 // The login steps chargenTick runs read it (#3080), so it is the real one too.
 const PICKED = (/\nconst PICKED_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(src);
@@ -114,7 +116,7 @@ yes('the chargen tick and everything it calls are in gamemode.js' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); return; }
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const TOWN_BY_KEY = {};
 for (const desc in CHARGEN.towns) { TOWN_BY_KEY[CHARGEN.towns[desc].key] = desc; }
 const TICK = K.CHARGEN_TICK_MS;
@@ -123,7 +125,7 @@ const TICK = K.CHARGEN_TICK_MS;
 function server() {
   const S = { clock: { now: 1790000000000 }, props: {}, online: [], said: [], logs: [], errors: [],
               raceMenu: [], moved: [] };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
       const p = S.props[id] || {};
@@ -135,7 +137,7 @@ function server() {
       S.props[id][key] = JSON.parse(JSON.stringify(v));
     },
     setRaceMenuOpen: function (id, open) { if (open) { S.raceMenu.push(id); } },
-  };
+  });
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
     __thornswoodSpoils: { GOLD: 0x0000000F },
@@ -187,7 +189,7 @@ function server() {
   return S;
 }
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
-const CREATION = /creation hall|-> appearance|-> choosing|is new/;
+const CREATION = /creation cellar|-> appearance|-> choosing|is new/;
 
 // A finished record, in every place and state that could look new.
 const CASES = [
@@ -223,7 +225,7 @@ for (const c of CASES) {
   S.load();
   S.run(SETTLE_TICKS);
   const pack = S.mp.get(ME, 'inventory').entries;
-  const provisions = ['65c98:Skyrim.esm', '13f598:WindhelmSSE.esp'];
+  const provisions = ['65c98:Skyrim.esm', '18042:Thornswood-Content.esp'];
   yes('the new character gets two bread and two clean water, once even across a reload',
       provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
         .reduce((total, entry) => total + entry.count, 0) === 2));
@@ -260,10 +262,10 @@ function rosterRun(opts) {
     }
   };
   const actors = opts.actors || {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) { return key === 'onlinePlayers' ? [] : undefined; },
     getActorsByProfileId: opts.noLookup ? undefined : function (pid) { return actors[pid] ? [actors[pid]] : []; },
-  };
+  });
   const ctx = {
     mp: mp, console: { log: function () { } }, URL: URL, Buffer: Buffer, JSON: JSON,
     require: function (m) { return m === 'https' ? fakeHttps : require(m); },
@@ -451,12 +453,11 @@ function partD() {
       /\/api\/play\/roster/.test(rosterCs));
   yes('the menu list gets "gone":true for such a character (Chars.WriteCharacters)',
       /Roster\.Gone\(r\.Id, r\.Played\)/.test(charsCs) && /,\\"gone\\":true/.test(charsCs));
-  yes('the card says the server no longer has it and that playing makes a new character',
-      /not on this server/.test(page) &&
-      /The server no longer has this character\. Playing this slot makes a new character in the creation hall\./.test(page));
-  yes('and the status line says creation hall, not "Joining as"',
-      /e\.c && !e\.c\.gone \? 'Joining as '/.test(page));
-  const words = page.match(/'[^']*no longer has[^']*'/g) || [];
+  yes('the card says it is not on the server and its button makes a new one',
+      /'Not on the server'/.test(page) && /c\.gone \? 'Make new in this slot' : 'Play'/.test(page));
+  yes('and the status line says a new character, not "Joining as"',
+      /e\.c && !e\.c\.gone \? 'Joining as '/.test(page) && /'Making a new character\./.test(page));
+  const words = page.match(/'(Not on the server|Make new in this slot|Making a new character[^']*)'/g) || [];
   yes('the new words carry no "player" and no em dash',
       words.every(function (w) { return !/player/i.test(w) && w.indexOf(String.fromCharCode(0x2014)) < 0; }));
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }

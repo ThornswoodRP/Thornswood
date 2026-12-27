@@ -22,6 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -160,7 +161,7 @@ function drop(p, name) {
 }
 
 function boot() {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -179,7 +180,7 @@ function boot() {
     lookupEspmRecordById: function (id) {
       return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null;
     }
-  };
+  });
   function takeItem(actorId, desc, n) {
     const baseId = idOf(desc);
     const entries = refs[actorId].inventory.entries;
@@ -276,7 +277,8 @@ function at(p, door) { W.touched(p.a, door); }
 function claim(p, door) { at(p, door); return W.claim(p.a, p.pid, to); }
 function lock(p, door) { at(p, door); W.setLock(p.a, p.pid, to, true); }
 function holder(b) { const c = W.claims()[b]; return c ? c.by : 0; }
-function shutTo(p, door) { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }
+// Shut to this person: locked on the server (#9062) and theirs not to unlock.
+function shutTo(p, door) { return W.lockedNow(door) && !W.mayPass(p.a, p.pid, W.buildingOf(door)); }
 
 yes('B0 a street door into each of two Halls of the Dead: ' + W_DOOR + ', ' + M_DOOR, !!W_DOOR && !!M_DOOR);
 if (!W_DOOR || !M_DOOR) { done(); } else {

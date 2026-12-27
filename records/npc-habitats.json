@@ -661,6 +661,13 @@
       "habitat": "cave",
       "reason": "Existing cave encounter room, with LocSetCave, LocTypeAnimalDen, LocTypeDungeon metadata; preserve its recorded habitat identity and shared encounter group for accepted kill targets.",
       "location": "19157:Skyrim.esm"
+    },
+    {
+      "form": "151f9:Skyrim.esm",
+      "recordType": "CELL",
+      "habitat": "dungeon",
+      "reason": "The White River Watch cave is a Tier 1 encounter (#9578). Its seven bandits have their own room budget apart from the camp outside.",
+      "location": "192c5:Skyrim.esm"
     }
   ]
 }

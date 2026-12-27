@@ -60,12 +60,24 @@ Inkwell and a soul gem, the gem a size up with the spell's rank:
 | Expert | Greater |
 | Master | Grand |
 
-The spell's school and rank are the College's book's. Turn Lesser
-Undead and the three runes are not in the book, so theirs are the
-spell's own: Restoration and Destruction, both Advanced. The tome of
-Detect Undead teaches Detect Dead, an Expert Alteration spell.
+The spell's school and rank are the College's book's, and every tome
+the world hands out teaches a spell in it. The Fire, Frost and
+Lightning Runes are Advanced Destruction, and Turn Lesser Undead is
+Advanced Restoration (issue 8430). The tome of Detect Undead teaches
+Detect Dead, an Expert Alteration spell.
 Patrick decided on 26 October that a mage writes tomes of their own
-school at a writing desk (issue 4672).
+school at a writing desk (issue 4672). Odin's tomes are written the same
+way, from the same paper, ink and soul gems, at the rank of their tome's
+level: Patrick put Odin's spells in the book on 20 December 2026 (issue
+9612).
+
+## The Daedra Heart
+
+A Conjuration mage at master writes a Daedra Heart at the writing desk,
+from an empty grand soul gem, void salts and fire salts. No dremora
+stands in the world to give one, and the Edgewright's Daedric blades
+and the Daedric staves ask for it (Patrick, 22 December 2026, issue
+9760).
 
 ## How the schools climb
 
@@ -83,10 +95,8 @@ The count still resets at each rank: 100, then 250, then 600.
 
 ## What you are handed
 
-The profession places 1 in Capacity (+10 magicka) and 1 in Clarity
-(+10% magicka recovery). Each school you hold places one more, named
-on that school's page. Two schools can land on the same sub-skill.
-Clarity from the profession plus Clarity from Restoration is 2, not 1.
+The profession and its schools place no skill points: everybody starts
+with the same 5 to place. See [Skill tree](../skill-tree.md).
 
 ## Archmage
 

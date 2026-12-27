@@ -15,6 +15,8 @@
 //                                                   into the parts, then build
 //   node scripts/dev/Build-Gamemode.js --built <file>  write what the parts build to <file>,
 //                                                   and nothing else
+//   node scripts/dev/Build-Gamemode.js --built <file> --parts header.ts,season.ts
+//                                                   the same, of the named parts alone
 //
 // --read and --write are how a Python builder edits the source, and --built
 // is how one reads the gamemode as the server runs it without
@@ -99,7 +101,8 @@ function main() {
 
   const builtTo = arg('--built');
   if (builtTo !== null) {
-    fs.writeFileSync(builtTo, source.build(dir));
+    const parts = arg('--parts');
+    fs.writeFileSync(builtTo, parts === null ? source.build(dir) : source.buildParts(dir, parts.split(',')));
     return 0;
   }
 

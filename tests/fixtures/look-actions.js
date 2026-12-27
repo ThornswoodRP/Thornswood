@@ -6,6 +6,8 @@ module.exports = function(front) {
     return front.slice(a,b);
   }
   return {
+    // The words each row says, on its own for a harness that only draws the prompt.
+    labels:block('  const LOOK_LABELS = {','  let lookActionsIni = '),
     bindings:block('  const LOOK_ACTIONS = {','  function nearList() {'),
     press:block('  function lookActionPress(e) {',"  sp.on('buttonEvent', guard('keys', (e) => {")
   };

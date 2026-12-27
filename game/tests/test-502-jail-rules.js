@@ -30,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -72,7 +73,8 @@ const JAIL_DOOR = table('  var', 'JAIL_DOOR');
 const JAIL_NAME = table('  var', 'JAIL_NAME');
 const JAIL_BUILDING = table('  var', 'JAIL_BUILDING');
 const JAIL_KEY = table('  var', 'JAIL_KEY');
-const JAIL_SHUT = table('  var', 'JAIL_SHUT');
+// No JAIL_SHUT any more (#9062): the server reads the locks the game ships
+// from the plugins, and jails.json (shutJson below) names each.
 const DATA = table('const', 'DATA');
 yes('the jail building and jail key tables are in the generated block', !!JAIL_BUILDING && !!JAIL_KEY && !!DATA);
 if (!JAIL_BUILDING || !JAIL_KEY || !JAIL_DOOR || !BUILDING_BY_DOOR) { done(); } else {
@@ -111,8 +113,8 @@ yes('T4 and every key a cell door\'s lock names is a jail key, to its hold (' + 
     Object.keys(keysJson).every(function (k) { return keysJson[k] === JAIL_KEY[k]; }));
 const last = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json')));
 if (Object.hasOwn(last, 'authoredDoorsUnlocked')) {
-  yes('T5 the compiled cell doors have no authored locks or keys', !!JAIL_SHUT &&
-      Object.keys(shutJson).length === 0 && Object.keys(JAIL_SHUT).length === 0 &&
+  yes('T5 the compiled cell doors have no authored locks or keys',
+      Object.keys(shutJson).length === 0 &&
       Object.keys(JAIL_KEY).length === 0);
 } else {
   // A source PR can be checked against a previously published content build.
@@ -185,7 +187,7 @@ PEOPLE.forEach(function (p) {
 });
 const online = PEOPLE.map(function (p) { return p.a; });
 const logged = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -204,7 +206,7 @@ const mp = {
   },
   getNeighborsByPosition: function () { return []; },
   getServerSettings: function () { return { privDir: 'private', thornswoodServer: 'dev' }; }
-};
+});
 const kinds = {};
 const states = {};
 const said = [];
@@ -293,7 +295,7 @@ yes('F2 a guard of Whiterun is that and nothing else; somebody with no office ha
     !op.jarl && !op.jarlOf.length && !op.steward && !op.guardOf.length && !op.courtOf.length);
 const outside = gm.replace(propBlock, '');
 yes('F3 no block outside the property block reads the law register or the Jarl\'s hold itself',
-    !/law\.guards|officeHold|law\.json/.test(outside));
+    !/law\.guards|officeHold\b|law\.json/.test(outside));
 
 // ----------------------------------------- R. no timer, release by its guards
 const law = slice(propBlock, '  function lockCell(', '\n  }\n') || '';
@@ -310,7 +312,7 @@ yes('R3 the Jarl, who is no guard, does not turn a cell', W.cellLocked(CELL) ===
 
 // ------------------------------------------------------------- S. /stuck
 const told = [];
-const stuckMp = {
+const stuckMp = standInEngine({
   get: function (id, key) {
     if (key === 'isDead') { return false; }
     if (key === 'percentages') { return { health: 1 }; }
@@ -318,7 +320,7 @@ const stuckMp = {
   },
   set: function (id, key, v) { mp.set(id, key, v); },
   getServerSettings: mp.getServerSettings
-};
+});
 const fakeFs = { appendFileSync: function () { }, mkdirSync: function () { } };
 const sbox = {
   mp: stuckMp, Date: FakeDate, DATA: DATA, console: { log: function () { } },

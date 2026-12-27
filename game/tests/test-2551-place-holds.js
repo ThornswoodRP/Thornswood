@@ -43,6 +43,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('').replace(/^\uFEFF/, '');
@@ -162,13 +163,13 @@ function espm(plugins, extra) {
       toGlobalRecordId: (local) => (slotOf(pl.files[Math.min(local >>> 24, pl.files.length - 1)]) * 0x1000000) + (local & 0xFFFFFF)
     };
   }
-  return {
+  return standInEngine({
     getIdFromDesc: (desc) => {
       const at = desc.indexOf(':');
       return slotOf(desc.slice(at + 1).toLowerCase()) * 0x1000000 + parseInt(desc.slice(0, at), 16);
     },
     lookupEspmRecordById: lookup
-  };
+  });
 }
 
 // --------------------------------------------- the place name, out of gamemode

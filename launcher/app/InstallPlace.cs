@@ -112,6 +112,8 @@ namespace Thornswood
         public static string DriveOf(string path)
         {
             if (string.IsNullOrEmpty(path)) return "";
+            string letter = LetterDrive(path);
+            if (letter.Length > 0) return letter;
             try { return Path.GetPathRoot(Path.GetFullPath(path)) ?? ""; }
             catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) { return ""; }
         }
@@ -389,18 +391,17 @@ namespace Thornswood
             if (SameFolder(earlier, root))
             {
                 colour = "Faint";
-                return "Thornswood is already installed in this folder. Installing again here keeps its settings.";
+                return "Thornswood is already here. This installs over it and keeps its settings.";
             }
             colour = "Warn";
-            return "Thornswood is already installed in " + earlier + ". Installing in another folder makes a second install beside it.";
+            return "Thornswood is already in " + earlier + ". This makes a second copy.";
         }
 
         /// <summary>What Install asks before it makes a second install beside the earlier one.</summary>
         public static string OtherFolderQuestion(string earlier, string root)
         {
-            return "Thornswood is already installed in " + earlier + ".\n\n" +
-                   "Installing in " + root + " makes a second install. The first stays as it is, with its own settings and its own entry in Installed apps, and uninstalling it later can remove files this one uses.\n\n" +
-                   "Install a second copy in " + root + "? No goes back, with the folder set to " + earlier + ".";
+            return "Install a second copy? Thornswood is already in " + earlier + ".\n\n" +
+                   "The second goes in " + root + ". The first stays as it is, with its own settings and its own entry in Installed apps, and uninstalling it later can remove files this one uses.";
         }
 
         /// <summary>
@@ -450,38 +451,15 @@ namespace Thornswood
             if (string.IsNullOrEmpty(root))
             {
                 colour = "Warn";
-                return "Skyrim is on " + Letter(sky) + ", and Thornswood has to go on that same drive. " +
-                       "It builds its game folder out of your Steam copy with hard links, and a link " +
-                       "cannot cross a drive.";
+                return "Not on a drive of this PC with a letter. Skyrim is on " + Letter(sky) + ", and Thornswood has to be on the same drive.";
             }
             if (SameDrive(sky, root))
             {
                 colour = "Faint";
-                return "Skyrim is on " + Letter(sky) + ". Hard links save disk space when both games share a drive.";
+                return "Skyrim is on " + Letter(sky) + ".";
             }
             colour = "Bad";
-            return "Skyrim is on " + Letter(sky) + " and this would put Thornswood on " + Letter(root) +
-                   ". Thornswood has to share Skyrim's drive: it builds a game folder of its own out of " +
-                   "your Steam copy with hard links, and a link cannot cross a drive. Installed here, the " +
-                   "launcher cannot build that folder and will not let you play. Pick " + Letter(sky) + ".";
-        }
-
-        /// <summary>
-        /// Said once more when Install is pressed on another drive, because
-        /// the line under the drive buttons can be scrolled past and this is
-        /// the last moment it costs nothing. It asks rather than refuses:
-        /// whether the launcher may build the folder some other way on a
-        /// second drive is a decision for Patrick and Djinn, not for the
-        /// installer to take by blocking it here (issue #473).
-        /// </summary>
-        public static string OtherDriveQuestion(string sky, string root)
-        {
-            return "Skyrim is on " + Letter(sky) + " and this would install Thornswood on " +
-                   Letter(root) + ".\n\nThornswood builds a game folder of its own out of your " +
-                   "Steam copy of Skyrim, with hard links, and a link cannot cross a drive. On " +
-                   Letter(root) + " the launcher cannot build that folder, and it will not let " +
-                   "you play until Thornswood and Skyrim are on one drive.\n\nNo goes back so you " +
-                   "can pick " + Letter(sky) + ". Yes installs on " + Letter(root) + " anyway.";
+            return "No Skyrim on " + Letter(root) + ". It is on " + Letter(sky) + ", and Thornswood has to be on the same drive.";
         }
 
         /// <summary>
@@ -541,32 +519,16 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The line under the own folder tick: on or off, where the folder
-        /// goes and what it is made from, whether the drive picked can hold
-        /// it, and the chosen Vortex folder (issue #906).
+        /// What the own folder tick says when it is off: the room Thornswood's
+        /// files then need where Steam keeps Skyrim, when that is another
+        /// drive (Rooms), or "" when there is nothing more to need.
         /// </summary>
-        public static string SayOwnGame(bool on, string root, string sky, string vortexGame, out bool apart)
+        public static string SayOwnGame(bool on, List<Room> rooms)
         {
-            string text;
-            if (on)
-            {
-                text = "On. The launcher makes " + Path.Combine(root, "Game") +
-                       " once Vortex has deployed the collection, then restarts. Nothing is written into your Steam copy of Skyrim.";
-            }
-            else
-            {
-                text = "Off. Thornswood's own files go into your Steam copy. The launcher asks before building its own folder and removes those files from Steam once it is built. Play requires the own folder. You can also enable it in Settings, Maintenance.";
-            }
-            // The same drive logic as the line under the drive buttons: the
-            // folder is mostly hard links out of the Steam copy.
-            string drive = DriveOf(root);
-            apart = sky.Length > 0 && drive.Length > 0 && !SameDrive(sky, drive);
-            if (apart)
-                text += "\nIt cannot be made on " + Letter(drive) + ", because Skyrim is on " + Letter(sky) +
-                        " and a link cannot cross a drive.";
-            if (vortexGame.Length > 0)
-                text += "\nVortex's folder is set to " + vortexGame + ". Forget the chosen folder to have Thornswood look for it again.";
-            return text;
+            if (on) return "";
+            foreach (Room r in rooms)
+                if (r.Steam) return "Off: also needs about " + Gb(r.Need) + " on " + Letter(r.Drive) + ", where Steam keeps Skyrim.";
+            return "";
         }
     }
 }

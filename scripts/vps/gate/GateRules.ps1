@@ -22,7 +22,7 @@
 #>
 
 # The line, in words. Throws a sentence when it is not one the gate reads.
-function Split-ThornswoodGateLine([string]$Line) {
+function Split-ThornswoodGateLine([string]$Line, [System.Collections.Generic.HashSet[int]]$Quoted = $null) {
     if ($null -eq $Line) { $Line = '' }
     if ($Line.Length -gt 600) { throw 'the line is over 600 characters. Nothing was run.' }
     if ($Line -match '[^\x20-\x7E]') { throw 'the line holds a character outside plain printable ASCII. Nothing was run.' }
@@ -37,6 +37,7 @@ function Split-ThornswoodGateLine([string]$Line) {
             if ($end -lt 0) { throw 'a value opens a double quote and never closes it. Nothing was run.' }
             $after = $end + 1
             if ($after -lt $Line.Length -and $Line[$after] -ne ' ') { throw 'a closing double quote is followed by more than a space. Nothing was run.' }
+            if ($null -ne $Quoted) { [void]$Quoted.Add($words.Count) }
             $words.Add($Line.Substring($i + 1, $end - $i - 1))
             $i = $after
             continue
@@ -83,7 +84,8 @@ function Read-ThornswoodGateVerbs([string]$Path = '') {
 function Test-ThornswoodGateRequest {
     param([string]$Line, $Verbs)
     $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Commit = ''; Lane = 'change' }
-    try { $words = Split-ThornswoodGateLine $Line }
+    $quoted = New-Object 'System.Collections.Generic.HashSet[int]'
+    try { $words = Split-ThornswoodGateLine $Line $quoted }
     catch { $r.Why = $_.Exception.Message; return $r }
     if ($words.Count -eq 0) { $r.Why = 'the line is empty: it names no verb. Nothing was run.'; return $r }
     $name = $words[0]
@@ -144,6 +146,11 @@ function Test-ThornswoodGateRequest {
             $r.Why = ('the value given for -' + $p + ' is not one ' + $name + ' takes through the gate (' + $pattern + '). Nothing was run.')
             return $r
         }
+        # #9648. Only this parser still knows whether the operator quoted
+        # a comma. Keep the verb's existing pattern and argument checks.
+        if ($name -ceq 'Get-Logs' -and $p -ceq 'Match' -and $quoted.Contains($i + 1) -and $val.Contains(',')) {
+            $given.Add('-LiteralMatch')
+        }
         $given.Add('-' + $p); $given.Add($val)
         $i += 2
     }
@@ -168,6 +175,64 @@ function Get-ThornswoodGateNamedCommit($Request) {
     if ($Request.Build) { return [string]$Request.Build }
     if ($Request.PSObject.Properties['Commit'] -and $Request.Commit) { return [string]$Request.Commit }
     return ''
+}
+
+# What a Build-Content line is to the others in the gate's line (#10053):
+#   trial    -Stations, a measurement somebody asks for by hand, which no
+#            release waits for
+#   queued   -Queued, the build a merge group's checks wait for (#9130)
+#   release  any other, main's build or a hotfix's, which a release waits for
+# and '' for a line that is no Build-Content, or is no line at all. It only
+# orders callers: whether a line may run is Test-ThornswoodGateRequest's.
+function Get-ThornswoodGateContentPart([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
+    if ($words -ccontains '-Stations') { return 'trial' }
+    if ($words -ccontains '-Queued') { return 'queued' }
+    return 'release'
+}
+
+# The commit a -Queued Build-Content line names, or '' for any other line.
+function Get-ThornswoodGateQueuedCommit([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    $at = [Array]::IndexOf([string[]]$words, '-Queued')
+    if ($at -lt 0 -or $at + 1 -ge $words.Count -or $words[$at + 1] -cnotmatch '^[0-9a-f]{40}$') { return '' }
+    return $words[$at + 1]
+}
+
+# The heads of the merge queue's branches, out of GitHub's list of the refs
+# under refs/heads/gh-readonly-queue/main/ (git/matching-refs): each is the
+# commit of one merge group the queue holds.
+function Get-ThornswoodGateQueueHeads($Refs) {
+    return @($Refs | Where-Object { $_ -and [string]$_.ref -clike 'refs/heads/gh-readonly-queue/main/*' -and [string]$_.object.sha -cmatch '^[0-9a-f]{40}$' } | ForEach-Object { [string]$_.object.sha })
+}
+
+# The Deployments to Content a release or a merge group may be waiting for,
+# out of GitHub's list of them, newest first as GitHub gives it: the newest
+# ask for main's build, which stands for every older one, the newest
+# hotfix's, and the newest ask for each merge the queue holds now (#9130),
+# $QueueHeads. They are told apart as the deploy agent does
+# (tools/DeployAgent, ContentBuild.Payload and Agent.PassContent). An ask the
+# agent would refuse without building is none: no build comes of it, and the
+# agent refuses a queued merge's once its group has left the queue.
+function Get-ThornswoodGateReleaseAsks($Deployments, [string[]]$QueueHeads = @()) {
+    $main = $null
+    $hotfix = $null
+    $queued = [ordered]@{}
+    foreach ($d in @($Deployments | Where-Object { $_ })) {
+        $p = $d.payload
+        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
+        $builds = $p -and ([string]$d.task -in '', 'deploy') -and [string]$p.content -cmatch '^[0-9a-f]{64}$' -and [string]$p.server -cin 'dev', 'main'
+        if ($p -and $p.queued) {
+            $q = [string]$p.queued
+            if ($builds -and $QueueHeads -ccontains $q -and -not $queued.Contains($q)) { $queued[$q] = $d }
+            continue
+        }
+        $ask = if ($builds) { $d } else { $false }
+        if ($p -and $p.hotfix -is [bool] -and $p.hotfix) { if ($null -eq $hotfix) { $hotfix = $ask } }
+        elseif ($null -eq $main) { $main = $ask }
+    }
+    return @(@($main, $hotfix | Where-Object { $_ }) + @($queued.Values))
 }
 
 # The words as one Windows command line. No word from a line may hold a

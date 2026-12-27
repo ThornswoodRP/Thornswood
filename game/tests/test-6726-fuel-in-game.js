@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -97,10 +98,10 @@ function descOf(id) {
 }
 const FORGE = 0x77, SKYFORGE = 0x78;
 const ctx = {
-  mp: {
+  mp: standInEngine({
     getDescFromId: descOf,
     get: function (id, key) { return key === 'baseDesc' ? (id === FORGE ? 'forgebase:Skyrim.esm' : id === SKYFORGE ? 'skybase:Skyrim.esm' : null) : undefined; }
-  },
+  }),
   JSON: JSON, Object: Object, Array: Array, String: String, Number: Number,
   BENCH_BY_BASE: { 'forgebase:Skyrim.esm': '88105:Skyrim.esm', 'skybase:Skyrim.esm': 'f46ce:Skyrim.esm' },
   RECIPES_SET_IN_GAME: SET, RECIPES_MOVED_IN_GAME: MOVED

@@ -81,6 +81,11 @@ function New-Tree([string]$name, [string]$lo) {
     Put (Join-Path $t 'game\gamemode-tables\WAY_OUT.json') "{}`n"
     Put (Join-Path $t 'dist\server-settings.json') $settingsText
     New-Item -ItemType Directory -Force -Path (Join-Path $t 'Game\Data') | Out-Null
+    # The masters and Thornswood-Content.esp, whose creation cellar is where
+    # a new character starts: without it the settings are refused.
+    foreach ($p in 'Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', 'Thornswood-Content.esp') {
+        Put (Join-Path $t ('Game\Data\' + $p)) ''
+    }
     Put (Join-Path $t 'Game\config.json') '{"CollectionUrl":"https://next.nexusmods.com/skyrimspecialedition/collections/ts1814"}'
     Put (Join-Path $t 'plugins.txt') "*Thornswood-Content.esp`n"
     # Vortex's state and the launcher's feed are read from these, empty here.

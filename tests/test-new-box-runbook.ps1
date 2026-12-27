@@ -129,7 +129,7 @@ try {
     # ---- the box-side half, under PowerShell 7 -------------------------------
     . (Join-Path $PSScriptRoot 'Windows.ps1')
     if (-not $OnWindows) {
-        Write-Host 'SKIP  the box-side runs: they start with a nightly backup, which stages under Windows'' TEMP and builds its paths with the \ separator, so it runs only on Windows'
+        Write-Host 'SKIP  the box-side runs: they start with a nightly backup, which stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it runs only on Windows'
         throw 'skip'
     }
     $boxPs = Get-BoxPowerShell

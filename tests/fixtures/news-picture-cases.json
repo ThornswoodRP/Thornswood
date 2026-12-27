@@ -75,5 +75,32 @@
   {
     "line": "![﻿](https://thornswood.net/news-panel.png)",
     "image": null
+  },
+  {
+    "line": "[The new character panel](https://thornswood.net/news-panel.png)",
+    "image": {
+      "url": "https://thornswood.net/news-panel.png",
+      "alt": "The new character panel"
+    }
+  },
+  {
+    "line": "[Panel](https://example.com/news-panel.png)",
+    "image": null
+  },
+  {
+    "line": "[Panel](https://thornswood.net/news)",
+    "image": null
+  },
+  {
+    "line": "See [the panel](https://thornswood.net/news-panel.png)",
+    "image": null
+  },
+  {
+    "line": "[Panel](https://thornswood.net/news-panel.png) and more",
+    "image": null
+  },
+  {
+    "line": "!![Panel](https://thornswood.net/news-panel.png)",
+    "image": null
   }
 ]
