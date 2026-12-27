@@ -93,8 +93,8 @@ The places, the tiers each offers and its doors in are in
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
-tier 4 only (#9928). White River Watch starts at tier 1 inside the cave.
-The bandits outside belong to the camp and count separately (#9578).
+tier 4 only (#9928). White River Watch offers tiers 1 to 3 inside the
+cave. The bandits outside belong to the camp and count separately (#9578).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -170,6 +170,15 @@ at tier 4 and Expert at tier 5, so bring a lockpick. At tier 1 the end chest
 opens with no lockpick, as the template has it. The door's panel says all
 three for each tier: who stands there, who guards the end chest, and its
 lock.
+
+A kind Skyrim has nobody of is made for the place. White River Watch holds
+deserters of the Skyrim Army (#9578), by the designer's list: in studded
+armour with iron weapons at tier 1, in scaled armour at tier 2, and in
+studded, scaled, leather, steel and nordic carved armour with iron, steel
+and ancient nord weapons at tier 3. Two deserter leaders guard its end chest
+at tier 2, and a lieutenant and a sergeant at tier 3; both must fall before it opens.
+Its tier 1 end chest has a Novice lock and opens with nobody beaten. Who
+they are is in `game/data/dungeon-people.json`.
 
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
 Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
@@ -309,6 +318,23 @@ chest keeps the 100 to 250 gold tier 5 had before.
 | 3 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
 | 4 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
 | 5 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
+
+A place whose list from the designer has its own numbers pays by those
+instead (#9578): the gold of its urns, chests and end chest, what its end
+chest's weapon and armour are, and what its people carry. Its end chest
+gives those and no tome or burial piece. White River Watch is the first:
+
+| Tier | Urn gold | Chest gold | End chest gold | End chest gear | A deserter's body |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 to 3 | 3 to 7 | 6 to 10 | an iron weapon and studded armour | 1 to 5 gold and 1 thing |
+| 2 | 3 to 6 | 6 to 10 | 11 to 20 | an iron or steel weapon and a piece of scaled armour | 4 to 9 gold and 3 things |
+| 3 | 5 to 9 | 6 to 12 | 15 to 35 | an iron or steel weapon and a piece of any deserter's armour | 6 to 10 gold and 4 things |
+
+The things are a skull, an iron dagger, lockpicks and what that tier's
+deserters wear, no two alike on one body. The tier 3 lieutenant also
+carries the ledger [The broken oath](quests.md#dungeon-work) pays more for.
+
+### The end chest and its boss
 
 Only the end chest rolls for a tome and a dungeon exclusive, at its
 tier's chances, and it awards a dungeon exclusive if its rolls produce

@@ -231,6 +231,12 @@ too; only its pay waits.
 | --- | --- | --- | --- |
 | The carving in the sanctum | Whiterun Enchanter | Bleak Falls Barrow, tier 3: the end chest in the sanctum | 60 |
 | The deep barrow | Whiterun Enchanter | Bleak Falls Barrow, tier 4: the end chest in the sanctum | 150 |
+| The broken oath | Whiterun Smith | White River Watch, tier 3: the end chest in the upper chamber | 40 to 70, a steel or orcish weapon and a piece of armour |
+
+The broken oath (#9578) is the Army's: a lieutenant left word with Adrianne
+about the soldiers who deserted. Its gold, weapon and piece of armour are
+drawn when it is turned in. The deserter lieutenant's body holds the ledger
+they stole, and handing that in with the work pays 25 gold more.
 
 The deep barrow follows the carving. It is not offered before the carving
 is finished on the account, and the door of Bleak Falls Barrow refuses

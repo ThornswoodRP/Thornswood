@@ -20,7 +20,9 @@ HOW MANY.
     floor to each, the emptiest stretches of floor are chambers too. Each
     holds the middle of the designer's span for its tier (PER_CHAMBER), and a
     place never more than the tier's cap (TIERS in Build-NpcPopulation.py):
-    what is already kept there counts.
+    what is already kept there counts. Where the designer's own list says how
+    many a place holds in a tier (holds in the table), the tier is filled to
+    the middle of that instead, its bosses counted with them.
   - A place with no end chest gets one, in every tier, in the chamber
     farthest from its way in (or beside its boss, where it has one), and a
     boss beside it in the tiers whose row in the tier table has one.
@@ -298,6 +300,10 @@ class Place(object):
         own = {fid_of(c): place['tiers'][0] for c in place['cells']}
         mine = {DC.added_id(place, r, t) for r in added for t in r['tiers']}
         seen = {}
+        stays = {d.lower() for d in place.get('stays') or {}}
+        listed = {(row.get('cell') or '').lower() for row in keep}
+        young = [int(t) for t, c in (place.get('copies') or {}).items()
+                 if not listed & {b.lower() for b in c['cells'].values()}]
         for row in keep:
             cell = fid_of(row['cell']) if row.get('cell') and row['cell'].split(':')[1].lower() in (
                 [m.lower() for m in MASTERS + [CONTENT]]) else None
@@ -307,12 +313,14 @@ class Place(object):
                 tier, room = copy_of[cell]
             else:
                 continue
-            if fid_of(row['ref']) in mine:
+            if fid_of(row['ref']) in mine or row['ref'].lower() in stays:
                 continue
-            self.kept[tier] += 1
-            if room in self.rooms:
-                key = (room, tuple(round(v) for v in row['pos']))
-                seen.setdefault(key, (room, tuple(row['pos']), set()))[2].add(tier)
+            # A copy younger than the catalogue holds who its lowest tier holds.
+            for t in [tier] + (young if cell in own else []):
+                self.kept[t] += 1
+                if room in self.rooms:
+                    key = (room, tuple(round(v) for v in row['pos']))
+                    seen.setdefault(key, (room, tuple(row['pos']), set()))[2].add(t)
         self.enemies = [seen[k] for k in sorted(seen)]
         self.pays, self.end = 0, None
         for c in self.cells:
@@ -504,11 +512,16 @@ def place_things(p, table, theme, have):
             if got:
                 row('end', g['room'], got[0], got[1], tiers, chest='end', base='%s:Skyrim.esm' % end)
                 if bosses and not p.boss_at:
-                    at = spot_for_enemy(p, g['room'], got[0], slug + ' boss', taken, BOSS_CLEAR, 900) or \
-                        spot_for_enemy(p, g['room'], got[0], slug + ' boss', taken, ENEMY_CLEAR, 900)
-                    if not at:
-                        raise ValueError('%s has no room for a boss beside its end chest' % place['name'])
-                    row('boss', g['room'], at, facing(at, p.landings[g['room']] or [got[0]]), bosses, stands='boss')
+                    # A boss row may name others that stand beside the first.
+                    side = {t: 1 + len(place['bosses'][str(t)].get('with', [])) for t in bosses}
+                    for n in range(max(side.values())):
+                        name = slug + ' boss' + (' %d' % n if n else '')
+                        at = spot_for_enemy(p, g['room'], got[0], name, taken, BOSS_CLEAR, 900) or \
+                            spot_for_enemy(p, g['room'], got[0], name, taken, ENEMY_CLEAR, 900)
+                        if not at:
+                            raise ValueError('%s has no room for its bosses beside its end chest' % place['name'])
+                        row('boss', g['room'], at, facing(at, p.landings[g['room']] or [got[0]]),
+                            [t for t in bosses if n < side[t]], stands='boss')
                 break
         else:
             raise ValueError('%s has no wall its end chest fits against' % place['name'])
@@ -529,6 +542,8 @@ def place_things(p, table, theme, have):
     # Enemies: each round gives one more to each chamber still short.
     held = {t: p.kept[t] + sum(1 for r in out if r.get('stands') and t in r['tiers']) for t in tiers}
     want = {t: int(math.ceil(PER_CHAMBER[t] * len(groups))) for t in tiers}
+    for t, (low, high) in (place.get('holds') or {}).items():
+        want[int(t)] = (low + high) // 2
     room_for = {t: max(0, min(want[t], CAP[t]) - held[t]) for t in tiers}
     for t in tiers:
         room_for[t] = min(room_for[t], CAP[t] - held[t])
@@ -542,7 +557,8 @@ def place_things(p, table, theme, have):
         i = min((i for i in range(len(groups)) if i not in full),
                 key=lambda i: (min(has[i][t] / PER_CHAMBER[t] for t in tiers if room_for[t] > 0), i))
         g = groups[i]
-        these = [t for t in tiers if room_for[t] > 0 and has[i][t] < math.ceil(PER_CHAMBER[t]) + 1]
+        share = {t: math.ceil(max(PER_CHAMBER[t], want[t] / len(groups))) + 1 for t in tiers}
+        these = [t for t in tiers if room_for[t] > 0 and has[i][t] < share[t]]
         at = these and spot_for_enemy(p, g['room'], g['middle'], '%s %d' % (slug, len(out)), taken, ENEMY_CLEAR, g['spread'])
         if not at:
             full.add(i)

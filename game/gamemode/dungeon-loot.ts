@@ -109,11 +109,36 @@
     KINDS.forEach(function (k) { out[k] = { gold: PILES[t][k].gold.slice(), items: PILES[t][k].items.slice() }; });
     return out;
   }
+  /*
+    A PLACE WITH PILES OF ITS OWN (#9578). The designer's hold lists give each
+    place its own numbers. A place of dungeon-tiers.json with loot says, by
+    tier, the gold its urns, chests and end chest hold (urn, chest, end), the
+    lists its end chest gives one piece from each of (gear), and what a person
+    who stood there carries (body: how many things, gold first and one of
+    them, and the list the rest come from, each once). Names are those of
+    GOODS, EXCLUSIVE and PLACE_GOODS. What it does not say is the tier's own
+    pile. Such an end chest holds what its list says and no tome or burial
+    piece beside it.
+  */
+  function dataFile(carried, name) {
+    var fs = require('fs'), path = require('path');
+    return carried ? JSON.parse(JSON.stringify(carried))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^\uFEFF/, ''));
+  }
+  var TIER_DOC = dataFile(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json'], 'dungeon-tiers.json');
+  var PEOPLE_DOC = dataFile(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'], 'dungeon-people.json');
   function topGold() {
     var chest = 0, body = 6;   // a body anywhere holds up to 6 (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop)
     Object.keys(PILES).forEach(function (t) {
       KINDS.forEach(function (k) { chest = Math.max(chest, PILES[t][k].gold[1]); });
       body = Math.max(body, PILES[t].urn.gold[1]);
+    });
+    (TIER_DOC.places || []).forEach(function (place) {
+      Object.keys(place.loot || {}).forEach(function (t) {
+        var own = place.loot[t];
+        KINDS.forEach(function (k) { if (own[k]) chest = Math.max(chest, own[k][1]); });
+        if (own.body) body = Math.max(body, own.body.gold[1]);
+      });
     });
     return { chest: chest, body: body };
   }
@@ -477,22 +502,23 @@
     things. On a server the file is not beside the gamemode; STAFF_DATA
     carries it (#2873).
   */
-  var TIER_DOC = (function () {
-    var fs = require('fs'), path = require('path');
-    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
-      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
-      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
-  })();
   var TIER_PLACES = TIER_DOC.places || [];
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
-  var TIER_ROOMS = {};
+  var TIER_ROOMS = {}, ROOM_LOOT = {};
   TIER_PLACES.forEach(function (place) {
-    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    var loot = place.loot || {};
+    place.cells.forEach(function (c) {
+      TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]);
+      ROOM_LOOT[String(c).toLowerCase()] = loot[place.tiers[0]];
+    });
     Object.keys(place.copies || {}).forEach(function (t) {
       var cells = place.copies[t].cells;
-      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+      Object.keys(cells).forEach(function (c) {
+        TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t);
+        ROOM_LOOT[String(cells[c]).toLowerCase()] = loot[t];
+      });
     });
   });
 
@@ -1157,6 +1183,36 @@
     return { tier: tier, gold: between(reward.gold, rng),
       items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
   }
+  // What only a place's own list gives (A PLACE WITH PILES OF ITS OWN).
+  var PLACE_GOODS = [
+    { desc: 'af5fd:Skyrim.esm', name: 'skull', plural: 'skulls' },
+    { desc: '1b3a2:Skyrim.esm', name: 'studded armor', plural: 'studded armor' },
+    { desc: '1b3a3:Skyrim.esm', name: 'scaled armor', plural: 'scaled armor' },
+    { desc: '1b39f:Skyrim.esm', name: 'scaled boots', plural: 'scaled boots' },
+    { desc: '1b3a0:Skyrim.esm', name: 'scaled bracers', plural: 'scaled bracers' },
+    { desc: '1b3a1:Skyrim.esm', name: 'scaled helmet', plural: 'scaled helmets' },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor' },
+    { desc: '1cd96:Dragonborn.esm', name: 'nordic carved boots', plural: 'nordic carved boots' },
+    { desc: '1cd98:Dragonborn.esm', name: 'nordic carved gauntlets', plural: 'nordic carved gauntlets' },
+    { desc: 'c1aacf:Thornswood-Content.esp', name: 'deserters\' ledger', plural: 'deserters\' ledgers' }
+  ];
+  function goodNamed(name) {
+    var lists = [GOODS, PLACE_GOODS, EXCLUSIVE];
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) {
+        var row = lists[l][i];
+        if (row.name === name) return { desc: row.desc, name: row.name, plural: row.plural || row.name, count: row.count || 1, exclusive: lists[l] === EXCLUSIVE };
+      }
+    }
+    throw new Error('the dungeon loot table names ' + name + ', which is no dungeon good');
+  }
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.loot || {}).forEach(function (t) {
+      var own = place.loot[t];
+      if (own.gear) own.gear = own.gear.map(function (list) { return list.map(goodNamed); });
+      if (own.body) own.body.of = own.body.of.map(goodNamed);
+    });
+  });
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -1173,12 +1229,12 @@
     return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
   }
   function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
-  function rollPile(tier, kind, rng, theme) {
+  function rollPile(tier, kind, rng, theme, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var table = PILES[tier] && PILES[tier][kind];
     if (!table) return null;
-    var gold = between(table.gold, rng);
+    var gold = between(own && own[kind] || table.gold, rng);
     var items = [];
     var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
     var n = between(table.items, rng);
@@ -1186,7 +1242,9 @@
       var good = pickWeighted(pool, rng);
       if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    if (table.gear) {
+    if (kind === 'end' && own && own.gear) {
+      own.gear.forEach(function (list) { items.push(copyOf(list[Math.floor(rng() * list.length)])); });
+    } else if (table.gear) {
       var gear = END_GEAR[table.gear];
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
@@ -1194,7 +1252,7 @@
     // The end chest alone rolls for a tome and a burial piece (#8613), and
     // holds one of them for certain (#510). An urn and an ordinary chest hold
     // only what their pile above gives.
-    if (kind === 'end') {
+    if (kind === 'end' && !(own && own.gear)) {
       var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
       var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
       if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
@@ -1762,7 +1820,7 @@
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
-      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell), ROOM_LOOT[cell.toLowerCase()]);
     // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
     var freed = {};
     leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
@@ -2028,11 +2086,17 @@
     out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
     return out;
   }
-  function rollDrop(kind, tier, rng) {
+  function rollDrop(kind, tier, rng, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var gold = 0;
     var items = [];
+    if (own && own.body && (!kind || kind === 'bandit')) {
+      gold = between(own.body.gold, rng);
+      var of = own.body.of.slice();
+      while (items.length < own.body.things - 1 && of.length) items.push(copyOf(of.splice(Math.floor(rng() * of.length), 1)[0]));
+      return { gold: gold, items: items, camp: false };
+    }
     if (kind === 'skeleton') {
       pushPick(items, draugrPile(1)[0]);
     } else if (kind === 'draugr') {
@@ -2050,6 +2114,16 @@
       }), rng));
     }
     return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  // What one of the server's own people always has on them (dungeon-people.json).
+  var PEOPLE_LOOT = {};
+  Object.keys(PEOPLE_DOC.people).forEach(function (edid) {
+    if (PEOPLE_DOC.people[edid].loot) PEOPLE_LOOT[edid] = PEOPLE_DOC.people[edid].loot.map(goodNamed);
+  });
+  function carriedBy(baseDesc) {
+    var edid = '';
+    try { edid = edidOf(idOf(baseDesc)); } catch (e) { edid = ''; }
+    return copyOf(PEOPLE_LOOT[edid] || []);
   }
   function kindOf(actorId, baseDesc) {
     var race = '';
@@ -2098,7 +2172,8 @@
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
-    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    rolled.items = rolled.items.concat(carriedBy(baseDesc));
     var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
@@ -2500,6 +2575,7 @@
     checkRunes: checkRunes,
     showGlow: showGlow,
     chestsPaying: chestsPaying,
+    roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
     GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,

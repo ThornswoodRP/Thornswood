@@ -801,6 +801,16 @@
       {"key": "volkihar-ruins-enemy-19", "room": "285a:Dawnguard.esm", "pos": [2173.2, 1994.0, 3793.5], "turn": 99.06, "tiers": [5], "stands": "melee1h"},
       {"key": "volkihar-ruins-enemy-20", "room": "285a:Dawnguard.esm", "pos": [2093.4, 2852.1, 4033.8], "turn": 136.29, "tiers": [5], "stands": "melee2h"}
     ]},
+    "White River Watch": {"things": [
+      {"key": "white-river-watch-end-1", "room": "151f9:Skyrim.esm", "pos": [-1205.5, 2208.4, 1675.9], "turn": 84.81, "tiers": [1, 2, 3], "chest": "end", "base": "2064f:Skyrim.esm"},
+      {"key": "white-river-watch-boss-1", "room": "151f9:Skyrim.esm", "pos": [-2007.5, 2529.7, 1932.7], "turn": 133.69, "tiers": [2, 3], "stands": "boss"},
+      {"key": "white-river-watch-boss-2", "room": "151f9:Skyrim.esm", "pos": [-1135.5, 2768.0, 1673.0], "turn": 140.99, "tiers": [2, 3], "stands": "boss"},
+      {"key": "white-river-watch-chest-1", "room": "151f9:Skyrim.esm", "pos": [493.9, 540.3, 652.1], "turn": 204.97, "tiers": [1, 2, 3], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "white-river-watch-chest-2", "room": "151f9:Skyrim.esm", "pos": [-722.2, 1982.5, 904.0], "turn": 338.22, "tiers": [1, 2, 3], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "white-river-watch-enemy-1", "room": "151f9:Skyrim.esm", "pos": [821.8, 374.4, 643.2], "turn": 318.65, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "white-river-watch-enemy-2", "room": "151f9:Skyrim.esm", "pos": [947.6, -542.9, 299.1], "turn": 290.65, "tiers": [3], "stands": "melee2h"},
+      {"key": "white-river-watch-enemy-3", "room": "151f9:Skyrim.esm", "pos": [-344.5, 1963.4, 1150.2], "turn": 294.46, "tiers": [3], "stands": "missile"}
+    ]},
     "Ysgramor's Tomb": {"things": [
       {"key": "ysgramor-s-tomb-enemy-1", "room": "15254:Skyrim.esm", "pos": [214.7, 1405.9, -698.6], "turn": 157.33, "tiers": [5], "stands": "melee1h"},
       {"key": "ysgramor-s-tomb-enemy-2", "room": "15254:Skyrim.esm", "pos": [1281.2, 16.6, -372.3], "turn": 325.94, "tiers": [5], "stands": "melee2h"},

@@ -59,7 +59,8 @@ function jobsOf(src) {
   return a < 0 || b < 0 ? [] : new Function('return [' + src.slice(a, b) + '];')();
 }
 const ALL = jobsOf(SOURCE);
-const JOBS = ALL.filter(j => !j.claw);
+const JOBS = ALL.filter(j => !j.claw && j.delve.place === 'Bleak Falls Barrow');
+const WATCH = ALL.filter(j => j.delve.place === 'White River Watch');
 const CLAWS = ALL.filter(j => !!j.claw);
 yes('the custom quests block holds the two barrow jobs, each a lesson with a delve',
   JOBS.length === 2 && JOBS.every(j => j.kind === 'lesson' && j.delve && j.delve.place === 'Bleak Falls Barrow'));
@@ -86,6 +87,17 @@ function box(jobs) {
   };
   new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
   return { g, props, said, logs, open, finished, Q: g.__thornswoodDungeonQuests };
+}
+
+{
+  // #9578: the designer's rewards for White River Watch at tier 3.
+  const j = WATCH[0], place = TIERS.places.find(p => p.name === 'White River Watch');
+  yes('and the one White River Watch row: tier 3, 40 to 70 gold, a weapon, a piece of armor, and more for the ledger',
+    WATCH.length === 1 && j.delve.tier === 3 && j.gold === 40 && j.goldTo === 70 && j.draws.length === 2 &&
+    j.draws[0].every(r => /^(Steel|Orcish) /.test(r[1])) && j.bonus.gold > 0);
+  const w = box(WATCH), T = place.copies['3'].cells['151f9:Skyrim.esm'];
+  yes('it is bound to the tier 3 copy, and its end chest does the work', w.Q.bound(j.id) && (w.open[A + ':' + j.id] = true) &&
+    w.Q.endChest(A, T).join() === j.id && w.Q.done(A, j.id));
 }
 
 // ===================================================================== A

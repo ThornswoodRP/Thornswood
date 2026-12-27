@@ -121,6 +121,9 @@ Smuggler|Snow Bear|Snow Fox|Snowy Sabre Cat|Soul|Spectral Warhound|Spellsword|
 Spriggan|Spriggan Earth Mother|Spriggan Matron|Storm Thrall|Stray Dog|Thief|Troll|Vaermina Devotee|Vale Deer|Vale Sabre Cat|
 Vampire Fledgling|Vampire's Thrall|Volkihar Countess|Volkihar Exile|Werewolf|
 Whispering Spirit|Wisp|Wispmother|Witch|Wolf|Wrathman'''.replace('\n', '').split('|'))
+# The people the content build makes for the dungeons (#9578) are kinds, never a person.
+DUNGEON_PEOPLE = HERE.parent.parent / 'game' / 'data' / 'dungeon-people.json'
+GENERIC_NAMES |= {row['name'] for row in json.loads(DUNGEON_PEOPLE.read_text(encoding='utf-8'))['people'].values()}
 
 
 def generic_name(context, base):

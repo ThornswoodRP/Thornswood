@@ -281,7 +281,7 @@ class TheTable(unittest.TestCase):
                                                       '2a03a:Skyrim.esm': '328001:Thornswood-Content.esp'})
         firsts = [int(c['first'], 16) for p in real['places'] for c in p['copies'].values()]
         self.assertEqual(len(firsts), len(set(firsts)))
-        self.assertEqual(DC.end(real), 0x32c000)
+        self.assertEqual(DC.end(real), max(firsts) + 0x4000)
 
     def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
         # #9587: a tier added to a place after copies of later places were
@@ -1251,6 +1251,65 @@ class TheRealCast(unittest.TestCase):
     def test_the_lock_rises_with_the_tier(self):
         lock = DC.load()['enemies']['endChestLock']
         self.assertEqual([lock[str(t)] for t in (1, 2, 3, 4, 5)], [0, 1, 25, 50, 75])
+
+
+NPCS_OF_CAST = {f: 'EncDraugr%x' % f for f in (0x610, 0x611, 0x620, 0x621, 0x630, 0x640, 0x641, 0x642, 0x999)}
+
+
+class ThePeopleOfItsOwn(unittest.TestCase):
+    """PEOPLE OF ITS OWN (#9578): White River Watch's deserters, by the
+    designer's list, and what the table says of a place beside them."""
+
+    def setUp(self):
+        self.doc = DC.load_people()
+        self.made = {fid: (tag, pairs) for tag, fid, pairs in DC.people_records(lambda d: int(d.split(':')[0], 16))}
+        self.place = [p for p in DC.load()['places'] if p['name'] == 'White River Watch'][0]
+
+    def test_each_is_made_after_a_list_of_the_games_with_its_own_name_and_gear(self):
+        for edid, row in self.doc['people'].items():
+            tag, pairs = self.made[DC.content_ids.own_id(edid)]
+            had = dict(pairs)
+            self.assertEqual((tag, had[b'EDID'], had[b'FULL']), (b'NPC_', edid.encode() + b'\0', row['name'].encode() + b'\0'))
+            flags = struct.unpack_from('<H', had[b'ACBS'], 18)[0]
+            self.assertEqual((flags & 0x0080, flags & 0x0100, flags & 0x0004), (0, 0, 0x0004), edid)
+            self.assertEqual(had[b'TPLT'], struct.pack('<I', int(row['as'].split(':')[0], 16)))
+            self.assertEqual([struct.unpack('<Ii', b) for t, b in pairs if t == b'CNTO'],
+                             [(int(d.split(':')[0], 16), n) for d, n in row['carries']])
+            self.assertEqual(struct.unpack('<I', had[b'COCT'])[0], len(row['carries']))
+            wears = row['outfit']
+            self.assertEqual(struct.unpack('<I', had[b'DOFT'])[0],
+                             DC.content_ids.own_id(wears) if wears in self.doc['outfits'] else int(wears.split(':')[0], 16))
+
+    def test_every_person_the_table_names_is_made_and_every_one_made_is_named(self):
+        real = DC.load()
+        named = set(b for k in real['enemies']['bases'].values() for b in k.values() if isinstance(b, str))
+        for p in real['places']:
+            for boss in (p.get('bosses') or {}).values():
+                named |= {boss['base']} | {b['base'] for b in boss.get('with', [])}
+        self.assertEqual({n for n in named if n.startswith('Thornswood')}, set(self.doc['people']))
+
+    def test_two_bosses_stand_beside_the_end_chest_and_tier_1_opens_without_them(self):
+        things = DC.load_added()['places']['White River Watch']['things']
+        self.assertEqual([r['tiers'] for r in things if r.get('stands') == 'boss'], [[2, 3], [2, 3]])
+        self.assertEqual([len(self.place['bosses'][t]['with']) for t in ('2', '3')], [1, 1])
+        self.assertNotIn('1', self.place['bosses'])
+        self.assertEqual(self.place['endChestLock'], {'1': 1})
+
+    def test_a_second_boss_row_takes_the_second_boss(self):
+        t = cast_table()
+        t['places'][0]['bosses']['3']['with'] = [{'base': '641:Skyrim.esm'}]
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        self.assertEqual([cast.stands('boss', n, 'it') for n in (0, 1, 2)], [0x642, 0x641, 0x642])
+
+    def test_an_actor_a_place_keeps_is_in_no_tier_swapped(self):
+        t = cast_table()
+        t['places'][0]['stays'] = {'777:Skyrim.esm': 'a wolf'}
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        pairs = [(b'NAME', struct.pack('<I', 0x999))]
+        self.assertEqual(cast.adjust(b'ACHR', 0, pairs, 'it', fid=0x777), (pairs, 0))
+        t['places'][0]['stays'] = {'777:Skyrim.esm': ''}
+        with self.assertRaisesRegex(ValueError, 'does not say why'):
+            DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
 
 
 class TheThingsOutside(unittest.TestCase):

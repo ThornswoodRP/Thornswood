@@ -471,7 +471,7 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 
 # What the plugin holds, a row for each type of record: the type, and the words
 # the header's description (SNAM, #400, #2993) has for it, or None where another
-# type's words say it already (a keyword, an effect) or it only stands in the
+# type's words say it already (a keyword, an effect, a dungeon's own people) or it only stands in the
 # world. The rows are in the order the plugin's groups stand in (GROUP_ORDER).
 # Types that share words name them once. A record of a type with no row stops
 # the tool. The rows past CLFM are types no record has yet, here so that the
@@ -510,6 +510,8 @@ KINDS = (
     ('CONT', 'containers'),
     ('STAT', 'scenery'),
     ('LIGH', 'lights'),
+    ('OTFT', None),
+    ('NPC_', None),
 )
 # What stands in a cell, in no group of its own: the coach drivers are the only
 # people the plugin places by a name of Thornswood's. DUNGEON is the dungeon

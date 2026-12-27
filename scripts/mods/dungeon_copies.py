@@ -175,6 +175,17 @@ of its role, or in a tier that keeps everybody Skyrim placed (a Legend) the
 kinds the place names in joins; a boss is the tier's boss, marked as its room's; an end chest is
 marked as its room's boss chest and gets the tier's lock.
 
+PEOPLE OF ITS OWN (#9578). Skyrim has no Skyrim Army deserter in studded
+armour with an iron sword, so game/data/dungeon-people.json names each kind of
+person a dungeon needs and Skyrim lacks: whom it is made after (their face,
+fighting and factions, through the game's own template), its name, its outfit
+and what it carries. The table names one by its editor id where it names a base
+of Skyrim's. people_records() gives them to Add-ContentRecords.py. A tier with
+more than one boss names the others in its boss's with; each added boss row
+takes the next, and the end chest waits for them all. stays names the actors of
+a place that no tier changes, each with why. A place's own endChestLock goes
+before the table's.
+
 WHAT STOPS IT. An added thing whose place, room, tier, role or chest is not
 one there is, or whose key is another's. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a copied placed thing that names a
@@ -198,6 +209,7 @@ import content_ids
 TABLE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                       'game', 'data', 'dungeon-tiers.json'))
 ADDED = os.path.join(os.path.dirname(TABLE), 'dungeon-added.json')
+PEOPLE = os.path.join(os.path.dirname(TABLE), 'dungeon-people.json')
 COMPRESSED = 0x00040000
 DELETED = 0x00000020
 INTERIOR = 0x01
@@ -251,6 +263,46 @@ def load_added(path=ADDED):
     """dungeon-added.json: {'places': {place name: {'things': [row]}}}."""
     with open(path, encoding='utf-8') as f:
         return json.load(f)
+
+
+def load_people(path=PEOPLE):
+    """dungeon-people.json: {'outfits': {editor id: [armour]}, 'people': {editor id: row}}."""
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+# What an own person takes from whom it is made after: everything the game's
+# template can give but the name (Use Base Data) and what it wears and carries
+# (Use Inventory).
+MADE_AFTER = 0x0FFF & ~0x0080 & ~0x0100
+
+
+def people_records(fid_of, people=None):
+    """[(tag, form id, [(subrecord, bytes)])] of PEOPLE OF ITS OWN: the outfits
+    Skyrim lacks, then the people, laid out as Skyrim's own leveled bandits are."""
+    people = people or load_people()
+
+    def text(s):
+        return s.encode('ascii') + b'\0'
+    out = []
+    for edid, items in people['outfits'].items():
+        out.append((b'OTFT', content_ids.own_id(edid), [
+            (b'EDID', text(edid)), (b'INAM', b''.join(struct.pack('<I', fid_of(i)) for i in items))]))
+    for edid, p in people['people'].items():
+        wears = content_ids.own_id(p['outfit']) if p['outfit'] in people['outfits'] else fid_of(p['outfit'])
+        carries = [(fid_of(item), n) for item, n in p['carries']]
+        pairs = [(b'EDID', text(edid)), (b'OBND', bytes(12)),
+                 (b'ACBS', struct.pack('<I10H', 0, 0, 0, 1, 0, 0, 100, 35, MADE_AFTER, 0, 0)),
+                 (b'TPLT', struct.pack('<I', fid_of(p['as']))), (b'RNAM', struct.pack('<I', 0x109C7C)),
+                 (b'COCT', struct.pack('<I', len(carries)))]
+        pairs += [(b'CNTO', struct.pack('<Ii', *c)) for c in carries]
+        pairs += [(b'AIDT', bytes.fromhex('0002320300000000000000000000000000000000')),
+                  (b'CNAM', struct.pack('<I', 0x17008)), (b'FULL', text(p['name'])), (b'DATA', b''),
+                  (b'DNAM', b'\5' * 18 + bytes(18) + bytes.fromhex('370025003100030000000000017e5400')),
+                  (b'NAM5', b'\xff\0'), (b'NAM6', struct.pack('<f', 1)), (b'NAM7', struct.pack('<f', 50)),
+                  (b'NAM8', struct.pack('<I', 1)), (b'DOFT', struct.pack('<I', wears)), (b'QNAM', bytes(12))]
+        out.append((b'NPC_', content_ids.own_id(edid), pairs))
+    return out
 
 
 def save_added(doc, path=ADDED):
@@ -311,7 +363,7 @@ def added_rows(table, added, fid_of):
 
 def added_things(place, rows, tier, cast, fid_of):
     """One tier's added things: [(room, form id, tag, flags, data)]."""
-    out, turn = [], -1
+    out, turn, bosses = [], -1, 0
     for r in rows:
         if 'stands' in r and r['stands'] != 'boss':
             turn += 1  # counted in every tier, so a row's kind does not hang on the others' tiers
@@ -326,8 +378,9 @@ def added_things(place, rows, tier, cast, fid_of):
             pairs, flags = cast.adjust(b'REFR', 0, pairs, what)
             out.append((fid_of(r['room']), added_id(place, r, tier), b'REFR', flags, pack(pairs)))
             continue
-        pairs = [(b'NAME', struct.pack('<I', cast.stands(r['stands'], turn, what))), at]
+        pairs = [(b'NAME', struct.pack('<I', cast.stands(r['stands'], bosses if r['stands'] == 'boss' else turn, what))), at]
         if r['stands'] == 'boss':
+            bosses += 1
             pairs = marked(pairs, BOSS_TYPE)
         out.append((fid_of(r['room']), added_id(place, r, tier), b'ACHR', 0, pack(pairs)))
     return out
@@ -619,7 +672,12 @@ class Cast(object):
         # Whom an added enemy is in a tier that keeps everybody Skyrim placed.
         self.joins = self.kinds_here or (place.get('joins') or {}).get(str(tier)) or []
         self.boss = (place.get('bosses') or {}).get(str(tier))
-        self.lock = (e or {}).get('endChestLock', {}).get(str(tier))
+        self.lock = (place.get('endChestLock') or {}).get(str(tier), (e or {}).get('endChestLock', {}).get(str(tier)))
+        self.stays = set()
+        for desc, why in sorted((place.get('stays') or {}).items()):
+            if not why:
+                raise ValueError('%s keeps %s as it is and does not say why' % (place['name'], desc))
+            self.stays.add(fid_of(desc))
         self.boss_ref = fid_of(place['bossRef']) if place.get('bossRef') else None
         self.boss_up = bool(place.get('bossUp'))
         chest = place.get('bossChest')
@@ -647,7 +705,11 @@ class Cast(object):
         self.roles = dict((k, re.compile(v, re.I)) for k, v in e['roles'].items())
         self.bases = e['bases']
 
+        own = load_people()['people']
+
         def npc(desc, why):
+            if desc in own:
+                return content_ids.own_id(desc)
             f = fid_of(desc)
             if f not in npcs:
                 raise ValueError('%s: %s is %s, which is no actor of the masters' % (self.what, why, desc))
@@ -666,6 +728,7 @@ class Cast(object):
         if self.boss:
             self.boss_base = npc(self.boss['base'], 'its boss')
             self.boss_ambush = npc(self.boss['ambush'], 'its boss lying in wait') if self.boss.get('ambush') else self.boss_base
+            self.bosses = [self.boss_base] + [npc(b['base'], 'its other boss') for b in self.boss.get('with', [])]
         if self.lock is not None and not (isinstance(self.lock, int) and not isinstance(self.lock, bool)
                                           and 0 <= self.lock <= 100):
             raise ValueError('%s locks its end chest at %r, not 0 (no lock) or a level from 1 to 100'
@@ -687,11 +750,11 @@ class Cast(object):
 
     def stands(self, role, turn, what):
         """The base an added enemy takes: the tier's boss, or the tier's kinds
-        in turn, as the base of the row's role."""
+        in turn, as the base of the row's role. turn counts the bosses for a boss."""
         if role == 'boss':
             if not self.boss:
                 raise ValueError('%s is a boss, and the table gives that tier none' % what)
-            return self.boss_base
+            return self.bosses[turn % len(self.bosses)]
         if not self.joins:
             raise ValueError('%s stands in a tier the table gives no kinds (enemies, or joins where Skyrim\'s stay)' % what)
         return self.base_of[(self.joins[turn % len(self.joins)], role, False)]
@@ -703,7 +766,7 @@ class Cast(object):
         fid: the masters' form id of the thing, which bossRef names."""
         if tag == b'REFR' and fid is not None and fid in self.shut:
             return shut(pairs), flags
-        if self.kinds_here is None and self.lock is None and not self.boss:
+        if self.kinds_here is None and self.lock is None and not self.boss or fid is not None and fid in self.stays:
             return pairs, flags
         if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
             pairs = marked(pairs, BOSS_TYPE)

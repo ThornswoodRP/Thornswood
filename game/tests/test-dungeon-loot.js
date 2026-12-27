@@ -44,7 +44,8 @@ const CLIENT_FORMS = ['clientIdOfDesc', 'clientFormOfDesc'].map(function (name) 
   const at = SMALL.indexOf('function ' + name + '() {');
   return SMALL.slice(at, SMALL.indexOf('\n}', at) + 2);
 }).join('\n');
-const STAFF = { 'dungeon-tiers.json': TIERS };
+const PEOPLE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-people.json'), 'utf8'));
+const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE };
 
 function edidRecord(text) {
   const data = [];
@@ -1291,6 +1292,35 @@ if (block) {
   yes('#10368 a chest that comes back into sight is lit again', played.join() === '7 -1,' + EIGHT + ' -1,' + EIGHT + ' -1');
   tick([]);
   yes('#10368 and nothing is left lit', stopped.join() === '7,' + EIGHT);
+}
+
+{
+  // A PLACE WITH PILES OF ITS OWN (#9578): White River Watch, by the designer's list.
+  const place = TIERS.places.find(p => p.name === 'White River Watch');
+  const own = {}, half = () => 0.5;
+  Object.keys(place.loot).forEach(function (t) { own[t] = t === '1' ? place.cells[0] : place.copies[t].cells[place.cells[0]]; });
+  const g = rig(Math.random);
+  const lists = g.roomLoot;
+  const spans = { 1: [[3, 7], [6, 10], [1, 5], 2], 2: [[6, 10], [11, 20], [4, 9], 4], 3: [[6, 12], [15, 35], [6, 10], 5] };
+  const within = (n, s) => n >= s[0] && n <= s[1];
+  Object.keys(spans).forEach(function (t) {
+    const list = lists(own[t]), want = spans[t];
+    let chests = true, ends = true, bodies = true;
+    for (let i = 0; i < 300; i++) {
+      const chest = g.rollPile(+t, 'chest', Math.random, 'bandit', list), end = g.rollPile(+t, 'end', Math.random, 'bandit', list);
+      const body = g.rollDrop('', +t, Math.random, list);
+      chests = chests && within(chest.gold, want[0]);
+      ends = ends && within(end.gold, want[1]) && !end.items.some(it => it.rank || it.exclusive) &&
+        list.gear.every(l => end.items.some(it => l.some(r => r.desc === it.desc)));
+      bodies = bodies && within(body.gold, want[2]) && body.items.length === want[3] - 1 &&
+        new Set(body.items.map(it => it.desc)).size === body.items.length;
+    }
+    yes('#9578 tier ' + t + ': a chest holds ' + want[0].join(' to ') + ' gold', chests);
+    yes('#9578 tier ' + t + ': the end chest holds ' + want[1].join(' to ') + ' gold, a weapon and a piece of armor, and no rare piece', ends);
+    yes('#9578 tier ' + t + ': a body holds ' + want[3] + ' things, ' + want[2].join(' to ') + ' gold one of them', bodies);
+  });
+  yes('#9578 a wolf there still carries what a beast does', !g.rollDrop('beast', 1, half, lists(own[1])).items.some(it => /studded/.test(it.name)));
+  yes('#9578 a place with no list pays its tier', !lists('371dd:Skyrim.esm') && g.rollPile(1, 'chest', () => 0.999, 'barrow').gold === 5);
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');
