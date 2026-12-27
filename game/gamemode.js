@@ -3042,6 +3042,18 @@ const STAFF_DATA = {
           "base": "2025c:Skyrim.esm"
         }
       }
+    },
+    {
+      "name": "White River Watch",
+      "hold": "Whiterun",
+      "location": "192c5:Skyrim.esm",
+      "tiers": [
+        1
+      ],
+      "cells": [
+        "151f9:Skyrim.esm"
+      ],
+      "copies": {}
     }
   ]
 },
@@ -17478,7 +17490,6 @@ function craftAnswer(actorId, row) {
   const owner = String(row.owner || '').toLowerCase();
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
-  const halfName = C.nameOf ? C.nameOf(half) : half;
 
   /*
     A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
@@ -17556,6 +17567,7 @@ function craftAnswer(actorId, row) {
     profession is asked first, then the school, then the rank.
   */
   if (owner === 'mage') {
+    const halfName = C.nameOf ? C.nameOf(half) : half;
     const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
     if (s.prof !== 'mage') {
       out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
@@ -17607,6 +17619,14 @@ function craftAnswer(actorId, row) {
     return out;
   }
 
+  // recipesRefused supplies the shared character reader. Once canWork
+  // refuses a row, the menu only needs that verdict. A direct attempt still
+  // gets the full explanation, including the name of the trade (#3149).
+  if (readCharacter) {
+    out.refusal = 'Rank or profession required.';
+    return out;
+  }
+  const halfName = C.nameOf ? C.nameOf(half) : half;
   const mineName = professionName(s.prof);
 
   // Your own half, above your rank. The rank it wants is named, because 'no' on
@@ -33966,6 +33986,19 @@ module.exports = {
     return { as: 'staff' };
   }
 
+  /*
+    NEVER YOUR OWN RENT (#4866). A rent press changes what somebody pays, so
+    the one pressing is never the one who pays: not the same character, and
+    not another character of the same Discord account. Rent paid on your own
+    row would clear a debt with no gold handed to anybody, and No rent or Set
+    rent on a place you hold would let you decide your own. The hold's other
+    officer (its Steward or its Jarl) or staff does it, so two people are
+    named, as the staff crafting card refuses a change on yourself.
+  */
+  function ownRent(profileId, payer) {
+    return !!payer && officeAccountOf(profileId) === officeAccountOf(payer);
+  }
+
   /* The building and its hold, as the staff log and the staff member read them. */
   function settleWhere(building) {
     var hold = holdOfBuilding(building);
@@ -37744,7 +37777,7 @@ module.exports = {
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building,settled) {
+  function rentOwing(building,settled,viewer) {
     if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
@@ -37757,6 +37790,7 @@ module.exports = {
       if (mineToo) { mineToo.owed += list[i].owed; continue; }
       out.push({ pid: list[i].by, name: list[i].name, owed: list[i].owed, holds: !!held && held.by === list[i].by });
     }
+    if (viewer) out.forEach(function (row) { row.mine = ownRent(viewer, row.pid); });
     return out;
   }
 
@@ -37784,6 +37818,11 @@ module.exports = {
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0];
     if (!row) {
       toProfile(profileId, 'Nobody by that name owes rent on ' + nameOf(building) + '.');
+      return true;
+    }
+    if (ownRent(profileId, pid)) {
+      toProfile(profileId, 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, ' +
+                'or staff. Nothing changed.');
       return true;
     }
     if (n > row.owed) {
@@ -37888,6 +37927,11 @@ module.exports = {
     }
     if (!held) {
       toProfile(profileId, 'Nobody holds ' + nameOf(building) + ', so there is nobody to pay.');
+      return true;
+    }
+    if (ownRent(profileId, held.by)) {
+      toProfile(profileId, 'You hold ' + nameOf(building) + ', so somebody else sets its rent: the hold\'s Steward ' +
+                'or Jarl, or staff. Nothing changed.');
       return true;
     }
     if (arg === '-') {
@@ -44170,18 +44214,19 @@ module.exports = {
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
-  function staffRents() {
+  function staffRents(viewer) {
     rentDue();
     var ids = Object.keys(claims).concat(Object.keys(arrears)).filter(function (b, i, all) { return all.indexOf(b) === i; });
     return ids.map(function (b) {
-      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true);
+      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true, viewer);
       if (!c && !owing.length) { return null; }
       var r = c && c.rent;
-      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0,
+      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0, mine: !!c && ownRent(viewer, c.by),
                rent: r ? r.amount : 0, due: r ? r.since + (r.everyDays || 7) * 86400000 : 0, owing: owing };
     }).filter(Boolean).sort(function (a, b) { return a.name.localeCompare(b.name) || a.id.localeCompare(b.id); });
   }
-  function staffForgive(building, pid) {
+  function staffForgive(building, pid, viewer) {
+    if (ownRent(viewer, pid)) return { ok: false, said: 'Somebody else must forgive your rent.' };
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0], held = holderOf(building);
     if (!row) { return { ok: false, said: 'They owe nothing there now.' }; }
     var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null, owed = held && held.rent ? held.rent.owed : 0;
@@ -44305,7 +44350,7 @@ module.exports = {
       return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
     } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
   }
-  function officeBuildings(actorId,holds) {
+  function officeBuildings(actorId,holds,viewer) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
     Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
@@ -44317,7 +44362,7 @@ module.exports = {
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
-        owing:rentOwing(id,true),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
     });
     // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
     var market=g.__thornswoodStalls;
@@ -44379,7 +44424,7 @@ module.exports = {
                  // The people pages under Staff this person may open (staff-people.ts).
                  pages: anyStaff && g.__thornswoodStaffPeople ? g.__thornswoodStaffPeople.pagesFor(pid) : [],
                  steward: keeps.length > 0, staff: anyStaff, door: null, boards: [],
-                 buildings: keeps.length?officeBuildings(actorId,keeps):[],
+                 buildings: keeps.length?officeBuildings(actorId,keeps,pid):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: permitted('world') && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
@@ -44430,8 +44475,9 @@ module.exports = {
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
-                    // each with Rent paid beside them (#3895).
-                    owing: (ours || staff) ? rentOwing(building) : [] };
+                    // Only officers see debts. Another account handles their own rent (#4866).
+                    owing: (ours || staff) ? rentOwing(building, false, pid) : [],
+                    mine: !!(ours || staff) && !!held && ownRent(pid, held.by) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
       if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
@@ -47976,6 +48022,17 @@ module.exports = {
     });
   }
   var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  // #9580: the two marked end chests share a plain chest base. Match
+  // their references, never every small Dwarven chest in the room.
+  var BRONZE_REWARDS = {
+    'c76c9:skyrim.esm': { gold: [4, 8], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace']) },
+    '2a4126:thornswood-content.esp': { gold: [10, 20], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'steel sword', 'steel war axe', 'steel dagger']) }
+  };
+  function rollBronzeReward(tier, reward, rng) {
+    var weapon = reward.weapons[Math.floor(rng() * reward.weapons.length)];
+    return { tier: tier, gold: between(reward.gold, rng),
+      items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
+  }
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -48507,7 +48564,9 @@ module.exports = {
       whose boss is down is what that work asks for, whether or not the chest
       pays this press (its rest is the chest's, not the work's).
     */
-    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    if (boss && !(tier >= 2 && bossStanding(cell))) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
@@ -48522,7 +48581,6 @@ module.exports = {
     var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
-    var boss = BOSS_WORD.test(baseName);
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
     var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
@@ -48573,12 +48631,13 @@ module.exports = {
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
+      : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
     // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
     var freed = {};
     leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
     // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward ? uniqueFor(cell, tier, freed) : null;
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier, freed) : null;
     if (unique) {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
@@ -103442,11 +103501,26 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return {target,targetState};
   }
+  // A trader looks over its wares on every third pause at work (#9034).
+  // No furniture here: the actor stands on its own triangle. The fork
+  // remembers the event for later arrivals, so send the exit once, before
+  // the next walk or attack, rather than replaying it on each standing step.
+  function shopGesture(a,event) {
+    // A weapon drawn between state reads makes the engine refuse an idle.
+    // Missing one gesture must not take the trader out of service.
+    try {nativeCall('playNpcIdle',a.id,event);return true;}
+    catch(e) {if(stopped) throw e;return false;}
+  }
+  function endShopIdle(a) {
+    if(!a.shopIdle) return;
+    a.shopIdle=false;
+    shopGesture(a,'IdleForceDefaultState');
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
-    if(s.isStaggered) return;
+    if(s.isStaggered) {endShopIdle(a);return;}
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk
@@ -103458,6 +103532,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const summon=a.policy && a.policy.summon;
     const caster=summon ? humans.get(summon.caster) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
+      if(s.isDead || s.isDisabled) a.shopIdle=false;
+      else endShopIdle(a);
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
     }
@@ -103467,6 +103543,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
     // back after one (#8985).
+    if(a.shopIdle && (at>=a.dwell || !near.has(a.id) || !atWork(a,at) ||
+        s.cellOrWorld!==a.cell || !atPost(a,s.pos))) endShopIdle(a);
     if(!withinCell(a,s.pos,s.cellOrWorld)) {
       nativeCall('stopNpcMovement',a.id);a.paused=true;a.path=[];a.target=0;return;
     }
@@ -103605,6 +103683,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
       const route=flee || tn && reachable && pathTo(a,tn,destination,room);
       if(route) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -103700,6 +103779,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
       rot=[0,0,a.policy.work.facing];
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
+    if(!speed && a.mode==='ambient' && a.dwell>at && a.sequence%3===0 &&
+        a.shopPause!==a.dwell && !s.isWeapDrawn && near.has(a.id) && atWork(a,at) && atPost(a,pos) &&
+        typeof api.playNpcIdle==='function') {
+      a.shopPause=a.dwell;
+      a.shopIdle=shopGesture(a,'IdleExamine');
+    }
     if(speed) moved++;
     a.pos=pos;a.node=node;indexActor(a);
     // Written when it means something, a fight or a flight starting or
@@ -108907,7 +108992,7 @@ function questItemBlocked(baseId) {
     },
     rents: function (sub) {
       var w = (g.__thornswoodProperty || {}).staff, stalls = g.__thornswoodStalls;
-      return w ? { rows: w.rents(), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
+      return w ? { rows: w.rents(sub.pid), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
     },
     progression: progression,
     contracts: function () {
@@ -109024,7 +109109,7 @@ function questItemBlocked(baseId) {
     evict: { needs: 'claims', did: 'evict', why: true, run: function (a) { return W().unclaim('property', text(a.id, 100), a.why); } },
     ripen: { needs: 'claims', did: 'ripen plot', run: function (a) { var r = F().ripen(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
     clear: { needs: 'claims', did: 'clear plot', run: function (a) { var r = F().clear(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
-    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a) { return W().forgive(text(a.id, 100), Number(a.pid)); } },
+    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a, me) { return W().forgive(text(a.id, 100), Number(a.pid), me.pid); } },
     message: { needs: 'reports', did: 'message', run: function (a, me) {
       var to = Number(a.pid), them = actorOf(to), words = text(a.text);
       if (!them) { return { ok: false, said: 'They are not in the world now.' }; }

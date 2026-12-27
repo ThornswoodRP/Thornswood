@@ -81,8 +81,11 @@
     the one thing a mouse move asks of a page. The lit slot is lit by a
     click or a key and nothing else.
   */
+  // Change character reuses the page. Keep the choice above the last
+  // character's invitations, action bar and map date, but below the load
+  // screen. The gone rule releases it when play begins (#4615).
   var css = [
-    '#ts-select{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;',
+    '#ts-select{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;',
     'background:#0b0907;font:13px/1.5 "Segoe UI",Tahoma,sans-serif;color:#d9cfb4;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
     '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',

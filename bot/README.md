@@ -563,6 +563,18 @@ confirmed message IDs in `data\report-posts.json` and
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
 
+Copies made before #6803 had no saved message ID. Once per source, the first
+time a watcher reads that source whole, it reads the staff channel for its
+own posts before 25 Nov 2026 at 09:53:11 UTC, when #6803 merged. A post
+must have the source's heading and no receipt or copy reference (#4308).
+Unreadable or ambiguous posts are left alone and the scan stays incomplete.
+A copy of a row still held is written into the index as
+`old:<source>:<message id>` and goes when that row goes; one whose row is
+gone is deleted then. Every other post is left alone and counted in
+`bot.log`. `data\report-copies-looked.json` and
+`data\moderation-copies-looked.json` mark the look done, and only when
+nothing failed; otherwise it runs again at the next start.
+
 Before sending, each watcher saves a pending attempt with an opaque copy
 reference. That reference is the small footer on the staff message, without
 account or report IDs. A failed receipt save or an uncertain network answer

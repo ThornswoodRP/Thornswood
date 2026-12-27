@@ -99,11 +99,13 @@ namespace Thornswood
                 string setup = Path.Combine(Path.GetTempPath(), "thornswood-move-" + Guid.NewGuid().ToString("N").Substring(0, 12) + "-" + name);
                 Download("https://thornswood.net/file/" + name, setup);
                 string said;
-                string why = Signature.Refusal(setup, ExpectedSigner, out said);
+                Exception unopened;
+                string why = Signature.Refusal(setup, ExpectedSigner, out said, out unopened);
+                if (unopened != null) what = "the downloaded setup";
                 if (why.Length > 0)
                 {
                     TryDelete(setup);
-                    throw new Exception("The new launcher's setup that was downloaded " + why + " Nothing was installed.");
+                    throw unopened ?? new Exception("The new launcher's setup that was downloaded " + why + " Nothing was installed.");
                 }
 
                 // 4.
