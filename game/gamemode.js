@@ -29529,8 +29529,7 @@ log('gamemode loaded:',
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
       alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
                      waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
-                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
@@ -30034,9 +30033,12 @@ log('gamemode loaded:',
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield, Mounted,
-        Alteration, Conjuration and Backstab have no value the game sets, so
-        they are not here and take no point yet (waits, in TREE).
+        the game, where the client sets them. Dual wield, Mounted and
+        Alteration have no value the game sets, so they are not here and take
+        no point yet (waits, in TREE). Backstab and Conjuration take points
+        but are not here either: Backstab's is a hit mod (hitMods below), and
+        Conjuration's is how long a summon lasts, which the server sets
+        because it makes every summon (summonLength below, summons.ts).
       */
       onehanded:   { OneHandedMod: 5 },
       twohanded:   { TwoHandedMod: 5 },
@@ -30203,6 +30205,15 @@ log('gamemode loaded:',
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
     */
+    /*
+      HOW LONG A SUMMON LASTS (#9823). The drawing's "+5% summon length": a
+      point in Conjuration is a twentieth more of the summoning effect's own
+      duration. The server makes every summon and sends it away when its time
+      is up (summons.ts, #9538), so nobody's game sets this and everybody sees
+      the same summon for the same time. summonLengthOf below.
+    */
+    summonLengthPerPoint: 0.05,
+
     hitMods: {
       backstabPerPoint: 0.1,
       assassin:   { daggerSneakAttackMult: 3 },
@@ -32052,6 +32063,16 @@ log('gamemode loaded:',
     return out;
   }
 
+  /**
+    How many times its effect's own duration this character's summons last
+    (#9823): 1 and a twentieth a point in Conjuration, 1 for none.
+  */
+  function summonLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'conjuration') && Number(s.tree.conjuration)) || 0;
+    return n > 0 ? 1 + TUNING.summonLengthPerPoint * n : 1;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -32101,7 +32122,7 @@ log('gamemode loaded:',
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -115480,7 +115501,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   (mp.onSpellCast, skill-perks.ts calls cast below), each effect of the
   spell, scroll or staff enchantment is read; the first that summons a
   creature places that creature beside its caster, as a server actor every
-  game near draws, for the effect's own duration. Thornswood-Last.esp turns
+  game near draws, for the effect's own duration and a twentieth more for
+  each of its caster's points in Conjuration (#9823). Thornswood-Last.esp turns
   every summoning effect of the load order into one that summons nothing in
   anybody's own game (scripts/mods/Build-LastPlugin.py, item 11), keeping
   its creature, so the server's is the only one: an effect summons when its
@@ -115666,18 +115688,35 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     return { id: ref, why: '' };
   }
 
+  /*
+    How many times its effect's duration casterId's summon lasts: their
+    points in Conjuration (#9823, progression.ts summonLengthOf). A
+    character that cannot be read gives the effect's own time, and the log
+    says why.
+  */
+  function lengthOf(casterId) {
+    var C = g.__thornswoodCharacter, P = g.__thornswoodProgression;
+    if (!C || !P) { slog('the character blocks are not running, so', hex(casterId) + '\'s summon lasts its own time'); return 1; }
+    try { return P.summonLengthOf(C.stateOf(casterId)); }
+    catch (e) {
+      slog('the character of', hex(casterId), 'could not be read, so their summon lasts its own time:', e && e.message ? e.message : e);
+      return 1;
+    }
+  }
+
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
     if (!isOnline(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
     dismiss(casterId, 'its caster summoned again');
-    var made = place(casterId, summon.creature, summon.seconds * 1000);
+    var seconds = summon.seconds * lengthOf(casterId);
+    var made = place(casterId, summon.creature, Math.round(seconds * 1000));
     if (!made.id) {
       slog(hex(casterId), 'cast', hex(spellId), 'and its creature', hex(summon.creature), 'could not be made:', made.why);
       return;
     }
-    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
+    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', seconds, 's');
   }
 
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */

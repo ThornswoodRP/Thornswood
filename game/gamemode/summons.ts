@@ -23,7 +23,8 @@
   (mp.onSpellCast, skill-perks.ts calls cast below), each effect of the
   spell, scroll or staff enchantment is read; the first that summons a
   creature places that creature beside its caster, as a server actor every
-  game near draws, for the effect's own duration. Thornswood-Last.esp turns
+  game near draws, for the effect's own duration and a twentieth more for
+  each of its caster's points in Conjuration (#9823). Thornswood-Last.esp turns
   every summoning effect of the load order into one that summons nothing in
   anybody's own game (scripts/mods/Build-LastPlugin.py, item 11), keeping
   its creature, so the server's is the only one: an effect summons when its
@@ -209,18 +210,35 @@
     return { id: ref, why: '' };
   }
 
+  /*
+    How many times its effect's duration casterId's summon lasts: their
+    points in Conjuration (#9823, progression.ts summonLengthOf). A
+    character that cannot be read gives the effect's own time, and the log
+    says why.
+  */
+  function lengthOf(casterId) {
+    var C = g.__thornswoodCharacter, P = g.__thornswoodProgression;
+    if (!C || !P) { slog('the character blocks are not running, so', hex(casterId) + '\'s summon lasts its own time'); return 1; }
+    try { return P.summonLengthOf(C.stateOf(casterId)); }
+    catch (e) {
+      slog('the character of', hex(casterId), 'could not be read, so their summon lasts its own time:', e && e.message ? e.message : e);
+      return 1;
+    }
+  }
+
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
     if (!isOnline(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
     dismiss(casterId, 'its caster summoned again');
-    var made = place(casterId, summon.creature, summon.seconds * 1000);
+    var seconds = summon.seconds * lengthOf(casterId);
+    var made = place(casterId, summon.creature, Math.round(seconds * 1000));
     if (!made.id) {
       slog(hex(casterId), 'cast', hex(spellId), 'and its creature', hex(summon.creature), 'could not be made:', made.why);
       return;
     }
-    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
+    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', seconds, 's');
   }
 
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
