@@ -185,6 +185,11 @@ w.activate(BUCKET, CORVIN);
 eatAt(CORVIN, RIVER, 0.13);
 yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(RIVER)) === 0);
 
+// Corvin and Dagny have finished the resistance cases. They can log out
+// before the long waits for Brenna and Aldis (#6088).
+w.leave(CORVIN);
+w.leave(DAGNY);
+
 // ----------------------------------------------------------- C. caught, ill --
 // Indoors, out of the held snow, so the cold costs her nothing the sickness
 // is measured against. The server takes the room from her cell (#7805).
@@ -270,6 +275,8 @@ eatAt(FINN, RAW, 0.15);
 yes('F3 after its 10 minutes the guard is gone, and the same roll catches it (' + ills(FINN).join() + ')',
   ills(FINN).join() === 'food' && w.count(FINN, id(RAW)) === 0);
 
+w.leave(FINN);
+
 // --------------------------------------------------------------- G. chill --
 const coldFrom = rec(ALDIS).cold;
 yes('G1 Aldis has been at spent cold in the water, and the hour is counting (' + N().view(ALDIS).tempBand + ')',
@@ -291,12 +298,15 @@ yes('G4 a fire shakes it off (' + w.heardSince(ALDIS, heardAt).join(' | ') + ', 
 
 // ------------------------------------------------------------- H. restart --
 say(EIRIK, '/hurt Brenna fever');
+w.leave(EIRIK);
+w.leave(ALDIS);
 const fever2 = ill(BRENNA, 'fever');
 until(fever2.at + 30 * MIN + 15000);
 const r = w.restart();
 yes('H1 the server comes back up', r.loaded);
 steadySky();
-EVERYONE.forEach(w.arrive);
+// Only Brenna needs to sign back in for the two hours of fever ticks.
+w.arrive(BRENNA);
 w.run(30000);
 yes('H2 Brenna\'s bad fever is still on her and still bad (' + JSON.stringify(shown(BRENNA)) + ')',
   !!ill(BRENNA, 'fever') && ill(BRENNA, 'fever').at === fever2.at && shown(BRENNA).indexOf('Wound fever, bad') >= 0);
