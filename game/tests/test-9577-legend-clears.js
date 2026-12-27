@@ -82,6 +82,8 @@ const mp = standInEngine({
     return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   },
   set(id, key, v) {
+    // Standing up asks the dungeon rest (event-handlers.ts), which lets a Legend's dead up only as it fills.
+    if (key === 'isDead' && !v && actors[id].isDead && !g.__thornswoodLegends.isFilling(actors[id].cell)) return;
     if (key === 'isDead' || key === 'isDisabled' || key === 'locationalData') { actors[id][key] = v; return; }
     (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v));
   }
@@ -210,7 +212,7 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
     v.access === 'Whichever of Companions or Thieves Guild clears it last takes it as its base. It can be cleared once more, and then it closes for good.');
   legend = { state: 'open', left: '', factions: [] };
   yes('B: one of a single clear says nothing of it', !press().access);
-  yes('B: a chest there says when it fills', /legends\.resting\(legends\.placeOfRoom\(cell\)\) \?\s*' is empty until this Legend fills again\.'/.test(gm));
+  yes('B: a chest there says when it fills', /legends\.resting\(legends\.placeOfRoom\(cell\)\) \? ' until this Legend fills again\.'/.test(gm));
 }
 
 // ===================================================================== C

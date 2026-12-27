@@ -722,7 +722,13 @@
     var n = PLACES[place].clears - (record.runs[place] ? record.runs[place].count : 0);
     return n === 1 ? 'once more, and then it closes for good' : n + ' more times before it closes for good';
   }
+  // The Legend that is filling again now: dungeon-rest.ts keeps the fallen down until their place opens, and lets these up.
+  var filling = '';
   function standAll(place) {
+    filling = place;
+    try { standEach(place); } finally { filling = ''; }
+  }
+  function standEach(place) {
     var R = g.__thornswoodDungeonRest, loot = g.__thornswoodDungeonLoot, rooms = {};
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
@@ -843,7 +849,7 @@
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
     timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
-    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, isFilling: function (room) { return !!filling && placeOfRoom(room) === filling; }, placeOfRoom: placeOfRoom,
     // A faction's Legend (#8110).
     mayFight: mayFight, factionsOf: factionsOf, theFaction: theFaction, eitherFaction: eitherFaction,
     factionPlace: function (room) {

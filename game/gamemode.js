@@ -50750,8 +50750,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     read no place opens again, so there they stand up by their own time.
   */
   function holdsDown(actorId) {
-    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null;
-    return !!place && !place.waking && !builtRuns(place);
+    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null, l = g.__thornswoodLegends;
+    if (!place || place.waking || builtRuns(place)) return false;
+    // A Legend with more than one clear fills again by itself (legends.ts, #9577).
+    return !(l && l.isFilling && l.isFilling(room));
   }
   /* One that fights and is gone until its place opens, switched off or fallen: guild work that names it may be taken, and waits (kill-contracts.js). */
   function isAway(id) {
@@ -54838,7 +54840,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var n = PLACES[place].clears - (record.runs[place] ? record.runs[place].count : 0);
     return n === 1 ? 'once more, and then it closes for good' : n + ' more times before it closes for good';
   }
+  // The Legend that is filling again now: dungeon-rest.ts keeps the fallen down until their place opens, and lets these up.
+  var filling = '';
   function standAll(place) {
+    filling = place;
+    try { standEach(place); } finally { filling = ''; }
+  }
+  function standEach(place) {
     var R = g.__thornswoodDungeonRest, loot = g.__thornswoodDungeonLoot, rooms = {};
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
@@ -54959,7 +54967,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
     timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
-    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, isFilling: function (room) { return !!filling && placeOfRoom(room) === filling; }, placeOfRoom: placeOfRoom,
     // A faction's Legend (#8110).
     mayFight: mayFight, factionsOf: factionsOf, theFaction: theFaction, eitherFaction: eitherFaction,
     factionPlace: function (room) {
