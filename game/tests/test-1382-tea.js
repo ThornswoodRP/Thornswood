@@ -16,6 +16,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -80,11 +81,11 @@ const ids = {}; let next = 0x100;
 function idOf(d) { return ids[d] || 0; }
 const clock = { now: Date.UTC(2026, 9, 20, 18, 0, 0) };
 const store = {};
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
   set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-};
+});
 let N = null;
 try {
   N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',

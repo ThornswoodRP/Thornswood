@@ -1,6 +1,5 @@
 """The native content writer must spend one real milk item for one empty bottle."""
 import importlib.util
-import json
 from pathlib import Path
 import struct
 import unittest
@@ -44,8 +43,9 @@ class EmptyBottle(unittest.TestCase):
         self.assertLessEqual(len(description)+1, CONTENT.DESCRIPTION_MOST)
 
     def test_the_proven_bottle_maker_no_longer_needs_a_missing_maker_exception(self):
-        waiting = json.loads((ROOT/'scripts/dev/Check-Makers.waiting.json').read_text())['items']
-        self.assertFalse([r for r in waiting if r['desc'] == 'f2012:Skyrim.esm'])
+        waiting = ROOT/'scripts/dev/makers-waiting'
+        self.assertTrue(waiting.is_dir())
+        self.assertFalse((waiting/'f2012.Skyrim.esm.json').exists())
 
 
 if __name__ == '__main__':

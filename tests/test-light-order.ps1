@@ -336,7 +336,7 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     if ($r.Code -ne 0) { Write-Host $r.Text }
     $s = Settings $t
     Same '  the light plugins are left out and Menu Glue.esp, which masters one, is pruned, as before' (Leaves $s) ($masters5 + @('Water for ENB.esm', 'Thornswood-Content.esp', 'Skyrim Unbound.esp'))
-    Same '  the start point is Skyrim Unbound.esp at its place in the list, 7' ([string]$s.startPoints[0].worldOrCell) '0x0719BAD4'
+    Same '  the start point is the creation cellar, Thornswood-Content.esp at its place in the list, 6' ([string]$s.startPoints[0].worldOrCell) '0x0602A000'
 
     # An engine that loads them.
     $t = New-Tree 'light' (ServerRecord $true)
@@ -345,7 +345,7 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     if ($r.Code -ne 0) { Write-Host $r.Text }
     $s = Settings $t
     Same '  every plugin the game loads is listed, the Skyrim.ccc one included, each kind in its order' (Leaves $s) $so.Order
-    Same '  the start point is Skyrim Unbound.esp at its full index, 7, not its place in the list, 10' ([string]$s.startPoints[0].worldOrCell) '0x0719BAD4'
+    Same '  the start point is the creation cellar, Thornswood-Content.esp at its full index, 6' ([string]$s.startPoints[0].worldOrCell) '0x0602A000'
     Yes '  and Thornswood-Content.esp is said at its full index, 6' ($r.Text -match 'Thornswood-Content\.esp at index 6 \(0x06\)')
     Yes '  and it says how many light plugins it listed' ($r.Text -match '4 light plugin\(s\) listed, light index 0 to 3')
 

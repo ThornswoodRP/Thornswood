@@ -32,28 +32,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
 const front = read(process.env.FRONT || path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 const keysCs = read(path.join(REPO_DIR, 'launcher', 'app', 'Keys.cs'));
@@ -183,7 +166,7 @@ function inDir(f) {
   try { return f(); } finally { process.chdir(was); }
 }
 
-const mp = {
+const mp = standInEngine({
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -198,10 +181,10 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const box = {
   console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
   BENCH_BY_BASE: BENCH_BY_BASE, idOf: idOf,
   notify: function () { }, say: function () { },
   guard: function (n, f) { return f; },

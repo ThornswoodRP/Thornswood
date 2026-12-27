@@ -494,7 +494,10 @@ the chain of packs.
   before anything is written into the game; then they are put in place (a
   linked file is unshared first, as a pack does), the plugin list is settled,
   every `:gone:` path is taken out (a `removed` one is left alone when Vortex
-  deploys that path now, the rule `RemovePack` keeps), the kept copies follow,
+  deploys that path now and the file there is Vortex's own copy, the rule
+  `RemovePack` keeps; when the bytes there are still ours, as Thornswood's
+  TrueHUD.dll over the collection's is, ours goes and Vortex's copy comes back
+  from its mods folder, #8252), the kept copies follow,
   every pack on the feed is marked applied, and `Profile\release.txt` records
   the release. A record without `:record:files` (every release before #1050)
   is written down as `packs <sha256>` and the packs go in as before.
@@ -765,8 +768,7 @@ reads a feed that is not split the same as before, so the site can go first.
 
 ## Main and dev
 
-- **main** is written by a main Ship from Patrick's machine, or by a hotfix
-  Ship. It is also what `Set-Server.ps1`, `Set-Collection.ps1` and
+- **main** is written by a main Ship from Patrick's machine. It is also what `Set-Server.ps1`, `Set-Collection.ps1` and
   `Publish-Pack.ps1` edit.
 - **dev** is written by `Ship.ps1 -Channel dev` from any branch on any
   developer's machine; the last dev Ship wins. No Ship of either channel

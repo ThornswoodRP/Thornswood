@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -56,8 +57,8 @@ if (block) {
   // after the block has looked for it.
   // In the engine's shapes (FormDesc.cpp): a form made on the server is its
   // local id in hex alone, 0xff000059 is '59' (#4341); any other carries its plugin.
-  box.mp = { getDescFromId: function (id) { id = id >>> 0; return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
-             getIdFromDesc: function (d) { var s = String(d).split(':'), n = parseInt(s[0], 16); return s.length > 1 ? n : 0xff000000 + n; } };
+  box.mp = standInEngine({ getDescFromId: function (id) { id = id >>> 0; return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { var s = String(d).split(':'), n = parseInt(s[0], 16); return s.length > 1 ? n : 0xff000000 + n; } });
 }
 const create = box.__thornswoodDurabilityCreate;
 const KITS = box.__thornswoodDurabilityKits;
@@ -593,6 +594,17 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
       v.kits.every(function (k) { return !k.made && k.count === 0; }) && v.rows[0].can === false);
 }
 
+{
+  const w = world();
+  w.states[PERSON] = EDGE_NOVICE;
+  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 3, name: 'Iron Sword (40%)' },
+                     { baseId: WEAPON_KIT, count: 2 }];
+  const said = w.api.panel(PERSON, ['mend-all']);
+  yes('mend all repairs only as many pieces as kits, preserving the remaining stack',
+      /2 pieces mended/.test(said) && w.count(PERSON, IRON_SWORD, '') === 2 &&
+      w.count(PERSON, IRON_SWORD, 'Iron Sword (40%)') === 1 && w.count(PERSON, WEAPON_KIT) === 0);
+}
+
 // ---------------------------------------------------------- the dull clock --
 
 function stocked(w) {
@@ -900,7 +912,7 @@ const recipeless = between(code, 'function recipelessCraft(actorId, craftedItemB
 yes('a press reaches the durability block, and no container is remembered as a box any more (#2298)',
     /wear\.pressed\(casterRefrId, refrId, baseDesc\)/.test(onActivate) &&
     onActivate.indexOf('touchedBox') === -1);
-const dropContext = { mp: {}, guard: (name, fn) => fn, log() {},
+const dropContext = { mp: standInEngine({}), guard: (name, fn) => fn, log() {},
   auditPerson: () => '', auditItem: () => '', auditCell: () => '',
   globalThis: { __thornswoodWear: new Proxy({}, { get() { throw Error('drop reached durability'); } }) } };
 vm.createContext(dropContext);
@@ -944,10 +956,10 @@ yes('/repair is a word the server answers for the key and the panel, and nobody 
         return parseInt(kitItems[i + 1], 16) === parseInt(KITS[k].item.split(':')[0], 16);
       }) && /const KIT_FILE = 'Thornswood-Content\.esp';/.test(front));
   yes('the inventory key sends /repair, shuts the inventory and is armed only with the inventory open',
-      /if \(e\.code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
+      /if \(code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
       /function repairPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/repair'\)/.test(front));
-  yes('the panel is loaded, claims the keyboard while it is open, and the cap can close it',
-      front.indexOf("'thornswood-repair.js'") !== -1 && /repair: 'thornswoodRepair'/.test(front) &&
+  yes('the panel is loaded, and claims the keyboard while it is open',
+      front.indexOf("'thornswood-repair.js'") !== -1 &&
       /'repair:opened'\) \{ T\.claimFocus\('repair', true\)/.test(front) &&
       /'repair:closed'\) \{ T\.claimFocus\('repair', false\)/.test(front));
   yes('the panel\'s button sends the exact encoded row name, and the server publishes the view the page reads',

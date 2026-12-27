@@ -29,6 +29,7 @@
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -59,7 +60,7 @@ function rig() {
   const g = {};
   const types = {};
   types[ALE] = 'ALCH'; types[BREAD] = 'ALCH'; types[ROOT] = 'INGR';
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     lookupEspmRecordById: function (id) {
@@ -74,13 +75,13 @@ function rig() {
       if (!store[id]) { store[id] = {}; }
       store[id].v = v;
     }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
     'var FOODS = { items: { "34c5e:Skyrim.esm": { k: "ale" } } }; function idOf(d) { return parseInt(d, 16); }\n' +
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    require('./fixtures/form-desc-helpers') + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },
@@ -164,7 +165,7 @@ if (block !== null && smoke) {
         eaten: function (id, base) { calls.push([id, base]); return 'You have eaten enough.'; }
       }
     };
-    const mp = {};
+    const mp = standInEngine({});
     let ran = false;
     try {
       new Function('g', 'mp', 'guard', 'tell', 'swallowed', 'hlog', 'say',
@@ -209,14 +210,14 @@ if (block !== null && smoke) {
       const n = r.read(ME); n.temp = RAIN; r.put(ME, n);
       r.settle(ME);
     });
-    rolls.g.__thornswoodSeason.skyAdjust = function () { return { place: 'outdoors', sky: 'bb' }; };
+    rolls.g.__thornswoodSeason.skyAdjust = function () { return { place: 'outdoors', sky: 'bb:Sky.esm' }; };
     stays.clock.now += 20000; rolls.clock.now += 20000;
     stays.tick(); rolls.tick();
     const t1 = stays.read(ME).temp, t2 = rolls.read(ME).temp;
     yes('S1 the 20 seconds before the roll are charged at the rain they were spent in (' +
         t1.toFixed(3) + ' and ' + t2.toFixed(3) + ')', Math.abs(t1 - t2) < 1e-9 && Math.abs(t1 - RAIN) < 1e-9);
     const n = rolls.read(ME);
-    yes('S2 the roll moves them to the clear sky', n.place === 'outdoors' && n.sky === 'bb');
+    yes('S2 the roll moves them to the clear sky', n.place === 'outdoors' && n.sky === 'bb:Sky.esm');
     yes('S2 and starts the 3 minutes of wet from the rain\'s 34', n.wetFrom === rolls.clock.now && n.wetPlace === 34);
     rolls.clock.now += 90000;
     const mid = rolls.view(ME).tempTarget;

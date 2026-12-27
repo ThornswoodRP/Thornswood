@@ -6,15 +6,15 @@
   scripts\mods\Build-Generated.ps1 builds Thornswood's animation and body
   files in Thornswood's own folder and nowhere else, records them as
   Thornswood's, refuses while the folder is in use, and keeps the bodies
-  covered and unshaped. Issue #1247. Since #3715 the build is the launcher's
-  own (launcher\app\GeneratedBuild.cs), which runs it on each computer
-  before Play, and Build-Generated.ps1 runs that same code; so this holds the
-  launcher's build to all of it too, and no release carries what it builds.
+  covered and unshaped. Issue #1247. The build is launcher\app\GeneratedBuild.cs,
+  which Build-Generated.ps1 runs: from 27 Oct 2026 (#3715) every launcher ran
+  it before Play, and since 14 Dec 2026 (#4571) only Ship does, in the ship
+  root, and every release carries what it builds.
 
   WHY THIS EXISTS. Patrick, 29 Sep: the behavior files and BodySlide's body
   meshes are made in Thornswood's own folder; Steam's copy stays the person's
-  own. Patrick, 27 Oct (#3715): "The launcher makes all 45 files on each
-  computer", because they are other people's work. The behavior
+  own. Patrick, 14 Dec 2026 (#4571): "every pc does not keep building, we do
+  it": built once on the machine that ships, and shipped. The behavior
   files come from Pandora Behaviour Engine+, because Nemesis' -generate never
   starts its work. Most of Thornswood's folder is hard links to Vortex's
   copies, which the Steam copy links too, and a tool that writes in place
@@ -37,11 +37,11 @@
        the Steam copy and Vortex's staging byte and time identical; the bodies
        are covered; the preset names every slider at its default and no morph
        file is asked for; the record lists every file made and nothing of the
-       tools' own folders; Ship-Rules keeps them off every release, never
-       shipped and never removed
-    B  stale: the mod list, a file Pandora reads, a file BodySlide reads, the
-       build list, a built file changed, and no record, each make it stale;
-       Ship asks a dry run whether the collection can build them
+       tools' own folders; Ship-Rules ships them as Thornswood's
+    B  stale: a file Pandora reads, a file BodySlide reads, the build list, a
+       built file changed, and no record, each make it stale, and the mod list
+       does not; Ship asks a dry run whether the collection can build them,
+       then builds them when they are stale
     C  in use: Skyrim or the launcher run from the install: refused, nothing written
     D  never the Steam copy: a folder with Vortex's record in it, or the one the
        launcher made the folder from: refused, nothing written
@@ -55,6 +55,10 @@
     H  BodySlide writing into the game folder itself: refused
     I  what the last build made and this one did not: Vortex's copy put back
     J  a dry run writes nothing
+    K  Pandora loose in Data
+    L  the outfit projects: one set for each file (outfitPrefer, outfitPick,
+       or a stop naming the file), one BodySlide run whose preset names only
+       the underwear zaps at 0, the list of what they build, -OnlyIfStale
 
   Writes only under its own scratch folder.
 #>
@@ -270,11 +274,14 @@ static class BodySlide
                 if (!members.Contains(set.GetAttribute("name"))) continue;
                 var shapes = new List<string>();
                 foreach (XmlElement sh in set.SelectNodes("Shape")) shapes.Add(sh.InnerText);
-                // A zap at anything above 0 takes its shape off the mesh.
+                // A zap at anything above 0 takes its shape off the mesh. A
+                // slider the preset does not name is at the set's own default.
                 foreach (XmlElement sl in set.SelectNodes("Slider"))
                 {
                     double v;
-                    if (sl.GetAttribute("zap") == "true" && values.TryGetValue(sl.GetAttribute("name"), out v) && v > 0) shapes.Remove(sl.GetAttribute("name"));
+                    if (!values.TryGetValue(sl.GetAttribute("name"), out v))
+                        v = double.Parse(sl.GetAttribute("big") == "" ? "0" : sl.GetAttribute("big"), System.Globalization.CultureInfo.InvariantCulture);
+                    if (sl.GetAttribute("zap") == "true" && v > 0) shapes.Remove(sl.GetAttribute("name"));
                 }
                 XmlElement outFile = (XmlElement)set.SelectSingleNode("OutputFile");
                 string baseName = Path.Combine(Path.Combine(target, set.SelectSingleNode("OutputPath").InnerText), outFile.InnerText);
@@ -335,6 +342,23 @@ function New-Nif([string]$Path, [string[]]$Shapes) {
     [IO.File]::WriteAllBytes($Path, $ms.ToArray())
 }
 
+# The shape names of a nif New-Nif or the stand-in BodySlide wrote, Scene Root left out.
+function Get-NifShapes([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    $r = New-Object IO.BinaryReader([IO.File]::OpenRead($Path))
+    try {
+        while ($r.ReadByte() -ne 10) { }
+        [void]$r.ReadUInt32(); [void]$r.ReadByte(); [void]$r.ReadUInt32()
+        $blocks = $r.ReadUInt32(); [void]$r.ReadUInt32()
+        for ($k = 0; $k -lt 3; $k++) { [void]$r.ReadBytes($r.ReadByte()) }
+        $types = $r.ReadUInt16()
+        for ($k = 0; $k -lt $types; $k++) { [void]$r.ReadBytes($r.ReadUInt32()) }
+        [void]$r.ReadBytes(6 * $blocks)
+        $count = $r.ReadUInt32(); [void]$r.ReadUInt32()
+        $names = @(for ($k = 0; $k -lt $count; $k++) { [Text.Encoding]::ASCII.GetString($r.ReadBytes($r.ReadUInt32())) })
+        return @($names | Where-Object { $_ -ne 'Scene Root' })
+    } finally { $r.Dispose() }
+}
 function Put([string]$path, [string]$text) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
     [IO.File]::WriteAllText($path, $text, $utf8)
@@ -586,16 +610,16 @@ exit code $code"
     $shaOk = $true
     foreach ($f in $rec.Files) { if ((Get-FileHash -LiteralPath (Join-Path $game $f.Rel) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $f.Sha) { $shaOk = $false } }
     Yes 'A: each with the sha256 of what is in the folder' $shaOk
-    Yes 'A: and what it was built from: the build list, the mod list, Pandora''s files, BodySlide''s' (
-        $rec.Part('list') -and $rec.Part('plugins') -and $rec.Part('behaviors') -and $rec.Part('bodyslide') -and $rec.Game -eq $game)
+    Yes 'A: and what it was built from: the build list, Pandora''s files, BodySlide''s, and not the mod list, which neither tool reads' (
+        $rec.Part('list') -and -not $rec.Part('plugins') -and $rec.Part('behaviors') -and $rec.Part('bodyslide') -and $rec.Game -eq $game)
     Yes 'A: its work folder is gone' (-not (Test-Path -LiteralPath (Join-Path $own 'build-generated')))
     $state = Get-GeneratedState $root $list
     Yes 'A: and it reads back as current' ($state.Current)
 
     . (Join-Path $Repo 'scripts\release\Ship-Rules.ps1')
-    $machine = @($got | Where-Object { (Test-ShipGenerated $_) -and (Test-ShipMachine $_) })
-    Yes 'A: no release carries them: Ship-Rules counts every file the record has as built on each computer, never shipped and never removed (#3715)' (
-        $machine.Count -eq $want.Count)
+    $ours = @($got | Where-Object { (Test-ShipGenerated $_) -and (Test-ShipOurs $_) -and -not (Test-ShipMachine $_) -and -not (Test-ShipMadeHere $_) })
+    Yes 'A: every release carries them: Ship-Rules counts every file the record has as Thornswood''s, never a machine''s own (#4571)' (
+        $ours.Count -eq $want.Count)
     $col = Get-ShipOwnGameCollection (Join-Path $root 'Profile')
     Yes 'A: and still counts the rest of Vortex''s files as the collection''s, the tools among them' (
         $col.Contains('Data\meshes\ts\bench.nif') -and $col.Contains('Data\Pandora Behaviour Engine\Pandora Behaviour Engine+.exe') -and $col.Contains('Data\CalienteTools\BodySlide\BodySlide.exe'))
@@ -606,9 +630,9 @@ exit code $code"
     $keep = Text $plugins
     Put $plugins ($keep + "*NewMod.esp`r`n")
     $s = Get-GeneratedState $root $list
-    Yes 'B: a changed mod list makes it stale, and says so' (-not $s.Current -and ($s.Why -join ';') -match 'the mod list changed')
+    Yes 'B: a changed mod list leaves it current: neither tool reads it, and it rebuilt every file for nothing (14 Dec 2026)' ($s.Current)
     Put $plugins $keep
-    Yes 'B: put back, it is current again' ((Get-GeneratedState $root $list).Current)
+    Yes 'B: put back, it is current still' ((Get-GeneratedState $root $list).Current)
 
     $ft = Text (Join-Path $own 'files.txt')
     $line = @($ft -split "`r`n" | Where-Object { $_ -like '*|Data\Nemesis_Engine\mod\colis\info.ini' })[0]
@@ -641,21 +665,25 @@ exit code $code"
     Move-Item -LiteralPath ($record + '.aside') -Destination $record
     Yes 'B: and put back, current' ((Get-GeneratedState $root $list).Current)
     $readyText = [IO.File]::ReadAllText($Ready)
-    Yes 'B: Check-ShipReady asks nothing of them: no release carries them (#3715)' ($readyText -notmatch 'Get-GeneratedRows' -and $readyText -notmatch 'Generated\.ps1')
+    Yes 'B: Check-ShipReady asks nothing of them: Ship builds them itself' ($readyText -notmatch 'Get-GeneratedRows' -and $readyText -notmatch 'Generated\.ps1')
 
     # Ship's step, read out of Ship.ps1: a dry run of this script, which
     # writes nothing and starts no tool, says whether the collection installed
-    # here can build them. Every launcher builds them before Play.
+    # here can build them and which outfit files; then the build, when stale.
     $shipText = [IO.File]::ReadAllText($Ship)
-    $at = $shipText.IndexOf("Head 'Animation and body files'")
-    Yes 'B: Ship.ps1 has an Animation and body files step' ($at -gt 0)
+    $at = $shipText.IndexOf("Head 'Animation, body and outfit files'")
+    Yes 'B: Ship.ps1 has an Animation, body and outfit files step' ($at -gt 0)
     $buildAt = if ($at -gt 0) { $shipText.IndexOf('# ------------------------------------------------------------ node', $at) } else { -1 }
     $step = if ($at -gt 0 -and $buildAt -gt $at) { $shipText.Substring($at, $buildAt - $at) } else { '' }
     # Nothing to put back first since #4825: the number goes into the build as
     # -p:Version and no source file holds it (Unbump went).
     Yes 'B: it runs Build-Generated.ps1 -DryRun on this install''s folder, and stops on both channels when that stops' (
-        $step.Contains("& (Join-Path `$Here '..\mods\Build-Generated.ps1') -Root `$Root -DryRun -NoPause") -and
+        $step.Contains("& (Join-Path `$Here '..\mods\Build-Generated.ps1') -Root `$Root -DryRun -OutfitList `$outfitsHere -NoPause") -and
         $step -match "if \(\`$genExit -ne 0\) \{\s*Die " -and $step -notmatch '\$Dev')
+    Yes 'B: then builds them in the ship root when they are stale, and stops when that stops' (
+        $step.Contains("& (Join-Path `$Here '..\mods\Build-Generated.ps1') -Root `$Root -OnlyIfStale -NoPause") -and
+        $step.IndexOf('-OnlyIfStale') -gt $step.IndexOf('-DryRun'))
+    Yes 'B: and stops when the outfit files differ from records\generated-outfits.txt' ($step -match 'generated-outfits\.txt' -and $step -match '\$notListed\.Count -or \$notBuilt\.Count')
     $buildCall = $shipText.IndexOf("'Build-Launcher.ps1') -Root")
     $installCall = $shipText.IndexOf("'Install-Launcher.ps1')")
     $publish = $shipText.IndexOf("Publish-Update.ps1", $at + 1)
@@ -812,6 +840,92 @@ exit code $code"
     Move-Item -LiteralPath (Join-Path $work 'pandora-folder-aside') -Destination $inFolder
     $r = Invoke-Build @('-DryRun')
     Yes 'K: with it in Data twice (loose and in its folder), which one runs cannot be told, so it stops' ($r.Code -eq 1 -and $r.Out -match 'more than once')
+    # ======================================================== L: the outfit projects
+    # Every set of an outfit project is built as an outfit, one set for each
+    # file, in one BodySlide run whose preset names only the underwear zaps,
+    # at 0, so each set is otherwise at its own defaults and none takes its
+    # underwear off (Patrick, 14 Dec 2026, #4571; #405).
+    $outfitOsp = @'
+<SliderSetInfo version="1">
+    <SliderSet name="Robe">
+        <OutputPath>meshes\clothes\robe</OutputPath>
+        <OutputFile GenWeights="true">robef</OutputFile>
+        <Shape target="Robe">Robe</Shape>
+        <Shape target="Panty">Panty</Shape>
+        <Slider name="Waist" invert="false" small="0" big="0"/>
+        <Slider name="Panty" invert="false" small="0" big="0" zap="true"/>
+    </SliderSet>
+    <SliderSet name="Robe (Physics)">
+        <OutputPath>meshes\clothes\robe</OutputPath>
+        <OutputFile GenWeights="true">robef</OutputFile>
+        <Shape target="RobePhysics">RobePhysics</Shape>
+        <Shape target="Panty">Panty</Shape>
+        <Slider name="Waist" invert="false" small="0" big="0"/>
+        <Slider name="Panty" invert="false" small="100" big="100" zap="true"/>
+    </SliderSet>
+    <SliderSet name="Boots">
+        <OutputPath>meshes\clothes\boots</OutputPath>
+        <OutputFile GenWeights="true">bootsf</OutputFile>
+        <Shape target="Boots">Boots</Shape>
+        <Slider name="Hidden Strap" invert="false" small="100" big="100" zap="true"/>
+        <Shape target="Hidden Strap">Hidden Strap</Shape>
+    </SliderSet>
+</SliderSetInfo>
+'@
+    # Pandora back in its folder only, as before K.
+    foreach ($rel in $looseFiles) { foreach ($into in (Join-Path $steam "Data\$rel"), (Join-Path $game "Data\$rel")) { Remove-Item -LiteralPath $into -Force -ErrorAction SilentlyContinue } }
+    Put $manifest $keepManifest
+    Put (Join-Path $own 'files.txt') ((@((Text (Join-Path $own 'files.txt')) -split "`r`n" | Where-Object { $_ -notlike 'L|V|123|1|*' }) -join "`r`n"))
+    Put (Join-Path $game 'Data\CalienteTools\BodySlide\SliderSets\Outfits.osp') $outfitOsp
+    $withOutfits = '{ "pandora": { "patches": ["colis", "tdmh", "tdmlen", "tdmv"] }, "bodyslide": { "sets": ["CBBE 3BBB Amazing NeverNude", "HIMBO Body - Vanilla Nevernude"], "outfits": [], "outfitProjects": ["Outfits.osp"], "outfitPrefer": ["(Physics)"], "sliders": {} } }'
+    Put $list $withOutfits
+    $listFile = Join-Path $work 'outfits.txt'
+    $r = Invoke-Build @('-DryRun', '-OutfitList', $listFile)
+    if ($r.Code -ne 0) { Write-Host $r.Out }
+    Yes ('L: a dry run plans the outfits, one set for each file (exit {0})' -f $r.Code) ($r.Code -eq 0 -and $r.Out -match '2 outfit set\(s\) from Outfits\.osp' -and $r.Out -match '--preset "Thornswood outfits", for 2 outfit sets')
+    Yes 'L:   and says the one that takes its underwear off is built with it on' ($r.Out -match '1 of the outfit sets take the underwear off by default; the build keeps it on')
+    $listed = @(if (Test-Path -LiteralPath $listFile) { [IO.File]::ReadAllLines($listFile) | Where-Object { $_ -and -not $_.StartsWith('#') } })
+    Yes ('L:   and writes the files they build to the list it is given ({0})' -f ($listed -join ', ')) (
+        ($listed -join '|') -eq 'Data\meshes\clothes\boots\bootsf_0.nif|Data\meshes\clothes\boots\bootsf_1.nif|Data\meshes\clothes\robe\robef_0.nif|Data\meshes\clothes\robe\robef_1.nif')
+
+    [IO.File]::Delete($log)
+    $r = Invoke-Build @('-OnlyIfStale')
+    if ($r.Code -ne 0) { Write-Host $r.Out }
+    Yes ('L: a change of list is stale, and -OnlyIfStale builds (exit {0})' -f $r.Code) ($r.Code -eq 0 -and $r.Out -match 'out of date')
+    $bsLog = @((Log) -split "`r?`n" | Where-Object { $_ -like 'bodyslide *' })
+    Yes ('L: BodySlide ran three times: the two bodies, then every outfit at once ({0})' -f $bsLog.Count) (
+        $bsLog.Count -eq 3 -and $bsLog[2] -match '--groupbuild Thornswood outfits' -and $bsLog[2] -match '--preset Thornswood outfits')
+    $preset = [xml](Text (Join-Path $game 'Data\CalienteTools\BodySlide\SliderPresets\Thornswood.xml'))
+    $po = @($preset.SliderPresets.Preset | Where-Object { $_.name -eq 'Thornswood outfits' })[0]
+    Yes 'L: the outfits'' preset names only the underwear zap, at 0, big and small' (
+        $null -ne $po -and @($po.SetSlider).Count -eq 2 -and @($po.SetSlider | Where-Object { $_.name -ne 'Panty' -or $_.value -ne '0' }).Count -eq 0)
+    $groups = [xml](Text (Join-Path $game 'Data\CalienteTools\BodySlide\SliderGroups\Thornswood.xml'))
+    $go = @($groups.SliderGroups.Group | Where-Object { $_.name -eq 'Thornswood outfits' })[0]
+    Yes 'L: its group holds the Physics robe and the boots, not the plain robe that writes the same file' (
+        (@($go.Member | ForEach-Object { $_.name }) -join '|') -eq 'Robe (Physics)|Boots')
+    $robe = Get-NifShapes (Join-Path $game 'Data\meshes\clothes\robe\robef_1.nif')
+    Yes ('L: the robe is the Physics one, with its underwear on though the set takes it off by default ({0})' -f ($robe -join ', ')) (
+        ($robe -join '|') -eq 'RobePhysics|Panty')
+    $boots = Get-NifShapes (Join-Path $game 'Data\meshes\clothes\boots\bootsf_0.nif')
+    Yes ('L: a zap that is not underwear stays at the set''s own default ({0})' -f ($boots -join ', ')) (($boots -join '|') -eq 'Boots')
+    $rec = Read-GeneratedRecord $record
+    $got = @($rec.Files | ForEach-Object { $_.Rel })
+    Yes 'L: the record lists the outfit files with the rest' (@($listed | Where-Object { $got -notcontains $_ }).Count -eq 0)
+    $r = Invoke-Build @('-OnlyIfStale')
+    Yes 'L: and -OnlyIfStale again builds nothing' ($r.Code -eq 0 -and $r.Out -match 'already current, so nothing was built')
+
+    # A tie nothing settles stops, naming the file; outfitPick settles it.
+    Put $list $withOutfits.Replace('"outfitPrefer": ["(Physics)"], ', '')
+    $r = Invoke-Build @('-DryRun')
+    Yes 'L: two sets of one project writing one file, with nothing to choose between them, stop the build and name the file' (
+        $r.Code -ne 0 -and $r.Out -match 'Name one in bodyslide\.outfitPick' -and $r.Out -match [regex]::Escape('Data\meshes\clothes\robe\robef'))
+    Put $list $withOutfits.Replace('"outfitPrefer": ["(Physics)"], ', '"outfitPick": { "Data\\meshes\\clothes\\robe\\robef": "Robe" }, ')
+    $r = Invoke-Build @('-DryRun')
+    Yes 'L: outfitPick settles it' ($r.Code -eq 0 -and $r.Out -match '2 outfit set\(s\) from Outfits\.osp')
+    Put $list $withOutfits.Replace('"outfitPrefer": ["(Physics)"], ', '"outfitPick": { "Data\\meshes\\clothes\\robe\\robef": "Nobody" }, ')
+    $r = Invoke-Build @('-DryRun')
+    Yes 'L: a pick no set of that name answers stops' ($r.Code -ne 0 -and $r.Out -match "picks 'Nobody'")
+    Put $list $listText
 } finally {
     Remove-Item Env:\STANDIN_LOG -ErrorAction SilentlyContinue
     Get-Process -ErrorAction SilentlyContinue | Where-Object { ([string]$_.Path).StartsWith($work, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue

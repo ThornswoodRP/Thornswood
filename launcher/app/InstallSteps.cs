@@ -60,7 +60,8 @@ namespace Thornswood
     /// on the PC. The launcher's first start then shows InstallWindow, which
     /// asks what Thornswood-Setup.exe asked (the drive, the own folder, the
     /// four boxes) and runs this. Every line it says goes into the window and
-    /// into Profile\setup-log.txt; a stop is an InstallStop with the reason.
+    /// into Profile\setup-log.txt, except its own bookkeeping, which goes to
+    /// the log only (#4738); a stop is an InstallStop with the reason.
     ///
     /// It puts Thornswood on this machine. It does not put the game folder
     /// Thornswood plays out of on it. That is Root\Game, and the launcher
@@ -112,22 +113,78 @@ namespace Thornswood
         readonly Action<string> say;
         readonly Action<double> progress;
         readonly Func<string, bool> askYesNo;
+        readonly Func<bool> stopAsked;
+        readonly Action<string> onStep;
+        readonly Action<string> note;
 
         /// <summary>
         /// <paramref name="askYesNo"/> puts a question in a Yes or No box and
         /// says whether the answer was Yes. The steps ask it before they move
         /// anything of the person's that the setup did not make (#4705).
+        /// <paramref name="stopAsked"/> says whether Stop was pressed: the
+        /// steps stop at the start of the next step, or before the next file
+        /// of the copy, the points where a failure already stops them, so a
+        /// Stop leaves nothing a failure would not (#5272).
+        /// <paramref name="onStep"/> is told each step's name as it starts.
+        /// <paramref name="note"/> takes the install's own bookkeeping (what
+        /// was recorded for uninstalling, how long the copy took), which is
+        /// for staff reading the log and means nothing to the person watching
+        /// (#4738). The install window gives its log; a caller with one place
+        /// for lines gets these with the rest.
         /// </summary>
-        public InstallSteps(InstallChoice choice, Action<string> say, Action<double> progress, Func<string, bool> askYesNo)
+        public InstallSteps(InstallChoice choice, Action<string> say, Action<double> progress, Func<string, bool> askYesNo,
+                            Func<bool> stopAsked = null, Action<string> onStep = null, Action<string> note = null)
         {
             this.choice = choice;
             this.say = say;
             this.progress = progress;
             this.askYesNo = askYesNo;
+            this.stopAsked = stopAsked;
+            this.onStep = onStep;
+            this.note = note ?? say;
         }
+
+        /// <summary>The step that copies Thornswood's own files, nearly all of an install's time.</summary>
+        public const string CopyStep = "Installing the mods";
+
+        /// <summary>
+        /// What a Stop says happened, for the step it came in: the copy, or
+        /// the step about to start. StopIfAsked adds the next step.
+        /// </summary>
+        public static string StoppedLine(string step)
+        {
+            string where = step == CopyStep ? "while it copied Thornswood's own files" : "before \"" + step + "\"";
+            return "You pressed Stop, so the install stopped " + where + ".";
+        }
+
+        void StopIfAsked(string step)
+        {
+            if (stopAsked != null && stopAsked())
+                throw Die(StoppedLine(step) + $" Run {InstallPlace.SetupName} again to install Thornswood; it starts again from the beginning.");
+        }
+
+        /// <summary>Told after each file of the copy: how many are done, and of how many.</summary>
+        public Action<int, int> OnFiles;
+
+        /// <summary>The parts of the install in the order they run, by the name each says as it starts (Head).</summary>
+        public static readonly string[] Parts = { "Finding Skyrim", "The base game", CopyStep, "Settings", "Thornswood's own Skyrim folder", "Checking" };
 
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
         public int Bad, Later;
+
+        /// <summary>The checks at the end that failed, by the names their [MISS] lines give (#5274).</summary>
+        public readonly List<string> Missed = new List<string>();
+
+        /// <summary>
+        /// What an install whose checks at the end failed stops on, naming
+        /// each one (#5274), or null when none did. The log ends with this line, and the window shows it. Until #5274 both said only how
+        /// many failed, and which was left to the lines above.
+        /// </summary>
+        public string FailedLine()
+        {
+            if (Missed.Count == 0) return null;
+            return FailedWords(Missed);
+        }
 
         /// <summary>
         /// Thornswood's own game files, in the launcher's package: the folder
@@ -148,8 +205,13 @@ namespace Thornswood
 
         void Say(string s) { say(s); }
 
+        /// <summary>A line for the log only (the constructor's note).</summary>
+        void Note(string s) { note(s); }
+
         void Head(string m)
         {
+            StopIfAsked(m);
+            onStep?.Invoke(m);
             say("");
             say(m);
             say(new string('-', m.Length));
@@ -176,13 +238,10 @@ namespace Thornswood
         /// </summary>
         public static string MoveOldGameQuestion(string from, string to)
         {
-            return "There is an old Game folder from a previous install:\n" + from + "\n\n" +
-                   "The launcher would read it instead of your Steam copy of Skyrim, so it has to move " +
-                   "out of the way before Thornswood can be installed.\n\n" +
-                   "Move it now?\n\n" +
-                   "Yes moves it, with everything in it, to:\n" + to + "\n" +
-                   "Nothing in it is deleted, and you can delete it yourself once Thornswood starts properly.\n" +
-                   "No stops the install and leaves the folder where it is.";
+            return "Move the old Game folder? The launcher would read it instead of your Steam copy of Skyrim. Nothing in it is deleted.\n\n" +
+                   "From:\n" + from + "\n" +
+                   "To:\n" + to + "\n\n" +
+                   "Not now stops the install and leaves the folder where it is.";
         }
 
         /// <summary>
@@ -320,7 +379,7 @@ namespace Thornswood
                 {
                     Say("  Left where it is.");
                     throw Die("The old Game folder was left where it is, so nothing was installed. " +
-                              "Move or delete " + ownGame + " yourself, or run this again and answer Yes.");
+                              "Move or delete " + ownGame + " yourself, or run this again and let it be moved.");
                 }
                 try
                 {
@@ -380,7 +439,7 @@ namespace Thornswood
             Directory.CreateDirectory(ProfileDir);
 
             // ------------------------------------------------- the files
-            Head("Installing the mods");
+            Head(CopyStep);
             List<string> files = PayloadFiles(payload);
             CopyPayload(payload, files, gameDir);
             Say("  Done");
@@ -421,8 +480,8 @@ namespace Thornswood
         // in Profile\Payload, and the launcher's Make takes every file in it
         // into the folder as Thornswood's own (OwnGame.WithPayload). Its being
         // there at all is what tells the launcher the folder was chosen
-        // (Paths.OwnFirst). A Root an earlier install used keeps its Profile
-        // when Velopack's own uninstall takes the launcher off (#5820), so an
+        // (Paths.OwnFirst). A Root an earlier install used keeps its Payload
+        // when that uninstall kept the game copy (Uninstall.Targets), so an
         // install can find an older Payload here. Copying over it kept every
         // file the newer build no longer has, for Make to take into the game,
         // and with the folder not chosen this time the launcher still ran from
@@ -583,7 +642,7 @@ namespace Thornswood
                     foreach (string line in prepared)
                         if (SetupOwnership.TryPrepared(game, line, out _, out string stage, out _)) RemovePrepared(stage);
             }
-            Say("  " + owned.Count.ToString("n0", CultureInfo.InvariantCulture) + " files recorded, so uninstalling can take them back out");
+            Note("  " + owned.Count.ToString("n0", CultureInfo.InvariantCulture) + " files recorded, so uninstalling can take them back out");
         }
 
         Exception CopyFailed(string from, string dest, Exception e) =>
@@ -643,6 +702,7 @@ namespace Thornswood
             // one (#4538).
             Say(string.Format(CultureInfo.InvariantCulture, "  {0:n0} files, {1:n1} MB", files.Count, total / 1048576.0));
             long done = 0;
+            int copied = 0;
             var clock = Stopwatch.StartNew();
             // Thornswood's own folder, made or chosen: every new file is
             // copied into Profile\Payload-next before anything the install
@@ -665,6 +725,9 @@ namespace Thornswood
             {
                 foreach (string rel in files)
                 {
+                    // Before each file, where a copy that failed stops too:
+                    // the finally below puts the install back the same way.
+                    StopIfAsked(CopyStep);
                     string from = Path.Combine(payload, rel);
                     string dest = Path.Combine(to, rel);
                     try
@@ -703,6 +766,7 @@ namespace Thornswood
                     // The copy is nearly all of the time an install takes, so it
                     // is nearly all of the bar: 5 to 90 percent, by bytes.
                     progress(0.05 + 0.85 * (total > 0 ? (double)done / total : 1));
+                    OnFiles?.Invoke(++copied, files.Count);
                 }
                 whole = true;
             }
@@ -716,7 +780,7 @@ namespace Thornswood
             }
             if (owned == null) PublishStaged(staged, files, to);
             else DropOldPayload();
-            Say(string.Format(CultureInfo.InvariantCulture, "  installing the mods, {0:mm\\:ss}", clock.Elapsed));
+            Note(string.Format(CultureInfo.InvariantCulture, "  installing the mods, {0:mm\\:ss}", clock.Elapsed));
         }
 
         string StagingDir { get { return Path.Combine(ProfileDir, "Payload-next"); } }
@@ -779,7 +843,7 @@ namespace Thornswood
                 }
             }
             RemoveTree(staged);
-            if (n > 0) Say("  " + n + " linked file(s) replaced by copies of their own, so nothing was written through them");
+            if (n > 0) Note("  " + n + " linked file(s) replaced by copies of their own, so nothing was written through them");
             DropOldPayload();
         }
 
@@ -1039,6 +1103,74 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- checks
 
+        /// <summary>How a check at the end came out.</summary>
+        internal enum Check { Found, Later, Missing }
+
+        /// <summary>
+        /// What a check at the end says, for <paramref name="key"/> (its name
+        /// in Checks, which the log and the code use). Words somebody new to
+        /// modding can read, saying what the thing is and, when it is not here
+        /// yet, what brings it (#4738). Until then the window said
+        /// "[next] Address library  the collection installs this" and
+        /// "[MISS] Launcher": codes and modding names, on the status line a
+        /// screen reader reads aloud.
+        /// </summary>
+        internal static string CheckWords(string key, Check state)
+        {
+            bool found = state == Check.Found;
+            switch (key)
+            {
+                case "Game 1.6.1170":
+                    return found ? "  Skyrim is on build 1.6.1170, the one the server runs."
+                                 : "  Skyrim is on another build than 1.6.1170, the one the server runs. The launcher's Downgrade button fixes this.";
+                case "Script Extender":
+                    return found ? "  The script extender, which lets Skyrim load Thornswood, is in place."
+                                 : "  The script extender, which lets Skyrim load Thornswood, is not here yet. The mod collection brings it.";
+                case "Address library":
+                    return found ? "  The address library, which the script extender needs, is in place."
+                                 : "  The address library, which the script extender needs, is not here yet. The mod collection brings it.";
+                case "Multiplayer":
+                    return found ? "  Thornswood's online client is in place."
+                                 : "  Thornswood's online client is missing.";
+                case "Load order":
+                    if (found) return "  Skyrim's list of mods to load is in place.";
+                    return state == Check.Later
+                        ? "  Skyrim's list of mods to load is not here yet. Vortex writes it when it installs the mod collection."
+                        : "  Skyrim's list of mods to load is missing. Vortex writes it when it deploys the mod collection.";
+                case "Launcher":
+                    return found ? "  The launcher is in place."
+                                 : "  The launcher is missing from where it was installed.";
+            }
+            return "  " + key + (found ? " is in place." : " is missing.");
+        }
+
+        /// <summary>What a failed check is called in the install's last line.</summary>
+        static string CheckName(string key)
+        {
+            switch (key)
+            {
+                case "Multiplayer": return "Thornswood's online client";
+                case "Load order": return "Skyrim's list of mods to load";
+                case "Launcher": return "the launcher";
+                case "Game 1.6.1170": return "Skyrim build 1.6.1170";
+                case "Script Extender": return "the script extender";
+                case "Address library": return "the address library";
+            }
+            return key;
+        }
+
+        /// <summary>
+        /// The install's last line when checks failed: what is missing, by
+        /// name, and what to do. It said "1 check failed" and named nothing,
+        /// so the screenshot staff asked for showed no check (#4738).
+        /// </summary>
+        internal static string FailedWords(List<string> missing)
+        {
+            List<string> names = missing.ConvertAll(CheckName);
+            string list = names.Count == 1 ? names[0] : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
+            return "Thornswood is installed but not ready to play: " + list + (names.Count == 1 ? " is" : " are") +
+                   " missing. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
+        }
         void Checks(long targetExe)
         {
             Head("Checking");
@@ -1084,12 +1216,13 @@ namespace Thornswood
             if (!madeOwn) fromCollection.Add("Load order");
             Bad = 0;
             Later = 0;
+            Missed.Clear();
             foreach (KeyValuePair<string, bool> c in checks)
             {
-                if (c.Value) Say("  [ok]   " + c.Key);
+                if (c.Value) Say(CheckWords(c.Key, Check.Found));
                 else if (fromCollection.Contains(c.Key))
                 {
-                    Say("  [next] " + c.Key + "  the collection installs this");
+                    Say(CheckWords(c.Key, Check.Later));
                     Later++;
                 }
                 else if (c.Key == "Game 1.6.1170")
@@ -1097,20 +1230,21 @@ namespace Thornswood
                     // A wrong build is not a failed install: the launcher's
                     // Downgrade button fetches 1.6.1170 for Thornswood's own
                     // folder and leaves the Steam copy as it is (#1218).
-                    Say("  [next] " + c.Key + "  the launcher's Downgrade button fixes this");
+                    Say(CheckWords(c.Key, Check.Later));
                     Later++;
                 }
                 else
                 {
-                    Say("  [MISS] " + c.Key);
+                    Say(CheckWords(c.Key, Check.Missing));
                     Bad++;
+                    Missed.Add(c.Key);
                 }
             }
 
             Say("");
             if (Bad > 0)
             {
-                Say(Bad + " check" + (Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".");
+                Say(FailedLine());
                 return;
             }
             Say("Installed.");
@@ -1124,31 +1258,25 @@ namespace Thornswood
             Say($"Next, in {InstallPlace.LauncherName}:");
             if (downgrade)
                 Say("  " + step++ + ". Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.");
-            Say("  " + step++ + ". Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.");
+            Say("  " + step++ + ". Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows. It installs with Vortex, a free mod manager from Nexus Mods and a separate program: if you do not have it yet, download it from nexusmods.com/site/mods/1 first. Then switch Vortex to the profile the collection makes. The script extender and the address library come with it.");
             Say("  " + step++ + ". Press Connect Discord at the bottom of the left sidebar.");
             Say("  " + step + ". Press Play.");
-            // The animation and body files take minutes to build, the first
-            // time only, and were said nowhere in this window (#6339): Play
-            // needs Thornswood's own folder (OwnGameRequired), and the files
-            // are built in it, either after the launcher makes it by itself or
-            // at the first Play, which asks to make it (GeneratedHere.Ensure).
+            // Play needs Thornswood's own folder (OwnGameRequired), made
+            // either by the launcher by itself or at the first Play, which
+            // asks (#6339). The animation, body and outfit files come with
+            // the release since 14 Dec 2026, so nothing is built in it.
             Say("");
             if (choice.MakeOwnGame)
             {
                 Say("Once Vortex has deployed it, the launcher makes Thornswood's own");
                 Say("Skyrim folder by itself, then makes the rest from your game:");
-                Say("Thornswood-Last.esp, the plugin order, and the animation and body");
-                Say("files, which Pandora and BodySlide build in their own windows.");
-                Say("That takes a few minutes, the first time only.");
+                Say("Thornswood-Last.esp and the plugin order.");
                 Say("Then it takes a newer launcher if there is one and restarts once.");
                 Say("Nothing needs a press of Fix.");
             }
             else
             {
-                Say("The first Play asks to make Thornswood's own Skyrim folder, then");
-                Say("builds the animation and body files from your game, which Pandora");
-                Say("and BodySlide do in their own windows. That takes a few minutes,");
-                Say("the first time only.");
+                Say("The first Play asks to make Thornswood's own Skyrim folder.");
             }
             if (ownFirst || madeOwn) Say("Nothing was written into your Steam copy of Skyrim.");
             if (madeOwn) Say("Thornswood's own folder was updated in place.");

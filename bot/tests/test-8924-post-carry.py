@@ -23,6 +23,11 @@ Checked here, against the real carry_posts and the record it writes to disk:
     nothing twice, and GitHub refusing loses nothing;
   - an archived post, a post not filed yet, and a pass with nothing new ask
     GitHub for nothing.
+  - each file on a filed post's messages, up to the last one carried, is
+    kept on the box under the issue its words went onto, named by the
+    message's mark (#8937); a file Discord refuses is tried again on the
+    next pass; and a post carried before the bot kept files gets every
+    message's files on the next pass.
 
 Nothing leaves this machine. GitHub, Discord and the staff channel are
 stand-ins; the record is a file in a scratch folder.
@@ -59,6 +64,7 @@ def yes(what, cond):
 
 scratch = tempfile.mkdtemp(prefix='thornswood-8924-')
 bot.POSTS_FILE = os.path.join(scratch, 'forum-posts.json')
+bot.POST_FILES = os.path.join(scratch, 'post-files')
 logged, staff = [], []
 bot.log = lambda *a: logged.append(' '.join(str(x) for x in a))
 
@@ -82,7 +88,18 @@ BOT = types.SimpleNamespace(id=ME, bot=True, display_name='Thornswood')
 
 
 def msg(mid, text, author, files=0):
-    return types.SimpleNamespace(id=mid, content=text, author=author, attachments=[object()] * files)
+    return types.SimpleNamespace(id=mid, content=text, author=author,
+                                 attachments=[Att('shot %d.png' % k) for k in range(files)])
+
+
+
+class Att(object):
+    """An attachment as discord.py gives it: a name, a size, and read()."""
+    def __init__(self, filename, data=b'picture bytes'):
+        self.filename, self.data, self.size = filename, data, len(data)
+
+    async def read(self):
+        return self.data
 
 
 class Thread(object):
@@ -210,6 +227,14 @@ def carry(forums, now='2026-12-13T21:00:00Z'):
     return asyncio.run(go())
 
 
+def keep(forums):
+    rec = read()
+
+    async def go():
+        return await bot.keep_posts([(f, 'Tester report') for f in forums], rec, ME, save=save, said=said)
+    return asyncio.run(go())
+
+
 # The playtest post as the bot filed it, before the record kept the hash.
 play = Thread(POST, 'Main Playtest #12 (12-13)', 11, '1) sounds for 3 mins', tags=('In-Game',))
 body12 = sys.modules['bot_posts'].post_issue('test-findings', play.name, ['In-Game'], '1) sounds for 3 mins', 0,
@@ -262,6 +287,20 @@ r = read()['posts']
 yes('the record holds the last message carried and the first message\'s hash',
     r[str(play.id)]['carried'] == POST + 3 * step and r[str(play.id)]['first']
     and 'carrying' not in r[str(play.id)])
+yes('the carry keeps no file itself', not os.path.isdir(os.path.join(scratch, 'post-files')))
+asks.clear()
+kp = keep([findings])
+kept = sorted(os.listdir(os.path.join(scratch, 'post-files', '8907')))
+yes('keeping asks GitHub for nothing', asks == [])
+yes('the bot keeps a copy of each file on a carried message, under its issue (#8937)',
+    kp == [str(play.id)] and read()['posts'][str(play.id)]['kept_to'] == POST + 3 * step and
+    kept == [bot.file_name(bot.carry_mark(POST + 3 * step), k, 'shot %d.png' % (k - 1)) for k in (1, 2)])
+yes('a kept file is named by the message\'s mark, never a Discord id',
+    all(not re.search(r'\d{17}', n) for n in kept))
+yes('the comment says the copies can be brought down',
+    c and "'Read-PostFiles -Issue <this issue>'" in c[0])
+yes('a name from outside never becomes a path',
+    bot.file_name('m', 1, '..\\..\\evil/x.png') == 'm-1-_.._evil_x.png' and bot.file_name('m', 2, '') == 'm-2-file')
 yes('a post put on the board by hand carries nothing from before this began',
     7175 not in comments and r[str(kaltec.id)]['carried'] == bot.snowflake_at('2026-12-13T21:00:00Z'))
 yes('an archived post and a post not filed yet are not read', old.reads == 0 and fresh.reads == 0
@@ -310,7 +349,7 @@ print('Every issue of a post closed, then more is said on it')
 rec = read()
 rec['posts'][str(play.id)]['issues'] = {'8907': 'closed:completed'}
 save(rec)
-play.messages.append(msg(POST + 7 * step, '7) new thing after the fix', person(11)))
+play.messages.append(msg(POST + 7 * step, '7) new thing after the fix', person(11), files=1))
 got = carry([findings], '2026-12-13T21:40:00Z')
 new = [n for n in board if n > 9100]
 yes('what came later is filed as an issue of its own on the post',
@@ -329,6 +368,77 @@ async def answer():
 asyncio.run(answer())
 yes('the answer names the new issue', play.sent and ('#%d' % new[0]) in play.sent[-1])
 
+print('Discord refusing a file, then giving it')
+
+
+class Refused(discord.HTTPException):
+    def __init__(self):
+        Exception.__init__(self, 'Forbidden')
+        self.status, self.code, self.text = 403, 0, 'Forbidden'
+
+
+rec = read()
+rec['posts'][str(play.id)]['issues'] = {'8907': 'open'}
+save(rec)
+late = msg(POST + 8 * step, '8) see picture', person(11), files=1)
+late.attachments[0].filename = 'late.png'
+fails = [1]
+
+
+async def flaky():
+    if fails[0]:
+        fails[0] -= 1
+        raise Refused()
+    return b'late bytes'
+late.attachments[0].read = flaky
+play.messages.append(late)
+staff.clear()
+got = carry([findings], '2026-12-13T21:50:00Z')
+kp = keep([findings])
+yes('the message is carried, the refused file is said once, and keeping stops before it',
+    got == [8907] and '8) see picture' in comments[8907][-1]
+    and any('could not be kept on the box' in x for x in staff)
+    and read()['posts'][str(play.id)]['kept_to'] == POST + 7 * step)
+yes('a message carried onto a new issue keeps its files under that issue',
+    kp == [str(play.id)] and os.listdir(os.path.join(scratch, 'post-files', str(new[0])))
+    == [bot.file_name(bot.carry_mark(POST + 7 * step), 1, 'shot 0.png')])
+got = carry([findings], '2026-12-13T21:55:00Z')
+kp = keep([findings])
+yes('the next pass keeps it, and carries nothing again',
+    got == [] and kp == [str(play.id)] and read()['posts'][str(play.id)]['kept_to'] == POST + 8 * step
+    and 'carried_to' not in read()['posts'][str(play.id)]
+    and bot.file_name(bot.carry_mark(POST + 8 * step), 1, 'late.png')
+    in os.listdir(os.path.join(scratch, 'post-files', '8907')))
+reads_before = play.reads
+kp = keep([findings])
+yes('a pass with nothing new to keep reads no history', kp == [] and play.reads == reads_before)
+
+print('A post carried before the bot kept files')
+back = Thread(POST + 10 ** 13, 'Main Playtest #13', 11, '1) see shot', tags=('In-Game',))
+back.messages[0].attachments = [Att('first.png')]
+back.messages += [
+    msg(back.id + step, '2) and this', person(11), files=2),
+    msg(back.id + 2 * step, 'This is on the board.', BOT, files=1),
+    msg(back.id + 3 * step, '3) last one', person(11), files=1),
+    msg(back.id + 4 * step, '4) not carried yet', person(11), files=1),
+]
+rec = read()
+rec['posts'][str(back.id)] = {'forum': 'test-findings', 'title': back.name, 'at': '2026-12-13T19:40:00Z',
+                              'told': True, 'issues': {'8950': 'open'}, 'carried': back.id + 3 * step,
+                              'first': 'x', 'kept': True}
+save(rec)
+asks.clear()
+keep([Forum('test-findings', [back])])
+got8950 = sorted(os.listdir(os.path.join(scratch, 'post-files', '8950')))
+yes('every message carried before gets its files, under the issue they went onto',
+    got8950 == sorted([bot.file_name(bot.carry_mark(back.id), 1, 'first.png')]
+                      + [bot.file_name(bot.carry_mark(back.id + step), k, 'shot %d.png' % (k - 1)) for k in (1, 2)]
+                      + [bot.file_name(bot.carry_mark(back.id + 3 * step), 1, 'shot 0.png')]))
+yes('the bot\'s own messages and what is not carried yet keep nothing',
+    not any(bot.carry_mark(back.id + 2 * step) in n or bot.carry_mark(back.id + 4 * step) in n for n in got8950))
+yes('and the record says how far it kept, asking GitHub nothing',
+    read()['posts'][str(back.id)]['kept_to'] == back.id + 3 * step and asks == [])
+
 print('Pieces')
 yes('a carried mark holds no run of digits a Discord id could be',
     all(not re.search(r'\d{17}', bot.carry_mark(n)) for n in (1, 10 ** 18, POST)))
@@ -337,10 +447,11 @@ yes('snowflake_at gives the id Discord makes for that second',
 yes('filed_words reads back what an issue holds of the first message',
     bot.filed_words(body12) == bot._issue_text('1) sounds for 3 mins', 3000))
 yes('a long run of messages is split so each comment fits GitHub',
-    len(bot._carry_runs([(i, 'x' * 40000) for i in range(3)])) == 3)
+    len(bot._carry_runs([(i, 'x' * 40000, None) for i in range(3)])) == 3)
 src = harness_bot.source()
 yes('the watch carries each pass, between filing and answering',
-    re.search(r'await file_posts\(.*\n\s*await carry_posts\(.*\n\s*await answer_posts\(', src) is not None)
+    re.search(r'await file_posts\(.*\n\s*await carry_posts\(.*\n\s*await keep_posts\(.*\n\s*await answer_posts\(',
+              src) is not None)
 
 shutil.rmtree(scratch, ignore_errors=True)
 print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))

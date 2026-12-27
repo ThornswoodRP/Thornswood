@@ -32,6 +32,19 @@
   whatever happened, because what is pushed is the commit, not the edits
   beside it.
 
+  It also reads the message of every commit the push sends that no remote
+  branch has yet (the commits between the remote's tip and the pushed one,
+  or every commit not on a remote branch for a new branch), and refuses a
+  message with a Claude-Session: line, a link to a Claude session, or a
+  Co-Authored-By: line naming Claude, Cursor or Anthropic. WHY: Patrick's
+  answers on #3693 (no session links in the public history) and #5231 (only
+  the team and Dependabot on the Contributors list, which counts
+  co-authors). Nothing read commit messages before, so a cloud session that
+  wrote them, as its harness asks by default, put them on main through the
+  squash merge (#9015, 14 Dec 2026). A message is fixed before it is pushed:
+  git commit --amend for the last commit, or git reset --soft to the base
+  and one commit again.
+
   A commit from before #5291 has no Check-Parse.ps1, and its parse is said to
   be unchecked here rather than checked by a copy that is not its own.
 
@@ -54,10 +67,14 @@ function Say([string]$m) { Write-Host ('pre-push: ' + $m) }
 function Stop-Here([string]$m) { Say ('STOP. ' + $m); exit 2 }
 
 $shas = [System.Collections.Generic.List[string]]::new()
+# The commits whose messages this push sends for the first time.
+$sent = [System.Collections.Generic.List[string]]::new()
+function Add-Sent([string[]]$list) { foreach ($c in $list) { $c = "$c".Trim(); if ($c -and -not $sent.Contains($c)) { $sent.Add($c) } } }
 if ($Commit) {
     $s = (& git -C $Repo rev-parse --verify --quiet ($Commit + '^{commit}') 2>$null)
     if ($LASTEXITCODE -ne 0 -or -not $s) { Stop-Here ("git has no commit {0} here." -f $Commit) }
     $shas.Add($s.Trim())
+    Add-Sent @($s.Trim())
 } else {
     $lines = @()
     if ([Console]::IsInputRedirected) { $lines = @([Console]::In.ReadToEnd() -split "`r?`n" | Where-Object { $_.Trim() }) }
@@ -74,13 +91,52 @@ if ($Commit) {
         }
         $s = $s.Trim()
         if (-not $shas.Contains($s)) { $shas.Add($s) }
+        $remote = $parts[3]
+        $known = $false
+        if ($remote -notmatch '^0+$') {
+            $null = & git -C $Repo cat-file -e ($remote + '^{commit}') 2>$null
+            $known = ($LASTEXITCODE -eq 0)
+        }
+        # What no remote branch has yet: not on the ref being pushed to, and not
+        # on any other remote branch either. A branch that merged main sends
+        # main's commits past its own old tip, and they are already on GitHub,
+        # written and checked by whoever pushed them (#9215).
+        if ($known) { $new = @(& git -C $Repo rev-list $s --not $remote --remotes 2>$null) }
+        else { $new = @(& git -C $Repo rev-list $s --not --remotes 2>$null) }
+        if ($LASTEXITCODE -ne 0) { Stop-Here ("git could not list the commits {0} sends." -f $parts[0]) }
+        Add-Sent $new
     }
 }
 if (-not $shas.Count) { exit 0 }
 
+$failed = 0
+
+# The commit messages: no Claude session line or link, no Claude, Cursor or
+# Anthropic co-author (#3693, #5231).
+$banned = @(
+    @{ Rx = '(?im)^\s*Claude-Session:.*$'; Why = 'a Claude-Session line' },
+    @{ Rx = '(?i)\S*claude\.ai/code/session\S*'; Why = 'a link to a Claude session' },
+    @{ Rx = '(?im)^\s*Co-Authored-By:.*\b(Claude|Cursor|anthropic\.com)\b.*$'; Why = 'a co-author line naming Claude, Cursor or Anthropic' }
+)
+foreach ($c in $sent) {
+    $msg = ((& git -C $Repo log -1 --format=%B $c 2>$null) -join "`n")
+    $short = $c.Substring(0, 12)
+    $hits = @()
+    foreach ($b in $banned) {
+        $m = [regex]::Match($msg, $b.Rx)
+        if ($m.Success) { $hits += ('{0}: {1}' -f $b.Why, $m.Value.Trim()) }
+    }
+    if ($hits.Count) {
+        $failed++
+        foreach ($h in $hits) { Say ("{0}: its message has {1}" -f $short, $h) }
+        Say ("{0}: commit message FAILED, so this push stops here. Take those lines out of the message (git commit --amend for the last commit) and push again." -f $short)
+    } else {
+        Say ("{0}: commit message passed" -f $short)
+    }
+}
+
 $head = (& git -C $Repo rev-parse --verify --quiet HEAD 2>$null)
 $dirty = @(& git -C $Repo status --porcelain --untracked-files=no 2>$null)
-$failed = 0
 
 foreach ($sha in $shas) {
     $short = $sha.Substring(0, 12)

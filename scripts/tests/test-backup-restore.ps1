@@ -78,7 +78,7 @@ foreach ($f in $Nightly, $Unpack, $Restore, $Fetch) {
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 if (-not $OnWindows) {
-    Write-Host 'SKIP  the runs: the nightly backup stages under Windows'' TEMP and builds its paths with the \ separator, so it and its restore run only on Windows'
+    Write-Host 'SKIP  the runs: the nightly backup stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it and its restore run only on Windows'
     Done
 }
 $boxPs = Get-BoxPowerShell

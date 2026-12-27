@@ -36,9 +36,10 @@ What this holds:
       * the profile folders, SOURCE CODE.txt, the licence texts, and
         licences/ replaced whole (#421, #3099), and no applied.txt, which
         nothing reads since #5796 (#7234);
-      * the checks at the end: the script extender and the address library
-        are [next], a wrong build is [next] for the Downgrade button, a
-        missing multiplayer client is a [MISS] that fails the install;
+      * the checks at the end, in plain words (#4738): the script extender
+        and the address library come with the collection, a wrong build is
+        the Downgrade button's, a missing online client fails the install
+        and the last line names it;
       * the bar ends full;
   - the agreements: Install is on for exactly one of the sixteen ways the
     four boxes can be ticked; Profile/accepted.json has the time, each page's
@@ -49,7 +50,7 @@ What this holds:
   - the window: four boxes that start unticked with the agreed words, a link
     to each page, Install off until all four are ticked, no close while
     installing, Skyrim's drive first and C:\\Thornswood only without one, a
-    second ask on another drive, the own folder card in Settings' own words,
+    refusal on another drive, the own folder box in Settings' own words,
     no colour of its own (#2851);
   - the launcher reads what the card writes (Config.cs), reads no MakeOwnGame
     as ticked, and makes the folder without its question when MakeOwnGame is
@@ -72,6 +73,22 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP = ROOT / 'launcher' / 'app'
+
+# What the checks at the end say (InstallSteps.CheckWords and FailedWords, #4738).
+GAME_LATER = "  Skyrim is on another build than 1.6.1170, the one the server runs. The launcher's Downgrade button fixes this."
+SKSE_LATER = '  The script extender, which lets Skyrim load Thornswood, is not here yet. The mod collection brings it.'
+ADDR_LATER = '  The address library, which the script extender needs, is not here yet. The mod collection brings it.'
+CLIENT_OK = "  Thornswood's online client is in place."
+CLIENT_MISS = "  Thornswood's online client is missing."
+LOAD_OK = "  Skyrim's list of mods to load is in place."
+LOAD_LATER = "  Skyrim's list of mods to load is not here yet. Vortex writes it when it installs the mod collection."
+LOAD_MISS = "  Skyrim's list of mods to load is missing. Vortex writes it when it deploys the mod collection."
+CLIENT_FAILED = ("Thornswood is installed but not ready to play: Thornswood's online client is missing. "
+                 'Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).')
+COLLECTION_STEP = ('  2. Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows. '
+                   'It installs with Vortex, a free mod manager from Nexus Mods and a separate program: if you do not have it yet, '
+                   'download it from nexusmods.com/site/mods/1 first. Then switch Vortex to the profile the collection makes. '
+                   'The script extender and the address library come with it.')
 
 passed = 0
 failed = 0
@@ -176,24 +193,24 @@ for words in ['I am 18 or over. Thornswood is an adult server.',
 check('the three pages are terms, privacy and rules on the site',
       '"terms", "privacy", "rules"' in agree and re.search(r'"https://thornswood\.net"', agree) is not None)
 check('every box starts unticked', 'IsChecked = false' in win)
-check('Install starts switched off', re.search(r'Content = "Install", IsEnabled = false', win) is not None)
+check('Install starts switched off', re.search(r'btnGo = BigButton\("Next", "main"\);\s*btnGo\.IsEnabled = false;', win) is not None)
 check('each box looks at the gate again on every tick and untick',
       win.count('IsCheckedChanged += delegate { Gate(); }') >= 2)
 check('the gate turns Install on only when all four are ticked',
       'all[0] = chkAge.IsChecked' in win and 'InstallAgreements.AllTicked(all)' in win)
 check('each page has a link beside its box that opens the site page',
-      'OpenPage(InstallAgreements.Site + "/" + page)' in win and 'new HyperlinkButton' in win)
+      'OpenPage(InstallAgreements.Site + "/" + site)' in win and 'new HyperlinkButton' in win)
 check('the one process the window starts is a site page, checked first',
       re.search(r'IsSitePage\(url\)\) return;\s*try \{ Process\.Start', win) is not None
       and win.count('Process.Start') == 1)
 check('the window will not close while installing',
-      re.search(r'if \(!installing\) return;.*?e\.Cancel = true;', win, re.S) is not None)
+      re.search(r'if \(!installing\)\s*\{.*?return;.*?e\.Cancel = true;', win, re.S) is not None)
 check('it starts on the drive Skyrim is on, found the way the launcher finds it',
       'Steam.SkyrimPath()' in win and 'InstallPlace.StartRoot(skyrimDrive)' in win)
 check('C:\\Thornswood only when there is no Skyrim', '@"C:\\Thornswood"' in place
       and re.search(r'IsNullOrEmpty\(skyrimDrive\)\) return @"C:\\Thornswood"', place) is not None)
-check('another drive asks once more and does not refuse',
-      'Ask.YesNo(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
+check('another drive is refused, in the words the window already shows (#9224)',
+      'Ask.Tell(InstallPlace.SaySkyrim(skyrimDrive, root, out _)' in win and 'OtherDriveQuestion' not in win + place)
 check('another drive is said in the colour for what will not work', 'colour = "Bad";' in place)
 check('the window holds no colour of its own (#2851)',
       not re.search(r'#[0-9A-Fa-f]{6}\b|Colors\.|Color\.From|Color\.Parse|new SolidColorBrush', win)
@@ -204,12 +221,10 @@ check('the steps refuse to install with no note of what was accepted',
       'Thornswood Setup' in place and '{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
 check('the install folder is recorded only once it finished',
       re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root, recordFile \?\? InstallPlace\.RecordFile\);', win) is not None)
-check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Everything it said is below, and saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
+check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Open Show the log to read everything it said. The log is saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
 
-# The own folder card says what the launcher's Settings says.
-about = 'Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on.'
-settings = [p for p in list((ROOT / 'launcher').glob('*.xaml')) + list((ROOT / 'launcher').rglob('*.axaml')) if about in read(p)]
-check('the own folder card has the words of Settings, Maintenance', about in src.get('InstallWindow.cs', '') and len(settings) > 0)
+# Unticked, the box says what that costs on Skyrim's drive; ticked, nothing.
+check('the own folder box says what turning it off needs', 'InstallPlace.SayOwnGame' in win and '"Off: also needs about "' in place)
 check('the tick box says what Settings says', 'Give Thornswood a Skyrim folder of its own' in win)
 check('the own folder box starts ticked (Patrick, 12 Nov)',
       re.search(r'chkOwn = Box\("Give Thornswood a Skyrim folder of its own"[^;]*;\s*chkOwn\.IsChecked = true;', win) is not None)
@@ -231,8 +246,8 @@ check('the game is asked before anything is sent to it (#4705)', sky.find('askYe
 check('every Kill sits after the Yes or No', sky.find('.Kill(') > sky.find('askYesNo(') > 0)
 check('No stops with nothing installed', 'Skyrim is still open, so nothing was installed and nothing was ' in sky)
 check('the question names what runs and what each answer does',
-      all(w in sky for w in ['Skyrim is still running (', 'Yes ends it', 'No stops the install and changes nothing']))
-check('the question is a Yes or No box on the window', 'Ask.YesNo(q, Title_, Ask.Icon.Warning)' in win)
+      all(w in sky for w in ['It is still running (', 'Not now stops the install and changes nothing.', 'Not now stops the install and leaves it running.']))
+check('the question is a Yes or No box with action labels on the window', 'Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")' in win)
 check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugger|Debugger\.IsAttached', allcode))
 
 # A copy that fails stops, naming both folders (#2201).
@@ -285,7 +300,7 @@ static class Driver
             }
             else if (a[0] == "agree")
             {
-                w.WriteString("json", InstallAgreements.Json(new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc), new string[] { "aa", "", null }));
+                w.WriteString("json", InstallAgreements.Json(new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc), new string[] { "aa", "", null }, new DateTime(2026, 11, 1, 12, 0, 4, DateTimeKind.Utc)));
                 w.WriteStartArray("gate");
                 for (int m = 0; m < 16; m++)
                 {
@@ -483,20 +498,20 @@ else:
         check('the load order comes from Vortex when the package has none', '  Load order comes from Vortex, nothing to install here.' in r['lines'])
         check('a wrong build is said up front and is the Downgrade button\'s at the end',
               '  This Skyrim is not build 1.6.1170, which is the one the server runs.' in r['lines']
-              and "  [next] Game 1.6.1170  the launcher's Downgrade button fixes this" in r['lines'])
+              and GAME_LATER in r['lines'])
         check('the script extender and the address library are the collection\'s, next',
-              '  [next] Script Extender  the collection installs this' in r['lines']
-              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == (3 if load_order else 4),
+              SKSE_LATER in r['lines']
+              and ADDR_LATER in r['lines'] and r['later'] == (3 if load_order else 4),
               r['lines'] + ['later: ' + str(r['later'])])
-        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines']
-              and ('  [ok]   Load order' if load_order else '  [next] Load order  the collection installs this') in r['lines'], r['lines'])
+        check('the online client and the load order are checked', CLIENT_OK in r['lines']
+              and (LOAD_OK if load_order else LOAD_LATER) in r['lines'], r['lines'])
         check('it ends with the launcher\'s steps in the launcher\'s order, Downgrade first for a wrong build (#4496)',
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
               'Installed.' in r['lines']
               and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in Thornswood:',
                                     '  1. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.',
-                                    '  2. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.',
+                                    COLLECTION_STEP,
                                     '  3. Press Connect Discord at the bottom of the left sidebar.',
                                     '  4. Press Play.', '']
               and r['lines'][-1] == 'Opening Thornswood now.')
@@ -525,7 +540,7 @@ else:
         check('chosen: MakeOwnGame and the Vortex folder go into config.json',
               cfg.get('MakeOwnGame') is True and cfg.get('VortexGame') == str(vortex))
         check('chosen: the launcher reads it as making the folder without asking', run('config', root / 'config.json')['makeOwnGame'] is True)
-        check('chosen: the multiplayer client is read from Profile/Payload', '  [ok]   Multiplayer' in r['lines'])
+        check('chosen: the online client is read from Profile/Payload', CLIENT_OK in r['lines'])
         check('chosen: it says nothing was written into the Steam copy', 'Nothing was written into your Steam copy of Skyrim.' in r['lines'])
 
         root, pkg, steam, game = fixture('badvortex')
@@ -550,7 +565,7 @@ else:
             # Once the own folder is made, Vortex has deployed, so no plugin
             # list is a broken install (#4680).
             check('made, with no load order on this PC: that is a failed check, said, and not called installed',
-                  '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
+                  LOAD_MISS in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
         # -- replace two linked names in a made folder, with and without a copy error
         def linked_replacement(name):
@@ -621,18 +636,26 @@ else:
         # -- a missing client fails the install with a screenshot line
         root, pkg, steam, game = fixture('nomp', mp=False)
         r = run('install', root, pkg, steam, game, '0', '')
-        check('a missing multiplayer client is a [MISS] that fails it',
-              r['bad'] == 1 and '  [MISS] Multiplayer' in r['lines']
-              and '1 check failed. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).' in r['lines'])
+        check('a missing online client fails it, and the last line names it',
+              r['bad'] == 1 and CLIENT_MISS in r['lines']
+              and CLIENT_FAILED in r['lines'], r['lines'])
 
         # -- the agreements
         a = run('agree')
         check('Install is on for exactly one of the sixteen ways the four boxes can be ticked',
               a['gate'] == [False] * 15 + [True])
         rec = json.loads(a['json'])
-        check('accepted.json has the time, the three pages and the about line, and nothing else',
-              sorted(rec) == ['about', 'accepted', 'pages'] and rec['accepted'] == '2026-11-01T12:00:00Z'
-              and sorted(rec['pages']) == ['privacy', 'rules', 'terms'])
+        check('accepted.json has the time, the age statement, the three pages, when they were read and the about line, and nothing else',
+              sorted(rec) == ['about', 'accepted', 'age', 'pages', 'pagesRead'] and rec['accepted'] == '2026-11-01T12:00:00Z'
+              and sorted(rec['pages']) == ['privacy', 'rules', 'terms'] and rec['pagesRead'] == '2026-11-01T12:00:04Z')
+        age_words = re.search(r'AgeWords = "([^"]+)"', agree).group(1)
+        check('the age box is recorded as the statement that was ticked, when it was, with nothing about the person (#4417)',
+              rec['age'] == {'statement': age_words, 'ticked': '2026-11-01T12:00:00Z'})
+        terms_md = read(ROOT / 'site' / 'data' / 'site' / 'terms.md')
+        check('the terms page says the installer\'s age box is kept as a record, as the record does',
+              'the checkbox in the installer, are kept as a record of a statement' in terms_md)
+        check('the about line says when the pages were read, not that it was when Install was pressed',
+              'served it at pagesRead' in rec['about'] and 'when Install was pressed' not in rec['about'])
         check('each page is recorded with its address and hash, empty when the site did not answer',
               rec['pages']['terms'] == {'url': 'https://thornswood.net/terms', 'sha256': 'aa'}
               and rec['pages']['privacy']['sha256'] == '' and rec['pages']['rules']['sha256'] == '')

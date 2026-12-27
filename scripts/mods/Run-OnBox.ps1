@@ -40,8 +40,9 @@
   WHAT GOES UP. The commit, never the working tree: the tools, the plugins
   and the tables they read (scripts\mods, scripts\dev, game\content,
   game\data, records, layout.json, and every other file a builder of
-  scripts\mods\content-tables.json reads, uses or writes, game\gamemode.js
-  and the K panel's book in game\ui among them) as one artifact
+  scripts\mods\content-tables.json reads, uses or writes, the gamemode's
+  source in game\gamemode and the K panel's book in game\ui among them) as
+  one artifact
   (Artifact.ps1, #459), so
   an uncommitted change under those folders refuses the run before the box
   is asked anything. Commit it first; what ran is then a commit anyone can

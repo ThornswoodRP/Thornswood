@@ -12,15 +12,18 @@ is not going to get done.
   merged with its test task and waits on a main release), or Done (closed).
 - **area:** labels say which part of the project it is.
 - **needs: patrick** marks what waits on Patrick.
-- **anyone can start** marks work that needs nobody in particular.
+- Check the claims and open pull requests before picking up a card.
 - Each issue says where the problem lives, what is known, the steps as a
   checklist, the commands, when it is done, and the traps.
 
 ## Working on it
 
-- Assign yourself when you start, and move the card to In Progress.
+- Assign yourself when you start. A `claimed:` label or an open pull request
+  that names the issue moves its card to In Progress. The board reads these
+  directly. Leave the old `board:` labels off.
 - Found something new? Open an issue with the Work for the team form and give it
-  the Order of where it belongs (52.5 between 52 and 53 is fine), not the end.
+  the `order: 52.5` label to place it between 52 and 53, for example. The board
+  copies the number to Order and takes the label off.
 - Something that fits an existing issue goes on that issue as an edit or a
   comment, not a second issue.
 - Write down what was measured and what is left, not just that you looked.

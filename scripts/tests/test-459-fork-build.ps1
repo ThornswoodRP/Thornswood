@@ -33,7 +33,9 @@
        (as a checkout made after it is): both records are written and hold
        the build to the commit's time, not the checkout's dates; without it
        the same build warns that its sources are newer; and a build written
-       before the commit was made is refused by both.
+       before the commit was made is refused by both. Each recorded twice is
+       the same record byte for byte, so a second engine.yml run of one commit
+       hands back the records the first did (#4600).
 
   Writes only under a temp folder, which it removes. Needs git; part 3 also
   node and yarn (it skips that part, saying so, without them). Connects to
@@ -295,6 +297,12 @@ try {
         Yes 'with -BuiltBy, the server is recorded, held to the commit''s time and not the checkout''s dates' ($r.Code -eq 0 -and $rec -and [string]$rec.source.commit -eq $commit -and
             $r.Out -match 'built by https://github\.com/ThornswoodRP/skymp/actions/runs/42' -and $r.Out -notmatch 'newer than the binary')
         Yes '  and builtUtc is the binary''s own time' ($rec -and ([string]$rec.builtUtc -eq '2026-10-16T13:00:00Z' -or ($rec.builtUtc -is [DateTime] -and $rec.builtUtc.ToUniversalTime() -eq $built)))
+        # #4600: nothing in a record is of the day it is written. The build is
+        # of 16 Oct 2026, so a second day in the text is the recorder's.
+        $days = { param($p) @([regex]::Matches([IO.File]::ReadAllText($p), '\d{4}-\d\d-\d\d') | ForEach-Object { $_.Value } | Sort-Object -Unique) -join ' ' }
+        $first = [IO.File]::ReadAllText($srvOut)
+        $r = Run-Script 'scripts\release\New-ServerBuildRecord.ps1' @('-Dist', $dist, '-Clone', $fk, '-Out', $srvOut, '-BuiltBy', $run)
+        Yes '  and recorded again it is the same record, with no day in it but the build''s' ($r.Code -eq 0 -and [IO.File]::ReadAllText($srvOut) -ceq $first -and (& $days $srvOut) -eq '2026-10-16')
         # Papyrus the build compiled: newer than the commit, older than this checkout's .psc.
         Put (Join-Path $fk 'build\skymp5-scripts\pex\ActiveMagicEffect.pex') 'compiled here'
         Put (Join-Path $dist 'data\scripts\ActiveMagicEffect.pex') 'compiled here'
@@ -315,6 +323,10 @@ try {
         $crec = if (Test-Path -LiteralPath $cliOut) { [IO.File]::ReadAllText($cliOut) | ConvertFrom-Json } else { $null }
         Yes 'with -BuiltBy, the client is recorded, held to the commit''s time, with no stale warning' ($r.Code -eq 0 -and $crec -and $commit.StartsWith([string]$crec.forkCommit) -and
             $r.Out -match 'built by https://github\.com/ThornswoodRP/skymp/actions/runs/42' -and $r.Out -notmatch 'newer than the build')
+
+        $first = [IO.File]::ReadAllText($cliOut)
+        $r = Run-Script 'scripts\release\New-ClientBuildRecord.ps1' @('-Dist', $cd, '-Clone', $fk, '-Out', $cliOut, '-BuiltBy', $run)
+        Yes '  and recorded again it is the same record, with no day in it but the build''s' ($r.Code -eq 0 -and [IO.File]::ReadAllText($cliOut) -ceq $first -and (& $days $cliOut) -eq '2026-10-16')
 
         # Written before the commit was made: not a build of it.
         $early = [DateTime]::Parse('2026-10-16T11:00:00Z', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal)

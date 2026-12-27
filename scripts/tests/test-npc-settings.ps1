@@ -49,6 +49,8 @@ if (-not $RepoDir) { $RepoDir = $Here }
 . (Join-Path $RepoDir 'scripts\release\Read-JsonFile.ps1')
 . (Join-Path $RepoDir 'scripts\deploy\ServerOrder.ps1')
 $script:fullIndexDef = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
+$script:startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+                   'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
 
 $script:pass = 0
 $script:fail = 0
@@ -91,7 +93,7 @@ $section = $dg.Substring($from, $to - $from)
 
 # The plugin names are the real kind: spaces, an apostrophe, an .esm and .esp.
 $plugins = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm',
-             "JK's Whiterun's Outskirts.esp", 'Skyrim Unbound.esp')
+             "JK's Whiterun's Outskirts.esp", 'Thornswood-Content.esp')
 
 function Invoke-Section([string]$dist, [string]$npcs) {
     $Dist = $dist
@@ -167,6 +169,7 @@ if ($dStart -ge 0 -and $dOpen -gt $dStart -and $dClose -gt $dOpen) {
     function Run-DevBlock {
         $rootWin = $box; $orderWire = ''; $remotePlugins = 'C:/nowhere'; $VoicePort = 7789
         $fullIndexDef = $script:fullIndexDef
+        $startDef = $script:startDef
         $lightDef = ''
         $devRecordLight = $false
         $maxOnline = 0; $LoadOrderRefuse = ''; $RequirePass = ''; $Npcs = ''
@@ -180,7 +183,8 @@ if ($dStart -ge 0 -and $dOpen -gt $dStart -and $dClose -gt $dOpen) {
     [IO.File]::WriteAllText((Join-Path $box 'server-settings.json'),
         ('{"port":7787,"thornswoodVoicePort":7789,"thornswoodServer":"dev","maxPlayers":10,' +
          '"equipmentSlotCheckEnabled":false,"equipmentSpellCheckEnabled":false,"equipmentInventoryCheckEnabled":false,' +
-         '"loadOrder":["C:/p/Skyrim.esm"],"npcEnabled":true,"npcSettings":{}}'), $utf8)
+         '"loadOrder":["C:/p/Skyrim.esm","C:/p/Thornswood-Content.esp"],' +
+         '"startPoints":[{"pos":[1568,-224,0],"worldOrCell":"0x0102A000","angleZ":180}],"npcEnabled":true,"npcSettings":{}}'), $utf8)
     $said = Run-DevBlock
     $after = Get-Content -LiteralPath (Join-Path $box 'server-settings.json') -Raw | ConvertFrom-Json
     Yes 'dev box with neither key: says the people were refused and lets them in' ($said -match 'guards, shopkeepers and named people were refused')

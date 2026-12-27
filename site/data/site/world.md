@@ -108,6 +108,10 @@ gate. The Ambassador or the Jarl must ask for that person's return.
 
 ## The Thalmor Remnant
 
+The Aldmeri Dominion sent nobody to Dawnstar and never signed the Accord.
+Skyrim has made no peace with it, so the Thalmor war is not over, only
+quiet, and what it becomes is up to the people of the holds.
+
 The Accord bars both sides from harbouring Justiciars. Those who went
 to ground work through the holds and along the coast under other names. People call them the Remnant. Some move gold and poison. The
 holds do not know whose orders the Remnant still follows or whether anyone is
@@ -119,7 +123,7 @@ cannot expect protection from the Imperial embassy.
 ## The Free Skyrim Trading Company
 
 The Free Skyrim Trading Company carries cargo between the holds. Its factors
-rent old East Empire warehouses from the Jarls. The docks belong to the holds,
+rent warehouses from the Jarls. The docks belong to the holds,
 and the Company owns no pier and no ship. It hires both, carries for anyone
 who pays, and takes its cut when the load arrives. It also buys goods that
 leave Skyrim for good. The warehouse used by the Imperial Embassy is outside
@@ -127,7 +131,7 @@ its leases.
 
 Under the Accord, grain, wine, paper, and worked goods come in. Ore, timber,
 fur, and salt go out. Nobody agrees who founded the Company or whose silver paid for its
-charter. The signs over the old doors still say East Empire in places.
+charter.
 
 ## The ships
 
@@ -174,9 +178,9 @@ In force by the opening of 4E 205.*
 After the Legion withdrew, the Crown and the Empire negotiated over trade
 and the status of Imperial representatives. Cyrodiil had grain. Skyrim had
 ore, timber, and ports on the Sea of Ghosts. Eirik's court and the Imperial
-Legate agreed on trade and on a single embassy in Solitude. The East Empire
-Company vacated warehouses on the docks, and the holds kept control of the
-piers.
+Legate agreed on trade and on a single embassy in Solitude. The holds kept control
+of their warehouses and piers. No envoy of the Aldmeri Dominion was at Dawnstar. The Dominion is
+named in the Accord only as the enemy of both, and it never signed.
 
 The full text is kept at the Blue Palace and a copy hangs in each hold's
 longhouse. The First and the Fourth are the articles most argued over in

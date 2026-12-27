@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -86,7 +87,7 @@ function rig(state, opts) {
   opts = opts || {};
   let output = null;
   const said = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (a, key) { return key === 'craftOutput' && output ? Object.assign({}, output) : undefined; },
     set: function (a, key, v) {
       if (key === 'craftOutput' && output) {
@@ -94,7 +95,7 @@ function rig(state, opts) {
         if (output.name === null) { delete output.name; }
       }
     }
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: function () { return opts.weave || ''; } },

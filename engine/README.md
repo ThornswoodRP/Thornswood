@@ -262,6 +262,10 @@ sat in the fork unused (issue #1200). On 29 September the pin and both
 records were put back on one commit, `1a2e5995`, built together, and "One
 engine" below has kept them on one commit since.
 
+Recording one build twice is the same: neither record holds the time it was
+written (issue #4600), so a second `engine.yml` run over the same build of the
+fork hands back the same two records.
+
 So the recorded binaries stay unless the engine changed:
 
 - To prove the toolchain builds, copy `build\dist` to
@@ -324,7 +328,7 @@ A change to the engine goes like this:
    `records\server-build.json`, puts CI's server build of the pin on a signed
    Release beside the gamemode, and the box deploy agent swaps it in under a
    hold and starts dev on it (docs\DEPLOY-AGENT.md, "A new server build").
-   The client goes with the next dev Ship. By hand, as before: the server
+   The client goes in the game files of the same release. By hand: the server
    to the dev server with `Publish-Server.ps1 -Channel dev`. A machine without that
    build puts it on from the store on the box, where the publish or deploy
    that sent it kept it: `Publish-Server.ps1 -Channel dev -FromStore`, and
@@ -380,7 +384,10 @@ choice:
   secret, `THORNSWOOD_PIN_WAKE`: a fine-grained token scoped to this
   repository that may start its workflows and nothing else), and
   `engine-pin-aside.yml` starts it when another pull request that moves
-  `engine/skymp` closes without merging. Nothing starts it on a clock: the
+  `engine/skymp` closes without merging, and `engine-pin-cured.yml` starts it
+  when a merge to main can have cured the pin's red build check: one whose
+  merge queue build ran a harness the pin is red on (#10179). Nothing starts
+  it on a clock: the
   ten-minute tick went once the fork's wake had run for real (1 November
   2026). Closing `engine-pin/next`'s own pull request starts no look, since
   that means "not this pin"; the next fork build looks again. Each look
@@ -411,10 +418,13 @@ choice:
   servers", "Where the source is") and `site\data\site\credits.md` sit
   between `<!-- engine-pin:<name> -->` and `<!-- /engine-pin:<name> -->` lines.
   `Write-EnginePinText.ps1` writes them from the records; never edit inside
-  one. Which engine main runs is read from "On our servers" and kept by a pin
-  move; after a main Ship that carried a new engine,
-  `pwsh scripts/release/Write-EnginePinText.ps1 -MainCommit <that commit>`
-  says so.
+  one. Which engine Main runs is read from GitHub (#6464): the newest
+  Deployment to Main that ended in success and `records\server-build.json`
+  at its commit (`EnginePin.ps1`, `Get-EngineMainRuns`). Every pin writes
+  "On our servers" and "Where the source is" from it, and promote-main.yml
+  starts a look once Main runs a new Release, so when the pin needs nothing
+  and the page names another engine, engine-pin/next carries the fix
+  (`Update-EngineNotice.ps1`) in a pull request of its own. Nobody types it.
 - A fork pull request that works on a Thornswood issue names it as
   `Thornswood #N` (or `ThornswoodRP/Thornswood#N`) in its title or body, and
   says for each issue it names which of three it is (#8339): its Test task as
@@ -588,5 +598,5 @@ all of it, and `tests\test-3399-engine-records.ps1` the records' way back.
 There is no fallback to the VPS: nothing on the box builds the engine, and
 Bootstrap-VPS.ps1 puts no C++ compiler, CMake or yarn there (#8517). `tests\test-459-engine-workflow.ps1` holds the
 workflow's shape and the build scripts' part in building the engine, and
-`tests\test-459-fork-build.ps1` which fork build is taken, what it is held
+`scripts\tests\test-459-fork-build.ps1` which fork build is taken, what it is held
 to, and the records' `-BuiltBy`.
