@@ -92,7 +92,7 @@ link, and the old line goes.
   last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
   [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
 
-### Property, trade and the holds
+### Homes, shops and upkeep
 
 - **Jails, the dungeons under a hold's keep and their cells are claimed only
   by the hold's Steward**, as palaces and city entrances are, and so is the

@@ -522,10 +522,11 @@ its deed or the master key cut for them, and for nobody else, whether the
 doors are locked or not: a guest let in, or anybody who walks into a house
 left unlocked, is told the chest is in a building somebody holds (#9507,
 playtest 13). A guard's way through a jail's doors does not open its
-chests. A chest somebody claimed as their own storage before the building
-was claimed stays theirs (see [Storage](#storage)), and the holder's
-bench does not draw from it. The server already owns containers. When a claim ends, the
-containers stay as they are for the next holder.
+chests. A chest somebody had claimed as their own storage goes with the building
+(see [Storage in a house](#storage-in-a-house)). What the holder takes from
+any of them is their own, and whoever else takes from one steals it (#9080).
+The server already owns containers. When a claim ends, the containers stay as
+they are for the next holder.
 
 A crafting bench in a building you hold draws from its chests (#3159,
 Patrick, 22 Oct). Every chest and barrel in the building counts,

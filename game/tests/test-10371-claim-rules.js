@@ -216,6 +216,9 @@ yes('D6 and no second', !offers(w, HULDA, C.nextDoor));
 
 // ----------------------------------------------- E. somebody else's chest --
 w.run(30000);
+yes('D9 what Hulda takes from the inn\'s chests, its cellar\'s and its porch\'s is no theft (#9080)',
+    [C.hearth, C.cellar, C.porch].every(id => P().ownerOfPlace(id) === HULDA));
+yes('D10 and the chest by another house\'s door is not Hulda\'s', P().ownerOfPlace(C.nextDoor) !== HULDA);
 yes('E2 Brenuin\'s claim ended and the chest is empty', !P().storageHolder(w.descOf(C.cellar)) && !w.row(C.cellar).inventory.entries.length);
 yes('E3 everything in it is in Brenuin\'s pack (' + (w.count(BRENUIN, CHEESE_ID) - had) + ' and ' + (w.count(BRENUIN, 0xf) - gold) + ')',
     w.count(BRENUIN, CHEESE_ID) - had === 7 && w.count(BRENUIN, 0xf) - gold === 120);
