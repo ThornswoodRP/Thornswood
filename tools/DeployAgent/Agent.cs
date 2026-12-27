@@ -220,6 +220,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // another. A server on another order takes it in the same restart
             // as the plugins, and the bot pass runs on it first.
             ServerOrder.Move? order = null;
+            // The Release commit's collection record, read once: the order and
+            // the scripts are both that revision's.
+            ServerOrder.Collection? commitRecord = null;
             if (f.Files.TryGetValue(Tables.Zip, out var tablesPath))
             {
                 try
@@ -235,7 +238,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                         {
                             logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
                             ServerOrder.Collection record;
-                            try { record = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
+                            try { record = commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
                             catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                             {
                                 return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
@@ -315,9 +318,23 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 }
             }
             // The game's and the mods' scripts (#5035, #8189): the folder the
-            // box's script pack lays out on the order the server runs after
-            // this Deployment, and the settings naming it. Either one not the
-            // server's goes in by the same stop, swap and start as the plugins.
+            // game's own scripts and those of the collection revision the
+            // Release's commit records (#9908) lay out on the order the server
+            // runs after this Deployment, and the settings naming it. Either
+            // one not the server's goes in by the same stop, swap and start as
+            // the plugins.
+            if (commitRecord == null)
+            {
+                try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
+                catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                {
+                    return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read, so whose scripts the server runs is not known: " + e.Message);
+                }
+                catch (Exception e) when (e is InvalidDataException or JsonException)
+                {
+                    return new Outcome("failure", $"not applied: the Release commit's {ServerOrder.Record}: " + e.Message);
+                }
+            }
             string? scripts = null;
             try
             {
@@ -325,7 +342,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 var runs = order?.Entries ?? ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(srv.Env.Root, ServerOrder.Settings)).TrimStart('\uFEFF'))
                     ?? throw new InvalidDataException("the server's server-settings.json is empty"));
                 if (runs.Count == 0) runs = [.. BotPass.FiveMasters];
-                var sm = ServerScripts.Stage(srv.Env.Root, runs, srv.Env.GameData, settingsFrom, Path.Combine(f.Dir, "scripts-stage"), logf);
+                var part = ServerScripts.PartIn(cfg.CollectionStore, commitRecord.Slug, commitRecord.Revision);
+                var sm = ServerScripts.Stage(srv.Env.Root, runs, srv.Env.GameData, part, commitRecord.Revision, settingsFrom, Path.Combine(f.Dir, "scripts-stage"), logf);
                 if (sm.Folder != null || sm.Settings != null) plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                 if (sm.Settings != null) plugins![ServerOrder.Settings] = sm.Settings;
                 scripts = sm.Folder;
