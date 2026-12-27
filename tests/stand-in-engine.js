@@ -117,6 +117,7 @@ const ENGINE = {
   getEspmLoadOrder: empty,
   getIdFromDesc: none,
   getNeighborsByPosition: empty,
+  hasForm: no,
   lookupEspmRecordById: function () { return {}; },
   place: none,
   placeDisabledFurniture: none,

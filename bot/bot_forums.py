@@ -214,7 +214,7 @@ class _BotTitles(object):
 
 
 # Posts Discord said were deleted, by forum id (#8128): the bot hears each
-# deletion as it happens (on_raw_thread_delete, bot_roadmap.py), and the
+# deletion as it happens (on_raw_thread_delete, bot_known.py), and the
 # next pass over that forum asks whether a record still points at one.
 _DELETED = {}
 

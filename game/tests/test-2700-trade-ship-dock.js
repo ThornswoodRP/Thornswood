@@ -67,10 +67,15 @@ const ROUTES = {
     { from: 'windhelm', to: 'solitude', minutes: 120 }
   ]
 };
-/* The Trading Company's rule as #2687 has it: mayCharter(who, terms), who { company, staff }. */
-function companyRule(log) {
+/*
+  The Trading Company's rule as #2687 has it: mayCharter(who, terms), who
+  { company, staff }; and freightFor(), the freight on one load in gold
+  (#4627), 0 unless the harness sets one.
+*/
+function companyRule(log, freight) {
   return {
     terms: function () { return { charter: 'company' }; },
+    freightFor: function () { if (freight === 'broken') { throw new Error('terms refused'); } return freight || 0; },
     mayCharter: function (who, terms) {
       if (log) { log.push({ who: who, terms: terms }); }
       if (terms.charter === 'anyone') { return true; }
@@ -234,7 +239,7 @@ try {
         makeProperty: function () { }
       })
     };
-    if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls); }
+    if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls, opt.freight); }
     if (opt.property) { box.__thornswoodProperty = opt.property; }
     // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
     if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
@@ -499,6 +504,43 @@ try {
   const unpConfirm = wx.ts.command(['/ship', 'confirm', 'abc'], ACT.staff, PID[ACT.staff], { proven: false });
   const unpAdd = wx.ts.command(['/ship', 'add', 'windhelm'], ACT.staff, PID[ACT.staff], { proven: false });
   yes('R6 draft, confirm and add are refused when unproven', unpDraft === unprovenMsg && unpConfirm === unprovenMsg && unpAdd === unprovenMsg);
+
+  // ================================================================== F
+  // #4627, Patrick, 22 Dec 2026: freight on a load from the loader, and on a
+  // sail from the charterer once for each load aboard. The gold leaves the
+  // server: it is in no pack, hold or register afterwards.
+  let rf = T.adoptRoutes(T.openRegister(null), ROUTES);
+  rf.ships.open(rf.state, 'ship-1', 'solitude');
+  const wf = start(server('freight', T.saveRegister(rf)), { freight: 7 });
+  wf.press(ACT.a, CRATE.solitude);
+  yes('F1 the dock says what the freight is, on a load and on each route', wf.view(ACT.a).freight === 7 && wf.view(ACT.a).holds[0].sail.every(function (r) { return r.freight === 0; }));
+  wf.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
+  yes('F2 a load takes the freight from the loader in the same pack write, and says so (' + wf.view(ACT.a).note + ')',
+      count(wf.pack(ACT.a), IRON) === 30 && count(wf.pack(ACT.a), GOLD) === 93 && wf.disk().cargo.holds['ship-1'].lines['1'].aboard === 10 &&
+      /The freight was 7 gold/.test(wf.view(ACT.a).note));
+  wf.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 5 ' + ACT.a.toString(16));
+  yes('F3 the route\'s freight is the freight for each load aboard', wf.view(ACT.a).holds[0].sail[0].freight === 14 && count(wf.pack(ACT.a), GOLD) === 86);
+  wf.store[ACT.a].inventory.entries.forEach(function (e) { if (e.baseId === GOLD) { e.count = 13; } });
+  wf.say(ACT.a, '/ship sail ship-1 windhelm');
+  yes('F4 a charterer without the freight for every load aboard does not sail, and keeps every coin (' + wf.view(ACT.a).note + ')',
+      /The freight is 14 gold, and you do not carry that much/.test(wf.view(ACT.a).note) && !wf.disk().cargo.holds['ship-1'].sailing && count(wf.pack(ACT.a), GOLD) === 13);
+  const salt5 = count(wf.pack(ACT.a), SALT);
+  wf.store[ACT.a].inventory.entries.forEach(function (e) { if (e.baseId === GOLD) { e.count = 6; } });
+  wf.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 1 ' + ACT.a.toString(16));
+  yes('F5 a load without the freight takes nothing (' + wf.view(ACT.a).note + ')', /The freight is 7 gold/.test(wf.view(ACT.a).note) &&
+      count(wf.pack(ACT.a), SALT) === salt5 && count(wf.pack(ACT.a), GOLD) === 6 && Object.keys(wf.disk().cargo.holds['ship-1'].lines).length === 2);
+  wf.store[ACT.a].inventory.entries.forEach(function (e) { if (e.baseId === GOLD) { e.count = 20; } });
+  wf.say(ACT.a, '/ship sail ship-1 windhelm');
+  yes('F6 with it, the ship sails once the pack is saved without 14 gold, and the charterer is told (' + wf.view(ACT.a).note + ')',
+      !!wf.disk().cargo.holds['ship-1'].sailing && wf.disk().cargo.holds['ship-1'].sailing.to === 'windhelm' && count(wf.pack(ACT.a), GOLD) === 6 &&
+      /The freight was 14 gold for 2 load\(s\) aboard/.test(wf.view(ACT.a).note));
+  const wb = start(server('freight-broken', T.saveRegister(rf)), { freight: 'broken' });
+  wb.press(ACT.a, CRATE.solitude);
+  const packB = JSON.stringify(wb.pack(ACT.a));
+  wb.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
+  wb.say(ACT.a, '/ship sail ship-1 windhelm');
+  yes('F7 terms the server cannot read stop loading and sailing, said why, and take nothing',
+      /freight could not be read/.test(wb.view(ACT.a).note) && JSON.stringify(wb.pack(ACT.a)) === packB && !wb.disk().cargo.holds['ship-1'].sailing);
 
   // ================================================================== U
   const u = spawnSync(process.execPath, [path.join(REPO, 'scripts', 'dev', 'Build-TradeCargoGamemode.js'), '--check'], { encoding: 'utf8' });

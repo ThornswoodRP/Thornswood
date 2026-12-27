@@ -165,10 +165,8 @@ try {
     # scripts\dev, the launcher's project in launcher\app, its art in
     # launcher\ and the records it embeds in records\ (issue #440, phase 10).
     # The project is a two line program of its own, published the way the
-    # launcher is (Build-Launcher.ps1, #4823). It is a git repository with one
-    # commit, because the build takes its number from when the launcher's
-    # sources last changed (LauncherVersion.ps1) when nobody passes -Version,
-    # and the CI step passes none.
+    # launcher is (Build-Launcher.ps1, #4823). The CI step passes no version,
+    # so it exercises the default for an unnumbered build.
     $fakeRepo = $repo
     foreach ($d in @((Join-Path $fakeRepo 'scripts\release'), (Join-Path $fakeRepo 'scripts\dev'), (Join-Path $fakeRepo 'launcher\app'),
                      (Join-Path $fakeRepo 'records'), $tmp)) {
@@ -177,9 +175,8 @@ try {
     $realRepo = $Here
     Copy-Item -LiteralPath (Join-Path $realRepo 'scripts\release\Build-Launcher.ps1') -Destination (Join-Path $fakeRepo 'scripts\release')
     # Build-Launcher holds the embedded records to RecordShape.ps1 (#2180),
-    # asks Where.ps1 which folders are the installs (#3031) and
-    # LauncherVersion.ps1 for its number (#5179).
-    foreach ($n in 'RecordShape.ps1', 'Read-JsonFile.ps1', 'Where.ps1', 'LauncherVersion.ps1', 'Get-ScratchDir.ps1') { Copy-Item -LiteralPath (Join-Path $realRepo ('scripts\release\' + $n)) -Destination (Join-Path $fakeRepo 'scripts\release') -Force }
+    # asks Where.ps1 which folders are the installs (#3031).
+    foreach ($n in 'RecordShape.ps1', 'Read-JsonFile.ps1', 'Where.ps1', 'Get-ScratchDir.ps1') { Copy-Item -LiteralPath (Join-Path $realRepo ('scripts\release\' + $n)) -Destination (Join-Path $fakeRepo 'scripts\release') -Force }
     $haveInstall = Test-Path -LiteralPath (Join-Path $realRepo 'scripts\release\Install-Launcher.ps1')
     if ($haveInstall) { Copy-Item -LiteralPath (Join-Path $realRepo 'scripts\release\Install-Launcher.ps1') -Destination (Join-Path $fakeRepo 'scripts\release') }
     foreach ($f in 'app.ico', 'app-dev.ico', 'logo.png', 'logo-dev.png', 'logo-192.png', 'launcher-header.jpg', 'launcher-header.mp4', 'Thornswood.ini') {
