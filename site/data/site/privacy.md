@@ -57,9 +57,50 @@ somebody's memory. The game server's door also writes down each time a
 character connects, by its profile and character numbers, and whether it
 was let in, so staff can see why somebody could not get in.
 
-**Your character.** Name, appearance, what you carry, where you are standing,
-what you have built and claimed, and the ranks you have earned. That is the
-character, and without it there is nothing to log back into.
+**Your character.** Name, appearance, what you carry, where you are standing
+and the door you came in by, what you have built and claimed, and the ranks
+you have earned. The server also keeps how the character lives: its
+needs, wounds and illnesses, whether it is in cuffs, what it has learned and
+its base skills and attributes, the work and quests it has taken, the traps it
+tends, the last door and bench it used, the last ride or crossing it took, the
+blessing it carries, the places it has found on the map, the events it was
+rewarded for, a tally of what it has caught, mined, grown and hunted and how
+often it has died, by hold, the potions it has made and what it has sold, and
+marks that say a step was already done.
+
+We keep the items, spells and shouts you mark as favourites, your emote
+wheel, the buildings you can enter, your pet, the quests you finished,
+your titles and renown.
+
+Your purse records your last 30 changes in gold, including the amount,
+balance, time, reason and who else was involved when known. For each of
+your last ten trades we keep what changed hands and the other character's
+name as you saw it.
+
+The panels the game shows you, and what the server tells your game to do,
+also use these records. Some panels, including shared journal pages, last
+only for the session.
+
+**Your journals, friends list and mutes.** These are kept on your character
+too, so a restart keeps them:
+
+- your journals: each journal's title, and each page's title and text, as
+  you wrote them;
+- your friends list: each friend's profile number, the name their character
+  had when you became friends, and when that was;
+- who you muted: the profile number and character name of each person whose
+  voice, chat text or name over their head you turned off, and whether you
+  hid every name and whether you muted everyone outside your friends list;
+- who you blocked: the profile number and character name of each person you
+  stopped sending you requests;
+- whether others see your voice as words, and whether you see theirs.
+
+A journal or a page you share can be read only by the friends you shared
+it with while you are both in the world. Their game receives a copy for
+that session. It never goes into their own journals. Removing a friend
+ends your shares with them. People who add or mute you also have
+your profile number and your name on their lists. People you trade with
+see your character's name on their receipts.
 
 **Your list of characters and your settings.** Which characters are yours,
 the slot each sits in on the launcher's menu, when each was last played and
@@ -323,7 +364,8 @@ until 24 September 2026, and both are served from here now.
 - **Your list of characters and your settings** are kept until you ask for
   them to be deleted. Each time the launcher sends your settings, they replace
   the copy kept before.
-- **Your character** is kept until you ask for it to be deleted, or until a
+- **Your character**, with its journals, friends list and mutes, is kept
+  until you ask for it to be deleted, or until a
   wipe, which is announced first. A wipe, a character reset or putting a
   backup back leaves the characters it replaced set aside on the server for
   30 days, so it can be undone, and then deleted. The server checks every
@@ -456,9 +498,13 @@ there is yours. Sign out on the launcher removes your Discord sign-in, name
 and picture from it, and uninstalling removes all of it (above).
 
 What deletion means here: your Discord link, which PCs your account played
-from, your session records and the logs your launcher sent with them, your chat, your character, your list of
+from, your session records and the logs your launcher sent with them, your chat, your character, with its journals, friends list and mutes, your list of
 characters and your settings, your answer to the rules, the applications and calls for
 help you sent through the site, your gallery pictures and your join number.
+When the server starts after a deletion, it also removes your profile
+from other characters' friends, mutes, blocks, hidden names and chat lists,
+and from their journal shares. A copy of a shared page already on someone
+else's screen lasts at most until they disconnect or switch characters.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
 log, are not deleted by a request: each stays until its 365 days above are
 up, because it is the record of what you were told. What cannot be undone is something you said that somebody
