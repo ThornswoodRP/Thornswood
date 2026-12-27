@@ -847,11 +847,11 @@ try {
       s1.logged.some(function (l) { return l === 'release: saves: 2 character form(s) deleted and taken out of the world'; }) &&
       /every part is done, and the list is gone/.test(s1.logged.filter(function (l) { return /^release: /.test(l); }).pop() || '') &&
       !fs.existsSync(path.join(s4.dir, 'private', 'deleted-characters.taken.json')));
-  yes('S2 their records are marked deleted and the characters taken out of the world, roster rows, take counts and the purse mark first',
+  yes('S2 their records are marked deleted and the characters taken out of the world, roster rows, take counts first, without keeping a purse mark',
       JSON.stringify(s4.seen.deleted) === JSON.stringify([A1.toString(16) + ':Skyrim.esm', A2.toString(16) + ':Skyrim.esm']) &&
       JSON.stringify(s4.seen.gone) === JSON.stringify([A1, A2]) &&
       JSON.stringify(s4.seen.roster) === JSON.stringify([P1, P2]) && JSON.stringify(s4.seen.takes) === JSON.stringify([P1, P2]) &&
-      JSON.stringify(s4.seen.purses) === JSON.stringify([P1]));
+      s4.seen.purses.length === 0);
   // A list written while the server runs is let go on the next live turn,
   // and waits while one of its characters is in the world.
   const s5 = sMade('saves-live', [A2]);
@@ -1000,8 +1000,8 @@ try {
   yes('N4 its freeze is let go, and P2\'s silence stays while P2 is in the world', !nBook.frozen[P1] && !!nBook.silenced[P2]);
   yes('N5 the book it owned is disbanded, and when it last left is forgotten',
       !j(n, 'books.json').books.some(function (b) { return b.id === 'b1'; }) && !(P1 in j(n, 'last-left.json')));
-  yes('N6 its roster row and take counts go, and its purse is marked before the character goes',
-      JSON.stringify(nRoster) === JSON.stringify([P1]) && JSON.stringify(nTakes) === JSON.stringify([P1]) && JSON.stringify(nPurses) === JSON.stringify([P1]));
+  yes('N6 its roster row and take counts go, and no purse mark is kept',
+      JSON.stringify(nRoster) === JSON.stringify([P1]) && JSON.stringify(nTakes) === JSON.stringify([P1]) && nPurses.length === 0);
   yes('N7 the character itself is marked deleted for the next load and taken out of the world',
       JSON.stringify(nDeleted) === JSON.stringify([A1.toString(16) + ':Skyrim.esm']) &&
       JSON.stringify(nGone) === JSON.stringify([A1]) && !NW.props[A1] && !!NW.props[A2]);
