@@ -915,7 +915,9 @@
     Being worn belongs to whoever wears it, so a piece arrives not worn.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
 
   /* One stack to the engine: the same base and extra, worn the same way. */
   function sameStack(a, b) {

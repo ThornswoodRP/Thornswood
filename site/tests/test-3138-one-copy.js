@@ -11,8 +11,8 @@
 // others point at it.
 //
 // Two: the pages said what was built yet. Every merge left a "not yet" or a
-// "being built" behind, while the roadmap and Known Issues, which are built
-// from the board, already say what is coming and what is broken. The public
+// "being built" behind, while the roadmap and Known Issues
+// already say what is coming and what is broken. The public
 // pages now say how the world works, and nothing about when.
 //
 // It also holds #2763: every cookie the site sets and every key it keeps in

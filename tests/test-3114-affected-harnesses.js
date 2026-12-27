@@ -50,6 +50,11 @@
 //      statement with a semicolon, so any join above the word counted. Nor
 //      does a ', '.join(...) there, which puts no path together.
 //      One held back is a content check too, which the release runs.
+//      One the map can clear is held back only when it opens a built file
+//      and a changed input, or a name came or went beside what it reads: a
+//      folder it only listed tells it a file's size and times, which is no
+//      read (#10173: test-temp-folder.ps1 was left out of the queue's run of
+//      the change that broke it).
 //   9. a trace that holds no read of the harness's own file lost its run
 //      (#4722: main's map of 30 Nov held six harnesses with no reads at
 //      all): a map built from one always runs it, and an entry like that in
@@ -457,6 +462,27 @@ try {
   const beside = A.staleChecks(tmap, [plain, lister], base, head, built.concat(['game/data/new-cells.json']), ['scripts/dev'], built);
   yes('  in a folder git holds files in, a read of another file there is not held back by a new one', beside.run.indexOf(plain) < 0);
   yes('  but a listing of that folder is (' + (beside.why[lister] || 'not held') + ')', beside.run.indexOf(lister) >= 0);
+  // A folder listed on Windows gives the size and times of each file in it,
+  // which is no read of the file (#10173: test-temp-folder.ps1).
+  const fix = 'tests/fixtures/built-records.json', ops = 'tests/test-ops-folder.ps1', holds = 'tests/test-holds-table.js', names = 'tests/test-names.js', source = 'tests/test-source.js';
+  const wmap = { format: 1, commit: BASE, platform: 'windows', listings: 'enumerated', harnesses: {} };
+  wmap.harnesses[ops] = { seconds: 1, reads: [ops, 'scripts/dev', 'scripts/ops', 'tests/fixtures'], lists: ['scripts/dev', 'scripts/ops', 'tests/fixtures'] };
+  wmap.harnesses[holds] = { seconds: 1, reads: [holds, 'scripts/dev/Build-X.py', fix], lists: [] };
+  wmap.harnesses[names] = { seconds: 1, reads: [names, fix, 'scripts/dev'], lists: ['scripts/dev'] };
+  wmap.harnesses[source] = { seconds: 1, reads: [source, 'scripts/dev/Build-X.py', 'tests/fixtures'], lists: ['tests/fixtures'] };
+  const wall = [ops, holds, names, source];
+  const listed = A.staleChecks(wmap, wall, base, head, [fix], ['scripts/dev'], [fix]);
+  yes('a harness that only listed the folder of a built file, and the folder of a changed input, runs over a build of other inputs (' + (listed.why[ops] || 'not held') + ')', listed.run.indexOf(ops) < 0);
+  yes('  as does one that opens the built file and only lists the inputs, and one that opens the input and only lists the built file\'s folder',
+      listed.run.indexOf(names) < 0 && listed.run.indexOf(source) < 0);
+  yes('  one that opens both is held back (' + (listed.why[holds] || 'not held') + ')', listed.run.indexOf(holds) >= 0);
+  yes('  and the release still runs all four over its own build, where a listing counts',
+      A.contentChecks(wmap, wall, [...head.keys(), fix], [fix]).run.length === 4);
+  const newer = tree({ 'scripts/dev/Build-X.py': '100644 4', 'scripts/dev/Build-Y.py': '100644 5' });
+  const grown = A.staleChecks(wmap, wall, base, newer, [fix], ['scripts/dev'], [fix]);
+  yes('  an input added to the folder it lists is a new name, so one that opens the built file is held back (' + (grown.why[names] || 'not held') + ')', grown.run.indexOf(names) >= 0 && grown.run.indexOf(ops) < 0);
+  const tabled = A.staleChecks(wmap, wall, base, head, [fix, 'tests/fixtures/new-records.json'], ['scripts/dev'], [fix]);
+  yes('  and a built file the change adds to the folder it lists holds it back (' + (tabled.why[ops] || 'not held') + ')', tabled.run.indexOf(ops) >= 0);
   yes('  the chain writes each file a step names, once',
       JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }
