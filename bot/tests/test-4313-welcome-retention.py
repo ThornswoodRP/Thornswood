@@ -86,6 +86,67 @@ class WelcomeRetention(unittest.TestCase):
                     message.delete.assert_not_called()
                 self.assertEqual(json.loads(pending.read_text()), {})
 
+    def test_indexed_cleanup_does_not_wait_for_legacy_history(self):
+        async def scenario(root):
+            started = asyncio.Event()
+            release = asyncio.Event()
+            deleted = asyncio.Event()
+            legacy_deleted = asyncio.Event()
+            legacy_member = '100000000000000001'
+            indexed_member = '100000000000000002'
+            pending = root / 'legacy-welcome-deletions.json'
+            pending.write_text(json.dumps({legacy_member: 100}))
+            cards = root / 'welcome-posts.json'
+            cards.write_text(json.dumps({'22': {'guild': '1', 'member': indexed_member,
+                                                'number': 2, 'channel': 12}}))
+
+            async def delete_indexed():
+                await started.wait()
+                deleted.set()
+
+            async def delete_legacy():
+                legacy_deleted.set()
+
+            async def history(**kwargs):
+                started.set()
+                await release.wait()
+                yield SimpleNamespace(id=21, author=SimpleNamespace(id=42),
+                                      content=f'<@{legacy_member}> came up the road.',
+                                      attachments=[SimpleNamespace(filename='welcome.png')],
+                                      delete=delete_legacy)
+
+            perms = SimpleNamespace(view_channel=True, read_message_history=True)
+            room = SimpleNamespace(name='general', history=history, permissions_for=lambda _: perms,
+                                   get_partial_message=lambda _: SimpleNamespace(delete=delete_indexed))
+            guild = SimpleNamespace(id=1, chunked=True, members=[], text_channels=[room], me=None)
+            client = SimpleNamespace(user=SimpleNamespace(id=42), guilds=[guild],
+                                     wait_until_ready=AsyncMock(), is_closed=lambda: False,
+                                     get_channel=lambda _: room)
+            with patch.object(bot_joins, 'client', client), \
+                    patch.object(bot_joins, 'LEGACY_WELCOME_DELETIONS', str(pending)), \
+                    patch.object(bot_joins, 'WELCOME_POSTS', str(cards)), \
+                    patch.object(bot_joins, '_joins_read', return_value={'1': {'members': {}}}), \
+                    patch.object(bot_joins, 'DATA_DIR', str(root)):
+                watcher = asyncio.create_task(bot_joins.watch_join_numbers())
+                try:
+                    await asyncio.wait_for(started.wait(), timeout=2)
+                    try:
+                        await asyncio.wait_for(deleted.wait(), timeout=2)
+                    except TimeoutError:
+                        self.fail('indexed cleanup did not finish while legacy history was held open')
+                    self.assertEqual(json.loads(cards.read_text()), {})
+                    self.assertFalse(legacy_deleted.is_set())
+                    release.set()
+                    await asyncio.wait_for(legacy_deleted.wait(), timeout=2)
+                    self.assertEqual(json.loads(pending.read_text()), {})
+                finally:
+                    watcher.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await watcher
+
+        with tempfile.TemporaryDirectory() as folder:
+            asyncio.run(scenario(Path(folder)))
+
     def run_scenario(self, root):
         joins = root / 'joins.json'
         request = root / 'deletion-requests.json'
@@ -131,7 +192,7 @@ class WelcomeRetention(unittest.TestCase):
 
         def sweep():
             with self.assertRaises(Done):
-                asyncio.run(bot_joins.watch_join_numbers())
+                asyncio.run(bot_joins._watch_indexed_welcomes())
 
         with patch.object(bot_joins, 'JOINS', str(joins)), \
                 patch.object(bot_joins, 'WELCOME_POSTS', str(cards), create=True), \

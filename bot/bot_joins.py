@@ -330,20 +330,27 @@ async def forget_legacy_welcomes():
         % (handled, len(pending) - len(matches), len(ambiguous), len(failed)))
 
 
-async def watch_join_numbers():
-    """
-    Marks who has left and drops the numbers past JOIN_KEEP_DAYS, as the bot
-    comes up and every JOIN_KEEP_EVERY seconds. On the event loop and not in
-    an executor, like arrival_number, so a join cannot write the record
-    between this reading and writing it. A record that cannot be read or
-    written is said in bot.log and left as it is; the next pass tries again.
-    Nothing in here may end the loop.
-    """
-    await client.wait_until_ready()
+async def _forget_legacy_after_ready():
     try:
         await forget_legacy_welcomes()
     except (OSError, ValueError) as e:
         log('legacy welcome cards: pending requests could not be processed (%s)' % type(e).__name__)
+
+
+async def watch_join_numbers():
+    await client.wait_until_ready()
+    # Reading the full history must not hold up deletions with a saved link.
+    async with asyncio.TaskGroup() as tasks:
+        legacy = tasks.create_task(_forget_legacy_after_ready())
+        try:
+            await _watch_indexed_welcomes()
+        finally:
+            legacy.cancel()
+
+
+async def _watch_indexed_welcomes():
+    """Age join numbers, clean indexed cards and age restore copies on the
+       event loop at startup and every JOIN_KEEP_EVERY seconds."""
     partial = set()
     while not client.is_closed():
         try:
