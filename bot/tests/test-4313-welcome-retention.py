@@ -84,7 +84,7 @@ class WelcomeRetention(unittest.TestCase):
                 exact.delete.assert_awaited_once()
                 for message in others:
                     message.delete.assert_not_called()
-                self.assertEqual(json.loads(pending.read_text()), {})
+                self.assertEqual(json.loads(pending.read_text()), {ambiguous: queued[ambiguous]})
 
     def test_indexed_cleanup_does_not_wait_for_legacy_history(self):
         async def scenario(root):

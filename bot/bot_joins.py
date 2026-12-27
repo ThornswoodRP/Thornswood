@@ -311,7 +311,7 @@ async def forget_legacy_welcomes():
         log('legacy welcome cards: history unavailable (HTTP %d); nothing removed' % e.status)
         return
 
-    failed = {}
+    unresolved = {member: pending[member] for member in ambiguous}
     handled = 0
     for member, msg in matches.items():
         if member in ambiguous:
@@ -322,12 +322,12 @@ async def forget_legacy_welcomes():
             pass  # The unique message is already absent.
         except discord.HTTPException as e:
             log('legacy welcome cards: could not remove an exact match (HTTP %d)' % e.status)
-            failed[member] = pending[member]
+            unresolved[member] = pending[member]
             continue
         handled += 1
-    _state_write(LEGACY_WELCOME_DELETIONS, failed)
+    _state_write(LEGACY_WELCOME_DELETIONS, unresolved)
     log('legacy welcome cards: %d handled, %d missing, %d ambiguous, %d kept pending'
-        % (handled, len(pending) - len(matches), len(ambiguous), len(failed)))
+        % (handled, len(pending) - len(matches), len(ambiguous), len(unresolved)))
 
 
 async def _forget_legacy_after_ready():
