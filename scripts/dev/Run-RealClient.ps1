@@ -693,7 +693,7 @@ function Invoke-GameCameraInput([IntPtr]$handle, [string]$kind, $delta) {
 # A mouse button held $holdMs ms and let go (#9552): a swing, or a bow drawn
 # and loosed. The same focus rules as a key: nothing is sent unless the game
 # window is in front, and a button sent down is always let go.
-function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs) {
+function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs, [bool]$forward = $false) {
     if ($button -cnotin @('left', 'right')) { return @{ ok = $false; note = "unsupported mouse button $button" } }
     if ($holdMs -lt 50 -or $holdMs -gt 10000) { return @{ ok = $false; note = "a hold of $holdMs ms is outside 50 to 10000" } }
     if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
@@ -708,6 +708,11 @@ function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs) {
     $why = ''
     $down = 0
     try {
+        if ($forward) {
+            if ([ThornswoodRealClient.Win]::SendScan(17, $false) -ne 1) { throw 'could not hold W' }
+            Start-Sleep -Milliseconds 300
+            if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) { throw 'lost focus before the attack' }
+        }
         $down = [ThornswoodRealClient.Win]::SendMouseButton($right, $false)
         if ($down -ne 1) { $why = "SendInput sent $down of 1 button-down events" }
         else {
@@ -724,6 +729,11 @@ function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs) {
             $up = [ThornswoodRealClient.Win]::SendMouseButton($right, $true)
             if ($up -ne 1) { $why += "; SendInput sent $up of 1 button-up events" }
         } catch { $why += '; the button release failed: ' + $_.Exception.Message }
+        if ($forward) {
+            try {
+                if ([ThornswoodRealClient.Win]::SendScan(17, $true) -ne 1) { $why += '; W release failed' }
+            } catch { $why += '; W release failed: ' + $_.Exception.Message }
+        }
     }
     if ($why) { return @{ ok = $false; note = $why.TrimStart(';', ' ') } }
     return @{ ok = $true; note = "$button button down, held $holdMs ms, up; game window focused" }
@@ -738,6 +748,7 @@ function Test-ClickRequest($request, [string]$runId, [array]$plans, [Collections
     $plan = $plans[$i]
     $button = if ($plan.button) { [string]$plan.button } else { 'left' }
     $hold = if ($plan.hold) { [int]$plan.hold } else { 150 }
+    if (($plan.forward -eq $true) -ne ($request.arg.forward -eq $true)) { return $false }
     return ($plan.do -ceq 'click' -and $request.arg.button -ceq $button -and [int]$request.arg.hold -eq $hold -and $used.Add($i))
 }
 
@@ -1083,7 +1094,7 @@ try {
                     } elseif ($o.do -ceq 'click') {
                         $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
                         if (Test-ClickRequest $o $runId $stepsJson.steps $clickRequests) {
-                            $delivery = Invoke-GameClick $handle ([string]$o.arg.button) ([int]$o.arg.hold)
+                            $delivery = Invoke-GameClick $handle ([string]$o.arg.button) ([int]$o.arg.hold) ($stepsJson.steps[[int]$o.i].forward -eq $true)
                         } else { $delivery = @{ ok = $false; note = 'click request does not match an unused click step of the run' } }
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
