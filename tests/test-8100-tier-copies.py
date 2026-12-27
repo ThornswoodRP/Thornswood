@@ -1798,7 +1798,11 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
         self.assertEqual(json.loads(said), [[DC.added_id(None, r, t), r['room']] for n, p in DC.load_added()['places'].items()
                                             for r in p['things'] for t in r['tiers'] if t == lowest[n]] +
                      # and the ways into the rooms of our own (own_rooms.py, #10494).
-                     [[way['ref'], way.get('cell') or way['world']] for way in DC.own_rooms.load()['ways']])
+                     [[way['ref'], way.get('cell') or way['world']] for way in DC.own_rooms.load()['ways']] +
+                     # and the end chest an outdoor camp is given (#9587).
+                     [[DC.content_ids.own_id('camp chest ' + c['id']), c['made']['cell']]
+                      for c in json.loads((ROOT / 'game/data/dungeon-camps.json').read_text(encoding='utf-8'))['camps']
+                      if 'made' in c])
 
     def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
         # A thing in a tier's copy of the Chasm stands in the copy worldspace's
