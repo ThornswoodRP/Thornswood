@@ -1,7 +1,7 @@
 <#
   Wait-Deployment.ps1
 
-      pwsh scripts/release/Wait-Deployment.ps1 -Repo ThornswoodRP/Thornswood -Id 7648693742 [-Id ...] [-Minutes 15]
+      pwsh scripts/release/Wait-Deployment.ps1 -Repo ThornswoodRP/Thornswood -Id 7648693742 [-Id ...] [-Minutes 15] [-Tried]
 
   A release counts as shipped only when the box says it is running it. Holds
   each Deployment named to the box deploy agent's status on it, and ends 0
@@ -9,6 +9,10 @@
   Deployment of that environment instead, tools/DeployAgent/Agent.cs).
   "failure" or "error" ends 1 with the agent's own words, and so does a
   Deployment that still has no status from the agent after -Minutes.
+
+  With -Tried, "inactive" ends 1 as well: a Deployment to Trial asks whether a
+  Release passed on a copy of dev before it is published (#10109), and one the
+  agent passed over for a newer was never tried.
 
   WHY (9 Nov 2026). promote-main.yml made a Deployment to Main and finished
   green, and so did merge-release.yml with its Deployment to Dev, whatever the
@@ -28,7 +32,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Repo,
     [Parameter(Mandatory = $true)][long[]]$Id,
     [int]$Minutes = 15,
-    [int]$EverySeconds = 15
+    [int]$EverySeconds = 15,
+    [switch]$Tried
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,6 +59,7 @@ while ($left.Count -gt 0) {
         [void]$left.Remove($d)
         switch ($s.State) {
             'success'  { Write-Host "deployment ${d}: success by $($s.By): $($s.Description)" }
+            { $_ -eq 'inactive' -and $Tried } { $bad++; Write-Host "::error::deployment ${d}: inactive by $($s.By), so it was never tried: $($s.Description)"; break }
             'inactive' { Write-Host "deployment ${d}: inactive by $($s.By), a newer one of its environment was applied instead: $($s.Description)" }
             default    { $bad++; Write-Host "::error::deployment ${d}: $($s.State) by $($s.By): $($s.Description)" }
         }
