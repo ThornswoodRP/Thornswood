@@ -10,7 +10,8 @@
 
       pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Add-ContentRecords.py --check --masters '{data}' --plugins '{plugins}'
       pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Add-ContentRecords.py --masters '{data}' --plugins '{plugins}'
-      pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Build-LastPlugin.py --data '{data}'
+      pwsh scripts/release/Get-ContentBuild.ps1 -Take -Server dev
+      pwsh scripts/mods/Run-OnBox.ps1 -WithContent scripts/mods/Build-LastPlugin.py --data '{data}'
       pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Rebuild-ContentTables.ps1 -Data '{data}' -PluginsTxt '{plugins}'
 
   A tool is a .py (run by the box's Python), a .js (its node) or a .ps1 (its
@@ -37,7 +38,12 @@
   into its data folder, so the tools that read names, meshes or the
   interface read them there too.
 
-  WHAT GOES UP. The commit, never the working tree: the tools, the plugins
+  -WithContent adds the generated files laid by Get-ContentBuild.ps1
+  for this commit's inputs and this server. The tools artifact verifies the
+  build key and file hashes before it goes up. Use it for one builder that
+  needs earlier steps' output, never for building the chain from scratch.
+
+  WHAT GOES UP. The tools and sources come from the commit: the tools, the plugins
   and the tables they read (scripts\mods, scripts\dev, game\content,
   game\data, records, layout.json, and every other file a builder of
   scripts\mods\content-tables.json reads, uses or writes, the gamemode's
@@ -145,7 +151,10 @@ param(
     # A tool that reads the plugins as the server runs them and makes none:
     # the server's copy of each of Thornswood's own plugins stays in the
     # run's Data folder (A READER OF WHAT THE SERVER RUNS, above).
-    [switch]$AsTheServerRuns
+    [switch]$AsTheServerRuns,
+
+    # Supply an individual builder with the verified plugin and tables.
+    [switch]$WithContent
 )
 
 $ErrorActionPreference = 'Stop'
@@ -203,12 +212,23 @@ if ($Collection) {
 # such files (game/content, #6351), is one an earlier step of this build has
 # still to make, and goes up only once that step's run committed it
 # (Build-ContentOnBox.ps1, Save-Step).
-$paths = Select-ThornswoodSentPaths -Repo $repo -Commit 'HEAD' -Paths $paths
+$artifactContent = ''
+if ($WithContent) {
+    if ($AsTheServerRuns -or $Collection -or $From) {
+        throw '-WithContent needs this checkout and the selected server. It cannot be combined with -AsTheServerRuns, -Collection or -From. Nothing was sent.'
+    }
+    # Keep generated paths (including game/content) even when git has no
+    # files there. New-ThornswoodArtifact verifies the laid build and reads
+    # only its recorded outputs and the committed sources (#10378).
+    $artifactContent = $Server
+} else {
+    $paths = Select-ThornswoodSentPaths -Repo $repo -Commit 'HEAD' -Paths $paths
+}
 # The plugins the build makes, whose server copies the run leaves out of its
 # Data folder even while the commit has none of them yet (OnBox.ps1, #6351).
 $own = @(if (-not $AsTheServerRuns) { Get-ThornswoodBuiltPaths -Repo $repo | Where-Object { $_ -cmatch '^game/content/[^/]+\.(esp|esm|esl)$' } | ForEach-Object { $_.Substring('game/content/'.Length) } })
 if ($AsTheServerRuns -and ($Collection -or $From)) { throw '-AsTheServerRuns reads the plugins the server runs, so it takes neither -Collection nor -From. Nothing was sent.' }
-$artifact = New-ThornswoodArtifact -Component tools -RepoDir $repo -Paths $paths
+$artifact = New-ThornswoodArtifact -Component tools -RepoDir $repo -Paths $paths -Content $artifactContent
 Say ('artifact ' + (Format-ThornswoodArtifact $artifact)) 'DarkGray'
 
 # Not named like the box's run folders, so a run on a machine whose temp
