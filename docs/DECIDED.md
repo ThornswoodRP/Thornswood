@@ -175,6 +175,12 @@ link, and the old line goes.
 
 ## Items and coin
 
+- **Every character gets 40 gold once.** Forgotten and deleted characters
+  never count against a new one. Remaking characters for gold is against
+  the rules. Patrick, 23 Dec 2026,
+  [#10370](https://github.com/ThornswoodRP/Thornswood/issues/10370),
+  replacing the account limits in #4670 and #8982.
+
 - **An item has no gold price.** What it sells for is the price a person
   posts. Nothing is balanced against an item's gold worth. docs/GAME-SYSTEMS.md
   (Work) and docs/systems/professions.md; re-cost against gold dropped

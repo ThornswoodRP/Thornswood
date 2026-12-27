@@ -20881,20 +20881,14 @@ log('gamemode loaded:',
       }
       var accounts = {};
       var ownerFacts = {};
-      // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, and account -> its character slots, for the starting
-      // purse, paid to as many of the account's characters as it has slots
-      // (#4670, #8982).
+      // Include forgotten profiles when looking up account relationships.
       var kin = {};
-      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
-          var many = Number(person.slots);
-          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
             if (pp) {
@@ -20929,7 +20923,7 @@ log('gamemode loaded:',
         }
       }
       var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
-      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -21159,18 +21153,6 @@ log('gamemode loaded:',
       if (l.devIds && l.devIds[all[i]]) staff = true;
     }
     return staff ? 'staff' : '';
-  };
-  /*
-    How many character slots the account a profile is on has (#8982), as the
-    site counts them from its roles, or null when the list names no account
-    or no count for it.
-  */
-  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
-    var l = load();
-    var n = Number(profileId) || 0;
-    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
-    var many = l.slots[l.accounts[n]];
-    return many > 0 ? many : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
@@ -29058,8 +29040,7 @@ log('gamemode loaded:',
   the first turn after they leave.
 
   The part "saves" goes last, here: the roster's row and the take counts
-  (the books part takes when they last left), the starting purse mark
-  (deleted-purse-marks.json), then each character's record is deleted
+  (the books part takes when they last left), then each character's record is deleted
   (ObjectReference.Delete, which leaves the record holding only its form id
   and the deletion mark, the engine's #9567) and the character taken out of
   the world (destroyActor), after every other part has read the world with
@@ -29435,23 +29416,17 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     it: it is let go on the first turn after they leave. A part whose block
     is not running, or whose write did not take, leaves the profile on the
     queue, said once, and only the parts not yet done run on a later turn.
-    Starting purses: a character that had one is marked in
-    deleted-purse-marks.json before it goes, as server-log.js did, so its
-    account is not paid again (the spoils block).
-
     The log says counts and nothing else: never a name, a profile or a form
     id.
   */
   /*
     The part 'saves' for some profiles, last: the roster's row, the take
-    counts, the starting purse mark, then each character's record deleted
+    counts, then each character's record deleted
     and the character out of the world. Answers null when all of it is done,
     or what it waits on. Each step that took is kept in done, so a later turn
     runs only the rest.
   */
   function charactersGo(pids, done) {
-    var spoils = g.__thornswoodSpoils;
-    var purseProperty = spoils && spoils.PURSE_PROPERTY;
     var waiting = [];
     var actorsOf = {};
     for (var i = 0; i < pids.length; i++) {
@@ -29474,17 +29449,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
     });
     if (waiting.length) { return waiting.join(', '); }
-    // Its purse mark, then the characters themselves, last: every part
-    // before this reads the world as it is, the characters still in it.
-    var paid = [];
-    if (purseProperty) {
-      pids.forEach(function (pid) {
-        actorsOf[pid].forEach(function (a) { try { if (mp.get(a, purseProperty) && paid.indexOf(pid) < 0) { paid.push(pid); } } catch (e) { /* no mark */ } });
-      });
-    }
-    if (paid.length) {
-      if (!spoils || typeof spoils.purseGone !== 'function' || !spoils.purseGone(paid)) { return 'the starting purse mark'; }
-    }
+    // Remove characters last so each earlier step can still read them.
     var gone = 0;
     for (var j = 0; j < pids.length; j++) {
       var actors = actorsOf[pids[j]];
@@ -46684,137 +46649,14 @@ module.exports = {
     evening and not enough to live on, so the job Patrick means to add later is
     still the thing that pays.
 
-    ONE PURSE PER CHARACTER SLOT ON EACH SERVER, and the mark is on the
-    character rather than in a file. Somebody who logs in twice is not
-    somebody who starts twice, and the purse would otherwise be an income of
-    forty gold a session, which is exactly the tap this whole block exists to
-    close.
-
-    THE ACCOUNT'S SLOTS, NOT THE CHARACTER (#4670, #8982). Forget takes a
-    character off the list and frees its slot, but the character still stands
-    in the world with its forty gold, and the one made in the slot next is
-    new. With the mark read on the one character, forgetting and remaking
-    paid forty each time and the gold piled up for whoever kept it. #4670
-    made it once per account, and on 13 Dec a tester's second character
-    started with nothing. Patrick, 13 Dec (answer B on q-8982-starting-gold):
-    every new character gets forty, but only while the account has had fewer
-    paid characters than it has slots, so a forgotten slot's gold is not paid
-    again. So before paying, this counts the marks on every character the
-    account has on this server, the forgotten ones too, as the site's door
-    list names them (__thornswoodAccountProfiles in the door block), against
-    the account's slots as the site counts them from its roles
-    (__thornswoodAccountSlots). A profile the list names no account or no
-    slots for is not paid at all, since there is no telling who else is
-    theirs. A character the site leaves off the list (deleted, or dead for
-    good) is not read, so the one after it starts with forty.
+    The saved mark belongs to this character alone (#10370). A character
+    previously refused under the slot cap has no mark and gets paid once.
   */
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
-  // Permanent deletion removes the character's saved purse mark. The
-  // offline release worker keeps paid profile numbers, without names or
-  // other character data, so retiring/remaking cannot mint the purse again.
-  var removedPurses;
-  function removedPurseMarks() {
-    if (removedPurses !== undefined) return removedPurses;
-    try {
-      var fs = require('fs'), path = require('path');
-      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
-      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
-      var marks = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) return null;
-      removedPurses = new Set(marks);
-    } catch (e) {
-      if (e && e.code === 'ENOENT') removedPurses = new Set();
-      else return null;
-    }
-    return removedPurses;
-  }
-  /*
-    A character deleted from the character choice while this server runs
-    (#9567, the release block's releaseNow) had a purse: its profile goes
-    into the marks before the character goes, so the account is not paid
-    again for that slot. True once the marks on disk hold every one.
-  */
-  function purseGone(pids) {
-    try {
-      var fs = require('fs'), path = require('path');
-      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
-      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
-      var marks = [];
-      try { marks = JSON.parse(fs.readFileSync(file, 'utf8')); }
-      catch (e) { if (!(e && e.code === 'ENOENT')) { slog('the deleted purse marks could not be read:', e); return false; } }
-      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) {
-        slog('the deleted purse marks are not a list of profiles, so no mark was added');
-        return false;
-      }
-      var all = new Set(marks);
-      pids.forEach(function (n) { all.add(n); });
-      var text = JSON.stringify(Array.from(all));
-      if (typeof mp !== 'undefined' && mp && typeof mp.writeFileWhole === 'function') { mp.writeFileWhole(file, text); }
-      else { fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
-      removedPurses = all;
-      return true;
-    } catch (e) {
-      slog('a deleted purse mark could not be written:', e);
-      return false;
-    }
-  }
-
-  // Whether the account's purses are all paid: paid true with how many of
-  // its characters had one against its slots, false while one is left, or
-  // null when that cannot be told, which is treated as yes. why says which.
-  function accountPaid(actorId) {
-    var pid = 0;
-    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return { paid: null, why: 'its profile could not be read' }; }
-    var kinOf = g.__thornswoodAccountProfiles;
-    var slotsOf = g.__thornswoodAccountSlots;
-    if (pid <= 0) { return { paid: null, why: 'it has no profile' }; }
-    if (typeof kinOf !== 'function' || typeof slotsOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') {
-      return { paid: null, why: 'the door list is not loaded' };
-    }
-    var kin = null;
-    try { kin = kinOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for profile ' + pid }; }
-    if (!Array.isArray(kin)) { return { paid: null, why: 'the door list names no account for profile ' + pid }; }
-    var slots = null;
-    try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
-    if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
-    var had = [];
-    var removed = removedPurseMarks();
-    if (!removed) return { paid: null, why: 'the deleted purse marks could not be read' };
-    for (var k = 0; k < kin.length; k++) {
-      var actors = null;
-      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
-      if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
-      if (!actors.length && removed.has(Number(kin[k]))) had.push(String(kin[k]));
-      for (var a = 0; a < actors.length; a++) {
-        if (actors[a] === actorId) { continue; }
-        try {
-          if (mp.get(actors[a], PURSE_PROPERTY)) { had.push((actors[a] >>> 0).toString(16)); }
-        } catch (e) { return { paid: null, why: 'the mark on ' + (actors[a] >>> 0).toString(16) + ' could not be read' }; }
-      }
-    }
-    if (had.length >= slots) {
-      return { paid: true, why: 'the account has ' + slots + ' slot(s) and ' + had.length + ' of its characters had one (' + had.join(', ') + ')' };
-    }
-    return { paid: false, why: '' };
-  }
-
-  /*
-    WHY A CHARACTER GOT NO PURSE IS SAID, ONCE (#8982). On 13 Dec three new
-    characters on Main were never paid, and the log could not say whether
-    the account's purses were spent or the account could not be told, which
-    are a rule and a fault. Said once per character and server
-    run, because purse() runs for everybody online every tick.
-  */
-  var purseRefusalSaid = Object.create(null);
-
-  // A read-only account eligibility preview for character creation.
-  function startingPurse(actorId) {
-    try {
-      if (mp.get(actorId, PURSE_PROPERTY)) return PURSE;
-      return accountPaid(actorId).paid === false ? PURSE : 0;
-    } catch (e) { return 0; }
+  function startingPurse() {
+    return PURSE;
   }
 
   function purse(actorId) {
@@ -46823,16 +46665,6 @@ module.exports = {
     } catch (e) {
       // Cannot tell whether they have had it, so do not hand it over. Saying no
       // costs somebody forty gold once; saying yes hands it out every tick.
-      return false;
-    }
-    // The same reasoning for the account: every slot's purse paid, or no
-    // telling, hands nothing.
-    var account = accountPaid(actorId);
-    if (account.paid !== false) {
-      if (!purseRefusalSaid[actorId]) {
-        purseRefusalSaid[actorId] = true;
-        slog((actorId >>> 0).toString(16), 'was not handed a starting purse:', account.why);
-      }
       return false;
     }
     var goldId = GOLD;
@@ -46848,19 +46680,16 @@ module.exports = {
       }
     }
     if (!found) { entries.push({ baseId: goldId, count: PURSE }); }
-    if (g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Starting purse', ''); }
+    // Save the mark first so a failed mark write cannot mint gold every tick.
+    try { mp.set(actorId, PURSE_PROPERTY, Date.now()); }
+    catch (e) { return false; }
     try {
+      if (g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Starting purse', ''); }
       mp.set(actorId, 'inventory', { entries: entries });
     } catch (e) {
+      try { mp.set(actorId, PURSE_PROPERTY, 0); }
+      catch (err) { slog('could not clear the starting purse mark for', actorId.toString(16), err); }
       return false;
-    }
-    try {
-      mp.set(actorId, PURSE_PROPERTY, Date.now());
-    } catch (e) {
-      // The coin is in the pack and the mark is not written, so this runs again
-      // next tick and hands over another forty. That is the one direction that
-      // is not harmless, so it is said out loud rather than swallowed.
-      slog('handed', actorId.toString(16), 'their purse and could not mark it:', e);
     }
     slog(actorId.toString(16), 'was handed a starting purse of', PURSE);
     return true;
@@ -46868,7 +46697,7 @@ module.exports = {
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY, purseGone: purseGone,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
