@@ -91,6 +91,9 @@ link, and the old line goes.
   have a home or shop, and with none, of the hold they were in when they
   last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
   [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
+
+### Homes, shops and upkeep
+
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
