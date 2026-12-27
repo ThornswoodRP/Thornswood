@@ -93,7 +93,8 @@ The places, the tiers each offers and its doors in are in
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
-tier 4 only (#9928).
+tier 4 only (#9928). White River Watch starts at tier 1 inside the cave.
+The bandits outside belong to the camp and count separately (#9578).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
