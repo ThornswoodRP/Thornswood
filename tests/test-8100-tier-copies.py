@@ -1540,6 +1540,16 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(said), [dict(DC.OUTSIDE), DC.SHUT.hex()])
 
+    def test_the_plugins_harnesses_declare_what_a_place_is_given(self):
+        # The same: what #10368 gives a place's lowest tier stands in the
+        # place's own rooms, under an id worked out from its name.
+        lowest = {p['name']: p['tiers'][0] for p in DC.load()['places']}
+        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js").placements(".", d => d); '
+                               'JSON.stringify([...p.added].map(([f, rooms]) => [f, ...rooms]))'],
+                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [[DC.added_id(None, r, t), r['room']] for n, p in DC.load_added()['places'].items()
+                                            for r in p['things'] for t in r['tiers'] if t == lowest[n]])
+
     def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
         # A thing in a tier's copy of the Chasm stands in the copy worldspace's
         # children group (type 1), Skyrim's own Chasm is tier 1's room, the
