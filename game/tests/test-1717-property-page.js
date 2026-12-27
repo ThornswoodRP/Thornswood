@@ -278,10 +278,10 @@ function send(p, text) {
 // A visit only moves the deadline when it gives the holder more time than staff did.
 {
   const claim = W.claims()[HOME];
-  claim.stays = clock.t + 16 * DAY;
+  const added = inDir(() => W.staff.addDays(HOME, 2));
   write(CAROL, true);
   const deadline = () => refs[CAROL.a][C.PROPERTY].panel.property.find(r => r.b === HOME).lapses;
-  yes('F7 Claims shows the extra two days staff gave Carol', deadline() === claim.stays);
+  yes('F7 Claims shows the extra two days staff gave Carol', added.ok && deadline() === clock.t + 16 * DAY);
   claim.touched = clock.t + 3 * DAY;
   clock.t = claim.touched;
   write(CAROL, true);
