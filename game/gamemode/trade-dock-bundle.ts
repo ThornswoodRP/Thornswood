@@ -884,8 +884,9 @@ return module.exports;
       piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
       // The inventory decoder can keep a base item while dropping its
       // poison or enchantment. A paid debit must keep the whole stack.
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       if (!piece || PACK_ID_KEYS.some(function (k) {
-        return row.taken[0][k] !== undefined && piece[k] === undefined;
+        return k !== 'owner' && row.taken[0][k] !== undefined && piece[k] === undefined;
       })) {
         throw new Error('the complete item in the debit is unavailable in this load order');
       }
