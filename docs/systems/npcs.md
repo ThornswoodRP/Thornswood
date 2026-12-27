@@ -69,6 +69,9 @@ LCTN annotations in `records/npc-habitats.json`. Each annotation names a real
 record and explains its habitat. An optional shared location must be that
 room's actual location or one of its parents. The catalogue builder refuses
 missing records, duplicate annotations, invalid types and unrelated groups.
+A giant camp the dungeon designer's hold lists call abandoned has the habitat
+`abandoned` there: Bleakwind Basin and Secunda's Kiss hold no giants (#9582).
+Their animals stay.
 This input travels with the content build through its existing `records`
 input directory.
 

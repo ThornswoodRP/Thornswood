@@ -218,6 +218,9 @@ def dungeon_themes(context, rows, rooms):
 
 
 HABITAT_POLICY = HERE.parent.parent / 'records' / 'npc-habitats.json'
+# A giant camp the dungeon designer's hold lists call abandoned: no enemy lives
+# there. Its animals stay as they are (#9582).
+ABANDONED = 'abandoned'
 
 
 def read_habitat_annotations(path, context):
@@ -245,7 +248,7 @@ def read_habitat_annotations(path, context):
     records = {kind: {canonical(form): form for form in context.t[kind.encode()]}
                for kind in ('CELL', 'LCTN')}
     result, seen = {}, set()
-    habitats = {'city', 'farm', 'bandit-camp', 'giant-camp', 'cave', 'dungeon', 'sewer', 'interior', 'wilderness'}
+    habitats = {'city', 'farm', 'bandit-camp', 'giant-camp', 'cave', 'dungeon', 'sewer', 'interior', 'wilderness', ABANDONED}
     for row in document['places']:
         required = {'form', 'recordType', 'habitat', 'reason'}
         if not isinstance(row, dict) or not required <= set(row) or set(row) - required - {'location'} or \
@@ -436,8 +439,12 @@ def classify(context, ref, actor):
             return decide('animal', species in DOMESTIC, 'Farm livestock; predators belong outside the farm')
         if habitat == 'interior' and species not in {'dog', 'skeever', 'spider'}:
             return decide('animal', False, 'Wildlife does not belong inside an ordinary building')
+        if habitat == ABANDONED:
+            result['habitat'] = 'giant-camp'
         return decide('animal', True, 'Existing species in its authored natural habitat')
     enemy = not context.is_person(base) or hostile_identity
+    if enemy and habitat == ABANDONED:
+        return decide('enemy', False, 'The designer leaves this camp abandoned')
     if enemy:
         return decide('enemy', habitat not in {'city', 'farm', 'interior'},
                       'Hostile encounter habitat' if habitat not in {'city', 'farm', 'interior'}

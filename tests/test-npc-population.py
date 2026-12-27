@@ -515,6 +515,21 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual({row["cap"] for row in inside}, {14})
         self.assertEqual({row["cap"] for row in outside}, {7})
 
+    def test_no_giant_lives_in_a_camp_the_designer_left_abandoned(self):
+        # Bleakwind Basin and Secunda's Kiss (#9582). The animals stay as they were.
+        places = json.loads((ROOT / "records/npc-habitats.json").read_text(encoding="utf-8"))["places"]
+        self.assertEqual({row["form"] for row in places if row["habitat"] == "abandoned"},
+                         {desc(0x18eeb), desc(0x1929a)})
+        cat = self.catalogue
+        context = CAST.Cast(cat.tables)
+        context.habitat_annotations = {cat.locations["giant"]: {
+            "habitat": "abandoned", "location": cat.locations["giant"]}}
+        for base, keep, habitat in (("giant", False, "abandoned"), ("bandit", False, "abandoned"),
+                                    ("wolf", True, "giant-camp")):
+            ref, actor = cat.placement(base, "giant", 0x1000)
+            result = self.population.classify(context, ref, actor)
+            self.assertEqual((result["keep"], result["habitat"]), (keep, habitat), base)
+
     def test_a_door_switched_off_at_the_start_leads_nowhere(self):
         # Its own flag, or an enable parent that is off (Cast.off): the game
         # starts it hidden, and no quest here switches it on.
