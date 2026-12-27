@@ -133,8 +133,18 @@ Falls Barrow tables, the template for every dungeon: at most 14 at tier
 42 at tier 4 (4 to 6). Tier 5 takes the same step again: 49, 5 to 7 a
 chamber (Patrick, 13 December 2026). A room in Skyrim holds several
 chambers, so the cap is the whole place's, or each copy's own, shared
-over its rooms by how many enemies Skyrim put in each. A place never
-holds more than Skyrim placed there.
+over its rooms by how many enemies Skyrim put in each.
+
+Where Skyrim placed less than the template asks for, the place is given
+the rest (#10368): enemies until each chamber holds the middle of its
+tier's span, a boss where the tier has one, an end chest where there was
+none, and ordinary chests until at least four containers pay. Redbelly
+Mine at tier 1 had three skeevers and one knapsack, and now has eight
+enemies, an end chest and two more chests. They stand in rooms Skyrim
+made, on ground its own creatures walk, and are listed in
+`game/data/dungeon-added.json`, which
+`scripts/dev/Place-DungeonThings.py` measures. A place that already holds
+enough is given nothing.
 
 Who stands in each tier follows the same template (Patrick's answers A
 on 13 December 2026). Each tier holds only the kinds it names in the
@@ -236,6 +246,15 @@ not pay. The world's copy of that container does.
 Pinewatch's cabin has one cupboard that pays five gold and a loaf of
 bread after the cabin bandit falls. The cupboard shares the usual reward
 cooldown with everyone who opens it.
+
+### The glow on a chest that pays
+
+A chest that would pay you glows gold (#10368), and only you see your
+glow. It goes dark once it is emptied, while it rests, once it has paid
+you on this tier 1 run or your runs are used, and on an end chest whose
+boss still stands, which lights when the boss falls. What glows is
+decided by the same rule that opens the list, so a dark container has
+nothing for you.
 
 Opening a container shows what it holds as a list to take from: the
 gold, then each thing, each with its own Take, and Take all (Patrick, 13

@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
     "activeMinutes": 60,
@@ -299,6 +299,12 @@ const STAFF_DATA = {
           "spider",
           "skeever"
         ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a giant frostbite spider",
+          "base": "23aab:Skyrim.esm"
+        }
       }
     },
     {
@@ -1052,6 +1058,9 @@ const STAFF_DATA = {
           "ambush": "b7989:Skyrim.esm",
           "species": "draugr"
         }
+      },
+      "joins": {
+        "5": ["draugr", "spider"]
       }
     },
     {
@@ -1065,7 +1074,10 @@ const STAFF_DATA = {
         "15208:Skyrim.esm",
         "25e24:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["draugr"]
+      }
     },
     {
       "name": "Raldbthar",
@@ -1078,7 +1090,10 @@ const STAFF_DATA = {
         "15257:Skyrim.esm",
         "78124:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["falmer", "bandit"]
+      }
     },
     {
       "name": "Mzinchaleft",
@@ -1092,7 +1107,10 @@ const STAFF_DATA = {
         "be46a:Skyrim.esm",
         "58663:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["falmer", "bandit"]
+      }
     },
     {
       "name": "Dead Men's Respite",
@@ -1330,7 +1348,10 @@ const STAFF_DATA = {
       "cells": [
         "9aa4a:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["orc"]
+      }
     },
     {
       "name": "Volkihar Ruins",
@@ -1346,7 +1367,10 @@ const STAFF_DATA = {
         "Volkihar Clan",
         "Dawnguard"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["skeleton", "vampire"]
+      }
     },
     {
       "name": "Dustman's Cairn",
@@ -1448,7 +1472,10 @@ const STAFF_DATA = {
       "cells": [
         "15239:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["warlock"]
+      }
     },
     {
       "name": "Hob's Fall Cave",
@@ -1460,7 +1487,10 @@ const STAFF_DATA = {
       "cells": [
         "1525f:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["warlock", "skeleton"]
+      }
     },
     {
       "name": "Korvanjund",
@@ -1474,7 +1504,10 @@ const STAFF_DATA = {
         "2954c:Skyrim.esm",
         "2954d:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["draugr"]
+      }
     },
     {
       "name": "Graywinter Watch",
@@ -48516,6 +48549,62 @@ module.exports = {
   }
 
   /*
+    WHAT A CONTAINER IS TO THIS PERSON NOW, read and nothing changed: null when
+    it is no dungeon chest that pays here, else its tier, its word and a state.
+    A press (onChest) and the glow (showGlow, #10368) both ask this, so a chest
+    glows exactly when a press would show its list.
+      spent    their tier 1 runs are used        had    it paid them on this run
+      gone     empty for good, a cleared Legend  empty  it rests, for wait more
+      left     what is left of its roll is theirs to take
+      shut     an end chest whose boss stands    roll   it would roll now
+  */
+  function chestFor(actorId, reference, baseName, cell, now) {
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
+    if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
+    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
+    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
+    if (cabinReward) {
+      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
+      var banditId = idOf(PINEWATCH_BANDIT);
+      if (!banditId) return null;
+      var bandit = mp.getNpcAIState(banditId);
+      if (!bandit || bandit.isDead !== true) return null;
+    } else if (!isLootContainer(baseName)) return null;
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    var prior = ledger.entries[reference], last = prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that rolled after the clear rests for ever, with what is left of it.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var spentForGood = !!(clearedAt && last && last >= clearedAt);
+    var runPlace = tier === 1 ? placeKey(cell) : '';
+    var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
+    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
+    var out = { cell: cell, tier: tier, managed: managed && managed.runId || '', cabin: cabinReward, bronze: bronze, boss: boss,
+      standing: boss && tier >= 2 && bossStanding(cell), prior: prior, run: run,
+      wait: Math.max(0, last + RETURN_MIN[tier] * 60000 - now), state: '' };
+    var had = run && run.kind === 'had';
+    if (run && run.kind === 'spent') out.state = 'spent';
+    else if (last && (out.wait > 0 || spentForGood)) {
+      if (isEmpty(leftOf(prior))) out.state = spentForGood ? 'gone' : 'empty';
+      // What is left of its roll is anybody's, but a chest that paid this
+      // character on this run from an earlier roll does not pay them again (#8103).
+      else out.state = had && !tookFrom(prior, actorId) ? 'had' : 'left';
+    } else if (had) out.state = 'had';
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    else out.state = out.standing ? 'shut' : 'roll';
+    return out;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
     shown as a list to take from (#8989, the block below onChest). Answers
@@ -48535,98 +48624,48 @@ module.exports = {
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    // A chest that stands outside its rooms pays as its room (#8628).
-    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
-    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
-    if(managed && managed.status==='cooldown')return null;
-    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
-    if (!tier) return null;
-    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
-    var resting=g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
-    var baseName = edidOf(baseId);
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
-    if (cabinReward) {
-      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
-      var banditId = idOf(PINEWATCH_BANDIT);
-      if (!banditId) return null;
-      var bandit = mp.getNpcAIState(banditId);
-      if (!bandit || bandit.isDead !== true) return null;
-    } else if (!isLootContainer(baseName)) return null;
+    var baseName = edidOf(baseId), now = Date.now();
+    var chest = chestFor(actorId, reference, baseName, cell, now);
+    if (!chest) return null;
+    cell = chest.cell;
+    var tier = chest.tier, cabinReward = chest.cabin, bronze = chest.bronze, boss = chest.boss, prior = chest.prior;
     /*
       Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
       whose boss is down is what that work asks for, whether or not the chest
       pays this press (its rest is the chest's, not the work's).
     */
-    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
-    var boss = !!bronze || BOSS_WORD.test(baseName);
-    if (boss && !(tier >= 2 && bossStanding(cell))) {
+    if (boss && !chest.standing) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
       } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
     }
-    var now = Date.now();
-    var prior = ledger.entries[reference], last = prior ? prior.at : 0;
-    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
-    // that rolled after the clear rests for ever, with what is left of it.
-    var legends = g.__thornswoodLegends;
-    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
-    var spentForGood = !!(clearedAt && last && last >= clearedAt);
-    var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
-    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
+    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: chest.managed,
       title: cabinReward ? 'Cupboard' : boss ? 'End chest' : urn ? 'Urn' : 'Chest', word: word,
       from: cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
-    var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
-    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
-    if (run && run.kind === 'spent') {
-      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
-      return null;
-    }
-    if (last && ((now - last) < wait || spentForGood)) {
+    if (chest.state === 'left') {
       var left = leftOf(prior);
-      if (isEmpty(left) && spentForGood) {
-        try { say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'); } catch (eGone) { /* nothing was shown either way */ }
-        return null;
-      }
-      if (isEmpty(left)) {
-        // A resting chest says so, so that it is never taken for one that
-        // pays nothing (#8606): what it held was taken.
-        // Whole minutes, rounded up: what is left is above nothing, so at least 1.
-        var restMins = Math.floor((last + wait - now + 59999) / 60000);
-        try {
-          say(actorId, 'This ' + word + ' is empty for now. It fills again in ' +
-            restMins + (restMins === 1 ? ' minute.' : ' minutes.'));
-        } catch (eRest) { /* nothing was shown either way */ }
-        return null;
-      }
-      // What is left of its roll is anybody's, but a chest that paid this
-      // character on this run from an earlier roll does not pay them again (#8103).
-      if (run && run.kind === 'had' && !tookFrom(prior, actorId)) {
-        try { say(actorId, HAD_LINE); } catch (eHad) { /* nothing was shown either way */ }
-        return null;
-      }
       look.at = prior.at;
       showList(actorId, look, left);
       return { tier: prior.tier, gold: left.gold, items: left.items };
     }
-    if (run && run.kind === 'had') {
-      try { say(actorId, HAD_LINE); } catch (eHad2) { /* nothing was shown either way */ }
-      return null;
-    }
-    // From tier 2 up the end chest waits for its room's boss (#8105).
-    if (boss && tier >= 2 && bossStanding(cell)) {
-      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+    if (chest.state !== 'roll') {
+      // A resting chest says so, so that it is never taken for one that
+      // pays nothing (#8606): what it held was taken. Whole minutes, rounded
+      // up: what is left of its rest is above nothing, so at least 1.
+      var restMins = Math.floor((chest.wait + 59999) / 60000);
+      var line = chest.state === 'spent' ? SPENT_LINE : chest.state === 'had' ? HAD_LINE : chest.state === 'shut' ? END_CHEST_SHUT
+        : chest.state === 'gone' ? 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'
+        : 'This ' + word + ' is empty for now. It fills again in ' + restMins + (restMins === 1 ? ' minute.' : ' minutes.');
+      try { say(actorId, line); } catch (eSay) { /* nothing was shown either way */ }
       return null;
     }
     var rolled = cabinReward
@@ -48656,7 +48695,8 @@ module.exports = {
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
-    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
+    var resting = g.__thornswoodDungeonRest;
+    if (boss && !chest.managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
@@ -49035,6 +49075,106 @@ module.exports = {
   }
 
   /*
+    A CHEST THAT WOULD PAY YOU GLOWS (#10368). Patrick, 24 Dec 2026, on
+    Redbelly Mine: "the chest wasn't highlighted". Most of a dungeon's
+    containers are scenery (#3078), and nothing told the ones that pay apart.
+    Each person inside a tiered room is sent the containers around them that a
+    press would open for them now (chestFor: left or roll), on an owner-only
+    property, and their own game plays a gold effect of Skyrim's own on each:
+    the shader its College quest lights a wall of Saarthal with. It goes out
+    when the chest has nothing for them: emptied, resting, paid on this run, or
+    an end chest whose boss still stands, which lights when the boss falls.
+
+    What stands in a room does not move, so its containers are read once for
+    each square of the engine's grid somebody stands in, and only what they
+    would pay is asked again. The list is sent when it changes.
+  */
+  var GLOW_PROPERTY = 'thornswoodChestGlow';
+  var GLOW_SHADER = 0x10272e; // Skyrim.esm MG02WallShader
+  var GLOW_SQUARE = 4096;
+  try {
+    mp.makeProperty(GLOW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  var st = ctx.state, now = Date.now();',
+        '  if (!st || now < (st.thornswoodGlowNext || 0)) { return; }',
+        '  st.thornswoodGlowNext = now + 500;',
+        '  try {',
+        '    var want = ctx.value && Array.isArray(ctx.value.refs) ? ctx.value.refs : [];',
+        '    var lit = st.thornswoodGlowLit || (st.thornswoodGlowLit = {});',
+        '    var ids = Object.keys(lit);',
+        '    if (!want.length && !ids.length) { return; }',
+        '    var shader = ctx.sp.EffectShader.from(ctx.sp.Game.getFormEx(' + GLOW_SHADER + '));',
+        '    if (!shader) { return; }',
+        '    var formOf = ' + clientFormOfDesc() + ';',
+        '    for (var i = 0; i < ids.length; i++) {',
+        '      if (want.indexOf(ids[i]) >= 0) { continue; }',
+        '      var dark = ctx.sp.ObjectReference.from(formOf(ctx.sp, ids[i]));',
+        '      if (dark && lit[ids[i]]) { shader.stop(dark); }',
+        '      delete lit[ids[i]];',
+        '    }',
+        '    for (var j = 0; j < want.length; j++) {',
+        '      var chest = ctx.sp.ObjectReference.from(formOf(ctx.sp, want[j]));',
+        // The game drops the effect with the model, so a chest that comes back into sight is lit again.
+        '      var there = !!chest && chest.is3DLoaded();',
+        '      if (there && !lit[want[j]]) { shader.play(chest, -1); }',
+        '      lit[want[j]] = there;',
+        '    }',
+        '  } catch (e) {',
+        '    if (!st.thornswoodGlowError) {',
+        '      st.thornswoodGlowError = true;',
+        '      ctx.sp.printConsole("[Thornswood] the chest glow failed: " + String(e));',
+        '    }',
+        '  }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (eGlow) { /* made by the load before this one */ }
+
+  /* The containers around a spot that may pay: [{reference, name}], read once a grid square. */
+  var chestsAround = {};
+  function chestsNear(cell, pos) {
+    var key = cell + ' ' + Math.floor(pos[0] / GLOW_SQUARE) + ' ' + Math.floor(pos[1] / GLOW_SQUARE);
+    if (chestsAround[key]) return chestsAround[key];
+    var out = [], near = mp.getNeighborsByPosition(cell, pos) || [];
+    near.forEach(function (id) {
+      if (id >= 0xff000000) return;
+      try {
+        var name = edidOf(idOf(String(mp.get(id, 'baseDesc') || ''))), reference = mp.getDescFromId(id);
+        if (isLootContainer(name) || String(reference).toLowerCase() === PINEWATCH_CUPBOARD) out.push({ reference: reference, name: name });
+      } catch (e) { /* not a placed thing with a base: no container */ }
+    });
+    chestsAround[key] = out;
+    return out;
+  }
+  function chestsPaying(person, now) {
+    return chestsNear(person.cell, person.pos).filter(function (c) {
+      var chest = chestFor(person.id, c.reference, c.name, person.cell, now);
+      return !!chest && (chest.state === 'left' || chest.state === 'roll');
+    }).map(function (c) { return c.reference; });
+  }
+  var glowShown = new Map();
+  function showGlow(people, now) {
+    if (!active || !ledger) return;
+    var here = new Set();
+    people.forEach(function (p) {
+      here.add(p.id);
+      var refs = tierOf(p.cell) && Array.isArray(p.pos) ? chestsPaying(p, now) : [];
+      var said = refs.join(' ');
+      // The first look at somebody after a start: what they were last sent may still be on them.
+      if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
+        glowShown.set(p.id, said);
+        return;
+      }
+      mp.set(p.id, GLOW_PROPERTY, { refs: refs });
+      glowShown.set(p.id, said);
+    });
+    glowShown.forEach(function (_, id) { if (!here.has(id)) glowShown.delete(id); });
+  }
+
+  /*
     A USED TRAP COMES BACK WHEN ITS PLACE HAS RESTED (#8918). An oil pool a
     lamp set alight burns down and is put out, and a hanging lamp an arrow
     dropped is gone: destruction keeps them that way on the server and in
@@ -49267,6 +49407,9 @@ module.exports = {
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     checkRunes: checkRunes,
+    showGlow: showGlow,
+    chestsPaying: chestsPaying,
+    GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
@@ -53309,6 +53452,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
+    if (loot && loot.showGlow) loot.showGlow(players, now);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){

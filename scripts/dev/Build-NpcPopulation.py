@@ -79,7 +79,8 @@ TRADER_RETURN_MINUTES = 360
 # takes the same step again ("Use a similar scaling"): 49, 5 to 7 a chamber. A
 # Skyrim room holds several chambers, so the cap is the place's (each copy's
 # its own) and assign_caps shares it over the rooms by how many enemies Skyrim
-# put in each. The cap only cuts: a place keeps no more than Skyrim placed.
+# put in each. The cap only cuts: what a small place lacks is placed by the
+# content build (game/data/dungeon-added.json, #10368) and counts here too.
 TIERS = {1: {'cap': 14, 'returnMinutes': 30}, 2: {'cap': 28, 'returnMinutes': 45},
          3: {'cap': 35, 'returnMinutes': 60}, 4: {'cap': 42, 'returnMinutes': 90},
          5: {'cap': 49, 'returnMinutes': 120}}
@@ -98,11 +99,6 @@ EARLY_ENCOUNTER = {
     ('19260:Skyrim.esm', '4624f:Skyrim.esm', '9cbc0:Skyrim.esm'),
     ('19260:Skyrim.esm', '27d1c:Skyrim.esm', '9cbc9:Skyrim.esm'),
 }
-# Redbelly's entrance, descent and lower chamber each keep one ordinary
-# frostbite spider. The two large spiders and the extra in the lower chamber
-# crowded the route used by novice miners (#8588).
-REDBELLY_MINE = '1382e:Skyrim.esm'
-REDBELLY_REMOVED = {'d53ff:Skyrim.esm', 'd5400:Skyrim.esm', 'd5402:Skyrim.esm'}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -713,10 +709,6 @@ def assign_caps(rows, quest_targets=()):
         return row['ref'] in quest_targets
     def early(row):
         return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
-    for row in rows:
-        place = row.get('location') or row.get('cell')
-        if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
-            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
     # Published quest actors count against the cap first. Give each room
     # without one a place if there is room, then share the remaining places
     # in proportion to each room's unallocated actors (largest remainder).

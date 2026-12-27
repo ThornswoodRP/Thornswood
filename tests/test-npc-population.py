@@ -130,7 +130,7 @@ class KilkreathPopulationTests(unittest.TestCase):
 
 
 class RedbellyPopulationTests(unittest.TestCase):
-    def test_three_ordinary_spiders_remain_at_tier_one(self):
+    def test_every_one_the_game_placed_stays_at_tier_one(self):
         population = load_module("redbelly_test_population", "Build-NpcPopulation.py")
         mine = desc(0x1382e)
         refs = range(0xd53ff, 0xd5405)
@@ -142,7 +142,9 @@ class RedbellyPopulationTests(unittest.TestCase):
         unrelated = dict(rows[0], cell=desc(0x123), location=desc(0x123))
         population.assign_caps([*rows, unrelated])
         kept = [row for row in rows if row["keep"]]
-        self.assertEqual({row["ref"] for row in kept}, {desc(n) for n in (0xd5401, 0xd5403, 0xd5404)})
+        # Three were cut while tier 1 held spiders (#8588). It holds skeevers
+        # now, and three of them was too few (#10368).
+        self.assertEqual({row["ref"] for row in kept}, {desc(n) for n in refs})
         self.assertEqual({row["tier"] for row in kept}, {1})
         self.assertTrue(unrelated["keep"])
 

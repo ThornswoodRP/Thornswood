@@ -3124,6 +3124,8 @@ def claimed_ids():
     out += [(fid(row['ref']), 'site ' + name) for name, row in sites.items() if row.get('standBy') != 'server']
     out += [(fid(row['ref']), 'quest site ' + name) for name, row in quest_content()['sites'].items()]
     out += [(fid(row['ref']), 'driver ' + row['key']) for row in village_drivers()]
+    import dungeon_copies
+    out += dungeon_copies.added_claims()
     cells, refs = ferry_cabins(PLUGIN_MASTERS)
     out += [(r.fid, r.editor_id()) for r in cells]
     out += [(ref.fid, ref.editor_id()) for ref, _ in refs.values()]

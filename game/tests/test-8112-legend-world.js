@@ -339,11 +339,11 @@ const held = respawn ? respawn.indexOf('legendsHold.holdsDown(actorId)') : -1;
 yes('C: the respawn asks the legends block, after a temporary spawn is taken away and before anything stands up',
   held > respawn.indexOf('if (temporary) {') && held < respawn.indexOf("mp.get(actorId, 'spawnPoint')") &&
   /holdsDown\(actorId\)\) \{\s*log\([^)]*\);\s*return false;/.test(respawn));
-const LOOT = slice(read('game/gamemode/dungeon-loot.ts'), 'function onChest(actorId, refrId) {', '\n  }\n');
+const LOOT = slice(read('game/gamemode/dungeon-loot.ts'), 'function chestFor(actorId, reference, baseName, cell, now) {', '\n  }\n');
 const leg = LOOT ? LOOT.indexOf('legends.clearedAt(cell)') : -1;
 // What the chest does is driven in test-dungeon-loot.js (#8112 checks); here, where it is asked.
 yes('C: a chest in a cleared Legend that rolled after the clear rests for ever, asked with its rest',
-  leg > 0 && leg < LOOT.indexOf('var wait = RETURN_MIN[tier]') && /\(now - last\) < wait \|\| spentForGood/.test(LOOT));
+  leg > 0 && /last && last >= clearedAt/.test(LOOT) && /last && \(out\.wait > 0 \|\| spentForGood\)/.test(LOOT));
 
 // ===================================================================== D. the words
 // The engine's own property name onlinePlayers is not a word anybody reads.
