@@ -205,6 +205,11 @@ folder here is named below, under the heading it belongs to.
   checks it, and `tests\test-3287-frida-sources.ps1` holds it to the notice
   and `THIRD-PARTY.md`. No script writes this one: it is changed by hand in
   a pull request.
+- `words-build.json`: the voice as words engine (#7844): each file by size and
+  sha256, the model and the licences, and the Release `words-<commit>` they are
+  on. `.github/workflows/words.yml` writes it onto that Release and it is
+  committed from there. The launcher carries it, downloads those files the
+  first time somebody talks with their voice as words on, and uses no other.
 - `truehud-build.json`: Thornswood's build of TrueHUD.dll (#4555), from
   Ersh's GPL source with the patch in `game\truehud`: the Release
   `.github\workflows\truehud.yml` put it on, the file by size and sha256,
