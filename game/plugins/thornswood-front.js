@@ -10031,22 +10031,33 @@
     }
 
     function finish(caught) {
-      const mine = scene, rod = refOf(mine.rod);
-      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      const mine = scene;
       mine.endAt = Date.now() + 1000;
       sp.once('update', guard('fishing rod', () => step(mine)));
+      const rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+    }
+
+    function removeRod(id, retries) {
+      if (scene && scene.rod === id) { return; }
+      function retry(error) {
+        if (retries > 0) {
+          sp.once('update', guard('remove fishing rod', () => removeRod(id, retries - 1)));
+        } else { log('fishing: could not remove the rod:', error); }
+      }
+      try {
+        const rod = refOf(id);
+        if (!rod) { retry('missing reference'); return; }
+        try { rod.disableNoWait(false); } catch (e) { log('fishing: could not hide the rod:', e); }
+        Promise.resolve(rod.delete()).catch(retry);
+      } catch (e) { retry(e); }
     }
 
     function stop() {
       const was = scene;
       if (!was) { return; }
       scene = null;
-      const rod = refOf(was.rod);
-      if (rod) {
-        rod.playAnimation('FastExit');
-        rod.disableNoWait(false);
-        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
-      }
+      removeRod(was.rod, 3);
       if (!was.first) { sp.Game.forceThirdPerson(); }
     }
 
