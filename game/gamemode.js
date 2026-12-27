@@ -4254,8 +4254,7 @@ const STAFF_DATA = {
       ],
       "cells": [
         "15283:Skyrim.esm",
-        "3ff10:Skyrim.esm",
-        "c9dab:Skyrim.esm"
+        "3ff10:Skyrim.esm"
       ],
       "waysIn": {
         "71aa3:Skyrim.esm": {
@@ -4287,24 +4286,21 @@ const STAFF_DATA = {
           "first": "354000",
           "cells": {
             "15283:Skyrim.esm": "354000:Thornswood-Content.esp",
-            "3ff10:Skyrim.esm": "354001:Thornswood-Content.esp",
-            "c9dab:Skyrim.esm": "354002:Thornswood-Content.esp"
+            "3ff10:Skyrim.esm": "354001:Thornswood-Content.esp"
           }
         },
         "3": {
           "first": "358000",
           "cells": {
             "15283:Skyrim.esm": "358000:Thornswood-Content.esp",
-            "3ff10:Skyrim.esm": "358001:Thornswood-Content.esp",
-            "c9dab:Skyrim.esm": "358002:Thornswood-Content.esp"
+            "3ff10:Skyrim.esm": "358001:Thornswood-Content.esp"
           }
         },
         "4": {
           "first": "35c000",
           "cells": {
             "15283:Skyrim.esm": "35c000:Thornswood-Content.esp",
-            "3ff10:Skyrim.esm": "35c001:Thornswood-Content.esp",
-            "c9dab:Skyrim.esm": "35c002:Thornswood-Content.esp"
+            "3ff10:Skyrim.esm": "35c001:Thornswood-Content.esp"
           }
         }
       },
@@ -4349,12 +4345,6 @@ const STAFF_DATA = {
         "4": {
           "word": "a ghost of the Caller",
           "base": "ThornswoodCallerGhost"
-        }
-      },
-      "plainChests": {
-        "c9e1d:Skyrim.esm": {
-          "base": "5418e:Skyrim.esm",
-          "why": "The chest in the ring chamber at the top. The keep's end chest is the one Skyrim marks, in the hall below with the boss."
         }
       }
     },
