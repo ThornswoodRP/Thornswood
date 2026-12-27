@@ -545,7 +545,7 @@ class TheDoorsOfAnotherMaster(unittest.TestCase):
             self.entries = self.FILES[name]
 
     class Last(FakeLast):
-        pass
+        Renumber, copy_record = LAST.Renumber, LAST.copy_record
 
     def setUp(self):
         self.Last.Plugin = self.Plugin
@@ -553,6 +553,14 @@ class TheDoorsOfAnotherMaster(unittest.TestCase):
 
     def test_the_rooms_joined_by_its_doors_are_its_own(self):
         self.assertEqual(self.w.rooms(0x4000600), [0x4000600, 0x4000700])
+
+    def test_a_door_that_starts_switched_off_joins_no_room(self):
+        # Fellglow Keep's ring chamber (#9582). Seen from the other side its door is on, and joins.
+        src, e, cell_fid, persistent = self.w.refs[0x4000601]
+        off = Entry(e.tag, e.fid, e.data, e.ctx, flags=DC.INITIALLY_DISABLED)
+        with mock.patch.dict(self.w.refs, {0x4000601: (src, off, cell_fid, persistent)}):
+            self.assertEqual(self.w.rooms(0x4000600), [0x4000600])
+            self.assertEqual(self.w.rooms(0x4000700), [0x4000600, 0x4000700])
 
     def test_its_way_in_is_its_own_door_and_another_masters_is_not(self):
         self.assertEqual(sorted(DC.ways_in(self.w, {0x4000600, 0x4000700})), [0x4000603])

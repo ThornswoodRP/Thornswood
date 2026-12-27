@@ -4279,6 +4279,14 @@ const STAFF_DATA = {
         "71c05:Skyrim.esm": {
           "room": "3ff10:Skyrim.esm",
           "why": "the same front door once a quest of Skyrim's locks it"
+        },
+        "c9e20:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the way down from the ring chamber, which nobody reaches: both doors up to it start switched off, and rubble stands in the hall"
+        },
+        "c9e21:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the other way down from the ring chamber"
         }
       },
       "copies": {

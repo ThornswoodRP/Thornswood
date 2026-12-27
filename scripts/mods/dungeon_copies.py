@@ -673,13 +673,15 @@ class Walked(object):
 
     def rooms(self, first):
         """Every room joined to first by doors, in form id order: interior
-        cells, and the worldspaces the table names as rooms, each whole."""
+        cells, and the worldspaces the table names as rooms, each whole. A door
+        that starts switched off joins nothing (Fellglow Keep's ring chamber,
+        #9582)."""
         seen, todo = {first}, [first]
         while todo:
             r = todo.pop()
             for c in self.members(r):
                 for fid in self.by_cell.get(c, ()):
-                    if fid not in self.refs or fid not in self.tels:
+                    if fid not in self.refs or fid not in self.tels or starts_off(self, fid):
                         continue
                     to = self.refs.get(self.tels[fid][0])
                     room = self.room_of(to[2]) if to is not None else None
