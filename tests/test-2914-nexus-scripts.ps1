@@ -424,11 +424,13 @@ Yes 'a stand-in address that is not loopback is refused' ($refused -match 'loopb
 $env:THORNSWOOD_NEXUS_STANDIN = $base
 
 $env:THORNSWOOD_NEXUS_STANDIN = $null; $env:LOCALAPPDATA = (Join-Path $T 'appdata')
+$keyFile = Get-NexusKeyFile
+Yes 'the key stays outside the launcher tree (#8334)' ($keyFile -eq (Join-Path $env:LOCALAPPDATA 'Thornswood-Release\Nexus\api-key.txt'))
 $n0 = Count
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.1')
 $env:THORNSWOOD_NEXUS_STANDIN = $base; $env:LOCALAPPDATA = $realAppData
 # A cloud session holds no key since #2841: the stop names Nexus-Run.ps1, which runs it with the key, and One's file.
-YesR 'with no key on the machine a file upload stops, naming Nexus-Run.ps1 and the file' ($r.Code -eq 1 -and $r.Out -match 'Nexus-Run\.ps1' -and $r.Out.Contains([IO.Path]::Combine('Thornswood', 'Nexus', 'api-key.txt')) -and $r.Out -match 'Nothing was changed on Nexus') $r
+YesR 'with no key on the machine a file upload stops, naming Nexus-Run.ps1 and the file' ($r.Code -eq 1 -and $r.Out -match 'Nexus-Run\.ps1' -and $r.Out.Contains([IO.Path]::Combine('Thornswood-Release', 'Nexus', 'api-key.txt')) -and $r.Out -match 'Nothing was changed on Nexus') $r
 Yes 'and asks nothing first' ((Count) -eq $n0)
 
 $shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'

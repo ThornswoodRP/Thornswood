@@ -24,8 +24,8 @@
                                                  runs a script, from the secret
                                                  NEXUS_API_KEY of the "desk"
                                                  environment (#2841)
-      %LOCALAPPDATA%\Thornswood\Nexus\api-key.txt
-                                                 the file, on One, written by
+      %LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt
+                                                 the file on One, outside the launcher folder, written by
                                                  Set-NexusKey.ps1 at a prompt
 
   The variable is used when it is set; otherwise the file. Neither is in the
@@ -130,7 +130,7 @@ function Test-NexusStandIn { return [bool]$env:THORNSWOOD_NEXUS_STANDIN }
 
 function Get-NexusKeyFile {
   if (-not $env:LOCALAPPDATA) { return '' }
-  return (Join-Path $env:LOCALAPPDATA 'Thornswood\Nexus\api-key.txt')
+  return (Join-Path $env:LOCALAPPDATA 'Thornswood-Release\Nexus\api-key.txt')
 }
 
 # Where the key was read from, in words, for a script to say. Never the key.
@@ -160,7 +160,7 @@ function Read-NexusKey {
   }
   if (-not $k) {
     $where = Get-NexusKeyFile
-    if (-not $where) { $where = '%LOCALAPPDATA%\Thornswood\Nexus\api-key.txt (on One)' }
+    if (-not $where) { $where = '%LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt (on One)' }
     throw ('There is no Nexus API key on this machine, so nothing was sent to Nexus. A cloud session holds none: run the script through pwsh scripts/release/Nexus-Run.ps1 -Line ''<script> <parameters>''. On One the key is ' + $where + ', which .\scripts\release\Set-NexusKey.ps1 writes at a prompt.')
   }
   if ($k -match '\s') { throw ('The Nexus API key read from ' + $script:NexusKeyFrom + ' has a space or a line break inside it, so it is not one key. Nothing was sent to Nexus.') }
