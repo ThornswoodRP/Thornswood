@@ -20,7 +20,7 @@ amid filler. Every byte comes from the numbers below.
 The other three are left out: SkyUI's inventory menu edit refuses any movie
 but SkyUI 6.11's own (it pins its sha256), RaceMenu's edits rewrite
 RaceMenu's slider code, which a made-up movie would have to carry whole, and
-tests/test-10406-face-sliders.py runs the edit of its slider list.
+tests/test-10406-face-sliders.js runs the edit of its slider list.
 
 --build runs Build-ModMenus.py's own main on the six rows of its MENUS
 table, so it writes the recipe the launcher reads (FromGameModMenus.cs).

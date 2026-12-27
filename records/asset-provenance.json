@@ -1459,7 +1459,7 @@
       "licence": "RaceMenu's files may not be redistributed, and none is: the repository and every pack hold only the bytes Thornswood changes, and the launcher applies them to the person's own copy, as it does for SkyUI's menus.",
       "attribution": "expired6978, credited in THIRD-PARTY.md and the site's credits page.",
       "approved": "Patrick asked on 27 Nov 2026 for the repeated and do-nothing sliders to be taken out (#7087), and on 27 Dec 2026 for every option of creation to work (#10406).",
-      "evidence": "launcher\\app\\FromGameModMenus.cs, scripts\\mods\\Build-ModMenus.py, tests\\test-10406-face-sliders.py and tests\\test-2827-from-game.ps1.",
+      "evidence": "launcher\\app\\FromGameModMenus.cs, scripts\\mods\\Build-ModMenus.py, tests\\test-10406-face-sliders.js and tests\\test-2827-from-game.ps1.",
       "status": "made-from-mods",
       "record": "scripts/release/Ship-Rules.ps1#ShipMadeFromMods",
       "paths": [

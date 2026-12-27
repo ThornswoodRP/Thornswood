@@ -1,7 +1,5 @@
 """
-test-10406-face-sliders.py
-
-    python tests/test-10406-face-sliders.py
+face-sliders.py, run by tests\\test-10406-face-sliders.js
 
 Issue #10406. RaceMenu's list of extra face sliders, sliders\\human.ini, names
 five for men, and half of a sixth, whose shapes are in no file, and one for
@@ -16,7 +14,7 @@ import importlib.util
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 passed = failed = 0
 
 
