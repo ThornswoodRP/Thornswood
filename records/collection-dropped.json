@@ -15,7 +15,10 @@
     },
     {
       "name": "WindhelmSSE.esp",
-      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors, people and one item people carry, its Glacier Water, which becomes the content plugin's Clean Water in every save and register as the servers stop loading it (Patrick, 27 Dec 2026: \"just the clean water exchange\"). Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over).",
+      "becomes": {
+        "13f598:WindhelmSSE.esp": "18042:Thornswood-Content.esp"
+      }
     },
     {
       "name": "CWE - JK - United.esp",
