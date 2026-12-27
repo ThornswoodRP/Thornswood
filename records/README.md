@@ -264,7 +264,11 @@ folder here is named below, under the heading it belongs to.
   describes, holds the draft to it and publishes it
   (`Publish-CollectionRecord.ps1`). Made from a laid out revision by
   `New-CollectionRecord.ps1`, and its `revision` moves with the records
-  that follow a publish.
+  that follow a publish. The offline check uses `collection-published.json`
+  when available. It contains the last published collection and the plugins
+  each Nexus file installed. `scripts/release/New-CollectionPublished.ps1`
+  reads them from the collection-record artifact. The offline check runs
+  the changes requested by `collection.json` against that published copy.
 - `collection-plugins.json`: every plugin the published revision installs,
   by name, size and sha256, and the revision it is.
   `scripts\mods\New-CollectionPluginRecord.ps1` writes it from the

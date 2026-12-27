@@ -192,6 +192,13 @@ try {
     $r = Invoke-Check (New-Fixture 'p3-one' { param($c) $c.Record.mods = @(@($c.Record.mods) | Where-Object { $_.fileId -ne 5000 }) })
     Yes 'P3b one of its two files taken out: YES, and the publisher takes that entry out' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed') $r.Out
 
+    # Nemesis on revision 18 has neither a hash list nor any plugins.
+    $r = Invoke-Check (New-Fixture 'p3-no-list' { param($c)
+        ($c.Kept.published.mods | Where-Object { $_.source.fileId -eq 5000 }).Remove('hashes')
+        $c.Record.mods = @($c.Record.mods | Where-Object { $_.fileId -ne 5000 })
+    })
+    Yes 'P3c removing an archive without plugins or published hashes' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed') $r.Out
+
     $r = Invoke-Check (New-Fixture 'p4' { param($c) $c.Kept.revision = 5 })
     Yes 'P4 a kept file of another revision than the record: NO' ($r.Code -eq 1 -and $r.Out -match 'collection-published\.json is revision 5 of 7essxf, and the record follows revision 6') $r.Out
 
