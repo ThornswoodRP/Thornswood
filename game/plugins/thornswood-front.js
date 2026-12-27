@@ -10038,27 +10038,26 @@
       if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
     }
 
-    function removeRod(id, retries) {
-      if (scene && scene.rod === id) { return; }
-      function retry(error) {
-        if (retries > 0) {
-          sp.once('update', guard('remove fishing rod', () => removeRod(id, retries - 1)));
-        } else { log('fishing: could not remove the rod:', error); }
-      }
-      try {
-        const rod = refOf(id);
-        if (!rod) { retry('missing reference'); return; }
-        try { rod.disableNoWait(false); } catch (e) { log('fishing: could not hide the rod:', e); }
-        Promise.resolve(rod.delete()).catch(retry);
-      } catch (e) { retry(e); }
-    }
-
     function stop() {
       const was = scene;
       if (!was) { return; }
       scene = null;
-      removeRod(was.rod, 3);
+      const rod = refOf(was.rod);
+      if (rod) {
+        rod.disableNoWait(false);
+        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
+      }
       if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    /*
+      The page closed. Its message comes as a tick task, where the engine
+      refuses every game call ("can't be called in this context"), so the
+      cast that was closed is ended in the next update (#10366).
+    */
+    function closed() {
+      const was = scene;
+      if (was) { sp.once('update', guard('fishing rod', () => { if (scene === was) { stop(); } })); }
     }
 
     function view(v) {
@@ -10069,7 +10068,7 @@
       else if (v.stage === 'result') { finish(v.caught === true); }
     }
 
-    return { pressed: pressed, view: view, stop: stop };
+    return { pressed: pressed, view: view, closed: closed };
   })();
   T.fishingRod = fishingRod;
   T.fishingView = guard('fishing view', fishingRod.view);
@@ -12007,7 +12006,7 @@
     // Fishing (the Server Mechanics package): the server's view opens it; the
     // rod goes away with it, however it closed.
     if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
-    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.stop(); return; }
+    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.closed(); return; }
     if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
