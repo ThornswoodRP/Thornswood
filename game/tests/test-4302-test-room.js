@@ -26,11 +26,23 @@ for (const channel of ['main', '', 'dev']) {
     [0x101972, 'd5501', 1472, 2304, 6976, 'tabletop enchanter', false, 'enchanter']
   ];
   const plugin = 'ccBGSSSE001-Fish.esm';
+  const fields = [
+    ['roomCabbage', 'bcf48:Skyrim.esm', '64b3f:Skyrim.esm'],
+    ['roomPotato', 'bcf47:Skyrim.esm', '64b41:Skyrim.esm'],
+    ['roomGourd', 'be3e6:Skyrim.esm', '10d666:Skyrim.esm'],
+    ['roomCarrot', '2493d:JKs Skyrim.esp', '64b40:Skyrim.esm'],
+    ['roomWheat', 'bb953:Skyrim.esm', '4b0ba:Skyrim.esm'],
+    ['roomYam', '206e8:Dragonborn.esm', '206e7:Dragonborn.esm'],
+    ['roomTomato', "18d5d7:JK's Whiterun's Outskirts.esp", '64b42:Skyrim.esm']
+  ];
   const sources = {
     roomIron: ['10dcc9:Skyrim.esm', 'ACTI'],
     roomLeek: ['bb952:Skyrim.esm', 'TREE'],
     roomFishing: ['806:' + plugin, 'ACTI']
   };
+  for (const [key, base] of fields) {
+    sources[key] = [base, key === 'roomCarrot' ? 'FLOR' : 'TREE'];
+  }
   for (const [base, type] of Object.values(sources)) w.record(base, type);
   w.record('898:' + plugin, 'ALCH', { editorId: 'ccBGSSSE001_FoodCarp' });
   w.record('8f3:' + plugin, 'INGR', { editorId: 'ccBGSSSE001_PinnateSpadefishIng' });
@@ -62,6 +74,7 @@ for (const channel of ['main', '', 'dev']) {
     }
   }
   t.yes('boot ' + channel, w.boot());
+  t.yes('the server admits players after boot', !w.logged(/NPC server runtime failed to start/).length);
   if (!w.loaded()) t.done(w);
   [staff, tester, ...Object.values(specialists)].forEach(w.arrive);
   w.run(30000);
@@ -110,7 +123,7 @@ for (const channel of ['main', '', 'dev']) {
     }
   }
   const mine = fixtures.roomIron, plot = fixtures.roomLeek, water = fixtures.roomFishing;
-  t.yes('all three stations stand in the test room',
+  t.yes('all gathering stations stand in the test room',
     Object.entries(sources).every(([site, [base]]) => w.row(fixtures[site]) &&
       w.row(fixtures[site]).baseDesc === base && w.row(fixtures[site]).worldOrCellDesc === room));
   if (!mine || !plot || !water) continue;
@@ -137,6 +150,22 @@ for (const channel of ['main', '', 'dev']) {
   w.activate(plot, hands.farmer);
   w.run(300);
   t.yes('the new leek needs time to grow', w.count(hands.farmer, 0x669a5) === 0);
+  for (const [key, , produce] of fields) {
+    const actor = hands.farmer, ref = fixtures[key];
+    if (!ref) continue;
+    approach(actor, ref);
+    const gather = () => {
+      w.run(1200);
+      w.activate(ref, actor);
+      w.run(300);
+      return w.count(actor, w.idOf(produce));
+    };
+    if (key === 'roomWheat') {
+      t.yes('novices cannot gather wheat', gather() === 0 && /Advanced/.test(w.heard(actor).at(-1)));
+      w.row(actor).thornswoodCharacter.ranks.farmer = 'advanced';
+    }
+    t.yes('the farmer harvests ' + key, gather() === 1);
+  }
   const stray = w.ref(0xff024302, { base: sources.roomFishing[0], cell: room, pos: [2130, 2048, 6976] });
   approach(hands.fisher, stray);
   w.activate(stray, hands.fisher);
@@ -148,7 +177,7 @@ for (const channel of ['main', '', 'dev']) {
   const count = w.mp().getAllForms(0xff).length;
   t.yes('reload keeps the same stations', w.reload() && Object.keys(sources).every(s => refs()[s] === fixtures[s]) &&
     w.mp().getAllForms(0xff).length === count);
-  t.yes('a restart finds the three saved references', w.restart().loaded &&
+  t.yes('a restart finds the saved gathering references', w.restart().loaded &&
     Object.keys(sources).every(key => refs()[key] === fixtures[key]));
   w.row(water).worldOrCellDesc = '3c:Skyrim.esm';
   t.yes('the fishing spot does not follow supplies taken out of the room',

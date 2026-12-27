@@ -95,14 +95,20 @@ Your normal profession and rank still apply.
 The grindstone and armour bench should both refuse tempering. The closed
 pot beside the anvil is scenery.
 
-Between the two rows of benches, from west to east, are an iron seam, a leek and
-fishing supplies. Bring a Miner with a pickaxe, a Farmer with a shovel or
-a Fisher with a rod. After the first harvest, sow another leek and wait
-for it to grow.
+Between the benches, a Miner can work the iron seam with a pickaxe.
+A Fisher can cast with a rod at the fishing supplies west of the entrance.
+Bring a shovel for the farm plots. After the first harvest, press the plant
+again to sow what you picked.
 
-Use ordinary farms for other crops. The room still needs a house with a
-door and bed, a notice board and a drop box to test ownership and delivery.
-The command moves only the staff member using it.
+| Farmer rank | What grows here |
+| --- | --- |
+| Novice | Cabbage and potatoes beside the seam, carrots and gourds beside the cooking spit, and a leek near the middle |
+| Advanced | Wheat and ash yams either side of the leek, then tomatoes towards the fishing supplies |
+
+Use an orchard for red and green apples. Each tree spans more than the gap
+between the benches. The room still needs a house with a door and bed, a
+notice board and a drop box to test ownership and delivery. The command
+moves only the staff member using it.
 
 | Command | What it does |
 | --- | --- |
