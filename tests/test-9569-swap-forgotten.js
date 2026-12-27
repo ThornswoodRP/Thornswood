@@ -34,7 +34,7 @@ const person = () => S.parse(JSON.stringify({
   formDesc: 'ff000a01', baseDesc: '7:Skyrim.esm', profileId: 42,
   inv: { entries: [{ baseId: GLACIER, count: 3 }, { baseId: CLEAN, count: 2 }, { baseId: 'f:Skyrim.esm', count: 50 }] },
   equipmentDump: { inv: { entries: [{ baseId: GLACIER, count: 1, worn: true }] } },
-}).replace('"pos"', '"pos"'));
+}));
 
 test('2 a person\'s Glacier Water becomes Clean Water, count for count, and two stacks become one', () => {
   const doc = person();
