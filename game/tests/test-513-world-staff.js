@@ -2,10 +2,10 @@
 /*
   test-513-world-staff.js
 
-  #513, the second slice: server proposes, staff confirm, on the Office
-  page of K (Patrick, 17 Oct: no slash commands, tools only, nothing
+  #513, the second slice: server proposes, staff confirm, on War
+  stage under Staff in the Esc menu (Patrick, 17 Oct: no slash commands, tools only, nothing
   scripted, staff confirm). What it holds to:
-    - Staff, and only staff, get the world's card on the Office page: where
+    - Staff, and only staff, get the War stage page: where
       the world is with its force and since when, and the proposal waiting,
       with its stage, when, and who proposed it while the server remembers.
     - war.json names nobody (#2860, #2353): who moved, proposed, confirmed
@@ -29,18 +29,18 @@
 
   The real world stage block and the real property block run here over a
   pretend engine in a temporary folder, as in test-513-world-stage.js, and
-  the real K panel runs in a stand-in document, as in test-1638-office.js.
+  the real Esc menu runs in a stand-in document (tests/fixtures/esc-pages.js).
   Read only apart from its own temporary folder.
 */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-const ui = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 const stagesFile = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'war-stages.json')));
 
 let pass = 0, fail = 0;
@@ -101,7 +101,7 @@ attempt('the wiring', function () {
       /if \(word === '\/world'\) \{[\s\S]{0,200}worldStage\.command\(parts, actorId, profileId, toProfile, cmd\)/.test(propBlock));
   const cmdSrc = slice(worldBlock, '  function command(parts, actorId, profileId, toProfile, cmd) {', '\n  }\n') || '';
   const strings = (cmdSrc.match(/'(?:[^'\\]|\\.)*'/g) || []).join(' ');
-  yes('R3 no answer the card gets names a line to type', !!cmdSrc && !/\/world/.test(strings) && /Office page of K/.test(strings));
+  yes('R3 no answer the card gets names a line to type', !!cmdSrc && !/\/world/.test(strings) && /under Staff in the Esc menu/.test(strings));
   yes('R4 it asks the staff block for proof and writes the staff log, like the #2551 buttons',
       /log\.unproven\(cmd, pid\)/.test(cmdSrc) && /__thornswoodIsStaff/.test(worldBlock) &&
       ['worldpropose', 'worldconfirm', 'worlddrop'].every(function (d) { return cmdSrc.indexOf("log.record('" + d + "'") >= 0; }));
@@ -109,7 +109,7 @@ attempt('the wiring', function () {
   yes('R5 still no timer and still no stage named in the code', !/setInterval|setTimeout/.test(code) &&
       (stagesFile.stages || []).every(function (st) { return code.indexOf("'" + st.id + "'") < 0; }));
   yes('R6 the Office page carries the card only through staffView, for staff',
-      /view\.world = \(staff && worldStageApi && worldStageApi\.staffView\) \? worldStageApi\.staffView\(pid\) : null;/.test(propBlock));
+      /view\.world = \(permitted\('world'\) && worldStageApi && worldStageApi\.staffView\) \? worldStageApi\.staffView\(pid\) : null;/.test(propBlock));
 });
 
 /* ------------------------------------------------------ the server, running */
@@ -153,7 +153,7 @@ const refs = {};
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: p.cell, pos: p.pos.slice(), inventory: { entries: [] } };
 });
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -165,7 +165,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 
 const records = [];
 const redrawn = [];
@@ -346,7 +346,7 @@ attempt('the server', function () {
   yes('W18 a new proposal takes the place of the one waiting, and the log says which',
       pending(s).id === 'peace' && /in place of the proposal to test-landing/.test(rrec[5]));
   press(s, ALICE, '/world');
-  yes('W19 a line with nothing after it says where to go, not what to type', /Office page of K/.test(said()) && !/\/world/.test(said()));
+  yes('W19 a line with nothing after it says where to go, not what to type', /under Staff in the Esc menu/.test(said()) && !/\/world/.test(said()));
 
   // It all survives a restart, but who proposed: the file never had it.
   s = boot(true);
@@ -369,103 +369,74 @@ attempt('the server', function () {
   const frec = records[records.length - 1];
   yes('W22 and so is a confirm of one', stage(s).id === 'peace' && frec[0] === 'worldconfirm' &&
       /, proposed before the last restart/.test(frec[5]) && frec[7].proposedBy === '');
-  fs.unlinkSync(warFile);
+  const catalogFile = path.join(priv, 'war-stages.json');
+  function catalogueText() { try { return fs.readFileSync(catalogFile, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
+  const values = encodeURIComponent(JSON.stringify({name:'Winter watch',text:'The roads are watched.',force:'Crown'}));
+  const added = '/world catalogue add 0 winter-watch ' + values;
+  press(s, CAROL, added);
+  yes('C1 unauthorized changes leave no catalogue', catalogueText() === null);
+  press(s, ALICE, added, {proven:false});
+  yes('C2 unproven changes leave no catalogue', catalogueText() === null);
+  press(s, ALICE, added);
+  yes('C3 adding a stage persists it and audits the action', catalogueText() !== null && s.S.stages().some(x=>x.id==='winter-watch') && records.at(-1)[0]==='worldcatalogue');
+  press(s, BOB, '/world catalogue delete 0 winter-watch');
+  yes('C4 stale catalogue revision is refused', s.S.stages().some(x=>x.id==='winter-watch'));
+  s = boot(true);
+  yes('C5 stage catalogue survives reload', view(s,ALICE).world.catalogueRevision===1 && s.S.stages().some(x=>x.name==='Winter watch'));
+  press(s, ALICE, '/world catalogue edit 1 winter-watch ' + encodeURIComponent(JSON.stringify({name:'Winter Watch',text:'Watch the roads.',force:''})));
+  yes('C6 edit retains the ID and updates the live catalogue', s.S.stages().some(x=>x.id==='winter-watch' && x.text==='Watch the roads.'));
+  press(s, ALICE, '/world catalogue delete 2 peace');
+  yes('C7 initial stage never removed', s.S.stages().some(x=>x.id==='peace'));
+  press(s, ALICE, '/world catalogue delete 2 test-landing');
+  yes('C8 historical stage never removed', s.S.stages().some(x=>x.id==='test-landing'));
+  press(s, ALICE, '/world propose winter-watch');
+  press(s, ALICE, '/world catalogue delete 2 winter-watch');
+  yes('C9 proposed stage never removed', s.S.stages().some(x=>x.id==='winter-watch'));
+  press(s, ALICE, '/world drop ' + pending(s).at);
+  s.box.__thornswoodPatrolSettings = {usesStage:id=>id==='winter-watch'};
+  press(s, ALICE, '/world catalogue delete 2 winter-watch');
+  yes('C10 stage referenced by a road cap cannot be removed', s.S.stages().some(x=>x.id==='winter-watch'));
+  delete s.box.__thornswoodPatrolSettings;
+  press(s, ALICE, '/world catalogue delete 2 winter-watch');
+  yes('C11 unused stage removed', !s.S.stages().some(x=>x.id==='winter-watch') && view(s,ALICE).world.catalogueRevision===3);
+  fs.writeFileSync(catalogFile,'{');
+  s=boot(true);
+  press(s,ALICE,added);
+  yes('C12 unreadable catalogue is preserved and editing disabled', catalogueText()==='{'  && !!view(s,ALICE).world.catalogueError);
 });
 
-/* ---------------------------------------------------------- the K panel */
-attempt('the K panel', function () {
-  const lines = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function () { } },
-                thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  vm.runInContext(ui, box, { filename: 'thornswood-skills.js' });
-  const api = win.thornswoodSkills;
-  yes('K0 the K panel runs in a stand-in document', !!api);
-  const root = docu.body.children[0];
-  const nav = root._q['.nav'], body = root._q['.body'];
-  const all = function (n, out) { out = out || []; out.push(n); (n.children || []).forEach(function (c) { all(c, out); }); return out; };
-  const buttons = function (text) { return all(body).filter(function (n) { return n.className === 'stop' && n.textContent === text; }); };
-  const goOffice = function () {
-    const r = nav.children.filter(function (x) { return /navrow/.test(x.className) && x.children[0].textContent === 'Office'; })[0];
-    if (r) { r.onclick(); }
-    return r;
-  };
-  const base = { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0 };
-  const show = function (v) { api.setData(null, { panel: Object.assign({}, base, { officePage: v }) }); };
-  api.open();
+/* ---------------------------------------------------------- staff's War stage page */
+attempt('the War stage page', function () {
+  const m = require('../../tests/fixtures/esc-pages')();
   const page = { jarls: [], clash: [], courtOf: [], stewardOf: [], guardOf: [], toHold: [], steward: false, staff: true,
                  door: null, box: null, boards: [] };
-
-  show(Object.assign({}, page, { world: null }));
-  goOffice();
-  yes('K1 a page with no world on it (anybody not staff) has no card for it', !/The world is at/.test(body.textContent));
+  const show = function (world) { return m.show('staff-world', { officePage: Object.assign({}, page, { world: world }) }); };
+  const press = function (name) { m.lines.length = 0; m.press(name); };
+  yes('K1 with no world in the view (anybody not staff) there is no such page', show(null) !== null && m.tabs().indexOf('staff-world') < 0);
 
   const w = cardView && cardView.world;
-  show(Object.assign({}, page, { world: w }));
-  goOffice();
-  const text = body.textContent;
-  yes('K2 staff see where the world is and what is proposed, by whom', /The world is at Peace\./.test(text) &&
-      /Proposed: A test landing \(remnant\)/.test(text) && /by Aela \(profile 303\)/.test(text));
-  yes('K3 the stage it is at is not offered, every other one is',
-      buttons('Peace').length === 0 && buttons('A quiet stage').length === 1 && buttons('A stage whose notice is wrong').length === 1 &&
-      buttons('A test landing').length === 1);
-  lines.length = 0;
-  buttons('A quiet stage')[0].onclick({});
-  yes('K4 a stage\'s button proposes it (' + lines.join(' | ') + ')', lines.join() === '/world propose test-quiet');
-  lines.length = 0;
-  const confirm = buttons('Confirm')[0];
-  confirm.onclick({});
-  yes('K5 the first press on Confirm sends nothing and asks again: "' + confirm.textContent + '"',
-      lines.length === 0 && confirm.textContent === 'Press again to move the world to A test landing and put up its notice');
-  confirm.onclick({});
-  yes('K5 the second sends the proposal it confirms (' + lines.join(' | ') + ')',
-      lines.join() === '/world confirm test-landing ' + w.pending.at);
-  lines.length = 0;
-  buttons('Drop')[0].onclick({});
-  yes('K6 Drop sends the proposal it drops (' + lines.join(' | ') + ')', lines.join() === '/world drop ' + w.pending.at);
+  const text = show(w);
+  yes('K2 staff see where the world is and what is proposed, by whom (' + text.slice(0, 200) + ')', /Now:Peace/.test(text) &&
+      /Waiting: A test landing/.test(text) && /proposed by Aela \(profile 303\)/.test(text));
+  yes('K3 every stage is in the list, and the current one is marked', ['Peace', 'A quiet stage', 'A test landing'].every(function (n) { return text.indexOf(n) >= 0; }) &&
+      m.all('tr').filter(function (r) { return /^Peace/.test(r.textContent) && /now$/.test(r.textContent); }).length === 1);
+  const quiet = m.all('tr').filter(function (r) { return /^A quiet stage/.test(r.textContent); })[0];
+  quiet.click();
+  press('Propose this stage');
+  yes('K4 the stage picked can be proposed (' + m.lines.join(' | ') + ')', m.lines.join() === '/world propose test-quiet');
+  press('Confirm');
+  yes('K5 Confirm sends nothing and asks first: "' + m.box() + '"', m.lines.length === 0 && /Move the world to A test landing/.test(m.box()) && /its notice goes up/.test(m.box()));
+  m.answer();
+  yes('K5 its answer sends the proposal it confirms (' + m.lines.join(' | ') + ')', m.lines.join() === '/world confirm test-landing ' + w.pending.at);
+  press('Drop');
+  yes('K6 Drop sends the proposal it drops (' + m.lines.join(' | ') + ')', m.lines.join() === '/world drop ' + w.pending.at);
 
-  show(Object.assign({}, page, { world: { stage: { id: 'test-quiet', name: 'A quiet stage', force: '', text: 'No notice.',
-    since: Date.now() }, pending: null, stages: w.stages } }));
-  goOffice();
-  yes('K7 with nothing proposed the card says so, and when the world got where it is',
-      /Nothing is proposed\./.test(body.textContent) && /It got there /.test(body.textContent) && !/moved by/.test(body.textContent) &&
-      buttons('Confirm').length === 0 && buttons('Drop').length === 0 && buttons('A quiet stage').length === 0);
-  show(Object.assign({}, page, { world: { stage: w.stage, pending: Object.assign({}, w.pending, { by: '' }), stages: w.stages } }));
-  goOffice();
-  yes('K7b a proposal made before a restart shows when, and names nobody',
-      /Proposed: A test landing \(remnant\)/.test(body.textContent) && !/\bby\b/.test(body.textContent.split('Proposed:')[1].split('Confirm')[0]) &&
-      !/somebody/.test(body.textContent));
-  const words = all(body).map(function (n) { return n._text; }).join(' ');
-  yes('K8 no em dash and never the forbidden word on the card',
-      words.indexOf('\u2014') < 0 && words.toLowerCase().indexOf('pla' + 'yer') < 0);
+  const still = show({ stage: { id: 'test-quiet', name: 'A quiet stage', force: '', text: 'No notice.', since: Date.now() }, pending: null, stages: w.stages });
+  yes('K7 with nothing proposed there is nothing to confirm or drop', /Now:A quiet stage/.test(still) && !/moved by|Waiting/.test(still) && !m.button('Confirm') && !m.button('Drop'));
+  const kept = show({ stage: w.stage, pending: Object.assign({}, w.pending, { by: '' }), stages: w.stages });
+  yes('K7b a proposal made before a restart shows when, and names nobody', /Waiting: A test landing/.test(kept) && /proposed, /.test(kept) && !/proposed by|somebody/.test(kept));
+  const words = text + still + kept;
+  yes('K8 no em dash and never the forbidden word on the page', words.indexOf('\u2014') < 0 && words.toLowerCase().indexOf('pla' + 'yer') < 0);
 });
 
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }

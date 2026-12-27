@@ -23,12 +23,12 @@
       "name": "the Pale road",
       "on": true,
       "world": "3c:Skyrim.esm",
-      "from": "the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp",
+      "from": "where Immersive Patrols II stood its Justiciars in the Pale (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard",
       "bases": [
-        "23d1b6:Immersive Patrols II.esp",
-        "23d1b6:Immersive Patrols II.esp",
-        "23d1b6:Immersive Patrols II.esp",
-        "23d1b7:Immersive Patrols II.esp"
+        "a845f:Skyrim.esm",
+        "a845f:Skyrim.esm",
+        "a845f:Skyrim.esm",
+        "a8460:Skyrim.esm"
       ],
       "points": [
         [
@@ -58,12 +58,12 @@
       "name": "the Haafingar road",
       "on": true,
       "world": "3c:Skyrim.esm",
-      "from": "the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp",
+      "from": "where Immersive Patrols II stood its Justiciars in Haafingar (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard",
       "bases": [
-        "60f90:Immersive Patrols II.esp",
-        "60f91:Immersive Patrols II.esp",
-        "60f91:Immersive Patrols II.esp",
-        "60f91:Immersive Patrols II.esp"
+        "a845f:Skyrim.esm",
+        "a845f:Skyrim.esm",
+        "a845f:Skyrim.esm",
+        "a8460:Skyrim.esm"
       ],
       "points": [
         [
@@ -93,12 +93,12 @@
       "name": "the Hjaalmarch road",
       "on": true,
       "world": "3c:Skyrim.esm",
-      "from": "the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp",
+      "from": "where Immersive Patrols II stood its Justiciars in Hjaalmarch (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard",
       "bases": [
-        "60fa2:Immersive Patrols II.esp",
-        "60fa2:Immersive Patrols II.esp",
-        "60fa2:Immersive Patrols II.esp",
-        "60f9e:Immersive Patrols II.esp"
+        "a845f:Skyrim.esm",
+        "a845f:Skyrim.esm",
+        "a845f:Skyrim.esm",
+        "a8460:Skyrim.esm"
       ],
       "points": [
         [

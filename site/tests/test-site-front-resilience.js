@@ -41,18 +41,21 @@ async function main(){
   const controls={galMore:{disabled:false,addEventListener(_,fn){this.click=fn;}},
     galMoreStatus:{focus(){this.focused=true;}},galleryCards:{html:'initial',insertAdjacentHTML(_,html){this.html+=html;}},
     galBy:{value:'Draft author'},galNote:{value:'Draft note'},galSend:{disabled:true},galChosen:{html:'blob:preview'}};
-  const draft={...controls};let calls=0,bound=0;
+  // A page of pictures adds to the ones there, each card numbered on from the
+  // last, so its button opens its own picture (#9206).
+  const draft={...controls};let calls=0,from=-1;
   const data={gallery:[{name:'first'}],galleryNext:24};
-  const pagination={document:{getElementById:id=>controls[id]},d:data,galData:data,
-    galleryCards:items=>items.map(item=>item.name).join(','),bindGalleryReports(){bound++;},
+  const pagination={document:{getElementById:id=>controls[id]},d:data,galData:data,galleryOrder:'newest',
+    galFirst:null,counted:n=>String(n),
+    galleryCards:(items,start)=>{from=start;return items.map(item=>item.name).join(',');},
     drawGallery(){throw new Error('Pagination replaced the submission form');},
-    request:async url=>{calls++;assert.equal(url,'/api/gallery?offset=24');return{json:async()=>({gallery:[{name:'second'}],next:null})};}};
+    request:async url=>{calls++;assert.equal(url,'/api/gallery?offset=24&order=newest');return{json:async()=>({gallery:[{name:'second'}],next:null})};}};
   vm.createContext(pagination);
   vm.runInContext(source.slice(source.indexOf("    var more = document.getElementById('galMore');"),source.indexOf('    function said(msg, bad)',source.indexOf('  function drawGallery()'))),pagination);
   controls.galMore.click();controls.galMore.click();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls,1,'concurrent pagination clicks do not duplicate the request');
-  assert.equal(controls.galleryCards.html,'initialsecond');assert.equal(bound,1);
+  assert.equal(controls.galleryCards.html,'initialsecond');assert.equal(from,1);
   for(const id of ['galBy','galNote','galSend','galChosen'])assert.strictEqual(controls[id],draft[id],'preserve '+id);
   assert.equal(controls.galBy.value,'Draft author');assert.equal(controls.galNote.value,'Draft note');
   assert.equal(controls.galSend.disabled,true,'ongoing upload remains locked');

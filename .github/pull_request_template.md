@@ -23,7 +23,14 @@ with "- " directly under it. Plain words: never the banned word, no em dashes, n
 or pull request numbers, no file or code names, no version in the headline.
 "Release note: none" when nobody would notice the change in the game, the
 launcher, the site or Discord. The "Release note" check reads it, and the
-release carries it as written. -->
+release carries it as written.
+Show it: when the change alters what people look at (a page of the game, the
+launcher, the installer or the site), one more line under the headline is a
+picture of it. News-Picture.py in scripts/dev puts the picture in place and
+prints the line (docs/NEWS-PICTURES.md):
+- [What it shows](https://thornswood.net/news-<name>.webp)
+When nothing looks different, write "No picture: <why>" on a line of its own
+below the note instead. The check asks for one of the two. -->
 
 Release note: 
 
@@ -40,8 +47,8 @@ Whose work: mine
 
 <!-- Closes #N when it finishes an issue nobody would notice. A fix people would notice
 says Refs #N and carries its test task, which moves the issue to Merged on merge.
-That issue stays open until a main Ship puts the fix on the main server, and that
-Ship closes it with this test task; never close it at the merge, or testers are
+That issue stays open until a main release puts the fix on the main server, which
+closes it with this test task; never close it at the merge, or testers are
 sent to look for a fix main lacks. Every open issue named with Refs says which
 it is: its test task, or one of these two lines:
 No test task for #N: nobody would notice this fix.
@@ -82,12 +89,12 @@ docs/guide/the-board.md, "Test tasks and known issues". -->
 ### Which parts it touches, and what runs after the merge
 
 <!-- Tick every part this pull request changes. Each line is one row of the table
-in docs/guide/after-a-merge.md, "After a pull request is merged", and the command for it is
-in that table, the one copy of them. They all run in the same sitting. -->
+in docs/guide/after-a-merge.md, "After a pull request is merged", which says what puts it
+out and the few steps still done by hand. -->
 
 - [ ] The launcher (`launcher\app`), the game plugins (`game\plugins`) or anything else in a pack
 - [ ] The gamemode on the dev server
-- [ ] The gamemode on the live server (`game\gamemode.js`) or the content plugin (`game\content\Thornswood-Content.esp`), whose server command goes before the Ship
+- [ ] The gamemode on the live server (`game\gamemode.js`) or the content plugin (`game\content\Thornswood-Content.esp`)
 - [ ] The live server build, or the live settings
 - [ ] The site's app or `site\public`
 - [ ] The public pages (`site\data\site\*.md`)

@@ -205,7 +205,7 @@ async function ask(files, ticket, req, standing) {
     notAcceptedYet: function () { return 'not yet'; },
     jsonFile: function (f, d) { return f in files ? clone(files[f]) : d; },
     putJson: function (f, v) { files[f] = clone(v); return true; },
-    LINKED: 'linked.json', PK: 'pk.json',
+    LINKED: 'linked.json', PK: 'pk.json', ROSTER: 'roster.json', ROSTER_HELD_FRESH_MS: 60000,
     characterBar: function () { return null; },
     pkActive: function (r) { return !!r && !r.undone; },
     slotsFor: function () { return 2; },
@@ -260,6 +260,34 @@ async function ask(files, ticket, req, standing) {
     const mainAfter = await ask(files, '201', { channel: 'main' });
     yes('the bin on dev leaves main\'s character on main\'s list', devForget.obj.ok === false &&
         mainAfter.obj.server === 'main' && mainAfter.obj.chars.length === 1 && mainAfter.obj.chars[0].id === first.obj.spare);
+    const pid = first.obj.spare;
+    files['roster.json'] = { books: { main: { [pid]: { name: 'Sera Ice' } } } };
+    const wrong = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera' });
+    const stranger = await ask(files, '202', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    const otherWorld = await ask(files, '201', { op: 'delete', channel: 'dev', profileId: pid, name: 'Sera Ice' });
+    yes('permanent deletion rejects a wrong name, a different account, and the other server',
+      !wrong.obj.ok && !stranger.obj.ok && !otherWorld.obj.ok);
+    files['linked.json']['202'].chars = [{ id: pid, slot: 1 }];
+    const conflict = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    yes('ambiguous legacy ownership prevents permanent deletion', !conflict.obj.ok);
+    files['linked.json']['202'].chars = [];
+    const deleted = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    const repeated = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    const linked = files['linked.json'];
+    yes('matching typed name retires only the selected character and is idempotent',
+      deleted.obj.ok && repeated.obj.ok && !deleted.obj.chars.length &&
+      chars.retiredIds(linked['201'], 'main').includes(pid) && !chars.doorIds(linked['201'], 'main').includes(pid));
+    yes('only the requested world returns its queued deletion',
+      chars.deletionQueue(linked, 'dev', []).pending.length === 0 &&
+      chars.deletionQueue(linked, 'main', []).pending.join() === String(pid));
+    chars.deletionQueue(linked, 'dev', [pid]);
+    yes('a receipt from the other world cannot clear the request',
+      chars.deletionQueue(linked, 'main', []).pending.length === 1);
+    yes('a completed receipt clears the request, preserving retirement',
+      chars.deletionQueue(linked, 'main', [pid]).changed &&
+      !chars.deletionQueue(linked, 'main', []).pending.length && chars.retiredIds(linked['201'], 'main').includes(pid));
+    const remake = chars.choose(linked, '201', 'main', pid, Date.now());
+    yes('the permanently retired number cannot be recreated', remake !== null);
     const banned = await ask(files, '201', {}, { banned: true });
     yes('a banned account is refused', banned.code === 403);
     const late = await ask(files, '201', {}, { lookupFailed: 'rate limited' });

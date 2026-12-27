@@ -122,7 +122,8 @@ const faces = sheetFaces['home.css'] ? sheetFaces['home.css'].split(' ') : [];
 });
 yes('the front page needs no markdown library, because the server renders',
     !/\bmarked\b/.test(home));
-yes('the hub still has marked, from this site', hub.indexOf('<script src="/' + MARKED + '"></script>') >= 0);
+// Its page editor and news, which drew markdown, are gone (#9206).
+yes('nor does the hub, which draws no markdown', !/marked/.test(hub) && !/\bmarked[.(]/.test(fs.readFileSync(path.join(PUBLIC, 'hub.js'), 'utf8')));
 
 // The two lists of written pages are one list kept in two places.
 const clientPages = (/var PAGES = \{([^}]*)\}/.exec(homeScript) || [])[1] || '';
@@ -304,7 +305,7 @@ pages.forEach(function (p) {
 const filled = fillPage(home, '<h1>Rules</h1><h2>Be decent</h2><p>$& $1</p>');
 yes('fillPage hides the front', filled.indexOf('<div id="landing" hidden>') >= 0);
 yes('and shows the page with its body in it',
-    filled.indexOf('<div class="page" id="page"><div class="wrap" id="pagebody"><h1>Rules</h1><h2>Be decent</h2><p>$& $1</p></div></div>') >= 0);
+    filled.indexOf('<div id="page"><div class="pgw" id="pagebody"><h1>Rules</h1><h2>Be decent</h2><p>$& $1</p></div></div>') >= 0);
 yes('and names the tab after the first heading', filled.indexOf('<title>Rules · Thornswood</title>') >= 0);
 yes('and leaves nothing of the empty page behind', filled.indexOf('id="page" hidden') < 0);
 yes('a heading with emphasis is named as plain words',
@@ -341,6 +342,8 @@ function runRouter(pathname, prefilled, answers) {
     },
     setTimeout: pageTimeout,
     clearTimeout: clearTimeout,
+    // An open page follows its source each minute (#9206); no minute passes here.
+    setInterval: function () { return 0; },
     requestAnimationFrame: function (f) { f(); },
     matchMedia: function () { return { matches: false }; },
     addEventListener: noop
@@ -448,10 +451,11 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   yes('from a server too old to draw it, the words come as escaped text',
       oldRun.body.innerHTML === '<pre class="pre-wrap"># Rules &lt;b&gt;</pre>');
   const roadRun = runRouter('/roadmap', false,
-    { '/api/roadmap': { intro: '**x**', introHtml: '<p><strong>x</strong></p>', sections: [] } });
+    { '/api/roadmap': { sections: [{ name: 'Next', columns: [{ id: 'what', name: 'What' }], rows: [{ cells: { what: 'Doors <b>' } }] }], at: '26 Oct 2026, 8:05 AM UTC' } });
   await tick();
-  yes('the roadmap shows the intro the server drew',
-      roadRun.body.innerHTML.indexOf('<h1>Roadmap</h1><p><strong>x</strong></p>') === 0);
+  yes('the roadmap draws its lanes under its one heading, and a row\'s words as text',
+      roadRun.body.innerHTML.indexOf('<h1>Roadmap</h1><section class="lane"><h2>Next</h2>') === 0 &&
+      roadRun.body.innerHTML.indexOf('Doors &lt;b&gt;') > 0);
 
   console.log('');
   console.log('THE SERVER');
@@ -465,7 +469,7 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   yes('/rules answers 200 as HTML', rules.status === 200 && /text\/html/.test(rules.type));
   yes('/rules arrives with real headings in it (the curl check in entry 247)', /<h2[ >]/.test(rules.text));
   yes('with the rules shown and the front hidden',
-      rules.text.indexOf('<div class="page" id="page"><div class="wrap" id="pagebody"><h1>Rules</h1>') >= 0 &&
+      rules.text.indexOf('<div id="page"><div class="pgw" id="pagebody"><h1>Rules</h1>') >= 0 &&
       rules.text.indexOf('<div id="landing" hidden>') >= 0);
   yes('named Rules in the tab', rules.text.indexOf('<title>Rules · Thornswood</title>') >= 0);
   yes('and nothing on the page reaches another company',
@@ -477,15 +481,16 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
       /<strong>Staff can end a character for good\.<\/strong> They do it for serious rule breaking,\s+or in an event its owner agreed to\./.test(rule2));
 
   const world = await get(port, '/world');
-  yes('/world carries the anchor the footer points at', world.text.indexOf('<a id="accord"></a>') >= 0);
+  yes('/world carries the anchor the footer points at', /\bid="accord"/.test(world.text) && /\bid="trading-company"/.test(world.text));
   const help = await get(port, '/help');
-  yes('/help comes from the data folder and is drawn too', /<div class="wrap" id="pagebody"><h1>/.test(help.text));
+  yes('/help comes from the data folder and is drawn too', /<div class="pgw" id="pagebody"><h1>/.test(help.text));
   // #3140: /known is written from the issue board, by way of the bot's lists.
   const known = await get(port, '/known');
-  const knownBody = (/<div class="wrap" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(known.text) || [])[1] || '';
+  const knownBody = (/<div class="pgw" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(known.text) || [])[1] || '';
   yes('/known is drawn from the bot\'s lists', known.status === 200 &&
-      knownBody.indexOf('<h1>Known Issues</h1>') >= 0 &&
-      /<h3[^>]*>Doors stick<\/h3>[\s\S]*Found on main and the dev server\./.test(knownBody) &&
+      knownBody.indexOf('<h1>Known issues</h1>') >= 0 &&
+      /<h2>Doors stick<\/h2><span class="tag">Main<\/span><span class="tag">Dev<\/span>/.test(knownBody) &&
+      /Push it <strong>twice<\/strong>\./.test(knownBody) &&
       knownBody.indexOf('26 Oct 2026, 8:05 AM UTC') >= 0);
   yes('and HTML typed into the comment on the board is text there', unsafe(knownBody).length === 0 &&
       knownBody.indexOf('&lt;img src=x onerror=alert(1)&gt;') >= 0);
@@ -494,7 +499,7 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   yes('and /api/page/known hands out the same page the lists write', !!KNOWN_PAGE && kapi.md === KNOWN_PAGE);
 
   const terms = await get(port, '/terms');
-  const termsBody = (/<div class="wrap" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(terms.text) || [])[1] || '';
+  const termsBody = (/<div class="pgw" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(terms.text) || [])[1] || '';
   yes('a page somebody typed HTML into is served drawn', termsBody.indexOf('<h1>Terms</h1>') >= 0);
   yes('and what they typed is text, not a tag or a javascript: link', unsafe(termsBody).length === 0 &&
       termsBody.indexOf('&lt;img src=x onerror=alert(1)&gt;') >= 0);
@@ -503,10 +508,10 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   const front = await get(port, '/');
   yes('the front page is still the front page',
       front.text.indexOf('<div id="landing">') >= 0 &&
-      front.text.indexOf('<div class="page" id="page" hidden><div class="wrap" id="pagebody"></div></div>') >= 0);
+      front.text.indexOf('<div id="page" hidden><div class="pgw" id="pagebody"></div></div>') >= 0);
   const roadmap = await get(port, '/roadmap');
   yes('the roadmap has useful initial HTML before the API responds',
-      roadmap.text.indexOf('<div class="wrap" id="pagebody"><h1>Roadmap</h1>') >= 0);
+      roadmap.text.indexOf('<div class="pgw" id="pagebody"><h1>Roadmap</h1>') >= 0);
   yes('and that HTML is the bot\'s roadmap, lanes in order, Done last, with when it was read',
       /Being built now[\s\S]*Property you own[\s\S]*<h2>Done<\/h2>[\s\S]*The emote wheel/.test(roadmap.text) &&
       roadmap.text.indexOf('<h2>Next</h2>') < 0 && roadmap.text.indexOf('26 Oct 2026, 8:05 AM UTC') >= 0);
@@ -527,11 +532,9 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
 
   let rm = {};
   try { rm = JSON.parse((await get(port, '/api/roadmap')).text); } catch (e) { }
-  yes('/api/roadmap hands out its intro, drawn too, and the lanes as sections',
-      /Nothing here has a date/.test(rm.intro || '') && /^<p>/.test(rm.introHtml || '') &&
+  yes('/api/roadmap hands out the lanes as sections, with when they were read',
       (rm.sections || []).map(function (x) { return x.name; }).join('|') === 'Being built now|Next|Later|Done' &&
       rm.unread === false && rm.at === '26 Oct 2026, 8:05 AM UTC');
-  yes('and the drawn intro is safe', unsafe(rm.introHtml || '').length === 0);
   // A site the bot has not written for yet says so, rather than an empty roadmap.
   fs.unlinkSync(path.join(work, 'data', 'from-bot', 'lists.json'));
   rm = {};
@@ -625,7 +628,7 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   const bare = await get(two.port, '/rules');
   yes('and /rules still carries its words, as escaped plain text',
       bare.status === 200 &&
-      bare.text.indexOf('<div class="wrap" id="pagebody"><h1>Rules</h1><pre class="pre-wrap"># Rules') >= 0);
+      bare.text.indexOf('<div class="pgw" id="pagebody"><h1>Rules</h1><pre class="pre-wrap"># Rules') >= 0);
 
   done();
 })().catch(function (e) {

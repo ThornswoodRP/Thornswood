@@ -63,14 +63,6 @@
   to https://thornswood.net/feed/; dev passes -Dev, which takes the dev one to
   https://thornswood.net/feed-dev/ (Feed-Store.ps1, #907).
 
-.PARAMETER Root
-  The install the release was built from. Kept for callers that still pass it;
-  the remirror works its own working copy out from the channel.
-
-.PARAMETER DistRoot
-  Where releases are staged. Kept for callers that still pass it; unused now
-  that VirusTotal is off the publish path.
-
 .PARAMETER Only
   Remirror runs the host feed remirror (default, and what Ship passes).
   VirusTotal prints that the upload is optional and manual, then exits 0.
@@ -89,8 +81,6 @@
 [CmdletBinding()]
 param(
     [ValidateSet('main', 'dev')][string]$Channel = 'main',
-    [string]$Root = (& (Join-Path $PSScriptRoot 'Where.ps1') Install),
-    [string]$DistRoot = (& (Join-Path $PSScriptRoot 'Where.ps1') Dist),
     [ValidateSet('Both', 'Remirror', 'VirusTotal')][string]$Only = 'Both',
     [switch]$NoPause
 )

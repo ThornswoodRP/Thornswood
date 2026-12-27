@@ -198,8 +198,8 @@ else {
     # #5274: the install ends on a STOP line that names the check, and that
     # line, without STOP., is what the window shows.
     $last = @($r.lines | Where-Object { $_.Trim().Length -gt 0 })[-1]
-    Yes '3. the install ends on a STOP line naming the failed check (#5274)' ($last -eq 'STOP. 1 check failed: Load order. Send staff a screenshot of this window in the Discord.') $last
-    Yes '3. and the window is handed the same line' ($r.failed -eq '1 check failed: Load order. Send staff a screenshot of this window in the Discord.') ([string]$r.failed)
+    Yes '3. the install ends on a STOP line naming the failed check (#5274)' ($last -eq 'STOP. 1 check failed: Load order. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).') $last
+    Yes '3. and the window is handed the same line' ($r.failed -eq '1 check failed: Load order. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).') ([string]$r.failed)
 }
 
 Write-Host ''

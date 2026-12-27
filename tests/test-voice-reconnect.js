@@ -342,7 +342,7 @@ function chatHalf() {
   yes('a pong is not a chat line', !p.lines.some((l) => /pong/.test(l)));
   p.clock.advance(75000);
   yes('seventy seconds of silence is said as a lost server',
-      ws.closed && p.lines.some((l) => /lost the server/.test(l)));
+      ws.closed && p.lines.some((l) => /lost its connection/.test(l)));
   p.clock.advance(3000);
   yes('and it tries again', p.made.length === 2);
   yes('having asked the front for a token of its own, for its character', p.asks[0] === 'token? 7');

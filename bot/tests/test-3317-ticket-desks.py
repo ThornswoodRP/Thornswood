@@ -1,16 +1,16 @@
 """
 test-3317-ticket-desks.py
 
-One channel a kind of ticket, each with a panel of its own (#3317).
+The consolidated tickets panel, and legacy application desks (#3317).
 
 Patrick, 22 Oct 2026: "remove the old tickets channel and than split the
 tickets and applications -properly into a different category ... split into
 moew than one channel seperate but why kinf of ticket". On the page he picked
-two categories and five channels (q-3317-ticket-split, A): Tickets holds
-#get-help and #report-someone, Applications holds #apply-to-playtest,
-#apply-for-a-seat and #apply-for-staff. This proves:
+two categories and five channels (q-3317-ticket-split, A). The 19 Dec
+consolidation retires the dedicated help and report desks. Applications
+retains its three fallback desks. This proves:
 
-  T1 every kind of ticket has exactly one desk, and Apply-Discord.py's plan
+  T1 every application kind has exactly one fallback desk, and Apply-Discord.py's plan
      makes each desk, in Tickets or Applications, as a ticket channel
   T2 each desk's panel offers only its own kinds, under a custom_id of its
      own; the one panel of before still offers every kind
@@ -80,18 +80,17 @@ DESKS = [d for d, _k in bot.TICKET_DESKS]
 # ------------------------------------------------------------------ T1 --
 every = [k for k, _l, _d in bot.KINDS_ALPHA]
 owned = [k for _d, kinds in bot.TICKET_DESKS for k in kinds]
-yes('T1 every kind of ticket has exactly one desk',
-    sorted(every) == sorted(owned) and len(owned) == len(set(owned)))
-yes('T1 the five desks Patrick picked, in his order',
-    DESKS == ['get-help', 'report-someone', 'apply-to-playtest',
-              'apply-for-a-seat', 'apply-for-staff'])
+yes('T1 every application kind has exactly one fallback desk',
+    sorted(set(every) - {'help', 'report'}) == sorted(owned) and len(owned) == len(set(owned)))
+yes('T1 the three remaining application desks, in order',
+    DESKS == ['apply-to-playtest', 'apply-for-a-seat', 'apply-for-staff'])
 planned = dict((s['name'], (c, s)) for c, specs in B.PLAN for s in specs
                if s.get('key') in B.TICKET_KEYS)
-yes('T1 the plan makes every desk, and no other ticket channel',
-    sorted(planned) == sorted(DESKS))
+yes('T1 the plan makes each existing desk and the unified ticket channel',
+    sorted(planned) == sorted(DESKS + ['tickets']))
 yes('T1 help and reports are in Tickets, the applications in Applications',
-    [planned[d][0] for d in DESKS] == ['Tickets', 'Tickets', 'Applications',
-                                      'Applications', 'Applications'])
+    planned['tickets'][0] == 'Tickets' and [planned[d][0] for d in DESKS] == ['Applications'] * 3
+    and 'get-help' not in planned and 'report-someone' not in planned)
 yes('T1 each desk is readable by every Member (#5841), and the bot can write in its threads',
     all(s['mode'] == 'membersread' and B.bot_needs(s) == B.TICKET_BOT_NEEDS
         for _c, s in planned.values()))
@@ -118,13 +117,13 @@ for desk, kinds in bot.TICKET_DESKS:
         len(picker) == 1 and [o.value for o in picker[0].options] == list(kinds))
 ids = [bot.TicketPanel(d).children[0].custom_id for d in DESKS]
 yes('T2 each desk\'s dropdown has a custom_id of its own',
-    len(set(ids)) == 5 and all(i == 'thornswood:ticket:' + d for i, d in zip(ids, DESKS)))
+    len(set(ids)) == len(DESKS) and all(i == 'thornswood:ticket:' + d for i, d in zip(ids, DESKS)))
 old = bot.TicketPanel().children[0]
 yes('T2 the one panel of before keeps its custom_id and every kind',
     old.custom_id == 'thornswood:ticket'
     and [o.value for o in old.options] == every)
 yes('T2 each desk has words of its own, none of them the old panel',
-    len(set(bot.desk_panel(d) for d in DESKS)) == 5
+    len(set(bot.desk_panel(d) for d in DESKS)) == len(DESKS)
     and bot.PANEL not in [bot.desk_panel(d) for d in DESKS])
 yes('T2 the seat desk carries the staff rule; the playtest desk the age and rules',
     bot.STAFF_LEADERSHIP_RULE in bot.desk_panel('apply-for-a-seat')
@@ -221,11 +220,17 @@ legacy = Guild(['tickets-and-applications'])
 yes('T4 with no desk yet, every kind opens off #tickets-and-applications',
     all(bot.ticket_channel(legacy, k) is legacy.get('tickets-and-applications')
         for k in every))
-part = Guild(['get-help', 'tickets-and-applications'])
+part = Guild(['apply-to-playtest', 'tickets-and-applications'])
 yes('T4 once a desk is there, a kind whose desk is missing opens nowhere, '
     'not in the old channel',
     bot.ticket_channel(part, 'report') is None
-    and bot.ticket_channel(part, 'help') is part.get('get-help'))
+    and bot.ticket_channel(part, 'playtest') is part.get('apply-to-playtest')
+    and bot.ticket_channel(part, 'help') is None)
+
+unified = Guild(['tickets', 'get-help', 'report-someone'])
+unified.get('tickets').category = types.SimpleNamespace(name='Tickets')
+yes('T4 all help and reports open in the consolidated private ticket desk',
+    all(bot.ticket_channel(unified, k) is unified.get('tickets') for k in every))
 
 # ------------------------------------------------------------------ T5 --
 class FakeThread(discord.Thread):
@@ -295,8 +300,8 @@ yes('T6 open: the playtest desk has its words alone, found again and not '
     and play[0].content.startswith('**Apply to play**'))
 
 # ------------------------------------------------------------------ T7 --
-yes('T7 #tickets-and-applications and the old #tickets are retired',
-    'tickets-and-applications' in B.RETIRED and 'tickets' in B.RETIRED)
+yes('T7 #tickets-and-applications is retired and #tickets is in use',
+    'tickets-and-applications' in B.RETIRED and 'tickets' not in B.RETIRED)
 yes('T7   and KEEP no longer saves #tickets; #ticket-log is still kept',
     'tickets' not in B.KEEP and 'ticket-log' in B.KEEP)
 

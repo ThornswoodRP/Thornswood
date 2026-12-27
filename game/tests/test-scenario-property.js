@@ -16,15 +16,14 @@
        door line. She presses Claim (the lock key sends /claim): the claim
        is in the register on disk, the deed for Jorn's Home is in her pack,
        and the line says so. Corvin's /claim after hers is told it is held.
-    B  She presses Lock (/lock): the register says locked, every person
-       online gets the lock list with the front door shut for the two who
-       hold nothing and open for her, and Corvin hears the lock from the
-       street.
+    B  She presses Lock (/lock): the server's one lock on the front door
+       is shut, for everybody, her included (#9062), the inside half with
+       it since a load door's two halves are one lock, and the inside half
+       is latched; Corvin hears the lock from the street.
     C  Corvin's honest client never sends the press on the locked door.
-       A client whose lock script did not run sends it, and onActivate
-       refuses it: nothing opens and he is told the house is locked. The
-       inside half of the door is a way out and is never refused, so
-       somebody shut in walks out.
+       A client that sends it anyway is refused by the engine after
+       onActivate: nothing opens. The inside half is latched, so somebody
+       inside walks out and the door stays locked (Patrick, 14 Dec).
     D  Brenna presses the forge (the engine asks onActivate, the bench
        opens for her) and cuts a key to her own door (/key): no mold is
        needed for her own house, her hammer is in her pack, and a key to
@@ -34,9 +33,13 @@
        opens it when she has closed it, and takes the key: each step the
        engine refuses unless the container is held open by that person,
        and the key moves only when the gamemode allows it. With the key,
-       Aldis passes the locked door and his lock list has it open.
-    F  A restart: the claim, the lock and the key are where they were.
-       Unlock (/unlock) opens the door to everyone, Corvin included.
+       Aldis unlocks the door with the lock key, for everybody, and locks
+       it again behind him.
+    F  A restart: the claim, the lock and the key are where they were: the
+       lock is the server's, kept in the door's change form. Unlock
+       (/unlock) opens the door to everyone, Corvin included.
+    G  The claim lapses and its lock goes with it; somebody else claims and
+       locks the house, and the old deed opens nothing.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -74,8 +77,9 @@ w.record('15495:Thornswood-Content.esp', 'MISC');
 
 const STREET = [130000, -9000, 9000];
 function at(dx, dy) { return [STREET[0] + dx, STREET[1] + dy, STREET[2]]; }
-w.ref(FRONT, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 0) });
-w.ref(INSIDE, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 40) });
+// The two halves of one load door: each leads to the other (one lock).
+w.ref(FRONT, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 0), teleport: { door: INSIDE, cell: WINDHELM, pos: at(0, 30) } });
+w.ref(INSIDE, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 40), teleport: { door: FRONT, cell: WINDHELM, pos: at(0, 10) } });
 w.ref(BARROW_DOOR, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 1600) });
 w.ref(PINEWATCH_DOOR, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 2600) });
 const FORGE = w.ref(0xff200001, { base: FORGE_BASE, cell: WINDHELM, pos: at(300, 0) });
@@ -102,8 +106,8 @@ function lastLine(a) { const h = w.heard(a); return h.length ? h[h.length - 1] :
 function claimOnDisk() { const r = w.readPrivate('property.json'); return r && r.claims ? r.claims[HOUSE] : null; }
 function deedIn(a) { return (w.row(a).inventory.entries || []).filter(function (e) { return e.baseId === DEED && /Jorn/.test(e.name || ''); }).length; }
 function keyIn(id, label) { return (w.row(id).inventory.entries || []).filter(function (e) { return e.baseId === KEY && e.name === label; }).reduce(function (n, e) { return n + e.count; }, 0); }
-function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(FRONT)) >= 0; }
-function openFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(FRONT)) >= 0; }
+// The server's one lock on the door, the same for everybody (#9062).
+function locked(ref) { return w.prop(ref, 'isLocked') === true; }
 
 // The public dungeon still owns its entrance panel. Pinewatch's cabin is an
 // ordinary claim in the approved playtest, even though it has an encounter.
@@ -130,10 +134,12 @@ yes('A1 the door she opened is written on her', !!door && door.door === '11aeda:
 yes('A1 and her door line names the house', JSON.stringify(w.prop(BRENNA, 'thornswoodDoorLine') || '').indexOf('Jorn') >= 0);
 w.say(BRENNA, '/claim');
 const c = claimOnDisk();
-yes('A2 Claim puts the claim in the register on disk, hers and open (' + JSON.stringify(c) + ')',
-    !!c && c.by === 1000 && c.name === 'Brenna' && c.locked === false);
+yes('A2 Claim puts the claim in the register on disk, hers, and leaves the door open (' + JSON.stringify(c) + ')',
+    !!c && c.by === 1000 && c.name === 'Brenna' && !locked(FRONT) && !locked(INSIDE));
 yes('A2 the deed to Jorn\'s Home is in her pack', deedIn(BRENNA) === 1);
 yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The deed is in your pack/.test(lastLine(BRENNA)));
+// #9062. A claim keeps no lock of its own: the register has no lock in it.
+yes('A2 the register keeps no lock of its own', !!c && !Object.hasOwn(c, 'locked'));
 w.activate(FRONT, CORVIN);
 w.say(CORVIN, '/claim');
 yes('A3 Corvin\'s claim after hers is told it is held, and the register is unchanged (' + lastLine(CORVIN) + ')',
@@ -143,9 +149,11 @@ yes('A3 Corvin\'s claim after hers is told it is held, and the register is uncha
 let corvinHeard = w.heard(CORVIN).length;
 w.activate(FRONT, BRENNA);
 w.say(BRENNA, '/lock');
-yes('B1 Lock: the register says locked', claimOnDisk().locked === true);
-yes('B1 the lock list shuts the front door for Aldis and Corvin, and leaves it open for her',
-    shutFor(ALDIS) && shutFor(CORVIN) && !shutFor(BRENNA) && openFor(BRENNA));
+yes('B1 Lock: the server\'s lock on the front door is shut, both halves, and the register is unchanged',
+    locked(FRONT) && locked(INSIDE) && !Object.hasOwn(claimOnDisk(), 'locked'));
+yes('B1 the inside half is latched, the front half not', w.prop(INSIDE, 'lockLatch') === true && w.prop(FRONT, 'lockLatch') !== true);
+yes('B1 her own press on the front door is refused too: the lock is everybody\'s, hers as well',
+    !w.activate(FRONT, BRENNA).opened);
 yes('B2 Corvin hears the lock from the street (' + w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
     w.heardSince(CORVIN, corvinHeard).some(function (l) { return /Jorn's Home is locked for everyone now/.test(l); }));
 
@@ -154,11 +162,10 @@ const c1 = w.honestActivate(FRONT, CORVIN);
 yes('C1 Corvin\'s honest client never sends the press on the locked door', c1.notSent === true);
 corvinHeard = w.heard(CORVIN).length;
 const c2 = w.activate(FRONT, CORVIN);
-yes('C2 a client whose lock did not run sends it: onActivate refuses and nothing opens', !c2.allowed && !c2.opened);
-yes('C2 and he is told the house is locked (' + w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
-    w.heardSince(CORVIN, corvinHeard).indexOf('Jorn\'s Home is locked and you have no key.') >= 0);
+yes('C2 a client that sends it anyway is refused by the engine and nothing opens', c2.locked === true && !c2.opened);
 const c3 = w.activate(INSIDE, CORVIN);
-yes('C3 the inside half is a way out and is never refused', c3.allowed && c3.opened);
+yes('C3 the inside half is latched: he walks out through it', c3.allowed && c3.opened);
+yes('C3 and the door stays locked from outside', locked(FRONT) && locked(INSIDE));
 
 // ------------------------------------------------------------ D. a key --
 const LABEL = P.keyLabel(HOUSE);
@@ -190,9 +197,14 @@ yes('E2 Aldis opens it', w.activate(CHEST, ALDIS).opened);
 const e3 = w.take(CHEST, ALDIS, KEY, 1, LABEL);
 yes('E2 onTakeItem allows it and the key is his', e3.allowed && e3.moved && keyIn(ALDIS, LABEL) === 1);
 w.activate(CHEST, ALDIS);
-w.activate(INSIDE, ALDIS); // any door pushes his lock list again
+w.say(ALDIS, '/doorlook ' + FRONT.toString(16));
+yes('E3 with the key his door line offers Unlock (' + JSON.stringify(w.prop(ALDIS, 'thornswoodDoorLine')) + ')',
+    (w.prop(ALDIS, 'thornswoodDoorLine') || {}).x === 'unlock');
+w.say(ALDIS, '/unlock');
 const e4 = w.activate(FRONT, ALDIS);
-yes('E3 with the key he passes the locked door, and his lock list has it open', e4.allowed && e4.opened && openFor(ALDIS) && !shutFor(ALDIS));
+yes('E3 the lock key unlocks it for everybody, and he walks in', !locked(FRONT) && e4.allowed && e4.opened);
+w.say(ALDIS, '/lock');
+yes('E3 and locks it again behind him', locked(FRONT) && locked(INSIDE));
 
 // ---------------------------------------------------------- F. restart --
 const before = JSON.stringify(claimOnDisk());
@@ -202,12 +214,15 @@ yes('F1 the server restarts and the gamemode loads again', r.loaded);
 w.run(30000);
 yes('F1 the claim and the lock are what they were', JSON.stringify(claimOnDisk()) === before && w.box().__thornswoodProperty.holderOf(HOUSE).by === 1000);
 yes('F1 the deed and the key are where they were', deedIn(BRENNA) === 1 && keyIn(ALDIS, LABEL) === 1);
-yes('F1 Corvin is still refused at the door', !w.activate(FRONT, CORVIN).allowed);
-w.activate(FRONT, BRENNA);
+yes('F1 the door is still locked: the server kept its lock over the restart', locked(FRONT) && locked(INSIDE) &&
+    w.prop(INSIDE, 'lockLatch') === true);
+yes('F1 Corvin is still refused at the door', !w.activate(FRONT, CORVIN).opened);
+w.say(BRENNA, '/doorlook ' + FRONT.toString(16));
 w.say(BRENNA, '/unlock');
-yes('F2 Unlock: the register says open', claimOnDisk().locked === false);
-w.activate(INSIDE, CORVIN);
-yes('F2 and the door opens for Corvin', w.activate(FRONT, CORVIN).opened && !shutFor(CORVIN));
+yes('F2 Unlock: the door is open for everybody', !locked(FRONT) && !locked(INSIDE));
+yes('F2 and the door opens for Corvin', w.activate(FRONT, CORVIN).opened);
+w.say(BRENNA, '/doorlook ' + FRONT.toString(16));
+w.say(BRENNA, '/lock');
 
 // ---------------------------------------------------------- G. ended deed --
 const afterRestart = w.box().__thornswoodProperty;
@@ -215,6 +230,7 @@ const firstDeed = w.row(BRENNA).inventory.entries.find(function (e) { return e.b
 afterRestart.claims()[HOUSE].touched = w.now() - 15 * 24 * 60 * 60 * 1000;
 yes('G1 an unused claim lapses while its former holder keeps the old deed',
     !afterRestart.holderOf(HOUSE) && deedIn(BRENNA) === 1);
+yes('G1 and its lock goes with it: the door is open for everybody', !locked(FRONT) && !locked(INSIDE));
 w.activate(FRONT, BRENNA);
 yes('G1 opening an unclaimed door with an ended deed leaves it unclaimed', !claimOnDisk());
 
@@ -228,8 +244,11 @@ w.activate(FRONT, CORVIN);
 w.say(CORVIN, '/claim');
 w.say(CORVIN, '/lock');
 yes('G2 another person can claim and lock after the lapse',
-    claimOnDisk()?.by === 1002 && claimOnDisk().locked && deedIn(CORVIN) === 1);
-yes('G2 the ended deed cannot open a new holder\'s locked door', !w.activate(FRONT, BRENNA).allowed);
+    claimOnDisk()?.by === 1002 && locked(FRONT) && deedIn(CORVIN) === 1);
+w.say(BRENNA, '/doorlook ' + FRONT.toString(16));
+yes('G2 the ended deed offers no Unlock at the new holder\'s locked door', !(w.prop(BRENNA, 'thornswoodDoorLine') || {}).x);
+w.say(BRENNA, '/unlock');
+yes('G2 and the ended deed cannot open it', locked(FRONT) && !w.activate(FRONT, BRENNA).opened);
 yes('G2 trying the ended deed leaves the new claim in place and the paper in the pack',
     claimOnDisk()?.by === 1002 && w.row(BRENNA).inventory.entries.some(e => e.name === firstDeed.name));
 const newDeed = w.row(CORVIN).inventory.entries.find((e) => e.baseId === DEED);

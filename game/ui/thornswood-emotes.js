@@ -3,12 +3,13 @@
   The emote wheel, as an overlay inside the front rather than a page of its own.
 
   The wheel stays in the dead middle of the screen. The middle of it is
-  eight quick slots. Click one to play it, or press its number, 1 to 8,
+  sixteen quick slots on two rings. Click one or press 1 to 8, or Shift
+  and a number for the outer ring,
   while the wheel is open. With the wheel shut the number keys are Skyrim's
   own favourites hotkeys and play no emote. On the right, beside
   it, is a search and every emote, in alphabetical order. Click a name to
   play it. Click a slot number under the search, then a name, to put that
-  emote on the slot.
+  emote on the slot. A right click on the middle plays the last one again.
 
   The page draws and reports. Which animation a name means, and playing it,
   belong to the plugin.
@@ -16,8 +17,9 @@
   THE CONTRACT with thornswood-front.js:
     window.thornswoodEmotes = { close() }
     page -> plugin  '__close' (and the rest of the __ messages)
-    The two-minute cap calls close() by that name. close() sends __close so
-    the plugin's open follows (#1918). Hide-only is not close:
+    page -> plugin  '__shown' once thornswoodSetWheel has drawn it, which is
+    when the plugin hands it the keyboard (#9529).
+    close() sends __close so the plugin's open follows (#1918). Hide-only is not close:
     thornswoodHideWheel is what the plugin uses after it has already set
     open false.
 */
@@ -31,43 +33,56 @@
   var query = '';
   var standChar = 'n';
 
+  // The approved drawing's sizes (screens/wheel.html): one --p is a pixel of
+  // a 1280 by 720 screen. Nothing is drawn under 12 pixels.
+  function P(n) { return 'calc(' + n + ' * var(--p))'; }
+  function TEXT(n) { return 'max(12px,calc(' + n + ' * var(--p)))'; }
+
   var css = [
+    '#thornswood-wheel,#thornswood-bard{--p:min(calc(100vw / 1280),calc(100vh / 720))}',
     '#thornswood-wheel{position:fixed;inset:0;z-index:2147483000;pointer-events:auto;',
     'background:radial-gradient(ellipse at center,rgba(0,0,0,.28) 0%,rgba(0,0,0,.55) 100%);',
     'font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4;user-select:none}',
     '#thornswood-wheel.gone{display:none}',
-    '#thornswood-wheel .wheelwrap{position:absolute;left:50%;top:50%;width:520px;height:520px;',
-    'margin:0;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center}',
-    '#thornswood-wheel svg{overflow:visible;font-family:"Palatino Linotype",Palatino,Georgia,serif}',
+    '#thornswood-wheel svg{position:absolute;left:50%;top:50%;width:' + P(420) + ';height:' + P(420) + ';',
+    'transform:translate(-50%,-50%);overflow:visible;font-family:"Palatino Linotype",Palatino,Georgia,serif}',
     '#thornswood-wheel .seg{fill:rgba(14,13,11,.72);stroke:rgba(198,170,109,.28);stroke-width:1}',
-    '#thornswood-wheel .seg.hot{fill:rgba(120,94,44,.88);stroke:rgba(233,209,155,.9)}',
+    '#thornswood-wheel .seg{cursor:pointer}',
+    '#thornswood-wheel .seg.hot,#thornswood-wheel .seg:hover{fill:rgba(120,94,44,.88);stroke:rgba(233,209,155,.9)}',
+    // The two rings are drawn in the picture's own units, 500 across its 420.
     '#thornswood-wheel .label{fill:#f6e9c8;font-family:"Palatino Linotype",Palatino,Georgia,serif;',
-    'font-size:13px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}',
+    'font-size:14px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}',
     '#thornswood-wheel .num{fill:rgba(198,170,109,.85);font-family:"Palatino Linotype",Palatino,Georgia,serif;',
-    'font-size:12px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}',
-    '#thornswood-hub{fill:rgba(14,13,11,.86);stroke:rgba(198,170,109,.45);stroke-width:1.5}',
+    'font-size:14px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}',
+    '#thornswood-hub{fill:rgba(14,13,11,.86);stroke:rgba(198,170,109,.45);stroke-width:1.5;cursor:pointer}',
     '#thornswood-hub.hot{fill:rgba(120,44,44,.9);stroke:rgba(233,170,155,.9)}',
     '#thornswood-hubtext{fill:#c6aa6d;font-family:"Palatino Linotype",Palatino,Georgia,serif;',
-    'font-size:13px;text-anchor:middle;dominant-baseline:middle;pointer-events:none;letter-spacing:.12em}',
-    '#thornswood-wheel .side{position:absolute;top:50%;right:36px;transform:translateY(-50%);',
-    'width:300px;height:520px;max-height:calc(100% - 48px);box-sizing:border-box;',
-    'display:flex;flex-direction:column;padding:16px 16px 12px;overflow:hidden;',
+    'font-size:14px;text-anchor:middle;dominant-baseline:middle;pointer-events:none;letter-spacing:.12em}',
+    '#thornswood-wheel .side{position:absolute;top:50%;right:' + P(28) + ';transform:translateY(-50%);',
+    'width:' + P(250) + ';height:' + P(440) + ';max-height:calc(100% - 48px);box-sizing:border-box;',
+    'display:flex;flex-direction:column;padding:' + P(12) + ';overflow:hidden;',
     'background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
     'outline:1px solid rgba(198,170,109,.14);outline-offset:4px;box-shadow:0 24px 80px rgba(0,0,0,.7)}',
-    '#thornswood-wheel .side input{box-sizing:border-box;font-family:inherit;font-size:16px;line-height:22px;',
+    '#thornswood-wheel .side input{box-sizing:border-box;font-family:inherit;font-size:' + TEXT(14) + ';line-height:1.4;',
     'color:#f6e9c8;background:rgba(0,0,0,.35);border:1px solid rgba(198,170,109,.42);',
-    'padding:8px 10px;width:100%;margin:0 0 10px}',
+    'padding:' + P(6) + ' ' + P(8) + ';width:100%;margin:0 0 ' + P(8) + '}',
     '#thornswood-wheel .side input:focus{border-color:rgba(198,170,109,.55)}',
-    '#thornswood-wheel .pins{display:flex;gap:4px;margin-bottom:10px}',
+    '#thornswood-wheel .pins{display:flex;flex-wrap:wrap;gap:' + P(3) + ';margin-bottom:' + P(8) + '}',
     '#thornswood-wheel .pins button,#thornswood-wheel .row button{box-sizing:border-box;font-family:inherit;cursor:pointer;',
     'border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    'padding:0;width:28px;height:28px;font-size:14px}',
-    '#thornswood-wheel .pins button.on,#thornswood-wheel button.go,#thornswood-wheel .row .nm:focus{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#thornswood-wheel .rows{overflow:auto;flex:1;min-height:0;border-top:1px solid rgba(198,170,109,.22);padding-top:8px}',
-    '#thornswood-wheel .row{display:flex;align-items:center;margin-bottom:4px;',
-    'border-bottom:1px solid rgba(198,170,109,.14)}',
-    '#thornswood-wheel .row .nm{flex:1;width:auto;height:auto;text-align:left;font-size:16px;',
-    'text-transform:none;color:#f6e9c8;padding:7px 8px}',
+    'padding:0;width:' + P(24) + ';height:' + P(24) + ';font-size:' + TEXT(12) + '}',
+    '#thornswood-wheel .pins button.on{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#thornswood-wheel .rows{overflow:auto;flex:1;min-height:0;border-top:1px solid rgba(198,170,109,.22);padding-top:' + P(6) + '}',
+    '#thornswood-wheel .row{border-bottom:1px solid rgba(198,170,109,.14)}',
+    '#thornswood-wheel .row .nm{width:100%;height:auto;text-align:left;font-size:' + TEXT(14) + ';line-height:1.35;',
+    'text-transform:none;border:0;background:none;color:#f6e9c8;padding:' + P(5) + ' ' + P(6) + '}',
+    '#thornswood-wheel .row .nm i{float:right;font-style:normal;font-size:' + TEXT(11) + ';color:rgba(198,170,109,.85)}',
+    '#thornswood-wheel .row .nm:hover,#thornswood-wheel .row .nm:focus{background:#c6aa6d;color:#1b1205;outline:0}',
+    '#thornswood-wheel .row .nm:hover i,#thornswood-wheel .row .nm:focus i{color:#1b1205}',
+    // Under the character, who stands in the middle of the screen.
+    '#thornswood-bard{position:fixed;left:50%;top:' + P(408) + ';transform:translateX(-50%);z-index:2147482000;pointer-events:none;',
+    'font:600 ' + TEXT(14) + ' "Palatino Linotype",Georgia,serif;letter-spacing:.2em;color:#e9d19b;text-shadow:0 1px 3px #000;',
+    'border:1px solid rgba(233,209,155,.6);background:rgba(11,10,8,.6);padding:2px 10px}',
     '#thornswood-wheel .none{color:rgba(217,207,180,.7);font-style:italic;padding:8px 2px}',
     '#thornswood-wheel ::-webkit-scrollbar{width:10px;height:10px}',
     '#thornswood-wheel ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
@@ -90,18 +105,22 @@
   host.id = 'thornswood-wheel';
   host.className = 'gone';
   host.innerHTML =
-    '<div class="wheelwrap">' +
-    '<svg width="500" height="500" viewBox="-250 -250 500 500" aria-label="Emote wheel">' +
+    '<svg viewBox="-250 -250 500 500" aria-label="Emote wheel">' +
     '<g id="thornswood-segments"></g>' +
     '<circle id="thornswood-hub" cx="0" cy="0" r="46"></circle>' +
-    '<text id="thornswood-hubtext" x="0" y="1" font-family="Palatino Linotype, Palatino, Georgia, serif" font-size="13">STOP</text>' +
-    '</svg></div>' +
+    '<text id="thornswood-hubtext" x="0" y="1">STOP</text>' +
+    '</svg>' +
     '<div class="side">' +
     '<input id="thornswood-emote-find" placeholder="Search" aria-label="Search emotes" autocomplete="off">' +
     '<div class="pins" id="thornswood-emote-pins"></div>' +
     '<div class="rows" id="thornswood-emote-rows"></div>' +
     '</div>';
   document.body.appendChild(host);
+  var bard = document.createElement('div');
+  bard.id = 'thornswood-bard';
+  bard.textContent = 'BARD';
+  bard.style.display = 'none';
+  document.body.appendChild(bard);
 
   var segs = document.getElementById('thornswood-segments');
   var hub = document.getElementById('thornswood-hub');
@@ -116,14 +135,14 @@
     return [r * Math.cos(a), r * Math.sin(a)];
   }
 
-  function wedge(from, to) {
-    var a = polar(R_OUT, from), b = polar(R_OUT, to);
-    var c = polar(R_IN, to), d = polar(R_IN, from);
+  function wedge(from, to, inner, outer) {
+    var a = polar(outer, from), b = polar(outer, to);
+    var c = polar(inner, to), d = polar(inner, from);
     var big = (to - from) > 180 ? 1 : 0;
     return 'M' + a[0] + ',' + a[1] +
-           'A' + R_OUT + ',' + R_OUT + ' 0 ' + big + ' 1 ' + b[0] + ',' + b[1] +
+           'A' + outer + ',' + outer + ' 0 ' + big + ' 1 ' + b[0] + ',' + b[1] +
            'L' + c[0] + ',' + c[1] +
-           'A' + R_IN + ',' + R_IN + ' 0 ' + big + ' 0 ' + d[0] + ',' + d[1] + 'Z';
+           'A' + inner + ',' + inner + ' 0 ' + big + ' 0 ' + d[0] + ',' + d[1] + 'Z';
   }
 
   function say(what) {
@@ -133,7 +152,7 @@
 
   function esc(s) {
     return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function open() { return host.className.indexOf('gone') === -1; }
@@ -142,32 +161,34 @@
     return document.activeElement === find;
   }
 
+  function slotKey(i) { return (i < 8 ? '' : '⇧') + (i % 8 + 1); }
+
   function drawSlots() {
     while (segs.firstChild) segs.removeChild(segs.firstChild);
     var n = slots.length || 8;
-    var step = 360 / n;
+    var step = 45;
     for (var i = 0; i < n; i++) {
       (function (i) {
-        var from = i * step - step / 2;
+        var from = (i % 8) * step - step / 2;
+        var inner = n <= 8 ? R_IN : i < 8 ? 52 : 146;
+        var outer = n <= 8 ? R_OUT : i < 8 ? 140 : 236;
+        var labelRadius = n <= 8 ? R_LABEL : i < 8 ? 104 : 196;
         var to = from + step;
         var path = document.createElementNS(SVGNS, 'path');
         path.setAttribute('class', 'seg');
-        path.setAttribute('d', wedge(from, to));
-        var mid = polar(R_LABEL, from + step / 2);
+        path.setAttribute('d', wedge(from + 1, to - 1, inner, outer));
+        var mid = polar(labelRadius, from + step / 2);
+        var edge = polar(inner + (n <= 8 ? 16 : 12), from + step / 2);
         var label = document.createElementNS(SVGNS, 'text');
         label.setAttribute('class', 'label');
         label.setAttribute('x', mid[0]);
-        label.setAttribute('y', mid[1] - 8);
+        label.setAttribute('y', mid[1]);
         label.textContent = slots[i] || '';
-        label.setAttribute('font-family', 'Palatino Linotype, Palatino, Georgia, serif');
-        label.setAttribute('font-size', '13');
         var num = document.createElementNS(SVGNS, 'text');
         num.setAttribute('class', 'num');
-        num.setAttribute('font-family', 'Palatino Linotype, Palatino, Georgia, serif');
-        num.setAttribute('font-size', '11');
-        num.setAttribute('x', mid[0]);
-        num.setAttribute('y', mid[1] + 14);
-        num.textContent = String(i + 1);
+        num.setAttribute('x', edge[0]);
+        num.setAttribute('y', edge[1]);
+        num.textContent = slotKey(i);
         function hot(on) { path.setAttribute('class', on ? 'seg hot' : 'seg'); }
         path.addEventListener('mouseenter', function () { hot(true); });
         path.addEventListener('mouseleave', function () { hot(false); });
@@ -187,7 +208,7 @@
       var html = '';
       for (var i = 0; i < (slots.length || 8); i++) {
         html += '<button data-pin="' + (i + 1) + '" aria-label="Assign to slot ' + (i + 1) + '">' +
-                (i + 1) + '</button>';
+                slotKey(i) + '</button>';
       }
       pins.innerHTML = html;
       buttons = pins.querySelectorAll('button');
@@ -203,19 +224,25 @@
     }
   }
 
+  // The slot an emote is on, beside its name in the list.
+  function slotMark(name) {
+    var at = slots.indexOf(name);
+    return at < 0 ? '' : '<i>' + slotKey(at) + '</i>';
+  }
+
   function drawRows() {
     var low = query.toLowerCase();
     var list = items.filter(function (it) {
       return !low || it.name.toLowerCase().indexOf(low) !== -1;
     });
     if (!list.length) {
-      rows.innerHTML = '<div class="none">No emote by that name.</div>';
+      rows.innerHTML = '<div class="none">None</div>';
       return;
     }
     var html = '';
     for (var i = 0; i < list.length; i++) {
       html += '<div class="row"><button class="nm" data-play="' + esc(list[i].name) + '">' +
-              esc(list[i].name) + '</button></div>';
+              esc(list[i].name) + slotMark(list[i].name) + '</button></div>';
     }
     rows.innerHTML = html;
     var buttons = rows.querySelectorAll('button[data-play]');
@@ -225,7 +252,15 @@
         if (pin) {
           slots[pin - 1] = name;
           say('__assign ' + pin + ' ' + name);
+          pin = 0;
           drawSlots();
+          drawPins();
+          drawRows();
+          // The same name again, under the keyboard that chose it.
+          var again = rows.querySelectorAll('button[data-play]');
+          for (var a = 0; a < again.length; a++) {
+            if (again[a].getAttribute('data-play') === name) { again[a].focus(); }
+          }
           return;
         }
         say('__play ' + name);
@@ -239,6 +274,7 @@
   hub.addEventListener('mouseenter', function () { hub.setAttribute('class', 'hot'); });
   hub.addEventListener('mouseleave', function () { hub.setAttribute('class', ''); });
   hub.addEventListener('click', function () { say('__hub'); });
+  hub.addEventListener('contextmenu', function () { say('__again'); });
 
   host.addEventListener('mousedown', function (e) {
     if (e.target === host) { say('__close'); }
@@ -333,9 +369,12 @@
       say('__close');
       return;
     }
-    if (k >= '1' && k <= '8') {
+    var shifted = '!@#$%^&*'.indexOf(k);
+    var digit = /^[1-8]$/.test(k) ? Number(k) : k.length === 1 && shifted >= 0 ? shifted + 1 : 0;
+    if (digit) {
       e.preventDefault();
-      say('__slot ' + k);
+      var slot = digit + ((e.shiftKey || shifted >= 0) && slots.length > 8 ? 8 : 0);
+      say('__slot ' + slot);
     }
   }, true);
 
@@ -364,10 +403,10 @@
     drawSlots();
     drawPins();
     drawRows();
+    say('__shown');
   };
 
-  // Older callers. The wheel no longer has a second ring, so a list handed
-  // this way is the emote list and the slots stay as they are.
+  // Older callers supply the emote list; slot assignments stay as they are.
   window.thornswoodSetRing = function (list, title, hubWord, hint, closeKeyChar) {
     window.thornswoodSetWheel(list, slots.length ? slots : [], closeKeyChar);
     if (hubWord) {
@@ -382,12 +421,12 @@
     try { find.blur(); } catch (e) { }
   };
 
-  // The front's cap looks up this name in CAP_CLOSES and calls close().
   // Sending __close is the close: the plugin sets open false, hides the
   // wheel, and gives the keyboard back. Calling HideWheel here would leave
   // the plugin thinking the wheel is still up, so the next G would shut a
   // wheel nobody can see and the stop key would not stand you up.
   window.thornswoodEmotes = {
+    bard: function (active) { bard.style.display = active ? '' : 'none'; },
     close: function () { say('__close'); }
   };
 

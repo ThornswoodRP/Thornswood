@@ -4,8 +4,9 @@
       pwsh -NoProfile -File .\launcher\tests\test-covered-bodies.ps1
 
   scripts\mods\Check-CoveredBodies.ps1 (launcher\app\CoveredBodies.cs) tells
-  a covered body from a nude one, and the launcher's build of the bodies
-  refuses a nude one, so Play does not start on it (#3715).
+  a covered body from a nude one. The build of the bodies (run once on the
+  machine that ships, since 14 Dec 2026, #4571) refuses a nude one, and the
+  launcher does not start the game on one (#3715).
 
   WHY THIS EXISTS. Issue #405, Patrick on 28 Sep: "I really just want no
   nudity in players or NPCs for both males and females." MEASURED that day:
@@ -218,11 +219,12 @@ try {
 }
 
 # ============================================================ the launcher's gate
-# Since #3715 the bodies are built on each computer by the launcher, and no
-# release carries them, so the gate is the launcher's: the build reads the
-# bodies BodySlide built before any is put in place, and every body in the
-# folder before it records them, and refuses either; Play does not start on a
-# refusal. Ship has no body step any more: nothing it sends has a body in it.
+# Since 14 Dec 2026 (#4571) the bodies are built once, in the ship root, by
+# Ship.ps1 through Build-Generated.ps1, and every release carries them. The
+# build reads the bodies BodySlide built before any is put in place, and every
+# body in the folder before it records them, and refuses either, so Ship stops
+# before it publishes a nude one. The launcher builds nothing; before Play it
+# reads the bodies in its own folder and does not start the game on a nude one.
 
 $App = Join-Path $Repo 'launcher\app'
 $build = [IO.File]::ReadAllText((Join-Path $App 'GeneratedBuild.cs'))
@@ -234,16 +236,16 @@ Yes 'the build reads the bodies BodySlide built, and refuses a nude or unreadabl
 Yes 'and reads every body in the folder, refusing a nude one, before it writes the record' (
     $build -match '(?s)CoveredResult all = CoveredBodies\.Check\(game, true, Say\);\s*if \(all\.Nude > 0 \|\| all\.Unread > 0\)\s*throw new GeneratedStop' -and
     $build.IndexOf('CoveredBodies.Check(game, true, Say)') -lt $build.IndexOf('GeneratedRecord.Write(recordPath'))
-Yes 'Play builds them before the game starts, and a refusal stops Play' (
-    $play -match 'GeneratedHere\.Ensure\(SafeLog\)' -and $play -match '(?s)if \(notBuilt != null\)\s*\{.{0,200}Not launching\..{0,300}return;' -and
-    $play.IndexOf('GeneratedHere.Ensure(SafeLog)') -lt $play.IndexOf('if (!await EnsureServer()) return;'))
-Yes 'the launcher builds only in Thornswood''s own folder' ($here -match '(?s)public static string Ensure\(Action<string> say\)\s*\{\s*if \(!OwnGame\.Active\) return null;')
+Yes 'Play reads the bodies before the game starts, builds none, and a nude one stops Play' (
+    $play -match 'GeneratedHere\.Problem\(\)' -and $play -notmatch 'GeneratedHere\.Ensure' -and $play -match '(?s)if \(notBuilt != null\)\s*\{.{0,200}Not launching\..{0,300}return;' -and
+    $play.IndexOf('GeneratedHere.Problem()') -lt $play.IndexOf('if (!await EnsureServer()) return;'))
+Yes 'the launcher reads only Thornswood''s own folder, with this check' ($here -match '(?s)public static string Problem\(\)\s*\{\s*if \(!OwnGame\.Active\) return null;.{0,120}CoveredBodies\.Check\(Paths\.Game, true, null\)' -and $here -notmatch 'new GeneratedBuild')
 
 $text = [IO.File]::ReadAllText($Ship)
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, $Ship, [ref]$null, [ref]$pe)
 Yes 'Ship.ps1 parses' (@($pe).Count -eq 0)
 $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-Yes 'Ship.ps1 has no -AllowUncoveredBodies and no Covered bodies step: it sends no body' (
+Yes 'Ship.ps1 has no -AllowUncoveredBodies and no step of its own for bodies: the build it runs refuses a nude one' (
     $params -notcontains 'AllowUncoveredBodies' -and $text -notmatch "Head 'Covered bodies'" -and $text -notmatch 'Check-CoveredBodies')
 
 # ======================================================== this machine
