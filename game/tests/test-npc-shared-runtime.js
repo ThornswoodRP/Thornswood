@@ -357,6 +357,51 @@ const POST = [300, 300, 0];
 const trader = work => () => Object.assign({home:POST.slice(), cell:60, leash:512, swims:false, ambush:false},
   work ? {work:{from:8, to:20, radius:128}} : {});
 const fromPost = p => Math.hypot(p[0] - POST[0], p[1] - POST[1]);
+test('Traders examine their wares between walks and stop before a fight (#9034)', () => {
+  const f=fixture({ids:[7],start:12*HOUR,meshes:new Map([[60,grid()]]),
+    npc:{7:{pos:POST.slice()}},humans:[100],human:{100:{pos:POST.slice()}},population:trader(true)});
+  const events=[];
+  f.api.playNpcIdle=(id,name)=>events.push({id,name,at:f.time(),move:f.moves.at(-1)});
+  f.advance(45000);
+  assert.ok(events.length>=4,JSON.stringify(events));
+  for(const [i,event] of events.entries()) {
+    assert.equal(event.id,7);
+    assert.equal(event.name,i%2 ? 'IdleForceDefaultState' : 'IdleExamine');
+    assert.equal(event.move.speed,0);
+    assert.ok(fromPost(event.move.pos)<=128);
+  }
+  for(let i=0;i<250 && events.at(-1).name!=='IdleExamine';i++) f.advance(100);
+  assert.equal(events.at(-1).name,'IdleExamine');
+  f.states.get(7).combatTarget=100;
+  f.advance(1000);
+  assert.equal(events.at(-1).name,'IdleForceDefaultState');
+  assert.ok(f.attacks.length && f.attacks[0].at>=events.at(-1).at);
+  f.stop();
+});
+test('When the engine declines a shop animation the trader still walks and tries again on another break (#9034)', () => {
+  const f=fixture({ids:[7],start:12*HOUR,meshes:new Map([[60,grid()]]),
+    npc:{7:{pos:POST.slice()}},humans:[100],human:{100:{pos:POST.slice()}},population:trader(true)});
+  const attempts=[];
+  f.api.playNpcIdle=(id,name)=>{
+    attempts.push(f.time());
+    if(attempts.length===1) throw new Error('An idle needs the weapon away');
+  };
+  f.advance(45000);
+  assert.ok(attempts.length>1 && attempts[1]-attempts[0]>2000,'no retry on the same pause');
+  assert.ok(f.moves.some(m=>m.speed && m.at>attempts[0] && m.at<attempts[1]));
+  f.stop();
+});
+test('Off duty, off the job or unseen, a trader has no shop gesture (#9034)', () => {
+  for(const [start,seen,work] of [[2,true,true],[12,false,true],[12,true,false]]) {
+    const f=fixture({ids:[7],start:start*HOUR,meshes:new Map([[60,grid()]]),
+      npc:{7:{pos:POST.slice()}},humans:seen ? [100] : [],population:trader(work)});
+    const events=[];
+    f.api.playNpcIdle=(id,name)=>events.push(name);
+    f.advance(50000);
+    assert.deepEqual(events,[]);
+    f.stop();
+  }
+});
 test('A trader in its shop hours walks back to its post and stays there', () => {
   const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, grid()]]),
     npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
