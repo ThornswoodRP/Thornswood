@@ -201,7 +201,13 @@
       ledger=storage.load();
       if(!ledger || ledger.version!==1 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
         throw new Error('Invalid dungeon reward ledger');
+      if (ledger.entries.runes !== undefined && (!ledger.entries.runes || typeof ledger.entries.runes !== 'object' || Array.isArray(ledger.entries.runes) ||
+          !Object.keys(ledger.entries.runes).every(function (room) {
+            return /^[0-9a-f]{1,8}:thornswood-content\.esp$/.test(room) &&
+              Number.isSafeInteger(ledger.entries.runes[room]) && ledger.entries.runes[room] > 0;
+          }))) throw new Error('Invalid dungeon rune time');
       for(var key of Object.keys(ledger.entries)) {
+        if (key === 'runes') continue;
         var saved=ledger.entries[key];
         if(RUNS_KEY.test(key)) {
           if(!saved || saved.kind!=='runs' || !Number.isInteger(saved.actor) || saved.actor<0 ||
@@ -1140,6 +1146,17 @@
     });
   }
   var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  // #9580: the two marked end chests share a plain chest base. Match
+  // their references, never every small Dwarven chest in the room.
+  var BRONZE_REWARDS = {
+    'c76c9:skyrim.esm': { gold: [4, 8], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace']) },
+    '2a4126:thornswood-content.esp': { gold: [10, 20], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'steel sword', 'steel war axe', 'steel dagger']) }
+  };
+  function rollBronzeReward(tier, reward, rng) {
+    var weapon = reward.weapons[Math.floor(rng() * reward.weapons.length)];
+    return { tier: tier, gold: between(reward.gold, rng),
+      items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
+  }
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -1671,7 +1688,9 @@
       whose boss is down is what that work asks for, whether or not the chest
       pays this press (its rest is the chest's, not the work's).
     */
-    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    if (boss && !(tier >= 2 && bossStanding(cell))) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
@@ -1686,7 +1705,6 @@
     var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
-    var boss = BOSS_WORD.test(baseName);
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
     var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
@@ -1737,12 +1755,13 @@
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
+      : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
     // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
     var freed = {};
     leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
     // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward ? uniqueFor(cell, tier, freed) : null;
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier, freed) : null;
     if (unique) {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
@@ -2161,6 +2180,97 @@
     var tier = tierOf(cell);
     return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
   }
+  // #10158. These are the two runes omitted by dungeon_copies.py (#10157).
+  // 8227f and 85776 are in Skyrim.esm. Their models are scenery only in
+  // the copies. Their original explosions are 44089 and 73326. Both PROJ
+  // records give a trigger radius of 150. Labyrinthian uses a world, not a cell.
+  var runeSites = {
+    '81dec:skyrim.esm': { model: 0x9f623e, blast: '44089:Skyrim.esm', xyz: [-8377.669, 7332.182, 475.680],
+      angles: [0, 0, 4.758189], scale: 1 },
+    '1cdd9:skyrim.esm': { model: 0x8b897b, blast: '73326:Skyrim.esm', xyz: [-27119.213, 37156.336, -195.895],
+      angles: [1.570796, 1.320791, 3.141590], scale: 0.73 }
+  };
+  var copyRunes = {};
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var rooms = place.copies[t].cells;
+      Object.keys(rooms).forEach(function (source) {
+        var rune = runeSites[source.toLowerCase()];
+        if (rune) copyRunes[rooms[source].toLowerCase()] = rune;
+      });
+    });
+  });
+
+  // Only the server tests feet, sets the clock and asks the engine for
+  // one explosion. The client has no message that can fire a trap.
+  var RUNE_PROPERTY = 'thornswoodDungeonRune';
+  try {
+    mp.makeProperty(RUNE_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: 'ctx.sp.storage.thornswoodDungeonRune = { value: ctx.value, seen: Date.now() };',
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by the load before this one */ }
+
+  function fireRune(actor, room, rune, now) {
+    var next = JSON.parse(JSON.stringify(ledger));
+    if (!next.entries.runes) next.entries.runes = {};
+    next.entries.runes[room] = now;
+    try { storage.save(next); }
+    catch (e) { console.log('[dungeon] rune could not rest in ' + room + ': ' + e); return; }
+    ledger = next;
+    // PlaceAtMe on an EXPL calls Explosions::Detonate (#8582). The game
+    // deals each person's damage and the server deals damage to NPCs.
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'PlaceAtMe',
+        { type: 'form', desc: mp.getDescFromId(actor) },
+        [{ type: 'espm', desc: rune.blast }, 1, false, false]);
+    } catch (e) {
+      console.log('[dungeon] rune in ' + room + ' spent but its blast failed: ' + e);
+    }
+  }
+
+  function armedRune(room, now) {
+    var last = ledger.entries.runes && ledger.entries.runes[room];
+    return room && (!last || now - last >= trapRestSeconds(room) * 1000);
+  }
+  var runeShown = new Map();
+  function checkRunes(players, now) {
+    if (!active || !ledger || !storage) return [];
+    var here = new Map();
+    players.forEach(function (p) {
+      var room = String(p.cell || '').toLowerCase(), rune = copyRunes[room];
+      if (!rune) return;
+      here.set(p.id, room);
+      if (!armedRune(room, now) || !Array.isArray(p.pos) || p.pos.length < 3) return;
+      var dx = p.pos[0] - rune.xyz[0], dy = p.pos[1] - rune.xyz[1], dz = p.pos[2] - rune.xyz[2];
+      if (!(dx * dx + dy * dy + dz * dz <= 150 * 150)) return;
+      var state;
+      try { state = mp.getNpcAIState(p.id); }
+      catch (e) { console.log('[dungeon] rune could not check who was there: ' + e); return; }
+      if (state && !state.isDead && !state.isDisabled) fireRune(p.id, room, rune, now);
+    });
+    players.forEach(function (p) {
+      var room = here.get(p.id);
+      var armed = room && armedRune(room, now) ? room : '';
+      // A disconnected character can still carry the old mark after someone
+      // else spent it. Check their saved view on the first visit back.
+      if (!armed && !runeShown.has(p.id)) {
+        if (!room) return;
+        var saved = mp.get(p.id, RUNE_PROPERTY);
+        if (!saved || !saved.room) { runeShown.set(p.id, ''); return; }
+      } else if (runeShown.get(p.id) === armed) return;
+      var rune = copyRunes[armed];
+      mp.set(p.id, RUNE_PROPERTY, rune ? {
+        room: parseInt(room, 16), model: rune.model, xyz: rune.xyz, angles: rune.angles, scale: rune.scale
+      } : {});
+      if (room) runeShown.set(p.id, armed);
+      else runeShown.delete(p.id);
+    });
+    runeShown.forEach(function (_, id) { if (!here.has(id)) runeShown.delete(id); });
+    return Array.from(here.keys());
+  }
+
   function onDestructionStage(refrId, oldStage) {
     if (!refrId || Number(oldStage) !== 0) return false;
     var cell = '';
@@ -2213,7 +2323,7 @@
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
         return;
       }
-      if (!e || e.kind === 'body') return;
+      if (!e || key === 'runes' || e.kind === 'body') return;
       var named = false;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; named = true; }
       // Nor does a chest keep a deleted character among those who took from it (#8989).
@@ -2280,6 +2390,7 @@
     chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
+    checkRunes: checkRunes,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,

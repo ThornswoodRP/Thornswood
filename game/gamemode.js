@@ -3042,6 +3042,18 @@ const STAFF_DATA = {
           "base": "2025c:Skyrim.esm"
         }
       }
+    },
+    {
+      "name": "White River Watch",
+      "hold": "Whiterun",
+      "location": "192c5:Skyrim.esm",
+      "tiers": [
+        1
+      ],
+      "cells": [
+        "151f9:Skyrim.esm"
+      ],
+      "copies": {}
     }
   ]
 },
@@ -3309,17 +3321,17 @@ const STAFF_DATA = {
     {"key": "longopencrate", "item": "cfdfc7", "recipe": "aa5d77", "edid": "ThornswoodFurnitureLongOpenCrate", "name": "Long Open Crate", "base": "dae80:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "opencrate", "item": "95d1e3", "recipe": "a1b874", "edid": "ThornswoodFurnitureOpenCrate", "name": "Open Crate", "base": "dae82:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "crate", "item": "afaa86", "recipe": "7131b5", "edid": "ThornswoodFurnitureCrate", "name": "Crate", "base": "7a603:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "eastempirecrate", "item": "9674cd", "recipe": "6314e7", "edid": "ThornswoodFurnitureEastEmpireCrate", "name": "East Empire Crate", "base": "e8e79:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "eastempirecrate", "item": "9674cd", "recipe": "6314e7", "edid": "ThornswoodFurnitureEastEmpireCrate", "name": "Free Skyrim Trading Company Crate", "base": "e8e79:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowcrate", "item": "71d6cf", "recipe": "d55cf4", "edid": "ThornswoodFurnitureLowCrate", "name": "Low Crate", "base": "7a609:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "squarecrate", "item": "84ce08", "recipe": "6707c3", "edid": "ThornswoodFurnitureSquareCrate", "name": "Square Crate", "base": "7a617:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "squareeastempirecrate", "item": "988ffe", "recipe": "b95f2c", "edid": "ThornswoodFurnitureSquareEastEmpireCrate", "name": "Square East Empire Crate", "base": "e8e76:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "squareeastempirecrate", "item": "988ffe", "recipe": "b95f2c", "edid": "ThornswoodFurnitureSquareEastEmpireCrate", "name": "Square Free Skyrim Trading Company Crate", "base": "e8e76:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "plainsquarecrate", "item": "a73a06", "recipe": "cda667", "edid": "ThornswoodFurniturePlainSquareCrate", "name": "Plain Square Crate", "base": "7a619:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "longcrate", "item": "9d6840", "recipe": "ad83d4", "edid": "ThornswoodFurnitureLongCrate", "name": "Long Crate", "base": "7a605:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "longeastempirecrate", "item": "71df07", "recipe": "6e6857", "edid": "ThornswoodFurnitureLongEastEmpireCrate", "name": "Long East Empire Crate", "base": "e8e7f:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "longeastempirecrate", "item": "71df07", "recipe": "6e6857", "edid": "ThornswoodFurnitureLongEastEmpireCrate", "name": "Long Free Skyrim Trading Company Crate", "base": "e8e7f:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowlongcrate", "item": "613340", "recipe": "78886b", "edid": "ThornswoodFurnitureLowLongCrate", "name": "Low Long Crate", "base": "7a60b:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "widelongcrate", "item": "85c9ba", "recipe": "7e1183", "edid": "ThornswoodFurnitureWideLongCrate", "name": "Wide Long Crate", "base": "7a60d:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "plainlongcrate", "item": "b78037", "recipe": "7233d4", "edid": "ThornswoodFurniturePlainLongCrate", "name": "Plain Long Crate", "base": "7a610:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "widelongeastempirecrate", "item": "6c97c1", "recipe": "d4e7ed", "edid": "ThornswoodFurnitureWideLongEastEmpireCrate", "name": "Wide Long East Empire Crate", "base": "e8e7e:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "widelongeastempirecrate", "item": "6c97c1", "recipe": "d4e7ed", "edid": "ThornswoodFurnitureWideLongEastEmpireCrate", "name": "Wide Long Free Skyrim Trading Company Crate", "base": "e8e7e:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "longfinecrate", "item": "da0536", "recipe": "cef921", "edid": "ThornswoodFurnitureLongFineCrate", "name": "Long Fine Crate", "base": "c6cba:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "finecrate", "item": "d270c0", "recipe": "646b68", "edid": "ThornswoodFurnitureFineCrate", "name": "Fine Crate", "base": "c6cbc:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowlongfinecrate", "item": "bd759e", "recipe": "77729f", "edid": "ThornswoodFurnitureLowLongFineCrate", "name": "Low Long Fine Crate", "base": "d4ee1:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
@@ -17478,7 +17490,6 @@ function craftAnswer(actorId, row) {
   const owner = String(row.owner || '').toLowerCase();
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
-  const halfName = C.nameOf ? C.nameOf(half) : half;
 
   /*
     A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
@@ -17556,6 +17567,7 @@ function craftAnswer(actorId, row) {
     profession is asked first, then the school, then the rank.
   */
   if (owner === 'mage') {
+    const halfName = C.nameOf ? C.nameOf(half) : half;
     const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
     if (s.prof !== 'mage') {
       out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
@@ -17607,6 +17619,14 @@ function craftAnswer(actorId, row) {
     return out;
   }
 
+  // recipesRefused supplies the shared character reader. Once canWork
+  // refuses a row, the menu only needs that verdict. A direct attempt still
+  // gets the full explanation, including the name of the trade (#3149).
+  if (readCharacter) {
+    out.refusal = 'Rank or profession required.';
+    return out;
+  }
+  const halfName = C.nameOf ? C.nameOf(half) : half;
   const mineName = professionName(s.prof);
 
   // Your own half, above your rank. The rank it wants is named, because 'no' on
@@ -33966,6 +33986,19 @@ module.exports = {
     return { as: 'staff' };
   }
 
+  /*
+    NEVER YOUR OWN RENT (#4866). A rent press changes what somebody pays, so
+    the one pressing is never the one who pays: not the same character, and
+    not another character of the same Discord account. Rent paid on your own
+    row would clear a debt with no gold handed to anybody, and No rent or Set
+    rent on a place you hold would let you decide your own. The hold's other
+    officer (its Steward or its Jarl) or staff does it, so two people are
+    named, as the staff crafting card refuses a change on yourself.
+  */
+  function ownRent(profileId, payer) {
+    return !!payer && officeAccountOf(profileId) === officeAccountOf(payer);
+  }
+
   /* The building and its hold, as the staff log and the staff member read them. */
   function settleWhere(building) {
     var hold = holdOfBuilding(building);
@@ -37744,7 +37777,7 @@ module.exports = {
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building,settled) {
+  function rentOwing(building,settled,viewer) {
     if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
@@ -37757,6 +37790,7 @@ module.exports = {
       if (mineToo) { mineToo.owed += list[i].owed; continue; }
       out.push({ pid: list[i].by, name: list[i].name, owed: list[i].owed, holds: !!held && held.by === list[i].by });
     }
+    if (viewer) out.forEach(function (row) { row.mine = ownRent(viewer, row.pid); });
     return out;
   }
 
@@ -37784,6 +37818,11 @@ module.exports = {
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0];
     if (!row) {
       toProfile(profileId, 'Nobody by that name owes rent on ' + nameOf(building) + '.');
+      return true;
+    }
+    if (ownRent(profileId, pid)) {
+      toProfile(profileId, 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, ' +
+                'or staff. Nothing changed.');
       return true;
     }
     if (n > row.owed) {
@@ -37888,6 +37927,11 @@ module.exports = {
     }
     if (!held) {
       toProfile(profileId, 'Nobody holds ' + nameOf(building) + ', so there is nobody to pay.');
+      return true;
+    }
+    if (ownRent(profileId, held.by)) {
+      toProfile(profileId, 'You hold ' + nameOf(building) + ', so somebody else sets its rent: the hold\'s Steward ' +
+                'or Jarl, or staff. Nothing changed.');
       return true;
     }
     if (arg === '-') {
@@ -44170,18 +44214,19 @@ module.exports = {
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
-  function staffRents() {
+  function staffRents(viewer) {
     rentDue();
     var ids = Object.keys(claims).concat(Object.keys(arrears)).filter(function (b, i, all) { return all.indexOf(b) === i; });
     return ids.map(function (b) {
-      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true);
+      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true, viewer);
       if (!c && !owing.length) { return null; }
       var r = c && c.rent;
-      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0,
+      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0, mine: !!c && ownRent(viewer, c.by),
                rent: r ? r.amount : 0, due: r ? r.since + (r.everyDays || 7) * 86400000 : 0, owing: owing };
     }).filter(Boolean).sort(function (a, b) { return a.name.localeCompare(b.name) || a.id.localeCompare(b.id); });
   }
-  function staffForgive(building, pid) {
+  function staffForgive(building, pid, viewer) {
+    if (ownRent(viewer, pid)) return { ok: false, said: 'Somebody else must forgive your rent.' };
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0], held = holderOf(building);
     if (!row) { return { ok: false, said: 'They owe nothing there now.' }; }
     var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null, owed = held && held.rent ? held.rent.owed : 0;
@@ -44305,7 +44350,7 @@ module.exports = {
       return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
     } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
   }
-  function officeBuildings(actorId,holds) {
+  function officeBuildings(actorId,holds,viewer) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
     Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
@@ -44317,7 +44362,7 @@ module.exports = {
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
-        owing:rentOwing(id,true),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
     });
     // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
     var market=g.__thornswoodStalls;
@@ -44379,7 +44424,7 @@ module.exports = {
                  // The people pages under Staff this person may open (staff-people.ts).
                  pages: anyStaff && g.__thornswoodStaffPeople ? g.__thornswoodStaffPeople.pagesFor(pid) : [],
                  steward: keeps.length > 0, staff: anyStaff, door: null, boards: [],
-                 buildings: keeps.length?officeBuildings(actorId,keeps):[],
+                 buildings: keeps.length?officeBuildings(actorId,keeps,pid):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: permitted('world') && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
@@ -44430,8 +44475,9 @@ module.exports = {
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
-                    // each with Rent paid beside them (#3895).
-                    owing: (ours || staff) ? rentOwing(building) : [] };
+                    // Only officers see debts. Another account handles their own rent (#4866).
+                    owing: (ours || staff) ? rentOwing(building, false, pid) : [],
+                    mine: !!(ours || staff) && !!held && ownRent(pid, held.by) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
       if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
@@ -44780,9 +44826,8 @@ module.exports = {
   ("The Empire wanted the province and got a warehouse. This is that
   warehouse") and names none. EMBASSY_BUILDING is the answer suggested on
   #1390, the Abandoned Warehouse: the one warehouse in Solitude that is
-  not a shop and not the East Empire Company's, which the trading company
-  replaces. If Patrick names another building, that one line changes. The
-  property block uses ordinary saved ownership there (#7071); the embassy
+  neither a shop nor a Free Skyrim Trading Company warehouse.
+  If Patrick names another building, that one line changes. The property block uses ordinary saved ownership there (#7071); the embassy
   identity does not manufacture a claim after a reset. It is not a hold:
   nothing here makes a box, a board, a ledger or a mint, and Solitude's box
   and board stay Haafingar's.
@@ -47032,7 +47077,13 @@ module.exports = {
       ledger=storage.load();
       if(!ledger || ledger.version!==1 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
         throw new Error('Invalid dungeon reward ledger');
+      if (ledger.entries.runes !== undefined && (!ledger.entries.runes || typeof ledger.entries.runes !== 'object' || Array.isArray(ledger.entries.runes) ||
+          !Object.keys(ledger.entries.runes).every(function (room) {
+            return /^[0-9a-f]{1,8}:thornswood-content\.esp$/.test(room) &&
+              Number.isSafeInteger(ledger.entries.runes[room]) && ledger.entries.runes[room] > 0;
+          }))) throw new Error('Invalid dungeon rune time');
       for(var key of Object.keys(ledger.entries)) {
+        if (key === 'runes') continue;
         var saved=ledger.entries[key];
         if(RUNS_KEY.test(key)) {
           if(!saved || saved.kind!=='runs' || !Number.isInteger(saved.actor) || saved.actor<0 ||
@@ -47971,6 +48022,17 @@ module.exports = {
     });
   }
   var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  // #9580: the two marked end chests share a plain chest base. Match
+  // their references, never every small Dwarven chest in the room.
+  var BRONZE_REWARDS = {
+    'c76c9:skyrim.esm': { gold: [4, 8], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace']) },
+    '2a4126:thornswood-content.esp': { gold: [10, 20], weapons: gearNamed(['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'steel sword', 'steel war axe', 'steel dagger']) }
+  };
+  function rollBronzeReward(tier, reward, rng) {
+    var weapon = reward.weapons[Math.floor(rng() * reward.weapons.length)];
+    return { tier: tier, gold: between(reward.gold, rng),
+      items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
+  }
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -48502,7 +48564,9 @@ module.exports = {
       whose boss is down is what that work asks for, whether or not the chest
       pays this press (its rest is the chest's, not the work's).
     */
-    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || BOSS_WORD.test(baseName);
+    if (boss && !(tier >= 2 && bossStanding(cell))) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
@@ -48517,7 +48581,6 @@ module.exports = {
     var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
-    var boss = BOSS_WORD.test(baseName);
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
     var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
@@ -48568,12 +48631,13 @@ module.exports = {
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
+      : bronze ? rollBronzeReward(tier, bronze, Math.random)
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
     // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
     var freed = {};
     leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
     // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward ? uniqueFor(cell, tier, freed) : null;
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier, freed) : null;
     if (unique) {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
@@ -48992,6 +49056,97 @@ module.exports = {
     var tier = tierOf(cell);
     return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
   }
+  // #10158. These are the two runes omitted by dungeon_copies.py (#10157).
+  // 8227f and 85776 are in Skyrim.esm. Their models are scenery only in
+  // the copies. Their original explosions are 44089 and 73326. Both PROJ
+  // records give a trigger radius of 150. Labyrinthian uses a world, not a cell.
+  var runeSites = {
+    '81dec:skyrim.esm': { model: 0x9f623e, blast: '44089:Skyrim.esm', xyz: [-8377.669, 7332.182, 475.680],
+      angles: [0, 0, 4.758189], scale: 1 },
+    '1cdd9:skyrim.esm': { model: 0x8b897b, blast: '73326:Skyrim.esm', xyz: [-27119.213, 37156.336, -195.895],
+      angles: [1.570796, 1.320791, 3.141590], scale: 0.73 }
+  };
+  var copyRunes = {};
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var rooms = place.copies[t].cells;
+      Object.keys(rooms).forEach(function (source) {
+        var rune = runeSites[source.toLowerCase()];
+        if (rune) copyRunes[rooms[source].toLowerCase()] = rune;
+      });
+    });
+  });
+
+  // Only the server tests feet, sets the clock and asks the engine for
+  // one explosion. The client has no message that can fire a trap.
+  var RUNE_PROPERTY = 'thornswoodDungeonRune';
+  try {
+    mp.makeProperty(RUNE_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: 'ctx.sp.storage.thornswoodDungeonRune = { value: ctx.value, seen: Date.now() };',
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by the load before this one */ }
+
+  function fireRune(actor, room, rune, now) {
+    var next = JSON.parse(JSON.stringify(ledger));
+    if (!next.entries.runes) next.entries.runes = {};
+    next.entries.runes[room] = now;
+    try { storage.save(next); }
+    catch (e) { console.log('[dungeon] rune could not rest in ' + room + ': ' + e); return; }
+    ledger = next;
+    // PlaceAtMe on an EXPL calls Explosions::Detonate (#8582). The game
+    // deals each person's damage and the server deals damage to NPCs.
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'PlaceAtMe',
+        { type: 'form', desc: mp.getDescFromId(actor) },
+        [{ type: 'espm', desc: rune.blast }, 1, false, false]);
+    } catch (e) {
+      console.log('[dungeon] rune in ' + room + ' spent but its blast failed: ' + e);
+    }
+  }
+
+  function armedRune(room, now) {
+    var last = ledger.entries.runes && ledger.entries.runes[room];
+    return room && (!last || now - last >= trapRestSeconds(room) * 1000);
+  }
+  var runeShown = new Map();
+  function checkRunes(players, now) {
+    if (!active || !ledger || !storage) return [];
+    var here = new Map();
+    players.forEach(function (p) {
+      var room = String(p.cell || '').toLowerCase(), rune = copyRunes[room];
+      if (!rune) return;
+      here.set(p.id, room);
+      if (!armedRune(room, now) || !Array.isArray(p.pos) || p.pos.length < 3) return;
+      var dx = p.pos[0] - rune.xyz[0], dy = p.pos[1] - rune.xyz[1], dz = p.pos[2] - rune.xyz[2];
+      if (!(dx * dx + dy * dy + dz * dz <= 150 * 150)) return;
+      var state;
+      try { state = mp.getNpcAIState(p.id); }
+      catch (e) { console.log('[dungeon] rune could not check who was there: ' + e); return; }
+      if (state && !state.isDead && !state.isDisabled) fireRune(p.id, room, rune, now);
+    });
+    players.forEach(function (p) {
+      var room = here.get(p.id);
+      var armed = room && armedRune(room, now) ? room : '';
+      // A disconnected character can still carry the old mark after someone
+      // else spent it. Check their saved view on the first visit back.
+      if (!armed && !runeShown.has(p.id)) {
+        if (!room) return;
+        var saved = mp.get(p.id, RUNE_PROPERTY);
+        if (!saved || !saved.room) { runeShown.set(p.id, ''); return; }
+      } else if (runeShown.get(p.id) === armed) return;
+      var rune = copyRunes[armed];
+      mp.set(p.id, RUNE_PROPERTY, rune ? {
+        room: parseInt(room, 16), model: rune.model, xyz: rune.xyz, angles: rune.angles, scale: rune.scale
+      } : {});
+      if (room) runeShown.set(p.id, armed);
+      else runeShown.delete(p.id);
+    });
+    runeShown.forEach(function (_, id) { if (!here.has(id)) runeShown.delete(id); });
+    return Array.from(here.keys());
+  }
+
   function onDestructionStage(refrId, oldStage) {
     if (!refrId || Number(oldStage) !== 0) return false;
     var cell = '';
@@ -49044,7 +49199,7 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
         return;
       }
-      if (!e || e.kind === 'body') return;
+      if (!e || key === 'runes' || e.kind === 'body') return;
       var named = false;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; named = true; }
       // Nor does a chest keep a deleted character among those who took from it (#8989).
@@ -49111,6 +49266,7 @@ module.exports = {
     chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
+    checkRunes: checkRunes,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
@@ -53120,6 +53276,22 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
   try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
+  // The director takes one step a second. A running person can cross the
+  // 300 unit rune in less than that. Between those steps, read only people
+  // already in one of the six rooms. Never trust the last room or position.
+  var runeWatch = [];
+  function betweenSteps() {
+    if (!alive || !runeWatch.length) return;
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || !loot.checkRunes) return;
+    var near = [];
+    runeWatch.forEach(function (id) {
+      var cell = cellOf(id), pos = cell && posOf(id);
+      if (pos) near.push({ id: id, cell: cell, pos: pos });
+    });
+    loot.checkRunes(near, Date.now());
+  }
+
   var alive = true, nextPanelRefresh=0;
   function tickOnce(now) {
     if (!alive) { return; }
@@ -53135,6 +53307,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       catch (e) { dlog('the director stopped this pass:', String(e && e.message || e)); }
     }
     pushZones(players, now);
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -53150,6 +53324,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   g.__thornswoodDungeonsTimer = setInterval(function () {
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
+  var runeTimer = setInterval(function () {
+    try { betweenSteps(); } catch (e) { dlog('could not check a rune:', String(e)); }
+  }, 100);
 
   function entryDefinition(cell) {
     var key=String(cell||'').toLowerCase();
@@ -53191,6 +53368,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     ACTOR_MARK: ACTOR_MARK, TOP_TIER: TOP_TIER, MAX_OWN: MAX_OWN,
     shutdown: function () {
       alive = false;
+      clearInterval(runeTimer);
       if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the clock did not stop:', e); } g.__thornswoodDungeonsTimer = null; }
       engine.detach();
       g.__thornswoodDungeonStore = null;
@@ -103323,11 +103501,26 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return {target,targetState};
   }
+  // A trader looks over its wares on every third pause at work (#9034).
+  // No furniture here: the actor stands on its own triangle. The fork
+  // remembers the event for later arrivals, so send the exit once, before
+  // the next walk or attack, rather than replaying it on each standing step.
+  function shopGesture(a,event) {
+    // A weapon drawn between state reads makes the engine refuse an idle.
+    // Missing one gesture must not take the trader out of service.
+    try {nativeCall('playNpcIdle',a.id,event);return true;}
+    catch(e) {if(stopped) throw e;return false;}
+  }
+  function endShopIdle(a) {
+    if(!a.shopIdle) return;
+    a.shopIdle=false;
+    shopGesture(a,'IdleForceDefaultState');
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
-    if(s.isStaggered) return;
+    if(s.isStaggered) {endShopIdle(a);return;}
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk
@@ -103339,6 +103532,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const summon=a.policy && a.policy.summon;
     const caster=summon ? humans.get(summon.caster) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
+      if(s.isDead || s.isDisabled) a.shopIdle=false;
+      else endShopIdle(a);
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
     }
@@ -103348,6 +103543,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
     // back after one (#8985).
+    if(a.shopIdle && (at>=a.dwell || !near.has(a.id) || !atWork(a,at) ||
+        s.cellOrWorld!==a.cell || !atPost(a,s.pos))) endShopIdle(a);
     if(!withinCell(a,s.pos,s.cellOrWorld)) {
       nativeCall('stopNpcMovement',a.id);a.paused=true;a.path=[];a.target=0;return;
     }
@@ -103486,6 +103683,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
       const route=flee || tn && reachable && pathTo(a,tn,destination,room);
       if(route) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -103581,6 +103779,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
       rot=[0,0,a.policy.work.facing];
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
+    if(!speed && a.mode==='ambient' && a.dwell>at && a.sequence%3===0 &&
+        a.shopPause!==a.dwell && !s.isWeapDrawn && near.has(a.id) && atWork(a,at) && atPost(a,pos) &&
+        typeof api.playNpcIdle==='function') {
+      a.shopPause=a.dwell;
+      a.shopIdle=shopGesture(a,'IdleExamine');
+    }
     if(speed) moved++;
     a.pos=pos;a.node=node;indexActor(a);
     // Written when it means something, a fight or a flight starting or
@@ -108788,7 +108992,7 @@ function questItemBlocked(baseId) {
     },
     rents: function (sub) {
       var w = (g.__thornswoodProperty || {}).staff, stalls = g.__thornswoodStalls;
-      return w ? { rows: w.rents(), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
+      return w ? { rows: w.rents(sub.pid), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
     },
     progression: progression,
     contracts: function () {
@@ -108905,7 +109109,7 @@ function questItemBlocked(baseId) {
     evict: { needs: 'claims', did: 'evict', why: true, run: function (a) { return W().unclaim('property', text(a.id, 100), a.why); } },
     ripen: { needs: 'claims', did: 'ripen plot', run: function (a) { var r = F().ripen(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
     clear: { needs: 'claims', did: 'clear plot', run: function (a) { var r = F().clear(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
-    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a) { return W().forgive(text(a.id, 100), Number(a.pid)); } },
+    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a, me) { return W().forgive(text(a.id, 100), Number(a.pid), me.pid); } },
     message: { needs: 'reports', did: 'message', run: function (a, me) {
       var to = Number(a.pid), them = actorOf(to), words = text(a.text);
       if (!them) { return { ok: false, said: 'They are not in the world now.' }; }

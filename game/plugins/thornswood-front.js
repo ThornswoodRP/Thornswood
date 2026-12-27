@@ -3359,6 +3359,88 @@
     }
     return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
   }
+  // #10158. The server owns the trap. This local reference draws only the
+  // mark. No placed projectile, even for a moment (#10157). A copy can be
+  // an interior or a world. In the latter, wait for the rune's own cell.
+  function createDungeonRune() {
+    const file = 'Thornswood-Content.esp';
+    let held = null, checkAt = 0;
+    function clear() {
+      const old = held;
+      held = null;
+      if (!old) return;
+      const ref = sp.ObjectReference.from(sp.Game.getFormEx(old.id));
+      if (ref && ref.getBaseObject()?.getFormID() === old.model) {
+        ref.disableNoWait(false);
+        ref.delete().catch(e => log('dungeon rune: could not remove the mark', e));
+      }
+    }
+    function draw() {
+      const now = Date.now();
+      if (now < checkAt) return;
+      checkAt = now + 200;
+      const view = sp.storage.thornswoodDungeonRune;
+      const v = view && now - view.seen < 2000 && view.value;
+      if (!v || !v.room || !sp.mpClientPlugin.isConnected()) { clear(); return; }
+      const pc = sp.Game.getPlayer();
+      const cell = pc && pc.getParentCell();
+      const world = cell && !cell.isInterior() ? pc.getWorldSpace() : null;
+      const at = world || cell;
+      const room = sp.Game.getFormFromFile(v.room, file);
+      if (!at || !room || at.getFormID() !== room.getFormID() ||
+          !cell.isAttached() || !pc.is3DLoaded() || sp.Ui.isMenuOpen('Loading Menu')) {
+        clear();
+        return;
+      }
+      const [x, y, z] = v.xyz;
+      const dx = pc.getPositionX() - x, dy = pc.getPositionY() - y, dz = pc.getPositionZ() - z;
+      if (Math.hypot(dx, dy, dz) > 1800 ||
+          (world && (Math.floor(pc.getPositionX() / 4096) !== Math.floor(x / 4096) ||
+                     Math.floor(pc.getPositionY() / 4096) !== Math.floor(y / 4096)))) {
+        clear();
+        return;
+      }
+      if (held && held.room === v.room) {
+        const same = sp.ObjectReference.from(sp.Game.getFormEx(held.id));
+        if (same && same.getBaseObject()?.getFormID() === held.model) {
+          // The stock art includes a Havok box. Only the server tests steps.
+          if (!held.quiet && same.is3DLoaded()) {
+            sp.setCollision(held.id, false);
+            held.quiet = true;
+          }
+          return;
+        }
+      }
+      clear();
+      const base = sp.Game.getFormFromFile(v.model, file);
+      if (!base || base.getType() !== 34 /* STAT */) return;
+      const ref = pc.placeAtMe(base, 1, false, true);
+      if (!ref) return;
+      const mark = { id: ref.getFormID(), room: v.room, model: base.getFormID(), quiet: false };
+      held = mark;
+      try {
+        sp.TESModPlatform.moveRefrToPosition(ref, cell, world, x, y, z, ...v.angles);
+      } catch (e) {
+        clear();
+        throw e;
+      }
+      // A delayed native call must not turn a mark back on after the blast.
+      Promise.resolve(ref.setScale(v.scale)).then(() => {
+        if (held !== mark) return;
+        if (sp.storage.thornswoodDungeonRune?.value?.room !== mark.room) { clear(); return; }
+        const same = sp.ObjectReference.from(sp.Game.getFormEx(mark.id));
+        if (same && same.getBaseObject()?.getFormID() === mark.model) same.enableNoWait(false);
+      }).catch(e => {
+        if (held === mark) clear();
+        log('dungeon rune: could not show the mark', e);
+      });
+    }
+    return { clear, draw };
+  }
+  const dungeonRune = createDungeonRune();
+  sp.on('update', guard('dungeon rune', dungeonRune.draw));
+  sp.on('preLoadGame', guard('dungeon rune before load', dungeonRune.clear));
+
   const localTorchbugs = createLocalTorchbugGate();
   T.localCritterGate = localTorchbugs;
   T.localCritterClass = guard('torchbug class', value => localTorchbugs.setClass(value));

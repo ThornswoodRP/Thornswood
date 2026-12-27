@@ -144,9 +144,10 @@ WHAT IT PUTS IN THE PLUGIN
      its edit of it undone. Each of those is listed in the manifest
      (floorItems.heldByServer) and in the HELD_BY_SERVER table this
      writes (game/gamemode-tables, #5191), and the server holds it disabled
-     itself, the way it holds the three chopping blocks (#495). A cut actor
-     (1) standing in such a place is held off the same way
-     (refs.heldByServer).
+     itself, the way it holds the three chopping blocks (#495). A cut living
+     actor in such a place is held off the same way (refs.heldByServer).
+     A body placed dead has no server actor, so it uses the checked copy of
+     the place from below, like a kept actor (#8886, #10119).
 
   6. The forge recipes game/data/recost.json re-costs (Patrick, 21 October
      2026, A on #613, and B on #3115): each is the winning record with only
@@ -1529,6 +1530,14 @@ def picked_spot(src, e, base, rn, strings, what):
     return pairs
 
 
+def actors_held_by_server(actors, in_blocked_place):
+    # A living actor in a never-copied place can be held off by the
+    # server. The engine never makes a reference for a placed corpse
+    # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
+    # step 6 checks the cell or world from below, as for kept actors.
+    return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
+
+
 def kept_off(pairs):
     """A kept placed actor's override (#8886): its copied fields without its
     enable parent. The record itself is written initially disabled."""
@@ -2078,6 +2087,30 @@ def set_field(pairs, tag, body, before):
         return [(t, body if t == tag else b) for t, b in pairs]
     at = max([i + 1 for i, (t, _) in enumerate(pairs) if t in before] or [0])
     return pairs[:at] + [(tag, body)] + pairs[at:]
+
+
+# #5040. Keep the editor ids that scripts use. The doors, map and
+# settlement list read FULL from different forms for the same two sites.
+COMPANY_PLACES = {
+    (b'CELL', ('skyrim.esm', 0x16777)): 'WindhelmEastEmpireCompany',
+    (b'WRLD', ('skyrim.esm', 0x4f838)): 'EastEmpireWarehouse',
+    (b'LCTN', ('skyrim.esm', 0x4fef1)): 'SolitudeEastEmpireWarehouseLocation',
+    (b'LCTN', ('skyrim.esm', 0x209ec)): 'WindhelmEastEmpireCompanyLocation',
+    (b'LCTN', ('skyrim.esm', 0x2008e)): 'EastEmpireWarehouseLocation',
+}
+
+
+def company_name(tag, key, pairs):
+    expected = COMPANY_PLACES.get((tag, key))
+    if not expected:
+        return pairs
+    fields = dict(pairs)
+    if fields.get(b'EDID') != expected.encode('ascii') + b'\0' or b'FULL' not in fields:
+        raise SystemExit('STOP. The trading company record %s has changed.' % expected)
+    name = b'Free Skyrim Trading Company'
+    if 'Warehouse' in expected:
+        name += b' Warehouse'
+    return [(t, name + b'\0' if t == b'FULL' else data) for t, data in pairs]
 
 
 def place_holds(policy, plugins, win, canon):
@@ -3852,9 +3885,7 @@ def build(data_dir, tables_dir=None):
                                  'Nothing was written.' % (src.name, e.fid))
         return cg
 
-    # A cut actor standing where a never-copied plugin wins the cell or world
-    # is held off by the server, for the floor items' reason (heldByServer).
-    for e in [e for e in actors if in_blocked_place(e)]:
+    for e in actors_held_by_server(actors, in_blocked_place):
         actors.remove(e)
         refs['disabled'].remove(actor_ref[(e.pi, e.fid)])
         refs['heldByServer'].append(actor_ref[(e.pi, e.fid)])
@@ -4002,6 +4033,19 @@ def build(data_dir, tables_dir=None):
     # like any other cell, with nothing placed under it unless an actor here
     # stands in it too.
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
+    company_locs = {}
+    for (tag, key), editor in COMPANY_PLACES.items():
+        entry = win.get((tag, key))
+        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() in blocked:
+            raise SystemExit('STOP. No permitted winning record for ' + editor)
+        if tag == b'CELL':
+            cells[key] = entry
+        elif tag == b'WRLD':
+            worlds[key] = entry
+        else:
+            if any(ref_key(row['location']) == key for _, _, row in hold_locs):
+                raise SystemExit('STOP. Apply the company name in the hold override for ' + editor)
+            company_locs[key] = entry
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
     cells[HARMUGSTAHL] = chest_light_cell
@@ -4307,7 +4351,13 @@ def build(data_dir, tables_dir=None):
                                   CELL_BEFORE_XLCN)
             if g in public:
                 pairs = made_public(pairs)
+            pairs = company_name(b'CELL', g, pairs)
             out['cell'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
+        for key, e in company_locs.items():
+            src = plugins[e.pi]
+            what = COMPANY_PLACES[(b'LCTN', key)]
+            pairs = company_name(b'LCTN', key, copy_record(src, e, rn, strings, what))
+            out['lctn'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e))
         for e, pe, row in hold_locs:
             src = plugins[e.pi]
             what = '%s LCTN 0x%08X' % (src.name, e.fid)
@@ -4318,8 +4368,8 @@ def build(data_dir, tables_dir=None):
         for g, e in worlds.items():
             src = plugins[e.pi]
             what = '%s WRLD 0x%08X' % (src.name, e.fid)
-            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-                              pack_subrecords(copy_record(src, e, rn, strings, what)), e)
+            pairs = company_name(b'WRLD', g, copy_record(src, e, rn, strings, what))
+            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for e in qentries:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -4441,7 +4491,7 @@ def build(data_dir, tables_dir=None):
                    'modQuestsStopped': len(mod_stopped), 'talkQuestsStopped': len(talk_stopped),
                    'topicsSilenced': len(silent_topics),
                    'questsKept': len(quests_kept), 'gatesUnlocked': len(gates),
-                   'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
+                   'placeLocations': len(hold_locs), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
                    'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
@@ -5712,8 +5762,7 @@ def verify(data_dir, plugin_bytes, manifest):
                 fails.append('missing or altered quest satchel %x' % fid)
         for (tag, key), entry in win.items():
             if tag == b'ACHR' and entry.flags & 0x200 and not entry.flags & (DISABLED | DELETED):
-                if desc_of(key, canon) not in manifest['refs']['heldByServer']:
-                    fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
+                fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
     found, parents = floor_scan(plugins, win, bases)
     bodies_off = sorted(desc_of(g, canon) for g, (e, kind) in found.items()
                         if kind == CORPSE_KIND and e.pi == last.index)

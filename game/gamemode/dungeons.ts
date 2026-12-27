@@ -1952,6 +1952,22 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   try { mp.makeProperty(ZONE_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('zone', 'thornswoodDungeonZoneSeq'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
   try { mp.makeProperty(PANEL_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript('panel', 'thornswoodDungeonsAt'), updateNeighbor: '' }); } catch (e) { /* made already by the load before this one: a property is made once a server run */ }
 
+  // The director takes one step a second. A running person can cross the
+  // 300 unit rune in less than that. Between those steps, read only people
+  // already in one of the six rooms. Never trust the last room or position.
+  var runeWatch = [];
+  function betweenSteps() {
+    if (!alive || !runeWatch.length) return;
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || !loot.checkRunes) return;
+    var near = [];
+    runeWatch.forEach(function (id) {
+      var cell = cellOf(id), pos = cell && posOf(id);
+      if (pos) near.push({ id: id, cell: cell, pos: pos });
+    });
+    loot.checkRunes(near, Date.now());
+  }
+
   var alive = true, nextPanelRefresh=0;
   function tickOnce(now) {
     if (!alive) { return; }
@@ -1967,6 +1983,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       catch (e) { dlog('the director stopped this pass:', String(e && e.message || e)); }
     }
     pushZones(players, now);
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -1982,6 +2000,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   g.__thornswoodDungeonsTimer = setInterval(function () {
     try { tickOnce(Date.now()); } catch (e) { dlog('tick threw:', e); }
   }, TICK_MS);
+  var runeTimer = setInterval(function () {
+    try { betweenSteps(); } catch (e) { dlog('could not check a rune:', String(e)); }
+  }, 100);
 
   function entryDefinition(cell) {
     var key=String(cell||'').toLowerCase();
@@ -2023,6 +2044,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     ACTOR_MARK: ACTOR_MARK, TOP_TIER: TOP_TIER, MAX_OWN: MAX_OWN,
     shutdown: function () {
       alive = false;
+      clearInterval(runeTimer);
       if (g.__thornswoodDungeonsTimer) { try { clearInterval(g.__thornswoodDungeonsTimer); } catch (e) { dlog('the clock did not stop:', e); } g.__thornswoodDungeonsTimer = null; }
       engine.detach();
       g.__thornswoodDungeonStore = null;

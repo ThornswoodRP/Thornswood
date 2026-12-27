@@ -93,14 +93,29 @@ function Test-EveryDrive($cmd) {
 # read; nothing when it copies none.
 function Get-RuleCopies($ast) {
     $out = @()
-    foreach ($f in $ast.FindAll({ param($n) $n -is $FnAst -and $n.Name -match '^(?i)Find-(Install)?Root$' }, $true)) {
-        $out += ("line {0}: function {1}" -f $f.Extent.StartLineNumber, $f.Name)
+    # A script can name the executable before or after it lists the drives.
+    # Collect both in one walk, including nested functions and script blocks.
+    $drives = [Collections.Generic.List[object]]::new()
+    $exe = $false
+    foreach ($n in $ast.FindAll({ param($node)
+        $node -is $FnAst -or $node -is $CmdAst -or $node -is $InvokeAst -or
+        $node -is $StrAst -or $node -is $XStrAst
+    }, $true)) {
+        if ($n -is $FnAst) {
+            if ($n.Name -match '^(?i)Find-(Install)?Root$') {
+                $out += ("line {0}: function {1}" -f $n.Extent.StartLineNumber, $n.Name)
+            }
+        } elseif ($n -is $CmdAst) {
+            if ($n.GetCommandName() -eq 'Get-PSDrive' -and (Test-EveryDrive $n)) { $drives.Add($n) }
+        } elseif ($n -is $InvokeAst) {
+            if ($n.Static -and "$($n.Member)" -eq 'GetDrives' -and $n.Expression.TypeName.FullName -match '^(?i)(System\.)?IO\.DriveInfo$') {
+                $drives.Add($n)
+            }
+        } elseif ($n.Value -match '(?i)Launcher[\\/]Thornswood\.exe|^Thornswood([\\/]|$)') {
+            $exe = $true
+        }
     }
-    $drives = @($ast.FindAll({ param($n) $n -is $CmdAst -and $n.GetCommandName() -eq 'Get-PSDrive' }, $true) | Where-Object { Test-EveryDrive $_ })
-    # [IO.DriveInfo]::GetDrives() lists every drive too (#5626).
-    $drives += @($ast.FindAll({ param($n) $n -is $InvokeAst -and $n.Static -and "$($n.Member)" -eq 'GetDrives' -and $n.Expression.TypeName.FullName -match '^(?i)(System\.)?IO\.DriveInfo$' }, $true))
-    $exe = @($ast.FindAll({ param($n) ($n -is $StrAst -or $n -is $XStrAst) -and $n.Value -match '(?i)Launcher[\\/]Thornswood\.exe|^Thornswood([\\/]|$)' }, $true))
-    if ($drives.Count -and $exe.Count) {
+    if ($drives.Count -and $exe) {
         $out += ("line {0}: walks the drives for the Thornswood install" -f $drives[0].Extent.StartLineNumber)
     }
     return $out
@@ -124,6 +139,7 @@ $walk = @'
     }
 '@
 $planted = [ordered]@{
+    'an executable named before the drive walk' = '$x = "Launcher/Thornswood.exe"; Get-PSDrive'
     'a pasted Find-Root'            = "function Find-Root {`n    `$first = 'C:\Thornswood'`n$walk    return `$first`n}"
     'the rule under another name'   = "function Get-Install {`n$walk    return 'C:\Thornswood'`n}"
     'the rule inline, as Check-Editions had it' = "`$root = 'C:\Thornswood'`nif (-not `$Data) {`n$walk}"
@@ -166,10 +182,17 @@ foreach ($top in 'scripts', 'installer', 'launcher', 'bot', 'voice', 'site') {
     if (Test-Path -LiteralPath $dir) { $files += @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter '*.ps1' | Where-Object { $_.FullName -notmatch '[\\/]node_modules[\\/]' -and $_.FullName.Substring($dir.Length) -notmatch '^[\\/]tests[\\/]' }) }
 }
 Yes ("there are scripts to read ({0})" -f $files.Count) ($files.Count -gt 100)
+$installLit = '(?i)^[a-z]:[\\/]Thornswood(-DevBuild)?([\\/]|$)'
+function Get-InstallLiterals($ast) {
+    return @($ast.FindAll({ param($n) ($n -is $StrAst -or $n -is $XStrAst) -and $n.Value -match $installLit }, $true))
+}
+$literals = @{}
 $copies = @()
 foreach ($f in $files) {
     if ([IO.Path]::GetFullPath($f.FullName) -eq $whereFull) { continue }
-    foreach ($c in @(Get-RuleCopies (Parse-File $f.FullName))) {
+    $ast = Parse-File $f.FullName
+    $literals[$f.FullName] = @(Get-InstallLiterals $ast)
+    foreach ($c in @(Get-RuleCopies $ast)) {
         $copies += ("{0} {1}" -f $f.FullName.Substring($Repo.Length).TrimStart('\', '/'), $c)
     }
 }
@@ -182,10 +205,6 @@ Yes 'Where.ps1 has it, once' (@((Parse-File $where).FindAll({ param($n) $n -is $
 # is not mistaken for a folder written in. A message that names the folder in
 # the middle of a sentence is not caught; one that starts with it is, the
 # same as a default.
-$installLit = '(?i)^[a-z]:[\\/]Thornswood(-DevBuild)?([\\/]|$)'
-function Get-InstallLiterals($ast) {
-    return @($ast.FindAll({ param($n) ($n -is $StrAst -or $n -is $XStrAst) -and $n.Value -match $installLit }, $true))
-}
 Write-Host ''
 Write-Host 'the install folder reader, over planted scripts'
 $plantedLit = [ordered]@{
@@ -233,7 +252,7 @@ foreach ($f in $files) {
     $rel = $f.FullName.Substring($Repo.Length).TrimStart('\', '/') -replace '\\', '/'
     if ($letOff.ContainsKey($rel) -or $rel -like 'scripts/oneoff/*') { continue }
     $read++
-    foreach ($l in @(Get-InstallLiterals (Parse-File $f.FullName))) {
+    foreach ($l in $literals[$f.FullName]) {
         $written += ("{0} line {1}: {2}" -f $rel, $l.Extent.StartLineNumber, $l.Extent.Text)
     }
 }

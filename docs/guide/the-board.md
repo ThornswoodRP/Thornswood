@@ -63,8 +63,9 @@ How to use it:
 - Uncommitted changes sitting in the repo are outstanding work and belong on
   the board too.
 - Labels: `area:` is the part of the project, `needs: patrick` marks what
-  waits on him, and `anyone can start` marks what needs nobody in
-  particular. `Main Findings` and `Dev Findings` mark what testers found on
+  waits on him. Before starting, check the claims and open pull requests.
+  Leave the old `anyone can start` label off new issues.
+  `Main Findings` and `Dev Findings` mark what testers found on
   main and on dev, and the bot keeps #known-issues and the site's Known
   Issues page from them. `roadmap: now`, `roadmap: next` and `roadmap: later`
   put an issue on the site's roadmap in that lane, in the words of its last
