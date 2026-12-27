@@ -2867,6 +2867,24 @@ def placement(fid, base, pos, angle, edid=None):
 VILLAGE_DRIVERS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                                 'game', 'data', 'village-drivers.json'))
 QUEST_GIVERS = os.path.join(os.path.dirname(VILLAGE_DRIVERS), 'quest-givers.json')
+CAMPS = os.path.join(os.path.dirname(VILLAGE_DRIVERS), 'dungeon-camps.json')
+
+
+def camp_chests(path=CAMPS):
+    """{name: its row} for the end chest an outdoor camp is given where Skyrim
+    put none (#9587): the camp's `made` in dungeon-camps.json, by the id its own
+    chests name it by, so the server's end chest and this plugin's are one."""
+    out = {}
+    with open(path, encoding='utf-8') as f:
+        for camp in json.load(f)['camps']:
+            if 'made' not in camp:
+                continue
+            name = 'camp chest ' + camp['id']
+            ref = '%x:%s' % (own_id(name) & 0xFFFFFF, PLUGIN)
+            if camp['chests'].get(ref) != 'end':
+                raise ValueError('%s is %s, which is not the end chest %s names' % (name, ref, camp['name']))
+            out[name] = dict(camp['made'], ref=ref, world='3c:Skyrim.esm')
+    return out
 
 
 # A closed common passenger cabin per ferry line. All geometry uses Skyrim
@@ -3149,6 +3167,7 @@ def claimed_ids():
     out += dungeon_copies.added_claims()
     import own_rooms
     out += own_rooms.claims()
+    out += [(fid(row['ref']), key) for key, row in camp_chests().items()]
     cells, refs = ferry_cabins(PLUGIN_MASTERS)
     out += [(r.fid, r.editor_id()) for r in cells]
     out += [(ref.fid, ref.editor_id()) for ref, _ in refs.values()]
@@ -4007,6 +4026,15 @@ def main():
         actor.tag = b'ACHR'
         want[fid], want_cell[fid] = actor, local_fid(row['cell'], plugin_masters, PLUGIN)
         want_world[fid] = local_fid(row['world'], plugin_masters, PLUGIN)
+    # The end chest of an outdoor camp Skyrim put none in (#9587).
+    camp_rows = camp_chests()
+    for key, row in camp_rows.items():
+        fid = local_fid(row['ref'], plugin_masters, PLUGIN)
+        if fid in want or fid in record_ids:
+            raise ValueError('A camp chest would reuse a content identity: ' + key)
+        want[fid] = placement(fid, local_fid(row['base'], plugin_masters, PLUGIN), row['pos'], row['turn'])
+        want_cell[fid] = local_fid(row['cell'], plugin_masters, PLUGIN)
+        want_world[fid] = local_fid(row['world'], plugin_masters, PLUGIN)
     ferry_cells, ferry_refs = ferry_cabins(plugin_masters)
     ferry_cells.append(cellar_cell)
     ferry_refs.update(cellar_refs)
@@ -4049,11 +4077,11 @@ def main():
             need.add((b'WRLD', want_world[f]))
     copies = bethesdas_world_records(args.masters, plugin_masters, sorted(need))
 
-    for key, row in [(r['key'], r) for r in driver_rows] + list(giver_rows.items()):
+    for key, row in [(r['key'], r) for r in driver_rows] + list(giver_rows.items()) + list(camp_rows.items()):
         cell = local_fid(row['cell'], plugin_masters, PLUGIN)
         data = dict(subrecords(copies[(b'CELL', cell)][1]))
         if len(data.get(b'XCLC', b'')) < 8 or struct.unpack_from('<ii', data[b'XCLC']) != tuple(math.floor(x / 4096) for x in row['pos'][:2]):
-            raise ValueError("A placed person's spot crosses its measured cell: " + key)
+            raise ValueError("What is placed outdoors crosses its measured cell: " + key)
 
     # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
     # past its lowest, with what stands in it, and the rooms of the places as
@@ -4276,6 +4304,7 @@ def main():
                                                          for b, n in sorted(STATION_NAMES.items()))))
     print('  %d village coach driver placements' % len(driver_rows))
     print('  %d people who give a quest and trade nothing' % len(giver_rows))
+    print('  %d end chests for outdoor camps Skyrim put none in' % len(camp_rows))
     print('  %d rooms of its own (the ferry cabins and the creation cellar), %d placements in them, '
           '%d creation cellar doors' % (len(ferry_cells), len(ferry_refs), len(cellar_doors)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))

@@ -1,0 +1,276 @@
+"""
+Place-CampEnemies.py
+
+Where the enemies of the designer's outdoor camps stand (#9587), measured on
+Skyrim's own navmesh and written into game/data/dungeon-camps.json, which the
+server stands them from (game/gamemode/dungeon-camps.ts).
+
+WHAT IT READS. Each camp in the file says where its middle is (at), how far
+from it anybody may stand (reach), and who is there in each of its tiers
+(wants: a count of each kind, the boss named apart). seeds are spots Skyrim
+itself used there, taken first.
+
+HOW THE SPOTS ARE SHARED. A kind that is in two tiers uses the same spots in
+both, so the higher tier brings more and moves nobody: the bandits of tier 1
+are the first of tier 2's. A kind that is only in one tier has spots of its
+own, and may stand where a kind of another tier does, since the two are never
+there together.
+
+WHERE. On ground the first seed can be walked to from, CLEAR from the edge of
+the mesh, APART from everybody of the same tiers, and not in water; one that
+swims is under the water instead, over a bed deep enough for it. The spot
+chosen is the one nearest the middle that a hash of the key puts next, so a
+second run gives the same. A boss stands where Skyrim's did, (bossAt), or beside
+the end chest (bossBy).
+
+Usage (from the repository root, with the masters in a folder):
+    python scripts/dev/Place-CampEnemies.py --masters <folder>
+    python scripts/dev/Place-CampEnemies.py --masters <folder> --check
+"""
+
+import argparse
+import importlib.util
+import json
+import math
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+CAMPS = os.path.join(ROOT, 'game', 'data', 'dungeon-camps.json')
+TAMRIEL = 0x3C
+APART, CLEAR, STEP = 190, 48, 96
+# The bed a swimmer needs under the water, and how far under the top it is put.
+DEEP, UNDER = 260, 120
+# How far from the end chest its boss stands at least, so the chest can be reached.
+BESIDE = 100
+
+
+def module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+sys.path.insert(0, os.path.join(ROOT, 'scripts', 'mods'))
+import dungeon_copies as DC  # noqa: E402
+
+PLACE = module('place_dungeon_things', os.path.join(HERE, 'Place-DungeonThings.py'))
+LAST = module('build_last_plugin', os.path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py'))
+
+
+def corner(n):
+    return int(math.floor(n / 4096.0))
+
+
+class Ground(object):
+    """Tamriel's navmeshes and land around the camps, as the last master that
+    changes each has it."""
+
+    def __init__(self, masters_dir, squares):
+        self.names = [m.lower() for m in PLACE.MASTERS]
+        self.navms, self.navm_cell, self.cells, lands = {}, {}, {}, {}
+        self.water = {}
+        for i, m in enumerate(PLACE.MASTERS):
+            src = LAST.Plugin(os.path.join(masters_dir, m), m, i)
+            grid = {}
+            for e in src.walk({b'WRLD', b'CELL', b'LAND', b'NAVM'}):
+                if e.tag == b'WRLD':
+                    if self.ours(src, e.fid) == TAMRIEL:
+                        self.sea = struct.unpack('<2f', dict(DC.subrecords(src.data(e)))[b'DNAM'])[1]
+                    continue
+                if e.tag == b'CELL':
+                    if TAMRIEL not in [self.ours(src, x) for x in e.ctx or () if isinstance(x, int)]:
+                        continue
+                    p = dict(DC.subrecords(src.data(e)))
+                    if b'XCLC' not in p:
+                        continue
+                    at = struct.unpack_from('<ii', p[b'XCLC'])
+                    if at not in squares or e.fid & 0xFFFFFF == 0xD74:
+                        continue
+                    f = self.ours(src, e.fid)
+                    grid[f], self.cells[at] = at, f
+                    level = struct.unpack('<f', p[b'XCLW'])[0] if len(p.get(b'XCLW', b'')) == 4 else None
+                    wet = bool(p.get(b'DATA', b'\0')[0] & 2)
+                    self.water[at] = (level, wet)
+                    continue
+                if e.tag == b'NAVM':
+                    # A navmesh says itself which world and square it is of.
+                    nv = dict(DC.subrecords(src.data(e))).get(b'NVNM')
+                    world, row, column = struct.unpack_from('<Ihh', nv, 8) if nv else (0, 0, 0)
+                    if world and self.ours(src, world) == TAMRIEL and (column, row) in squares:
+                        f = self.ours(src, e.fid)
+                        self.navms[f], self.navm_cell[f] = (src, e), (column, row)
+                    continue
+                inside = [self.ours(src, x) for x in e.ctx or () if isinstance(x, int)]
+                at = next((grid[c] for c in inside if c in grid), None)
+                if at is None:
+                    at = next((k for k, f in self.cells.items() if f in inside), None)
+                if at is None:
+                    continue
+                lands[at] = dict(DC.subrecords(src.data(e))).get(b'VHGT')
+        self.lands = {at: self.heights(b) for at, b in lands.items() if b}
+
+    def ours(self, src, fid):
+        g = src.gid(fid)
+        return (self.names.index(g[0]) << 24) | g[1]
+
+    def members(self, squares):
+        return squares
+
+    @staticmethod
+    def heights(b):
+        off, d, rows = struct.unpack_from('<f', b)[0], struct.unpack_from('<1089b', b, 4), []
+        row = off
+        for y in range(33):
+            row += d[y * 33]
+            h, line = row, [row * 8]
+            for x in range(1, 33):
+                h += d[y * 33 + x]
+                line.append(h * 8)
+            rows.append(line)
+        return rows
+
+    def land(self, x, y):
+        at = (corner(x), corner(y))
+        H = self.lands.get(at)
+        if H is None:
+            return None
+        fx, fy = (x - at[0] * 4096) / 128.0, (y - at[1] * 4096) / 128.0
+        i, j = min(31, int(fx)), min(31, int(fy))
+        u, v = fx - i, fy - j
+        return (H[j][i] * (1 - u) + H[j][i + 1] * u) * (1 - v) + (H[j + 1][i] * (1 - u) + H[j + 1][i + 1] * u) * v
+
+    def top(self, x, y):
+        """The height of the water over x, y, or None where the square has none."""
+        level, wet = self.water.get((corner(x), corner(y)), (None, False))
+        if not wet:
+            return None
+        return self.sea if level is None or level > 3e38 or level < -2e9 else level
+
+
+def squares_of(camp):
+    x, y = camp['at'][:2]
+    r = camp['reach'] + 512
+    return {(i, j) for i in range(corner(x - r), corner(x + r) + 1) for j in range(corner(y - r), corner(y + r) + 1)}
+
+
+def spots_for(camp, kinds, ground):
+    """The rows of one camp, from its wants."""
+    mesh = PLACE.Mesh(ground, squares_of(camp))
+    middle, reach = camp['at'], camp['reach']
+    starts = []
+    for p in camp.get('seeds') or [camp['at']]:
+        hit = mesh.height(p[0], p[1], p[2], slack=400)
+        if hit is None:
+            near = min((i for i in range(len(mesh.t)) if mesh.ok[i]), key=lambda i: math.dist(mesh.middle(i), p))
+            starts.append(near)
+        else:
+            starts.append(hit[1])
+    walk = mesh.walk(starts[:1])
+    grid, water = [], []
+    n = int(reach // STEP)
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            x, y = middle[0] + i * STEP, middle[1] + j * STEP
+            if math.hypot(x - middle[0], y - middle[1]) > reach:
+                continue
+            top = ground.top(x, y)
+            bed = ground.land(x, y)
+            if top is not None and bed is not None and top - bed >= DEEP:
+                water.append((x, y, top - UNDER))
+            for t in mesh.grid.get((int(x // 256), int(y // 256)), ()):
+                z = sum(mesh.v[k][2] for k in mesh.t[t]) / 3
+                hit = mesh.height(x, y, z)
+                if not hit or hit[1] != t or t not in walk or not mesh.clear(x, y, hit[0], CLEAR):
+                    continue
+                if top is not None and hit[0] < top - 20:
+                    continue
+                grid.append((x, y, hit[0]))
+                break
+    # Who there is to place: each kind's first, second and so on, with every
+    # tier that has that many of it. The bosses are placed first, then the
+    # easiest tier's.
+    wants = {int(t): w for t, w in camp['wants'].items()}
+    people = {}
+    for tier in sorted(wants):
+        for name, count in wants[tier].items():
+            boss = name == 'boss'
+            for n in range(1 if boss else count):
+                people.setdefault((count if boss else name, boss, n), []).append(tier)
+    seeds = [tuple(p) for p in camp.get('seeds') or []]
+    rows = []
+    for (kind, boss, n), tiers in sorted(people.items(), key=lambda kv: (not kv[0][1], kv[1][0])):
+        key = '%s-%s%s-%d' % (camp['id'], kind, '-boss' if boss else '', n + 1)
+        swims = kinds[kind].get('swims', False)
+        taken = [r['pos'] for r in rows if set(r['tiers']) & set(tiers)] + ([camp['made']['pos']] if 'made' in camp else [])
+        free = [p for p in (water if swims else grid) if all(math.dist(p, q) >= APART for q in taken)]
+        first = [p for p in seeds if not swims and all(math.dist(p, q) >= APART for q in taken)]
+        pos = None
+        if boss and camp.get('bossAt'):
+            at = camp['bossAt']
+            hit = mesh.height(at[0], at[1], at[2], slack=60)
+            pos = (at[0], at[1], hit[0] if hit else at[2])
+        elif boss and camp.get('bossBy'):
+            pos = min((p for p in free if math.dist(p, camp['bossBy']) >= BESIDE), key=lambda p: math.dist(p, camp['bossBy']))
+        elif first:
+            hit = mesh.height(*first[0], slack=60)
+            pos = first[0][:2] + (hit[0] if hit else first[0][2],)
+        elif free:
+            pos = min(free, key=lambda p: math.dist(p[:2], middle[:2]) / reach +
+                      0.9 * PLACE.chance('%s %d %d' % (key, p[0], p[1]), 1))
+        else:
+            raise ValueError('%s has no room for %s' % (camp['name'], key))
+        row = {'key': key, 'kind': kind, 'base': kinds[kind]['base'][n % len(kinds[kind]['base'])], 'tiers': tiers,
+               'pos': [round(v, 1) for v in pos]}
+        if boss:
+            row['boss'] = True
+        rows.append(row)
+    return rows, len(grid), len(water)
+
+
+def text_of(doc):
+    """The file as it is written: one spot a line, so two camps never conflict."""
+    camps = doc['camps']
+    head = dict(doc, camps=[])
+    out = json.dumps(head, ensure_ascii=False, indent=2)[:-len('[]\n}')] + '[\n'
+    parts = []
+    for c in camps:
+        body = dict(c)
+        spots = body.pop('spots', [])
+        lines = ['      %s: %s' % (json.dumps(k), json.dumps(v, ensure_ascii=False)) for k, v in body.items()]
+        lines.append('      "spots": [\n%s\n      ]' % ',\n'.join('        ' + json.dumps(s, ensure_ascii=False) for s in spots))
+        parts.append('    {\n%s\n    }' % ',\n'.join(lines))
+    return out + ',\n'.join(parts) + '\n  ]\n}\n'
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--masters', required=True)
+    ap.add_argument('--check', action='store_true', help='fail when the file is not what this writes')
+    args = ap.parse_args(argv)
+    with open(CAMPS, encoding='utf-8') as f:
+        before = f.read()
+    doc = json.loads(before)
+    squares = set()
+    for c in doc['camps']:
+        squares |= squares_of(c)
+    ground = Ground(args.masters, squares)
+    for c in doc['camps']:
+        c['spots'], dry, wet = spots_for(c, doc['kinds'], ground)
+        print('%-24s %3d spots, %4d dry and %4d wet to choose from; %s' % (
+            c['name'], len(c['spots']), dry, wet,
+            ', '.join('tier %s: %d' % (t, sum(int(t) in s['tiers'] for s in c['spots'])) for t in c['wants'])))
+    after = text_of(doc)
+    if args.check:
+        print('PASS' if after == before else 'FAIL the file is not what this writes')
+        return 0 if after == before else 1
+    with open(CAMPS, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(after)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

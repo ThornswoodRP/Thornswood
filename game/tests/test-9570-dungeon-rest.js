@@ -28,6 +28,8 @@
        so it pays again, and the door asks. He leaves again: with a full
        clock it rests 5 minutes later, and is active 30 minutes on.
     F  Cleared: every enemy dead and the end chest paid, it rests at once.
+       Bob, inside when it was cleared, keeps the other chests and the dead
+       until he leaves; to Una, who comes after, it is a resting dungeon.
     G  A restart: it is still resting, and wakes on its clock.
     H  Nobody goes: every place found rests when its own clock runs out, not
        all at once, and is active again 30 minutes on.
@@ -210,6 +212,22 @@ yes('F1 every draugr dead and the end chest not opened: still active', state().a
 const f2 = open(END, BOB);
 yes('F2 the end chest pays', f2.gold > 0);
 yes('F3 and the place rests at once, Bob still inside', state().active === false);
+const UNA = w.person(0xff001602, { profileId: 1102, name: 'Una', cell: ROOM, pos: [10, 0, 0], inventory: { entries: [] } });
+w.row(UNA).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() };
+w.arrive(UNA);
+const f4 = open(C1, UNA);
+yes('F4 the other chest pays Una nothing, and Bob all of it', f4.gold === 0 && f4.got === 0 && open(C1, BOB).gold > 0);
+yes('F5 every draugr lies where it fell', enemies.every(function (e) { return w.row(e.id).isDisabled !== true && w.row(e.id).isDead; }));
+w.moveTo(BOB, ROOM, w.row(enemies[1].id).pos); w.moveTo(UNA, ROOM, w.row(enemies[1].id).pos);
+yes('F6 Bob may search one, Una may not', w.box().__thornswoodDungeonLoot.onBody(UNA, enemies[1].id) === null &&
+    w.box().__thornswoodDungeonLoot.onBody(BOB, enemies[1].id) === '');
+yes('F7 none of them stands up while he is there', R().holdsDown(enemies[1].id) === true);
+w.run(30000);
+const f8 = w.row(enemies[2].id).isDisabled !== true;
+out();
+w.run(30000);
+yes('F8 Bob out, Una still in: the dead are gone', f8 && enemies.every(function (e) { return w.row(e.id).isDisabled === true; }));
+w.moveTo(UNA, OUTSIDE, [9000, 9000, 0]);
 
 // ----------------------------------------------------------------- G --
 const until = state().until;
