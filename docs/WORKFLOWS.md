@@ -34,7 +34,7 @@ whose only result is its own status and log.
 | [nexus-review.yml](../.github/workflows/nexus-review.yml) | `workflow_dispatch` (main only) | Nexus review build: the launcher built with `-NexusReview`, the one build that also takes a personal Nexus API key, for Nexus Mods' staff to try before they register it (#6244); started for real, signed and attested. | A prerelease `nexus-review-<version>` with `Thornswood-NexusReview-<version>.zip`, never the latest. |
 | [release-notes.yml](../.github/workflows/release-notes.yml) | `pull_request` (note rules paths), `workflow_dispatch` | Release note rules: the C# rules and the PowerShell copy against the same fixture. | Nothing. |
 | [load-test.yml](../.github/workflows/load-test.yml) | `workflow_dispatch`, `pull_request` (load test scripts) | Load test: a server on a hosted runner with more and more network bots, crowded and spread. | Artifacts `load-test-<shape>`. |
-| [engine-pin-aside.yml](../.github/workflows/engine-pin-aside.yml) | `pull_request` (closed unmerged, moving `engine/skymp`) | Wakes engine-pin.yml when a pull request it stood aside for closes without merging. | Starts engine-pin.yml. |
+| [engine-pin-aside.yml](../.github/workflows/engine-pin-aside.yml) | `pull_request` (closed unmerged or taken out of the queue, moving `engine/skymp`), `delete` (a branch of main's merge queue) | Wakes engine-pin.yml when a pull request it stood aside for closes without merging, or the rolling pin leaves the merge queue. | Starts engine-pin.yml. |
 
 ## On main
 
