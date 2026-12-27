@@ -12,6 +12,7 @@ import argparse
 import collections
 import copy
 import csv
+import functools
 import hashlib
 import importlib.util
 import json
@@ -123,13 +124,17 @@ Vampire Fledgling|Vampire's Thrall|Volkihar Countess|Volkihar Exile|Werewolf|
 Whispering Spirit|Wisp|Wispmother|Witch|Wolf|Wrathman'''.replace('\n', '').split('|'))
 # The people the content build makes for the dungeons (#9578) are kinds, never a person.
 DUNGEON_PEOPLE = HERE.parent.parent / 'game' / 'data' / 'dungeon-people.json'
-OWN_PEOPLE = json.loads(DUNGEON_PEOPLE.read_text(encoding='utf-8'))['people']
-GENERIC_NAMES |= {row['name'] for row in OWN_PEOPLE.values()}
+
+
+@functools.cache
+def own_people():
+    """{editor id: its row} of DUNGEON_PEOPLE."""
+    return json.loads(DUNGEON_PEOPLE.read_text(encoding='utf-8'))['people']
 
 
 def generic_name(context, base):
     name = context.name_of(base)
-    if name in GENERIC_NAMES:
+    if name in GENERIC_NAMES or name in {row['name'] for row in own_people().values()}:
         return True
     if re.fullmatch(r'(Novice|Apprentice|Adept|Expert|Master) (Conjurer|Necromancer|Fire Mage|Ice Mage|Storm Mage)', name):
         return True
@@ -421,7 +426,7 @@ def classify(context, ref, actor):
         return decide('cut', False, 'Bethesda town guard; law belongs to people')
     # Skyrim's own patrols, not the Justiciars the designer's lists stand in a
     # dungeon, which are people of our own (Dawnstar Sanctuary, #9584).
-    if base_edid not in OWN_PEOPLE and context.name_of(base) in {'Thalmor Justiciar', 'Thalmor Soldier', 'Thalmor Wizard'}:
+    if base_edid not in own_people() and context.name_of(base) in {'Thalmor Justiciar', 'Thalmor Soldier', 'Thalmor Wizard'}:
         return decide('cut', False, 'Old Thalmor actor; remnant patrols are not placed here')
     if race == 'ManakinRace' or not race:
         return decide('cut', False, 'Display actor or unresolved race')
