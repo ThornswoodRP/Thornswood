@@ -373,7 +373,29 @@ namespace Thornswood
             },
         };
 
+        public static readonly MenuRecipe RaceMenuSliders = new MenuRecipe
+        {
+            Mod = "RaceMenu",
+            Archive = "RaceMenu.bsa",
+            Source = "meshes\\actors\\character\\facegenmorphs\\racemenu.esp\\sliders\\human.ini",
+            SourceSize = 22785,
+            SourceSha256 = "61f623dacc4b4dc371a63b2947fe677d73540bf405756ddc7e23ea788a5f9482",
+            Path = "Data\\meshes\\actors\\character\\FaceGenMorphs\\RaceMenu.esp\\sliders\\human.ini",
+            Size = 22385,
+            Sha256 = "d6b28c3e113d8d64fec44c2039a6b98fc6a028b75eb477c551f9f506b18ddc4c",
+            Edits = new[]
+            {
+                new MenuEdit(2153, 64, ""),
+                new MenuEdit(2693, 67, "434d455f4a61774261636b466f72776172643d31362c536c696465722c4e6f6e652c524d5f4a6177466f72776172640d"),
+                new MenuEdit(3122, 62, ""),
+                new MenuEdit(4480, 62, ""),
+                new MenuEdit(5374, 62, ""),
+                new MenuEdit(6281, 60, ""),
+                new MenuEdit(12323, 71, ""),
+            },
+        };
+
         /// <summary>Every mod menu FromGame makes, in this order.</summary>
-        public static readonly MenuRecipe[] Mods = { SkyUIConfig, SkyUIItemCard, SkyHUDMenu, MoreHUDInfo, MoreHUDInfoExported, SkyUIJournal, SkyUIInventory, RaceMenuMenu };
+        public static readonly MenuRecipe[] Mods = { SkyUIConfig, SkyUIItemCard, SkyHUDMenu, MoreHUDInfo, MoreHUDInfoExported, SkyUIJournal, SkyUIInventory, RaceMenuMenu, RaceMenuSliders };
     }
 }
