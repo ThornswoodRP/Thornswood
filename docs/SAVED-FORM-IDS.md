@@ -55,6 +55,7 @@ load order.
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
 | `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
 | `thornswoodLootView` | dungeon-loot.ts | no form id | view |
+| `thornswoodDungeonRune` | dungeon-loot.ts | local ids of a room and a static in Thornswood-Content.esp, read through Game.getFormFromFile (#10158) | view |
 | `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |

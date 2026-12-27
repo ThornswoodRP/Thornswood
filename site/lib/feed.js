@@ -430,13 +430,9 @@ const SETUP_KINDS = {
   main: { tag: /^main-build-(?:\d{8}\.\d+|1\.3\.\d+)$/, name: 'Thornswood-Setup.exe', move: 'Thornswood-Move.exe' },
   dev: { tag: /^build-(?:\d{8}\.\d+|1\.3\.\d+)$/, name: 'Thornswood-Dev-Setup.exe', move: 'Thornswood-Dev-Move.exe' }
 };
-const SETUP_PAGES = 5;
 const setups = { main: null, dev: null, at: 0, busy: false };
 // The environment whose Deployments say which build a channel's server runs.
 const SETUP_ENVIRONMENTS = { main: 'Main', dev: 'Dev' };
-// How many Deployments' statuses one look asks at most before it gives up
-// on finding a successful one, as the launcher does (DeployStatusReads).
-const DEPLOY_STATUS_READS = 6;
 const deploySucceeded = new Set();   // Deployment ids GitHub said succeeded: a success stays the newest status
 // A build tag as [kind, day, n] that sorts the way the Releases were made:
 // build-1.3.<n> after every build-<yyyyMMdd>.<n> from before it, or null for
@@ -458,23 +454,27 @@ function buildAtOrBelow(tag, top) {
 // succeeded, or { why } when GitHub could not be read. GitHub lists
 // Deployments newest first, and a newer one still running or refused leaves
 // the server on the one before, so the first success is the answer.
+// The list is read to that success or to its end, never to a count: a
+// promotion that waits on Patrick used to leave a Deployment that names no
+// build, and on 20 Dec 2026 twenty of those stood in front of the one Main
+// runs. Only the newest twenty were read, so the site said Main ran nothing
+// and offered no installer.
 async function deployedBuild(environment) {
-  const list = await releaseGitHub('/deployments?environment=' + encodeURIComponent(environment) + '&per_page=20');
-  if (list.status !== 200 || !Array.isArray(list.body)) return { why: list.why || 'the Deployments to ' + environment + ' did not read' };
-  let asked = 0;
-  for (const d of list.body) {
-    let p = d && d.payload;
-    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
-    const tag = p && typeof p.release === 'string' ? p.release : '';
-    if (!buildOrder(tag) || !Number.isInteger(d.id)) continue;
-    if (deploySucceeded.has(d.id)) return { tag };
-    if (asked === DEPLOY_STATUS_READS) return { why: 'none of the newest ' + DEPLOY_STATUS_READS + ' Deployments to ' + environment + ' that name a release ended in success' };
-    asked++;
-    const st = await releaseGitHub('/deployments/' + d.id + '/statuses?per_page=1');
-    if (st.status !== 200 || !Array.isArray(st.body)) return { why: st.why || 'the statuses of Deployment ' + d.id + ' did not read' };
-    if (st.body[0] && st.body[0].state === 'success') { deploySucceeded.add(d.id); return { tag }; }
+  for (let page = 1; ; page++) {
+    const list = await releaseGitHub('/deployments?environment=' + encodeURIComponent(environment) + '&per_page=100&page=' + page);
+    if (list.status !== 200 || !Array.isArray(list.body)) return { why: list.why || 'the Deployments to ' + environment + ' did not read' };
+    for (const d of list.body) {
+      let p = d && d.payload;
+      if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
+      const tag = p && typeof p.release === 'string' ? p.release : '';
+      if (!buildOrder(tag) || !Number.isInteger(d.id)) continue;
+      if (deploySucceeded.has(d.id)) return { tag };
+      const st = await releaseGitHub('/deployments/' + d.id + '/statuses?per_page=1');
+      if (st.status !== 200 || !Array.isArray(st.body)) return { why: st.why || 'the statuses of Deployment ' + d.id + ' did not read' };
+      if (st.body[0] && st.body[0].state === 'success') { deploySucceeded.add(d.id); return { tag }; }
+    }
+    if (list.body.length < 100) return { tag: null };
   }
-  return { tag: null };
 }
 async function lookSetups() {
   const out = { main: null, dev: null };
@@ -484,7 +484,7 @@ async function lookSetups() {
     if (on.why) return { found: false, why: on.why };
     top[ch] = buildOrder(on.tag);
   }
-  for (let page = 1; page <= SETUP_PAGES && !((out.main || !top.main) && (out.dev || !top.dev)); page++) {
+  for (let page = 1; !((out.main || !top.main) && (out.dev || !top.dev)); page++) {
     const list = await releaseGitHub('/releases?per_page=100&page=' + page);
     if (list.status !== 200 || !Array.isArray(list.body)) return { found: false, why: list.why || 'the Release list did not read' };
     const rs = list.body.filter((r) => r && !r.draft && typeof r.tag_name === 'string' && Array.isArray(r.assets))

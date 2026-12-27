@@ -20,6 +20,8 @@
       .\Get-Logs.ps1 -Days 0        every rolled generation the box keeps
       .\Get-Logs.ps1 -Match "Loading character,chargen"
                                     only the lines holding any of those words, the last -Lines of them
+      .\Get-Logs.ps1 -Match "ready, on:" -LiteralMatch
+                                    one phrase, including commas (#9648)
       .\Get-Logs.ps1 -Deployment 8767913085
                                     one Deployment's log and nothing else, whole
       .\Get-Logs.ps1 -All           pull the whole thing, however big it is
@@ -111,8 +113,12 @@ param(
       takes no pipe or backslash in a line, so a pattern could not be said
       through it anyway. The box keeps the matching lines of each file, the
       last -Lines of them, and only those come down. Empty is every line.
+      A filtered pull includes up to 8 KiB of matches in the sealed reply.
+      Lines that do not fit still reach the files.
     #>
     [string]$Match = '',
+    # The gate sets this for quoted phrases. PowerShell itself strips quotes.
+    [switch]$LiteralMatch,
     # One Deployment's log and nothing else (#9705), by its id on GitHub, or
     # by <tag>-<stamp> for a deploy by tag. The header says where each is.
     [ValidatePattern('^([A-Za-z0-9][A-Za-z0-9._-]{0,79})?$')]
@@ -314,7 +320,16 @@ function Read-Box([string]$Remote) {
 }
 
 # The words for -Match, each one plain text in single quotes on the box.
-$words = @(([string]$Match).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$words = if ($LiteralMatch) {
+    if (-not $Match.Trim()) { throw '-LiteralMatch needs a phrase in -Match.' }
+    ,@($Match)
+} else {
+    ,@(([string]$Match).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+# #9648. A match pull already returns the full files privately. Keep the
+# preview across all files bounded so the receipt can still name each file.
+$previewLeft = 8192
+$omitted = 0
 $matching = if ($words.Count) { "@(" + (($words | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ', ') + ")" } else { '' }
 
 Head 'Pulling'
@@ -433,9 +448,22 @@ if ($box.Code -ne 0) {
             [void]$wrote.Add($f.Name)
             $size = (Get-Item -LiteralPath $dest).Length
             Say ("  {0,-14} {1,7:n0} lines  {2,9:n0} bytes   {3}" -f $f.Name, $got.Count, $size, $f.What) 'Gray'
+            if ($words.Count) {
+                foreach ($hit in $got) {
+                    # Only printable text, always prefixed. A log is not a gate command.
+                    if ($previewLeft -le 0) { $omitted++; continue }
+                    $line = '    ' + $f.Name + ': ' + ([string]$hit -replace '[\x00-\x1f\x7f]', ' ')
+                    $cost = [Text.Encoding]::UTF8.GetByteCount($line) + 2
+                    if ($cost -gt $previewLeft) { $omitted++; continue }
+                    $previewLeft -= $cost
+                    Say $line
+                }
+            }
         }
     }
 }
+
+if ($omitted) { Say "  $omitted matching line(s) omitted from the preview. Read the files for the complete matches." 'Yellow' }
 
 <#
   AN EARLIER PULL'S COPIES (#4477).
@@ -511,6 +539,20 @@ if ($h) {
     $bind  = if ($h.PSObject.Properties['bind'])  { $h.bind }  else { '?' }
     $auth  = if ($h.PSObject.Properties['auth'])  { $h.auth }  else { '?' }
     Say ("  {0,-12} build {1}, asked on the box at 127.0.0.1:{2}, bound to {3}, auth {4}" -f 'health.json', $build, $Port, $bind, $auth) 'Gray'
+    # Printed, not only in the file: a run through the gate hands back what
+    # this prints and the names of its files, not what is in them.
+    if ($h.PSObject.Properties['voiceForward'] -and $h.voiceForward) {
+        $forward = $h.voiceForward
+        $counts = @(foreach ($name in 'in', 'out', 'nobody', 'silenced', 'tooFast', 'bad', 'backed') {
+            $count = $forward.PSObject.Properties[$name]
+            if ($count) { '{0} {1}' -f $name, $count.Value } else { "$name ?" }
+        }) -join ', '
+        $state = $forward.PSObject.Properties['on']
+        $state = if (-not $state) { '?' } elseif ($state.Value -eq $true) { 'on' } else { 'off' }
+        Say ("  {0,-12} voice forwarding {1}: {2}" -f '', $state, $counts) 'Gray'
+    } else {
+        Say ("  {0,-12} voice forwarding: not in the answer" -f '') 'Gray'
+    }
 } else {
     ("the voice service did not answer on the box at 127.0.0.1:{0}: {1}" -f $Port, $why) | Set-Content -LiteralPath $dest -Encoding UTF8
     Say ("  {0,-12} NO ANSWER on the box at 127.0.0.1:{1}: {2}" -f 'health.json', $Port, $why) 'Red'

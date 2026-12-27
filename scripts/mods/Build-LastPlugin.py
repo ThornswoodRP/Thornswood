@@ -144,9 +144,10 @@ WHAT IT PUTS IN THE PLUGIN
      its edit of it undone. Each of those is listed in the manifest
      (floorItems.heldByServer) and in the HELD_BY_SERVER table this
      writes (game/gamemode-tables, #5191), and the server holds it disabled
-     itself, the way it holds the three chopping blocks (#495). A cut actor
-     (1) standing in such a place is held off the same way
-     (refs.heldByServer).
+     itself, the way it holds the three chopping blocks (#495). A cut living
+     actor in such a place is held off the same way (refs.heldByServer).
+     A body placed dead has no server actor, so it uses the checked copy of
+     the place from below, like a kept actor (#8886, #10119).
 
   6. The forge recipes game/data/recost.json re-costs (Patrick, 21 October
      2026, A on #613, and B on #3115): each is the winning record with only
@@ -303,6 +304,12 @@ WHAT IT PUTS IN THE PLUGIN
       their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
       switches the black door on and the talking door off, as those quests
       leave them.
+
+  10h. What a city mod took away stays away (#9524). Capital Windhelm
+      switches Windhelm's old fire brazier off where its dragon statue
+      stands, and Embers XD, loading later, copies it back on, so its coals
+      hung over the statue. kept_switch_offs.py carries the winning copy
+      switched off, and stops when the reference is no longer what was read.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -497,6 +504,7 @@ sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
 import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
+import kept_switch_offs  # noqa: E402 (what a city mod took away stays away, #9524)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -1522,6 +1530,14 @@ def picked_spot(src, e, base, rn, strings, what):
     return pairs
 
 
+def actors_held_by_server(actors, in_blocked_place):
+    # A living actor in a never-copied place can be held off by the
+    # server. The engine never makes a reference for a placed corpse
+    # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
+    # step 6 checks the cell or world from below, as for kept actors.
+    return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
+
+
 def kept_off(pairs):
     """A kept placed actor's override (#8886): its copied fields without its
     enable parent. The record itself is written initially disabled."""
@@ -2071,6 +2087,30 @@ def set_field(pairs, tag, body, before):
         return [(t, body if t == tag else b) for t, b in pairs]
     at = max([i + 1 for i, (t, _) in enumerate(pairs) if t in before] or [0])
     return pairs[:at] + [(tag, body)] + pairs[at:]
+
+
+# #5040. Keep the editor ids that scripts use. The doors, map and
+# settlement list read FULL from different forms for the same two sites.
+COMPANY_PLACES = {
+    (b'CELL', ('skyrim.esm', 0x16777)): 'WindhelmEastEmpireCompany',
+    (b'WRLD', ('skyrim.esm', 0x4f838)): 'EastEmpireWarehouse',
+    (b'LCTN', ('skyrim.esm', 0x4fef1)): 'SolitudeEastEmpireWarehouseLocation',
+    (b'LCTN', ('skyrim.esm', 0x209ec)): 'WindhelmEastEmpireCompanyLocation',
+    (b'LCTN', ('skyrim.esm', 0x2008e)): 'EastEmpireWarehouseLocation',
+}
+
+
+def company_name(tag, key, pairs):
+    expected = COMPANY_PLACES.get((tag, key))
+    if not expected:
+        return pairs
+    fields = dict(pairs)
+    if fields.get(b'EDID') != expected.encode('ascii') + b'\0' or b'FULL' not in fields:
+        raise SystemExit('STOP. The trading company record %s has changed.' % expected)
+    name = b'Free Skyrim Trading Company'
+    if 'Warehouse' in expected:
+        name += b' Warehouse'
+    return [(t, name + b'\0' if t == b'FULL' else data) for t, data in pairs]
 
 
 def place_holds(policy, plugins, win, canon):
@@ -3457,6 +3497,7 @@ def build(data_dir, tables_dir=None):
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
     sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
+    kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
@@ -3844,9 +3885,7 @@ def build(data_dir, tables_dir=None):
                                  'Nothing was written.' % (src.name, e.fid))
         return cg
 
-    # A cut actor standing where a never-copied plugin wins the cell or world
-    # is held off by the server, for the floor items' reason (heldByServer).
-    for e in [e for e in actors if in_blocked_place(e)]:
+    for e in actors_held_by_server(actors, in_blocked_place):
         actors.remove(e)
         refs['disabled'].remove(actor_ref[(e.pi, e.fid)])
         refs['heldByServer'].append(actor_ref[(e.pi, e.fid)])
@@ -3946,6 +3985,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
     placed_overrides += [e for e, _ in sanctuary_copies]
+    placed_overrides += kept_off_copies
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -3993,6 +4033,19 @@ def build(data_dir, tables_dir=None):
     # like any other cell, with nothing placed under it unless an actor here
     # stands in it too.
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
+    company_locs = {}
+    for (tag, key), editor in COMPANY_PLACES.items():
+        entry = win.get((tag, key))
+        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() in blocked:
+            raise SystemExit('STOP. No permitted winning record for ' + editor)
+        if tag == b'CELL':
+            cells[key] = entry
+        elif tag == b'WRLD':
+            worlds[key] = entry
+        else:
+            if any(ref_key(row['location']) == key for _, _, row in hold_locs):
+                raise SystemExit('STOP. Apply the company name in the hold override for ' + editor)
+            company_locs[key] = entry
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
     cells[HARMUGSTAHL] = chest_light_cell
@@ -4047,6 +4100,7 @@ def build(data_dir, tables_dir=None):
     # 11. The recipes the policy hides (#4509): PlayFluteLuteDrum.esp's three
     # that turn Skyrim's instruments into its weapons. That plugin loads after
     # Thornswood-Content.esp, so only a copy here can keep them off a bench.
+    ordinary = ordinary_commission_entries(policy, plugins, win, blocked)
     hidden = hidden_entries(policy, plugins, win, canon, blocked)
     # Stable five-master Content shells acquire their real, full-load-order
     # inputs only here. Their source row is the kept recipe, never an upgrade
@@ -4179,6 +4233,11 @@ def build(data_dir, tables_dir=None):
             what = 'Dawnstar Sanctuary %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+        for e in kept_off_copies:
+            src = plugins[e.pi]
+            what = 'kept switched off %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), kept_switch_offs.flags(e),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
             pairs = claimable_doors.copy_pairs(src, subrecords(src.data(e)), rn)
@@ -4292,7 +4351,13 @@ def build(data_dir, tables_dir=None):
                                   CELL_BEFORE_XLCN)
             if g in public:
                 pairs = made_public(pairs)
+            pairs = company_name(b'CELL', g, pairs)
             out['cell'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
+        for key, e in company_locs.items():
+            src = plugins[e.pi]
+            what = COMPANY_PLACES[(b'LCTN', key)]
+            pairs = company_name(b'LCTN', key, copy_record(src, e, rn, strings, what))
+            out['lctn'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e))
         for e, pe, row in hold_locs:
             src = plugins[e.pi]
             what = '%s LCTN 0x%08X' % (src.name, e.fid)
@@ -4303,8 +4368,8 @@ def build(data_dir, tables_dir=None):
         for g, e in worlds.items():
             src = plugins[e.pi]
             what = '%s WRLD 0x%08X' % (src.name, e.fid)
-            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-                              pack_subrecords(copy_record(src, e, rn, strings, what)), e)
+            pairs = company_name(b'WRLD', g, copy_record(src, e, rn, strings, what))
+            out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for e in qentries:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -4333,6 +4398,8 @@ def build(data_dir, tables_dir=None):
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[1] = row
         for e, kw, row in moves:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[2] = kw
+        for key, e in ordinary.items():
+            cobjs.setdefault(key, [e, None, None, False, False, None])
         for e in perk_recipes:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[3] = True
         for e, row in hidden:
@@ -4349,6 +4416,8 @@ def build(data_dir, tables_dir=None):
                 pairs = rebench(pairs, struct.pack('<I', rn.gid(kw)), what)
             if perks:
                 pairs = without_perks(pairs, what)
+            if (e.pi, e.fid) in ordinary:
+                pairs = without_quest_groups(pairs, what)
             if hide:
                 pairs = hide_recipe(pairs, what)
             if add is not None:
@@ -4422,7 +4491,7 @@ def build(data_dir, tables_dir=None):
                    'modQuestsStopped': len(mod_stopped), 'talkQuestsStopped': len(talk_stopped),
                    'topicsSilenced': len(silent_topics),
                    'questsKept': len(quests_kept), 'gatesUnlocked': len(gates),
-                   'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
+                   'placeLocations': len(hold_locs), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
                    'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
@@ -4452,6 +4521,7 @@ def build(data_dir, tables_dir=None):
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
         'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
+        'keptSwitchOffs': kept_switch_offs.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         'elysiumEstate': {
@@ -5032,6 +5102,38 @@ def hide_recipe(pairs, what):
     return pairs[:at] + [(b'CTDA', NEVER_TRUE)] + pairs[at:]
 
 
+def without_quest_groups(pairs, what):
+    # These reviewed recipes have no remaining checks apart from quest
+    # progress. Refuse a new ingredient, race or other unrelated condition.
+    checks = [data for tag, data in pairs if tag == b'CTDA']
+    if not checks or any(len(data) < 12 or struct.unpack_from('<H', data, 8)[0] not in
+                         (58, 59, 543, 629) for data in checks):
+        raise SystemExit('STOP. Unreviewed conditions on %s (#4208).' % what)
+    out = []
+    for tag, data in pairs:
+        if tag != b'CTDA' and tag not in CTDA_TRAILERS:
+            out.append((tag, data))
+    return out
+
+
+def ordinary_commission_entries(policy, plugins, win, blocked):
+    result = {}
+    for row in policy.get('ordinaryCommissionRecipes', {}).get('recipes', []):
+        key = ref_key(row['recipe'])
+        entry = win.get((b'COBJ', key))
+        if not entry or entry.flags & DELETED or key[0] in blocked:
+            raise SystemExit('STOP. Missing or blocked commission recipe %s.' % row['recipe'])
+        src = plugins[entry.pi]
+        fields = dict(subrecords(src.data(entry)))
+        output = fields.get(b'CNAM', b'')
+        if (src.name.lower() in blocked or len(output) != 4 or
+                src.gid(struct.unpack('<I', output)[0]) != ref_key(row['item']) or
+                fields.get(b'EDID', b'').rstrip(b'\0').decode('latin1') != row['edid']):
+            raise SystemExit('STOP. Commission recipe %s changed.' % row['recipe'])
+        result[entry.pi, entry.fid] = entry
+    return result
+
+
 def hidden_entries(policy, plugins, win, canon, blocked):
     """(winning entry, row) for every recipe the policy hides (recipesHidden,
     #4509), each checked to be the record the policy names: one a plugin
@@ -5465,6 +5567,8 @@ def verify(data_dir, plugin_bytes, manifest):
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
     fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                            lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
+    fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                         lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')
@@ -5552,6 +5656,12 @@ def verify(data_dir, plugin_bytes, manifest):
         if e is None or e.pi != last.index or not bnam or \
                 plugins[e.pi].gid(struct.unpack_from('<I', bnam, 0)[0]) != ref_key(row['to']):
             fails.append('recipe %s %s is not at %s' % (row['recipe'], row['editorId'], row['to']))
+    for row in policy.get('ordinaryCommissionRecipes', {}).get('recipes', []):
+        key = (b'COBJ', ref_key(row['recipe']))
+        entry = win.get(key)
+        if not entry or entry.pi != last.index or entry.flags & DELETED or any(
+                tag == b'CTDA' for tag, _ in subrecords(last.data(entry))):
+            fails.append('ordinary commission recipe %s is still gated or missing' % row['recipe'])
     # No winning recipe tests a perk (#4826), but one a never-copied plugin
     # has or wins whose perk recipes are not copied, which the manifest counts.
     kept = 0
@@ -5652,8 +5762,7 @@ def verify(data_dir, plugin_bytes, manifest):
                 fails.append('missing or altered quest satchel %x' % fid)
         for (tag, key), entry in win.items():
             if tag == b'ACHR' and entry.flags & 0x200 and not entry.flags & (DISABLED | DELETED):
-                if desc_of(key, canon) not in manifest['refs']['heldByServer']:
-                    fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
+                fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
     found, parents = floor_scan(plugins, win, bases)
     bodies_off = sorted(desc_of(g, canon) for g, (e, kind) in found.items()
                         if kind == CORPSE_KIND and e.pi == last.index)

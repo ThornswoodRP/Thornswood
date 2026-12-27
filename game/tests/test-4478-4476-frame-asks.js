@@ -161,7 +161,7 @@ if (race && raceHandler && consoleHandler && closeLine) {
     T: { ready: true },
     sp: {
       on: function (ev, fn) { if (ev === 'update') { w.handlers.push(fn); } },
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Ui: { isMenuOpen: function (n) { w.asks.push(w.frame + ' ' + n); return !!w.up[n]; } }
     },
     guard: function (n, fn) { return fn; },

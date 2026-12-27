@@ -209,6 +209,8 @@ import bot_game_announcements  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
+import bot_inbox  # noqa: E402,F401
+import bot_inbox_backlog  # noqa: E402,F401
 import bot_marks  # noqa: E402,F401
 import bot_posts  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401

@@ -19,10 +19,13 @@ for (const name of ['home.css']) {
 }
 assert.equal(pictures.html({url:'javascript:alert(1)',alt:'bad'}), '');
 assert.equal(pictures.html(null), '');
+const two = [cases[0].image, { url: 'javascript:alert(1)', alt: 'bad' }, cases[1].image];
+assert.equal(pictures.list(two), '<div class="news-pictures">' + pictures.html(cases[0].image) + pictures.html(cases[1].image) + '</div>');
+assert.equal(pictures.list([]) + pictures.list(undefined), '');
 console.log('PASS News screenshot contract, shared browser/server rendering, escaping and safe URLs');
 
 async function integration() {
-  const fixture = { launcher: '1.3.99', news: [{ title: 'A clearer character panel', details: ['Keep this text'], image: cases[1].image }] };
+  const fixture = { launcher: '1.3.99', news: [{ title: 'A clearer character panel', details: ['Keep this text'], images: [cases[1].image, cases[0].image] }] };
   const siteFiles = require('./site-files'), os = require('os'), crypto = require('crypto');
   const home = siteFiles.page('home.js');
   const branch = home.slice(home.indexOf("} else if (here === '/news') {") + "} else if (here === '/news') {".length, home.indexOf("} else if (here === '/gallery') {"));
@@ -52,9 +55,9 @@ async function integration() {
     const running = await siteFiles.listening(child);
     const base = 'http://127.0.0.1:' + running.port;
     const api = await (await fetch(base + '/api/releases')).json();
-    assert.deepStrictEqual(api.news[0].image, fixture.news[0].image, 'normal public API retains the screenshot');
+    assert.deepStrictEqual(api.news[0].images, fixture.news[0].images, 'normal public API retains the screenshots');
     const page = await (await fetch(base + '/news')).text();
-    assert(page.includes('news-picture') && page.includes('&lt;tags&gt;'), 'SSR shows the escaped image and caption');
+    assert(page.split('<figure class="news-picture">').length === 3 && page.includes('&lt;tags&gt;'), 'SSR shows both escaped images and captions');
     assert(page.includes('/news-pictures.js'), 'public shell loads the helper');
     const asset = await fetch(base + '/news-pictures.js');
     assert.equal(asset.status, 200); assert((await asset.text()).includes('ThornswoodNewsPictures'));
