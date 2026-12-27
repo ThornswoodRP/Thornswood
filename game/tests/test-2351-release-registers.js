@@ -156,7 +156,7 @@ const MKEY_Y = JSON.stringify([AY, PY, 'iron ore']);
 const runtimeDesc = function (id) { return (id - 0xff000000).toString(16); };   // formDesc of a runtime form
 
 function checksum(doc) {
-  return crypto.createHash('sha256').update(JSON.stringify([doc.version, doc.entries])).digest('hex');
+  return crypto.createHash('sha256').update(JSON.stringify(doc.bodyJournal === undefined ? [doc.version, doc.entries] : [doc.version, doc.entries, doc.bodyJournal])).digest('hex');
 }
 
 /*

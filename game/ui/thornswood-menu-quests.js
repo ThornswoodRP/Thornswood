@@ -7,7 +7,7 @@
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
-  var tell = K.tell, net = K.net, el = K.el, officeButton = K.officeButton,
+  var tell = K.tell, net = K.net, el = K.el,
       draw = K.draw, whenLeave = K.whenLeave, close = K.close;
 
   var questFilter='All', questQuery='';

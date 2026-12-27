@@ -31,6 +31,10 @@
     G  A restart: it is still resting, and wakes on its clock.
     H  Nobody goes: every place found rests when its own clock runs out, not
        all at once, and is active again 30 minutes on.
+    S  Staff, Content, Dungeons: an admin sees every place found with its
+       name, tiers, state and who is inside, starts one's cooldown and opens
+       it, and is told when it stands so already; a person who is not staff
+       changes nothing.
     Z  Nothing threw.
 
   Read only, apart from its temp folders, which it removes.
@@ -41,7 +45,7 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'dungeon-rest' });
+const w = standIn.world({ name: 'dungeon-rest', settings: { thornswoodAdmins: [1101] } });
 const MIN = 60 * 1000;
 
 function cont(desc, edid) {
@@ -195,6 +199,45 @@ const after = w.readPrivate('dungeon-rest.json').places;
 const firstRested = Object.keys(restedAt).filter(function (k) { return restedAt[k] <= 30; });
 yes('H4 and each is active again once its 30 minutes are over (' + firstRested.length + ' checked)',
     firstRested.length > 0 && firstRested.every(function (k) { return after[k].active === true || after[k].until > w.now(); }));
+
+// ----------------------------------------------------------------- S --
+const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, pos: [5040, 5200, 0], inventory: { entries: [] } });
+w.arrive(ADA);
+w.run(1000);
+const page = function () { return (w.row(ADA).thornswoodStaffWorld || {}).dungeons; };
+// The answer to a line, with its words: the page is sent again without them when something on it changes.
+let answer = {};
+const told = function () { return answer; };
+function ask(who, line) {
+  answer = {};
+  w.say(who, line);
+  for (let i = 0; i < 6; i++) { w.run(50); const v = w.row(ADA).thornswoodStaffWorld; if (v && v.said) { answer = v; } }
+}
+const wire = function (v) { return encodeURIComponent(JSON.stringify(v)); };
+const key = R().placeFor(ROOM).key;
+const all = R().staffRows().rows, mine = function () { return R().staffRows().rows.find(function (x) { return x.key === key; }); };
+if (!state().active) { R().staffTurn(key, true); }
+w.moveTo(BOB, ROOM, [40, 0, 0]);
+ask(ADA, '/staffworld dungeons view');
+yes('S1 the page has twenty of the places found, and how many there are (' + (page() && page().places) + ')',
+    !!page() && page().rows.length === 20 && page().places === all.length && page().total === all.length && page().restMinutes === 30);
+yes('S2 every place has a tier, and most a name (' + all.filter(function (x) { return x.name; }).length + ' of ' + all.length + ')',
+    all.every(function (x) { return x.tiers.length > 0; }) && all.filter(function (x) { return x.name; }).length > all.length * 0.8);
+yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
+ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
+yes('S4 the next page starts at 21', page().offset === 20);
+ask(ADA, '/staffworld dungeons cooldown ' + wire(key));
+yes('S5 an admin starts its cooldown: it rests and its draugr are off (' + told().said + ')', told().ok && state().active === false &&
+    enemies.every(function (e) { return w.row(e.id).isDisabled === true; }) && state().until > w.now());
+ask(ADA, '/staffworld dungeons cooldown ' + wire(key));
+yes('S6 once more is refused in words', !told().ok && /cooldown already/.test(told().said));
+ask(BOB, '/staffworld dungeons open ' + wire(key));
+yes('S7 a person who is not staff opens nothing', state().active === false);
+ask(ADA, '/staffworld dungeons open ' + wire(key));
+yes('S8 an admin opens it: its draugr are back (' + told().said + ')', told().ok && state().active === true &&
+    enemies.every(function (e) { return w.row(e.id).isDisabled === false && !w.row(e.id).isDead; }));
+ask(ADA, '/staffworld dungeons open ' + wire('nowhere'));
+yes('S9 a place that is not on the list is refused', !told().ok && /not on the list/.test(told().said));
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

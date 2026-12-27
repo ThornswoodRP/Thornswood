@@ -45,7 +45,7 @@
     },
     {
       "name": "NEXUS_API_KEY",
-      "where": "the desk environment of Thornswood, main only: Patrick's personal Nexus Mods API key. One's copy, %LOCALAPPDATA%\\Thornswood\\Nexus\\api-key.txt, was not there on 7 Dec 2026 (#8334)",
+      "where": "the desk environment of Thornswood, main only: Patrick's personal Nexus Mods API key. Set-NexusKey.ps1 writes One's copy to %LOCALAPPDATA%\\Thornswood-Release\\Nexus\\api-key.txt outside the launcher folder (#8334). The local copy was missing on 7 Dec 2026",
       "expires": "never",
       "why": "a Nexus personal API key has no end date; it works until it is refreshed or revoked on the API keys page. Nexus's API documentation (api.nexusmods.com, published on SwaggerHub) names no end for it and says it is refreshed by hand on that page, and its validate answer (/v1/users/validate.json, IValidateKeyResponse in Nexus's own node-nexus-api) carries the account and no end date (#8333)",
       "replace": "Patrick, at https://www.nexusmods.com/settings/api-keys, then Set-NexusKey.ps1 on One and Set-NexusKey.ps1 -ToEnvironment desk"

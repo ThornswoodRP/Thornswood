@@ -89,7 +89,14 @@
 # done-on-merge reads, and their issues stayed open for good. A line inside
 # an HTML comment or a fenced block is not read, as pr_tasks.py reads it.
 #
-# THE TOKEN. The run's own, for the reads and the comment. It has no secret
+# THE CLAIM COMES OFF WITH THE FIX. Either way the merge finishes the work, so
+# every claimed: label comes off the issue with that comment. The issue stays
+# open until a main release, and drop-claims.yml takes a claim off only at the
+# close: on 23 Dec 2026, 116 of the 196 claimed issues had their fix merged,
+# so most claims named work nobody was doing. A pull request that says "More
+# to come on #N" leaves the claim on.
+#
+# THE TOKEN. The run's own, for the reads, the comment and the label. It has no secret
 # and no environment since #5185.
 #
 # A MERGE THE PUSH RUN MISSED (#1626). Until #3273 was fixed, every run read
@@ -142,6 +149,16 @@ jobs:
             foreach ($sha in $shas) { if ($sha -notmatch '^[0-9a-fA-F]{7,40}$') { throw ("'{0}' is not a commit; merges takes merge commits, by spaces" -f $sha) } }
           } else {
             $shas = @($env:COMMITS | ConvertFrom-Json)
+          }
+          # Header, THE CLAIM COMES OFF WITH THE FIX. A label already off (404) is
+          # the state this is for; anything else is a failure and is red.
+          function Drop-Claims($issue) {
+            if (-not (Has $issue 'labels')) { return }
+            foreach ($l in @($issue.labels | ForEach-Object { [string]$_.name } | Where-Object { $_ -like 'claimed*' })) {
+              try { Invoke-RestMethod -Method Delete -Uri ("$api/issues/" + $issue.number + '/labels/' + [Uri]::EscapeDataString($l)) -Headers $h | Out-Null }
+              catch { $r = $_.Exception.Response; if (-not ($r -and [int]$r.StatusCode -eq 404)) { throw } }
+              Write-Host ("#{0}: {1} came off, its work is merged" -f $issue.number, $l)
+            }
           }
           $prs = @{}
           foreach ($sha in $shas) {
@@ -242,6 +259,7 @@ jobs:
               $body = $fixed + "`n`n" + 'No test task: nobody would notice this fix.' + "`n`n" + 'The main release that carries this merge closes the issue (close-shipped.yml, scripts/release/Close-ShippedIssues.ps1).' + "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
               Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $n + '/comments') -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
               Write-Host ("#{0} finishes #{1} with no test task: Fixed by line written on the issue" -f $num, $n)
+              Drop-Claims $i
             }
             if ($tasks.Count -eq 0) { Write-Host ("#{0}: no test task in the body, nothing to move" -f $num); continue }
             foreach ($t in $tasks) {
@@ -277,5 +295,6 @@ jobs:
               $body += "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
               Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $t.issue + '/comments') -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
               Write-Host ("#{0} finishes #{1}: test task written on the issue" -f $num, $t.issue)
+              Drop-Claims $i
             }
           }

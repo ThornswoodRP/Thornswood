@@ -14,7 +14,7 @@
        forward, and a binary frame goes to nobody, as before.
     2. On: the roster says forward: true, and a packet goes, byte for byte
        and marked with the speaker's peer id, to exactly the people in the
-       same cell within the speaker's mode reach (7, 30 or 85 metres). Not
+       same cell below the launcher's silent edge (1.7, 6 or 30 metres). Not
        back to the speaker, not through a wall into another cell, not past
        the reach.
     3. A personal voice mute (/voicemute) stops that speaker's packets to
@@ -185,17 +185,17 @@ async function post(svc, route, doc) {
   return r.status;
 }
 
-/* The road near Whiterun, as test-2475 has it. A unit is a seventieth of a
-   metre: Dagny is at Aela's elbow (6 m), Brand 21 m off, Cass 71 m up the
-   road, Fenrig 100 m, and Eorlund 1.4 m away through the wall of the inn,
+/* The road near Whiterun. A unit is a seventieth of a metre: Dagny is at
+   Aela's elbow (1 m), Brand 5 m off, Cass 21 m up the road,
+   Fenrig 100 m, and Eorlund 1.4 m away through the wall of the inn,
    its own cell. */
 const ROAD = 'Tamriel';
 const INN = 'WhiterunBanneredMare';
 const ALL = {
   Aela:    { profileId: 101, pos: [0, 0, 0], cell: ROAD, actor: 0xff000101 },
-  Brand:   { profileId: 102, pos: [1500, 0, 0], cell: ROAD, actor: 0xff000102 },
-  Cass:    { profileId: 103, pos: [5000, 0, 0], cell: ROAD, actor: 0xff000103 },
-  Dagny:   { profileId: 104, pos: [400, 0, 0], cell: ROAD, actor: 0xff000104 },
+  Brand:   { profileId: 102, pos: [350, 0, 0], cell: ROAD, actor: 0xff000102 },
+  Cass:    { profileId: 103, pos: [1500, 0, 0], cell: ROAD, actor: 0xff000103 },
+  Dagny:   { profileId: 104, pos: [70, 0, 0], cell: ROAD, actor: 0xff000104 },
   Eorlund: { profileId: 105, pos: [100, 0, 0], cell: INN, actor: 0xff000105 },
   Fenrig:  { profileId: 106, pos: [7000, 0, 0], cell: ROAD, actor: 0xff000106 }
 };
@@ -292,8 +292,31 @@ async function on() {
     yes('ON a packet before the join goes to nobody', svc.socks.every((s) => s.got.length === 0));
     stray.close();
 
+    // #10143: read the launcher's actual distances. One unit inside,
+    // exactly at silence, and one unit outside, along three different axes.
+    const host = fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', 'VoiceSession.cs'), 'utf8');
+    const units = Number(/const double UNITS_PER_METRE = ([\d.]+)/.exec(host)[1]);
+    const ranges = [...host.matchAll(/\{ "(\w+)",\s+new Range \{[^}]*Quiet = ([\d.]+)/g)];
+    yes('the launcher names all three modes and their silent distances',
+        same(ranges.map((m) => m[1]).sort(), ['local', 'whisper', 'yell']) && units > 0);
+    const saved = [ALL.Dagny.pos, ALL.Brand.pos, ALL.Cass.pos];
+    for (const [, mode, metres] of ranges) {
+      const edge = Math.round(Number(metres) * units);
+      ALL.Dagny.pos = [edge - 1, 0, 0];
+      ALL.Brand.pos = [0, edge, 0];
+      ALL.Cass.pos = [0, 0, edge + 1];
+      send(c.Aela, { t: 'vmode', mode });
+      await sleep(150);
+      yes(mode + ' forwards only inside the launcher cutoff at ' + metres + ' m',
+          heardBy(await speak(svc, c.Aela, [packet(6, OPUS)], ['Dagny']), ['Dagny']));
+      await sleep(1100);
+    }
+    [ALL.Dagny.pos, ALL.Brand.pos, ALL.Cass.pos] = saved;
+    send(c.Aela, { t: 'vmode', mode: 'local' });
+    await sleep(1100);
+
     const local = await speak(svc, c.Aela, [packet(7, OPUS)], ['Brand', 'Dagny']);
-    yes('ON talking, Aela is heard by Brand (21 m) and Dagny (6 m) only: not herself, not Eorlund through the wall, not Cass (71 m) or Fenrig (100 m)',
+    yes('ON talking, Aela is heard by Brand (5 m) and Dagny (1 m) only: not herself, not Eorlund through the wall, not Cass (21 m) or Fenrig (100 m)',
         heardBy(local, ['Brand', 'Dagny']));
     const f = c.Dagny.got[0];
     const want = Buffer.concat([Buffer.from([0x01]), Buffer.alloc(4), Buffer.from([0x00, 0x07]), OPUS]);
@@ -303,11 +326,11 @@ async function on() {
 
     send(c.Aela, { t: 'vmode', mode: 'whisper' });
     await sleep(150);
-    yes('ON whispering (7 m), only Dagny', heardBy(await speak(svc, c.Aela, [packet(8, OPUS)], ['Dagny']), ['Dagny']));
+    yes('ON whispering (1.7 m), only Dagny', heardBy(await speak(svc, c.Aela, [packet(8, OPUS)], ['Dagny']), ['Dagny']));
     await sleep(1100);
     send(c.Aela, { t: 'vmode', mode: 'yell' });
     await sleep(150);
-    yes('ON yelling (85 m), Brand, Cass and Dagny, still not through the wall or to Fenrig',
+    yes('ON yelling (30 m), Brand, Cass and Dagny, still not through the wall or to Fenrig',
         heardBy(await speak(svc, c.Aela, [packet(9, OPUS)], ['Brand', 'Cass', 'Dagny']), ['Brand', 'Cass', 'Dagny']));
     await sleep(1100);
     send(c.Aela, { t: 'vmode', mode: 'local' });

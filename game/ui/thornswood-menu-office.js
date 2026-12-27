@@ -3,165 +3,113 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  The Office tab: the offices this character holds, with their cards.
+  Office, what an office lets this character do (#1638, #2551):
+
+    Steward       Door and Notice board (-doors.js, -boards.js), for a hold's Steward and its Jarl
+    Guard         Jail cells (-jail.js), for its Guards and its Jarl
+    Court member  Drop box, here, for anybody of its court: what is in it, taken at the board only
+    Your office   here, while an office this account has is held by another of its
+                  characters, or by two accounts
+
+  A hold's seats, taxes and proclamations are its court's own pages
+  (-court.js). Everything on these is the server's (property.ts, officeView),
+  and each button sends the server's own line, which checks it all again and
+  answers in the chat.
+
+    K.officeHead(hold, title, sub, ...right)   the hold's letter, the page's name, and what stands on the right
+    K.officeTabs(office, add)                  the tabs this person's offices give them
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
-  var el = K.el, officePage = K.officePage, officeButton = K.officeButton, officeRow = K.officeRow,
-      rideCard = K.rideCard, officeCompany = K.officeCompany, officeShips = K.officeShips, officeCarts = K.officeCarts,
-      officeDoor = K.officeDoor, claimsList = K.claimsList, officeWorld = K.officeWorld,
-      officeBoards = K.officeBoards, officeJails = K.officeJails;
+  var el = K.el, at = {find: '', records: false, open: ''};
 
-  /*
-    THE OFFICE TAB (#1638), which was the K panel's Office page until the
-    Esc menu replaced it (Patrick, 14 Dec 2026). The code moved here as it
-    was; what it says about the page is the tab now.
-
-    Patrick, 4 Oct: no commands for things people do, and a Jarl and a
-    steward are people. So the offices are buttons here, for anybody who
-    holds one: a steward has Evict and the rent at the door they just
-    opened, and their hold's board moved to where they stand. A steward no longer marks a container as a hold's box: the
-    drop box on the board is the only one (#2298, Patrick, 15 Oct).
-
-    THE OFFICES ARE DISCORD ROLES (#2551). Patrick, 15 Oct: a Jarl's hold is
-    their "Jarl of <Hold>" role, and the Court, Steward and Guards are roles
-    the Jarl gives, on the court's own pages (thornswood-menu-court.js).
-    Nothing here takes an office or picks a hold.
-
-    EVERYTHING ON IT IS THE SERVER'S. Who holds what, who is in the world,
-    the door are mine.officePage, and each button sends
-    the server's own line through the chat line every panel uses, the way
-    the property page's Stop does. The server checks it all again and
-    answers in the chat, and writes the page again.
-
-    THE ONES THAT CANNOT BE PUT BACK ASK TWICE. Evict ends somebody's claim
-    and moving a board leaves it wherever the steward is standing, so the
-    first press says what a second press does, and the second sends it.
-  */
-
-  /* The Office tab's line under its name, as the K panel's row had it: the first office held names it (#2551). */
-  function officeSummary() {
-    var ov = officePage() || {};
-    var first = function (list) { return (Array.isArray(list) && list.length) ? String(list[0].where || list[0].hold) : ''; };
-    if (first(ov.jarls)) return ov.jarls[0].seat + ' of ' + first(ov.jarls);
-    if (first(ov.clash)) return ov.clash[0].seat + ' of ' + first(ov.clash) + ', held twice';
-    if (first(ov.stewardOf)) return 'Steward of ' + first(ov.stewardOf);
-    if (first(ov.courtOf)) return first(ov.courtOf) + ' Court';
-    if (first(ov.guardOf)) return 'Guard of ' + first(ov.guardOf);
-    if (Array.isArray(ov.toHold) && ov.toHold.length) return String(ov.toHold[0].role) + ', not held here';
-    // Staff hold no office, and settle any building as staff (#2551).
-    if (ov.staff) return 'staff, at any door';
-    return 'an office';
+  function list(x) { return Array.isArray(x) ? x : []; }
+  function officeHead(hold, title, sub) {
+    var court = K.groups.rows(false).filter(function (r) { return r.key === 'court:' + hold; })[0];
+    var head = el('div', 'office-head'), words = el('div');
+    head.appendChild(K.groups.logo(court || {key: '', name: title}, 44));
+    words.appendChild(el('div', 'sheet-name head', title));
+    words.appendChild(el('div', 'dim', sub));
+    head.appendChild(words);
+    return K.line.apply(null, [head, null].concat(Array.prototype.slice.call(arguments, 3)));
   }
-  /* A card saying an office this person holds, and what it lets them do. */
-  function officeHeld(wrap, title, desc) {
-    var card = el('div', 'card mine');
-    var head = el('div', 'name', title);
-    head.appendChild(el('span', 'tag', 'held'));
-    card.appendChild(head);
-    card.appendChild(el('div', 'desc', desc));
-    wrap.appendChild(card);
-    return card;
+  function officeTabs(o, add) {
+    if (list(o.toHold).length || list(o.clash).length) add('office', 'Your office', 'Your office');
+    if (o.steward) { add('office-door', 'Door', 'Steward'); add('office-board', 'Notice board', 'Steward'); }
+    if (Array.isArray(o.jails)) add('office-jail', 'Jail cells', 'Guard');
+    if (Array.isArray(o.courtBoxes)) add('office-box', 'Drop box', 'Court member');
   }
-  function officeCourtBoxes(boxes){
-    var card=el('div','card');card.appendChild(el('div','name','Court drop boxes'));
-    boxes.forEach(function(box){
-      card.appendChild(el('div','name',box.where));
-      if(box.rent!==null)card.appendChild(el('div','desc','Rent gold · '+box.rent));
-      box.rows.forEach(function(row){officeRow(card,row.count+' '+row.what,row.who+(row.forName?' · For '+row.forName:''),[]);});
-      if(!box.rows.length)card.appendChild(el('div','desc','No visible drop-offs.'));
-      card.appendChild(el('div','desc','Take it at the board.'));
-      if(box.records.length){
-        var details=el('details','card');details.appendChild(el('summary','','Records'));
-        box.records.forEach(function(row){details.appendChild(el('div','desc',[row.who,row.act,row.count,row.what,row.note].filter(Boolean).join(' · ')));});card.appendChild(details);
-      }
-    });
-    return card;
+
+  /* An office is one character's (Patrick, 16 Oct): take it here. A role two accounts hold acts for neither (15 Oct). */
+  function yours() {
+    var o = K.officePage() || {};
+    K.show(
+      list(o.toHold).map(function (t) {
+        return K.sheet(String(t.role || t.office), t.by ? 'held by ' + t.by + ', another of your characters' : 'held by none of your characters yet', [
+          el('div', 'desc', 'An office is one character\u2019s. Hold it here and it is this one\u2019s.'),
+          K.line(K.press('Hold it here', function () {
+            K.ask('Hold ' + t.role + ' with this character?', t.by ? t.by + ' gives it up.' : 'Your other characters stay ordinary.', 'Hold it here', function () {
+              K.officeSay('/office hold ' + t.office + ' ' + t.hold);
+            });
+          }, 'primary'))]);
+      }),
+      list(o.clash).map(function (c) {
+        return K.sheet(c.seat + ' of ' + (c.where || c.hold) + ', held twice', '', [el('div', 'desc', 'Another Discord account has the ' + c.seat + ' of ' + (c.where || c.hold) +
+          ' role too, so neither of you acts as ' + c.seat + ' until staff take it from all but one. Staff have been told.')]);
+      }));
   }
-  function drawOffice() {
-    var o = officePage();
-    if (!o) return;
-    var wrap = el('div', 'cards');
-    var list = function (x) { return Array.isArray(x) ? x : []; };
-    var town = function (h) { return String((h && (h.where || h.hold)) || ''); };
 
-    // The Jarl of a hold (#2551): from their Jarl role.
-    list(o.jarls).forEach(function (j) {
-      var where = town(j), seat = j.seat + ' of ' + where;
-      officeHeld(wrap, seat, 'This character is ' + seat + ', by your Discord role. Its seats, ' +
-        'guards and taxes are under ' + where + ' Court. The office is this character\'s; your other characters are ordinary.');
+  // ------------------------------------------------------------ the drop box --
+  function gold(n) { return K.number(n) + ' gold'; }
+  function search() { return K.search('Find an item or name', at.find, function (words) { at.find = words; K.draw(true); }); }
+  function records(box) {
+    var rows = list(box.records).filter(function (r) { return K.fits(at.find, [r.who, r.what, r.note, r.forName]); });
+    return rows.length ? K.table(['When', 'Who', 'Did', 'What'], rows.map(function (r) {
+      return [K.day(r.at), r.who, r.act === 'out' ? el('span', 'bad', 'took') : {in: 'put in', rent: 'marked rent paid', tax: 'paid as tax'}[r.act] || '',
+        [K.number(r.count) + ' ' + r.what, r.forName ? ', for ' + r.forName : '', r.note ? ', ' + r.note : '']];
+    })) : K.none(at.find ? 'Nothing by that' : 'Nothing yet');
+  }
+  function fares(box) {
+    if (!list(box.fares).length) return null;
+    var rows = [];
+    box.fares.forEach(function (f) {
+      var open = at.open === f.key;
+      rows.push({cells: [(open ? '\u25be ' : '\u25b8 ') + f.driver, f.rows.length + (f.rows.length === 1 ? ' fare' : ' fares'), gold(f.total)],
+        pick: function () { at.open = open ? '' : f.key; K.draw(true); }});
+      if (open) f.rows.forEach(function (r) { rows.push({on: true, cells: [el('span', 'dim under', r.route), el('span', 'dim', K.day(r.at)), K.number(r.count)]}); });
     });
+    return [K.heading('Fares'), K.table(['Driver', 'Fares', 'Total'], rows)];
+  }
+  function inside(box) {
+    var rows = list(box.rows).filter(function (r) { return K.fits(at.find, [r.who, r.what, r.forName, r.rentFor]); });
+    var rent = rows.filter(function (r) { return r.rent || r.kind === 'stall-rent'; }), rest = rows.filter(function (r) { return rent.indexOf(r) < 0; });
+    var coin = rest.filter(function (r) { return r.gold && !r.forName; }), things = rest.filter(function (r) { return coin.indexOf(r) < 0; });
+    return K.beside([
+      box.rent === null ? null : [K.heading('Rent'), rent.length ? K.table(['Who', 'For', 'Gold', 'When'], rent.map(function (r) { return [r.who, r.rentFor, K.number(r.count), K.day(r.at)]; })) : K.none('No rent in')],
+      fares(box),
+      coin.length ? [K.heading('Other gold'), K.pairs(coin.map(function (r) { return [r.who, gold(r.count)]; }))] : null
+    ], [K.heading('Parcels, letters and drop-offs'), things.length ? K.table(['What', 'How many', 'From', 'For', 'When'], things.map(function (r) {
+      return [r.what, K.number(r.count), r.who, r.forName || el('span', 'faint', 'the hold'), K.day(r.at)];
+    })) : K.none('Empty')]);
+  }
+  function dropBox() {
+    K.show.apply(null, list((K.officePage() || {}).courtBoxes).map(function (box) {
+      var kept = Array.isArray(box.records), on = kept && at.records;
+      return [
+        officeHead(box.hold, box.where + ' drop box', 'At the ' + box.where + ' board', box.gold === null || box.gold === undefined ? '' : K.stat('Gold: ' + K.number(box.gold)), K.stat('Take it at the board')),
+        K.line(K.chips([['in', 'In the box']].concat(kept ? [['records', 'Records, ' + box.records.length]] : []), on ? 'records' : 'in', function (k) { at.records = k === 'records'; K.draw(true); }), null, search()),
+        on ? records(box) : inside(box)];
+    }));
+  }
 
-    // An office this account's role gives that this character does not hold
-    // (#2551, Patrick, 16 Oct: an office is one character's). Hold it here.
-    list(o.toHold).forEach(function (t) {
-      var card = el('div', 'card');
-      card.appendChild(el('div', 'name', String(t.role || t.office)));
-      card.appendChild(el('div', 'desc', (t.by
-        ? 'Your account holds the ' + String(t.role) + ' role, and ' + String(t.by) + ', another of your characters, holds the office.'
-        : 'Your account holds the ' + String(t.role) + ' role, and none of your characters holds the office yet.') +
-        ' One character holds it. Press Hold it here to make it this one.'));
-      officeRow(card, '', '', [officeButton('Hold it here', '/office hold ' + String(t.office) + ' ' + String(t.hold),
-        'Press again to hold ' + String(t.role) + ' with this character')]);
-      wrap.appendChild(card);
-    });
-
-    // A Jarl role another account holds too: neither acts (Patrick, 15 Oct).
-    list(o.clash).forEach(function (c) {
-      var card = el('div', 'card');
-      card.appendChild(el('div', 'name', c.seat + ' of ' + town(c) + ', held twice'));
-      card.appendChild(el('div', 'desc', 'Another Discord account holds the ' + c.seat + ' of ' + town(c) + ' role too, so neither ' +
-        'of you acts as ' + c.seat + ' until staff take it from all but one. Staff have been told.'));
-      wrap.appendChild(card);
-    });
-
-    list(o.stewardOf).forEach(function (h) {
-      officeHeld(wrap, 'Steward of ' + town(h), 'The ' + h.seat + ' of ' + town(h) + ' made you its Steward. You end claims and ' +
-        'set rent at a door, move ' + town(h) + '\'s notice board, and take anything out of its drop box.');
-    });
-    list(o.courtOf).forEach(function (h) {
-      officeHeld(wrap, town(h) + ' Court', 'The ' + h.seat + ' of ' + town(h) + ' named you to its Court. You take anything ' +
-        'out of ' + town(h) + '\'s drop box and read its records.');
-    });
-    list(o.guardOf).forEach(function (h) {
-      officeHeld(wrap, 'Guard of ' + town(h), 'The ' + h.seat + ' of ' + town(h) + ' named you a guard. Every cell of ' +
-        String(h.jail || 'the jail') + ' opens for you, and the lock key at a cell door locks or unlocks it for ' +
-        'everybody else. At ' + town(h) + '\'s notice board you can take down any post, and you take anything out ' +
-        'of its drop box.');
-    });
-
-    // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any building.
-    if (o.staff && !(S.character && !S.character.creating)) {
-      officeHeld(wrap, 'Staff', 'Staff hold no office, but you end claims and set rent at any building, in any ' +
-        'hold or none. At a building whose hold you do not keep you act as staff, and every press goes in the ' +
-        'staff log with your name.');
+  K.css('#' + K.ID + ' .office-head{display:flex;align-items:center;gap:14px}#' + K.ID + ' td .under{padding-left:20px}');
+  K.share({officeHead: officeHead, officeTabs: officeTabs});
+  K.page({
+    name: 'office', views: {office: yours, 'office-box': dropBox},
+    left: function () { at = {find: '', records: false, open: ''}; },
+    // How long ago a door was opened runs on this machine's clock: it is no reason to draw the page again.
+    drawnFrom: function (t) {
+      return t.source !== 'office' ? null : {data: JSON.parse(JSON.stringify(S.office, function (key, v) { return key === 'openedAge' ? undefined : v; }))};
     }
-    // Where the world is, for staff (#513): propose, confirm and drop a move.
-    var legacy = !(S.character && !S.character.creating);
-    if (legacy && o.world) wrap.appendChild(officeWorld(o.world));
-    if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
-    if(o.steward&&o.buildings)wrap.appendChild(claimsList(o));
-    // The trade ships' ports and routes (#2700), staff only, while the ships are on.
-    if (legacy && o.ships) wrap.appendChild(officeShips());
-    if (legacy && o.staff) {
-      wrap.appendChild(rideCard());
-    }
-    // The trade carts' stops and roads (#3158), staff only, while the carts are on.
-    if (legacy && o.carts) wrap.appendChild(officeCarts());
-    if (o.steward) wrap.appendChild(officeBoards(o.boards,!!o.staff));
-    if(Array.isArray(o.jails))wrap.appendChild(officeJails(o.jails));
-    if(Array.isArray(o.courtBoxes))wrap.appendChild(officeCourtBoxes(o.courtBoxes));
-    // The company's terms, for staff (#512, #2695): propose, confirm and drop.
-    if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
-    S.elBody.appendChild(wrap);
-  }
-
-  K.share({officeSummary: officeSummary});
-  K.page({name: 'office', views: {office: function () {
-    S.elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its court and guards on ' +
-      'the court\'s own pages. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the ' +
-      'cells of their hold\'s jail. Staff hold no office, but end a claim and set the rent at any door, and have every staff ' +
-      'tool here; each press is logged for staff.'));
-    drawOffice();
-  }}});
+  });
 })();
