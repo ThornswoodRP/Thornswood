@@ -11,9 +11,11 @@
   lines without a heading.
 
   A page a builder writes (a docs/ path under "writes" or "writesOffChain"
-  in scripts/mods/content-tables.json) is held by its builder's own harness,
-  byte for byte, so it is not edited by hand here. Its contents come from
-  the builder (#6103).
+  in scripts/mods/content-tables.json) is held too, wherever it is on disk:
+  the builders lay their pages out with scripts/dev/DocSections.js or
+  doc_sections.py, so its parts and its Contents come from the builder and
+  are never edited by hand (#6103). The ones left out of git are built on
+  the box, so a checkout here holds only the committed ones.
 
   A page that fails names each heading its Contents lacks, as the link to
   paste. Read only.
@@ -50,7 +52,10 @@ yes('scripts/mods/content-tables.json names the docs its builders write (' + bui
 
 const files = walk(path.join(ROOT, 'docs'), [])
   .concat(fs.readdirSync(ROOT).filter((f) => /\.md$/i.test(f)).map((f) => path.join(ROOT, f)))
-  .map(rel).filter((r) => !isBuilt(r)).sort();
+  .map(rel).sort();
+const heldBuilt = files.filter(isBuilt);
+yes('the built pages on disk are held with the rest (' + heldBuilt.join(', ') + ')',
+  heldBuilt.indexOf('docs/NPC-POPULATION.md') >= 0 && heldBuilt.indexOf('docs/systems/cut-items.md') >= 0);
 
 // GitHub's anchor for a heading: lower case, punctuation but - and _ gone,
 // each space a hyphen; a repeated one gets -1, -2.

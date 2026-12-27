@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const root = path.join(__dirname, '..', '..');
 const gmPath = path.join(root, 'game', 'gamemode.js');
@@ -49,7 +50,7 @@ function killCount(check) {
 function killMatch(check) {
   if (check.indexOf('sabre cat') >= 0) return 'sabre cat';
   if (check.indexOf('bandit') >= 0) return 'bandit';
-  if (check.indexOf('draugr') >= 0) return 'draugr';
+  if (check.indexOf('skeleton') >= 0) return 'skeleton';
   if (check.indexOf('wolf') >= 0) return 'wolf';
   if (check.indexOf('bear') >= 0) return 'bear';
   if (check.indexOf('giant') >= 0) return 'giant';
@@ -79,18 +80,16 @@ assert.ok(docNames.indexOf('Supply') < 0 && docNames.indexOf('A dragon') < 0);
 
 function world(ranks) {
   const chosen = new Map();
-  const population = require('../../game/data/npc-population.json');
-  const compact = {keep:population.npcs.filter(r=>r.keep).map(r=>[r.ref,r.base,r.world||r.cell,r.pos,r.leash,
-    r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+  const compact = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
   const bodies = new Map(), ids = new Map();
   compact.keep.forEach((r,i)=>{
     ids.set(r[0],i+100);
     bodies.set(i+100,{ref:r[0],base:r[1],world:r[2],pos:r[3].slice(),race:r[12]+'Race',
       profileId:-1,isHuman:false,isDead:false,isServerControlled:true,lifeGeneration:0,runtimeLifeIdentity:'100'});
   });
-  const native = {getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>bodies.get(id).ref,
+  const native = standInEngine({getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>bodies.get(id).ref,
     getNpcAIState:id=>JSON.parse(JSON.stringify(bodies.get(id))),
-    get:(id,key)=>key==='baseDesc'?bodies.get(id).base:key==='worldOrCellDesc'?bodies.get(id).world:undefined};
+    get:(id,key)=>key==='baseDesc'?bodies.get(id).base:key==='worldOrCellDesc'?bodies.get(id).world:undefined});
   const killContracts = require('../../game/kill-contracts').createKillContracts({mp:native,population:compact,
     raceOf:id=>bodies.get(id).race,identity:actor=>'actor:'+actor});
   const inv = new Map();
@@ -108,6 +107,9 @@ function world(ranks) {
       return {v:1,cls,prof:saved.bladebinder || saved.wardweaver ? 'enchanter' : null,ranks:saved};
     },
     now: function () { return clock; },
+    // One swing in five at a gem's place gives the flawless gem (#9760). Held at
+    // the plain one here; test-1380-rare-mines.js checks the roll itself.
+    random: function () { return 0.99; },
     goldDesc: 'f:Skyrim.esm',
     load: function (actor) { return kept.has(actor) ? JSON.parse(kept.get(actor)) : undefined; },
     save: function (actor, rec) { kept.set(actor, JSON.stringify(rec)); },
@@ -171,7 +173,8 @@ const line = svc.lineup();
 assert.equal(line.supply, undefined);
 assert.equal(typeof svc.supply, 'undefined');
 assert.equal(JSON.stringify(line.scarce.map(function (row) { return row.name; })), JSON.stringify(doc.scarce.map(function (row) { return row[0]; })));
-assert.equal(JSON.stringify(line.scene.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
+const documentedScenes = line.scene.filter(function (row) { return row.kind === 'retrieval' || row.kind === 'kill'; });
+assert.equal(JSON.stringify(documentedScenes.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
 doc.scarce.forEach(function (cellsRow, index) {
   const row = line.scarce[index];
   assert.equal(row.who, cellsRow[1], row.name);
@@ -180,7 +183,7 @@ doc.scarce.forEach(function (cellsRow, index) {
   assert.equal(row.hours, hoursOf(cellsRow[4]), row.name);
 });
 doc.scene.forEach(function (cellsRow, index) {
-  const row = line.scene[index];
+  const row = documentedScenes[index];
   assert.equal(row.check, cellsRow[1], row.name);
   assert.equal(row.gold, Number(cellsRow[2]), row.name);
   assert.equal(row.hours, hoursOf(cellsRow[3]), row.name);
@@ -197,7 +200,7 @@ assert.equal(svc.offer(1, 'heartstone').ok, true);
 assert.equal(svc.mineRare(1, 'heart-a', { name: 'Heart Stone', ore: 'heart' }), 'This place is shut.');
 svc.walkAway(1, 'heartstone');
 assert.equal(svc.offer(1, 'gem').why, 'gem');
-assert.equal(svc.offer(1, 'gem', { gem: 'Diamond' }).ok, false);
+assert.equal(svc.offer(1, 'gem', { gem: 'Opal' }).ok, false);
 assert.equal(svc.offer(1, 'gem', { gem: 'Emerald' }).ok, true);
 svc.bindPlace('gem', { cells: { Emerald: 'barrow-1' } });
 cells['em-1'] = 'barrow-1';
@@ -299,7 +302,7 @@ assert.ok(gm.indexOf('noteKill(killerId, actorId)') >= 0, 'a death can count for
 assert.equal(box.touches(), 0);
 
 // The production quest rank adapter must not invoke the character reader
-// that migrates on a missing or failed read. Compile those actual functions;
+// that writes a fresh character on a missing or failed read. Compile those actual functions;
 // only their native storage and presentation dependencies are controlled.
 const characterBlock = gm.slice(gm.indexOf('// ==== thornswood character ===='), gm.indexOf('// ==== end thornswood character ===='));
 assert.ok(characterBlock.length > 0, 'production character block envelope');
@@ -324,14 +327,14 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   const writes = [];
   const rankContext = {
     CHAR_PROPERTY: 'thornswoodCharacter', RANK: ['novice', 'advanced', 'expert', 'master'],
-    mp: {
+    mp: standInEngine({
       get(actor, property) {
         if (property !== 'thornswoodCharacter') return null;
         if (sample === 'throw') throw Error('transient character read failure');
         return sample;
       },
       set(...args) { writes.push(args); }
-    },
+    }),
     P: {
       fresh: () => ({v: 1, ranks: {}}),
       rankOf: (state, key) => state && state.ranks && Object.hasOwn(state.ranks, key) ? state.ranks[key] : null
@@ -343,7 +346,7 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   rankContext.globalThis = rankContext;
   vm.createContext(rankContext);
   vm.runInContext(productionFunction('readState', 'actorId') + '\n' +
-    productionFunction('migrate', 'actorId, preview') + '\n' + productionFunction('stateOf', 'actorId'), rankContext);
+    productionFunction('fresh', 'actorId, preview') + '\n' + productionFunction('stateOf', 'actorId'), rankContext);
   rankContext.__thornswoodCharacter = {
     PROPERTY: 'thornswoodCharacter',
     rankOf: vm.runInContext('(' + characterRank[1] + ')', rankContext)
@@ -353,7 +356,7 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   const readRank = vm.runInContext('(' + rankAdapter + ')', rankContext);
   const gate = vm.runInContext('({classKey:"miner",rank:"novice"})', rankContext);
   const qualified = rules.allows(gate, readRank(91));
-  assert.equal(writes.length, 0, 'quest eligibility never migrates or writes progression on a read');
+  assert.equal(writes.length, 0, 'quest eligibility never writes progression on a read');
   const expected = !!(sample && sample.v === 1 && sample.cls==='miner' && sample.ranks && ['master', 'novice'].includes(sample.ranks.miner));
   assert.equal(qualified, expected, 'only canonical saved rank entries and chosen class qualify');
 }

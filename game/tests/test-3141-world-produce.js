@@ -30,6 +30,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const BOM = new RegExp('^' + String.fromCharCode(0xFEFF));
@@ -84,16 +85,19 @@ for (const name of ['GATHER_UNRANKED', 'CROP_RULES', 'CHURNS', 'CHICKEN_NESTS', 
 }
 if (harvests && harvests.unranked) {
   const missing = [], twice = [];
+  // The roots are Update.esm's. The fishing plugin's records are in the world
+  // (#9886), so each of them has its owner like any other.
+  const ccRoot = b => /:Update\.esm$/.test(b) && /^cc/.test(String(harvests.unranked[b].editorId || ''));
   for (const base of Object.keys(harvests.unranked)) {
     const row = harvests.unranked[base];
-    if (/^cc/.test(String(row.editorId || ''))) { continue; }
+    if (ccRoot(base)) { continue; }
     if (!owners[base]) { missing.push(base + ' ' + row.editorId); }
     else if (owners[base].length > 1) { twice.push(base + ' ' + owners[base].join('+')); }
   }
   yes('every record the pass left unranked has an owner by name, Creation Club aside' +
       (missing.length ? ': ' + missing.join(', ') : ''), missing.length === 0);
   yes('and only one' + (twice.length ? ': ' + twice.join(', ') : ''), twice.length === 0);
-  const cc = Object.keys(harvests.unranked).filter(b => /^cc/.test(String(harvests.unranked[b].editorId || '')));
+  const cc = Object.keys(harvests.unranked).filter(ccRoot);
   yes('the Creation Club roots are on no list (' + cc.length + ')',
       cc.length === 3 && cc.every(b => !owners[b] && src.indexOf("'" + b + "'") === -1));
 }
@@ -154,7 +158,8 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
   const ALLOW = { thornswoodAllow: true };
   let api = null;
   try {
-    api = new Function('globalThis', 'idOf', 'log', 'ALLOW', "'use strict';\n" + parts.join('\n') +
+    api = new Function('globalThis', 'idOf', 'log', 'ALLOW', "'use strict';\n" +
+                       'function withinResourceReach() { return true; }\n' + parts.join('\n') +
                        '\nreturn { isWorldProduce: isWorldProduce, worldProduce: worldProduce };')(
       g, idOf, function () { logs.push(Array.prototype.join.call(arguments, ' ')); }, ALLOW);
   } catch (e) { console.log('      would not build: ' + e.message); }
@@ -249,12 +254,12 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
     0x20: { type: 'INGR', fields: [] },
     0x600: { type: 'LVLI', fields: [] }
   };
-  const mp = {
+  const mp = standInEngine({
     lookupEspmRecordById: function (id) {
       return records[id] ? { record: records[id], toGlobalRecordId: function (l) { return l; } } : null;
     },
     getDescFromId: function (id) { return id.toString(16) + ':Test.esp'; }
-  };
+  });
   const logs = [];
   let listItems = null;
   try {

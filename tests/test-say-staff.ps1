@@ -30,7 +30,9 @@
        labelled notice: staff, with the text on gh's standard input; -Check
        reads where the bot is from its comments and the labels; -Unsay puts
        the label notice: take back on; a bad -From, a long notice and an
-       issue filed without the label each say so.
+       issue filed without the label each say so. With ssh but no bridge
+       token (#5149: the bridge answers 401) it goes the same way, and with
+       no gh either it stops naming the token, never running ssh.
     5. Grant-BoxAccess.ps1: a notices key's line is taken only through the
        bridge and only runs say-staff.ps1 as its own name; -List reads that
        back; the box change stops with nothing changed when say-staff.ps1 is
@@ -291,11 +293,15 @@ process.exitCode = r.status === null ? 1 : r.status;
     [IO.File]::WriteAllText($standIn, ($sshHead + $sshBody), $enc)
     Put-StandIn $bin 'ssh' $standIn
     Remove-Item Env:THORNSWOOD_NOTICE_KEY_B64, Env:THORNSWOOD_NOTICE_TOKEN -ErrorAction SilentlyContinue
+    # ssh goes only with a bridge token here (#5149): one made up for the
+    # stand-in, which never sends it anywhere.
+    $boxToken = 'harness-' + ('t' * 40)
     function SayStaff([string[]]$a) {
         $path = $env:PATH
         $env:PATH = $bin + [IO.Path]::PathSeparator + $path
+        $env:THORNSWOOD_BOX_TOKEN = $boxToken
         try { $out = @(& $shell -NoProfile -NonInteractive -File $say @a -VpsHost 'box.invalid' -VpsUser 'Administrator' 2>&1 | ForEach-Object { "$_" }) }
-        finally { $env:PATH = $path }
+        finally { $env:PATH = $path; Remove-Item Env:THORNSWOOD_BOX_TOKEN -ErrorAction SilentlyContinue }
         return [pscustomobject]@{ Out = ($out -join "`n"); Code = $LASTEXITCODE }
     }
     Fresh
@@ -438,6 +444,31 @@ else { no('gh: Not Found (HTTP 404)'); }
     Yes '  and done is exit 0' ($g.Code -eq 0 -and $g.Out -match 'the bot deleted its post')
     $g = ThroughGitHub @('-Check', '5300') (Issue 'closed' @('notice: staff', 'notice: take back')) (Said @('The notice was not said yet, and now it never is.'))
     Yes '  and withheld is exit 0' ($g.Code -eq 0 -and $g.Out -match 'never posted')
+
+    # ---- 4d. ssh here but no bridge token (#5149) ---------------------------
+    # A cloud thread with ssh and the cloud's box key but no bridge token:
+    # the bridge answers 401 to ssh, so the notice goes on the board, and
+    # with no gh either it stops saying the token is missing. No token in the
+    # environment, and the token file named is one that is not there.
+    function NoToken([string[]]$a, [string[]]$dirs) {
+        Remove-Item -LiteralPath $argsFile, $ghCalls, $ghBody, $ghNoLabel -ErrorAction SilentlyContinue
+        $path = $env:PATH
+        $env:PATH = ($dirs -join [IO.Path]::PathSeparator)
+        $env:THORNSWOOD_BOX_TOKEN_FILE = Join-Path $tmp 'no-such-token'
+        Remove-Item Env:THORNSWOOD_BOX_TOKEN -ErrorAction SilentlyContinue
+        try { $out = @(& $shell -NoProfile -NonInteractive -File $say @a -VpsHost 'box.invalid' -VpsUser 'Administrator' 2>&1 | ForEach-Object { "$_" }) }
+        finally { $env:PATH = $path; Remove-Item Env:THORNSWOOD_BOX_TOKEN_FILE -ErrorAction SilentlyContinue }
+        return [pscustomobject]@{
+            Out = ($out -join "`n"); Code = $LASTEXITCODE
+            Body = $(if (Test-Path -LiteralPath $ghBody) { ConvertFrom-Json ([IO.File]::ReadAllText($ghBody)) } else { $null })
+        }
+    }
+    $n = NoToken @('-Text', $text) @($bin, $bin2)
+    Yes 'ssh here but no bridge token: the notice goes on the board, and ssh is never run' (
+        $n.Code -eq 0 -and $n.Out -match 'filed #5300' -and $n.Body -and $n.Body.body -eq $text -and -not (Test-Path -LiteralPath $argsFile))
+    $n = NoToken @('-From', 'claude', '-Text', $text) @($bin)
+    Yes '  and with no gh either it stops, naming the missing token, and runs nothing' (
+        $n.Code -eq 1 -and $n.Out -match 'no bridge token' -and -not (Test-Path -LiteralPath $argsFile))
 
     # ---- 5. Grant-BoxAccess.ps1's notices key ------------------------------
     $gast = $asts[$grantPath]

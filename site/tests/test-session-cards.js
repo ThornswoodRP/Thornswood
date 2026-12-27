@@ -1,56 +1,28 @@
 /*
   test-session-cards.js
 
-  The /sessions page groups by person, not by session.
+  The Play sessions page: a group a person, whoever was heard from last at
+  the top, closed until it is opened, with that person's sessions in it as a
+  table, newest first, and one session's logs behind its Logs button.
 
-  Asked for by Patrick on 22 September: one card a person, closed showing the
-  Discord name, the id, total playtime and when they last played, and open
-  showing every session they have had. The note column came off at the same
-  time.
+  The parts worth a test are the ones that can be quietly wrong and still look
+  right:
 
-  The arithmetic on that closed card is the part worth a test, because it is
-  the part that can be quietly wrong and still look right:
+    - a session with no character never reached either world, so it is never
+      said to have been on Main or Dev;
+    - a session with no end says so, and is only said to be playing while
+      that is likely;
+    - the filters show what they claim to, and the page says how many of all
+      the sessions are on it;
+    - a closed group says when that person last played and that a session of
+      theirs crashed, so nobody has to open it to find out, and it stays open
+      or closed as it was left when a new session comes in.
 
-    - total playtime counts only the sessions that reported an END. A row with
-      no end carries no minutes, so counting it would make the hours disagree
-      with the session count on the same card. The same rule the week's totals
-      already use, for the same reason.
-    - the NEWEST name wins. Somebody who changed their Discord name should show
-      the name they have now, not the one they had on their first session.
-    - a row with no Discord id makes no card at all, rather than a card with an
-      empty heading.
+  This runs the hub as it ships (tests\fixtures\hub-page.js).
 
-  This lifts the real functions out of the shipped page by text, so a rename
-  fails loudly rather than testing a copy of the logic.
-
-  Read only. It opens one file and runs no server.
+  Read only. It runs no server.
 */
-const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in site\tests\, the repository is two folders up
-const fs = require('fs');
-const path = require('path');
-
-// The hub as it reaches the browser. Its script and style moved out of
-// index.html into hub.js and hub.css in #1479 (no inline script or style
-// under the content security policy), so its functions are read in hub.js and
-// its rules in hub.css.
-const PAGE = path.join(REPO_DIR, 'site', 'public', 'hub.js');
-const src = ['index.html', 'hub.css', 'hub.js'].map(function (f) {
-  return fs.readFileSync(path.join(REPO_DIR, 'site', 'public', f), 'utf8');
-}).join('\n');
-
-function grab(name) {
-  const at = src.indexOf('function ' + name);
-  if (at < 0) throw new Error('site/public/hub.js has no function ' + name);
-  const b = src.indexOf('{', at);
-  let d = 0;
-  for (let i = b; i < src.length; i++) {
-    if (src[i] === '{') d++;
-    else if (src[i] === '}') { d--; if (d === 0) return src.slice(at, i + 1); }
-  }
-  throw new Error('unbalanced braces reading ' + name);
-}
-
-eval([grab('forMins'), grab('sessionAt'), grab('sessionOpen'), grab('sessionPeople')].join('\n'));
+const hubPage = require('../../tests/fixtures/hub-page');
 
 let pass = 0, fail = 0;
 const yes = (what, c) => {
@@ -58,116 +30,169 @@ const yes = (what, c) => {
   else { fail++; console.log('FAIL  ' + what); }
 };
 
-/* Newest first, which is the order drawSessions sorts into before it calls
-   sessionPeople. The grouping relies on that for the name rule. */
+const HOUR = 3600000, NOW = Date.now();
+const mk = (o) => Object.assign({
+  who:'1', name:'Djinn', profile:7, version:'1.1.79', channel:'main',
+  start:NOW - 2 * HOUR, end:NOW - HOUR, minutes:60, session:'s1'
+}, o);
+
+(async () => {
 const rows = [
-  { who:'111', name:'Djinn',   start:5000, end:5000 + 60 * 60000, minutes:60, profile:7, version:'1.1.77', channel:'dev'  },
-  { who:'222', name:'Patrick', start:4000, end:4000 + 30 * 60000, minutes:30, profile:9, version:'1.1.77', channel:'main' },
-  { who:'111', name:'',        start:3000, end:0,                 minutes:0,  profile:7, version:'1.1.76', channel:'main' },
-  { who:'111', name:'OldName', start:2000, end:2000 + 90 * 60000, minutes:90, profile:7, version:'1.1.75', channel:'main' },
-  { who:'333', name:'Tester',  start:0,    end:1000,              minutes:15, profile:0, version:'',       channel:'main' }
-].sort((a, b) => sessionAt(b) - sessionAt(a));
+  mk({ session:'older', name:'Lydia', start:NOW - 9 * HOUR, end:NOW - 8 * HOUR, minutes:150, keep:true, keptBy:'Aela' }),
+  mk({ session:'dev', name:'Farkas', channel:'dev', start:NOW - 3 * HOUR }),
+  mk({ session:'main', name:'Aela', start:NOW - 2 * HOUR }),
+  mk({ session:'stuckM', who:'2', profile:0 }), mk({ session:'stuckD', who:'2', profile:0, channel:'dev' }),
+  mk({ session:'stuckU', who:'2', profile:0, channel:'', version:'' }),
+  mk({ session:'red', trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log' }),
+  mk({ session:'yellow', trouble:'an update did not install', troubleAt:'warn' }),
+  mk({ session:'noend', start:NOW - 50 * HOUR, end:0, minutes:0 }),
+  mk({ session:'now', name:'Vilkas', who:'9', start:NOW - 0.5 * HOUR, end:0, minutes:0 })
+];
+const hub = await hubPage({ path:'/sessions', data:{ sessions:rows, records:{ names:{ 7:'Bjorn' } } },
+  answer:(at) => at.startsWith('/api/session-logs') ? { status:200, body:{ session:'main', client:{}, server:[], chat:[] } } : undefined }).ready();
+const open = (h, who) => h.press('[data-person="' + who + '"]');
+yes('every group is closed when the page opens, with no session of theirs drawn',
+    hub.all('.person').length === 3 && !hub.all('.person').some((d) => d.hasAttribute('open')) && hub.all('[data-logs]').length === 0);
+['1', '2', '9'].forEach((who) => open(hub, who));
+const row = (sid) => hub.all('tr').filter((r) => r.querySelector('[data-logs="' + sid + '"]'))[0];
+const at = (sid, head) => row(sid).querySelectorAll('td').filter((c) => c.getAttribute('data-label') === head)[0].textContent.trim();
+const order = hub.all('[data-logs]').map((b) => b.dataset.logs);
 
-const people = sessionPeople(rows);
+yes('one row a session', order.length === rows.length);
+yes('newest first in a person\'s group', order[0] === 'now' && order.indexOf('main') < order.indexOf('dev') && order.indexOf('dev') < order.indexOf('older'));
+yes('a row says as whom, and its Logs button whose', at('main','Character') === 'Bjorn' && /^Logs: Aela, /.test(row('main').querySelector('[data-logs]').getAttribute('aria-label')));
+yes('and how long, in hours and minutes', at('older','For') === '2 h 30 min');
+yes('under a minute says so', hub.win.forMins(0.5) === 'under a minute');
+yes('a session just begun with no end is playing', at('now','Stopped') === 'playing' && at('now','For') === '30 min');
+yes('one from days ago with no end says its end was not sent, and no length', at('noend','Stopped') === 'not sent' && at('noend','For') === '');
+yes('there is no note column', hub.html('page').indexOf('>Note<') < 0);
 
-yes('one entry per person, not per session', people.length === 3);
-yes('ordered by who played most recently', people[0].who === '111' && people[1].who === '222');
+/* ---- where a session got to --------------------------------------------- */
+yes('a session with a character on main reads Main', at('main','Where') === 'Main');
+yes('a session with a character on dev reads Dev', at('dev','Where') === 'Dev');
+yes('one that never picked a character reads Main Launcher', at('stuckM','Where') === 'Main Launcher');
+yes('or Dev Launcher', at('stuckD','Where') === 'Dev Launcher');
+yes('or plain Launcher where the build was not reported', at('stuckU','Where') === 'Launcher');
 
-const d = people.find(p => p.who === '111');
-yes('every one of that person\'s sessions is kept', d.rows.length === 3);
-yes('total playtime adds only the ended sessions, 60 + 90', d.mins === 150);
-yes('the open session is counted separately, not as zero minutes', d.open === 1);
-yes('the newest name wins over the older one', d.name === 'Djinn');
-yes('last played is the newest session', d.last === 5000);
+/* ---- what went wrong ----------------------------------------------------- */
+// The line under a row, when the row has one.
+const under = (sid) => { const all = hub.all('tr'), next = all[all.indexOf(row(sid)) + 1]; return next && /\btold\b/.test(next.className) ? next : null; };
+const pills = (sid) => (under(sid) ? under(sid).querySelectorAll('.pill') : []).map((p) => p.textContent.trim()).join();
+const words = (sid) => (under(sid) ? under(sid).textContent.replace(/\s+/g, ' ').trim() : '');
+yes('a crashed session says crash', pills('red') === 'crash');
+yes('an update or load order failure says would not play', pills('yellow') === 'would not play');
+yes('a clean session says neither', pills('main') === '');
+yes('and what went wrong is said in words under the row', words('red') === 'crash the game crashed' && words('yellow') === 'would not play an update did not install');
+yes('a held session says who holds it', words('older') === 'held by Aela');
 
-const t = people.find(p => p.who === '333');
-yes('a session with no start still dates the card from its end', t.last === 1000);
-yes('a person with one session reads one session', t.rows.length === 1);
+/* ---- all of a session's logs, from its row ------------------------------- */
+yes('each row has its own Download all, named for whose and when', hub.all('[data-zip]').length === rows.length &&
+    /^Download all: Aela, /.test(row('main').querySelector('[data-zip]').getAttribute('aria-label')));
 
-yes('a row with no Discord id makes no card',
-    sessionPeople([{ who:'', name:'x', start:1, end:2, minutes:1 }]).length === 0);
+/* ---- the logs button ----------------------------------------------------- */
+yes('logs are not fetched with the page', !hub.calls.some((c) => c.path.startsWith('/api/session-logs')));
+hub.press('[data-logs="main"]'); await hub.settle();
+yes('and are asked for one session at a time, by its id and whose it is',
+    hub.calls.filter((c) => c.path.startsWith('/api/session-logs')).map((c) => c.path).join() === '/api/session-logs?session=main&who=1');
+yes('they open in a popup with a download for all of them', !!hub.popup() && !!hub.id('logzip'));
+hub.press('[data-close]');
+yes('the page never calls the note endpoint', !hub.calls.some((c) => c.path.indexOf('/api/session-note') >= 0));
 
-yes('150 minutes reads as hours on the card', forMins(150) === '2.5 hours');
-yes('under a minute says so', forMins(0.5) === 'under a minute');
+/* ---- the page says what it is hiding ------------------------------------- */
+yes('the page says how many of all the sessions it shows', hub.text('scount') === '3 people, 10 of 10 sessions');
+hub.pick('#sshow', 'bad'); await hub.settle();
+yes('a filter changes both the rows and the count', hub.all('[data-logs]').length === 1 && hub.text('scount') === '1 person, 1 of 10 sessions');
+hub.type('#sfind', 'zzzznope'); await hub.settle();
+yes('and a page with nothing on it still says of how many', /No sessions/.test(hub.text('sessionlist')) && hub.text('scount') === '0 people, 0 of 10 sessions');
 
-/* The note column is gone, and the endpoint it used is no longer reachable
-   from the page. If either comes back, this says so. */
-yes('the page has no note column', src.indexOf('<th>Note</th>') < 0);
-yes('the page never calls the note endpoint', src.indexOf('/api/session-note') < 0);
+/* ---- a group a person ---------------------------------------------------- */
+const four = [1, 2, 3, 4].map((n) => mk({ session:'d' + n, who:'4', name:'Dag', version:'1.0.' + n, minutes:1, start:NOW - (20 + n) * HOUR, end:NOW - (20 + n) * HOUR + 60000 }));
+const sessions = four.concat([
+  mk({ session:'long', who:'1', name:'Old Name', minutes:600, start:NOW - 40 * HOUR, end:NOW - 30 * HOUR }),
+  // Began before Bryn's and ended after: Aela's logs are the newer.
+  mk({ session:'a2', who:'1', name:'aela', minutes:300, start:NOW - 6 * HOUR, end:NOW - HOUR }),
+  mk({ session:'b1', who:'2', name:'Bryn <b>', minutes:20, start:NOW - 5 * HOUR, end:NOW - 4 * HOUR, trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log' }),
+  mk({ session:'b2', who:'2', name:'Bryn <b>', minutes:20, start:NOW - 3 * HOUR, end:NOW - 2 * HOUR }),
+  mk({ session:'c1', who:'3', name:'Zed', minutes:30, start:NOW - 8 * HOUR, end:NOW - 7 * HOUR, trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log' }),
+  mk({ session:'lost', who:'', name:'', minutes:1, start:NOW - 90 * HOUR, end:NOW - 89 * HOUR })]);
+const load = (o) => hubPage(Object.assign({ path:'/sessions', data:{ sessions } }, o)).ready();
+const g = await load();
+const people = () => g.all('[data-person]').map((x) => x.dataset.person).join();
+const line = (who) => g.one('[data-person="' + who + '"]').textContent.replace(/\s+/g, ' ');
+const logs = () => g.all('[data-logs]').map((b) => b.dataset.logs).join();
+const isOpen = (who) => g.one('[data-person="' + who + '"]').parentNode.hasAttribute('open');
 
-/* ---- what a session row says about where it got to ---------------------- */
-/*
-  A character is picked at the game's main menu, so a session with no
-  character never reached either world. Saying "main" for one of those puts a
-  session on the live server that was never on it, which is exactly what
-  somebody would later be asked to account for.
-*/
-// sessionTable names a row's characters through sessionChars (#4643), so the
-// two are lifted together.
-eval(grab('sessionTime') + '\n' + grab('sessionTable') + '\n' + grab('sessionChars'));
-const esc = s => String(s == null ? '' : s)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+yes('whoever has the most recent logs is at the top, by when a session ended (' + people() + ')', people() === '1,2,3,4,');
+yes('a group goes by the newest name its account gave', /aela/.test(line('1')) && !/Old Name/.test(line('1')));
+yes('a closed group says when they last played', line('1').indexOf('Last played ' + g.win.whenUtc(NOW - HOUR)) >= 0);
+yes('and how many sessions and how long in all', /Sessions 2\D/.test(line('1')) && /Time played 15 h 0 min/.test(line('1')));
+yes('a crash in the last session is marked on it', g.one('[data-person="3"]').querySelectorAll('.pill').map((p) => p.textContent).join() === 'crash');
+yes('and one in an earlier session is counted on it', g.one('[data-person="2"]').querySelectorAll('.pill').length === 0 && /Sessions 2, 1 crash/.test(line('2')));
+yes('a name is text and never a tag', /Bryn <b>/.test(line('2')));
+yes('a session with no account is on the page all the same', /no Discord account/.test(line('')));
 
-const onMain  = sessionTable([{ who:'1', profile:7, version:'1.1.78', channel:'main', start:1, end:2, minutes:5, session:'aaaaaaaa' }]);
-const onDev   = sessionTable([{ who:'1', profile:7, version:'1.1.78', channel:'dev',  start:1, end:2, minutes:5, session:'bbbbbbbb' }]);
-const stuckM  = sessionTable([{ who:'1', profile:0, version:'1.1.78', channel:'main', start:1, end:2, minutes:1, session:'cccccccc' }]);
-const stuckD  = sessionTable([{ who:'1', profile:0, version:'1.1.78', channel:'dev',  start:1, end:2, minutes:1, session:'dddddddd' }]);
-const stuckU  = sessionTable([{ who:'1', profile:0, version:'', channel:'', start:1, end:2, minutes:1, session:'eeeeeeee' }]);
+open(g, '2');
+yes('pressing one opens that person and nobody else, their newest session first', logs() === 'b2,b1' && isOpen('2') && !isOpen('1'));
+yes('and keeps the focus on what was pressed', g.focused().dataset.person === '2');
+g.win.take({ sessions: sessions.concat([mk({ session:'z9', who:'3', name:'Zed', start:NOW - 0.2 * HOUR, end:0, minutes:0 })]), me:g.win.S.me, level:g.win.S.level });
+g.win.fillSessions();
+yes('a new session moves its person to the top, playing now, and leaves who is open as they were',
+    people() === '3,1,2,4,' && /playing now/.test(line('3')) && /Time played 42 min/.test(line('3')) && logs() === 'b2,b1' && isOpen('2'));
+open(g, '2');
+yes('pressing it again closes it', logs() === '' && !isOpen('2'));
+g.win.take({ sessions, me:g.win.S.me, level:g.win.S.level }); g.win.fillSessions();
 
-yes('a session with a character on main reads main', onMain.indexOf('>main<') >= 0);
-yes('a session with a character on dev reads dev', onDev.indexOf('>dev<') >= 0);
+const sorted = (by) => { g.pick('#ssort', by); return people(); };
+yes('most played goes by the hours', sorted('most').indexOf('1,2,3,4') === 0);
+yes('most sessions by how many', sorted('count').indexOf('4,1,2,3') === 0);
+yes('most gone wrong by how many went wrong, then who played last', sorted('wrong').indexOf('2,3,1,4') === 0);
+yes('name goes A to Z whatever the case', sorted('name').indexOf('1,2,4,') === 0);
+yes('and last played puts it back', sorted('last') === '1,2,3,4,');
 
-/* The three that never reached a world, told apart as far as the row allows. */
-yes('stuck on the main build reads Main Launcher', stuckM.indexOf('>Main Launcher<') >= 0);
-yes('stuck on the dev build reads Dev Launcher', stuckD.indexOf('>Dev Launcher<') >= 0);
-yes('stuck with no build reported reads plain Launcher', stuckU.indexOf('>Launcher<') >= 0);
+open(g, '4');
+yes('somebody with more than three sessions has a search of their own', !!g.one('[data-mine="4"]'));
+g.type('[data-mine="4"]', '1.0.3');
+yes('it narrows theirs, says of how many, keeps the typing where it was and leaves everybody on the page',
+    logs() === 'd3' && /1 of 4/.test(g.text('sessionlist')) && g.focused().dataset.mine === '4' && g.focused().value === '1.0.3' && people() === '1,2,3,4,');
+g.type('[data-mine="4"]', ''); open(g, '4');
+open(g, '2');
+yes('and three or fewer have none', !g.one('[data-mine="2"]'));
+open(g, '2');
 
-yes('a stuck main session does NOT also claim the main world', stuckM.indexOf('>main<') < 0);
-yes('a stuck dev session does NOT also claim the dev world', stuckD.indexOf('>dev<') < 0);
-yes('a stuck session says which world it would have joined',
-    stuckM.indexOf('never reached the main world') >= 0);
-yes('and the unknown one says the build was not reported, rather than guessing',
-    stuckU.indexOf('the build was not reported') >= 0);
+g.type('#sfind', 'zed');
+yes('a search that leaves one person opens them', people() === '3' && isOpen('3') && logs() === 'c1');
+open(g, '3');
+yes('who can still be closed', !isOpen('3'));
+g.type('#sfind', 'old name');
+yes('an old name finds its person, and their group says it holds one of their two', isOpen('1') && logs() === 'long' && /Sessions 1 of 2/.test(line('1')));
+g.type('#sfind', '');
+yes('and with the search gone everybody is back, closed', people() === '1,2,3,4,' && logs() === '');
 
-/* ---- the logs button ---------------------------------------------------- */
-yes('every session offers More details', onMain.indexOf('More details') >= 0);
-yes('the button carries the session and the Discord id',
-    onMain.indexOf('data-s="aaaaaaaa"') >= 0 && onMain.indexOf('data-w="1"') >= 0);
-yes('the log row spans the whole table', onMain.indexOf('colspan="6"') >= 0);
-/* Matched on the dl class and the handler rather than the whole class
-   attribute, which changed when these were rebuilt on the site's own .btn
-   instead of a bespoke one. */
-yes('the page has a download control for a log',
-    src.indexOf('small dl') >= 0 && src.indexOf('button.dl') >= 0);
-yes('the controls use the site\'s own button and bar classes, not invented ones',
-    src.indexOf('class="tools"') < 0 && src.indexOf('btn small moreBtn') >= 0);
-yes('search boxes and pickers have a site-wide style at last',
-    src.indexOf('input[type=search],input[type=text]') >= 0);
-yes('logs are fetched per session, not with the page', src.indexOf('/api/session-logs?session=') >= 0);
+const week = () => g.text('sweek');
+yes('the last seven days are said: sessions, hours and people (' + week() + ')', week() === 'last seven days: 10 sessions, 16 h 15 min, 5 people');
+yes('there is no Reset with nothing to reset', g.id('sreset').hidden === true);
+g.type('#sfind', 'aela'); g.pick('#sshow', 'clean'); g.pick('#schan', 'main'); g.pick('#ssort', 'name');
+yes('the week and Reset follow what is asked for', week() === 'last seven days: 1 session, 5 h 0 min, 1 person' && g.id('sreset').hidden === false);
+g.press('#sreset');
+yes('Reset puts the search, both filters and the order back', people() === '1,2,3,4,' && g.id('sfind').value === '' && g.id('sshow').value === 'all' &&
+    g.id('schan').value === 'all' && g.id('ssort').value === 'last' && g.id('sreset').hidden === true && g.focused() === g.id('sfind'));
+const old = await load({ data:{ sessions:[mk({ start:NOW - 9 * 24 * HOUR, end:NOW - 9 * 24 * HOUR + 60000 })] } });
+yes('a week with nobody in it says so', old.text('sweek') === 'last seven days: no sessions');
 
-/* ---- one session coloured, never the whole card ------------------------- */
-const red = sessionTable([{ who:'1', profile:7, channel:'main', start:1, end:2, minutes:5,
-  session:'ffffffff', trouble:'the game crashed', troubleAt:'bad' }]);
-const yel = sessionTable([{ who:'1', profile:7, channel:'main', start:1, end:2, minutes:5,
-  session:'gggggggg', trouble:'an update did not install', troubleAt:'warn' }]);
-const fine = sessionTable([{ who:'1', profile:7, channel:'main', start:1, end:2, minutes:5,
-  session:'hhhhhhhh' }]);
+const linked = await load({ search:'?find=b1' });
+yes('a session linked from the board opens on its person with that session showing (#3155)',
+    linked.all('[data-person]').length === 1 && linked.all('[data-logs]').map((b) => b.dataset.logs).join() === 'b1');
 
-yes('a crashed session is the red row', red.indexOf('<tr class="bad">') >= 0);
-yes('an update or load order failure is the yellow row', yel.indexOf('<tr class="warn">') >= 0);
-yes('a clean session is neither', fine.indexOf('class="bad"') < 0 && fine.indexOf('class="warn"') < 0);
-yes('red says went wrong', red.indexOf('>went wrong<') >= 0);
-yes('yellow says would not play, not went wrong',
-    yel.indexOf('>would not play<') >= 0 && yel.indexOf('>went wrong<') < 0);
-yes('the reason is shown beside the tag', red.indexOf('the game crashed') >= 0);
+const many = await load({ data:{ sessions:Array.from({ length:450 }, (x, i) => mk({ session:'m' + i, start:NOW - (i + 2) * HOUR, end:NOW - (i + 1.5) * HOUR })) } });
+open(many, '1');
+yes('a long history is drawn 200 at a time', many.all('[data-logs]').length === 200 && /Show 200 more/.test(many.text('sessionlist')));
+many.press('[data-more="1"]'); many.press('[data-more="1"]');
+yes('until all of it is there', many.all('[data-logs]').length === 450 && !many.one('[data-more]'));
 
-/* The card itself must never be coloured: one bad evening out of forty does
-   not make a red person, and a red card buries the session worth reading. */
-yes('the person card has no colour rule of its own',
-    src.indexOf('.person.bad') < 0 && src.indexOf('.person.warn') < 0);
+const issuesHtml = hub.win.issuesHtml;
+const sessionMatches = hub.win.sessionMatches;
 
 /* ---- the launcher's own blockers and warnings --------------------------- */
-eval(grab('issuesHtml'));
 const withIssues = issuesHtml({
   issues: [
     { text:'SkyUI_SE.esp is not the server\'s copy', blocking:true, absent:false,
@@ -191,17 +216,10 @@ yes('a session with nothing wrong renders no issues block', issuesHtml({}) === '
   The risk here is a filter that hides something quietly. Every check below is
   about the page showing what it claims to show.
 */
-eval(grab('sessionMatches'));
-
-const mk = (o) => Object.assign({
-  who:'1', name:'Djinn', profile:7, version:'1.1.79', channel:'main',
-  start:1000, end:2000, minutes:5, session:'s1'
-}, o);
-
-const crashed = mk({ trouble:'the game crashed', troubleAt:'bad', troubleLine:'Uncaught TypeError: boom' });
+const crashed = mk({ trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log', troubleLine:'Uncaught TypeError: boom' });
 const wonting = mk({ trouble:'an update did not install', troubleAt:'warn' });
 const clean   = mk({});
-const openOne = mk({ end:0, minutes:0 });
+const openOne = mk({ start:1000, end:0, minutes:0 });
 const keptOne = mk({ keep:true });
 const onDevW  = mk({ channel:'dev' });
 const stuckOn = mk({ profile:0 });
@@ -214,12 +232,17 @@ yes('show=warn keeps only the would-not-play',
     sessionMatches(wonting,'','warn','all') && !sessionMatches(crashed,'','warn','all'));
 yes('show=any keeps both kinds of trouble and not the clean one',
     sessionMatches(crashed,'','any','all') && sessionMatches(wonting,'','any','all') && !sessionMatches(clean,'','any','all'));
-yes('show=clean keeps only the ones with nothing wrong',
-    sessionMatches(clean,'','clean','all') && !sessionMatches(crashed,'','clean','all'));
+yes('show=clean keeps only the ones nothing went wrong in',
+    sessionMatches(clean,'','clean','all') && !sessionMatches(crashed,'','clean','all') && !sessionMatches(wonting,'','clean','all'));
 yes('show=open keeps only a session that never reported an end',
     sessionMatches(openOne,'','open','all') && !sessionMatches(clean,'','open','all'));
 yes('show=kept keeps only what is held as evidence',
     sessionMatches(keptOne,'','kept','all') && !sessionMatches(clean,'','kept','all'));
+
+yes('show=now keeps only somebody likely still playing',
+    sessionMatches(rows[9],'','now','all') && !sessionMatches(openOne,'','now','all') && !sessionMatches(clean,'','now','all'));
+yes('show=unlooked keeps a crash until it is marked looked at',
+    sessionMatches(crashed,'','unlooked','all') && !sessionMatches(Object.assign({}, crashed, { looked:true }),'','unlooked','all'));
 
 yes('where=main keeps a session that reached the main world',
     sessionMatches(clean,'','all','main') && !sessionMatches(onDevW,'','all','main'));
@@ -241,15 +264,8 @@ yes('search that matches nothing keeps nothing', !sessionMatches(clean,'zzzznope
 yes('a search and a filter narrow together rather than either winning',
     sessionMatches(crashed,'djinn','bad','main') && !sessionMatches(wonting,'djinn','bad','main'));
 
-/* The page must always say what it is hiding, or a filter left on and an
-   empty server look identical and one of them is alarming. */
-yes('the page says how many are hidden', src.indexOf('Showing ') >= 0 && src.indexOf(' of ') >= 0);
-yes('and says so when a filter hides everything', src.indexOf('are hidden by the filters above') >= 0);
-
-/* One person's search is their own. */
-yes('a card keeps its own search, per Discord id', src.indexOf('SFIND.mine[') >= 0);
-yes('a card search only appears once there is enough to search', src.indexOf('n > 3') >= 0);
-
+})().catch((e) => yes('the harness ran to the end: ' + (e && e.stack || e), false)).then(() => {
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
+});

@@ -79,7 +79,7 @@
 
 .PARAMETER Layer
   A file that replaces the functions below that touch Windows. Only
-  tests\test-3807-inbound-rules.ps1 passes it.
+  scripts\tests\test-3807-inbound-rules.ps1 passes it.
 #>
 [CmdletBinding()]
 param(

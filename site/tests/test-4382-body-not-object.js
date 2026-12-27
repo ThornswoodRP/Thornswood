@@ -38,6 +38,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const SITE = path.resolve(process.argv[2] || path.join(ROOT, 'site', 'server.js'));
 const LIB = path.join(path.dirname(SITE), 'lib');
 const TEMP = process.env.THORNSWOOD_TEMP || os.tmpdir();
+// Unit imports may initialize the release feed. Use the same offline API
+// endpoint as the spawned fixture, including in the parent test process.
+process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
 
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
@@ -54,11 +57,11 @@ function fakeReq(text) {
   return r;
 }
 
-function post(port, where, text) {
+function post(port, where, text, extra) {
   return new Promise((ok) => {
     const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: where, agent: false,
-      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text),
-                 origin: 'http://127.0.0.1:' + port, host: '127.0.0.1:' + port } }, (res) => {
+      headers: Object.assign({ 'content-type': 'application/json', 'content-length': Buffer.byteLength(text),
+                 origin: 'http://127.0.0.1:' + port, host: '127.0.0.1:' + port }, extra || {}) }, (res) => {
       let buf = '';
       res.on('data', (d) => { buf += d; });
       res.on('end', () => ok({ status: res.statusCode, text: buf }));
@@ -72,19 +75,32 @@ function post(port, where, text) {
 (async function main() {
   // ---------------------------------------------------------------- A --
   console.log('A. bodyObject:');
-  const h = require(path.join(LIB, 'http.js'));
-  yes('lib/http.js gives bodyObject', typeof h.bodyObject === 'function');
-  if (typeof h.bodyObject === 'function') {
-    const got = await h.bodyObject(fakeReq('{"title":"a"}'), 100);
-    yes('an object comes back as it was sent', got && got.title === 'a');
-    for (const t of NOT_OBJECTS) {
-      let e = null;
-      try { await h.bodyObject(fakeReq(t), 100); } catch (x) { e = x; }
-      yes('the body ' + t + ' is refused as a body that is not JSON is (a SyntaxError)', e instanceof SyntaxError, e);
+  const unitDir = fs.mkdtempSync(path.join(TEMP, 'ts-4382-unit-'));
+  try {
+    // Loading http.js also loads the site's auth/config modules. Import only
+    // the isolated copy, so its first-start configuration stays in the fixture.
+    siteFiles.copy(unitDir, SITE);
+    fs.writeFileSync(path.join(unitDir, 'config.json'), JSON.stringify({
+      secret: crypto.randomBytes(32).toString('hex'),
+      passKey: crypto.randomBytes(32).toString('hex'),
+      password: crypto.randomBytes(24).toString('hex')
+    }));
+    const h = require(path.join(unitDir, 'lib', 'http.js'));
+    yes('lib/http.js gives bodyObject', typeof h.bodyObject === 'function');
+    if (typeof h.bodyObject === 'function') {
+      const got = await h.bodyObject(fakeReq('{"title":"a"}'), 100);
+      yes('an object comes back as it was sent', got && got.title === 'a');
+      for (const t of NOT_OBJECTS) {
+        let e = null;
+        try { await h.bodyObject(fakeReq(t), 100); } catch (x) { e = x; }
+        yes('the body ' + t + ' is refused as a body that is not JSON is (a SyntaxError)', e instanceof SyntaxError, e);
+      }
+      let big = null;
+      try { await h.bodyObject(fakeReq('{"title":"' + 'a'.repeat(200) + '"}'), 50); } catch (x) { big = x; }
+      yes('a body over the cap goes through as the BodyFailed it is, 413', !!big && big instanceof h.BodyFailed && big.status === 413, big);
     }
-    let big = null;
-    try { await h.bodyObject(fakeReq('{"title":"' + 'a'.repeat(200) + '"}'), 50); } catch (x) { big = x; }
-    yes('a body over the cap goes through as the BodyFailed it is, 413', !!big && big instanceof h.BodyFailed && big.status === 413, big);
+  } finally {
+    fs.rmSync(unitDir, { recursive: true, force: true });
   }
 
   // ---------------------------------------------------------------- B --
@@ -120,17 +136,21 @@ function post(port, where, text) {
 
     console.log('\nC. a body that is JSON but not an object:');
     for (const where of ['/api/report', '/api/ticket']) {
+      // The ticket door checks the bot's key, in its header, before it reads
+      // the body (#7921), so the shapes reach it with the key.
+      const keyed = where === '/api/ticket' ? { 'x-thornswood-key': botKey } : {};
       for (const t of NOT_OBJECTS) {
-        const r = await post(port, where, t);
+        const r = await post(port, where, t, keyed);
         yes(where + ' with the body ' + t + ' answers 400 (' + r.status + ')', r.status === 400, r.status + ': ' + r.text);
       }
     }
     yes('and the site logs no TypeError', !/TypeError/.test(said), said.split('\n').filter((l) => /TypeError/.test(l)).slice(0, 3).join('\n'));
 
     console.log('\nD. an object still reaches them:');
-    const wrong = await post(port, '/api/ticket', JSON.stringify({ key: 'not the key', title: 'a' }));
+    const wrong = await post(port, '/api/ticket', JSON.stringify({ key: botKey, title: 'a' }), { 'x-thornswood-key': 'not the key' });
     yes('/api/ticket with the wrong key is refused 401 (' + wrong.status + ')', wrong.status === 401, wrong.text);
-    const right = await post(port, '/api/ticket', JSON.stringify({ key: botKey, title: 'The door sticks', kind: 'help', by: 'Ada' }));
+    const right = await post(port, '/api/ticket', JSON.stringify({ key: botKey, title: 'The door sticks', kind: 'help', by: 'Ada' }),
+      { 'x-thornswood-key': botKey });
     yes('/api/ticket with the bot\'s key and a title is taken (' + right.status + ')', right.status === 200, right.text);
     const empty = await post(port, '/api/report', JSON.stringify({ title: '' }));
     yes('/api/report with an object and no title says what to put in (' + empty.status + ')',

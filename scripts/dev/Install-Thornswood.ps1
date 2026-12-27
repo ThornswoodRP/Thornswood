@@ -13,7 +13,9 @@
   By default the run ends by publishing a dev release: Ship.ps1 -Channel dev,
   which needs this machine's VPS access and signing
   (docs/guide/set-up-a-machine.md, "Setting up a machine"). It never
-  publishes to main. Ship sends no launcher (#4825), so the launcher is built
+  publishes to main. The Ship builds from the dev folder this machine
+  records (Setup-ShipMachine.ps1 -Channel dev -Root <folder>), not from the
+  play install this run installs into; -Root, when given, goes to both. Ship sends no launcher (#4825), so the launcher is built
   and put in place here either way. -NoShip only installs: the steps run, the
   launcher is built and put in place here, and nothing is published. A
   publish that does not finish stops the run with exit 1 (#4427).
@@ -99,15 +101,8 @@ $Skip = @($Skip | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEa
 
 if ($SkipBody) { $Skip += 'body' }
 
-# A launcher open on this install holds its own program, which the launcher
-# step below replaces, and that step came last: the content, the client and
-# the gamemode were already written when it closed the launcher, without
-# asking, and when the program could still not be written the run stopped
-# part way, the new game files beside the old launcher (#4758). So it is
-# looked for here, beside the Skyrim check, before any step writes: asked
-# about, closed on yes, and on no, or with nobody there to ask (-NoPause),
-# the run stops with nothing changed. Only a run whose steps write needs it;
-# the preflight alone writes nothing.
+# Ask before the first write. A failure at the final launcher step would
+# otherwise leave newer content beside the old program (#4758).
 $writes = @('content', 'client', 'gamemode', 'launcher' | Where-Object { (@($Only).Count -eq 0 -or $Only -contains $_) -and $Skip -notcontains $_ })
 if ($writes.Count -gt 0) {
     $open = Get-LauncherProcesses -Root $Root
@@ -127,9 +122,14 @@ if ($writes.Count -gt 0) {
             exit 1
         }
         $null = Stop-Launcher -Root $Root
-        if (@((Get-LauncherProcesses -Root $Root).Mine).Count -gt 0 -or -not (Test-LauncherExeWritable -Path $open.Exe)) {
+        if ((Get-LauncherProcesses -Root $Root).Mine.Count -gt 0) {
             Say "STOP. The launcher did not close, so nothing was changed. End Thornswood.exe in Task Manager, then run this again." 'Red'
             [void](Read-Host 'Enter to exit')
+            exit 1
+        }
+        if (-not (Test-LauncherExeWritable -Path $open.Exe)) {
+            Say 'STOP. The launcher file is still in use. Nothing was changed. Try again once it is free.' 'Red'
+            if (-not $NoPause) { [void](Read-Host 'Enter to exit') }
             exit 1
         }
     }
@@ -318,7 +318,15 @@ if ($publishing) {
         # happened. Which is the exact failure this block exists to prevent.
         $shipArgs = @{}
         $shipCmd = Get-Command $ship
-        if ($shipCmd.Parameters.ContainsKey('Root'))    { $shipArgs['Root'] = $Root }
+        # The folder this run installs into is the play install unless -Root
+        # named another, and a Ship builds from its own folder: the dev folder
+        # ship-roots.json records for this machine, with the dev build check
+        # that goes with it (Ship.ps1, Get-DevRootRefusal). Handing it the
+        # play install skipped both and built the dev release in the folder
+        # Patrick plays from (#4425; decided 15 Oct: the launchers he plays
+        # from stay apart from the build folders). So -Root goes on to Ship
+        # only when it was given here.
+        if ($PSBoundParameters.ContainsKey('Root') -and $shipCmd.Parameters.ContainsKey('Root')) { $shipArgs['Root'] = $Root }
         if ($shipCmd.Parameters.ContainsKey('NoPause')) { $shipArgs['NoPause'] = $true }
         # Never the live channel. Ship.ps1 defaults to main; docs/guide/release-to-dev.md
         # sends every ordinary change to the dev build first (#1171).

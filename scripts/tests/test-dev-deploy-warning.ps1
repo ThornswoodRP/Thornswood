@@ -397,7 +397,7 @@ try {
     Yes 'the deploy has one stop block to run' ($stopMatch.Success)
     if ($stopMatch.Success) {
         $stopText = "`$Task = 'thornswood-test-no-such-task'`r`n`$Root = '" + $box.Replace("'", "''") + "'`r`n`$port = " + $upPort + "`r`n" +
-                    $stopMatch.Value + "`r`nStopOurs`r`n'stopped'`r`n"
+                    ([regex]::Match($swapBlock, '(?ms)^function StopOurTask \{.*?^\}\r?$')).Value + "`r`n" + $stopMatch.Value + "`r`nStopOurs`r`n'stopped'`r`n"
         $standIns = @'
 function Stop-ScheduledTask { }
 function Stop-Process { 'stand-in asked to stop ' + ($args -join ' ') }

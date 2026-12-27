@@ -89,10 +89,10 @@
                        (TES5DamageFormula, worn ARMO and their enchantments),
                        worked again with half of it.
 
-  PRECISION. The client puts critical chance on the character and nothing
-  reads it. The server works out every blow in TES5DamageFormula, and there is
-  no critical hit in that sum at all. So the answer to a point put in
-  Precision says so, and nothing here calls a hit a critical one.
+  PRECISION. Critical chance is the engine's: TES5DamageFormula rolls it on
+  every blow (#9089). It counts a fifth of the number with a weapon and all
+  of it with bare fists, which the panel's "+2 critical chance" does not say,
+  so the answer to a point put in Precision does.
 
   NOTHING HERE IS A COMMAND (Patrick, 4 Oct: things people do are buttons and
   GUI, not chat commands). Font of Magic, the one perk a person starts, is the
@@ -158,7 +158,7 @@
     spellbreaker:      { name: 'Spellbreaker', skill: 'ward', share: 0.2,
                          say: '20% of the magicka in a spell that hits you is added to yours.' },
     fontofmagic:       { name: 'Font of Magic', skill: 'efficiency', every: DAY, seconds: 15, costOff: 100,
-                         say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on the K panel to start it.' },
+                         say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.' },
     tireless:          { name: 'Tireless', skill: 'endurance',
                          say: 'A sprint, a power attack and a shield bash cost half stamina.' },
     secondwind:        { name: 'Second Wind', skill: 'vigor', every: 5 * MINUTE,
@@ -174,8 +174,8 @@
                'archmagesvessel', 'leylineattunement', 'overcharge', 'spellbreaker', 'fontofmagic',
                'tireless', 'secondwind', 'windwalker', 'packmule', 'lethalaim'];
 
-  var CRIT_LINE = 'Critical chance is put on your character, and the game ignores it: the server ' +
-                  'works out what every blow deals and there is no critical hit in that.';
+  var CRIT_LINE = 'Critical chance counts for a fifth with a weapon and in full with your bare fists. ' +
+                  'A critical hit adds the weapon\'s critical damage, and a critical punch counts twice.';
 
   function plog() {
     var a = Array.prototype.slice.call(arguments);
@@ -694,7 +694,7 @@
     pending[target].push(e);
     if (!queued) {
       queued = true;
-      setTimeout((typeof guard === 'function') ? guard('perkHits', flush) : flush, 0);
+      setTimeout(guard('perkHits', flush), 0);
     }
   }
 
@@ -917,7 +917,7 @@
       push(actorId);
       tell(actorId, 'Font of Magic has run out.');
     };
-    setTimeout((typeof guard === 'function') ? guard('fontOfMagicEnd', end) : end, ms + 50);
+    setTimeout(guard('fontOfMagicEnd', end), ms + 50);
     fired(actorId, key);
     return { ok: true, line: 'Font of Magic: for 15 seconds, a spell costs nothing. It comes back in 24 hours.' };
   }
@@ -1001,8 +1001,8 @@
 
   /*
     What a point spent says once it is in: the perk the moment a sub-skill
-    fills, and, for Precision, every time, that the game ignores critical
-    chance. Nothing for any other point: the panel shows those.
+    fills, and, for Precision, every time, what critical chance is worth.
+    Nothing for any other point: the panel shows those.
   */
   function spendLine(s, skill) {
     var key = '';
@@ -1018,11 +1018,11 @@
   }
 
   if (g.__thornswoodPerkTimer) { clearInterval(g.__thornswoodPerkTimer); }
-  g.__thornswoodPerkTimer = setInterval((typeof guard === 'function') ? guard('perkTick', tick) : tick, TICK_MS);
+  g.__thornswoodPerkTimer = setInterval(guard('perkTick', tick), TICK_MS);
 
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
-    holds: holds, cheatDeath: cheatDeath, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
+    holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
     lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };
@@ -1042,5 +1042,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // A summoning cast makes its creature on the server (summons.ts, #9538).
+  var sm = globalThis.__thornswoodSummons;
+  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
 });
 

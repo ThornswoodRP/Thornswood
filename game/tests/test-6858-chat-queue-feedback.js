@@ -4,22 +4,24 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const source = fs.readFileSync(process.env.CHAT || path.join(__dirname, '../ui/thornswood-chat.js'), 'utf8');
 let pass = 0, fail = 0;
 function yes(name, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + name); ok ? pass++ : fail++; }
-const queued = 'Not connected yet, that is queued.';
-const overflow = 'Chat queue is full. The oldest waiting line was removed. This one is queued.';
+const queued = 'Thornswood Chat is not connected. That is queued.';
+const overflow = 'Thornswood Chat is not connected. The oldest waiting line was removed and this one is queued.';
 function page() {
   const notes = [], sockets = [], timers = [];
+  let shown = [];
   function Socket() { this.readyState = 0; this.sent = []; sockets.push(this); }
   Socket.prototype.send = function (raw) { this.sent.push(JSON.parse(raw)); };
   Socket.prototype.close = function () { this.readyState = 3; if (this.onclose) this.onclose(); };
   const win = {
     THORNSWOOD: { host: 'voice.test', port: 7778, profileId: 7, name: 'Traveller', token: 't', base: 'https://voice.test/voice' },
-    thornswoodChat: { add: parts => notes.push(parts.map(p => p.text).join('')) },
+    thornswoodChat: { add: parts => notes.push(parts.map(p => p.text).join('')),
+      waiting: rows => { shown = rows.map(parts => parts.map(p => p.text).join('')); } },
     skyrimPlatform: { sendMessage: function () {} }
   };
   vm.runInNewContext(source, { window: win, WebSocket: Socket, console,
     setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout: function () {},
     setInterval: function () { return 0; }, clearInterval: function () {} });
-  return { net: win.thornswoodNet, notes,
+  return { net: win.thornswoodNet, notes, shown: () => shown,
     up: function () {
       const socket = sockets[sockets.length - 1];
       socket.readyState = 1; socket.onopen();
@@ -39,7 +41,9 @@ for (const mode of ['typed', 'button', 'quiet']) {
     expected.push(press ? { t: 'chat', text, press: true } : { t: 'chat', text });
   }
   yes(mode + ': twenty waiting lines fit without a loss warning', p.net.state().queued === 20 && !p.notes.includes(overflow));
-  yes(mode + ': ordinary waiting notices remain unchanged', p.notes.filter(n => n === queued).length === 20);
+  yes(mode + ': each button is told it waits, once', p.notes.filter(n => n === queued).length === 10);
+  yes(mode + ': each typed line is shown waiting, in order, and no button is',
+    p.shown().join('|') === expected.filter(e => !e.press).map(e => 'Traveller: ' + e.text).join('|'));
   const oldNotes = p.notes.length, newest = 'PRIVATE NEWEST ' + mode;
   yes(mode + ': offline send keeps the existing false result', send(p, mode, newest) === false);
   expected.shift(); expected.push(mode === 'typed' ? { t: 'chat', text: newest } : { t: 'chat', text: newest, press: true });
@@ -49,6 +53,7 @@ for (const mode of ['typed', 'button', 'quiet']) {
   p.up();
   yes(mode + ': reconnect flushes the retained twenty exactly once in order with their marks', JSON.stringify(p.frames()) === JSON.stringify(expected));
   yes(mode + ': successful flush empties the queue', p.net.state().queued === 0);
+  yes(mode + ': and nothing is shown waiting any more', p.shown().length === 0);
 }
 {
   const p = page();

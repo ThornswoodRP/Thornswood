@@ -20,8 +20,11 @@
       (Where.ps1 ServerSettings), which Deploy-DevGamemode.ps1 sends, by
       their full plugins: the table counts no light plugin (#2577).
   A requested source that is missing, unreadable or disagrees with the table
-  is a FAIL. -VpsPath, -SettingsPath and -ServerRecordPath select fixtures;
-  without -Offline both manifests must read. Built settings are optional only
+  is a FAIL. This page is archived once the collection moves past revision 2,
+  so current live manifests and local settings are no longer default sources.
+  -Live explicitly compares the current manifests and local build, if present.
+  -VpsPath, -SettingsPath and -ServerRecordPath select fixtures;
+  when requested and without -Offline both manifests must read. Built settings are optional only
   when Where.ps1 names no file on this machine and none was requested.
 
   It also checks the page against itself (every rule it adds ties a plugin to
@@ -38,6 +41,7 @@ param(
     [string]$SettingsPath,
     [string]$ServerRecordPath,
     [switch]$Offline,
+    [switch]$Live,
     [switch]$SourcesOnly,
     # Where the fixtures are built. Default: the system temp folder.
     [string]$Scratch
@@ -196,9 +200,11 @@ Yes 'every held folder or file is named on a Held row of the loose files table' 
     $leaf = $leaf.Substring($leaf.LastIndexOf('\') + 1)
     -not @($heldRows | Where-Object { $_.Contains($leaf) }).Count }).Count -eq 0)
 $builtRows = 0
-foreach ($r in @($loose | Where-Object { $_ -match '\*\*Ours for now \(#1259\)\*\*' })) { $c = ($r -split '\|')[2].Trim(); if ($c -match '^\d+$') { $builtRows += [int]$c } }
-Yes ('the rows kept as ours until #1259 count the BodySlide builds Ship-Rules lists ({0} and {1})' -f $builtRows, $ShipBuiltUntil1259.Count) (
-    $builtRows -gt 0 -and $builtRows -eq $ShipBuiltUntil1259.Count)
+foreach ($r in @($loose | Where-Object { $_ -match '\*\*Built and shipped \(#4571\)\*\*' })) { $c = ($r -split '\|')[2].Trim(); if ($c -match '^\d+$') { $builtRows += [int]$c } }
+# The 122 kept as ours until #1259 are built and shipped since 14 Dec 2026, among
+# the outfits records\generated-outfits.txt lists.
+Yes ('the rows built and shipped since #4571 are the 122 kept as ours until #1259, among {0} outfits Ship-Rules ships' -f $ShipGeneratedOutfitFiles.Count) (
+    $builtRows -eq 122 -and $ShipGeneratedOutfitFiles.Count -gt $builtRows -and $loose -notmatch 'Ours for now \(#1259\)')
 $counted = 0
 foreach ($r in $loose) { $c = ($r -split '\|')[2].Trim(); if ($c -match '^\d+$') { $counted += [int]$c } }
 Yes ('the loose files table counts the 424 files measured on 29 September ({0})' -f $counted) ($counted -eq 424)
@@ -262,9 +268,13 @@ function Compare-Order([string]$label, [string[]]$truth) {
     Yes ("the page's order is $label's order, {0} plugins{1}" -f $truth.Count, $why) ($at -lt 0 -and $p.Waiting.Count -eq 0)
 }
 
+$currentCollection = Get-Content -LiteralPath (Join-Path $Repo 'records\collection.json') -Raw | ConvertFrom-Json
+$revisionTwo = $currentCollection.revision -eq 2
 $sources = 0
 if ($Offline) {
     Skip 'the servers: -Offline'
+} elseif (!$revisionTwo -and !$Live -and !$VpsPath) {
+    Skip "revision 2 is archived; the collection record is revision $($currentCollection.revision)"
 } else {
     $vpsPath = if ($VpsPath) { $VpsPath } else { Join-Path $Repo 'scripts\vps\vps.json' }
     $cfg = Get-Content -LiteralPath $vpsPath -Raw | ConvertFrom-Json
@@ -305,7 +315,9 @@ function Get-FullPlugins([string[]]$loadOrder, [string]$record) {
                         Where-Object { $_ -and -not (($null -ne $isLight) -and (& $isLight $_)) })
 }
 
-$settings = if ($SettingsPath) { $SettingsPath } else { & (Join-Path $Repo 'scripts\release\Where.ps1') ServerSettings }
+$settings = if ($SettingsPath) { $SettingsPath } elseif ($revisionTwo -or $Live) {
+    & (Join-Path $Repo 'scripts\release\Where.ps1') ServerSettings
+}
 if ($settings -and (Test-Path -LiteralPath $settings)) {
     try {
         $lo = [string[]]@(((Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json -ErrorAction Stop).loadOrder) | Where-Object { $_ })
@@ -367,14 +379,32 @@ finally {
 # #690: nothing the repository ships or deploys names Elysium Estate's old
 # plugin as something to load, and the old file is on its way out everywhere.
 function RepoText([string]$rel) { return [IO.File]::ReadAllText((Join-Path $Repo $rel), [Text.Encoding]::UTF8) }
-# The gamemode is gamemode.js and the tables it reads from game\gamemode-tables (#5191).
-$gmText = (@(RepoText 'game\gamemode.js') + @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\gamemode-tables') -Filter *.json -File |
-            Sort-Object Name | ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) })) -join "`n"
-Yes 'no gamemode table keys a record to ElysiumEstateSSE.esp' (-not ($gmText -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp'))
+# A clean checkout has the gamemode and its checked-in inputs. The box's
+# separate content build supplies the compiled table files (#5191).
+$gmText = RepoText 'game\gamemode.js'
+$generated = Join-Path $Repo 'game\gamemode-tables'
+$tables = if (Test-Path -LiteralPath $generated -PathType Container) {
+    @(Get-ChildItem -LiteralPath $generated -Filter *.json -File)
+}
+if ($tables) {
+    $gmText = (@($gmText) + @($tables | Sort-Object Name |
+        ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) })) -join "`n"
+} else {
+    Skip 'generated gamemode tables: a built content checkout is needed'
+}
+Yes 'no available gamemode code or table keys a record to ElysiumEstateSSE.esp' (-not ($gmText -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp'))
 $dataHits = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\data') -Filter *.json -File |
               Where-Object { [IO.File]::ReadAllText($_.FullName) -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp' } | ForEach-Object Name)
 Yes ('no game\data table keys a record to ElysiumEstateSSE.esp' + $(if ($dataHits) { ' (' + ($dataHits -join ', ') + ')' })) ($dataHits.Count -eq 0)
-Yes 'the gamemode still knows Elysium Estate, by the collection''s plugin' ($gmText -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+if ($tables) {
+    Yes 'the gamemode still knows Elysium Estate, by the collection''s plugin' ($gmText -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+} else {
+    $collectionOrder = (RepoText 'records\load-order.json' | ConvertFrom-Json).loadOrder
+    Yes 'the authoring records keep the collection''s Elysium Estate plugin' (
+        $collectionOrder -contains 'ElysiumEstate.esp' -and
+        $collectionOrder -notcontains 'ElysiumEstateSSE.esp' -and
+        (RepoText 'game\data\station-sites.json') -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+}
 $required = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\required-data') -File | ForEach-Object Name)
 Yes 'game\required-data no longer carries ElysiumEstateSSE.esp' ($required -notcontains 'ElysiumEstateSSE.esp')
 $rulesText = RepoText 'scripts\release\Ship-Rules.ps1'

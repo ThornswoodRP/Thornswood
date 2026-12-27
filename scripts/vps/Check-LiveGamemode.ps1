@@ -58,6 +58,8 @@ function Head($m) {
 
 $Here = $PSScriptRoot
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 $local = Join-Path $Here '..\..\game\gamemode.js'
@@ -78,12 +80,15 @@ Head 'There'
 # command. Deploy-Server.ps1 has done it this way since 17 September.
 # $ProgressPreference or PowerShell wraps the answer in CLIXML progress records.
 # The tables' tree is worked out there by GamemodeId.ps1's own function, sent
-# with the question, so both ends count it the same way.
+# with the question, so both ends count it the same way. It goes with every
+# function it calls (Get-ThornswoodFunctionText, Send-Script.ps1): sent alone,
+# its call to Get-ThornswoodGamemodeBlob had nothing behind it on the box
+# (#9668).
 $remoteTables = Join-Path (Split-Path -Parent $Remote) 'gamemode-tables'
 $remoteStamp = Join-Path (Split-Path -Parent $Remote) 'thornswood-build.json'
-# Only the function, not the file's comments, so the line ssh carries stays
+# Only the functions, not the file's comments, so the line ssh carries stays
 # short of cmd.exe's 8191 characters.
-$script = 'function Get-ThornswoodTablesTree {' + "`n" + (Get-Command Get-ThornswoodTablesTree).Definition + "`n}`n" + @"
+$script = (Get-ThornswoodFunctionText 'Get-ThornswoodTablesTree') + @"
 `$ProgressPreference = 'SilentlyContinue'
 `$tree = Get-ThornswoodTablesTree '$remoteTables'
 `$stamp = '||'
@@ -98,8 +103,8 @@ if (Test-Path -LiteralPath '$Remote') {
   (Get-FileHash -LiteralPath '$Remote' -Algorithm SHA256).Hash + '|' + `$f.Length + '|' + `$f.LastWriteTimeUtc.ToString('s') + '|' + `$tree + '|' + `$stamp
 } else { 'MISSING|||' + `$tree + '|' + `$stamp }
 "@
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-$answer = (Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1) -join ''
+$farLine = Get-ThornswoodFarCommand -Script $script
+$answer = (Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" $farLine } 2>&1) -join ''
 if ($LASTEXITCODE -ne 0) {
   Say "  could not reach the server: $answer" 'Yellow'
   if (-not $NoPause) { [void](Read-Host 'Enter to exit') }
@@ -120,7 +125,9 @@ if ($remoteHash -eq 'missing') {
   exit 1
 }
 
-Say ("  $Remote  {0:N0} bytes" -f [int64]$parts[1])
+$size = 0L
+if ($parts.Count -gt 1 -and [int64]::TryParse($parts[1].Trim(), [ref]$size)) { Say ("  $Remote  {0:N0} bytes" -f $size) }
+else { Say "  $Remote  its size did not read: the server answered '$($answer.Trim())'" 'Yellow' }
 Say "  $remoteHash"
 if ($parts.Count -gt 2 -and $parts[2]) { Say "  written $($parts[2]) UTC" 'DarkGray' }
 if ($remoteTree) { Say "  $remoteTables  git tree $remoteTree" } else { Say "  $remoteTables is not there" 'Yellow' }

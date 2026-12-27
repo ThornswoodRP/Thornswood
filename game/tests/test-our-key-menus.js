@@ -1,528 +1,326 @@
 // test-our-key-menus.js
 //
-// P opens the party window and not the game's magic menu, / opens the chat,
-// J shuts the game's journal as soon as it is up, and a panel of ours that
-// holds the keyboard has a cursor. Issues 957 and 958.
+// A key of ours is ours alone: / opens the chat with a slash in it and no
+// skill tree, a panel a person put on J or P opens with no game's journal or
+// magic menu behind it, the look prompt's P asks and leaves Quick Magic shut,
+// and Escape opens the Esc menu, once, and is Skyrim's after that.
 //
-// Patrick on dev, 28 September (launcher 1.1.102.4, pack 20260928-2029-dev):
-// "The / to chat doesn't work", "P doesn't open party it opens magic",
-// "J now opens the vanilla journal first", and "Journal doesn't make your
-// cursor appear so I have to click F6". His front log for that session:
-//   20:37:41.881 / seen, but StatsMenu is open
-//   20:38:37.659 key 25 seen, but MagicMenu is open
-//   20:39:27.207 J: the game's journal opened 37ms after the press and was
-//                gone 41ms after it was shut
-//   20:39:27.221 J: the game's journal took the cursor with it, raised it
-//                again for ours
-// and no cursor after that last line until F6.
+// Patrick, 24 September: "when you press j to open your journal it only opens
+// our journal and not the vanilla skyrim jounral in the background of our
+// journal"; 27 September, "can we also make / pull up the text chat and enter
+// slash and not the vanilla skyrims skill tree thingg"; on #1016, 28
+// September: "Don't accept the flash make the game client change." Issues 957,
+// 958 and 1016.
 //
-// WHAT THIS RUNS. The real text of thornswood-front.js: the focus arbiter
-// (claims down to the typing section), everything from
-// the J block to the key handler (the J block, ourKeyMenu, the / block) and
-// the key handler. Under them is a pretend game in the order that log shows:
-//   - the game takes the key first. The menu it opens (Journal for J, Quick
-//     Magic for P, Quick Stats for /) is in its menu stack, and raising the
-//     cursor for itself, before the plugin hears the key;
-//   - that menu's menuOpen reaches the plugin opts.eventLag frames later
-//     (37ms in the log, two to five frames);
-//   - a closeMenu is a hide the UI does next frame, and the closing menu
-//     takes the cursor down with it whoever else wanted it;
-//   - opts.cursorLate: the game takes the cursor down once more that many
-//     frames after its menu went, which is what left Patrick with none after
-//     the J block's one repair;
+// WHAT THIS RUNS. The real text of thornswood-front.js: the focus arbiter, the
+// Esc menu's block with the client's key list, the tab keys and the key
+// handler. Under them is a pretend game:
+//   - the game's menu opener has a press before any plugin hears it, and opens
+//     its menu then, unless the client's list has that key under the name the
+//     game gave the press and none of the menus named with it is up (the
+//     fork's MenuOpenKeyBlocks::ShouldBlock);
+//   - every menu the game ever opens is counted, so one that is shut again in
+//     the same frame still fails;
 //   - browser.setFocused(true) raises the Cursor Menu only when it is not up
 //     already, and setFocused(false) lowers it only when focus raised it
-//     (BrowserApiTilted.cpp in the fork);
-//   - since #2384 the fork also shows the Cursor Menu again, on the next UI
-//     pass, when it closes under a focus that is still up (the Cursor Menu's
-//     own close event, CursorFocus.h). The plugin no longer lowers and
-//     raises focus to get it back.
+//     (BrowserApiTilted.cpp in the fork); since #2384 the fork shows it again
+//     when it closes under a focus that is still up (CursorFocus.h), so the
+//     plugin never lowers and raises focus to get it back.
+// The chat page's focusInput is run in a stand-in page, because the slash has
+// to be typed the way React hears it.
 //
-// Run it against the code before the change with FRONT=<that file>: the P,
-// / and cursor scenarios fail there.
-//
-// Read only.
+// FRONT=<file> runs another copy of the plugin. Read only.
+'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = process.env.FRONT ||
-            path.join(__dirname, '..', '..', 'game', 'plugins', 'thornswood-front.js');
-const CR = String.fromCharCode(13);
-const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+const ROOT = path.join(__dirname, '..', '..');
+function read(p) { return fs.readFileSync(p, 'utf8').replace(/\r/g, ''); }
+const src = read(process.env.FRONT || path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
+const bridge = read(path.join(ROOT, 'game', 'ui', 'thornswood-bridge.js'));
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }
   else { fail++; console.log('FAIL  ' + what); }
 }
-
-function between(start, end) {
-  const a = src.indexOf(start);
-  if (a < 0) { return null; }
-  const b = src.indexOf(end, a + start.length);
-  return b < 0 ? null : src.slice(a, b);
+function cut(first, last, past) {
+  const a = src.indexOf(first), b = a < 0 ? -1 : src.indexOf(last, a + first.length);
+  yes('the plugin has ' + first.trim().slice(0, 60), a >= 0 && b >= 0);
+  return a < 0 || b < 0 ? '' : src.slice(a, b + (past ? last.length : 0));
 }
+const names = require('../../tests/fixtures/front-keys.js')(src);
+const looks = require('../../tests/fixtures/look-actions.js')(src);
+const arbiter = cut('  const claims = {};', '  // ---------------------------------------------------------------- typing --');
+const menuBlock = cut('  // >>> esc menu: begin >>>', '\n  function commandKeyPressed() {');
+const command = cut('  function commandKeyPressed() {', '\n  }\n', true);
+const tabs = cut('  let menuAvailableTabs = [];', '\n    return true;\n  }\n', true);
+const inFront = cut('  function personInFront() {', '\n  }\n', true) + cut('  function openOn(who, tab) {', '\n  }\n', true);
+const offered = cut('  const SETTINGS_OFFERED = ', '  })();\n', true);
+const keys = cut("  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n', true);
+const decls = (src.match(/^  (?:const|let) (?:[A-Z]+_)*KEY\b[^;\n]*;|^  const ESC = \d+;/gm) || []).join('\n');
+yes('#2384: nothing lowers and raises focus to bring the cursor back',
+    !/keepCursor|raised it again/.test(src) && !/setFocused\(false\);\s*sp\.browser\.setFocused\(true\)/.test(src));
+yes('no menu of the game\'s is shut after it opened: the client keeps the key instead',
+    !/JOURNAL_MENU|statsOnSlash|magicOnP/.test(src));
 
-const KEYS_OPEN = "  sp.on('buttonEvent', guard('keys', (e) => {";
-const SHUT = '\n  }));\n';
-const TYPING = '  // ---------------------------------------------------------------- typing --';
-const J_MARK = '  // ------------------------------------------------ J is our journal alone --';
-const arbiter = between('  const claims = {};', TYPING);
-const middle = between(J_MARK, KEYS_OPEN);
-const ka = src.indexOf(KEYS_OPEN);
-const kb = ka < 0 ? -1 : src.indexOf(SHUT, ka);
-const keys = (ka >= 0 && kb >= 0) ? src.slice(ka, kb + SHUT.length) : null;
-
-yes('the focus arbiter is in the plugin', arbiter !== null);
-yes('the J block, the / block and the rest up to the key handler are in the plugin', middle !== null);
-yes('the key handler is in the plugin', keys !== null);
-yes('#2384: no keepCursor, and nothing in the plugin calls it',
-    !/keepCursor|CURSOR_TRIES|CURSOR_AGAIN_MS|cursorTries/.test(src));
-yes('#2384: no lower and raise of focus to bring the cursor back, and no log line for one',
-    !/raised it again/.test(src) &&
-    !/setFocused\(false\);\s*sp\.browser\.setFocused\(true\)/.test(src));
-
-const JOURNAL = 'Journal Menu', MAGIC = 'MagicMenu', STATS = 'StatsMenu', CURSOR = 'Cursor Menu';
-/*
-  The keys as the plugin declares them: every `const ..._KEY` and ESC at the
-  top of its scope, in its order, read through the plugin's own iniNumber from
-  a Thornswood.ini that is empty unless a case gives it lines. Read from the
-  plugin rather than typed here (#1652): a typed copy kept the friend key on G
-  after #529 moved it to Y, so the harness pressed a key the plugin no longer
-  reads.
-*/
-const KEY_DECLS = (src.match(/^  (?:const|let) (?:[A-Z]+_)*KEY\b[^;\n]*;|^  const ESC = \d+;/gm) || []).join('\n');
-const INI_AT = src.indexOf('  function iniNumber(text, key, fallback) {');
-const INI_NUMBER = INI_AT < 0 ? '' : src.slice(INI_AT, src.indexOf('\n  }\n', INI_AT) + 4);
-function keyPrelude(iniText) {
-  return 'const ini = ' + JSON.stringify(iniText || '') + ';\n' + INI_NUMBER + KEY_DECLS + '\n';
-}
-yes('the plugin reads its keys through iniNumber', INI_NUMBER !== '' && KEY_DECLS !== '');
-const KEY = INI_NUMBER === '' ? {} : new Function(keyPrelude('') + 'return { ' +
-  (KEY_DECLS.match(/(?:const|let) \w+/g) || []).map(function (d) { d = d.replace(/^(?:const|let) /, ''); return d + ': ' + d; }).join(', ') + ' };')();
-
-const J = KEY.JOURNAL_KEY, P = KEY.PARTY_KEY, SLASH = KEY.COMMAND_KEY, ESC = KEY.ESC, K = KEY.SKILLS_KEY;
-yes('the plugin declares every key the handler reads', !!keys &&
-    (keys.match(/\b(?:[A-Z]+_)*KEY\b|\bESC\b/g) || []).every(function (k) { return typeof KEY[k] === 'number'; }));
-const MENU_FOR = { 'Journal': JOURNAL, 'Quick Magic': MAGIC, 'Quick Stats': STATS, 'Pause': JOURNAL };
+const ESC = 1, P = 25, J = 36, K = 37, B = 48, SLASH = 53;
+const MENU_FOR = { 'Journal': 'Journal Menu', 'Quick Magic': 'MagicMenu', 'Quick Stats': 'StatsMenu', 'Pause': 'Journal Menu' };
 
 function rig(opts) {
   opts = opts || {};
-  const clock = { t: 7000000 };
-  const game = {
-    frame: 0, open: {}, ui: [], closing: [], tasks: [], shut: [], history: [],
-    focus: false, cursorByFocus: false, cursorTakes: [], cursorBack: [],
-    controls: Object.assign({ 36: 'Journal', 1: 'Pause', 25: 'Quick Magic', 53: 'Quick Stats' }, opts.controls || {})
-  };
-  const page = { pending: [], shown: {}, typed: [] };
-  const logs = [], threw = [];
+  const w = { t: 7000000, open: {}, opened: [], tasks: [], focus: false, byFocus: false, typed: [], said: [], threw: [],
+              list: {}, calls: 0, panel: '', asked: [], held: {},
+              controls: Object.assign({ 36: 'Journal', 1: 'Pause', 25: 'Quick Magic', 53: 'Quick Stats' }, opts.controls || {}) };
   const handlers = {};
-
-  function later(frames, task) { game.tasks.push({ due: game.frame + frames, task: task }); }
-
-  // The game puts a menu up at once, raising the cursor for itself, and
-  // tells the plugins opts.eventLag frames later.
-  function gameOpens(menu, page_) {
-    if (game.open[menu]) { return; }
-    game.open[menu] = page_ || true;
-    game.history.push({ menu: menu, page: page_, openedAt: game.frame, closedAt: -1 });
-    if (!game.open[CURSOR]) { game.open[CURSOR] = true; }
-    later(opts.eventLag === undefined ? 2 : opts.eventLag, ['menuOpen', { name: menu }]);
-  }
-  function gameCloses(menu) {
-    if (!game.open[menu]) { return; }
-    delete game.open[menu];
-    game.history.forEach(function (h) { if (h.menu === menu && h.closedAt < 0) { h.closedAt = game.frame; } });
-    cursorGone();
-    if (opts.cursorLate) { game.cursorTakes.push(game.frame + opts.cursorLate); }
-    later(0, ['menuClose', { name: menu }]);
-  }
-
-  // The Cursor Menu taken down by something that is not our focus. The fork
-  // (#2384) answers it from the close event: shown again next pass while
-  // focus is still up.
-  function cursorGone() {
-    if (!game.open[CURSOR]) { return; }
-    delete game.open[CURSOR];
-    game.cursorByFocus = false;
-    if (game.focus) { game.cursorBack.push(game.frame + 1); }
-  }
-
+  const CURSOR = 'Cursor Menu';
+  (opts.menus || []).forEach(function (m) { w.open[m] = true; });
+  function tell(what) { w.tasks.push(['browserMessage', { arguments: ['thornswood-front', what] }]); }
   const sp = {
+    Game: { getPlayer: function () { return null; } },
     on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
-    Ui: { isMenuOpen: function (n) { return !!game.open[n]; } },
-    Utility: { isInMenuMode: function () { return Object.keys(game.open).some(function (k) { return k !== CURSOR; }); } },
-    TESModPlatform: { closeMenu: function (n) { game.shut.push(n); game.ui.push(['hide', n]); } },
-    Input: {
-      getMappedKey: function (control) {
-        for (const k in game.controls) { if (game.controls[k] === control) { return Number(k); } }
-        return -1;
-      },
-      getNumKeysPressed: function () { return 0; },
-      isKeyPressed: function () { return false; }
+    Ui: { isMenuOpen: function (n) { return !!w.open[n]; } },
+    Utility: { isInMenuMode: function () { return Object.keys(w.open).some(function (n) { return n !== CURSOR; }); } },
+    Input: { getMappedKey: function () { return -1; }, getNumKeysPressed: function () { return 0; },
+             isKeyPressed: function (c) { return !!w.held[c]; } },
+    setMenuOpenKeyBlocked: opts.oldClient ? undefined : function (control, code, on, except) {
+      w.calls++;
+      if (on) { w.list[control + ':' + code] = except.slice(); } else { delete w.list[control + ':' + code]; }
     },
     browser: {
-      isFocused: function () { return game.focus; },
-      isVisible: function () { return true; },
-      setVisible: function () { },
+      isFocused: function () { return w.focus; }, isVisible: function () { return true; }, setVisible: function () { },
       setFocused: function (v) {
-        v = !!v;
-        if (game.focus === v) { return; }
-        game.focus = v;
-        if (v) {
-          if (!game.open[CURSOR]) { game.open[CURSOR] = true; game.cursorByFocus = true; }
-        } else if (game.cursorByFocus) {
-          delete game.open[CURSOR];
-          game.cursorByFocus = false;
-        }
+        if (w.focus === !!v) { return; }
+        w.focus = !!v;
+        if (v) { if (!w.open[CURSOR]) { w.open[CURSOR] = true; w.byFocus = true; } }
+        else if (w.byFocus) { delete w.open[CURSOR]; w.byFocus = false; }
       }
     }
   };
-
-  function tell(what) { later(0, ['browserMessage', { arguments: ['thornswood-front', what] }]); }
-
-  const T = {
-    ready: true,
-    js: function (s) {
-      const delay = opts.pageDelay === undefined ? 1 : opts.pageDelay;
-      const m = /thornswood(Party|Journal)\.toggle/.exec(s);
-      if (m) { page.pending.push({ due: game.frame + delay, panel: m[1].toLowerCase() }); }
-      return true;
-    }
-  };
-  const say = function (t) { logs.push(String(t)); };
-  const guard = function (name, fn) {
-    return function () {
-      try { return fn.apply(null, arguments); }
-      catch (e) { threw.push(name + ': ' + (e && e.stack ? e.stack : e)); return undefined; }
-    };
-  };
-
-  const prelude =
-    'let keysSeen = 0, sawAnyKey = true;\n' +
-    'function rememberKey() { }\n' +
-    'function wantTyping(on, fill) { typed.push([on, fill]); }\n' +
-    'function lookVerb() { }\n' +
-    'function tellServer() { }\n' +
-    'function log() { }\n' +
-    'function moldPress() { return false; }\n' +
-    // The sleep key is the mold's, on a person (#1603). Nobody is looked at here.
-    'function sleepPress() { return false; }\n' +
-    // Hand over the letter (#1595), Activate on somebody you carry a letter
-    // for. Nobody is looked at here; test-1595-deliver.js has the press.
-    'function deliverPress() { return false; }\n' +
-    // P on somebody not in your party asks them in (#1629). opts.asks puts
-    // such a person under the crosshair; test-1629-party-gui.js has the ask.
-    'function partyPress() { ' +
-    (opts.asks ? 'say("asked the person looked at"); return true;' : 'return false;') + ' }\n' +
-    // The same key in the inventory (#1384); no inventory is open here.
-    'function repairPress() { return false; }\n' +
-    'function furniturePress() { return false; }\n' +
-    'function arrangePress() { return false; }\n' +
-    // The lock key, X, since #1472, asked only for its own scan code. What it
-    // does is test-lock-keypress.js's business.
-    'function lockPress() { return false; }\n' +
-    // Tend their wounds (#1383), X on a hurt person, and Tend your wounds,
-    // H in the inventory. Nobody is looked at and no inventory is open
-    // here; test-1383-treatments.js has what they do.
-    'function treatPress() { return false; }\nfunction treatSelfPress() { return false; }\n' +
-    // A warrior's maneuver key (#1386), 9, scan code 10, which nothing here
-    // presses. test-1386-warrior.js has what it does.
-    'function maneuverKeyPressed() { }\n' +
-    // The help key (#1633), F7, scan code 65, which nothing here presses.
-    // test-1633-help-panel.js has what it does.
-    'function helpKeyPressed() { }\n' +
-    // K on a person a Master could take on (#1634), asked ahead of K; nobody
-    // is looked at here. test-1634-apprentice-gui.js has what it does.
-    'function apprenticePress() { return false; }\n' +
-    keyPrelude('');
-  const api = new Function('sp', 'say', 'T', 'Date', 'guard', 'typed',
-    prelude + arbiter + '\n' + middle + '\n' + keys +
-    '\nreturn { claims: claims, applyFocus: applyFocus };')(
-    sp, say, T, { now: function () { return clock.t; } }, guard, page.typed);
-
-  // The plugin's main browserMessage handler, the lines that move the claims.
-  sp.on('browserMessage', function (event) {
-    const w = event.arguments[1];
-    const m = /^(party|journal):(opened|closed)$/.exec(w);
-    if (m) { T.claimFocus(m[1], m[2] === 'opened'); }
-  });
-
-  function fire(ev, data) { (handlers[ev] || []).forEach(function (fn) { fn(data); }); }
-
-  function frame() {
-    game.frame++;
-    clock.t += 7;   // 144 frames a second
-    game.ui.splice(0).forEach(function (m) { if (m[0] === 'hide') { gameCloses(m[1]); } });
-    if (game.cursorTakes.length && game.cursorTakes[0] <= game.frame) {
-      game.cursorTakes.shift();
-      cursorGone();
-    }
-    if (game.cursorBack.length && game.cursorBack[0] <= game.frame) {
-      game.cursorBack.shift();
-      if (game.focus && !game.open[CURSOR]) { game.open[CURSOR] = true; game.cursorByFocus = true; }
-    }
-    fire('update');
-    // The tick: applyFocus.
-    api.applyFocus();
-    const due = game.tasks.filter(function (t) { return t.due <= game.frame; });
-    game.tasks = game.tasks.filter(function (t) { return t.due > game.frame; });
-    due.forEach(function (t) { fire(t.task[0], t.task[1]); });
-    game.closing.splice(0).forEach(gameCloses);
-    page.pending = page.pending.filter(function (p) {
-      if (p.due > game.frame) { return true; }
-      page.shown[p.panel] = !page.shown[p.panel];
-      tell(p.panel + ':' + (page.shown[p.panel] ? 'opened' : 'closed'));
-      return false;
-    });
-  }
-
-  const h = {
-    game: game, page: page, logs: logs, threw: threw, api: api, takeCursor: cursorGone,
-    press: function (code) {
-      if (game.focus) {
-        if (code === ESC) {
-          ['party', 'journal'].forEach(function (p) {
-            if (page.shown[p]) { page.shown[p] = false; tell(p + ':closed'); }
-          });
-        }
-        return;
-      }
-      const control = game.controls[code] || '';
-      const menu = MENU_FOR[control];
-      if (menu) {
-        // The game's own key toggles its own menu. A closing menu is still
-        // open through its close animation, so it goes after the plugin has
-        // heard the key.
-        if (game.open[menu]) { game.closing.push(menu); }
-        else { gameOpens(menu, control === 'Pause' ? 'System' : control); }
-      }
-      later(0, ['buttonEvent', { code: code, userEventName: control, isDown: true, isUp: false }]);
-      later(0, ['buttonEvent', { code: code, userEventName: control, isDown: false, isUp: true }]);
+  const T = { ready: true, js: function (code) { new Function('window', code)(page); return true; } };
+  const page = {
+    thornswoodMenu: {
+      open: function () { if (!w.panel) { w.panel = 'where they left it'; tell('menu:opened'); } },
+      inFront: function (who, key) { page.thornswoodMenu.openTab(key); },
+      openTab: function (key) { if (!w.panel) { tell('menu:opened'); } w.panel = key; }
     },
-    menuUp: function (menu) { gameOpens(menu, 'own'); },
-    run: function (n) { for (let i = 0; i < n; i++) { frame(); } },
-    said: function (re) { return logs.some(function (l) { return re.test(l); }); },
-    was: function (menu) { return game.history.filter(function (x) { return x.menu === menu; }); }
+    thornswoodSkills: { open: function () { w.panel = 'creation'; } },
+    skyrimPlatform: { sendMessage: function (who, what) { tell(what); } }
   };
-  tell('journal:ready');
-  h.run(3);
-  return h;
+  const guard = function (name, fn) {
+    return function () { try { return fn.apply(null, arguments); } catch (e) { w.threw.push(name + ': ' + (e && e.stack || e)); } };
+  };
+  const api = new Function('sp', 'T', 'Date', 'guard', 'say', 'w',
+    "'use strict';\nlet ini = " + JSON.stringify(opts.ini || '') + ';\n' + names.table + names.read + names.name + names.second + decls + '\n' +
+    'let lookingAt = ' + JSON.stringify(opts.looking ? 'fixture' : '') + '; function nearList() { return { fixture: {} }; }\n' +
+    'let OWN_NAME = true, skillsCreating = ' + !!opts.creating + ', keysSeen = 0, sawAnyKey = true;\n' +
+    'function log() { } function rememberKey() { } function settingsToPage() { } function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
+    'function lookVerb(v) { w.asked.push(v); return true; } function partyPress() { return lookVerb("party"); }\n' +
+    ['deliver', 'rob', 'sleep', 'treat', 'apprentice', 'hairDye', 'contract', 'driver', 'merchant', 'furniture', 'arrange', 'mold',
+     'repair', 'master', 'lock', 'treatSelf', 'preserve'].map(function (n) { return 'function ' + n + 'Press() { return false; }'; }).join(' ') +
+    '\nfunction maneuverKeyPressed() { }\n' +
+    'function wantTyping(on, fill) { w.typed.push([on, fill]); }\n' +
+    looks.bindings + offered + arbiter + '\n' + inFront + tabs + menuBlock + '\n' + command + looks.press + keys +
+    'return { claims: claims, applyFocus: applyFocus, ini: function (text) { ini = text; } };')(
+    sp, T, { now: function () { return w.t; } }, guard, function (t) { w.said.push(String(t)); }, w);
+  function fire(ev, data) { (handlers[ev] || []).forEach(function (fn) { fn(data); }); }
+  w.frame = function (n) {
+    for (let i = 0; i < (n || 1); i++) {
+      w.t += 7;                       // 144 frames a second
+      fire('update');
+      api.applyFocus();
+      w.tasks.splice(0).forEach(function (t) { fire(t[0], t[1]); });
+    }
+  };
+  // What the game's own menu opener does with a press, before a plugin hears it.
+  function opener(code) {
+    const control = w.controls[code] || '', menu = MENU_FOR[control], except = w.list[control + ':' + code];
+    if (!menu || (except && !except.some(function (m) { return !!w.open[m]; }))) { return; }
+    if (w.open[menu]) { delete w.open[menu]; } else { w.open[menu] = true; w.opened.push(control); }
+  }
+  w.press = function (code) {
+    if (w.focus) { return; }          // the page has the keyboard (DInputHook.cpp)
+    opener(code);
+    w.tasks.push(['buttonEvent', { code: code, userEventName: w.controls[code] || '', isDown: true, isUp: false }]);
+    w.frame(3);
+  };
+  // Shift, Ctrl or Alt, held for as long as run takes.
+  w.holding = function (code, run) {
+    w.held[code] = true;
+    w.tasks.push(['buttonEvent', { code: code, userEventName: '', isDown: true, isUp: false }]);
+    w.frame(3);
+    run();
+    delete w.held[code];
+    w.frame();
+  };
+  w.tell = function (what) { tell(what); w.frame(3); };
+  w.ini = function (text) { api.ini(text); w.frame(); };
+  w.ready = function (v) { T.ready = v; w.frame(); };
+  w.claim = function (who, on) { api.claims[who] = on; w.frame(3); };
+  w.takeCursor = function () { delete w.open[CURSOR]; w.byFocus = false; if (w.focus) { w.open[CURSOR] = true; w.byFocus = true; } };
+  w.cursor = function () { return !!w.open[CURSOR]; };
+  w.kept = function (code) { return Object.keys(w.list).some(function (k) { return k.split(':')[1] === String(code); }); };
+  w.frame();
+  if (!opts.noMenu) { ['menu:ready', 'menu:tabs party,journal,skills', 'menu:has 1'].forEach(tell); }
+  w.frame(3);
+  return w;
+}
+const ON_J_AND_P = 'MenuTab_journal_1 = 36\nMenuTab_party_1 = 25\nMenuTab_skills_2 = 37\n';
+
+// --------------------------------------------------- 1. / is the chat's
+{
+  const w = rig();
+  w.press(SLASH);
+  yes('S1 / opens the chat with a slash in it', w.typed.length === 1 && w.typed[0][0] === true && w.typed[0][1] === '/');
+  yes('S1 and the skill tree is never opened, not even for a frame', w.opened.length === 0);
+  const inv = rig({ menus: ['InventoryMenu'] });
+  inv.press(SLASH);
+  yes('S2 over the inventory / is the game\'s: no chat, and the log says why',
+      inv.typed.length === 0 && inv.opened.join() === 'Quick Stats' && inv.said.some(function (s) { return /\/ seen, but .* is open/.test(s); }));
+  const moved = rig({ ini: 'CommandKey = 48\n' });
+  moved.press(SLASH);
+  yes('S3 with ours moved to B, / is the skill tree again', moved.opened.join() === 'Quick Stats' && moved.typed.length === 0);
+  delete moved.open.StatsMenu;
+  moved.press(B);
+  yes('S3 and B opens the chat with the slash', moved.typed.length === 1 && moved.typed[0][1] === '/');
+  const two = rig({ ini: 'CommandKey2 = 48\n' });
+  two.press(B); two.press(SLASH);
+  yes('S4 a second key beside / works, and / still does', two.typed.length === 2 && two.opened.length === 0);
+  const chat = rig();
+  chat.claim('chat', true); chat.focusOff = true;
+  chat.press(SLASH);
+  yes('S5 while the chat has the keyboard / is a letter', chat.typed.length === 0);
+  const early = rig();
+  early.ready(false);
+  early.press(SLASH);
+  yes('S6 with the overlays gone / is the skill tree', early.opened.join() === 'Quick Stats' && early.typed.length === 0);
+  delete early.open.StatsMenu;
+  early.ready(true);
+  early.press(SLASH);
+  yes('S6 and ours again once they are back', early.opened.length === 1 && early.typed.length === 1);
 }
 
-function orders() {
-  const out = [];
-  [0, 1, 2, 5].forEach(function (eventLag) {
-    [0, 1, 3].forEach(function (pageDelay) {
-      [0, 3, 40].forEach(function (cursorLate) {
-        out.push({ eventLag: eventLag, pageDelay: pageDelay, cursorLate: cursorLate });
-      });
-    });
+// ----------------------------------------------- 2. a panel's own key
+{
+  const none = rig();
+  none.press(J);
+  yes('P1 a fresh install has no panel on J: it opens Skyrim\'s journal', none.panel === '' && none.opened.join() === 'Journal');
+  const w = rig({ ini: ON_J_AND_P });
+  w.press(J);
+  yes('P2 with Journal on J, J opens it, and Skyrim\'s book is never opened', w.panel === 'journal' && w.opened.length === 0);
+  yes('P2 and the menu has the keyboard and a cursor', w.focus && w.cursor());
+  w.panel = ''; w.tell('menu:closed');
+  yes('P2 closing it gives both back', !w.focus && !w.cursor());
+  w.press(P);
+  yes('P3 P opens Party, and Quick Magic is never opened', w.panel === 'party' && w.opened.length === 0);
+  w.panel = ''; w.tell('menu:closed');
+  w.press(K);
+  yes('P3 a tab\'s second key opens it too', w.panel === 'skills');
+  yes('P3 nothing threw' + (w.threw[0] ? ': ' + w.threw[0] : ''), w.threw.length === 0);
+  ['InventoryMenu', 'RaceSex Menu', 'Journal Menu', 'MapMenu'].forEach(function (m) {
+    const o = rig({ ini: ON_J_AND_P, menus: [m] });
+    o.press(P);
+    yes('P4 over ' + m + ' P is the game\'s and opens nothing of ours', o.panel === '');
   });
-  return out;
+  const shift = rig({ ini: 'MenuTab_journal_1 = ' + (1024 + J) + '\nMenuTab_party_1 = 25\n' });
+  shift.holding(42, function () { shift.press(J); });
+  yes('P5 a panel on Shift+J opens with Shift held, and Skyrim\'s journal is never opened', shift.panel === 'journal' && shift.opened.length === 0);
+  shift.panel = ''; shift.tell('menu:closed');
+  shift.press(J);
+  yes('P5 plain J stays Skyrim\'s journal, once Shift is up', shift.panel === '' && shift.opened.join() === 'Journal');
+  delete shift.open['Journal Menu'];
+  shift.holding(54, function () { shift.press(P); });
+  yes('P5 and Shift with a panel\'s plain key is Skyrim\'s', shift.panel === '' && shift.opened.join() === 'Journal,Quick Magic');
+  const gone = rig({ ini: ON_J_AND_P });
+  gone.tell('menu:tabs party');
+  gone.press(J);
+  yes('P6 a tab somebody no longer has leaves its key to Skyrim', gone.panel === '' && gone.opened.join() === 'Journal');
+  const re = rig({ ini: ON_J_AND_P });
+  re.controls = { 22: 'Journal', 1: 'Pause' };
+  re.press(22);
+  yes('P7 Skyrim\'s journal moved to another key is left alone there', re.opened.join() === 'Journal');
+  const page = rig({ ini: ON_J_AND_P });
+  page.tell('bridge is up');
+  page.press(J);
+  yes('P8 a page that reloads gives J back until the menu is in', page.panel === '' && page.opened.join() === 'Journal');
 }
 
-if (arbiter !== null && middle !== null && keys !== null) {
-  // -------------------------------------------------- P1: THE BUG, issue 957
-  {
-    const bad = { party: [], magic: [], refused: [], focus: [], cursor: [], threw: [], after: [] };
-    const all = orders();
-    all.forEach(function (o) {
-      const h = rig(o);
-      const name = JSON.stringify(o);
-      h.press(P);
-      h.run(120);
-      if (!h.page.shown.party) { bad.party.push(name); }
-      const m = h.was(MAGIC);
-      // Up just before the key is heard (openedAt + 1), shut in the next
-      // update, gone in the UI pass after: three frames from openedAt.
-      if (h.game.open[MAGIC] || !m.length || m[0].closedAt < 0 || m[0].closedAt - m[0].openedAt > 3) {
-        bad.magic.push(name + ' ' + JSON.stringify(m));
-      }
-      if (h.said(/MagicMenu is open/)) { bad.refused.push(name); }
-      if (!h.game.focus) { bad.focus.push(name); }
-      if (!h.game.open[CURSOR]) { bad.cursor.push(name); }
-      if (h.threw.length) { bad.threw.push(name + ' ' + h.threw[0]); }
-      h.press(ESC);
-      h.run(40);
-      if (h.page.shown.party || h.game.focus || h.game.open[CURSOR] || h.game.open[MAGIC]) { bad.after.push(name); }
-    });
-    function show(list) { list.slice(0, 3).forEach(function (n) { console.log('      ' + n); }); }
-    yes('P1 THE BUG: P opens the party window, in all ' + all.length + ' orders', bad.party.length === 0); show(bad.party);
-    yes('P1 and the magic menu the same press opened is gone two frames after the key is heard',
-        bad.magic.length === 0); show(bad.magic);
-    yes('P1 the log never says the magic menu was in the way', bad.refused.length === 0); show(bad.refused);
-    yes('P1 the party window holds the keyboard', bad.focus.length === 0); show(bad.focus);
-    yes('P1 and has a cursor, even after the magic menu took it down on its way out',
-        bad.cursor.length === 0); show(bad.cursor);
-    yes('P1 closing it leaves no menu, no cursor and the keyboard with the game', bad.after.length === 0); show(bad.after);
-    yes('P1 nothing threw', bad.threw.length === 0); show(bad.threw);
-  }
-
-  // ------------------------- P2: the magic menu was already up, P is the game's
-  {
-    const h = rig();
-    h.menuUp(MAGIC);
-    h.run(400);
-    h.press(P);
-    h.run(60);
-    yes('P2 P over a magic menu that was up already closes it the game\'s way and opens nothing',
-        !h.page.shown.party && !h.game.open[MAGIC] && h.game.shut.length === 0);
-    yes('P2 and the log says the magic menu was open', h.said(/MagicMenu is open/));
-  }
-
-  // ------------------------------- P3: Quick Magic moved to another key
-  {
-    const h = rig({ controls: { 25: '', 48: 'Quick Magic' } });
-    h.press(P);
-    h.run(60);
-    yes('P3 with Quick Magic off P, P opens the party window and shuts nothing',
-        h.page.shown.party && h.game.shut.length === 0);
-    h.press(ESC);
-    h.run(30);
-    h.press(48);
-    h.run(60);
-    yes('P3 and the magic menu on its own key stays', !!h.game.open[MAGIC] && h.game.shut.length === 0);
-  }
-
-  // ------------------------- P4: a key in the same frame after P is its own
-  {
-    const h = rig({ pageDelay: Infinity });
-    h.press(P);
-    h.press(K);
-    h.run(60);
-    yes('P4 a key pressed with P in the same frame ends P\'s claim: nothing is shut', h.game.shut.length === 0);
-  }
-
-  // ------------- P5: P on somebody not in the party asks, the menu still goes
-  /*
-    #1629. P on somebody who is not in your party sends the ask instead of
-    opening the panel. The game took the same press as Quick Magic, and the
-    ask must not leave that menu open.
-  */
-  {
-    const bad = { asked: [], panel: [], magic: [], refused: [], threw: [] };
-    const all = orders();
-    all.forEach(function (o) {
-      const h = rig(Object.assign({ asks: true }, o));
-      const name = JSON.stringify(o);
-      h.press(P);
-      h.run(120);
-      if (!h.said(/asked the person looked at/)) { bad.asked.push(name); }
-      if (h.page.shown.party || h.game.focus) { bad.panel.push(name); }
-      const m = h.was(MAGIC);
-      if (h.game.open[MAGIC] || !m.length || m[0].closedAt < 0 || m[0].closedAt - m[0].openedAt > 3) {
-        bad.magic.push(name + ' ' + JSON.stringify(m));
-      }
-      if (h.said(/MagicMenu is open/)) { bad.refused.push(name); }
-      if (h.threw.length) { bad.threw.push(name + ' ' + h.threw[0]); }
-    });
-    function show(list) { list.slice(0, 3).forEach(function (n) { console.log('      ' + n); }); }
-    yes('P5 P on somebody not in the party asks them, in all ' + all.length + ' orders', bad.asked.length === 0); show(bad.asked);
-    yes('P5 and opens no panel and takes no keyboard', bad.panel.length === 0); show(bad.panel);
-    yes('P5 and the magic menu the same press opened is gone two frames after the key is heard',
-        bad.magic.length === 0); show(bad.magic);
-    yes('P5 the log never says the magic menu was in the way', bad.refused.length === 0); show(bad.refused);
-    yes('P5 nothing threw', bad.threw.length === 0); show(bad.threw);
-  }
-
-  // ------------------------------------------ S1: / in the same fork order
-  {
-    const bad = [];
-    [0, 1, 2, 5].forEach(function (eventLag) {
-      const h = rig({ eventLag: eventLag });
-      h.press(SLASH);
-      h.run(60);
-      const ok = h.page.typed.length === 1 && h.page.typed[0][1] === '/' &&
-                 !h.game.open[STATS] && h.game.shut.join() === STATS && !h.said(/StatsMenu is open/);
-      if (!ok) { bad.push(eventLag + ' ' + JSON.stringify(h.page.typed) + ' ' + h.game.shut.join()); }
-    });
-    yes('S1 THE BUG: / opens the chat with a slash and the skill tree is shut, whatever the lag', bad.length === 0);
-    bad.slice(0, 3).forEach(function (n) { console.log('      ' + n); });
-  }
-
-  // ---------------------------------------------- J1: issue 958, the book
-  {
-    const bad = { ours: [], book: [], early: [], cursor: [], threw: [] };
-    // The lag the log measured: 37ms, five frames at 144 a second.
-    const all = orders().filter(function (o) { return o.eventLag === 5; });
-    all.forEach(function (o) {
-      const h = rig(o);
-      const name = JSON.stringify(o);
-      h.press(J);
-      h.run(120);
-      if (!h.page.shown.journal) { bad.ours.push(name); }
-      if (h.game.open[JOURNAL] || h.game.shut.join() !== JOURNAL) { bad.book.push(name); }
-      const b = h.was(JOURNAL)[0];
-      // Heard at openedAt + 1, shut in the next update, gone in the UI pass
-      // after, not held until its menuOpen came five frames later.
-      if (!b || b.closedAt < 0 || b.closedAt - b.openedAt > 3) { bad.early.push(name + ' ' + JSON.stringify(b)); }
-      if (!h.game.focus || !h.game.open[CURSOR]) { bad.cursor.push(name); }
-      if (h.threw.length) { bad.threw.push(name + ' ' + h.threw[0]); }
-    });
-    function show(list) { list.slice(0, 3).forEach(function (n) { console.log('      ' + n); }); }
-    yes('J1 J opens our journal in all ' + all.length + ' orders', bad.ours.length === 0); show(bad.ours);
-    yes('J1 and shuts the game\'s book once', bad.book.length === 0); show(bad.book);
-    yes('J1 THE BUG: the book is gone two frames after J is heard, not after its menuOpen arrives',
-        bad.early.length === 0); show(bad.early);
-    yes('J1 THE BUG: and our journal has the keyboard and a cursor, even when the game takes the cursor again later',
-        bad.cursor.length === 0); show(bad.cursor);
-    yes('J1 nothing threw', bad.threw.length === 0); show(bad.threw);
-  }
-
-  // ----------------------------- J2: Escape's System page, and J over it
-  {
-    const h = rig();
-    h.press(ESC);
-    h.run(120);
-    yes('J2 Escape opens the System page and it stays', h.game.open[JOURNAL] === 'System' && h.game.shut.length === 0);
-    h.press(J);
-    h.run(60);
-    yes('J2 J on a System page that was up already closes it the game\'s way and shuts nothing',
-        !h.game.open[JOURNAL] && h.game.shut.length === 0);
-    const e = rig({ pageDelay: Infinity });
-    e.press(J);
-    e.press(ESC);
-    e.run(120);
-    yes('J2 Escape in the same frame after J: nothing is shut', e.game.shut.length === 0);
-  }
-
-  // ----------------------------------------------- C1: the cursor, alone
-  {
-    const h = rig();
-    T_claim(h, 'party', true);
-    h.run(5);
-    yes('C1 a claim gets the keyboard and a cursor', h.game.focus && !!h.game.open[CURSOR]);
-    let flips = 0;
-    for (let i = 0; i < 10; i++) { h.takeCursor(); h.run(3); if (h.game.open[CURSOR]) { flips++; } }
-    yes('C1 a cursor something else takes while a claim holds the keyboard comes back, every time (the fork, #2384)',
-        flips === 10);
-    yes('C1 and the plugin did not lower and raise focus for it', !h.said(/raised it again/) && h.game.focus);
-    T_claim(h, 'party', false);
-    h.run(5);
-    yes('C1 the claim let go takes focus and the cursor down', !h.game.focus && !h.game.open[CURSOR]);
-  }
-  {
-    const h = rig();
-    T_claim(h, 'party', true);
-    h.run(5);
-    h.menuUp(MAGIC);
-    h.run(1);
-    h.takeCursor();
-    h.run(20);
-    yes('C2 a game menu up over a claim: the plugin still does nothing to the cursor', !h.said(/raised it again/));
-  }
-  {
-    const h = rig();
-    h.takeCursor();
-    h.run(20);
-    yes('C3 no claim, no focus: nothing is raised', !h.game.focus && !h.game.open[CURSOR]);
-  }
+// ---------------------------------------------------- 3. the look prompt
+{
+  const w = rig({ looking: true });
+  w.press(P);
+  yes('L1 P on somebody in front of you asks them to the party, and Quick Magic is never opened',
+      w.asked.join() === 'party' && w.opened.length === 0);
+  const alone = rig();
+  alone.press(P);
+  yes('L2 with nobody in front P is Quick Magic', alone.asked.length === 0 && alone.opened.join() === 'Quick Magic');
 }
 
-// A claim as the page's message would make it.
-function T_claim(h, who, on) {
-  h.game.tasks.push({ due: 0, task: ['browserMessage', { arguments: ['thornswood-front', who + ':' + (on ? 'opened' : 'closed')] }] });
-  h.run(1);
+// ------------------------------------------------------------- 4. Escape
+{
+  const w = rig();
+  w.press(ESC);
+  yes('E1 Escape opens the Esc menu and not Skyrim\'s', w.panel !== '' && w.opened.length === 0);
+  w.panel = ''; w.tell('menu:escape'); w.tell('menu:closed');
+  w.press(ESC);
+  yes('E2 closed with Escape, the next Escape is Skyrim\'s System page', w.panel === '' && w.opened.join() === 'Pause');
+  const bare = rig({ noMenu: true });
+  bare.press(ESC);
+  yes('E3 with no Esc menu Escape is Skyrim\'s', bare.opened.join() === 'Pause');
+  const made = rig({ noMenu: true, creating: true });
+  made.press(ESC);
+  yes('E4 while a character is being made Escape opens the panel that makes it', made.panel === 'creation' && made.opened.length === 0);
+}
+
+// ----------------------------------------------------- 5. the client's list
+{
+  const w = rig({ ini: ON_J_AND_P });
+  const calls = w.calls;
+  w.frame(300);
+  yes('K1 the client is told only when something changed', w.calls === calls);
+  w.ini('MenuTab_party_1 = 25\n');
+  yes('K2 a key taken off a panel goes back to Skyrim at once', !w.kept(J) && w.kept(P) && w.kept(SLASH));
+  yes('K3 the wheel\'s two keys, and the four for the inventory and doors, are not on it: they are heard only there',
+      !w.kept(15) && !w.kept(45) && !w.kept(22) && !w.kept(21));
+  const old = rig({ oldClient: true });
+  old.frame(20);
+  yes('K4 a client without the list is said once, and nothing throws',
+      old.said.filter(function (s) { return /could not keep our keys/.test(s); }).length === 1 && old.threw.length === 0);
+}
+
+// ----------------------------------------------------------- 6. the cursor
+{
+  const w = rig();
+  w.claim('party', true);
+  yes('C1 a claim gets the keyboard and a cursor', w.focus && w.cursor());
+  w.takeCursor(); w.frame(3);
+  yes('C2 a cursor something else takes comes back from the client, with focus never let go', w.focus && w.cursor());
+  w.claim('party', false);
+  yes('C3 the claim let go takes both down', !w.focus && !w.cursor());
+}
+
+// ------------------------------------------------------ 7. the slash, typed
+{
+  const w = src.slice(src.indexOf('  function wantTyping(on, prefill) {'));
+  yes('T1 wantTyping hands what to type to the page\'s focusInput, both ways it asks',
+      (w.slice(0, 3000).match(/focusInput\(' \+ fill \+ '\)/g) || []).length === 2);
+  const a = bridge.indexOf('  function focusInput(prefill) {'), b = bridge.indexOf('\n  }\n', a);
+  yes('T1 and the page has it', a >= 0 && b > a);
+  function box(text) {
+    const el = { innerText: text, focused: false, focus: function () { this.focused = true; } }, put = [];
+    const doc = {
+      documentElement: { classList: { contains: function () { return false; } } },
+      execCommand: function (cmd, ui, v) { if (cmd === 'insertText') { put.push(v); el.innerText += v; } return true; }
+    };
+    const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat', 'drawChatTabs', 'drawChannel', 'CHAT_GAME_MENU_CLASS',
+      'var openedAt = 0, lastKey = 0;\n' + bridge.slice(a, b + 4) + '\nreturn focusInput;')(
+      {}, doc, function () { return el; }, function () { }, function () { }, function () { }, function () { }, function () { }, 'thornswood-chat-game-menu');
+    return { el: el, put: put, run: run };
+  }
+  const empty = box(''), half = box('half a line'), enter = box('');
+  empty.run('/'); half.run('/'); enter.run();
+  yes('T2 an empty box gets the slash, typed with insertText so React hears it', empty.el.focused && empty.put.join() === '/');
+  yes('T3 a box with words in it is left as it is', half.put.length === 0);
+  yes('T4 Enter, which asks for nothing, types nothing', enter.put.length === 0 && enter.el.focused);
 }
 
 console.log('');

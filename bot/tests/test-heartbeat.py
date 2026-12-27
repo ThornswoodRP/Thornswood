@@ -162,30 +162,43 @@ try:
     yes('a broken file from before is replaced by a whole one', read(beat)['pid'] == os.getpid())
 
     # --------------------------------------------------------- its loop --
+    # The loop is driven through a stand-in sleep, so the count is the loop's
+    # and not how many writes a busy runner fits into a stretch of wall clock
+    # (#7796: a Windows runner fitted 2 into a third of a second). The
+    # stand-in records each wait the loop asks for and ends it at the fourth.
     writes = []
+    waits = []
     real_write = bot.beat_write
+    real_sleep = asyncio.sleep
 
     def counting(rec, path=None):
         writes.append(rec['written'])
         return real_write(rec, path)
 
-    bot.beat_write = counting
-    bot.HEARTBEAT_EVERY = 0.05
+    async def stand_in_sleep(seconds):
+        waits.append(seconds)
+        if len(waits) >= 4:
+            raise asyncio.CancelledError()
+        await real_sleep(0)
 
-    async def a_while():
-        t = asyncio.ensure_future(bot.heartbeat())
-        await asyncio.sleep(0.32)
-        t.cancel()
+    bot.beat_write = counting
+    asyncio.sleep = stand_in_sleep
+
+    async def four_rounds():
         try:
-            await t
+            await bot.heartbeat()
         except asyncio.CancelledError:
             pass
 
-    run(a_while())
-    bot.beat_write = real_write
-    bot.HEARTBEAT_EVERY = 60
-    yes('the heartbeat loop writes again and again on its own (%d in a third of a second)' % len(writes),
-        len(writes) >= 4)
+    try:
+        run(four_rounds())
+    finally:
+        asyncio.sleep = real_sleep
+        bot.beat_write = real_write
+    yes('the heartbeat loop writes again and again on its own (%d writes in 4 rounds)' % len(writes),
+        len(writes) == 4)
+    yes('  and waits HEARTBEAT_EVERY after each (%s)' % waits,
+        waits == [bot.HEARTBEAT_EVERY] * 4)
 
     # setup_hook starts it, once per process, and not on_ready, which runs
     # again on every reconnect and would start a second loop each time.

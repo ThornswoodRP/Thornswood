@@ -167,9 +167,30 @@ namespace Thornswood.Tests
             catch (TargetInvocationException e) { ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
             w.Width = width;
             w.Height = height;
+            PlantDrives(w);
             w.Show();
             Settle(w);
             return w;
+        }
+
+        /// <summary>
+        /// The same three drives in every window: Skyrim's, one without it and
+        /// a network one. The window lists this machine's own drives, and those
+        /// change while this runs: test-engine-drive-letter.ps1 beside it on
+        /// the gate gives a folder a drive letter and takes it off again, so
+        /// the window at 225% had one drive's three texts more than the one at
+        /// 100% it was held against (#10122).
+        /// </summary>
+        static void PlantDrives(Window w)
+        {
+            ((Panel)Field(w, "driveRow")).Children.Clear();
+            ((System.Collections.IList)Field(w, "driveButtons")).Clear();
+            winType.GetField("skyrimDrive", Any).SetValue(w, "C:\\");
+            foreach (var (drive, free) in new (string, long)[] { ("C:\\", 412L << 30), ("E:\\", 88L << 30), ("Z:\\", -1L) })
+                winType.GetMethod("AddDrive", Any).Invoke(w, new object[] { drive, free });
+            winType.GetMethod("SetRoot", Any).Invoke(w, new object[] { @"C:\Thornswood" });
+            int cards = ((Panel)Field(w, "driveRow")).Children.Count;
+            if (cards != 3) throw new InvalidOperationException("the window shows " + cards + " drives, not the 3 planted");
         }
 
         static void Settle(Window w)
@@ -195,6 +216,7 @@ namespace Thornswood.Tests
             MethodInfo show = winType.GetMethod("ShowInstalling", Any, null, Type.EmptyTypes, null);
             if (show == null) throw new InvalidOperationException("InstallWindow has no ShowInstalling");
             show.Invoke(w, null);
+            winType.GetMethod("ToggleLog", Any).Invoke(w, null);
             var log = (TextBox)Field(w, "txtLog");
             log.Text = string.Join("\n", Enumerable.Range(1, 40).Select(i =>
                 "Copying Data\\Thornswood-Content.esp, line " + i + " of what the install says, long enough to wrap at a large text size"));
@@ -202,7 +224,7 @@ namespace Thornswood.Tests
             bar.IsVisible = true;
             bar.Value = 400;
             ((TextBlock)Field(w, "txtStat")).Text = "Copying C:\\Thornswood\\Profile\\Payload\\Data\\Thornswood-Content.esp into the game folder, 412 of 1,024 MB";
-            ((TextBlock)Field(w, "txtBody")).Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
+            ((TextBlock)Field(w, "txtBody")).Text = "Installing. You can follow the progress below.";
             Settle(w);
         }
 
@@ -230,6 +252,9 @@ namespace Thornswood.Tests
                 Check("as it opens, every brush drawn in it is one of the contrast theme's colours", () => OnlyThese(w, allowed));
                 Check("with every box ticked, the pointer on Install and a button pressed, still only the theme's colours", () =>
                 {
+                    // Supply a discovery result so the enabled button can be inspected.
+                    winType.GetField("skyrimPath", Any).SetValue(w, "skyrim-fixture");
+                    winType.GetMethod("ShowReady", Any).Invoke(w, null);
                     ((CheckBox)Field(w, "chkAge")).IsChecked = true;
                     foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
                     Settle(w);

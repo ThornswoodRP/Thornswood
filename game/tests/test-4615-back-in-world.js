@@ -123,8 +123,8 @@ function game() {
   const clockDate = { now: function () { return g.clock; } };
   const fn = new Function('sp', 'globalThis', 'gameMenuOpen', 'choiceUp', 'menuGone', 'log', 'guard', 'Date', 'PROFILE', 'tellServer', 'fireDistance',
     'let menuPhase = 0;\nconst chooseAtMenu = true;\nlet relogAt = 0;\n' + require('../../tests/fixtures/menu-phase.js') + 'let loadedOutOfWorld = 0;\n' +
-    'let placeAt = 0, placeSaid = "", placeFire = -1, placeBeat = 0, fireFlame = -1;\n' +
-    'const FIRE_INSIDE = 90, PLACE_FAST = 250, PLACE_SLOW = 1000, PLACE_BEAT = 30000;\n' +
+    'let placeAt = 0, placeFireAt = 0, placeSaid = "", placeFire = -1, placeBeat = 0, fireFlame = -1;\n' +
+    'const FIRE_INSIDE = 90, PLACE_FAST = 250, PLACE_SLOW = 1000, PLACE_LIVE = 100, PLACE_BEAT = 30000;\n' +
     'const say = () => {};\n' + ground + '\n' + onLoad + '\n' + came + '\n' + onPlace +
     '\nreturn { frame: cameBack, menuPhase: function () { return menuPhase; },' +
     ' relog: function (at) { relogAt = at; } };');

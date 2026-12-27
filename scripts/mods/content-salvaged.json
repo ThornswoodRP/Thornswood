@@ -88,8 +88,7 @@
  "counts": {
   "ACTI remade": 1,
   "BOOK gone before #2553": 15,
-  "CELL Bethesda's": 9,
-  "CELL dropped": 92,
+  "CELL Bethesda's": 101,
   "COBJ remade": 6,
   "CONT dropped": 1,
   "FLOR remade": 1,
@@ -99,8 +98,7 @@
   "MISC remade": 4,
   "REFR dropped": 234,
   "REFR gone before #2553": 1,
-  "WRLD Bethesda's": 2,
-  "WRLD dropped": 4
+  "WRLD Bethesda's": 6
  },
  "records": [
   {
@@ -109,11 +107,6 @@
    "editorId": "ThornswoodCraftingCharcoalKiln",
    "disposition": "remade",
    "why": "the kiln keyword, the bench every charcoal recipe and the splint name",
-   "usedBy": [
-    "game/data/recipes.json",
-    "game/gamemode.js",
-    "game/tests/test-2337-kiln-menu.js"
-   ],
    "dataSha256": [
     "10cec9933b954488067fe3ca1487dd400996af09642eb7af8f6e96077ec89d37"
    ]
@@ -124,10 +117,6 @@
    "editorId": "ThornswoodCraftingAlchemy",
    "disposition": "remade",
    "why": "the alchemy lab keyword, the bench of the poultice and the remedy",
-   "usedBy": [
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "10cec9933b954488067fe3ca1487dd400996af09642eb7af8f6e96077ec89d37"
    ]
@@ -138,12 +127,6 @@
    "editorId": "ThornswoodMessageBoard",
    "disposition": "remade",
    "why": "the notice board, which the server stands in every town (#2516)",
-   "usedBy": [
-    "game/gamemode.js",
-    "game/tests/test-2516-server-boards.js",
-    "game/tests/test-516-woodworking-benches.js",
-    "game/tests/test-boards.js"
-   ],
    "dataSha256": [
     "d8edc874b8504bec9bbbaa2f01b320068b445d7a168705d0f582aa0c51aa674e",
     "942567bfda55fb1bebccfe492cf8ae85c752d0889610ce70736620a6b152c104"
@@ -305,7 +288,6 @@
    "editorId": "OreIngots",
    "disposition": "dropped",
    "why": "nothing in the repository names it",
-   "usedBy": [],
    "dataSha256": [
     "5abad120ca0aac5bd2622936da1fa7253f457eeaf6a7690c595a9906015cbbba"
    ]
@@ -316,12 +298,6 @@
    "editorId": "ThornswoodCharcoalTier1",
    "disposition": "remade",
    "why": "Poor Charcoal",
-   "usedBy": [
-    "game/data/items.json",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "4affa52973ba06125fefd2d5c30f82084e21da31928af1e2b2676132b6252b3d"
    ]
@@ -332,12 +308,6 @@
    "editorId": "ThornswoodCharcoalTier2",
    "disposition": "remade",
    "why": "Charcoal",
-   "usedBy": [
-    "game/data/items.json",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "68c54c4582bd9f6f99be2b745adfb2229aa55fa3376cc461a361f52d859eddbf"
    ]
@@ -348,12 +318,6 @@
    "editorId": "ThornswoodCharcoalTier3",
    "disposition": "remade",
    "why": "Charcoal Briquette",
-   "usedBy": [
-    "game/data/items.json",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "9a75bd2551ec0b2cbca8eac64d5e2aa5d8f6dfcca543e4202e300e25283ad1fa"
    ]
@@ -364,12 +328,6 @@
    "editorId": "ThornswoodCharcoalTier4",
    "disposition": "remade",
    "why": "Coke",
-   "usedBy": [
-    "game/data/items.json",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "71b37cbddd07774884658f7bdfcf15258ff05347d69227556e587934602ff057"
    ]
@@ -380,16 +338,6 @@
    "editorId": "ThornswoodFloraBeehive",
    "disposition": "remade",
    "why": "the beehive, a farmer's (farmer.md)",
-   "usedBy": [
-    "docs/systems/classes/farmer.md",
-    "docs/systems/classes/gatherer.md",
-    "game/data/harvests.json",
-    "game/data/stations.json",
-    "game/gamemode.js",
-    "scripts/dev/Build-RecipeTable.ps1",
-    "game/tests/test-1377-season.js",
-    "game/tests/test-1378-shared-gather.js"
-   ],
    "dataSha256": [
     "07c04d0a664ceb54b756cf0d2c72607a7ee376ca5aab14b644d5c0c1c5a06387"
    ]
@@ -400,11 +348,6 @@
    "editorId": "ThornswoodCraftingCharcoalKilnMarker",
    "disposition": "remade",
    "why": "the charcoal kiln, the Charburner's bench",
-   "usedBy": [
-    "game/data/stations.json",
-    "game/gamemode.js",
-    "game/tests/test-2337-kiln-menu.js"
-   ],
    "dataSha256": [
     "bddadde164418867ae2bc6f6a62d99f1d10ef01bcd39cac2ae7614d8553d6219"
    ]
@@ -415,9 +358,6 @@
    "editorId": "ThornswoodCraftingAlchemyWorkbench",
    "disposition": "remade",
    "why": "the alchemy lab, the Physicker's bench",
-   "usedBy": [
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "93cd1bafb54c1f7050e57cab1ccab3e588482d3674692f95a78b9ebe97b9098b"
    ]
@@ -428,11 +368,6 @@
    "editorId": "ThornswoodFurnitureSaltMine",
    "disposition": "remade",
    "why": "the salt quarry, a miner's (miner.md)",
-   "usedBy": [
-    "docs/systems/classes/miner.md",
-    "game/data/stations.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "6ca340303bb61a13ee8fc6211b41fc10373176eea60246d29e7000dc2ddd9ac7"
    ]
@@ -454,14 +389,6 @@
    "disposition": "remade",
    "why": "Poor Charcoal at the kiln",
    "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Poor Charcoal, 2 firewood, makes 1, at the kiln",
-   "usedBy": [
-    "docs/systems/lists/woodworker-charburner.md",
-    "docs/systems/professions/woodworker/charburner.md",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js",
-    "game/tests/test-2337-kiln-menu.js"
-   ],
    "dataSha256": [
     "7dd83ee465280881ba1056b919091515b917e5a2db3f9ed9704089bb59f51bcc"
    ]
@@ -473,14 +400,6 @@
    "disposition": "remade",
    "why": "Charcoal at the kiln",
    "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Charcoal, 4 firewood, makes 1, at the kiln",
-   "usedBy": [
-    "docs/systems/lists/woodworker-charburner.md",
-    "docs/systems/professions/woodworker/charburner.md",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js",
-    "game/tests/test-2337-kiln-menu.js"
-   ],
    "dataSha256": [
     "1fce356f1df77b7afff93fc2d744e64803438d68b6f623ba3b8393fbf7b852ab",
     "e1633bf54815ec475b254b44393218ebe051f058c10a7804943dc19594e8d36d"
@@ -493,14 +412,6 @@
    "disposition": "remade",
    "why": "Charcoal Briquette at the kiln",
    "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Charcoal Briquette, 7 firewood, makes 1, at the kiln",
-   "usedBy": [
-    "docs/systems/lists/woodworker-charburner.md",
-    "docs/systems/professions/woodworker/charburner.md",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js",
-    "game/tests/test-2337-kiln-menu.js"
-   ],
    "dataSha256": [
     "540a32d0929072beeac81ccc3e0eb171e8128a9565a1e613b865ffde4e3402a3",
     "cd4cebbddf7ec446b95d6aab4bb8b3285c1ec37d69538fa1664e359107bed725"
@@ -513,14 +424,6 @@
    "disposition": "remade",
    "why": "Coke at the kiln",
    "sameByDesign": "docs/systems/professions/woodworker/charburner.md: Coke, 12 firewood, makes 1, at the kiln",
-   "usedBy": [
-    "docs/systems/lists/woodworker-charburner.md",
-    "docs/systems/professions/woodworker/charburner.md",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js",
-    "game/tests/test-2337-kiln-menu.js"
-   ],
    "dataSha256": [
     "e4a63c1c6bf49b2e89a2704a7cd41d8b6174ee91d1d4076898c6d2b1e465252e",
     "d8c1460d93c11c88c60416012fb78bc5a15d1e87f5ae2b343dee83a1227eef6c"
@@ -533,13 +436,6 @@
    "disposition": "remade",
    "why": "the pickaxe at a forge",
    "sameByDesign": "docs/systems/professions/smith/edgewright.md: Pickaxe, 1 Iron Ingot and 1 Tool Handle, makes 1, at the forge",
-   "usedBy": [
-    "docs/systems/lists/smith-edgewright.md",
-    "docs/systems/professions/smith/edgewright.md",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "aeb2abdc28e96be7cecbeb797b367486a15f3e219aefab841f468c4b9f5d7eec",
     "f347fd1972a7aa0fe0eca0213e4db1ade8a3931763c0008e58c4305047658ee6"
@@ -552,13 +448,6 @@
    "disposition": "remade",
    "why": "the woodcutter's axe at a forge",
    "sameByDesign": "docs/systems/professions/smith/edgewright.md: Woodcutter's Axe, 1 Iron Ingot and 1 Tool Handle, makes 1, at the forge",
-   "usedBy": [
-    "docs/systems/lists/smith-edgewright.md",
-    "docs/systems/professions/smith/edgewright.md",
-    "game/data/merchant-role-tables.json",
-    "game/data/recipes.json",
-    "game/gamemode.js"
-   ],
    "dataSha256": [
     "13cb461ddb840c505aee7a64a321fa5b30ca78659477763d8fb711940cfc6b25",
     "f28b298ac9f186ee0ab56ec682c75c264a04fdc6b8f07a455ceaca362b5ffe30"
@@ -568,11 +457,12 @@
    "formId": "1dba:Dawnguard.esm",
    "type": "CELL",
    "editorId": "DLC1DawnguardHQ01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "62f75f89b23ff12d6555fe6fdcd147eaa027fb9a1c5a4f58b30cb58b0ac768bf"
-   ]
+   ],
+   "bethesdaSha256": "8f03012d1d9ba0190e0863df66f4614636a9cdbeb355ef6fc6781b77c6a5c3ed"
   },
   {
    "formId": "1020a:Dawnguard.esm",
@@ -647,11 +537,12 @@
    "formId": "285a:Dawnguard.esm",
    "type": "CELL",
    "editorId": "DLC1VampireCastleDungeon02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "af9b494ddfb2fff645a2f67fb6ff925a4ca63d688b389e871b045a776e1748ca"
-   ]
+   ],
+   "bethesdaSha256": "571360b0546d54d388b4760446b2fe89fc62edabcc9ed19f4b9c7ebc28865f68"
   },
   {
    "formId": "18841:Dawnguard.esm",
@@ -687,11 +578,12 @@
    "formId": "ddf7c:Skyrim.esm",
    "type": "CELL",
    "editorId": "AnisesCabin01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "bc15c2d61a78fed68bc5d73bc54a86d7edd0b4dd4b3561193382d35befe173c9"
-   ]
+   ],
+   "bethesdaSha256": "5be92ac57beee450efd4d727e62189bd57f386fd3ca6a0e84af3b02d6b5846a5"
   },
   {
    "formId": "ddfb5:Skyrim.esm",
@@ -724,11 +616,12 @@
    "formId": "1677f:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmNewGnisisCornerclub",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "7c84f1baa9574da8252701ec2517ed06a97068dae531b2f79ed1a6b68ff7eb2c"
-   ]
+   ],
+   "bethesdaSha256": "841f70dccb680ef4078e6395ddf75ef4f6a358c5648e84f437054324ff4b33d6"
   },
   {
    "formId": "10e3a8:Skyrim.esm",
@@ -773,11 +666,12 @@
    "formId": "803:Dawnguard.esm",
    "type": "CELL",
    "editorId": "DLC1VampireCastleGuildhall",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "05d9989f09b3fd16dd38c1c07f7166edc5f5d1b2d4e5de2bce29102851315e97"
-   ]
+   ],
+   "bethesdaSha256": "768c0bb9cb6926241cccafc01ccb9608d75c9510ea3839537d56bb5f1cb5e506"
   },
   {
    "formId": "f462:Dawnguard.esm",
@@ -822,11 +716,12 @@
    "formId": "97299:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmPalaceUpstairs01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "aeb0bef7e00b5610343a7dab8a716672dda86ebd362c730f0d30d2a07fd8395e"
-   ]
+   ],
+   "bethesdaSha256": "a1ca9304fd4fab1358c81c7f0456965ef6d33bcff3eaf20b38e7a3ea460f6d5a"
   },
   {
    "formId": "10e3b6:Skyrim.esm",
@@ -859,11 +754,12 @@
    "formId": "36ed5:Skyrim.esm",
    "type": "CELL",
    "editorId": "WhiterunSeverioPelagiasHouse",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "5acb007fd90b0064b965342ee1b07ee42c900732f3e1a87829f6e5fe11f7b8fb"
-   ]
+   ],
+   "bethesdaSha256": "e0eb665b232392f1a2f18ad555c160927f0ebaec7d10e7413b8665013ef1298d"
   },
   {
    "formId": "10d98f:Skyrim.esm",
@@ -908,11 +804,12 @@
    "formId": "16776:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmArgonianAssemblage",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "6beb6a68f464895aa1eafa48ff9eb771ab5b340bf95b889539780e2e5a33a745"
-   ]
+   ],
+   "bethesdaSha256": "e5e27d413df1f859b059dad311d08d12e701e12816c049f80bddbf1648783184"
   },
   {
    "formId": "c9302:Skyrim.esm",
@@ -1010,11 +907,12 @@
    "formId": "c5aa0:Skyrim.esm",
    "type": "CELL",
    "editorId": "HonningbrewMeadery03",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "b8efbfa2d4ad846620a9fa1f56e2d5f3cb58eee024b99a1d613c3311c4913099"
-   ]
+   ],
+   "bethesdaSha256": "57b5206052b5aac1d1fdc9da63ee3b8ba1e70e969efce3cac468b6feb66b1372"
   },
   {
    "formId": "5219f:Thornswood-Content.esp",
@@ -1044,11 +942,12 @@
    "formId": "1527c:Skyrim.esm",
    "type": "CELL",
    "editorId": "FortGreymoor01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "ab671968d88c0c62234fa64fe764e57237b2bcf3f44260c9cf367fc8692be1e3"
-   ]
+   ],
+   "bethesdaSha256": "3a45c06531ff318a502ee1fb0da7f1159645b0ecf86e87231d180ea61cf6654a"
   },
   {
    "formId": "6c338:Skyrim.esm",
@@ -1069,11 +968,12 @@
    "formId": "15286:Skyrim.esm",
    "type": "CELL",
    "editorId": "FaldarsTooth01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "ea35d8e7f8436c586f117c208d7ea114253a1a37ebdfdd61e105cea3752f636f"
-   ]
+   ],
+   "bethesdaSha256": "8fb47a012594083038cdfc77edd0e3f87f86310b426382b12ddd5aa8848911f7"
   },
   {
    "formId": "aadd6:Skyrim.esm",
@@ -1094,11 +994,12 @@
    "formId": "152c3:Skyrim.esm",
    "type": "CELL",
    "editorId": "Alftand01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "300a62aecbdf7f2220cd14445e728acc97105a2aa24418aba7a2678e129107e7"
-   ]
+   ],
+   "bethesdaSha256": "6ae66e8309613020b551684b82128a159d6d7e56ce4addf967bd0fd2b303af8c"
   },
   {
    "formId": "ab005:Skyrim.esm",
@@ -1119,11 +1020,12 @@
    "formId": "161ff:Skyrim.esm",
    "type": "CELL",
    "editorId": "GoldenglowEstate01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "5bb6db9c2733e5c2af7092e7fbfb738c9de80f5dfb05f54494b0297c8e95c547"
-   ]
+   ],
+   "bethesdaSha256": "dd736e47bf0c9191dd8229a4df58e7d22800e174f052ba660e4d5e1cfc60dc4f"
   },
   {
    "formId": "ded8b4:Thornswood-Content.esp",
@@ -1141,11 +1043,12 @@
    "formId": "15273:Skyrim.esm",
    "type": "CELL",
    "editorId": "GallowsRock01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "847bc9d84467049649656c33e4a92757e02f1d72fb76c7b43cf3c4804c6b7a0b"
-   ]
+   ],
+   "bethesdaSha256": "ca554480dee0de2457180d9b75101881ea1f3061a28c7567f33a64dfd1915c86"
   },
   {
    "formId": "103a7c:Skyrim.esm",
@@ -1181,11 +1084,12 @@
    "formId": "43fab:Skyrim.esm",
    "type": "CELL",
    "editorId": "HaltedStreamCamp01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "271086d46ccdb8c48192f980bda7142005f27f85e3ad715139f34dac6a976432"
-   ]
+   ],
+   "bethesdaSha256": "7fd44e02b9ea8a1a8ba8dbc0398c0395b7c3b52b50d3bee5dd8815cb708a6651"
   },
   {
    "formId": "53ae1:Skyrim.esm",
@@ -1237,11 +1141,12 @@
    "formId": "165b5:Skyrim.esm",
    "type": "CELL",
    "editorId": "WhiterunJorrvaskr",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "8a30acad089796b024052e87c9b17b33eb68d7d087ddf53519524080455c7051"
-   ]
+   ],
+   "bethesdaSha256": "d0b2229d5d8dcae6199182dffdf48e2b1609f05796448105f7e71f7e3f3aefe8"
   },
   {
    "formId": "e631a8:Thornswood-Content.esp",
@@ -1259,11 +1164,12 @@
    "formId": "16dfd:Skyrim.esm",
    "type": "CELL",
    "editorId": "MarkarthEndonsHouse",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "4741967b67fd3551ea9878bf431817ada7f483c0a504fe54aeec05eadca4a10b"
-   ]
+   ],
+   "bethesdaSha256": "ebef5e2afc7020a6f08285e46c9bd2c486f53a12682d15c729fb275c96fca62b"
   },
   {
    "formId": "76e75:Skyrim.esm",
@@ -1284,11 +1190,12 @@
    "formId": "3ff10:Skyrim.esm",
    "type": "CELL",
    "editorId": "FellglowKeep02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "ca6375f4e10882b99a49c8cd55cbf37e7fab27bfbb86fcf069febcf109495d37"
-   ]
+   ],
+   "bethesdaSha256": "80b5bec174c5067f1b6f1d4e808b52485e5ce95928d26853a92915d77d8914b1"
   },
   {
    "formId": "73acf:Skyrim.esm",
@@ -1309,11 +1216,12 @@
    "formId": "13a8c:Skyrim.esm",
    "type": "CELL",
    "editorId": "DarkwaterCrossingVernersHouse",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "4146889c3e5018d1a774049d29248697c15db5b8037a9a4290dd964ef152a0d8"
-   ]
+   ],
+   "bethesdaSha256": "63da1ed862cc774c665ffa3f32be06997c75632e76a101c99c299b6c3782d9d7"
   },
   {
    "formId": "e5558:Skyrim.esm",
@@ -1334,11 +1242,12 @@
    "formId": "16782:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmSadrisUsedWares",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "2ef399113db7a5316242a9cff81f9b1b54687ea2e0a85baa2f398c11fc7b9315"
-   ]
+   ],
+   "bethesdaSha256": "7ec978846ca6ec7f42c0353af05b01f95ce4bfb0eb33bceb8e6903971e360c22"
   },
   {
    "formId": "d6286:Skyrim.esm",
@@ -1408,7 +1317,7 @@
    "type": "CELL",
    "editorId": "RiftenElgrimsElixirs",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "862af51be639b0f2de501c48e2e48e653b1ad08bb20674247d0ba4f5c7ebd8fb"
    ],
@@ -1445,11 +1354,12 @@
    "formId": "1678c:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmWhitePhial",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "69375b69ab43b346f329060859fa4bdb8cedbe50aa356e9ff92d05ac01f8efad"
-   ]
+   ],
+   "bethesdaSha256": "ac2cc572012f4672afa4df112d6016f6cc82e1012cdcc424a523f1ff7c6a80d0"
   },
   {
    "formId": "c6dff:Skyrim.esm",
@@ -1482,11 +1392,12 @@
    "formId": "15288:Skyrim.esm",
    "type": "CELL",
    "editorId": "DriftshadeSanctuary01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "a9e8f7c4326b6d350956d7690e63efb9a8abd13b9518ac49884fef4925687824"
-   ]
+   ],
+   "bethesdaSha256": "52c75b21414859c35c496bee2fca9d5befc8fa70a372d006740c6a46b4aab65f"
   },
   {
    "formId": "103a73:Skyrim.esm",
@@ -1508,7 +1419,7 @@
    "type": "CELL",
    "editorId": "WhiterunArcadiasCauldron",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "763ac39cfa02ebd886dda2e2527480e00276960e4727feaf3dff4403f07a291f"
    ],
@@ -1593,11 +1504,12 @@
    "formId": "13870:Skyrim.esm",
    "type": "CELL",
    "editorId": "RoriksteadFrostfruitInn",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "ef0321c92dd4a21b7774675865b416d2c76d3eeae5f1e7291c0abc492409f9c0"
-   ]
+   ],
+   "bethesdaSha256": "7f4177acb6a19fc340f23b45a4bf33fb016c93500d5e56b0720399d03009a657"
   },
   {
    "formId": "19f0a:Thornswood-Content.esp",
@@ -1663,11 +1575,12 @@
    "formId": "15238:Skyrim.esm",
    "type": "CELL",
    "editorId": "NarzulburMauhulakhsLonghouse",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "b06887e3f2f6df3f19329153069df005bc92c8ae516799c7c1988e0a57ea2584"
-   ]
+   ],
+   "bethesdaSha256": "05e1b7aad30142bc098eaaa03e2534762e9564a0999b2552833f6b79f64ccfc8"
   },
   {
    "formId": "b0f94:Skyrim.esm",
@@ -1701,11 +1614,12 @@
    "formId": "16a0c:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeBardsCollege",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "6ef075ffc140f7b9c1975e21b83d99e3b8d45bf713cf32c471b0c34d66e1757f"
-   ]
+   ],
+   "bethesdaSha256": "6c2dad4d9f23970a9a560926d132cbf52c0dedbded1fc68631d6f37308f5ed47"
   },
   {
    "formId": "10e32c:Skyrim.esm",
@@ -1750,11 +1664,12 @@
    "formId": "2bcd7:Skyrim.esm",
    "type": "CELL",
    "editorId": "WinterholdCollegeMidden01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "6270d81dd612f597ca4120d5762ceb4dc84efeb079fc74cfbf7b1db34f2a3742"
-   ]
+   ],
+   "bethesdaSha256": "087c5fda4ef24dabad4649d89c5342d54e3de99715f8c5365de88c0a1874d196"
   },
   {
    "formId": "208b3:Thornswood-Content.esp",
@@ -1772,11 +1687,12 @@
    "formId": "79f9f:Skyrim.esm",
    "type": "CELL",
    "editorId": "KnifepointRidge01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "32f4c98e932b2c3026cbda309b5e897e36bfc08f5d238045e870a3dd00a6bda5"
-   ]
+   ],
+   "bethesdaSha256": "9fe2f79d9de180d170431e0e6557db4173670b376e0f498e3a0a925147bdd765"
   },
   {
    "formId": "a66a3:Skyrim.esm",
@@ -1797,11 +1713,12 @@
    "formId": "a1bfd:Skyrim.esm",
    "type": "CELL",
    "editorId": "RiftenRatway02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "c6bf027a83e4c02045f4c4cfae49acdb6107402ad6fe41a31ffcc8d20ba14062"
-   ]
+   ],
+   "bethesdaSha256": "374ed9b5648481ed784c6c6b1ea11829d5423a5b37ab18c74542e1288c1f4d5a"
   },
   {
    "formId": "106a08:Skyrim.esm",
@@ -1822,11 +1739,12 @@
    "formId": "16bcf:Skyrim.esm",
    "type": "CELL",
    "editorId": "RiftenRaggedFlagon",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "68284e2047e3f3a0f176807d890b873b09cba6dd649caf51242333dea217f0e4"
-   ]
+   ],
+   "bethesdaSha256": "ac1d77854096bf64985c871ca4054d447c511ca6382aaa33e621b336b01ff245"
   },
   {
    "formId": "db776:Skyrim.esm",
@@ -1848,7 +1766,7 @@
    "type": "CELL",
    "editorId": "DLC1RedwaterDen01",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "7cb32d45faf476258d5dd3979e346c26c2a1283a76e90ccbe946b81c268a447f"
    ],
@@ -1972,11 +1890,12 @@
    "formId": "1527f:Skyrim.esm",
    "type": "CELL",
    "editorId": "Forelhost01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "4f13257e232c478269e33de56420609b0e315719d7620c556ae926925fb18320"
-   ]
+   ],
+   "bethesdaSha256": "63052b1a0f0161486cdf5018a1da8eb3a5fcb5741a9a382e061ac63fbf6bce97"
   },
   {
    "formId": "24191:Skyrim.esm",
@@ -1997,11 +1916,12 @@
    "formId": "165a3:Skyrim.esm",
    "type": "CELL",
    "editorId": "WhiterunDragonsreach",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "fc25817672349cee0698f6478a405a8cc4f1878e41a08331df10014353557d1c"
-   ]
+   ],
+   "bethesdaSha256": "561acb1a90f9f64b7ddd2f2531f046c32883fde10a8902fb694ba36d2e374367"
   },
   {
    "formId": "10d982:Skyrim.esm",
@@ -2034,11 +1954,12 @@
    "formId": "4401b:Skyrim.esm",
    "type": "CELL",
    "editorId": "DruadachRedoubt01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "b1b8fcca54ee4937307dca33161e0fab7b7637df0fce09f1a0bc9811d46d509e"
-   ]
+   ],
+   "bethesdaSha256": "cbd816dc4f0b7f329eae31c106490414f64521f2185ce06bf101c654296de82c"
   },
   {
    "formId": "83f7e:Skyrim.esm",
@@ -2074,11 +1995,12 @@
    "formId": "56c1b:Skyrim.esm",
    "type": "CELL",
    "editorId": "Alftand02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "278eec331257f7bffe11d360ec6596589baa2aaf294f0ba2a8b67271df0fc257"
-   ]
+   ],
+   "bethesdaSha256": "36508ca92ab550d1723bb233436bdb22ccfc54e4cdfc46ee20683fee1447eecb"
   },
   {
    "formId": "10f39a:Skyrim.esm",
@@ -2099,11 +2021,12 @@
    "formId": "15239:Skyrim.esm",
    "type": "CELL",
    "editorId": "Morvunskar01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "5ca679f32dfd4f7e4aa14211dae3a7894afc6289c88ab2c244badcb37b9626e3"
-   ]
+   ],
+   "bethesdaSha256": "f5669b5a134d6187b71a3b79a71393570f3cff2dea875b01b7fb903c714b560e"
   },
   {
    "formId": "54185:Skyrim.esm",
@@ -2139,11 +2062,12 @@
    "formId": "16df5:Skyrim.esm",
    "type": "CELL",
    "editorId": "MarkarthSmelterOverseersHouse",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "0a77a788d57f944957296effd7fb0da00e0d1d843602278c0548070b5d685b2f"
-   ]
+   ],
+   "bethesdaSha256": "9b5262ba2d7ab3654da38a8b3ee20c0e79df69be7889307434eebba736dfafae"
   },
   {
    "formId": "da599:Skyrim.esm",
@@ -2164,11 +2088,12 @@
    "formId": "1c080:Dragonborn.esm",
    "type": "CELL",
    "editorId": "DLC2DamphallMine01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "5aefe7d5f4e0fe022623fcd57cafe95c0dfbac8ccc981aa87aa823670e682109"
-   ]
+   ],
+   "bethesdaSha256": "076894313fcbe6903ceab01b7213606ac536cc9649f7a6c47f78b8b301601ef8"
   },
   {
    "formId": "3b4ca:Dragonborn.esm",
@@ -2189,11 +2114,12 @@
    "formId": "16784:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmAretinoResidence",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "fa83fe4ab81324aa457a26a6118c5ae4f020065227d789a9b798f12b5bf2fa88"
-   ]
+   ],
+   "bethesdaSha256": "fb2b8fdb28f4f71e78cdb37ee0170b1bc3da77d0db48c6a5abe2f52c888fb705"
   },
   {
    "formId": "c7214:Skyrim.esm",
@@ -2229,11 +2155,12 @@
    "formId": "13a5c:Skyrim.esm",
    "type": "CELL",
    "editorId": "IvarsteadVilemyrInn",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "19dde792403b9f5a3e43cf83d354b155668e2ce7acc9d233df02ee7eb0760179"
-   ]
+   ],
+   "bethesdaSha256": "d9ea6365d7f570a936bde8bd509a0b8765b2f93d3bf5f2038d0948ad6b5dcc10"
   },
   {
    "formId": "6bba:Thornswood-Content.esp",
@@ -2251,11 +2178,12 @@
    "formId": "16a04:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeBluePalace",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "98969889f0f78fbab6cc596c3476d00e48dc3421ff1a40375e6f31250d49a8bd"
-   ]
+   ],
+   "bethesdaSha256": "7436007193e1c09d75c7cdcf343fb3ee9aabf43adb5f5da6967b5a71e47f9740"
   },
   {
    "formId": "10e332:Skyrim.esm",
@@ -2301,7 +2229,7 @@
    "type": "CELL",
    "editorId": "WinterholdCollegeHallofTheElements",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "e4a1792d1e06708f3f5c2a2229c05a9c6509095510202c9eb92e29f3e657e5da"
    ],
@@ -2359,11 +2287,12 @@
    "formId": "16a0e:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeWinkingSkeever",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "dd8430d52903b727753fb8ceaedd9c6e463121f16ee7f4d164ab1d059303d815"
-   ]
+   ],
+   "bethesdaSha256": "0575180be3bda3eb6adce89ebc3b664d24a3f6460fb4489d0105b0804252bddb"
   },
   {
    "formId": "5219d:Thornswood-Content.esp",
@@ -2393,11 +2322,12 @@
    "formId": "213a0:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeCastleDour",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "d7dce01d9ba1f0c71d7b61697798a3d1369e81bb1cfb1820cdf259920fe044ef"
-   ]
+   ],
+   "bethesdaSha256": "ac5233d91a2394c75ee755ab89c572d2db01d1cb975633efae01ba77b26fda7a"
   },
   {
    "formId": "10e335:Skyrim.esm",
@@ -2442,11 +2372,12 @@
    "formId": "13a7c:Skyrim.esm",
    "type": "CELL",
    "editorId": "DragonBridgeFourShieldsTavern",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "ecac41ad59b68b6b811e97e044c14db9e9866e625873e5027b579be5e825feeb"
-   ]
+   ],
+   "bethesdaSha256": "f047c1f1f53e3c7b4a8e883e6a1196b2f8afbd4ee803fe1932b7eac9a029b606"
   },
   {
    "formId": "dfd105:Thornswood-Content.esp",
@@ -2464,11 +2395,12 @@
    "formId": "b6be6:Skyrim.esm",
    "type": "CELL",
    "editorId": "EmbershardMine01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "c4403803c9cbf3073f7c57ab4d5393a26fb4a284040a709dbdd0d71cccfade59"
-   ]
+   ],
+   "bethesdaSha256": "43abfd43b7868b5be229f40d26de42489f48d1d576a135204274346edfd5b5f2"
   },
   {
    "formId": "b6e27:Skyrim.esm",
@@ -2519,11 +2451,12 @@
    "formId": "16bd2:Skyrim.esm",
    "type": "CELL",
    "editorId": "RiftenMistveilKeep",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "27b603addd9909352c51080690bf68fc373359fbdaf1016bdc0c5b9c7f84b074"
-   ]
+   ],
+   "bethesdaSha256": "2a9fd2e323b49e049d738c02b6eec6722e29f2efc693fc1ea04d20634c9331ce"
   },
   {
    "formId": "10d84c:Skyrim.esm",
@@ -2556,11 +2489,12 @@
    "formId": "16bdc:Skyrim.esm",
    "type": "CELL",
    "editorId": "RiftenBlackBriarMeadery",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "fdf4997c3167563469d696a9962c6f8abd53f3dc7e4bf2b5c32104273b8e2882"
-   ]
+   ],
+   "bethesdaSha256": "2f8f59c0bc20aea518084bf95eb1836c58272b9b0c7bcc082957f8d99ddf242b"
   },
   {
    "formId": "a6300:Skyrim.esm",
@@ -2704,11 +2638,12 @@
    "formId": "16a06:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeProudspireManor",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "73aae971bea5edf8430f90a01a30ef19ae616ec6e5ba02d080ed27201c75d878"
-   ]
+   ],
+   "bethesdaSha256": "637eac59e2a898a654fc593c6652be47f86a7a9c4f09445fc3c75b397c5fb4f6"
   },
   {
    "formId": "e2699:Skyrim.esm",
@@ -2756,11 +2691,12 @@
    "formId": "ad5a1:Skyrim.esm",
    "type": "CELL",
    "editorId": "DarkBrotherhoodSanctuary",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "3b43bc64a281616029c5faa789c9141ce6a6b98f517f1f4e521f5b333d0ef97d"
-   ]
+   ],
+   "bethesdaSha256": "10541e2888282f0483b6cf50c470f59f93d10d04f19cb058ba4b0121d281ad36"
   },
   {
    "formId": "3a38c:Skyrim.esm",
@@ -2811,11 +2747,12 @@
    "formId": "965b3:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmWarehouse",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "9689754579a4bd7c4f17af0bbf5b49518a417268b46a5702e6749e79b5836d39"
-   ]
+   ],
+   "bethesdaSha256": "66fb8fd174589a2a1d553e725ff6669acfa79738c60c76cff0f15b2baa7d9869"
   },
   {
    "formId": "fc47:Thornswood-Content.esp",
@@ -2833,11 +2770,12 @@
    "formId": "15233:Skyrim.esm",
    "type": "CELL",
    "editorId": "Orotheim01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "ad95bc21b27be6d667b61b076ed3689b01e6604313eca2ce07f6cadf46a2c36f"
-   ]
+   ],
+   "bethesdaSha256": "4d7f04d8bf7a86f875ee5a419954b0f391361891101f43f1450f958c1e47d5fc"
   },
   {
    "formId": "f3113:Skyrim.esm",
@@ -2873,11 +2811,12 @@
    "formId": "4761b:Skyrim.esm",
    "type": "CELL",
    "editorId": "TrevasWatch02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "b7bb57462bd83a909e9fba093aca192c50e77aa4908e51abced1d28edc4977e8"
-   ]
+   ],
+   "bethesdaSha256": "08dcf53ffd4c36f7e0dcf54b4d3815889114dbd69f1599ac8738b3e38938bacb"
   },
   {
    "formId": "4d52b:Skyrim.esm",
@@ -2899,7 +2838,7 @@
    "type": "CELL",
    "editorId": "SolitudeAngelinesAromatics",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "cd291d0c3fc1ffa45e60e6823c9393f747572a6b42a234c3c917119ad897bd6e"
    ],
@@ -2936,11 +2875,12 @@
    "formId": "ba599:Skyrim.esm",
    "type": "CELL",
    "editorId": "BrokenOarGrotto01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "cd3486f71fa7d8705be8ee203e41ad0feefcff9de57e985ff931063540b5da37"
-   ]
+   ],
+   "bethesdaSha256": "c8adbb9eab5570569674e69d8ffdda53fc95da7c4c0ab034cf388b10b5bdc0b9"
   },
   {
    "formId": "ba987:Skyrim.esm",
@@ -2992,7 +2932,7 @@
    "type": "WRLD",
    "editorId": "Tamriel",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "499fd2f9506ddafd80e3bd942ce7540d869047508fbad0cd821cc80c2c10e473"
    ],
@@ -3002,11 +2942,12 @@
    "formId": "d74:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "20f312d5579f51c1567443f0fe0ccae50e89d2b40ddc6bd2680e8baed224015d"
-   ]
+   ],
+   "bethesdaSha256": "0d1ff5faf93282e61f1ce37ea136878f095682ba47e6354a1d8ad852142bc6f7"
   },
   {
    "formId": "50be2:Skyrim.esm",
@@ -3162,11 +3103,12 @@
    "formId": "9144:Skyrim.esm",
    "type": "CELL",
    "editorId": "HaltedStreamCampExterior02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "00273b454379bb2c2ff28328b9dd453d4c4fdc0b9c3c9cd7f41fd998c0ef69ca"
-   ]
+   ],
+   "bethesdaSha256": "3f835b0f32a44084fce66cbe036ecc1315dd0bd08aeb4e2d38682ee5f5bfdaaf"
   },
   {
    "formId": "aae2d:Skyrim.esm",
@@ -3187,11 +3129,12 @@
    "formId": "9101:Skyrim.esm",
    "type": "CELL",
    "editorId": "LoreiusFarmExterior02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "8e1d6affcc3cd2a40bed09a8ad3854df52af67de4c51106204216e8eea05eddf"
-   ]
+   ],
+   "bethesdaSha256": "fccfb4f63ed1288d2b0def3b56e2151b6902985e038b3364122d0df9c9eb616a"
   },
   {
    "formId": "521a0:Thornswood-Content.esp",
@@ -3209,11 +3152,12 @@
    "formId": "90cc:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "db9733f82ab703ef3dfae6f3f54afae3859a3b3919f2f3c8d929487b151fa5a5"
-   ]
+   ],
+   "bethesdaSha256": "c95934ce7a19d52c0987fa3fb6c3e7385cab303de1ae369087b52f37819dba2c"
   },
   {
    "formId": "dde4f2:Thornswood-Content.esp",
@@ -3231,11 +3175,12 @@
    "formId": "90eb:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "13efbaf50e5156185a40beb15853b63816150f9fb722ae702bc38424c1598c36"
-   ]
+   ],
+   "bethesdaSha256": "ac9d682b135d9ff77d0d7f8afe6e5cb1492f4e4437328e0b7ccf8d60c9dfd606"
   },
   {
    "formId": "dde4f3:Thornswood-Content.esp",
@@ -3253,11 +3198,12 @@
    "formId": "9713:Skyrim.esm",
    "type": "CELL",
    "editorId": "Riverwood01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "94be3a98260db3ff8c35a8497350ce7036bfee0f423829be8925d65c89ac0aa9"
-   ]
+   ],
+   "bethesdaSha256": "eff8fdba320a92a8336751584b2687402580d3968a8d3e28772bdf23139ef686"
   },
   {
    "formId": "29891:Thornswood-Content.esp",
@@ -3275,11 +3221,12 @@
    "formId": "9b4f:Skyrim.esm",
    "type": "CELL",
    "editorId": "AnisesCabinExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "856d5c99e72aa08f73ba5a7b78471debfb3d5e9c8f1f45d444e7db43fe3308bc"
-   ]
+   ],
+   "bethesdaSha256": "9da2343ed47755757f7a23d06b0cd3735b37aadcd786a5664cada02cdc3d03c9"
   },
   {
    "formId": "111fe:Thornswood-Content.esp",
@@ -3321,11 +3268,12 @@
    "formId": "9618:Skyrim.esm",
    "type": "CELL",
    "editorId": "ChillfurrowFarmExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "e24315e084e73aa83ce0048cec6be01c6394a341bb70853a3319d570a2d3ea15"
-   ]
+   ],
+   "bethesdaSha256": "fb3906f25484606d57c591a1e12806e7851d65335af8580b699427e4929a0d61"
   },
   {
    "formId": "4d093:Thornswood-Content.esp",
@@ -3379,11 +3327,12 @@
    "formId": "9656:Skyrim.esm",
    "type": "CELL",
    "editorId": "HonningbrewMeaderyExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "029969ecc036ecba547e833e3597f2280c088c04e3e9ddf4d9db880f127559c9"
-   ]
+   ],
+   "bethesdaSha256": "2da3325b6789540ccc03e370e726ebd5648e8e6d6ca840f8c479dceb0b997da6"
   },
   {
    "formId": "20812:Thornswood-Content.esp",
@@ -3413,11 +3362,12 @@
    "formId": "9781:Skyrim.esm",
    "type": "CELL",
    "editorId": "IvarsteadExterior04",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "48cc10701bc8701e7f6e95f28f8be22f81fe23d57b36d8c201588627f691f2ae"
-   ]
+   ],
+   "bethesdaSha256": "9e4f93921e83049144bff4b58e9a371e0be2326112a73eb4912df661777dad78"
   },
   {
    "formId": "6bb5:Thornswood-Content.esp",
@@ -3435,11 +3385,12 @@
    "formId": "96bc:Skyrim.esm",
    "type": "CELL",
    "editorId": "DarkwaterCrossingExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "d0cd9fa5917cca42503baf791ff8a55d042480882875d97e6d2288255d5a98b0"
-   ]
+   ],
+   "bethesdaSha256": "a2b0bebaa4f230353145dcfeba892a653b64b70770ab89bfc8008125208d91f8"
   },
   {
    "formId": "10d3d3:Skyrim.esm",
@@ -3497,11 +3448,12 @@
    "formId": "95e5:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "5494afa5863d3b9516a0876e949923c8244225819ae607bbeb585bd470060b8a"
-   ]
+   ],
+   "bethesdaSha256": "5717885e55dbc950b7dd2d3dd0a05d14140197272ad07e96f4bf402311f29d21"
   },
   {
    "formId": "fe436:Skyrim.esm",
@@ -3522,11 +3474,12 @@
    "formId": "95e6:Skyrim.esm",
    "type": "CELL",
    "editorId": "MixwaterMillExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "588c74d33443df61bce2b874e4866b59f40e9545b5476f3a82a8d62c4bbb23e3"
-   ]
+   ],
+   "bethesdaSha256": "038c95a02907f58426e52d06470ba77c1316a329eb6d16116956705c94ed42cf"
   },
   {
    "formId": "20823:Thornswood-Content.esp",
@@ -3556,11 +3509,12 @@
    "formId": "b4dc:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmBridge04",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "43a92011316ca0d790bbf2ee8372fec9902b45953531cff678bd94b25c581a84"
-   ]
+   ],
+   "bethesdaSha256": "e98734c650dbd3e8f51de893f24243ff6c713b8fff1228c6a72f6b1fe59e1f8e"
   },
   {
    "formId": "dde4f0:Thornswood-Content.esp",
@@ -3590,11 +3544,12 @@
    "formId": "b57b:Skyrim.esm",
    "type": "CELL",
    "editorId": "NarzulburExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "0bdf950c88392b4df8cd299372618715438dee9e914d8bee0d2c3396f169a1ba"
-   ]
+   ],
+   "bethesdaSha256": "524d16ca87284bede3c39293b591053c73f797efcc5d6e8ea519500a9b35c680"
   },
   {
    "formId": "ab4b1:Skyrim.esm",
@@ -3627,11 +3582,12 @@
    "formId": "b580:Skyrim.esm",
    "type": "CELL",
    "editorId": "Kynesgrove",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "af2235edaca61d162102728fb28c6d045ce75d1663922b623f601984a5c7d8fb"
-   ]
+   ],
+   "bethesdaSha256": "33413b73d47e17bae6b75b9b1be18397d70aa807587a59e88b37628b7cade0b2"
   },
   {
    "formId": "de3637:Thornswood-Content.esp",
@@ -3649,11 +3605,12 @@
    "formId": "b59c:Skyrim.esm",
    "type": "CELL",
    "editorId": "NarzulburExterior02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "da17e2c02bb39ad2d7871cee5e0af1bafc7e49fa7dc1aec15178b367d4323604"
-   ]
+   ],
+   "bethesdaSha256": "027e05bd6046944df7cf021039535e71664929fef29b09a4d876cec0b2c92ed5"
   },
   {
    "formId": "3f0a2:Skyrim.esm",
@@ -3743,11 +3700,12 @@
    "formId": "b4b8:Skyrim.esm",
    "type": "CELL",
    "editorId": "HlaaluFarmExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "459b2a5befc03354528de775067f0224619e7232c38f6acbe698b328fa9c7f69"
-   ]
+   ],
+   "bethesdaSha256": "e6997c6c77830dcb879bd05764e42e0a9ce9d65ecad3d371efe314eee520ccf0"
   },
   {
    "formId": "521a1:Thornswood-Content.esp",
@@ -3765,11 +3723,12 @@
    "formId": "bcf7:Skyrim.esm",
    "type": "CELL",
    "editorId": "GoldenglowEstateExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "00fa47f50bd0379262bcb30fe03ee4628210e6d7d1829670b09b50071134db7b"
-   ]
+   ],
+   "bethesdaSha256": "c958014e7de578de1166cdb5074bec468c9cb94888546c0f62d4e09e6a29d894"
   },
   {
    "formId": "25d95:Skyrim.esm",
@@ -3947,11 +3906,12 @@
    "formId": "bd5e:Skyrim.esm",
    "type": "CELL",
    "editorId": "LargashburExterior04",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "fc733b9c4c95688c8938fc12340c96003812eb223f53aea2b3765a1a123cadf8"
-   ]
+   ],
+   "bethesdaSha256": "205e784b5a4e6e79b3a6ef1c206d8f5ae6d8697e85d7161816d677645e112cba"
   },
   {
    "formId": "596a0:Skyrim.esm",
@@ -3973,11 +3933,12 @@
    "formId": "bcd6:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "00803aea14f5a7cb79ebcdab428399cfb98594becca03bd620a77d671161d391"
-   ]
+   ],
+   "bethesdaSha256": "9a49dca672a5a3f041242602b3b129db63b1d351654daa5cc1a0da7c65e6b18c"
   },
   {
    "formId": "a31e6:Skyrim.esm",
@@ -4069,11 +4030,12 @@
    "formId": "bcda:Skyrim.esm",
    "type": "CELL",
    "editorId": "HeartwoodMillExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "4ef14a0bc6d2d12ff7ed3df1b0c06e33c29e2f3474df8f5281be15aad78b88a9"
-   ]
+   ],
+   "bethesdaSha256": "f5e4416e0aafd764aeeff84b0ee78eeb85000a3f01f18a13b2dae89084e892c8"
   },
   {
    "formId": "e0c54c:Thornswood-Content.esp",
@@ -4103,11 +4065,12 @@
    "formId": "6f48:Skyrim.esm",
    "type": "CELL",
    "editorId": "MorKhazgurExterior03",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "bcfab7faed79053a7f6c0fd5c3f077be7b02d4fa02602b7fee8ab6e9206d0701"
-   ]
+   ],
+   "bethesdaSha256": "75785a3169b9dd85c11d5277402e08423b0d33666a8fa72ca189a2e6255d04a2"
   },
   {
    "formId": "b96b2:Skyrim.esm",
@@ -4144,11 +4107,12 @@
    "formId": "7648:Skyrim.esm",
    "type": "CELL",
    "editorId": "HagRockRedoubtExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "e0422681b7b68670a671758d859bf1b623652e6311be9d73dedb3090161e07a7"
-   ]
+   ],
+   "bethesdaSha256": "8a4d28c24a97656a55cdfedf1718624e08663453694279137925e7eb2171e58a"
   },
   {
    "formId": "103a66:Skyrim.esm",
@@ -4170,7 +4134,7 @@
    "type": "CELL",
    "editorId": "DushnikhYalExterior02",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "0ef60833c0731947a002d1dba451015e5f0803aa8f80d7e6a35064bc1c788ee7"
    ],
@@ -4195,11 +4159,12 @@
    "formId": "9328:Skyrim.esm",
    "type": "CELL",
    "editorId": "DragonBridgeExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "be5c9ca1de6ecaea73219cd823ccd4649fd44736ecbc694bfe1eb1a04355b4ae"
-   ]
+   ],
+   "bethesdaSha256": "36b3058f3e73deb7f68f1be6193f0ce97f6f487bb43947b91bde5e9d30ba2be8"
   },
   {
    "formId": "29897:Thornswood-Content.esp",
@@ -4217,11 +4182,12 @@
    "formId": "9329:Skyrim.esm",
    "type": "CELL",
    "editorId": "DragonBridgeExterior02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "78331fdd3cba06eb53811f1d110466fb76cd098ce94fc888227b8acab0816631"
-   ]
+   ],
+   "bethesdaSha256": "9352d73db4fe56ff5a7fdf93fc25b303f6517267f83cc87e7f44e0df3f501d5b"
   },
   {
    "formId": "aa57:Thornswood-Content.esp",
@@ -4240,7 +4206,7 @@
    "type": "CELL",
    "editorId": "RoriksteadExterior03",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "e75e33bcc27e881563b8a3534626b3615982a597ced1856bba5d764c04a78fef"
    ],
@@ -4263,7 +4229,7 @@
    "type": "CELL",
    "editorId": "KatlasFarmExterior",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "b30db61a20c3e9088eff098a4e2e5c71f6d18717e89171865d8a3cc7bfde562d"
    ],
@@ -4285,11 +4251,12 @@
    "formId": "92df:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "65068e4b0ee3d6505e94025a8f7f6cf54bc95cc6bf2c7913e7d57f578fbe1a44"
-   ]
+   ],
+   "bethesdaSha256": "b48db2c797542cff86861e00949b705d98c95d77429b3b14c493346e38a8ba82"
   },
   {
    "formId": "dde4f4:Thornswood-Content.esp",
@@ -4319,11 +4286,12 @@
    "formId": "92fd:Skyrim.esm",
    "type": "CELL",
    "editorId": "POITundra25",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "74c47d0a9ad36440afed9606538145b1ef2d8212ffe264ddb3a4473b46aa3118"
-   ]
+   ],
+   "bethesdaSha256": "1c916ff5d1bff29598c903d36392076e707822fb705e177386b8fb2bc9782b73"
   },
   {
    "formId": "dde4f9:Thornswood-Content.esp",
@@ -4353,11 +4321,12 @@
    "formId": "931f:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "c279bded3b1c66588368a7a3248d4dd94d2c10e2a1fa1387de390014f7788805"
-   ]
+   ],
+   "bethesdaSha256": "0efbfe6525a42e6891bfee8a40cf90727c0a532cd80b3b1b13294995466866e1"
   },
   {
    "formId": "dde4f8:Thornswood-Content.esp",
@@ -4375,11 +4344,12 @@
    "formId": "9340:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "8259c73b2d9878d5d165584ba7489c8e0bcb0d321d36f4dbb52274eab091eda1"
-   ]
+   ],
+   "bethesdaSha256": "ccef824fa0466848f5b1a82f5081eabd491d524483041386ee907409e62fb95b"
   },
   {
    "formId": "dde4f7:Thornswood-Content.esp",
@@ -4397,11 +4367,12 @@
    "formId": "99fc:Skyrim.esm",
    "type": "CELL",
    "editorId": "SerpentsBluffRedoubtExterior02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "791fc2645a1cd2ab39cce12a45d9a681f27d6a5c77f4c4d481eab4308aba5cca"
-   ]
+   ],
+   "bethesdaSha256": "02158b7f4cdc54bb50644832717a02b9508ce2fd3b2b3f25346fa4bb6a05ad1d"
   },
   {
    "formId": "8e111:Skyrim.esm",
@@ -4422,11 +4393,12 @@
    "formId": "9a79:Skyrim.esm",
    "type": "CELL",
    "editorId": "FortSungardExterior04",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "53645ea25ab21bb8d25d23b9d6ed3869e8682f7f0f3ca808a14c064a28fcb72e"
-   ]
+   ],
+   "bethesdaSha256": "63365b6a23aa592e2f82738cd1df2616edc893ca9b4dab65abc3ba7ebefe271e"
   },
   {
    "formId": "798ad:Skyrim.esm",
@@ -4447,21 +4419,23 @@
    "formId": "1691d:Skyrim.esm",
    "type": "WRLD",
    "editorId": "WindhelmWorld",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "fc12a014361a75aefcb3008c6a1de9888bfc4e53efc3f27d1458ce78f2fcf96c"
-   ]
+   ],
+   "bethesdaSha256": "fc12a014361a75aefcb3008c6a1de9888bfc4e53efc3f27d1458ce78f2fcf96c"
   },
   {
    "formId": "38382:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmCandlehearthHallExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "f96121eed112a72dee6ffbb62f7ce9a3d38c490d7d91d07eb52842c15b3fb945"
-   ]
+   ],
+   "bethesdaSha256": "860b191e4e30f436114f4ac04cca191bb1e30dcc37ac1d41071635ec27c2145d"
   },
   {
    "formId": "ff283:Skyrim.esm",
@@ -4513,7 +4487,7 @@
    "type": "WRLD",
    "editorId": "RiftenWorld",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "b7ade121dfd9b12c22b30d82b9b7785eb4f9326b70db4bb0e743d065dfeba740"
    ],
@@ -4523,11 +4497,12 @@
    "formId": "42244:Skyrim.esm",
    "type": "CELL",
    "editorId": "RiftenCityWest",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "37067be1c0ec11ba3f2a75602048298fbbb62a489061e1e1c266277ca8ff2c84"
-   ]
+   ],
+   "bethesdaSha256": "dc86c66a3346e7fbd2c1458e0bb8d55fa8922496084e33fcccbf8efedc16b26d"
   },
   {
    "formId": "10d85e:Skyrim.esm",
@@ -4549,7 +4524,7 @@
    "type": "CELL",
    "editorId": "RiftenOrigin",
    "disposition": "Bethesda's",
-   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "e754012a592121f3455a3e952b7698658fc7943c0eba9b652274ef9a6a8026b0"
    ],
@@ -4619,21 +4594,23 @@
    "formId": "1a26f:Skyrim.esm",
    "type": "WRLD",
    "editorId": "WhiterunWorld",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "476b62d7887bb20eef05554d7ab7fa2114725dd467ed2f02c691e5dfe3a1a2bc"
-   ]
+   ],
+   "bethesdaSha256": "476b62d7887bb20eef05554d7ab7fa2114725dd467ed2f02c691e5dfe3a1a2bc"
   },
   {
    "formId": "1a27a:Skyrim.esm",
    "type": "CELL",
    "editorId": "WhiterunPLainsDistrict03",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "f50daa2f5901a108268b89079784cb391dcdb93a67e6ee2f521cda4bf07ad5bb"
-   ]
+   ],
+   "bethesdaSha256": "d841e2f9e193b0a21f2c3c3101c714cd2cf389a3d5f841518ee9195b2d609588"
   },
   {
    "formId": "593c:Thornswood-Content.esp",
@@ -4651,11 +4628,12 @@
    "formId": "1a280:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "0fa6c817c809789ea09e5c48802e1b0ee7d990b96f37f231fd31195b72b114a2"
-   ]
+   ],
+   "bethesdaSha256": "6264c0e36e809412582b4be2cd5ec0b3547a6713c6d67f33e7c1864f25d82384"
   },
   {
    "formId": "c430a:Skyrim.esm",
@@ -4693,21 +4671,23 @@
    "formId": "37edf:Skyrim.esm",
    "type": "WRLD",
    "editorId": "SolitudeWorld",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "d368d82cc3d8e9c64761f54dc242b62a605806852983b5ddca4105b8623015be"
-   ]
+   ],
+   "bethesdaSha256": "d368d82cc3d8e9c64761f54dc242b62a605806852983b5ddca4105b8623015be"
   },
   {
    "formId": "37ee6:Skyrim.esm",
    "type": "CELL",
    "editorId": "",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "fafc985d4e45519126e0a22655a5fe1bf8d8ff75dc579dbaa470e0264ddf7d88"
-   ]
+   ],
+   "bethesdaSha256": "eea2f14bb9962512a49b9f462561dfeea7755c24f5849170c95946cfc4b82031"
   },
   {
    "formId": "a6ce5:Skyrim.esm",
@@ -4728,11 +4708,12 @@
    "formId": "37ee5:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeCastleDourDistrict01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "e133437ae2862b9b48ea4324f2f4b63526177ec851dfc7d15e2d4147bde41df4"
-   ]
+   ],
+   "bethesdaSha256": "2d4c531dc438eda5df020d053c9a284b8c6ba794e3e7d6c17a50ca8da7a9f5a0"
   },
   {
    "formId": "2e99e:Thornswood-Content.esp",
@@ -4750,11 +4731,12 @@
    "formId": "37ee7:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeArch",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "6e036ff5f3f29a254f776ddd888bb57b730601a91366572185c0085c410b5a1a"
-   ]
+   ],
+   "bethesdaSha256": "5bb6595cd0ae8dcfe73461d220560a21bfe1cbf199c91207bcd0232cb594ac9c"
   },
   {
    "formId": "11704:Thornswood-Content.esp",
@@ -4772,11 +4754,12 @@
    "formId": "37ee9:Skyrim.esm",
    "type": "CELL",
    "editorId": "SolitudeOrigin",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "a6dfc0848578b5547903f83a594afe507d5c059e73f18abfa88ee1addcdf74c2"
-   ]
+   ],
+   "bethesdaSha256": "3d206375ca3b1dba132e924964f7f57575627f78cb43af7daf43e5b89807d88c"
   },
   {
    "formId": "dfcc75:Thornswood-Content.esp",
@@ -4816,21 +4799,23 @@
    "formId": "1db8:Dawnguard.esm",
    "type": "WRLD",
    "editorId": "DLC1HunterHQWorld",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "189f45e7317024b3afd60c030ab3b4b131414ebc766346b15a4826b1df5b84b6"
-   ]
+   ],
+   "bethesdaSha256": "9544c118ae63f3fc8cfec27cbc27646d2494fdaea848518161d2619c6173e11d"
   },
   {
    "formId": "7bbf:Dawnguard.esm",
    "type": "CELL",
    "editorId": "DLC1HunterWorldFort01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "Skyrim's own; the plugin carries it only while Thornswood has something in it, written by the tool from the winning master's own record",
    "dataSha256": [
     "236a0d4a37f1d24afcb516a32caecce511eade577600a7cbcf6be4f702853241"
-   ]
+   ],
+   "bethesdaSha256": "db651cdb007bb1edd58452bd478fcbaba721641969cb1d1b3a32b914e9d7321e"
   },
   {
    "formId": "dde4d7:Thornswood-Content.esp",

@@ -25,15 +25,24 @@ native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
 
-The 107-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
+The 106-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
 `scripts/dev/Build-NpcPopulation.py` writes, inspects
-14,668 placements: 4,883 retained and 9,785 excluded. Its counts by hold and
+14,668 placements: 4,576 retained and 10,092 excluded. Its counts by hold and
 location are there; this page does not repeat them. Named pets and enemies
 are cut even without a Unique flag. Fourteen
 old Justiciars and the embassy soldier are excluded too. Remnant patrols are
 not placed by this catalogue. Traders, outside transport services, ecological
 wildlife and generic hostile encounters remain under habitat caps.
 Authored corpses are excluded from live encounters.
+A placement in a place no door people can use leads into is cut too (#7474):
+`reachable_places` walks the load doors from Tamriel and from each world a
+kept ride stops in, counting a door only when it is not deleted and does not
+start switched off, by its own flag or its enable parent. A way into a dungeon
+with tiers (`waysIn` in `game/data/dungeon-tiers.json`) leads into each tier's
+copy of the room as well, since the door panel puts people there, and a room
+that table names is a dungeon also where Skyrim's own location does not say so
+(Fort Dunstad). The Soul Cairn and
+its Boneyard are cut whatever door leads in (Patrick, 28 Nov 2026).
 The native eligibility filter excludes mannequins and permits retained vampires
 and their traders. Humans, profiles and connected identities are protected.
 
@@ -91,6 +100,13 @@ so with nobody on and every mesh loaded, the mesh task still woke every 2 ms
 and the other three every 10 or 100 ms. Dev's 6:35 AM profile put that waking,
 its timers and the minute line's count of each run at about 2.5 s of the
 15.5 s its JavaScript thread was busy in 120 s (#3181).
+
+The background pass keeps its beat of 20 ms after each pass, and runs on a
+beat only when the first NPC in its queue is due by then, or the minute report
+is. Until 7 Dec 2026 it ran on every beat whatever its queue held, so with every
+NPC stationary it still ran 3,000 times a minute: 85 ms a minute of a server
+with nobody near, and 8.6 million runs, about 240 s, of the two days the
+spoilage and gold scenarios play in the stand-in server (#7738).
 
 ## Walking
 
@@ -215,11 +231,28 @@ before publishing resurrection. Native life generations distinguish each actual
 return, so missed callbacks cannot award another dressing of the same corpse.
 Fishing and hanging racks use shared persisted waits.
 
+## Work hours
+
+An NPC whose policy has `work` keeps its post in those hours (#4641). The
+population policy gives every guild trader `{from:8,to:20,radius:128}`
+(`SHOP_HOURS`), and nobody else any. The hour comes from the time each step
+already read (the runtime's clock is `Date.now`): the fork's GameClock.h
+(#8449) makes the game hour the UTC hour, which is also what each person's
+sky shows. In the hours, an NPC at its post (within `radius` of its home)
+wanders only to points inside the post; one that is not is given the way
+back, the nearest triangle whose centre is at the post by the fewest edges,
+over the same verified edges and inside the same home range a wander uses,
+searched over at most 1,024 triangles. When there is no such way, it wanders
+its home range and server.log names it once. Out of the hours it wanders as
+before. `game/tests/test-npc-shared-runtime.js` and
+`game/tests/test-4641-trader-shop-hours.js` hold it.
+
 ## What it does not do
 
 This is shared local activity and melee combat. It does not implement every
 vanilla package, doorway transition, flying behavior, ranged projectile, magic
-decision, or authored work and sleep schedule. NPCs without safe local navigation
+decision, or authored sleep schedule; work hours are the guild traders' only.
+NPCs without safe local navigation
 remain stationary rather than moving through unverified geometry. Merchant
 economy, custom quest offers and the new fishery content remain separate
 capabilities. Exact guild relocation is deferred.

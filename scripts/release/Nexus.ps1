@@ -41,6 +41,9 @@
   THORNSWOOD_NEXUS_STANDIN (http://127.0.0.1:<port>). Then the real key is
   never read: the stand-in is sent THORNSWOOD_NEXUS_STANDIN_KEY, a made-up
   value the harness sets, and an address that is not loopback is refused.
+  A harness that runs a hundred scripts at one commit works the launcher
+  number out once, as this does, and gives it to them in
+  THORNSWOOD_NEXUS_STANDIN_APP_VERSION. Without the stand-in it is not read.
 
   EVERY REQUEST to Nexus carries Application-Name Thornswood and
   Application-Version, main's launcher number (LauncherVersion.ps1), as
@@ -98,6 +101,7 @@ function Get-NexusField($obj, [string]$name) {
 $script:NexusAppVersion = ''
 function Get-NexusAppVersion {
   if ($script:NexusAppVersion) { return $script:NexusAppVersion }
+  if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION) { return $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION }
   . (Join-Path $script:NexusHere 'LauncherVersion.ps1')
   try { $script:NexusAppVersion = Get-LauncherVersion -RepoDir (Join-Path $script:NexusHere '..\..') }
   catch { throw ($_.Exception.Message + ' It is sent to Nexus as Application-Version.') }
@@ -477,6 +481,46 @@ function Get-NexusFileArchive([string]$Game, [string]$FileId, [string]$Folder) {
   $url = [string](Get-NexusField (@(Get-NexusField $dl 'links') | Select-Object -First 1) 'url')
   if (-not $url) { throw ('Nexus gave no download address for file ' + $FileId + '.') }
   return (Receive-NexusPresigned $url (Join-Path $Folder $FileId) ('Downloading file ' + $FileId) ($FileId + '.archive'))
+}
+
+# THE DOWNLOAD CACHE. Install-NexusRevision.ps1 keeps every archive a
+# revision lists in one folder per file id, <cache>\<file id>\<name>, each
+# held to the revision's size and md5 and stamped in md5-passed.tsv
+# (HashStamps.ps1, #4388). New-NexusRevision.ps1 takes an archive from there
+# before it downloads one (#4500), so a light flag made from a layout that
+# run left downloads nothing it already holds.
+. (Join-Path $script:NexusHere 'HashStamps.ps1')
+
+# Where the cache is when no -Cache is given: %LOCALAPPDATA%\Thornswood\nexus-cache
+# on Windows, $XDG_CACHE_HOME/thornswood/nexus-cache (~/.cache when that is
+# not set) elsewhere. '' when the machine has none of those.
+function Get-NexusCacheDir {
+  if ($IsWindows) {
+    if (-not $env:LOCALAPPDATA) { return '' }
+    return (Join-Path (Join-Path $env:LOCALAPPDATA 'Thornswood') 'nexus-cache')
+  }
+  $xdg = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($HOME) { Join-Path $HOME '.cache' } else { '' }
+  if (-not $xdg) { return '' }
+  return (Join-Path (Join-Path $xdg 'thornswood') 'nexus-cache')
+}
+
+# The archive the cache holds for file $FileId with exactly $Size bytes and
+# md5 $Md5, by the stamps read from its md5-passed.tsv ($Stamps), or $null.
+# A file whose stamp no longer fits is read and held to the md5; a pass
+# stamps it in $Stamps and a fail takes its stamp out, so a caller that saves
+# the stamps keeps them true. It deletes nothing: the files that are not the
+# archive are the caller's to keep or replace. A half download (.part) is
+# never the archive.
+function Find-NexusCachedArchive([string]$Cache, [string]$FileId, [long]$Size, [string]$Md5, [hashtable]$Stamps) {
+  if (-not $Cache) { return $null }
+  $dir = Join-Path $Cache $FileId
+  if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
+  $md5Of = { param([string]$p) (Get-FileHash -LiteralPath $p -Algorithm MD5).Hash.ToLowerInvariant() }
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force | Sort-Object Name)) {
+    if ($f.Name.EndsWith('.part')) { continue }
+    if (Test-HashAsRecorded $Stamps ($FileId + '\' + $f.Name) $f.FullName $Size $Md5.ToLowerInvariant() $md5Of) { return $f.FullName }
+  }
+  return $null
 }
 
 # The archive of revision $Revision of collection $Slug (its collection.json

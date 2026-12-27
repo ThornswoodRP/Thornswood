@@ -17,6 +17,8 @@ from bot_core import (DATA_DIR, REPORTS_AT_ONCE, REPORTS_EVERY, REPORTS_FILE,
 from bot_staff_channel import _trouble_channel
 
 REPORT_POSTS = os.path.join(DATA_DIR, 'report-posts.json')
+PRAYERS_FILE = os.path.join(os.path.dirname(REPORTS_FILE), 'prayers.json')
+PRAYER_POSTS = os.path.join(DATA_DIR, 'prayer-posts.json')
 
 
 def copy_key(value):
@@ -159,9 +161,9 @@ async def reconcile_copies(state, source, client):
     return changed
 
 
-async def send_copy(path, state, source, keys, text, client):
+async def send_copy(path, state, source, keys, text, client, *, channel_getter=None):
     """Persist intent before sending; acknowledge only a confirmed saved receipt."""
-    ch = _trouble_channel()
+    ch = (channel_getter or _trouble_channel)()
     if ch is None:
         copy_notice((source, 'channel'),
                     'staff copies: no staff channel is available; nothing was sent. '
@@ -348,4 +350,55 @@ async def watch_reports():
         except Exception:
             log('reports: the check itself failed, carrying on:\n'
                 + traceback.format_exc())
+        await asyncio.sleep(REPORTS_EVERY)
+
+
+def prayer_channel():
+    reference = _trouble_channel()
+    guild = getattr(reference, 'guild', None)
+    if guild is None:
+        return None
+    channels = [ch for ch in guild.text_channels if
+                ch.name == 'aetherial-prayers' and getattr(ch.category, 'name', '') == 'Gamemasters']
+    if len(channels) != 1:
+        return None
+    channel = channels[0]
+    if channel.permissions_for(guild.default_role).view_channel:
+        return None
+    for name in ('Member', 'Playtester'):
+        if any(channel.permissions_for(role).view_channel for role in guild.roles if role.name == name):
+            return None
+    return channel
+
+
+async def watch_prayers():
+    await client.wait_until_ready()
+    source = source_key('prayers', PRAYERS_FILE)
+    while not client.is_closed():
+        try:
+            with open(PRAYERS_FILE, encoding='utf-8') as f:
+                rows = json.load(f)
+            state = copy_state(PRAYER_POSTS)
+            if (state is not None and isinstance(rows, list) and
+                    all(isinstance(row, dict) and row.get('id') for row in rows)):
+                if await reconcile_copies(state, source, client):
+                    _state_write(PRAYER_POSTS, state)
+                present = {copy_key(str(row['id'])) for row in rows}
+                if await forget_copies(state, source, present, client):
+                    _state_write(PRAYER_POSTS, state)
+                posts = state.get(source, {})
+                if not any('attempt' in post for post in posts.values()):
+                    fresh = [(copy_key(str(row['id'])), row) for row in reversed(rows)]
+                    for key, row in [(key, row) for key, row in fresh if key not in posts][:REPORTS_AT_ONCE]:
+                        heading = '**Prayer to %s from %s%s**' % (
+                            as_typed(row.get('deity'), 60), as_typed(row.get('name'), 60),
+                            ' on Dev' if row.get('dev') else '')
+                        text = heading + '\n' + as_typed(row.get('said'), 600)
+                        if not await send_copy(PRAYER_POSTS, state, source, [key], text, client,
+                                               channel_getter=prayer_channel):
+                            break
+        except FileNotFoundError:  # The site writes the file when somebody sends the first prayer.
+            pass
+        except Exception as error:
+            log('prayers: delivery failed (%s)' % type(error).__name__)
         await asyncio.sleep(REPORTS_EVERY)

@@ -40,7 +40,7 @@ foreach ($rel in $all) {
     if (-not ($asText -or $dotted)) { continue }
     $takers += [pscustomobject]@{ Rel = $rel; Name = [IO.Path]::GetFileName($rel); AsText = $asText }
 }
-Yes ('the scripts that take it are found (' + (($takers | ForEach-Object { $_.Name }) -join ', ') + ')') ($takers.Count -ge 6)
+Yes ('the scripts that take it are found (' + (($takers | ForEach-Object { $_.Name }) -join ', ') + ')') ($takers.Count -ge 5)
 foreach ($t in $takers) {
     Yes ("the header names $($t.Name)") ($who.Contains($t.Name))
 }

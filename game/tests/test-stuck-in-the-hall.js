@@ -16,8 +16,9 @@
 // the rescues written for exactly that person were the ones they could never
 // reach. A playtester described the same evening from the other side.
 //
-// chargentest.js beside this covers the new-or-returning decision and has 17
-// checks, none of which go near this, which is why it passed throughout.
+// The chargen harness of that time checked the new-or-returning decision
+// (gone since the wipe, #7487) and never went near this, which is why it
+// passed throughout.
 //
 // This lifts the appearance stage out of the shipped file and drives it with a
 // clock. Nothing is stubbed that decides anything: the stage is the real text.
@@ -26,6 +27,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 // Beside this file, not a path off one machine. The harness this was modelled
 // on shipped pointing at /mnt/user-data/outputs, a sandbox that exists nowhere,
 // and would not run for anybody who checked it out.
@@ -80,14 +82,14 @@ function tick(opts) {
   const firstSeen = new Map([[actorId, opts.state.seenAt || 1]]);
   const appearance = opts.appearance || null;
   const state = opts.state;
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (key === 'pos') { return opts.pos || [0, 0, 0]; }
       if (key === 'angle') { return opts.angle || [0, 0, 0]; }
       return null;
     },
     setRaceMenuOpen() { out.asks++; }
-  };
+  });
   const log = (...a) => out.log.push(a.join(' '));
   const setChargen = (id, s) => { out.state = s; };
   const faceMark = (ap) => (ap && ap.mark) ? String(ap.mark) : '';
@@ -345,6 +347,35 @@ function inRaceMenu(t0, opened, lastSeen) {
       gone.chose !== null);
 }
 
+// S10b: past the cap the stage runs on every tick and has nothing to go on
+//       with, so it says so once for each opening of the menu (#8955: 1912
+//       times for one character on Main on 13 Dec, twice a second). A new
+//       opening of the menu says it again.
+{
+  const t0 = 10500000;
+  const at = t0 + FACE_CAP_MS + 60000;
+  const st = inRaceMenu(t0, t0 + 5000, at - 10000);
+  const said = (o) => o.log.filter((l) => l.indexOf('race menu has been up for') !== -1).length;
+  let o = tick({ state: st, now: at });
+  let lines = said(o);
+  for (let k = 1; k <= 60; k++) {
+    o = tick({ state: o.state, now: at + k * 500 });
+    lines += said(o);
+  }
+  yes('S10b past the cap, 61 ticks over half a minute say it once (said ' + lines + ')', lines === 1);
+  yes('S10b and they stay unpublished on every tick', o.chose === null && o.asks === 0);
+
+  o.state.faceOpenAt = at + 40000;
+  o.state.faceSeenAt = at + 40000;
+  let again = 0;
+  const later = at + 40000 + FACE_CAP_MS + 60000;
+  for (let k = 0; k < 10; k++) {
+    o = tick({ state: o.state, now: later + k * 500 });
+    again += said(o);
+  }
+  yes('S10b a new opening past its own cap says it once more (said ' + again + ')', again === 1);
+}
+
 // S11: a race menu that was never reported is the case the five minutes were
 //      written for, and S1 still covers it. This is the same clock with a
 //      report that arrived before the give up: before five minutes, nothing
@@ -401,10 +432,10 @@ function tickAs(state, now, cameOn) {
   const out = { chose: null, asks: 0, said: [], log: [], state: state };
   const actorId = 0xff000056;
   const firstSeen = new Map([[actorId, cameOn]]);
-  const mp = {
+  const mp = standInEngine({
     get(id, key) { return key === 'pos' || key === 'angle' ? [0, 0, 0] : null; },
     setRaceMenuOpen() { out.asks++; }
-  };
+  });
   const fn = new Function(
     'actorId', 'now', 'firstSeen', 'appearance', 'state', 'mp', 'log',
     'setChargen', 'faceMark', 'beginChoosing', 'hasStoredAppearance', 'tellOnce',
@@ -530,11 +561,12 @@ function tickAs(state, now, cameOn) {
     const sp = { on: function (ev, fn) { if (ev === 'update') { handler = fn; } } };
     // closingGame is the flag closeGame sets while Skyrim is being closed from
     // the face and body menu; this watcher reads it, and it is false here.
-    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame',
+    // menuAsks: the frame line's count, which the watcher adds to (#4478).
+    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame', 'menuAsks',
       fsrc.slice(a, b))(
       sp, function (n, fn) { return fn; }, function () { return menu.open; },
       function () { }, function (l) { told.push(l); }, T,
-      { now: function () { return clock.t; } }, false);
+      { now: function () { return clock.t; } }, false, 0);
     function frames(ms) {
       const end = clock.t + ms;
       while (clock.t < end) { handler(); clock.t += 16; }
@@ -543,7 +575,9 @@ function tickAs(state, now, cameOn) {
     frames(2000);
     yes('S15 nothing is told before the overlays are in', told.length === 0);
     T.ready = true;
-    frames(100);
+    // The watcher asks about the menu four times a second (#4478), so "at
+    // once" is inside a quarter second.
+    frames(300);
     yes('S15 the race menu being up is told as soon as it can be',
         told.length === 1 && told[0] === '/racemenu');
     frames(59000);
@@ -555,13 +589,13 @@ function tickAs(state, now, cameOn) {
     yes('S15 about once a minute, not once a frame (' + beats + ' in seven minutes)',
         beats >= 6 && beats <= 8);
     menu.open = false;
-    frames(100);
+    frames(300);
     yes('S15 closing it tells the server /face done', told[told.length - 1] === '/face done');
     const after = told.length;
     frames(120000);
     yes('S15 and nothing more while it is shut', told.length === after);
     menu.open = true;
-    frames(100);
+    frames(300);
     yes('S15 a second race menu is told at once, not a minute later',
         told.length === after + 1 && told[after] === '/racemenu');
 
@@ -569,13 +603,15 @@ function tickAs(state, now, cameOn) {
     let quitHandler = null;
     const quitMenu = { open: true };
     const quitSp = { on: function (ev, fn) { if (ev === 'update') { quitHandler = fn; } } };
-    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame',
+    const quitClock = { t: 2000000 };
+    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame', 'menuAsks',
       fsrc.slice(a, b))(
       quitSp, function (n, fn) { return fn; }, function () { return quitMenu.open; },
       function () { }, function (l) { quitTold.push(l); }, { ready: true },
-      { now: function () { return 2000000; } }, true);
+      { now: function () { return quitClock.t; } }, true, 0);
     quitHandler();
     quitMenu.open = false;
+    quitClock.t += 250;
     quitHandler();
     yes('S15 a close while the game is quitting tells /racedown, not /face done',
         quitTold.indexOf('/racedown') >= 0 && quitTold.indexOf('/face done') === -1);

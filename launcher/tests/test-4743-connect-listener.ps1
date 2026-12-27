@@ -29,6 +29,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')      # $OnWindows and the Windows folder (#2957)
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')   # the .NET SDK the launcher builds with (#498, #4823)
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
@@ -55,6 +56,35 @@ $discord = [IO.File]::ReadAllText($discordPath)
 $check = 'good = local && mine && !string.IsNullOrEmpty(t);'
 Yes 'Discord.Listen takes an answer only when it is from this machine, carries this code and carries a ticket' ($discord.Contains($check))
 Yes 'and Connect hands its listener and its code to Discord.Listen' ($discord.Contains('Listen(listener, nonce, TimeSpan.FromMinutes(2), onDone);'))
+
+# The twenty ports Connect listens on, as Discord.cs names them (#9689).
+$firstM = [regex]::Match($discord, 'internal const int FirstPort = (\d+);')
+$countM = [regex]::Match($discord, 'internal const int PortCount = (\d+);')
+Yes 'Discord.cs names the first of its ports and how many there are' ($firstM.Success -and $countM.Success)
+if (-not ($firstM.Success -and $countM.Success)) { Done }
+$first = [int]$firstM.Groups[1].Value
+$last = $first + [int]$countM.Groups[1].Value - 1
+
+# Windows hands out ports for its own use from 49152 up, and keeps whole
+# blocks of them for TCP on a machine with Hyper-V, WSL or Docker (#2457). A
+# block over all twenty left Connect nothing to open (#9689), so they sit
+# below that range and in no block this machine keeps.
+$dynamicStart = 49152
+$kept = @()
+if ($OnWindows) {
+    $netsh = Get-WindowsPath 'System32\netsh.exe'
+    $dyn = @(& $netsh int ipv4 show dynamicport tcp 2>$null) -join "`n"
+    $dm = [regex]::Match($dyn, 'Start Port\s*:\s*(\d+)')
+    if ($dm.Success) { $dynamicStart = [int]$dm.Groups[1].Value }
+    foreach ($line in @(& $netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
+        $km = [regex]::Match([string]$line, '^\s*(\d+)\s+(\d+)')
+        if ($km.Success) { $kept += , @([int]$km.Groups[1].Value, [int]$km.Groups[2].Value) }
+    }
+    Write-Host ('      this machine keeps for TCP: ' + $(if ($kept.Count) { ($kept | ForEach-Object { '{0}-{1}' -f $_[0], $_[1] }) -join ', ' } else { 'nothing' }) + '; it hands out ports from ' + $dynamicStart)
+}
+Yes ("its ports, $first to $last, sit below the ports Windows hands out, from $dynamicStart") ($last -lt $dynamicStart)
+$over = @($kept | Where-Object { $_[0] -le $last -and $_[1] -ge $first })
+Yes ('and none of them is in a block of ports this machine keeps' + $(if ($over.Count) { ' (' + (($over | ForEach-Object { '{0}-{1}' -f $_[0], $_[1] }) -join ', ') + ')' } else { '' })) ($over.Count -eq 0)
 
 Yes 'the .NET SDK the launcher builds with is on this machine' (Test-Path -LiteralPath $LauncherDotnet)
 if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
@@ -137,14 +167,13 @@ namespace Thornswood
             string dir = args[0];
             Discord.Folder = dir;
 
-            // A port nothing else holds, on this machine only.
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            var listener = new HttpListener();
-            listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
-            listener.Start();
+            // The listener Connect opens, on the first of its twenty ports it
+            // can start on, held from then on (#9106).
+            int port;
+            var listener = Discord.OpenLoopback(out port);
+            Yes("Discord.OpenLoopback starts on one of 127.0.0.1:" + Discord.FirstPort + " to " + (Discord.FirstPort + Discord.PortCount - 1) + " (" + port + ")",
+                listener != null && port >= Discord.FirstPort && port < Discord.FirstPort + Discord.PortCount);
+            if (listener == null) return 1;
 
             const string code = "5e1f0c7a5e1f0c7a5e1f0c7a5e1f0c7a5e1f0c7a5e1f0c7a";
             bool called = false, ok = false;
@@ -192,7 +221,7 @@ namespace Thornswood
 }
 '@
 
-$others = @('Secrets.cs', 'Swallow.cs', 'Failure.cs', 'Http.cs', 'WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
+$others = @('Secrets.cs', 'Swallow.cs', 'Failure.cs', 'Http.cs', 'Reach.cs', 'WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
 
 function Build-With([string]$discordFile) {
     try { return Build-LauncherCode -Exe -Main 'Thornswood.ListenTest' -Source $driver -File (@($discordFile) + $others) }

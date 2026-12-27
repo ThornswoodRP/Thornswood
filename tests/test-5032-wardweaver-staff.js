@@ -57,8 +57,8 @@ const ench = flat(read('docs/systems/professions/enchanter.md'));
 yes('C  the Wardweaver page no longer says you do not earn staff spell points', !/do not earn staff spell points/i.test(ward));
 yes('C  it gives 2 at the pick, one per Bladebinder rank and 2 at Master',
   /You earn staff spell points as every Enchanter does: 2 when the profession is picked, one more with each Bladebinder rank, and 2 at Master Bladebinder\./.test(ward));
-yes('C  it says they unlock novice staff spells on K with no tome',
-  /unlock novice staff spells on K, with no tome/.test(ward));
+yes('C  it says they unlock novice staff spells in the menu with no tome',
+  /unlock novice staff spells in the Esc menu, with no tome/.test(ward));
 yes('C  and that past novice a Master Bladebinder takes them on', /Past novice in Bladebinder, a Master Bladebinder has to take you on/.test(ward));
 yes('C  the Enchanter page no longer says a Wardweaver does not earn these', !/Wardweaver does not earn/i.test(ench));
 yes('C  nor that a Wardweaver makes a staff only from the tome, two at most',

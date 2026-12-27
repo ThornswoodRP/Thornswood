@@ -3,6 +3,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 var fs = require('fs');
 var path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 // The repo is wherever this file is, never a path off one machine: a test
 // that names somebody's home folder is a test only that machine can run,
@@ -38,7 +39,7 @@ function idOf(desc) {
 }
 function log() { /* quiet */ }
 
-var mp = {
+var mp = standInEngine({
   makeProperty: function () { },
   // A form by its plugin (#6245): the reverse of idOf above.
   getDescFromId: function (id) {
@@ -91,7 +92,7 @@ var mp = {
     }
     return out;
   }
-};
+});
 
 function classGate(actorId, verb) {
   return actors[actorId].cls === 'farmer' ? null : 'Only a farmer can bring a crop in. Ask one.';

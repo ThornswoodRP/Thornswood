@@ -21,6 +21,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -52,7 +53,18 @@ function rig(startAt) {
   const g = {};
   const gone = {};
   const named = {};
-  const Fake = {
+  // Whether two people are together is social's together() since #7348
+  // (#5046), which the bard's rest bonus asks; this rig runs the needs block
+  // alone. Every cell here is an interior, where together() is the same
+  // cell and nothing else, so that is what stands in for it. Without it the
+  // bonus asked nobody and S5 failed on main from 27 Nov 2026.
+  g.__thornswoodSocial = {
+    together: function (a, b) {
+      const x = Fake.get(a, 'worldOrCellDesc'), y = Fake.get(b, 'worldOrCellDesc');
+      return !!x && x === y;
+    }
+  };
+  const Fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number).filter(function (id) { return !gone[id]; }); }
@@ -63,12 +75,12 @@ function rig(startAt) {
       if (!store[id]) { store[id] = {}; }
       store[id].v = v;
     }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },

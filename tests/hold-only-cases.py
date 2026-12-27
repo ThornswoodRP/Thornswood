@@ -276,7 +276,50 @@ yes('5 a rare seam with no place stops the build',
     stops(bl.one_place_seams, quests.replace("Ruby: '3c7f5:Dragonborn.esm'", "Emerald: '1:Dragonborn.esm'")))
 real = bl.one_place_seams()
 yes('5 the committed gamemode gives every rare seam its place (%d)' % len(real),
-    set(real) == {'Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'})
+    set(real) == {'Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim',
+                  'Heart Stone'})
+yes('5 garnet\'s place is Fort Frostmoth and diamond\'s White Ridge Barrow (#4674)',
+    real.get('Garnet') == {('dragonborn.esm', 0x142f8)} and real.get('Diamond') == {('dragonborn.esm', 0x142ed)})
+
+# 5b: the gem places (#4674). A gem with a geode in the ore table and none
+# placed anywhere takes, in its one place, the other gems' geodes there, each
+# that gem's geode of the same shape.
+gores = {'28ea0:Dragonborn.esm': {'name': 'Ruby'}, '28ea1:Dragonborn.esm': {'name': 'Ruby'},
+         '28e94:Dragonborn.esm': {'name': 'Emerald'},
+         '1e000:Thornswood-Content.esp': {'name': 'Garnet'}, '1e001:Thornswood-Content.esp': {'name': 'Garnet'},
+         '1e003:Thornswood-Content.esp': {'name': 'Diamond'}, '10:Skyrim.esm': {'name': 'Iron Ore'}}
+gdetail = {'28ea0:Dragonborn.esm': {'editorId': 'DLC2MineGemRuby01'},
+           '28ea1:Dragonborn.esm': {'editorId': 'DLC2MineGemRuby02'},
+           '28e94:Dragonborn.esm': {'editorId': 'DLC2MineGemEmerald01'},
+           '1e000:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet01'},
+           '1e001:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet02'},
+           '1e003:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemDiamond01'},
+           '10:Skyrim.esm': {'editorId': 'MineOreIron01_W'}}
+gc = bl.gem_counterparts(gores, gdetail)
+yes('5b a geode\'s counterparts are the other gems\' geodes of its shape, Dragonborn\'s and the content plugin\'s',
+    gc[('dragonborn.esm', 0x28ea0)] == {'Emerald': ('dragonborn.esm', 0x28e94),
+                                         'Garnet': ('thornswood-content.esp', 0x1e000),
+                                         'Diamond': ('thornswood-content.esp', 0x1e003)} and
+    gc[('dragonborn.esm', 0x28ea1)] == {'Garnet': ('thornswood-content.esp', 0x1e001)})
+yes('5b an ore vein is no geode', ('skyrim.esm', 0x10) not in gc)
+dup = dict(gores, **{'1e009:Thornswood-Content.esp': {'name': 'Garnet'}})
+yes('5b two geodes of one gem and one shape stop the build',
+    stops(bl.gem_counterparts, dup, dict(gdetail, **{'1e009:Thornswood-Content.esp':
+                                                     {'editorId': 'ThornswoodMineGemGarnet01'}})))
+gplaces = {'Ruby': {('dragonborn.esm', 0x3c7f5)}, 'Emerald': {('dragonborn.esm', 0x1)},
+           'Garnet': {('dragonborn.esm', 0x142f8)}, 'Diamond': {('dragonborn.esm', 0x142ed)}}
+gstanding = {('Solstheim', 'Ruby'): 9, ('Solstheim', 'Emerald'): 2}
+gnamed = {'Ruby', 'Emerald', 'Garnet', 'Diamond', 'Iron Ore'}
+yes('5b garnet and diamond, with geodes and none placed, take their places',
+    bl.unworked_gem_places(gplaces, gstanding, gc, gnamed) ==
+    {('dragonborn.esm', 0x142f8): 'Garnet', ('dragonborn.esm', 0x142ed): 'Diamond'})
+yes('5b a gem with a geode of its own placed anywhere takes nothing',
+    bl.unworked_gem_places(gplaces, {**gstanding, ('Solstheim', 'Garnet'): 1}, gc, gnamed) ==
+    {('dragonborn.esm', 0x142ed): 'Diamond'})
+yes('5b a rare seam the ore table does not give stops the build (the table is built over the content plugin first)',
+    'ore table' in stops(bl.unworked_gem_places, gplaces, gstanding, gc, gnamed - {'Diamond'}))
+yes('5b two such gems in one place stop the build',
+    stops(bl.unworked_gem_places, dict(gplaces, Diamond={('dragonborn.esm', 0x142f8)}), gstanding, gc, gnamed))
 
 
 # 6: new seams (#7477, step 10c). Each new seam gets an ordinary ore with a
@@ -330,6 +373,22 @@ yes('6 an id outside a light plugin\'s own, or one used twice, stops the build',
     stops(bl.new_seam_places, {'seams': [row, dict(row)]}, [nsky], nwin, canon6, set()))
 yes('6 a cell a never-copied plugin wins stops the build',
     stops(bl.new_seam_places, {'seams': [row]}, [nsky], nwin, canon6, {'skyrim.esm'}))
+# A host at exactly a half (408.125, which a float32 holds exactly) is written
+# by Measure-NewSeams.js's toFixed with the half away from zero, 408.13, and
+# must be read the same way here, not as Python's round() gives it, 408.12
+# (#7477: new seam 2523 stopped every content build on 30 Nov 2026).
+nrecords_half = dict(nrecords)
+nrecords_half[0x501] = [(b'NAME', fid4(0x600)), (b'XSCL', struct.pack('<f', 1.5)),
+                        (b'DATA', struct.pack('<6f', 10, 408.125, -0.625, 0, 0, 1.25))]
+half_row = dict(row, hostAt=[10, 408.13, -0.63, 0, 0, row['hostAt'][5], 1.5])
+yes('6 a host at a half stands where Measure-NewSeams.js wrote it (408.125 is 408.13, -0.625 is -0.63)',
+    not stops(bl.new_seam_places, {'seams': [half_row]}, [FakePlugin('Skyrim.esm', 0, nrecords_half)], nwin,
+              canon6, set()))
+yes('6 and the same host read as Python rounds it (408.12) still stops the build as moved',
+    stops(bl.new_seam_places, {'seams': [dict(half_row, hostAt=[10, 408.12, -0.62, 0, 0, row['hostAt'][5], 1.5])]},
+          [FakePlugin('Skyrim.esm', 0, nrecords_half)], nwin, canon6, set()))
+yes('6 the rounding is toFixed\'s, a half away from zero and an inexact one by its exact value',
+    [bl.js_fixed(v, 2) for v in (408.125, -0.625, -7659.875, 2.675, 0.125)] == [408.13, -0.63, -7659.88, 2.67, 0.13])
 rn6 = bl.Renumber()
 yes('6 a record of this plugin\'s own takes the index after its masters',
     rn6.own(0x800) == 0x800 and (setattr(rn6, 'masters', ['skyrim.esm', 'update.esm']) or rn6.own(0x800) == 0x02000800))

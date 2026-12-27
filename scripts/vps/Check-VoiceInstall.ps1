@@ -21,6 +21,10 @@ $ChatRange = 'on'
 # value: with a relay it is "set THORNSWOOD_TURN_URL=<address>&& ", which
 # tests\test-voice-turn-url.ps1 builds and runs.
 $turnSet = ''
+# Voice through the service (#9819): Dev voice, which $Root is, is the one
+# folder the install lets have it on, so the line with it is the one looked
+# at, made as Install-Voice.ps1 makes it. Off it is empty, as with no relay.
+$forwardSet = 'set THORNSWOOD_VOICE_FORWARD=on&& '
 # The folder-lock refusal and the task's account are both read from this. An
 # install without -AsSystem is the one that refuses an unlocked box, so that
 # is the line to look at.

@@ -17,7 +17,8 @@
        out, and the id is its own instant, never moved to sort after another
     3. Get-ReleaseIdUtc reads both shapes, the old as Mountain time
     4. the store's list sorts old and new ids by the instant they name
-    5. Dev-News puts a new id's span on the clock the notes are dated by
+    5. Dev-News puts a new id's span, start and end, on the clock the notes
+       are dated by, whatever zone its tagger used (#6023)
     6. the tag shapes Set-Ref.ps1 and Publish-ReleaseFiles.ps1 accept take it
 
   Nothing here connects to anything, and everything it writes is in its own
@@ -131,15 +132,33 @@ else {
         & git -C $scratch -c commit.gpgsign=false commit -q --allow-empty -m one 2>&1 | Out-Null
         $env:GIT_COMMITTER_DATE = '2026-11-01T08:12:00Z'
         & git -C $scratch -c tag.gpgsign=false tag -a 'release/dev/20261101-081000Z-dev' -m 'Thornswood dev release' 2>&1 | Out-Null
+        # The same release tagged on Mountain time: 1:12 AM, the second time
+        # the clock read it that night, is 08:12 UTC (-0700).
+        & git -C $scratch -c commit.gpgsign=false commit -q --allow-empty -m two 2>&1 | Out-Null
+        $env:GIT_COMMITTER_DATE = '2026-11-01T01:12:00-0700'
+        & git -C $scratch -c tag.gpgsign=false tag -a 'release/dev/20261101-081030Z-dev' -m 'Thornswood dev release' 2>&1 | Out-Null
         Remove-Item Env:GIT_COMMITTER_DATE
         $ErrorActionPreference = $old
-        $tags = @(Get-DevReleaseTags $scratch)
+        $all = @(Get-DevReleaseTags $scratch)
+        $tags = @($all | Where-Object { $_.Id -eq '20261101-081000Z-dev' })
+        $mt = @($all | Where-Object { $_.Id -eq '20261101-081030Z-dev' })
         Yes 'a new id''s span starts at its minute on the team''s clock, 1:10 AM' {
             $tags.Count -eq 1 -and $tags[0].From -eq [datetime]::new(2026, 11, 1, 1, 10, 0)
         }
         Yes '  so a note dated 11-1-2026 1:11 AM is found in it' {
             $hit = Find-DevNoteRelease $tags '11-1-2026 1:11 AM'
             $null -ne $hit -and @($hit.Ids) -contains '20261101-081000Z-dev'
+        }
+        # #6023: the span ended at the tagger's clock with its zone dropped,
+        # so a tag made at 08:12 UTC ran to 8:12 AM on the notes' clock.
+        Yes 'a tag made on a UTC clock ends the span at its instant on the team''s clock, 1:12 AM' {
+            $tags[0].To -eq [datetime]::new(2026, 11, 1, 1, 12, 0)
+        }
+        Yes '  so a note dated 11-1-2026 1:13 AM, after the tag, is not taken as its' {
+            $null -eq (Find-DevNoteRelease $tags '11-1-2026 1:13 AM')
+        }
+        Yes '  and a tag of the same instant made on Mountain time (-0700) ends at the same minute' {
+            $mt.Count -eq 1 -and $mt[0].To -eq [datetime]::new(2026, 11, 1, 1, 12, 0) -and $mt[0].Tagged -eq $tags[0].Tagged
         }
     } finally {
         Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue

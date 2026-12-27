@@ -11,7 +11,7 @@
   yellow line when any node process was running, then went on and ended in
   green. Any node is not the server either: the site and the bot are node
   too. The server is the one holding its game port, which is how
-  Reset-Character.ps1 and Move-World.ps1 find it.
+  Reset-Character.ps1 finds it.
 
   Get-ThornswoodWorldServerStop returns $null when the server is not running,
   and otherwise the line that says why nothing can be changed yet: the

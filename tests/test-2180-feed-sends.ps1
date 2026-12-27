@@ -101,8 +101,10 @@ try {
         $t = [IO.File]::ReadAllText((Join-Path $repo ('scripts\release\' + $s)))
         Yes "$s sends the feed through Send-FeedStore" ($t -match 'Send-FeedStore \$Channel \$ReleaseDir')
     }
+    # The harnesses beside the scripts (scripts\tests) name these to test
+    # them; they send nothing (#6144).
     $other = @(Get-ChildItem -LiteralPath (Join-Path $repo 'scripts') -Recurse -File -Filter '*.ps1' |
-        Where-Object { $_.Name -ne 'Feed-Store.ps1' -and ([IO.File]::ReadAllText($_.FullName)) -match 'Invoke-FeedStoreOp|Copy-FeedStoreFile|FeedStoreBody|New-FeedStoreScript' } |
+        Where-Object { $_.Name -ne 'Feed-Store.ps1' -and $_.FullName -notmatch '[\\/]scripts[\\/]tests[\\/]' -and ([IO.File]::ReadAllText($_.FullName)) -match 'Invoke-FeedStoreOp|Copy-FeedStoreFile|FeedStoreBody|New-FeedStoreScript' } |
         ForEach-Object { $_.Name })
     Yes 'no script but Feed-Store.ps1 reaches the store by another route' ($other.Count -eq 0)
     foreach ($o in $other) { Write-Host "        another route: $o" }

@@ -175,7 +175,7 @@ if (headAt >= 0) {
     rows.push({
       routes: (cells[0] || '').match(/`\/[^`]*`/g) ? cells[0].match(/`\/[^`]*`/g).map(function (s) { return s.slice(1, -1); }) : [],
       method: cells[1] || '',
-      files: uniq(((cells[2] || '').match(new RegExp('(?:tools|game|launcher|installer|bot|voice)' + BS + BS + '[A-Za-z0-9_.' + BS + BS + '-]+', 'g')) || [])
+      files: uniq(((cells[2] || '').match(new RegExp('(?:tools|game|launcher|installer|bot|voice|scripts)' + BS + BS + '[A-Za-z0-9_.' + BS + BS + '-]+', 'g')) || [])
         .map(function (p) { return p.replace(/[.]+$/, ''); })),
       text: cells[2] || ''
     });
@@ -379,8 +379,9 @@ async function start(dir) {
   child.stdout.on('data', function (d) { run.out += d; });
   child.stderr.on('data', function (d) { run.out += d; });
   child.on('exit', function () { run.exited = true; });
-  run.up = await until(function () { return siteFiles.saidPort(run.out) > 0 || run.exited; }, 10000) &&
-           !run.exited;
+  // Until it says its port or stops, with no clock of this harness's own:
+  // the harness clock stops a copy that never speaks (#5882).
+  run.up = await siteFiles.listening(child).then(function () { return true; }, function () { return false; });
   run.port = siteFiles.saidPort(run.out);
   return run;
 }

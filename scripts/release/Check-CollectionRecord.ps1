@@ -26,9 +26,15 @@
     - the servers: a plugin they load that the record takes out is named
       under dropped with why, and no full plugin they load moves to another
       index, which would point every form it stored at another plugin
-      (#2320), unless Patrick's decision to wipe both worlds is written
-      under wipe;
-    - the record and records\collection-plugins.json name the same revision.
+      (#2320). An index change requires a migration that preserves existing characters;
+    - the record and records\collection-plugins.json name the same revision;
+    - the publish itself: the change the merge asks of Nexus, built by
+      PublishedRevision.ps1 and run by published-swaps.js with
+      nexus-collection.js's own applySwaps on the published revision's
+      collection.json, which records\collection-published.json keeps
+      (#9906). Whatever the publish would stop on is refused here, with the
+      publisher's own words. What only the mods' archives say (md5, the
+      files an installer puts out) is still the merge's to check.
   It says too, without failing, which plugins the change adds and takes out,
   and which of those the Last plugin's recipe reads, so its rebuild on the
   new revision is expected.
@@ -55,6 +61,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $Here) }
 . (Join-Path $Here 'CollectionRecord.ps1')
+. (Join-Path $Here 'PublishedRevision.ps1')
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Fail2($m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 2 }
 
@@ -100,7 +107,7 @@ if ($Base) {
             # A FOMOD file's answers go with it, as Vortex writes them in its
             # entry, so a file the base already has keeps them (#4603).
             mods        = @(@($b.mods) | ForEach-Object {
-                    $e = [pscustomobject][ordered]@{ name = $_.name; source = [pscustomobject]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId } }
+                    $e = [pscustomobject][ordered]@{ name = $_.name; source = [pscustomobject]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId }; plugins = @($_.plugins) }
                     if ($_.PSObject.Properties['choices'] -and $_.choices) { $e | Add-Member -NotePropertyName choices -NotePropertyValue $_.choices }
                     $e })
             pluginRules = [pscustomobject]@{ plugins = @(@($b.plugins) | Where-Object { @($_.after).Count } | ForEach-Object { [pscustomobject]@{ name = ([string]$_.name).ToLowerInvariant(); after = @(@($_.after) | ForEach-Object { ([string]$_).ToLowerInvariant() }) } }) }
@@ -112,6 +119,49 @@ if ($Base) {
             Say "  against $Base, the merge asks Nexus for:" 'White'
             foreach ($l in (Format-CollectionChangeSet $cs)) { Say "    $l" }
             foreach ($l in $cs.Problems) { $problems += $l }
+        }
+    }
+}
+
+# The change the merge asks of Nexus, run by the publisher's own
+# nexus-collection.js's applySwaps on the revision the records follow, which
+# records\collection-published.json keeps (#9906): whatever the publish
+# would stop on stops the pull request.
+$kept = Join-Path $Root 'records/collection-published.json'
+if (-not (Test-Path -LiteralPath $kept -PathType Leaf)) {
+    Say ''
+    Say '  NOTE  records/collection-published.json is not here, so the change was not run on the published revision as the publish runs it' 'Yellow'
+} elseif (-not $shape.Count) {
+    try { $k = Read-CollectionRecord $kept } catch { Fail2 $_.Exception.Message }
+    $why = Get-CollectionPublishedProblem $r $k
+    Say ''
+    if ($why) { $problems += $why }
+    else {
+        $pcs = Get-CollectionChangeSet $r $k.published
+        $on = "published revision $($k.revision) of $($k.collection)" + $(if ([string]$k.nexus -ne [string]$k.collection) { " (revision $($k.nexusRevision) of $($k.nexus))" } else { '' })
+        if ($pcs.Problems.Count) { foreach ($l in $pcs.Problems) { $problems += $l } }
+        elseif ($pcs.Empty) { Say "  on ${on}: no change for Nexus" }
+        else {
+            try { $page = Read-CollectionRecord (Join-Path $Root 'records/collection-page.json') } catch { Fail2 $_.Exception.Message }
+            $swaps = Get-CollectionPublishSwaps $r $k $pcs $page
+            $swapsFile = & (Join-Path $Here 'Get-ScratchDir.ps1') ('thornswood-swaps-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.json')
+            [IO.File]::WriteAllText($swapsFile, (ConvertTo-Json -InputObject @($swaps) -Depth 12), (New-Object Text.UTF8Encoding($false)))
+            $node = Get-Command node -ErrorAction SilentlyContinue
+            if (-not $node) { Fail2 'node is not on this machine, and published-swaps.js runs the change with the publisher''s nexus-collection.js.' }
+            $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            $said = @(& $node.Source (Join-Path $Here 'published-swaps.js') $kept $swapsFile 2>&1 | ForEach-Object { "$_" })
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = $old
+            [IO.File]::Delete($swapsFile)
+            if ($code -ne 0) { $problems += ('the publish would stop on ' + $on + ': ' + (($said | Where-Object { $_ }) -join ' ')) }
+            else {
+                Say "  on $on, the publisher's change:" 'White'
+                foreach ($line in ($said | Where-Object { $_ })) {
+                    $c = $line.Split("`t")
+                    if ($c[1] -in @('added', 'removed', 'plugin', 'patch', 'dropPlugin')) { Say ('    ' + $c[0] + ', ' + $c[1] + ': ' + $c[3]) }
+                    else { Say ('    ' + $c[0] + ', ' + $c[1] + ': ' + $c[2] + ' -> ' + $c[3]) }
+                }
+            }
         }
     }
 }

@@ -5,7 +5,7 @@ const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks(), yes = t.yes;
 for (const server of ['main', 'dev']) {
-  const w = standIn.world({name:'6734-setneeds', settings:{thornswoodServer:server,
+  const w = standIn.world({name:'6734-setneeds', settings:{thornswoodServer:server, thornswoodPauseSurvival:false,
     thornswoodAdmins:[104], thornswoodDevs:[103], thornswoodPlaytesters:[102]}});
   let actors = [101,102,103,104,105,106].map((profileId,i) => w.person(0xff006740+i,{
     profileId, name:['Guest','Tester','Helper','Admin','Alia West','Alia East'][i], cell:'3c:Skyrim.esm'}));
@@ -42,7 +42,7 @@ for (const server of ['main', 'dev']) {
   yes(server+' tester self command works at zero', w.prop(TESTER,'thornswoodNeeds').food === 0 && /Hunger.*0/i.test(reply.text));
   yes('one authoritative needs snapshot reaches the owner property', reply.sets.filter(d => d[3] === 'thornswoodNeeds').length === 1);
   const pane = w.prop(TESTER,'thornswoodCharacter').panel;
-  yes('derived effects and Body values refresh after save', !!pane && pane.effects.attackDamageMult < 0 && pane.body.food === 0);
+  yes('derived effects and Body values refresh after save', !!pane && pane.effects.attackDamageMult < 0 && pane.body.needs.food.value === 0 && pane.body.needs.food.word === 'Famished');
   const maxPaneBytes = Buffer.byteLength(JSON.stringify(w.prop(TESTER,'thornswoodCharacter')), 'utf8');
   console.log('Measured character property bytes after needs refresh: '+maxPaneBytes);
   yes('audit records the successful old/new meter values', /"did":"setneeds"/.test(audit()) && /"from":80/.test(audit()) && /"to":0/.test(audit()));

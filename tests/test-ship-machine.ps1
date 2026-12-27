@@ -224,7 +224,7 @@ try {
     }
     $null = Put $proto 'THIRD-PARTY-NOTICE.txt' 'the source notice the feed zip carries'
     $record = Join-Path $tmp 'client-build.json'
-    ([ordered]@{ forkCommit = 'abcdef12'; forkBranch = 'thornswood/engine-changes'; recordedUtc = '2026-09-29T00:00:00Z'; files = $files } |
+    ([ordered]@{ forkCommit = 'abcdef12'; forkBranch = 'thornswood/engine-changes'; builtUtc = '2026-09-29T00:00:00Z'; files = $files } |
         ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $record -Encoding UTF8
     $zip = Join-Path $tmp 'client-runtime-abcdef12.zip'
     Zip $proto $zip

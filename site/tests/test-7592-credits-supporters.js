@@ -35,7 +35,15 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const pages = require('../lib/pages');
+// pages imports config, which creates credentials on first start. Use the
+// same isolated copy mechanism as the site HTTP harnesses.
+const scratch = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ts-7592-pages-'));
+siteFiles.copy(scratch);
+fs.copyFileSync(path.join(ROOT, 'site', 'public', 'marked-12.0.2.min.js'), path.join(scratch, 'public', 'marked-12.0.2.min.js'));
+process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
+process.env.THORNSWOOD_SITE_GITHUB_TOKEN = path.join(scratch, 'no-token.json');
+process.on('exit', () => { fs.rmSync(scratch, {recursive:true,force:true}); });
+const pages = require(path.join(scratch, 'lib', 'pages'));
 const fill = pages.fillCreditsSupporters;
 const HAND = 'The names could not be read just now.';
 const MD = '# Credits\n\n## Patreon supporters\n\nWords.\n\n' + HAND + '\n\n## Next\n';

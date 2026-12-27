@@ -42,7 +42,7 @@ $vps = [IO.Path]::Combine($work, 'scripts', 'vps')
 $root = [IO.Path]::Combine($work, 'root')
 $calls = [IO.Path]::Combine($work, 'calls.log')
 $closed = [IO.Path]::Combine($work, 'closed')
-$names = 'TS_4758_CALLS', 'TS_4758_OPEN', 'TS_4758_STAYS', 'TS_4758_ANSWER', 'TS_4758_CLOSED', 'THORNSWOOD_SCRATCH_ROOT'
+$names = 'TS_4758_CALLS', 'TS_4758_OPEN', 'TS_4758_STAYS', 'TS_4758_ANSWER', 'TS_4758_CLOSED', 'TS_4758_LOCKED', 'THORNSWOOD_SCRATCH_ROOT'
 $saved = @{}; foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
 
 $stubBuild = @'
@@ -78,7 +78,7 @@ function Stop-Launcher {
     if ($env:TS_4758_STAYS -ne '1') { Set-Content -LiteralPath $env:TS_4758_CLOSED -Value 'closed' }
     return $true
 }
-function Test-LauncherExeWritable { param([string]$Path) return ($env:TS_4758_STAYS -ne '1') }
+function Test-LauncherExeWritable { param([string]$Path) return ($env:TS_4758_LOCKED -ne '1') }
 function Read-Host {
     param([Parameter(Position = 0)][string]$Prompt)
     if ($Prompt -match 'Close the launcher') { Add-Content -LiteralPath $env:TS_4758_CALLS -Value 'asked'; return $env:TS_4758_ANSWER }
@@ -141,6 +141,14 @@ try {
     Yes 'and says the launcher did not close and nothing was changed' ($r.Out -match 'did not close, so nothing was changed') $r.Out
 
     Write-Host ''
+    Write-Host '4b. the launcher closed but the file is locked:'
+    $env:TS_4758_STAYS = '0'
+    $env:TS_4758_LOCKED = '1'
+    $r = Invoke-Install @('-Only', 'launcher')
+    Yes 'a locked file stops the install before the build' ($r.Code -eq 1 -and $r.Calls -eq 'asked,stop') $r.Out
+    Yes 'the reason distinguishes a held file from a running launcher' ($r.Out -match 'file is still in use' -and $r.Out -notmatch 'did not close') $r.Out
+    $env:TS_4758_LOCKED = '0'
+
     Write-Host '5. no launcher open:'
     $env:TS_4758_OPEN = '0'; $env:TS_4758_STAYS = '0'
     $r = Invoke-Install @('-Only', 'launcher', '-NoPause')

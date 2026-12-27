@@ -1,14 +1,17 @@
 // SHARED RESOURCE STOCK BEGIN
 function createSharedResourceStock(api, now) {
   const property='thornswoodResourceStock';
+  // The carcass panel's steps after Field dress (#9215), each taken once a life.
+  const PARTS=['skin','harvest','butcher'];
   api.makeProperty(property,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   function read(ref) {
     const state=api.get(ref,property);
-    if(state===null || state===undefined) return {version:1,readyAt:0,life:0,dead:false,dressed:false};
+    if(state===null || state===undefined) return {version:1,readyAt:0,life:0,dead:false,dressed:false,steps:[]};
     if(!state || state.version!==1 || !Number.isSafeInteger(state.readyAt) || state.readyAt<0 ||
-        !Number.isSafeInteger(state.life) || state.life<0 || typeof state.dead!=='boolean' || typeof state.dressed!=='boolean')
+        !Number.isSafeInteger(state.life) || state.life<0 || typeof state.dead!=='boolean' || typeof state.dressed!=='boolean' ||
+        state.steps!==undefined && (!Array.isArray(state.steps) || state.steps.some(step=>!PARTS.includes(step))))
       throw new Error('Invalid persisted resource stock');
-    return {...state};
+    return {...state,steps:(state.steps||[]).slice()};
   }
   function left(ref,span) {
     if(!Number.isSafeInteger(span) || span<=0) throw new Error('Invalid resource interval');
@@ -45,7 +48,7 @@ function createSharedResourceStock(api, now) {
     const generation=lifeGeneration(ref);
     if(state.dead && (generation===undefined || state.generation===generation)) return;
     if(fence && (fence()!==true || JSON.stringify(read(ref))!==JSON.stringify(state)))return false;
-    api.set(ref,property,{...state,generation,life:state.life+1,dead:true,dressed:false});
+    api.set(ref,property,{...state,generation,life:state.life+1,dead:true,dressed:false,steps:[]});
   }
   function lifeGeneration(ref) {
     if(!api.getNpcAIState) return undefined;
@@ -57,7 +60,7 @@ function createSharedResourceStock(api, now) {
   function recordRespawn(ref) {
     if(api.get(ref,'isDead')!==false) return false;
     const state=read(ref);
-    api.set(ref,property,{...state,generation:lifeGeneration(ref),dead:false,dressed:false});
+    api.set(ref,property,{...state,generation:lifeGeneration(ref),dead:false,dressed:false,steps:[]});
     return true;
   }
   function dress(ref,grant,fence) {
@@ -71,7 +74,24 @@ function createSharedResourceStock(api, now) {
     if(before.dressed) return {ok:false,waitMs:0};
     return grantReserved(ref,before,{...before,dressed:true},grant,fence);
   }
-  return {left,take,recordDeath,recordRespawn,dress};
+  /* What of this life of a dead body is taken: dressed, and the parts after it. */
+  function steps(ref) {
+    if(api.get(ref,'isDead')!==true) return {dressed:false,steps:[]};
+    const state=read(ref),generation=lifeGeneration(ref);
+    if(!state.dead || generation!==undefined && state.generation!==generation) return {dressed:false,steps:[]};
+    return {dressed:state.dressed,steps:state.steps.slice()};
+  }
+  /* One part of a field dressed body (skin, harvest or butcher), once a life. */
+  function part(ref,name,grant,fence) {
+    if(!PARTS.includes(name)) throw new Error('Invalid carcass part');
+    if(fence && fence()!==true)return {ok:false,waitMs:0};
+    if(api.get(ref,'isDead')!==true) return {ok:false,waitMs:0};
+    const before=read(ref),generation=lifeGeneration(ref);
+    if(!before.dead || generation!==undefined && before.generation!==generation) return {ok:false,waitMs:0};
+    if(!before.dressed || before.steps.includes(name)) return {ok:false,waitMs:0};
+    return grantReserved(ref,before,{...before,steps:before.steps.concat([name])},grant,fence);
+  }
+  return {left,take,recordDeath,recordRespawn,dress,steps,part};
 }
 // SHARED RESOURCE STOCK END
 

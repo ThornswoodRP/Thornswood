@@ -83,6 +83,21 @@ function craftOf(desc, r) {
 const BOOTS = craftOf(BOOTS_R, boots), BANDED = craftOf(BANDED_R, banded);
 function stock(c, times) { return c.inputs.map(function (x) { return { baseId: x.baseId, count: x.count * times }; }); }
 
+// A fixed Physicker potion uses the same tasting rule as a free brew.
+const MINOR = '154f0:Thornswood-Content.esp';
+const VIGOROUS = '154f3:Thornswood-Content.esp';
+const POTIONS = [MINOR, VIGOROUS].map((desc) => ({ desc, ...craftOf(desc, recipe(desc)) }));
+const LAB_BASE = '42e69:Thornswood-Content.esp';
+w.record(LAB_BASE, 'FURN');
+const LAB = w.ref(0xff200012, { base: LAB_BASE, cell: CITY, pos: [2000, 0, 0] });
+const ALEMBIC = '1b001:Thornswood-Content.esp';
+w.record(ALEMBIC, 'MISC');
+const ingredients = POTIONS.flatMap((potion) => recipe(potion.desc).inputItems);
+for (const { item } of ingredients) { w.record(item, 'INGR'); }
+const PHYSICKER = w.person(0xff000803, { profileId: 1003, name: 'Runa', cell: CITY, pos: [2000, 0, 0],
+  character: { prof: null, half: null, ranks: {} } });
+w.row(PHYSICKER).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() };
+
 const BRENNA = w.person(0xff000800, { profileId: 1000, name: 'Brenna', prof: 'smith', half: 'platewright', cell: CITY, pos: [1050, 0, 0],
   inventory: { entries: [{ baseId: 0xf, count: 40 }, { baseId: HAMMER, count: 1 }, { baseId: CHARCOAL, count: 5 }].concat(stock(BOOTS, 3), stock(BANDED, 1)) } });
 const CORVIN = w.person(0xff000801, { profileId: 1001, name: 'Corvin', prof: 'tailor', cell: CITY, pos: [1100, 50, 0] });
@@ -94,7 +109,7 @@ w.row(ALDIS).thornswoodNeeds = { food: 90, drink: 90, rest: 5, temp: 50, at: w.n
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
-[BRENNA, CORVIN, ALDIS].forEach(w.arrive);
+[BRENNA, CORVIN, ALDIS, PHYSICKER].forEach(w.arrive);
 w.run(30000);
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 /* What is in a pack, stack by stack, however the stacks are split. */
@@ -151,6 +166,36 @@ yes('E1 Aldis, worn out, is refused before the work starts (' + last(ALDIS) + ')
 yes('E1 and nothing left his pack', pack(ALDIS) === p0);
 
 // ------------------------------------------------------------- Z. clean --
+w.say(PHYSICKER, '/pick profession alchemist physicker');
+const [minor, vigorous] = POTIONS;
+const [stool, eye] = minor.inputs.map((input) => input.baseId);
+function hidden(potion) {
+  const view = w.row(PHYSICKER).thornswoodRecipesHidden;
+  const [form, file] = potion.desc.split(':');
+  return !!view && String(view.files[file]).split(',').includes(form);
+}
+yes('a new Physicker gets an alembic and two of each starting ingredient',
+    w.count(PHYSICKER, stool) === 2 && w.count(PHYSICKER, eye) === 2 && w.count(PHYSICKER, w.idOf(ALEMBIC)) === 1);
+w.say(PHYSICKER, '/pick profession alchemist physicker');
+yes('submitting the pick again adds no supplies', w.count(PHYSICKER, stool) === 2 && w.count(PHYSICKER, eye) === 2);
+yes('the lab opens and hides an untasted novice potion', w.activate(LAB, PHYSICKER).opened && hidden(minor));
+yes('the server refuses the untasted recipe without consuming its inputs',
+    !w.craft(PHYSICKER, LAB, minor).made && w.count(PHYSICKER, stool) === 2 && w.count(PHYSICKER, eye) === 2);
+w.eat(PHYSICKER, stool);
+yes('tasting just one ingredient keeps the potion hidden', hidden(minor));
+w.eat(PHYSICKER, eye);
+yes('tasting both reveals the novice potion immediately', !hidden(minor));
+yes('the remaining two ingredients make one Potion of Minor Healing',
+    w.craft(PHYSICKER, LAB, minor).made && w.count(PHYSICKER, minor.output) === 1 &&
+    w.count(PHYSICKER, stool) === 0 && w.count(PHYSICKER, eye) === 0);
+
+for (const input of vigorous.inputs) {
+  w.row(PHYSICKER).inventory.entries.push({ baseId: input.baseId, count: 2 });
+  w.eat(PHYSICKER, input.baseId);
+}
+yes('the master potion remains hidden after the novice has tasted every ingredient',
+    hidden(vigorous) && !w.craft(PHYSICKER, LAB, vigorous).made);
+
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
 yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ threw/).slice(0, 2).join(' | ') + ')',

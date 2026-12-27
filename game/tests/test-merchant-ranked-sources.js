@@ -5,53 +5,43 @@ const gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.j
 vm.runInNewContext(gm.slice(gm.indexOf('// ==== thornswood progression ===='),gm.indexOf('// ==== end thornswood progression ====')),progression);
 const gates=require('../../game/quest-eligibility').createQuestEligibility({table:progression.__thornswoodProgression.TABLE,
  spellIds:progression.__thornswoodProgression.SPELL_IDS});
-const {validateRankedQuests}=require('../../scripts/dev/MerchantQuestSources');
+const {validateRankedQuests,needsVanillaQuest}=require('../../scripts/dev/MerchantQuestSources');
 const load=name=>require('../../game/data/'+name+'.json'),copy=value=>JSON.parse(JSON.stringify(value));
-const doc=load('merchant-ranked-quests'),source={legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
+const doc=load('merchant-ranked-quests'),source={
+ commissionQuestGates:require('../../scripts/dev/CommissionQuestGates.json'),legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
  roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,harvests:load('harvests').harvests,ores:load('ores').ores,
- published:Object.fromEntries(load('merchant-quest-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
+ published:Object.fromEntries(load('merchant-commission-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
+// A published job whose recipe is cut is refused, pinned or not: nothing keeps
+// one only to finish promises accepted before the wipe (#7488).
 {
- const retired=[['q-solitude-enchanter-advanced-parcel','f46d0:Skyrim.esm','56a9e:Skyrim.esm'],
-  ['q-riften-smith-advanced-parcel','f46cc:Skyrim.esm','18388:Skyrim.esm']];
+ const row=doc.quests.find(row=>row.goods.some(good=>good.recipe));
+ const reference=row.goods.find(good=>good.recipe).recipe.reference;
  const cut={...copy(source),gates};
- for(const [id,reference,item] of retired) {
-  const {merchant:{role}}=doc.quests.find(row=>row.id===id);
-  cut.recipes[reference].book='cut';
-  cut.recipes[reference].needs=cut.recipes[reference].needs.map(need=>({...need,or:false}));
-  cut.roles.tables[role].buy=cut.roles.tables[role].buy.filter(entry=>entry!==item);
-  delete cut.roles.records[item];
-  delete cut.roles.evidence[item];
- }
- const compiled=validateRankedQuests(doc,cut);
- assert.deepEqual(compiled.filter(row=>row.accepting===false).map(row=>row.id).sort(),retired.map(([id])=>id).sort());
- for(const [id,reference,item] of retired) {
-  const {itemTypes,accepting,...definition}=compiled.find(row=>row.id===id);
-  assert.equal(itemTypes[item],'ARMO');
-  assert.equal(accepting,false);
-  assert.deepEqual(definition,doc.quests.find(row=>row.id===id),'existing acceptance uses the original published definition');
-  const proposed={...copy(doc),quests:[copy(definition)]};
-  const altered={...copy(cut),gates};
-  delete altered.published[id];
-  assert.throws(()=>validateRankedQuests(proposed,altered),/source evidence/,'only a pinned job may be retired');
-  proposed.quests[0].id+='-new';
-  altered.published[proposed.quests[0].id]=require('node:crypto').createHash('sha256')
-   .update(JSON.stringify(proposed.quests[0])).digest('hex');
-  assert.throws(()=>validateRankedQuests(proposed,altered),/source evidence/,'a different job cannot publish a cut recipe');
-  altered.published[id]=cut.published[id];
-  altered.recipes[reference].out='12:Skyrim.esm';
-  assert.throws(()=>validateRankedQuests({...doc,quests:[definition]},altered),/source evidence/,'the cut recipe must still identify the original item');
-  altered.recipes[reference]=copy(cut.recipes[reference]);
-  for(const changed of [true,'false']) {
-   altered.recipes[reference].needs[0].or=changed;
-   assert.throws(()=>validateRankedQuests({...doc,quests:[definition]},altered),/source evidence/,'an original condition did not have an OR flag set');
-  }
-  altered.recipes[reference]=cut.recipes[reference];
-  const resealed={...definition,text:definition.text+' Changed.'};
-  altered.published[id]=require('node:crypto').createHash('sha256').update(JSON.stringify(resealed)).digest('hex');
-  assert.throws(()=>validateRankedQuests({...doc,quests:[resealed]},altered),/source evidence/,'retirement must keep the historical pin');
- }
+ cut.recipes[reference].book='cut';
+ assert.ok(Object.hasOwn(cut.published,row.id),'the job checked is a published one');
+ assert.throws(()=>validateRankedQuests(doc,cut),/source evidence/,'a published job with a cut recipe is refused');
 }
-assert.equal(validateRankedQuests(doc,source).length,231);
+assert.equal(validateRankedQuests(doc,source).length,232);
+{
+ const race={function:130,or:true},stage={function:58,or:true};
+ assert.equal(needsVanillaQuest([race,race,stage]),false,'race or race or stage has an alternative');
+ assert.equal(needsVanillaQuest([race,{...race,or:false},stage]),true,'a separate stage is required');
+ assert.equal(needsVanillaQuest([{function:59,or:true},{function:543,or:false}]),true);
+ assert.equal(needsVanillaQuest([{function:629,or:false}]),true);
+ const row=doc.quests.find(row=>row.goods.some(good=>good.recipe));
+ const good=row.goods.find(good=>good.recipe),reference=good.recipe.reference;
+ const blocked=doc.quests.find(job=>job.goods.some(g=>g.recipe?.reference==='9d1:MoreCraftableEquipment.esp'));
+ const offered={...doc,quests:[{...blocked,id:'q-new-wedding-wreath'}]};
+ assert.throws(()=>validateRankedQuests(offered,source),/Only a vanilla quest/,
+  'an existing impossible parcel cannot be copied under another name');
+ const recipes={...source.recipes,[reference]:{...source.recipes[reference],needs:[stage]}};
+ assert.throws(()=>validateRankedQuests(doc,{...source,recipes}),/Only a vanilla quest/,
+  'a published parcel cannot lose its last accessible recipe');
+ const alternative='123456:Skyrim.esm';
+ const evidence={...source.roles.evidence,[good.item]:source.roles.evidence[good.item].concat(recipes[reference].owner+':recipe:'+alternative+':out')};
+ recipes[alternative]={...recipes[reference],needs:[race,stage]};
+ assert.doesNotThrow(()=>validateRankedQuests(doc,{...source,recipes,roles:{...source.roles,evidence}}));
+}
 for(const defect of ['source','quantity','price','merchant','tier','duplicate','half-source','missing-part','difficulty','held','gate','school','class-half','public-proof','other-logistics','lower-producer','lower-recipe','copied-logistics','non-tailor-batches']) {
  const broken=copy(doc),sources={...copy(source),gates};
  if(defect==='source')broken.quests[0].goods[0].mining.rank='novice';
@@ -101,7 +91,7 @@ for(const defect of ['source','quantity','price','merchant','tier','duplicate','
 // copy offered as a new commission is refused, and a published one whose
 // text no longer hashes to its pin is refused.
 {
- const id='q-morthal-woodworker-expert-parcel',reference='8f0:MoreCraftableEquipment.esp';
+ const id='q-morthal-woodworker-expert-goods',reference='8f0:MoreCraftableEquipment.esp';
  const sources={...copy(source),gates};
  Object.assign(sources.recipes[reference],{bench:'154e1:Thornswood-Content.esp',benchName:'ThornswoodCraftingWoodworking',
   movedFrom:'88105:Skyrim.esm',movedFromName:'CraftingSmithingForge'});
@@ -142,4 +132,4 @@ for(const merchant of source.roster.filter(row=>row.bookHold==='whiterun'))for(c
  assert.ok(all.some(row=>row.merchant.reference===merchant.reference&&row.tier===tier),merchant.role+'/'+tier);
 for(const kind of ['classes','professions'])for(const key of Object.keys(progression.__thornswoodProgression.TABLE[kind]))
  assert.ok(all.filter(row=>row.gate[kind==='classes'?'classKey':'profession']===key).length>=2,'Two offers for '+kind+'/'+key);
-console.log('PASS231 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');
+console.log('PASS 232 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');

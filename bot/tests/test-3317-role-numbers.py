@@ -99,7 +99,7 @@ LIVE = """
 88 Jarl of Morthal
 87 Jarl of Falkreath
 86 Jarl of Winterhold
-85 Jarl of Raven Rock
+85 Councilor of Raven Rock
 84 Imperial Embassy Leader
 83 Server Booster|boost
 82 Thalmor Leader
@@ -306,8 +306,9 @@ def plan_of(g):
 
 
 def in_plan_order(g):
-    want = [n for n, _c, _h, _p in B.ROLES]
-    return [n for n in g.top_down() if n in want] == want
+    live = g.top_down()
+    want = [n for n, _c, _h, _p in B.ROLES if n not in B.NOT_MADE or n in live]
+    return [n for n in live if n in want] == want
 
 
 def build(g):
@@ -380,7 +381,7 @@ yes('  ids the other way round: still under the bot and in the plan\'s order',
     req and max(req[0].values()) < 110 and in_plan_order(g) and B.failed == [])
 
 # ---- N5 room for all --------------------------------------------------------
-g = Guild(LIVE)
+g = Guild(LIVE + '1 Roleplay Connections Pings\n')
 g.me.top_role.position = 200
 build(g)
 req = asked(g)

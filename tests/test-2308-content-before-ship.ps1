@@ -251,8 +251,13 @@ try {
         $said = [regex]::Match($out, 'PUBLISHED=\[([^\]]*)\]')
         return [pscustomobject]@{ Code = $code; Out = $out; Published = $(if ($said.Success) { $said.Groups[1].Value } else { '?' }) }
     }
-    function Said($r, [bool]$ok) { if (-not $ok) { Write-Host (($r.Out -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 16) -join "`n") -ForegroundColor DarkGray } }
-    function YesR([string]$what, [bool]$cond, $r) { Yes $what $cond; Said $r $cond }
+    # Everything the publisher said, once for a case, when any check of that
+    # case failed (#5463): a refusal for another reason names itself here.
+    function Said($r, [int]$failedBefore) {
+        if ($script:fail -eq $failedBefore) { return }
+        Write-Host ('      the publisher said (exit {0}):' -f $r.Code)
+        foreach ($l in @($r.Out -split "`r?`n" | Where-Object { $_.Trim() })) { Write-Host ('      | ' + $l) -ForegroundColor DarkGray }
+    }
     function Assets { return @(Get-ChildItem -LiteralPath (Join-Path $site 'feed') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\assets\\' }).Count }
 
     # The stand-in live server: plugins and its own settings.
@@ -266,8 +271,9 @@ try {
     $feedBefore = Sha (SiteFeed $site)
     $baseBefore = Sha (Join-Path $site 'feed\published.json')
     $assetsBefore = Assets
+    $failed = $script:fail
     $r = Publish @('-Notes', "'Test release`n- one line'")
-    YesR ("a release with a new content plugin, onto a server that holds the old one, is refused (exit {0})" -f $r.Code) ($r.Code -eq 1) $r
+    Yes ("a release with a new content plugin, onto a server that holds the old one, is refused (exit {0})" -f $r.Code) ($r.Code -eq 1)
     Yes '  it says the server holds another plugin, and names Deploy-Server.ps1 -GamemodeOnly' ($r.Out -match 'holds another' -and $r.Out.Contains('Deploy-Server.ps1 -GamemodeOnly'))
     Yes '  and that nothing was published, posted or told to a server' ($r.Out -match 'Nothing was published, posted or told to a server')
     Yes '  the store''s version.json is the bytes it was' ((Sha (SiteFeed $site)) -eq $feedBefore)
@@ -276,12 +282,14 @@ try {
     Yes '  and the publisher named no release, so Ship tells nobody' ($r.Published -eq '')
     $zips = @(Get-ChildItem -LiteralPath (Join-Path $inst 'dist') -Recurse -File -Filter 'pack-*.zip' -ErrorAction SilentlyContinue)
     Yes '  and no pack was even made' ($zips.Count -eq 0)
+    Said $r $failed
 
     if ($OnWindows) {
         # b. The server holds version two: the release goes out.
         Put $liveEsp $contentV2
+        $failed = $script:fail
         $r = Publish @('-Notes', "'Test release`n- one line'")
-        YesR ("the same release, once the server holds the same plugin, goes out (exit {0}, release {1})" -f $r.Code, $r.Published) ($r.Code -eq 0 -and $r.Published -match '^\d{8}-\d{6}Z$') $r
+        Yes ("the same release, once the server holds the same plugin, goes out (exit {0}, release {1})" -f $r.Code, $r.Published) ($r.Code -eq 0 -and $r.Published -match '^\d{8}-\d{6}Z$')
         Yes '  and says the server already holds it' ($r.Out -match 'already holds this release''s Thornswood-Content.esp')
         $feed = Read-Json (SiteFeed $site)
         Yes '  the feed the site serves has the release''s pack' (@($feed.packs).Count -ge 1)
@@ -290,13 +298,16 @@ try {
         $v2Entry = ('{0}:{1}' -f [Text.Encoding]::UTF8.GetByteCount($contentV2), (ShaOf $contentV2))
         $baseEntry = $base.PSObject.Properties['Data\Thornswood-Content.esp']
         Yes '  and the baseline records version two' ($null -ne $baseEntry -and [string]$baseEntry.Value -eq $v2Entry)
+        Said $r $failed
 
         # c. The content plugin did not change: the server is not asked.
         Put $liveEsp 'whatever the server has now'
         Put (Join-Path $inst 'Game\Data\Platform\UI\thornswood-ours.esp') 'the plugin, changed again'
+        $failed = $script:fail
         $r = Publish @('-Notes', "'Second test release`n- another line'")
-        YesR ("a release that does not change the content plugin goes out whatever the server holds (exit {0})" -f $r.Code) ($r.Code -eq 0 -and $r.Published -match '^\d{8}-\d{6}Z$') $r
+        Yes ("a release that does not change the content plugin goes out whatever the server holds (exit {0})" -f $r.Code) ($r.Code -eq 0 -and $r.Published -match '^\d{8}-\d{6}Z$')
         Yes '  and does not ask it' ($r.Out -notmatch 'The content plugin on the server')
+        Said $r $failed
     } else {
         Write-Host 'SKIP  b. and c., a release that goes out: a release that signs here makes its catalog with New-FileCatalog, which only Windows has'
     }

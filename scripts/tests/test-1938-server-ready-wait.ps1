@@ -110,6 +110,7 @@ Yes 'Publish-Server sends ServerReadyWait.ps1 beside the installer, and refuses 
 
 # ---- run, against a scratch folder ------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'OwnProcesses.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs need Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -315,7 +316,18 @@ if (mode === 'watch') {
     listen();
     log('listening on ' + s.port + ' and ' + res);
   }
-  const watch = setInterval(function () { if (!fs.existsSync(root)) { end(0); } }, 1000);
+  // Asked to stop the way skymp5-server is (#9056): stop.json in its data
+  // folder names this pid; it takes the file away and ends with 0, every save
+  // written, before the task is ended.
+  function askedToStop() {
+    const f = path.join(root, s.dataDir || 'data', 'stop.json');
+    try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+    fs.rmSync(f, { force: true });
+    return true;
+  }
+  const watch = setInterval(function () {
+    if (!fs.existsSync(root)) { end(0); } else if (askedToStop()) { why = 'stop.json asked'; end(0); }
+  }, 250);
   const life = setTimeout(function () { why = 'its 600 s were up'; end(0); }, 600000);
 }
 '@
@@ -415,9 +427,9 @@ finally {
     if (Test-Path -LiteralPath $pidLog) {
         foreach ($id in @(Get-Content -LiteralPath $pidLog)) {
             $proc = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$id) -EA SilentlyContinue
-            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) {
-                Stop-Process -Id ([int]$id) -Force -EA SilentlyContinue
-            }
+            # By the mark of what CIM found, not the number: it may end after
+            # the look, and its number go to another harness's process (#7922).
+            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) { Stop-MarkedProcess (Get-ProcessMark $proc) }
         }
     }
     Start-Sleep -Milliseconds 300

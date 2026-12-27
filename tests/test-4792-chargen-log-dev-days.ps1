@@ -91,7 +91,7 @@ if ($OnWindows) {
         $far = Join-Path $T 'far.ps1'
         Put $far (@'
 $cmd = [string]$args[-1]
-if ($cmd -notmatch '^pwsh -NoProfile -EncodedCommand (\S+)$') { "not a far side script: $cmd"; exit 9 }
+if ($cmd -notmatch '^pwsh -NoProfile -EncodedCommand (\S+) -OutputFormat Text$') { "not a far side script: $cmd"; exit 9 }
 $text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
 $text = $text.Replace('C:\Thornswood-Server-Dev', 'DEVROOT').Replace('C:\Thornswood-Server', 'LIVEROOT')
 $f = Join-Path ([IO.Path]::GetTempPath()) ('ts-4792-far-' + [Guid]::NewGuid().ToString('N') + '.ps1')

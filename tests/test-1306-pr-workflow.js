@@ -52,24 +52,58 @@ yes('the Main build still checks exact generated merchant role data',
     /python scripts\/dev\/Build-MerchantRoleTables\.py --check/.test(build) &&
     !/Check-MerchantRoleCandidate\.py/.test(build));
 // No workflow runs a pull request on the VPS, and none runs on
-// pull_request_target.
+// pull_request_target, but the two bells (#8339, #10168): GitHub starts no
+// pull_request run for a pull request with a merge conflict, so pr-events.yml
+// rings the board and pr-dropped.yml rings drop-branch.yml on
+// pull_request_target, and each is held here to having nothing to give a pull
+// request: no permission, no checkout, no action, no secret, no token, and
+// nothing of the event pasted into a script.
+const BELLS = ['pr-events.yml', 'pr-dropped.yml'];
+for (const f of BELLS) {
+  const bell = read(path.join(WF, f));
+  yes(f + ' is on pull_request_target alone, with no permission, checkout, action, secret or token (#8339)',
+      JSON.stringify(triggers(bell)) === '["pull_request_target"]' && /\npermissions: \{\}\n/.test(bell) &&
+      !/\n\s+permissions:/.test(bell) && !/uses:|checkout|secrets\.|github\.token|GITHUB_TOKEN|GH_TOKEN/.test(code(bell)) &&
+      bell.split('run: |').slice(1).every(b => !/\$\{\{/.test(b)));
+  // #9482: and it names no environment, so the watch environment's secrets,
+  // which only main may use, are out of its reach although its run is on main.
+  yes('  ' + f + ' names no environment (#9482)', !/\n\s+environment:/.test(code(bell)));
+}
 const others = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f => {
   const t = read(path.join(WF, f));
   const tr = triggers(t);
-  if (tr.indexOf('pull_request_target') >= 0) { return true; }
+  if (tr.indexOf('pull_request_target') >= 0) { return !BELLS.includes(f); }
   if (tr.indexOf('pull_request') < 0 || !/thornswood-vps/.test(code(t))) { return false; }
   return true;
 });
-yes('no workflow runs a pull request on the VPS (' + (others.join(', ') || 'none') + ')', others.length === 0);
+yes('no workflow runs a pull request on the VPS, and no other on pull_request_target (' + (others.join(', ') || 'none') + ')', others.length === 0);
+// A workflow's header that says none runs on pull_request_target is wrong
+// since #8339, and a security review leans on such a sentence (#9482).
+const saysNone = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f =>
+  /no[\s#]+workflow(?:[\s#]+here)?[\s#]+runs[\s#]+on[\s#]+pull_request_target\s*[.,;)]/i.test(read(path.join(WF, f))));
+yes('no workflow header says none runs on pull_request_target (' + (saysNone.join(', ') || 'none') + ')', saysNone.length === 0);
 // #3683, Patrick's A on q-3683-required-check: the one name main's ruleset
 // requires passes only when the build succeeded on GitHub's runner. The
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot\]\n/.test(rj));
+yes('a "Build check result" job needs the pick, the tree checks, the build, the gate\'s shares on both platforms and the new harnesses\' folder check (#3683, #5292, #5293, #9702), and waits for the queue\'s map (#5961)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, homes, bot, map\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
+yes('  and never reads the map job\'s result: a map lost costs no merge (#5961)', !/needs\.map\./.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
-yes('  with no checkout, action or secret: it reads only their results', !/uses:|secrets\.|checkout/.test(rj) &&
+// On the queue's run it also reads whether the pull request was held after
+// it entered the queue (#7111), and whether a Claude branch that changes the
+// box has its Main card (#6392): one checkout, at the queue's base, of that
+// script, Auto-Merge.js and the files that say what is the box's.
+const rjSteps = rj.split(/\n(?=      - name: )/).map((st) => st + '\n');
+const hold = rjSteps.filter((st) => /^      - name: /.test(st) && /checkout|Queue-Hold/.test(st));
+yes('  on the queue\'s run only, it checks out Queue-Hold.js, Auto-Merge.js, the verb lists and the remote-command record at the queue\'s base, keeps no credential, and runs it with the run\'s own token (#7111, #6392)',
+  hold.length === 2 && hold.every((st) => /\n        if: \$\{\{ github\.event_name == 'merge_group' \}\}\n/.test(st)) &&
+  /\n        uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n        with:\n          ref: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n          persist-credentials: false\n          sparse-checkout: \|\n            scripts\/dev\/Queue-Hold\.js\n            scripts\/ops\/Auto-Merge\.js\n            scripts\/vps\/gate\/verbs\.json\n            scripts\/release\/nexus-verbs\.json\n            records\/remote-commands\.json\n          sparse-checkout-cone-mode: false\n/.test(hold[0]) &&
+  /\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/.test(hold[1]) && /\n        run: node scripts\/dev\/Queue-Hold\.js\n/.test(hold[1]) &&
+  /\n    permissions:\n      contents: read\n      pull-requests: read\n      issues: read\n/.test(rj) && !/: write/.test(rj));
+const rjRest = rjSteps.filter((st) => hold.indexOf(st) < 0).join('');
+yes('  and apart from that, no checkout, action or secret: it reads only their results', !/uses:|secrets\.|actions\/checkout/.test(rjRest) && !/secrets\./.test(rj) &&
     /BUILD: \$\{\{ needs\.launcher\.result \}\}/.test(rj) && /GATE: \$\{\{ needs\.gate\.result \}\}/.test(rj) &&
     /BOT: \$\{\{ needs\.bot\.result \}\}/.test(rj) && /CHECKS: \$\{\{ needs\.checks\.result \}\}/.test(rj) && /PICK: \$\{\{ needs\.pick\.result \}\}/.test(rj) &&
     /GATE_LINUX: \$\{\{ needs\['gate-linux'\]\.result \}\}/.test(rj) && /LINUX_SHARES: \$\{\{ needs\.pick\.outputs\.linux_shares \}\}/.test(rj));
@@ -85,7 +119,8 @@ for (const [what, t] of [['main\'s build', build], ['the pull request build', pr
   const rest = at < 0 ? '' : t.slice(at + '\n  gate:\n'.length);
   const end = rest.search(/\n  \S/);
   const g = end < 0 ? rest : rest.slice(0, end + 1);
-  yes(what + ' runs the gate in its own job on GitHub\'s hosted Windows runner', /\n    runs-on: windows-latest\n/.test(g) && !/self-hosted/.test(code(g)));
+  // windows-2022, where the trace sees node's stats (#5961, #5183).
+  yes(what + ' runs the gate in its own job on GitHub\'s hosted Windows Server 2022 runner', /\n    runs-on: windows-2022\n/.test(g) && !/self-hosted/.test(code(g)));
   // How many is the pick job's SHARES (#5183), handed on as its output.
   const p = t.indexOf('\n  pick:\n');
   const pick = p < 0 || p > at ? '' : t.slice(p, at);
@@ -125,6 +160,27 @@ for (const [what, workflow] of [['main', build], ['pull request', pr], ['nightly
     yes('the bot job has no path-selection or conditional skip on a pull request',
       !/^    (needs|if):/m.test(bot));
   }
+}
+// #5961: GitHub refuses a workflow file in which one job gives two steps the
+// same id (case ignored) and starts no run of it at all, so the pull request
+// shows no build and no failure either. A merge of main into PR 8382 on
+// 20 Dec 2026 put the queue's trace step in its job twice: build.yml and
+// build-pr.yml were refused on its head and no Main card could be opened.
+for (const f of fs.readdirSync(WF).filter(n => /\.ya?ml$/.test(n))) {
+  const t = read(path.join(WF, f));
+  const jobs = /\njobs:\n([\s\S]*)$/.exec(t);
+  if (!jobs) { continue; }
+  const twice = [];
+  for (const job of jobs[1].split(/\n(?=  [\w-]+:\n)/)) {
+    const name = (/^  ([\w-]+):/.exec(job) || [, '?'])[1];
+    const seen = new Set();
+    for (const m of job.matchAll(/^      (?:- |  )id: *['"]?([\w-]+)/gm)) {
+      const id = m[1].toLowerCase();
+      if (seen.has(id)) { twice.push(name + ': ' + m[1]); }
+      seen.add(id);
+    }
+  }
+  yes(f + ' gives no two steps of one job the same id' + (twice.length ? ' (' + twice.join(', ') + ')' : ''), twice.length === 0);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

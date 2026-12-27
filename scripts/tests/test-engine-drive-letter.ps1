@@ -16,7 +16,10 @@
   mounting its fork and running a .bat through cmd.exe from the letter (as
   vcpkg's bootstrap and the build are run) that keeps reading its fork through
   that letter for several seconds, then letting go. The short one ends while
-  the long one is still building. Two cases:
+  the long one is still building. The order is made, not timed: the second
+  starts once the first says it has its letter. The short one holds its
+  letter until the long one mounts, and the long one builds on until this
+  has seen the short one end. Two cases:
     - two forks never configured: each gets a letter of its own;
     - two forks configured through the same letter (which they must be built
       through again): they share it, and the run that made it ending first
@@ -55,15 +58,17 @@ $funcs = Join-Path $work 'letters.ps1'
 [IO.File]::WriteAllText($funcs, ($lift -join "`r`n"), (New-Object Text.UTF8Encoding($true)))
 
 # One stand-in build, in a process of its own: mount, build through the
-# letter for the seconds given, let go, and say how it went as JSON.
+# letter until the other build signals, let go, and say how it went as JSON.
 $buildText = @(
-    'param([string]$Funcs, [string]$Fork, [int]$Seconds, [string]$Out)'
+    'param([string]$Funcs, [string]$Fork, [int]$Seconds, [string]$Out, [string]$Until = '''')'
     '$ErrorActionPreference = ''Stop'''
     '. $Funcs'
     '$m = Mount-EngineFork $Fork'
+    '$env:TW_BUILD_UNTIL = $Until'
     '$res = [ordered]@{ Fork = $Fork; Drive = $m.Drive; Made = $m.Made; Why = $m.Why; Reads = 0; Missed = 0; Exit = -1 }'
     'try {'
     '    if ($m.Drive) {'
+    '        [IO.File]::WriteAllText($Out + ''.mounted'', '''')'
     '        $bat = Join-Path $m.Fork ''build.bat'''
     '        $o = & ''__CMD__'' /d /c (''"'' + $bat + ''" '' + ($Seconds * 2)) 2>&1'
     '        $res.Exit = $LASTEXITCODE'
@@ -78,14 +83,21 @@ $build = Join-Path $work 'build.ps1'
 [IO.File]::WriteAllText($build, $buildText, (New-Object Text.UTF8Encoding($true)))
 
 # Reads its own fork through the letter twice a second; a read that finds
-# nothing is a build that lost its paths.
+# nothing is a build that lost its paths. With TW_BUILD_UNTIL it reads on past
+# its count until that file is there. The short build waits for the long
+# one's mount and the long one waits for the short one's exit. A missing
+# signal fails the build at its 200th read.
 $bat = (@(
     '@echo off'
     'set n=0'
     ':again'
     'if exist "%~dp0CMakeLists.txt" (echo read %n%) else (echo missed %n%)'
     'set /a n+=1'
-    'if %n% geq %1 goto end'
+    'if %n% lss %1 goto next'
+    'if not defined TW_BUILD_UNTIL goto end'
+    'if exist "%TW_BUILD_UNTIL%" goto end'
+    'if %n% geq 200 exit /b 2'
+    ':next'
     'ping -n 1 -w 500 192.0.2.1 >nul'
     'goto again'
     ':end'
@@ -104,22 +116,31 @@ function SubstHas([string]$letter) {
     return [bool](@(& (Get-WindowsPath 'System32\subst.exe')) | Where-Object { "$_" -match ('^' + $letter + ':') })
 }
 $shell = (Get-Process -Id $PID).Path
+# Until the build says it has its letter. One that ended without saying so
+# fails the checks on what it did.
+function WaitMounted($process, [string]$out) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (-not (Test-Path -LiteralPath ($out + '.mounted')) -and -not $process.HasExited -and $clock.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 50 }
+}
 function TwoAtOnce([string]$forkA, [string]$forkB, [switch]$ShortFirst) {
     $oa = Join-Path $work ('a-' + [Guid]::NewGuid().ToString('N') + '.json')
     $ob = Join-Path $work ('b-' + [Guid]::NewGuid().ToString('N') + '.json')
-    $argLong = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $build + '"'), ('"' + $funcs + '"'), ('"' + $forkB + '"'), 10, ('"' + $ob + '"'))
-    $argShort = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $build + '"'), ('"' + $funcs + '"'), ('"' + $forkA + '"'), 3, ('"' + $oa + '"'))
+    $shortEnded = Join-Path $work ('ended-' + [Guid]::NewGuid().ToString('N'))
+    $argLong = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $build + '"'), ('"' + $funcs + '"'), ('"' + $forkB + '"'), 10, ('"' + $ob + '"'), ('"' + $shortEnded + '"'))
+    # A slow second PowerShell must still find the first one's letter (#10075).
+    $argShort = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $build + '"'), ('"' + $funcs + '"'), ('"' + $forkA + '"'), 3, ('"' + $oa + '"'), ('"' + $ob + '.mounted"'))
     if ($ShortFirst) {
         $short = Start-Process -FilePath $shell -ArgumentList $argShort -PassThru -WindowStyle Hidden
-        Start-Sleep -Milliseconds 1200
+        WaitMounted $short $oa
         $long = Start-Process -FilePath $shell -ArgumentList $argLong -PassThru -WindowStyle Hidden
     } else {
         $long = Start-Process -FilePath $shell -ArgumentList $argLong -PassThru -WindowStyle Hidden
-        Start-Sleep -Milliseconds 2500
+        WaitMounted $long $ob
         $short = Start-Process -FilePath $shell -ArgumentList $argShort -PassThru -WindowStyle Hidden
     }
     $null = $short.WaitForExit(60000)
-    $longStill = -not $long.HasExited
+    $longStill = $short.HasExited -and -not $long.HasExited
+    [IO.File]::WriteAllText($shortEnded, '')
     $null = $long.WaitForExit(60000)
     $ra = $null; $rb = $null
     if (Test-Path -LiteralPath $oa) { $ra = [IO.File]::ReadAllText($oa) | ConvertFrom-Json }
@@ -130,7 +151,7 @@ function TwoAtOnce([string]$forkA, [string]$forkB, [switch]$ShortFirst) {
 }
 function BothFinish($r) {
     return ($r.A -and $r.B -and $r.A.Exit -eq 0 -and $r.B.Exit -eq 0 -and $r.A.Missed -eq 0 -and $r.B.Missed -eq 0 -and
-            $r.A.Reads -eq 6 -and $r.B.Reads -eq 20)
+            $r.A.Reads -ge 6 -and $r.B.Reads -ge 20)
 }
 
 try {
