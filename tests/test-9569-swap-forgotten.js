@@ -31,7 +31,7 @@ test('1 a swap is <id>:<plugin>=<id>:<plugin>, and a bad one is refused', () => 
 });
 
 const person = () => S.parse(JSON.stringify({
-  formDesc: 'ff000a01', baseDesc: '7:Skyrim.esm', profileId: 42,
+  formDesc: 'a01', baseDesc: '7:Skyrim.esm', profileId: 42,
   inv: { entries: [{ baseId: GLACIER, count: 3 }, { baseId: CLEAN, count: 2 }, { baseId: 'f:Skyrim.esm', count: 50 }] },
   equipmentDump: { inv: { entries: [{ baseId: GLACIER, count: 1, worn: true }] } },
 }));
@@ -48,13 +48,13 @@ test('2 a person\'s Glacier Water becomes Clean Water, count for count, and two 
 });
 
 test('2 a worn stack stays its own stack', () => {
-  const doc = S.parse(JSON.stringify({ formDesc: 'ff000a02', inv: { entries: [{ baseId: GLACIER, count: 1, worn: true }, { baseId: CLEAN, count: 4 }] } }));
+  const doc = S.parse(JSON.stringify({ formDesc: 'a02', inv: { entries: [{ baseId: GLACIER, count: 1, worn: true }, { baseId: CLEAN, count: 4 }] } }));
   S.swapValue(doc, map, 'form');
   assert.equal(JSON.parse(S.write(doc)).inv.entries.length, 2);
 });
 
 test('2 a bottle the server made on the Glacier Water base, dropped on a road, gets the Clean Water base', () => {
-  const doc = S.parse(JSON.stringify({ formDesc: 'ff000b01', baseDesc: GLACIER, worldOrCellDesc: '3c:Skyrim.esm' }));
+  const doc = S.parse(JSON.stringify({ formDesc: 'b01', baseDesc: GLACIER, worldOrCellDesc: '3c:Skyrim.esm' }));
   const r = S.swapValue(doc, map, 'form');
   assert.equal(JSON.parse(S.write(doc)).baseDesc, CLEAN);
   assert.equal(r.swaps[0].count, 1);
@@ -68,7 +68,7 @@ test('2 a form that is the item\'s own record is refused, never rewritten', () =
 });
 
 test('3 every number is written back as it was written: 3.0 stays 3.0, a long stays whole', () => {
-  const text = '{"formDesc":"ff000a03","position":[1.0,-2.50,3e2],"big":12345678901234567890,"inv":{"entries":[{"baseId":"' + GLACIER + '","count":2}]}}';
+  const text = '{"formDesc":"a03","position":[1.0,-2.50,3e2],"big":12345678901234567890,"inv":{"entries":[{"baseId":"' + GLACIER + '","count":2}]}}';
   const doc = S.parse(text);
   S.swapValue(doc, map, 'form');
   assert.equal(S.write(doc), text.replace(GLACIER, CLEAN));
@@ -89,7 +89,7 @@ function fixture() {
   const priv = path.join(dir, 'private');
   fs.mkdirSync(forms, { recursive: true });
   fs.mkdirSync(priv, { recursive: true });
-  fs.writeFileSync(path.join(forms, 'ff000a01.json'), S.write(person()));
+  fs.writeFileSync(path.join(forms, 'a01.json'), S.write(person()));
   fs.writeFileSync(path.join(forms, '10_Skyrim.esm.json'), '{"formDesc":"10:Skyrim.esm","inv":{"entries":[{"baseId":"f:Skyrim.esm","count":1.0}]}}');
   fs.writeFileSync(path.join(priv, 'property.json'), JSON.stringify({ chests: { c1: { entries: [{ baseId: GLACIER, count: 2 }] } } }, null, 1));
   fs.writeFileSync(path.join(priv, 'roster.json'), '{"x":1}');
@@ -120,7 +120,7 @@ test('5 the swap writes what changed, keeps each original aside first, and leave
     assert.equal(code, 0, lines.join('\n'));
     assert.equal(fs.readFileSync(path.join(f.forms, '10_Skyrim.esm.json'), 'utf8'), untouched);
     assert.equal(fs.readFileSync(path.join(aside, 'private', 'property.json'), 'utf8'), was);
-    assert.ok(fs.existsSync(path.join(aside, 'forms', 'ff000a01.json')));
+    assert.ok(fs.existsSync(path.join(aside, 'forms', 'a01.json')));
     for (const d of [f.forms, f.priv]) for (const [, t] of snapshot(d)) assert.ok(!t.includes(GLACIER));
     assert.equal(JSON.parse(fs.readFileSync(path.join(f.priv, 'property.json'), 'utf8')).chests.c1.entries[0].baseId, CLEAN);
   } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
