@@ -202,6 +202,25 @@ class PluginClean(unittest.TestCase):
         self.assertEqual(code, 1, text)
         self.assertEqual(self.section(text, 'Deleted records'), ['deleted reference REFR 00000901'], text)
 
+    def test_a_placed_projectile_is_an_error_in_a_plugin_that_is_no_master_file(self):
+        # #10157: a rune trap copied into the content plugin closed the game
+        # on everybody, wherever they stood.
+        rune = rec(b'PGRE', 0x01000800, [sub(b'NAME', struct.pack('<I', 0x802)), sub(b'DATA', b'\x00' * 24)])
+        groups = [grup(b'MISC', 0, misc(0x01000801, 'New', z('x'))), cells_group(cell(0x900, 'BucketRoom', rune))]
+        said = ('PGRE 01000800 is a placed projectile, which the game runs wherever the person is and closes on, '
+                'in a plugin that is no master file')
+        code, text = self.run_check('P.esp', plugin(['M.esm'], groups, next_object=0x802))
+        self.assertEqual(code, 1, text)
+        self.assertIn(said, self.section(text, 'Errors'), text)
+        code, text = self.run_check('P.esm', plugin(['M.esm'], groups, flags=1, next_object=0x802))
+        self.assertNotIn(said, self.section(text, 'Errors'), text)
+        # The writers' own check, which decides whether a built plugin is kept.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            kept = CHECK.check_build('P.esp', plugin(['M.esm'], groups, next_object=0x802), self.dir, ['M.esm'])
+        self.assertFalse(kept, out.getvalue())
+        self.assertIn(said, out.getvalue())
+
     def test_a_reference_to_nothing_is_an_error(self):
         p = plugin(['M.esm'], [cells_group(cell(0x900, 'BucketRoom', refr(0x01000800, 0xFFF)))],
                    next_object=0x801)

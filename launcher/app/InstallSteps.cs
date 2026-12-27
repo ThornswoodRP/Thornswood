@@ -112,19 +112,54 @@ namespace Thornswood
         readonly Action<string> say;
         readonly Action<double> progress;
         readonly Func<string, bool> askYesNo;
+        readonly Func<bool> stopAsked;
+        readonly Action<string> onStep;
 
         /// <summary>
         /// <paramref name="askYesNo"/> puts a question in a Yes or No box and
         /// says whether the answer was Yes. The steps ask it before they move
         /// anything of the person's that the setup did not make (#4705).
+        /// <paramref name="stopAsked"/> says whether Stop was pressed: the
+        /// steps stop at the start of the next step, or before the next file
+        /// of the copy, the points where a failure already stops them, so a
+        /// Stop leaves nothing a failure would not (#5272).
+        /// <paramref name="onStep"/> is told each step's name as it starts.
         /// </summary>
-        public InstallSteps(InstallChoice choice, Action<string> say, Action<double> progress, Func<string, bool> askYesNo)
+        public InstallSteps(InstallChoice choice, Action<string> say, Action<double> progress, Func<string, bool> askYesNo,
+                            Func<bool> stopAsked = null, Action<string> onStep = null)
         {
             this.choice = choice;
             this.say = say;
             this.progress = progress;
             this.askYesNo = askYesNo;
+            this.stopAsked = stopAsked;
+            this.onStep = onStep;
         }
+
+        /// <summary>The step that copies Thornswood's own files, nearly all of an install's time.</summary>
+        public const string CopyStep = "Installing the mods";
+
+        /// <summary>
+        /// What a Stop says happened, for the step it came in: the copy, or
+        /// the step about to start. StopIfAsked adds the next step.
+        /// </summary>
+        public static string StoppedLine(string step)
+        {
+            string where = step == CopyStep ? "while it copied Thornswood's own files" : "before \"" + step + "\"";
+            return "You pressed Stop, so the install stopped " + where + ".";
+        }
+
+        void StopIfAsked(string step)
+        {
+            if (stopAsked != null && stopAsked())
+                throw Die(StoppedLine(step) + $" Run {InstallPlace.SetupName} again to install Thornswood; it starts again from the beginning.");
+        }
+
+        /// <summary>Told after each file of the copy: how many are done, and of how many.</summary>
+        public Action<int, int> OnFiles;
+
+        /// <summary>The parts of the install in the order they run, by the name each says as it starts (Head).</summary>
+        public static readonly string[] Parts = { "Finding Skyrim", "The base game", CopyStep, "Settings", "Thornswood's own Skyrim folder", "Checking" };
 
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
         public int Bad, Later;
@@ -150,6 +185,8 @@ namespace Thornswood
 
         void Head(string m)
         {
+            StopIfAsked(m);
+            onStep?.Invoke(m);
             say("");
             say(m);
             say(new string('-', m.Length));
@@ -176,13 +213,10 @@ namespace Thornswood
         /// </summary>
         public static string MoveOldGameQuestion(string from, string to)
         {
-            return "There is an old Game folder from a previous install:\n" + from + "\n\n" +
-                   "The launcher would read it instead of your Steam copy of Skyrim, so it has to move " +
-                   "out of the way before Thornswood can be installed.\n\n" +
-                   "Move it now?\n\n" +
-                   "Yes moves it, with everything in it, to:\n" + to + "\n" +
-                   "Nothing in it is deleted, and you can delete it yourself once Thornswood starts properly.\n" +
-                   "No stops the install and leaves the folder where it is.";
+            return "Move the old Game folder? The launcher would read it instead of your Steam copy of Skyrim. Nothing in it is deleted.\n\n" +
+                   "From:\n" + from + "\n" +
+                   "To:\n" + to + "\n\n" +
+                   "Not now stops the install and leaves the folder where it is.";
         }
 
         /// <summary>
@@ -320,7 +354,7 @@ namespace Thornswood
                 {
                     Say("  Left where it is.");
                     throw Die("The old Game folder was left where it is, so nothing was installed. " +
-                              "Move or delete " + ownGame + " yourself, or run this again and answer Yes.");
+                              "Move or delete " + ownGame + " yourself, or run this again and let it be moved.");
                 }
                 try
                 {
@@ -380,7 +414,7 @@ namespace Thornswood
             Directory.CreateDirectory(ProfileDir);
 
             // ------------------------------------------------- the files
-            Head("Installing the mods");
+            Head(CopyStep);
             List<string> files = PayloadFiles(payload);
             CopyPayload(payload, files, gameDir);
             Say("  Done");
@@ -421,8 +455,8 @@ namespace Thornswood
         // in Profile\Payload, and the launcher's Make takes every file in it
         // into the folder as Thornswood's own (OwnGame.WithPayload). Its being
         // there at all is what tells the launcher the folder was chosen
-        // (Paths.OwnFirst). A Root an earlier install used keeps its Profile
-        // when Velopack's own uninstall takes the launcher off (#5820), so an
+        // (Paths.OwnFirst). A Root an earlier install used keeps its Payload
+        // when that uninstall kept the game copy (Uninstall.Targets), so an
         // install can find an older Payload here. Copying over it kept every
         // file the newer build no longer has, for Make to take into the game,
         // and with the folder not chosen this time the launcher still ran from
@@ -643,6 +677,7 @@ namespace Thornswood
             // one (#4538).
             Say(string.Format(CultureInfo.InvariantCulture, "  {0:n0} files, {1:n1} MB", files.Count, total / 1048576.0));
             long done = 0;
+            int copied = 0;
             var clock = Stopwatch.StartNew();
             // Thornswood's own folder, made or chosen: every new file is
             // copied into Profile\Payload-next before anything the install
@@ -665,6 +700,9 @@ namespace Thornswood
             {
                 foreach (string rel in files)
                 {
+                    // Before each file, where a copy that failed stops too:
+                    // the finally below puts the install back the same way.
+                    StopIfAsked(CopyStep);
                     string from = Path.Combine(payload, rel);
                     string dest = Path.Combine(to, rel);
                     try
@@ -703,6 +741,7 @@ namespace Thornswood
                     // The copy is nearly all of the time an install takes, so it
                     // is nearly all of the bar: 5 to 90 percent, by bytes.
                     progress(0.05 + 0.85 * (total > 0 ? (double)done / total : 1));
+                    OnFiles?.Invoke(++copied, files.Count);
                 }
                 whole = true;
             }
@@ -811,21 +850,6 @@ namespace Thornswood
                 // and that is what the launcher reads, so there is nothing for
                 // this build to lay down.
                 Say("  Load order comes from Vortex, nothing to install here.");
-            }
-
-            // Every pack this build already contains, so the launcher does not
-            // offer the whole history of the project as a pending update the
-            // moment it opens. Only written when there is not one already: a
-            // reinstall over an existing profile has a real record and this
-            // one is a snapshot from build time.
-            string appliedSrc = Path.Combine(choice.Package, "applied.txt");
-            string appliedDst = Path.Combine(ProfileDir, "applied.txt");
-            if (File.Exists(appliedSrc) && !File.Exists(appliedDst))
-            {
-                File.Copy(appliedSrc, appliedDst, true);
-                int na = 0;
-                foreach (string l in File.ReadAllLines(appliedDst)) if (l.Trim().Length > 0) na++;
-                Say("  " + na + " updates marked as already in this build");
             }
 
             // Where the source of the SkyMP files is. The package carries it
@@ -957,7 +981,7 @@ namespace Thornswood
             {
                 foreach (KeyValuePair<string, JsonNode> kv in neu)
                 {
-                    if (kv.Key is not ("ServerAddress" or "ServerPort" or "UpdateFeedUrl" or "VoicePort" or
+                    if (kv.Key is not ("ServerAddress" or "ServerPort" or "VoicePort" or
                         "VoiceUrl" or "DiscordAppId" or "SiteUrl" or "PresenceImage" or "CollectionUrl" or "Channel")) continue;
                     string packageChannel = kv.Key == "Channel" && kv.Value is JsonValue channel &&
                         channel.TryGetValue<string>(out string name) ? name : null;
@@ -1142,28 +1166,22 @@ namespace Thornswood
             Say("  " + step++ + ". Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.");
             Say("  " + step++ + ". Press Connect Discord at the bottom of the left sidebar.");
             Say("  " + step + ". Press Play.");
-            // The animation and body files take minutes to build, the first
-            // time only, and were said nowhere in this window (#6339): Play
-            // needs Thornswood's own folder (OwnGameRequired), and the files
-            // are built in it, either after the launcher makes it by itself or
-            // at the first Play, which asks to make it (GeneratedHere.Ensure).
+            // Play needs Thornswood's own folder (OwnGameRequired), made
+            // either by the launcher by itself or at the first Play, which
+            // asks (#6339). The animation, body and outfit files come with
+            // the release since 14 Dec 2026, so nothing is built in it.
             Say("");
             if (choice.MakeOwnGame)
             {
                 Say("Once Vortex has deployed it, the launcher makes Thornswood's own");
                 Say("Skyrim folder by itself, then makes the rest from your game:");
-                Say("Thornswood-Last.esp, the plugin order, and the animation and body");
-                Say("files, which Pandora and BodySlide build in their own windows.");
-                Say("That takes a few minutes, the first time only.");
+                Say("Thornswood-Last.esp and the plugin order.");
                 Say("Then it takes a newer launcher if there is one and restarts once.");
                 Say("Nothing needs a press of Fix.");
             }
             else
             {
-                Say("The first Play asks to make Thornswood's own Skyrim folder, then");
-                Say("builds the animation and body files from your game, which Pandora");
-                Say("and BodySlide do in their own windows. That takes a few minutes,");
-                Say("the first time only.");
+                Say("The first Play asks to make Thornswood's own Skyrim folder.");
             }
             if (ownFirst || madeOwn) Say("Nothing was written into your Steam copy of Skyrim.");
             if (madeOwn) Say("Thornswood's own folder was updated in place.");

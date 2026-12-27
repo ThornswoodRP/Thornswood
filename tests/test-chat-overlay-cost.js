@@ -37,11 +37,11 @@
 //     before that script landed still goes out;
 //   - the voice plugin does no synchronous read inside a frame, reads the
 //     launcher's files through the engine's sp.readFileInBackground and
-//     never through fs.readFile, still gets the launcher's status and port
-//     to the page, still prefers Data/Platform to ../Profile, still says the
-//     port every three seconds, keeps one read of a file out at a time while
-//     the disk is slow, and never goes back to reading on the game's thread
-//     when no read comes back (#8364);
+//     never through fs.readFile, still gets the launcher's status to the
+//     page, still prefers Data/Platform to ../Profile, reads no loopback port
+//     (#7002), keeps one read of a file out at a time while the disk is slow,
+//     and never goes back to reading on the game's thread when no read comes
+//     back (#8364);
 //   - off our server, or without a fresh session note, the plugin registers
 //     nothing and reads none of the launcher's files.
 //
@@ -406,7 +406,9 @@ function page() {
     clearInterval: function (id) { intervals[id - 1] = null; },
     console: { log: function () { } },
     Date: Date, JSON: JSON, Math: Math, Array: Array, Object: Object, String: String,
-    Number: Number, isFinite: isFinite, parseInt: parseInt, RegExp: RegExp, Error: Error
+    Number: Number, isFinite: isFinite, parseInt: parseInt, RegExp: RegExp, Error: Error,
+    // Every page has performance; the bridge reads its load timings (#9081).
+    performance: require('perf_hooks').performance
   };
   win.window = win;
   // What ProcessHandler.cpp puts in the page. The front's bundle adds the
@@ -539,16 +541,16 @@ yes('the chat box itself is on screen', P.dom.onScreen(T.input));
 
 // ------------------------------------------------------- every line shown
 {
-  for (let i = 1; i <= 60; i++) { P.win.thornswoodChat.add('line ' + i); }
+  for (let i = 1; i <= 210; i++) { P.win.thornswoodChat.add('line ' + i); }
   P.settle();
   const shown = shownLines(P);
-  yes('sixty more lines leave the last fifty on screen, ' + shown.length + ' shown',
-      shown.length === 50 && P.win.chatMessages.length === 50);
+  yes('210 more lines leave the last 200 on screen, ' + shown.length + ' shown',
+      shown.length === 200 && P.win.chatMessages.length === 200);
   yes('every one of them, in order, the newest last',
-      same(shown, wantedLines(P)) && shown[49] === 'line 60' && shown[0] === 'line 11');
+      same(shown, wantedLines(P)) && shown[199] === 'line 210' && shown[0] === 'line 11');
   const sets = P.front.sets;
   yes('every draw handed the front a new list, which is how it knows to redraw',
-      sets.length > 60 && sets.every(function (s, i) { return sets.indexOf(s) === i; }));
+      sets.length > 210 && sets.every(function (s, i) { return sets.indexOf(s) === i; }));
 }
 
 // ------------------------------------------------- through thornswood-chat.js
@@ -572,7 +574,7 @@ yes('the chat box itself is on screen', P.dom.onScreen(T.input));
 
   const shown = shownLines(P);
   yes('the socket\'s lines are on screen, the newest last',
-      same(shown.slice(-3), ['Chat is on. Press enter to talk.', 'Thora: well met again', 'Sera: and you']));
+      same(shown.slice(-2), ['Thora: well met again', 'Sera: and you']));
   yes('and the list on screen is still exactly what the chat holds', same(shown, wantedLines(P)));
 
   const said = ws.sent.filter(function (m) { return m.t === 'chat'; }).map(function (m) { return m.text; });
@@ -590,7 +592,7 @@ const NOTE = 'Data/Platform/thornswood-session.txt';
 const LOG = 'Data/Platform/thornswood-voice.log';
 const STATUS = 'Data/Platform/voice-status.txt';
 const STATUS_PROFILE = '../Profile/voice-status.txt';
-const PORT_PROFILE = '../Profile/voice-port.txt';
+const PORT_PROFILE = '../Profile/voice-port.txt';   // an older launcher's port file, which nothing reads (#7002)
 const PTT = 'Data/Platform/voice-ptt.txt';
 const PTT_PROFILE = '../Profile/voice-ptt.txt';
 
@@ -700,7 +702,7 @@ function plugin(opts) {
 
 // ------------------------------------------------- idle off our server
 {
-  const other = plugin({ ip: '10.1.2.3', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  const other = plugin({ ip: '10.1.2.3', files: { [STATUS]: '1 2 0 yell'} });
   const stale = plugin({ note: Date.UTC(2026, 8, 22, 20, 0, 0), files: { [STATUS]: '1 2 0 yell' } });
   const none = plugin({ note: null, files: { [STATUS]: '1 2 0 yell' } });
   [['pointed at another server', other], ['with a two day old session note', stale],
@@ -715,14 +717,14 @@ function plugin(opts) {
 
 // ------------------------------------------------- our session, reads answered
 {
-  const pl = plugin({ files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  const pl = plugin({ files: { [STATUS]: '1 2 0 yell'} });
   pl.run(1000);
   yes('a second of frames reads nothing from disk on the game\'s thread (read ' +
       pl.counts.syncInFrame + ' times)', pl.counts.syncInFrame === 0);
   yes('the reads went to sp.readFileInBackground instead', pl.counts.asked > 0);
   yes('and none to fs.readFile', pl.counts.nodeAsked === 0);
   yes('the launcher\'s status still reaches the page', pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1);
-  yes('and its port, from ../Profile when Data/Platform has none', pl.sent('setLauncherPort(54321)') >= 1);
+  yes('and no loopback port: the page is told nothing but files (#7002)', pl.sent('setLauncherPort') === 0);
 
   pl.files[STATUS] = '0 3 1 whisper';
   pl.run(640);
@@ -739,18 +741,6 @@ function plugin(opts) {
   pl.run(640);
   yes('and Data/Platform is still read first when it has something',
       pl.sent('setLauncherStatus(true,6,false,"local",false)') === 1);
-
-  const before = pl.sent('setLauncherPort(54321)');
-  pl.run(10000);
-  const again = pl.sent('setLauncherPort(54321)') - before;
-  yes('the port is said again every three seconds, not every frame (' + again + ' times in ten seconds)',
-      again >= 3 && again <= 4);
-
-  pl.files[PORT_PROFILE] = '54400';
-  pl.run(3500);
-  yes('a new port reaches the page within one three second poll', pl.sent('setLauncherPort(54400)') >= 1);
-  yes('and the log says where push to talk goes now',
-      pl.files[LOG].indexOf('push to talk goes to 127.0.0.1:54400') >= 0);
 
   yes('none of that read the disk on the game\'s thread (read ' + pl.counts.syncInFrame + ' times)',
       pl.counts.syncInFrame === 0);
@@ -780,9 +770,9 @@ function plugin(opts) {
   pl.run(30000);
   yes('when no read ever comes back, nothing is read on the game\'s thread in thirty seconds (#8364)',
       pl.counts.syncInFrame === 0 && pl.counts.nodeAsked === 0);
-  yes('the first read of each file is the only one asked (' + pl.counts.asks.join(', ') + ')',
-      pl.counts.asked === 2 && pl.counts.asks.indexOf('Data/Platform/voice-status.txt') >= 0 &&
-      pl.counts.asks.indexOf('Data/Platform/voice-port.txt') >= 0);
+  yes('the first read of the status file is the only one asked, and voice-port.txt is never asked (' + pl.counts.asks.join(', ') + ')',
+      pl.counts.asked === 1 && pl.counts.asks.indexOf('Data/Platform/voice-status.txt') >= 0 &&
+      pl.counts.asks.indexOf('Data/Platform/voice-port.txt') < 0);
   yes('and nothing made up reaches the page', pl.sent('setLauncherStatus(') === 0 && pl.sent('setLauncherPort(') === 0);
 }
 

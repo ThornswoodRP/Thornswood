@@ -8,7 +8,11 @@ Enter on Continue opens the character list. Arrow keys or 1-9 choose a
 slot, and Enter plays it.
 
 The game loads to its main menu. An empty slot starts a character. They
-arrive in a quiet stone hall and the race menu opens. That menu is the
+arrive in the creation cellar and the race menu opens. The cellar is a copy
+of the Frozen Hearth's cellar in Winterhold, made apart from the world:
+nothing leads into it, and its only ways out are its nine doors, one for
+each hold (Patrick, 20 December 2026). Everything in the real cellar is
+there, but nothing in it can be used except the doors. That menu is the
 face, the race, and nothing else about the life they will lead. The ten
 peoples and the rieklings are in [Races](races.md).
 
@@ -16,15 +20,18 @@ When the face is done they are dressed in a plain tunic and boots. A
 riekling is dressed in the riekling cut of the same tunic and in
 footwraps instead, because the tunic and boots are cut for the other peoples and
 do not fit a riekling (Patrick, 12 October 2026). The
-panel behind K opens on its own and normally keeps the keyboard until
+panel to make a character opens on its own and normally keeps the keyboard until
 creation is complete. Close Skyrim remains available and asks for
 confirmation. On it:
 
-- **Starting Location.** The town they wake in. Select a town from the list or
-  use **Choose at a door** to walk to one of the nine hold doors. Activating a
-  door marks its town and returns to Review. Press K or Escape while walking
-  to return with your current choices. Confirm in Review sends you to the
-  town's start spot (#2622).
+- **Where they start.** A door of the cellar, and nothing on the panel. **Go
+  to the doors** on Review puts the panel down. Opening a hold's door brings
+  the panel back on Review, which asks whether they are ready to begin in that
+  hold and says that whatever they have not chosen yet can be chosen in the Esc menu
+  once they are there. **Begin** sends them to a quiet spot in or near that
+  hold's town, not its inn (#2622). **Choose a different door** goes back to
+  the doors. Press Escape while walking to return to the panel with the
+  choices made so far.
 - **Class.** Hunter, Fisher, Gatherer, Miner or Farmer. Can be left for
   later and picked in the world from the same panel. Until it is picked,
   every seam, carcass, plant, fishing spot and crop turns them away.
@@ -37,12 +44,16 @@ Back and Next sit beside Close Skyrim at the bottom right, following every
 tab on the left through Review, including Skill tree and Profession guides.
 Profession has no Back button. Next stays grey until a profession and its
 half (or both Mage schools), a class, or Choose later is selected on the
-corresponding choice page. Starting Location requires a town. Reference
-pages require no selection. Choose later defers that choice. Confirming Review
-ends creation and opens the selected starting location.
+corresponding choice page. Reference pages require no selection. Choose later
+defers that choice. Begin on Review ends creation and sends them to the hold
+of the door they opened. Review lists the actual
+starting pack for your selected race, profession half and class, including
+quantities, tool uses, farmer seeds and Mage spell choices. It uses the same
+server rules that grant these items and checks starting purse eligibility.
+Changing a choice updates the preview without issuing anything.
 
 New characters receive two pieces of Bread and two bottles of clean water
-in the creation hall. The starting purse is 40 gold. The class or profession
+in the creation cellar. The starting purse is 40 gold. The class or profession
 pick hands over its essential tool: a pickaxe for a Miner, a
 woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
 crude fishing pole for a Fisher, and for the bench trades (#3162) a
@@ -51,7 +62,7 @@ Cook, an alembic for an Alchemist and a rune knife for an Enchanter. The
 tool has 50 uses. It works from the pack, and using or equipping it there
 does nothing, so the line that hands it over says so and names the press:
 E on an ore vein or a salt seam, a chopping block, an empty farm plot, or a
-salmon or a clam in the water, and for a bench tool that every piece of the
+set of fishing supplies by the water, and for a bench tool that every piece of the
 trade made at a bench asks for it (#7478).
 
 | Choice | Additional supplies |
@@ -84,14 +95,13 @@ a quiet spot of each of the other four. The inn spot is kept for staff, as
 `/tp <town> inn`. A death wakes them at the nearest temple or Hall of the
 Dead instead. See [Death](death.md).
 
-The appearance menu groups skin, facial tints, and hair color under
-**Colors**, and native warpaint under **Paints**. Face and Hair hold shape
-and style choices. The same slider appears in only one category. RaceMenu
-body overlays are separate from the native warpaint masks. RaceMenu
-shows a category when the current race and sex have a usable control
-for it. A single paint or color control can offer several choices. RaceMenu
-shows a category when the current race and sex have a usable control
-for it. A single paint or color control can offer several choices.
+In the appearance menu, skin tone is under **Body** and hair color is under
+**Hair**, beside the choices they belong to. The face's other tints are under
+**Colors**, and native warpaint is under **Paints**. The same slider appears
+in only one category. RaceMenu body overlays are separate from the native
+warpaint masks. RaceMenu shows a category when the current race and sex have
+a usable control for it. A single paint or color control can offer several
+choices.
 
 Nothing about a character is chosen in the launcher. Skyrim's own
 levelling is off, so the face menu does not start a perk tree.
@@ -99,12 +109,12 @@ levelling is off, so the face menu does not start a perk tree.
 ## The first steps
 
 Patrick, 22 October 2026 (#3166): a new character is guided by a short
-guide on the K panel and a short errand in the start town, and gets the
+guide in the Esc menu and a short errand in the start town, and gets the
 basic tool for the profession they pick. The tool is the one above, handed
 at the pick. The guide and the errand are one thing.
 
-On arriving, one line in the chat says the first steps are on the panel
-behind K. There, **First steps** is the first page while they last, and K
+On arriving, one line in the chat says the first steps are in the menu
+on Escape. There, **First steps** is the first page while they last, and it
 opens on it once. It has five steps, and each one ticks itself when the
 server sees it done, in any order:
 
@@ -130,7 +140,7 @@ The Cook is the start town's guild Cook, from the trader list
 | Markarth | Understone Keep |
 | Falkreath | Dead Man's Drink |
 | Morthal | Moorside Inn |
-| Dawnstar | Northern Star Goods |
+| Dawnstar | Windpeak Inn |
 | Winterhold | The Frozen Hearth |
 
 The first time, the Cook gives the errand: find the notice board, do a piece
@@ -145,7 +155,7 @@ made before them is shown nothing.
 
 ## Changing character in the game
 
-Change character, at the foot of the K panel, goes back to the same
+Change character, on the Esc menu's Character page, goes back to the same
 choice without closing the game (#3128). Patrick settled it on 22 October
 2026: any time out of combat, after ten seconds in place. A line a second
 counts down; moving, a fight, getting hurt or dying stops it, and so does
@@ -162,7 +172,7 @@ played against each character in turn.
 
 ## Where this is
 
-The hall, the face, the K panel, the town, the waiting class and
+The hall, the face, the Esc menu, the town, the waiting class and
 profession, the 40 gold, the first steps and the nine tools are in the server: the
 pickaxe, the woodcutter's axe, the shovel, the crude fishing pole
 a new fisher is handed, without which the water turns them away, and
@@ -180,6 +190,6 @@ piece of work goes through. `game\tests\test-3166-first-steps.js` walks a new
 character through all of it on the whole gamemode.
 
 Somebody still choosing who puts the panel down gets it back on its
-own: ten minutes after Escape or K, and within thirty seconds when it
+own: ten minutes after Escape, and within thirty seconds when it
 went any other way. It comes back whether or not anything on it has
 changed.

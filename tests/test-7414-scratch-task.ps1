@@ -61,6 +61,7 @@ $files = @(@($Here) + @(Get-ProductTestFolders $Repo | ForEach-Object { $_.Path 
 Yes ('there are harnesses to read (' + $files.Count + ')') ($files.Count -gt 300)
 $cmdlet = New-Object System.Collections.Generic.List[string]
 $unloaded = New-Object System.Collections.Generic.List[string]
+$walks = New-Object System.Collections.Generic.List[string]
 foreach ($f in $files) {
     $tokens = $null; $errs = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errs)
@@ -73,9 +74,19 @@ foreach ($f in $files) {
     $asks = @($calls | Where-Object { $_ -match '^(Remove|Test)-ScratchTask$' }).Count -gt 0
     $loads = @($tokens | Where-Object { "$($_.Kind)" -eq 'StringLiteral' -and $_.Value -eq 'ScratchTask.ps1' }).Count -gt 0
     if ($asks -and -not $loads) { $unloaded.Add($f.Name) }
+    # A harness with a scratch task reads it by name through ScratchTask.ps1
+    # too: on 14 Dec test-runner-priority read its own task's priority with
+    # Get-ScheduledTask and stopped on "The system cannot find the file
+    # specified" beside test-swap-task-priority's 80 tasks (#7849).
+    if ($loads) {
+        foreach ($c in $calls) {
+            if ($c -match '^(Get|Stop)-ScheduledTask$' -and -not $own.ContainsKey($c)) { $walks.Add($f.Name + ' ' + $c); break }
+        }
+    }
 }
 Yes ('no harness takes a task off with Unregister-ScheduledTask, which walks every task (' + ($cmdlet -join ', ') + ')') ($cmdlet.Count -eq 0)
 Yes ('every harness that asks ScratchTask.ps1 dot-sources it (' + ($unloaded -join ', ') + ')') ($unloaded.Count -eq 0)
+Yes ('no harness that loads ScratchTask.ps1 asks Get-ScheduledTask or Stop-ScheduledTask, which walk every task (' + ($walks -join ', ') + ')') ($walks.Count -eq 0)
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 if (-not $OnWindows) {

@@ -140,7 +140,8 @@ def itemcard(rnd):
 
 def journal_parts():
     T = TOOL
-    return [T.SAVES_BEFORE, T.HELP_BEFORE, T.MOD_BEFORE, T.CONTENT_BEFORE, T.GIVE_SAVES_BEFORE, T.GIVE_HELP_BEFORE]
+    return [T.SAVES_BEFORE, T.HELP_BEFORE, T.MODCFG_BEFORE, T.MOD_BEFORE, T.CONTENT_BEFORE, T.GIVE_SAVES_BEFORE, T.GIVE_HELP_BEFORE,
+            T.GIVE_MODCFG_BEFORE]
 
 
 # --------------------------------------------------------------------- config
@@ -243,8 +244,8 @@ def look(folder):
                                ('Data\\Interface\\AHZHudInfo.swf', [TOOL.VW_BEFORE], [TOOL.VW_AFTER]),
                                ('Data\\Interface\\exported\\AHZHudInfo.swf', [TOOL.VW_BEFORE], [TOOL.VW_AFTER]),
                                ('Data\\Interface\\quest_journal.swf', journal_parts(),
-                                [TOOL.SAVES_AFTER, TOOL.HELP_AFTER, TOOL.MOD_AFTER, TOOL.CONTENT_AFTER,
-                                 TOOL.GIVE_SAVES_AFTER, TOOL.GIVE_HELP_AFTER])):
+                                [TOOL.SAVES_AFTER, TOOL.HELP_AFTER, TOOL.MODCFG_AFTER, TOOL.MOD_AFTER, TOOL.CONTENT_AFTER,
+                                 TOOL.GIVE_SAVES_AFTER, TOOL.GIVE_HELP_AFTER, TOOL.GIVE_MODCFG_AFTER])):
         p = plain(rel)
         say(all(p.count(a) == 1 for a in after) and not any(b in p for b in before),
             '%s: what its edit changes is changed, %d place%s' % (rel, len(after), '' if len(after) == 1 else 's'))

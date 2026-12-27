@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {createLedgerNativeValidators}=require('../../game/merchant-ledger-native');
+const standInEngine = require('../../tests/stand-in-engine');
 function fixture(light=false) {
   const reference='1234:Skyrim.esm',base=light?'827:Goods.esl':'827:Goods.esp';
   const referenceId=0x1234,baseId=light?0xfe029827:0x03000827;
@@ -21,12 +22,12 @@ function fixture(light=false) {
       return 0;
     }};
   let validates=0;
-  const mp={
+  const mp=standInEngine({
     getIdFromDesc:desc=>desc===reference?referenceId:desc===base?baseId:0,
     getDescFromId:id=>id===referenceId?reference:id===baseId?base:'unknown',
     lookupEspmRecordById:id=>id===referenceId?placement:id===baseId?npc:{},
     validateInventoryTransaction(snapshot){validates++;assert.deepEqual(snapshot,{entries:[]});return true;}
-  };
+  });
   // Any actor, storage or lifecycle API would violate the adapter's contract.
   for(const key of ['get','set','prepareNpcLoad','loadNpcBatch','tick','attachSaveStorage','writePrivateEconomyLedger'])
     mp[key]=()=>{throw new Error('Forbidden native operation: '+key);};

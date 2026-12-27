@@ -13,7 +13,7 @@ let pass=0,fail=0,loud,quiet;function yes(n,b){console.log((b?'PASS ':'FAIL ')+n
  p.win.thornswoodBoard.setData({me:1000,board:{hold:'windhelm',where:'Windhelm',here:true,wall:[{n:1,at:stamp,title:'Target',text:'Body',name:'Aldis',mine:true}],jobs:[],dests:[],arrivals:[],submit:[]}});p.win.thornswoodBoard.open();
  p.win.thornswoodNet.say=line=>{p.sent.push(line);loud.ws.send(JSON.stringify({t:'chat',text:line,press:true}));return true;};
  const commands=async()=>{await h.settle(loud);return(await(await fetch('http://127.0.0.1:'+h.port()+'/commands')).json()).commands;};
- const button=p.doc.querySelector('[data-do="unpin"]');button.click();button.click();let got=await commands();const line='/board-unpin-v1 '+JSON.stringify(['windhelm',1,stamp]);
+ p.doc.querySelector('[data-read="w1"]').click();const button=p.doc.querySelector('[data-do="unpin"]');button.click();button.click();let got=await commands();const line='/board-unpin-v1 '+JSON.stringify(['windhelm',1,stamp]);
  yes('actual confirmed page payload arrives whole and authenticated',got.length===1&&got[0].text===line&&got[0].profileId===1000&&got[0].proven===true);
  yes('ordinary command/frame caps remain ample',line.length<8200&&Buffer.byteLength(JSON.stringify({t:'chat',text:line,press:true}))<1000000);
  for(const press of [true,false]){const before=quiet.chat.length;loud.ws.send(JSON.stringify({t:'chat',text:line,press}));got=await commands();await h.settle(quiet);yes('private Take down never becomes public speech, pressed='+press,got.length===1&&quiet.chat.length===before);}

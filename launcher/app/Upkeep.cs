@@ -102,7 +102,7 @@ namespace Thornswood
             // files are judged again once it has.
             if (OwnGame.Active && !stuck)
             {
-                try { Built(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the animation and body files", ex); }
+                try { Built(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the bodies", ex); }
             }
             try { WindowsFolders(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, Windows' Skyrim folders", ex); }
             if (pressed)
@@ -174,7 +174,7 @@ namespace Thornswood
             string refused = OwnGame.RefusedSource(cfg);
             if (refused != null)
             {
-                l.Add(Issue.Of(IssueKind.VortexInto, refused, null, "Only Vortex's own settings can change where it deploys, so Fix cannot.", false));
+                l.Add(Issue.Of(IssueKind.VortexInto, refused, null, "Only Vortex's own settings can change where it deploys, so Fix cannot.", false, true));
                 return false;
             }
             bool due;
@@ -239,7 +239,7 @@ namespace Thornswood
                 bool blocks = Has(lost.Vortex, "skse64_loader.exe") || Has(lost.Vortex, "skse64_1_6_1170.dll");
                 l.Add(Issue.Of(IssueKind.Lost, Count(lost.Vortex.Count, "of Vortex's files") + " missing from Thornswood's own folder: " + Some(lost.Vortex) + ".",
                     "Fix puts " + (lost.Vortex.Count == 1 ? "it" : "them") + " back from Vortex's own copies.",
-                    "Vortex does not have " + (lost.Vortex.Count == 1 ? "it" : "them") + " any more: in Vortex, press Deploy Mods, then press Scan.", blocks));
+                    "Vortex does not have " + (lost.Vortex.Count == 1 ? "it" : "them") + " any more: in Vortex, press Deploy Mods, then press Scan.", blocks, true));
             }
             if (lost.Skyrim.Count > 0)
                 l.Add(Issue.Of(IssueKind.Skyrim, Count(lost.Skyrim.Count, "of Skyrim's own files") + " missing from Thornswood's own folder: " + Some(lost.Skyrim) + ".",
@@ -261,7 +261,7 @@ namespace Thornswood
             if (skseGone && !Has(lost.Vortex, "skse64_loader.exe") && !Has(lost.Vortex, "skse64_1_6_1170.dll"))
                 l.Add(Issue.Of(IssueKind.ScriptExtender, "The script extender is not in Thornswood's own folder (" + (!File.Exists(loader) ? "skse64_loader.exe" : "skse64_1_6_1170.dll") +
                     " is missing), and Vortex's record of the folder never listed it.", null,
-                    "Vortex deploys the script extender with the collection: in Vortex, enable the Thornswood profile and press Deploy, then press Scan, and Fix brings the folder up to date.", true));
+                    "Vortex deploys the script extender with the collection: in Vortex, enable the Thornswood profile and press Deploy, then press Scan, and Fix brings the folder up to date.", true, true));
         }
 
         const string DowngradeNeeds = "The Downgrade needs Steam open and signed in to the account that owns Skyrim. Its card on the Play page says how far it got and why it stopped.";
@@ -280,9 +280,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The main menu, the notice board's meshes and the mods' menus with no
-        /// gold values, which Thornswood makes from the person's own game
-        /// (MadeFromGame, #2827, #3113): missing or not the bytes it makes.
+        /// The main menu, the notice board's meshes, the mods' menus with no
+        /// gold values and the weapons' models with a left-hand belt loop,
+        /// which Thornswood makes from the person's own game
+        /// (MadeFromGame, #2827, #3113, #9742): missing or not the bytes it makes.
         /// Made here without writing, so the line says whether Fix can make
         /// them or which of the game's or the mods' files stops it.
         /// </summary>
@@ -293,14 +294,14 @@ namespace Thornswood
             var names = new List<string>();
             foreach (string rel in off) names.Add(Path.GetFileName(rel));
             string why = null;
-            bool mod = false, last = false, english = false;
+            bool mod = false;
+            Exception stopped = null;
             foreach (FromGameFile f in MadeFromGame.Make(off))
                 if (off.Contains(f.Rel) && f.Problem != null)
                 {
                     why = MadeFromGame.Said(f);
                     mod = MadeFromGame.FromMod(f.Rel);
-                    last = f.Rel.Equals(LastPlugin.File, StringComparison.OrdinalIgnoreCase);
-                    english = f.NotEnglish;
+                    stopped = f.Stopped;
                     break;
                 }
             string what = Count(names.Count, "of the files Thornswood makes from your game") + " missing or changed: " + Some(names) +
@@ -308,26 +309,27 @@ namespace Thornswood
             if (why == null)
                 l.Add(Issue.Of(IssueKind.MadeFromGame, what, "Fix makes them again from your game's own files.", CloseAndRetry, false));
             else
-                l.Add(Issue.Of(IssueKind.MadeFromGame, what + " They cannot be made from this game: " + why + ".", null,
-                    english ? "Thornswood plays in English: in Steam, right click Skyrim Special Edition, Properties, Language, pick English and let Steam download it, then press Scan."
-                    : last ? "Install the collection revision Thornswood pins in Vortex and press Deploy there, so its plugins are the ones " + LastPlugin.Name + " is made from, then press Scan."
-                    : mod ? "Install the collection revision Thornswood pins in Vortex, so its SkyUI, SkyHUD and moreHUD are the ones these are made from, then press Scan."
-                        : "Put the game back on the Skyrim build Thornswood pins (the Downgrade on the Play page does that), then press Scan.", false));
+            {
+                Verify.LastNeed need = stopped != null ? Verify.LastNeeds(stopped)
+                    : mod ? new Verify.LastNeed { WhatWill = "Install the collection revision Thornswood pins in Vortex, so its SkyUI, SkyHUD and moreHUD are the ones these are made from, then press Scan.", InVortex = true }
+                    : new Verify.LastNeed { WhatWill = "Put the game back on the Skyrim build Thornswood pins (the Downgrade on the Play page does that), then press Scan." };
+                l.Add(Issue.Of(IssueKind.MadeFromGame, what + " They cannot be made from this game: " + why + ".", need.FixDoes, need.WhatWill, false, need.InVortex));
+            }
         }
 
         /// <summary>
-        /// The behavior files and covered bodies Thornswood builds on this
-        /// computer from the collection's Pandora and BodySlide (GeneratedHere,
-        /// #3715): never built, or stale since the collection, the mod list or
-        /// the build list changed. Play builds them too; Fix builds them now.
+        /// A nude or unreadable body in Thornswood's own folder (GeneratedHere,
+        /// #405). The covered bodies come with the release, built on the
+        /// machine that ships (14 Dec 2026), so Fix puts the release's files
+        /// back from the installed package, as it does for lost files.
         /// </summary>
         static void Built(List<Issue> l)
         {
             string problem = GeneratedHere.Problem();
             if (problem == null) return;
             l.Add(Issue.Of(IssueKind.Generated, problem,
-                "Fix builds them now with the collection's Pandora and BodySlide, which takes a few minutes; Play does the same.",
-                "Fix said what stopped the build: put that right in Vortex, deploy, then press Scan.", false));
+                "Fix checks every file of this release against the installed launcher's package and puts back the ones that are missing or changed.",
+                "If the body is still there after Fix, a mod in Vortex deploys it: take that mod out of the Thornswood profile, deploy, then press Scan.", true, true));
         }
 
         /// <summary>
@@ -384,7 +386,7 @@ namespace Thornswood
                           ". Without them, SkyrimPlatformImpl.dll fails to load.";
             l.Add(Issue.Of(IssueKind.ClientDeps, what,
                 inStaging ? "Fix puts " + (missing.Count == 1 ? "it" : "them") + " back from Vortex's own copies." : null,
-                "Open Vortex, make sure Thornswood Client Runtime is enabled and installed on the Mods page, press Deploy Mods, then press Scan.", true));
+                "Open Vortex, make sure Thornswood Client Runtime is enabled and installed on the Mods page, press Deploy Mods, then press Scan.", true, true));
         }
 
         /// <summary>Steam, which the game checks ownership through.</summary>
@@ -439,7 +441,7 @@ namespace Thornswood
                 // An older first setup could discard the recipe and other
                 // shipped files, so Scan had no MadeFromGame issue yet (#6457).
                 bool restored = false;
-                if (kinds.Contains(IssueKind.OursLost) && Updater.CanResync(cfg))
+                if ((kinds.Contains(IssueKind.OursLost) || kinds.Contains(IssueKind.Generated)) && Updater.CanResync(cfg))
                 {
                     try
                     {
@@ -458,12 +460,6 @@ namespace Thornswood
                 {
                     try { string made = MadeFromGame.Ensure(); if (!string.IsNullOrEmpty(made)) say(made); }
                     catch (Exception ex) { say("The files made from your game could not be written: " + Failure.Say("Upkeep.FixOnDisk, the files made from the game", ex)); }
-                }
-                if (kinds.Contains(IssueKind.Generated))
-                {
-                    try { string built = GeneratedHere.Ensure(say); if (!string.IsNullOrEmpty(built)) say(built); }
-                    catch (GeneratedStop ex) { say(Failure.Say("Upkeep.FixOnDisk, the generated files", ex)); }
-                    catch (Exception ex) { say("The animation and body files could not be built: " + Failure.Say("Upkeep.FixOnDisk, the animation and body files", ex)); }
                 }
                 if (kinds.Contains(IssueKind.ClientDeps))
                 {

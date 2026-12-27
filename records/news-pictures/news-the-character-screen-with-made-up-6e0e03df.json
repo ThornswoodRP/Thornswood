@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-character-screen-with-made-up-6e0e03df.webp",
+  "sha256": "6e0e03df83d2e0cedc42cd38efa153b33cacb0aa0470c53eaaafa274db6708a1",
+  "what": "The character screen, with made-up characters",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

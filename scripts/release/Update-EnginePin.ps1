@@ -42,6 +42,11 @@ param(
     [Parameter(Mandatory = $true)][long]$Run,
     [string]$TitleFile,
     [string]$BodyFile,
+    # The engine of the Release Main runs (EnginePin.ps1, Get-EngineMainRuns),
+    # which engine-pin.yml's look reads, so the pin writes the page's Main
+    # line from Main and not from the page (#6464). Without it the page's own
+    # line is kept, as by hand.
+    [string]$MainCommit,
     [string]$Gh = 'gh'
 )
 $ErrorActionPreference = 'Stop'
@@ -94,7 +99,8 @@ if (Test-Path -LiteralPath (Join-Path $repo 'engine/skymp/.git')) {
 # 3 to 6.
 Invoke-Step 'the records engine.yml handed back' { & pwsh -NoProfile -File (Join-Path $here 'Get-EngineRecords.ps1') -Run $Run -Gh $Gh -NoPause }
 Invoke-Step 'the front at this commit' { & pwsh -NoProfile -File (Join-Path $here 'Build-Front.ps1') -Record -Commit $Commit }
-Invoke-Step 'the pin lines of THIRD-PARTY.md and credits.md' { & pwsh -NoProfile -File (Join-Path $here 'Write-EnginePinText.ps1') }
+$textArgs = @(); if ($MainCommit) { $textArgs = @('-MainCommit', $MainCommit.Trim().ToLowerInvariant()) }
+Invoke-Step 'the pin lines of THIRD-PARTY.md and credits.md' { & pwsh -NoProfile -File (Join-Path $here 'Write-EnginePinText.ps1') @textArgs }
 Invoke-Step 'Check-Records.ps1' { & pwsh -NoProfile -File (Join-Path $here 'Check-Records.ps1') }
 Invoke-Step 'tests/test-one-engine.js' { & node (Join-Path $repo 'tests/test-one-engine.js') }
 Invoke-Step 'tests/test-third-party.js' { & node (Join-Path $repo 'tests/test-third-party.js') }
@@ -126,8 +132,9 @@ $body.Add('')
 $body.Add('## How you checked it'); $body.Add('')
 $body.Add(("Made by scripts/release/Update-EnginePin.ps1 (#5148) from engine.yml run {0} ({1}), which recorded the fork's push build of this commit. The four records came from its log, the front was built again with Build-Front.ps1 -Record, and the pin blocks of THIRD-PARTY.md and credits.md were written from the records. Check-Records.ps1, tests/test-one-engine.js, tests/test-third-party.js and Write-EnginePinText.ps1 -Check passed before it was pushed. The server module's SHA256 is ``{2}``." -f $Run, $r.html_url, $facts.ServerSha256))
 $body.Add('')
-# The release note (plan part 8): the fork pull requests' own lines joined,
-# none when each says none. With a fork pull request that has no line, none
+# The release note (plan part 8): one note, the first fork note's headline
+# over every fork note's own lines (Get-EnginePinNotes, #8338), none when
+# each says none. With a fork pull request that has no line, none
 # is written here: the line is left for a person, and the Release note check
 # stays red until it is there.
 $body.Add('## Release note'); $body.Add('')

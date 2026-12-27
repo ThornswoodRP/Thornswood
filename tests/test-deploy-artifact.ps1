@@ -24,6 +24,10 @@
        -Content, which names a server and no path: what the box's content
        build writes comes from the build laid over the checkout, held to that
        commit's inputs (#5191, tests\test-5191-laid-build.ps1).
+       game/gamemode.js is built from the commit's game/gamemode parts and
+       never taken as a committed copy (#5348): a stale committed copy does
+       not go in, an uncommitted part refuses, parts that do not build stop
+       it with the build's reason, and a commit with no parts is refused.
     4. Sending and recording, against a stand-in box (ssh and scp replaced by
        functions that act on a temp folder): the store gets the zip and its
        record, a zip the store already holds is not sent again, and
@@ -116,6 +120,10 @@ try {
     Put (Join-Path $src 'site\data\help.md') "# Help`n`nline`n"
     Put (Join-Path $src 'site\README.md') "not sent`n"
     Put (Join-Path $src 'game\gamemode.js') "'use strict';`nconsole.log('gamemode');`n"
+    # Its parts, which the artifact builds it from (#5348): one part that
+    # builds to the committed file.
+    Put (Join-Path $src 'game\gamemode\order.json') "{ `"parts`": [`"main.ts`"] }`n"
+    Put (Join-Path $src 'game\gamemode\main.ts') "'use strict';`nconsole.log('gamemode');`n"
     Put (Join-Path $src '.gitignore') "site/public/*.tmp`n"
     [IO.File]::WriteAllBytes((Join-Path $src 'site\public\logo.png'), [byte[]](0, 1, 2, 3, 255, 13, 10, 0))
     Put (Join-Path $src 'voice\voice-server.js') "'use strict';`nconst BUILD = 'test';`n"
@@ -272,6 +280,52 @@ try {
     Yes "the build stamp names the artifact's commit, and that the commit holds it" ($stamp.commit -eq $g.Short -and $stamp.gamemodeMatchesCommit -eq $true)
     # 19 Oct: after #2747 every artifact's Short was '' and the stamp said "no commit".
     Yes "  and that commit is the artifact's own twelve, not empty" ($g.Short -match '^[0-9a-f]{12}$' -and $g.Commit.StartsWith($g.Short) -and (Format-ThornswoodArtifact $g) -match (', commit ' + $g.Short + ','))
+
+    # ---- 3a. the gamemode is built from the commit's parts (#5348) ---------
+    # Its own repository, whose committed game/gamemode.js is not what its
+    # parts build: the artifact has to carry the parts' build, so git can
+    # stop holding the built file without a deploy sending a stale one.
+    $gmSrc = Join-Path $tmp 'gmrepo'
+    Put (Join-Path $gmSrc 'game\gamemode.js') "// a stale committed copy`n"
+    Put (Join-Path $gmSrc 'game\gamemode\order.json') "{ `"parts`": [`"head.ts`", `"body.ts`"] }`n"
+    Put (Join-Path $gmSrc 'game\gamemode\head.ts') "'use strict';`n"
+    Put (Join-Path $gmSrc 'game\gamemode\body.ts') "const n: number = 1;`nconsole.log(n);`n"
+    Run-Git -C $gmSrc init -q
+    Run-Git -C $gmSrc config core.autocrlf false
+    Run-Git -C $gmSrc add -A
+    Run-Git -C $gmSrc -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m one
+    $gmOut = Join-Path $tmp 'out-gm'
+    $want = "'use strict';`nconst n         = 1;`nconsole.log(n);`n"
+    $gmWhy = ''
+    $ga = $null
+    try { $ga = New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir $gmOut } catch { $gmWhy = $_.Exception.Message }
+    $gaText = if ($ga) { [IO.File]::ReadAllText((Join-Path $ga.Folder 'game\gamemode.js')) } else { '' }
+    Yes "the artifact's gamemode.js is what the commit's parts build, not the committed copy ($gmWhy)" ($gaText -ceq $want)
+    $gaRec = @(if ($ga) { $ga.Record.files | Where-Object { $_.path -ceq 'game/gamemode.js' } })
+    Yes '  and the record holds the sha256 of those bytes, once' (
+        $gaRec.Count -eq 1 -and $gaRec[0].sha256 -ceq (Hex ([Text.Encoding]::UTF8.GetBytes($want))) -and $gaRec[0].size -eq $want.Length)
+    Yes '  and the zip carries no part, only the built file' ($ga -and @($ga.Record.files).Count -eq 1)
+    Yes '  and the folder it was built in is gone' (@(Get-ChildItem -LiteralPath $gmOut -Force -Filter '.gamemode-*').Count -eq 0)
+    $ga2 = New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm2')
+    Yes '  built twice: one sha256' ($ga -and $ga2.Sha256 -eq $ga.Sha256)
+
+    Put (Join-Path $gmSrc 'game\gamemode\body.ts') "const n: number = 2;`nconsole.log(n);`n"
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm3') }
+    Yes 'an uncommitted change to a part refuses the gamemode artifact, naming the part' ($why -match '^Refused: the gamemode deploy would send 1 file' -and $why.Contains('game/gamemode/body.ts'))
+    Run-Git -C $gmSrc checkout -q -- game/gamemode/body.ts
+
+    Put (Join-Path $gmSrc 'game\gamemode\order.json') "{ `"parts`": [`"head.ts`", `"body.ts`", `"gone.ts`"] }`n"
+    Run-Git -C $gmSrc add -A
+    Run-Git -C $gmSrc -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m two
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm4') }
+    Yes 'parts that do not build stop it, with the build''s own reason, and nothing is built' (
+        $why -match 'could not be built from the game/gamemode parts' -and $why.Contains('gone.ts') -and
+        -not @(Get-ChildItem -LiteralPath (Join-Path $tmp 'out-gm4') -Force -Filter '*.zip' -ErrorAction SilentlyContinue).Count)
+
+    Run-Git -C $gmSrc rm -q -r game/gamemode
+    Run-Git -C $gmSrc -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m three
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm5') }
+    Yes 'a commit with no game/gamemode/order.json is refused, never sent its committed copy' ($why -match 'has no game/gamemode/order\.json' -and $why -match 'Nothing was built')
 
     # ---- 3b. site and voice source integrity, before anything is sent ------
     # Issue #1335. The check has to pass on the tree that would be sent, and
@@ -617,6 +671,6 @@ $docsText = Get-Content -LiteralPath (Join-Path $Repo 'scripts\deploy\Deploy-Doc
 Yes 'Deploy-Docs still hash-compares server.js and the public files on the box' (
     $docsText.Contains('(Get-FileHash -LiteralPath ''$rootWin\server.js'' -Algorithm SHA256 -EA SilentlyContinue).Hash') -and
     $docsText.Contains('(Get-FileHash -LiteralPath `$_.FullName -Algorithm SHA256 -EA SilentlyContinue).Hash') -and
-    $docsText.Contains('if ($publicThere[$_.Name] -eq (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)'))
+    $docsText.Contains('if ($publicThere[$_.Name] -eq (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)'))
 
 Done

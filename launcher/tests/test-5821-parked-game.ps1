@@ -63,7 +63,7 @@ function Read([string]$rel) { [IO.File]::ReadAllText((Join-Path $Repo $rel)) }
 
 # ---- 4: by text, the uninstall's first question --------------------------------
 $shellSrc = Read 'launcher\app\Shell.cs'
-$do = [regex]::Match($shellSrc, '(?s)static void DoUninstall\(\)\s*\{(.*?)bool r1 = Ask\.YesNo\(')
+$do = [regex]::Match($shellSrc, '(?s)static async void DoUninstall\(\)\s*\{(.*?)bool uninstall = await Ask\.YesNoAsync\(')
 Yes 'Shell.DoUninstall and its first question are found' $do.Success
 $d = $do.Groups[1].Value
 Yes 'the first question names each parked folder with its size' ($d -match '(?s)foreach \(string parked in Uninstall\.Parked\(\)\).*?Uninstall\.Measure\(parked, ref pf\).*?the old Game folder an earlier install moved aside')

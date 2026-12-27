@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`be7f7f6c`](https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b).
+[`fea6ecdc`](https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...fea6ecdc)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -140,14 +140,14 @@ shows every line of it.
 **The launcher** carries four libraries for proximity voice: Concentus
 2.2.3, by Logan Stromberg, the Opus codec written in C# from the Opus
 reference library by Xiph.Org and its contributors, under the Opus BSD
-licence; SharpSRTP 0.6.0, by Lukas Volf, which encrypts each call, under the
-MIT licence; SharpDTLS 0.0.2, also by Lukas Volf, a DTLS dependency of
+licence; SharpSRTP 0.7.0, by Lukas Volf, which encrypts each call, under the
+MIT licence; SharpDTLS 0.1.0, also by Lukas Volf, a DTLS dependency of
 SharpSRTP under the MIT licence; and BouncyCastle 2.7.0, by the Legion of the Bouncy Castle, the
 cryptography SharpSRTP is built on, under the MIT licence. Their licences are
 at the bottom of this page, and their sources are on GitHub:
 [Concentus](https://github.com/lostromb/concentus) at commit `9edc8dcd`,
-[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `4a7015bc`,
-[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `2d9ce3c5` and
+[SharpSRTP](https://github.com/jimm98y/SharpSRTP) at commit `342c74c9`,
+[SharpDTLS](https://github.com/jimm98y/SharpDTLS) at commit `d99c5bf7` and
 [BouncyCastle](https://github.com/bcgit/bc-csharp) at commit `4007498b`.
 It also carries NLayer 3.0.1, by Mark
 Heath, Andrew Ward and contributors, the MP3 decoder it plays its menu theme
@@ -169,7 +169,7 @@ of this page.
 
 **The launcher is built on** .NET 10 by Microsoft and the .NET Foundation,
 compiled into it so you need nothing installed, under the MIT licence;
-Avalonia 12.2.0, by the AvaloniaUI project, its window and controls, under
+Avalonia 12.2.1, by the AvaloniaUI project, its window and controls, under
 the MIT licence; SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, by Microsoft,
 under the MIT licence, with Google's Skia, which draws everything, and
 HarfBuzz, which shapes the text, under their own licences, and ANGLE, which
@@ -178,7 +178,7 @@ Nikita Tsukanov, under the MIT licence; and Velopack 1.2.161, by Velopack Ltd,
 Caelan Sayler and Kevin Bost, which installs and updates it, under the MIT
 licence. Their licences are at the bottom of this page, and their sources are
 on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
-[Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `5d9e6d1b` and
+[Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `f82550b9` and
 [its ANGLE](https://github.com/AvaloniaUI/angle) at commit `1c898059`,
 [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) at commits
 `f568ac94` and `2888c737`, [Skia](https://github.com/google/skia),
@@ -206,26 +206,39 @@ Microsoft's property. The mod's README says what those terms ask of you.
 **The main menu's interface file**, `Data\Interface\startmenu.swf`, is
 Skyrim's own, edited so the menu shows no logo and no button list. The notice
 board and drop box meshes are put together from pieces of Skyrim's own meshes
-with the game's own textures. Thornswood ships none of the three: the launcher
-makes them on your computer from your own copy of the game.
+with the game's own textures. The one-handed weapons that hang from a belt
+loop are Skyrim's own models with that loop put in a second time, turned over
+for the left hip. Thornswood ships none of these: the launcher makes them on
+your computer from your own copy of the game.
 
 **The animation files** in `Data\meshes\actors\character` (its `behaviors`
 and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and
-`animationsetdatasinglefile.txt` are Skyrim's own, with the animation patches
-of Precision and True Directional Movement, both by Ersh, merged in by Pandora
-Behaviour Engine+, by the Pandora Behaviour Engine Team. The launcher runs the
-collection's Pandora on your computer to make them; Thornswood wrote none of
-them, and they never come with Thornswood.
+`animationsetdatasinglefile.txt` are Skyrim's own, from the game itself,
+with the animation patches of Precision and True Directional Movement, both by
+Ersh, merged in by Pandora Behaviour Engine+, by the Pandora Behaviour Engine
+Team. Thornswood runs the collection's Pandora once to make them, and the
+launcher fetches them from thornswood.net; Thornswood wrote none of them.
 
-**The bodies** are built on your computer by the launcher, in the
-collection's BodySlide, each with underwear, at its own slider defaults, and
-never come with Thornswood. The women's is CBBE 3BA, by Acro, and Astrid's is
-CBBE's, both on CBBE by Ousnius, Caliente and Jeir. The men's,
-`malebody_0.nif` and `malebody_1.nif`, is Highly Improved Male Body Overhaul
-(HIMBO), by Kreiste and Novelyst, changed only by that build. HIMBO's body is
-under the
+**The bodies** are built once by Thornswood in the collection's BodySlide,
+each with underwear, at its own slider defaults, and come with the launcher's
+download. The women's is CBBE 3BA, by Acro, and Astrid's is CBBE's, both on
+CBBE by Ousnius, Caliente and Jeir. The men's, `malebody_0.nif` and
+`malebody_1.nif`, is Highly Improved Male Body Overhaul (HIMBO), by
+Kreiste and Novelyst, changed only by that build. HIMBO's body is under the
 [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/),
 and so are these two files.
+
+**The outfits** fitted to those bodies are built the same way, from the
+collection's BodySlide projects, each with underwear: Skyrim's, Dawnguard's
+and Dragonborn's own armour and clothes, from the game itself, as CBBE, by
+Ousnius, Caliente and Jeir, refits them, four of them as the Unofficial Skyrim
+Special Edition Patch, by the Unofficial Patch Project, fixed them; the 3BA
+refits and Common Clothes and Armors, by Franklin Zunge and thetrader, in
+JamesDogg's 3BA project; Immersive Armors, by Hothtrooper44 and its
+contributors, in Jeir's CBBE conversion; and More Craftable Equipment's
+clothes, by Parapets, under the
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-nc-sa/4.0/),
+as those files are.
 
 **SkyHUD's settings**, `Data\Interface\skyhud\skyhud.txt`, are Thornswood's
 preset for SkyHUD 0.90B, by the SkyHUD Team, the version the collection
@@ -348,7 +361,7 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The MIT licence in the SharpDTLS source at commit `d99c5bf7`.
 
 ```text
 MIT License

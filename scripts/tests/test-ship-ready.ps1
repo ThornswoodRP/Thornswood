@@ -50,8 +50,9 @@
        The -Package launcher row went with the old installer (#4824).
        And the script's text: no "Install Thornswood from thornswood.net",
        no "press Play", and the game folder's fix is Update-ShipRoot alone:
-       the animation and body files are built on each computer by the
-       launcher since #3715, so nothing builds them in a ship root.
+       the animation, body and outfit files are built in the ship root by
+       Ship itself since #4571 (Build-Generated.ps1, which it asks first),
+       so nothing else needs doing to the folder for them.
 
   Writes only to a temp folder of its own, and removes it.
 #>
@@ -109,7 +110,7 @@ try {
         $files[$rel] = [ordered]@{ sha256 = (Sha (Join-Path $proto $rel)); bytes = (Get-Item -LiteralPath (Join-Path $proto $rel)).Length }
     }
     $record = Join-Path $tmp 'client-build.json'
-    ([ordered]@{ forkCommit = 'abcdef12'; forkBranch = 'thornswood/engine-changes'; recordedUtc = '2026-09-28T00:00:00Z'; files = $files } |
+    ([ordered]@{ forkCommit = 'abcdef12'; forkBranch = 'thornswood/engine-changes'; builtUtc = '2026-09-28T00:00:00Z'; files = $files } |
         ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $record -Encoding UTF8
 
     $game = Join-Path $tmp 'Game'

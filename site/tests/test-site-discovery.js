@@ -52,7 +52,9 @@ async function main() {
     assert(graph.some(n=>n['@type']==='WebPage' && n.url==='https://thornswood.net'+route), 'page schema '+route);
     if(route!=='/') {
       assert(graph.some(n=>n['@type']==='BreadcrumbList'), 'breadcrumb schema '+route);
-      assert(r.body.includes('aria-label="Breadcrumb"'), 'visible breadcrumbs '+route);
+      // The bar is the way about since #9206 (the page that is open is marked
+      // in it, #4127), so each page needs the bar and its way home.
+      assert(/<a class="mark" href="\/">/.test(r.body) && r.body.includes('<nav class="top" id="nav" aria-label="Main navigation">'), 'the bar and the way home '+route);
       assert(!r.body.includes('poster="/banner.jpg"'), 'no hidden home video '+route);
     }
     assert(!/\bVite\b|React App|lorem ipsum|DISCORD_URL/.test(r.body), 'no template defaults '+route);
@@ -64,6 +66,9 @@ async function main() {
   for(const route of routes) assert(sitemap.body.includes('<loc>https://thornswood.net'+route+'</loc>'),'sitemap '+route);
   assert(!/\/hub|\/api\/|\/thanks/.test(sitemap.body),'no private or confirmation pages in sitemap');
   const robots=await ask(port,'/robots.txt');
+  // Crawlers may keep robots.txt for an hour and no longer (#4881).
+  assert.equal(robots.status,200,'robots.txt answers');
+  assert.equal(robots.headers['cache-control'],'public, max-age=3600','robots.txt may be kept for one hour');
   assert(robots.body.includes('Sitemap: https://thornswood.net/sitemap.xml'),'robots sitemap');
   assert(robots.body.includes('Disallow: /hub'),'private page crawl exclusions');
   /*
@@ -101,6 +106,10 @@ async function main() {
   fs.writeFileSync(path.join(work,'data','gallery.json'),JSON.stringify(galleryRows));
   const publicData=JSON.parse((await ask(port,'/api/public?galleryLimit=24')).body);
   assert.equal(publicData.gallery.length,24);assert.equal(publicData.galleryNext,24);
+  assert.equal(publicData.gallery[0].name,'shot-74.png');
+  const ordered=JSON.parse((await ask(port,'/api/gallery?offset=24&order=newest')).body);
+  assert.equal(ordered.gallery[0].name,'shot-50.png');
+  assert.equal(ordered.gallery[23].name,'shot-27.png');
   const legacyData=JSON.parse((await ask(port,'/api/public')).body);
   assert.equal(legacyData.gallery.length,75,'existing launcher still sees every approved picture');
   assert.equal(legacyData.galleryNext,null);
@@ -108,6 +117,15 @@ async function main() {
   assert.equal(second.gallery[0].name,'shot-24.png');assert.equal(second.next,48);assert.equal(second.total,75);
   const last=JSON.parse((await ask(port,'/api/gallery?offset=72')).body);assert.equal(last.gallery.length,3);assert.equal(last.next,null);
   assert.equal((await ask(port,'/api/gallery?limit=10000')).status,400);
+  // The page bounds and the last page (#4877), asked from an address of their own so the read budget above is not spent.
+  const pager={'x-forwarded-for':'192.0.2.45'};
+  assert.equal((await ask(port,'/api/gallery?offset=-1',pager)).status,400,'a negative offset is refused');
+  assert.equal((await ask(port,'/api/gallery?limit=61',pager)).status,400,'a limit over 60 is refused');
+  const widest=JSON.parse((await ask(port,'/api/gallery?offset=0&limit=60',pager)).body);
+  assert.equal(widest.gallery.length,60,'a limit of 60 is taken');assert.equal(widest.next,60);
+  const fullLast=JSON.parse((await ask(port,'/api/gallery?offset=51&limit=24',pager)).body);
+  assert.equal(fullLast.gallery.length,24);assert.equal(fullLast.gallery[23].name,'shot-74.png');
+  assert.equal(fullLast.next,null,'an exactly full last page points at no next page');
   fs.writeFileSync(path.join(work,'data','gallery.json'),'[]');
   assert.equal(JSON.parse((await ask(port,'/api/gallery')).body).total,0,'public cache invalidated after publication changes');
   const limited=await Promise.all(Array.from({length:125},()=>ask(port,'/api/gallery',{ 'x-forwarded-for':'192.0.2.44'})));

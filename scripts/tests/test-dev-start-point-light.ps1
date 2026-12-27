@@ -1,9 +1,11 @@
 <#
   test-dev-start-point-light.ps1
 
-  Deploy-DevGamemode.ps1 puts the start point's file index at Skyrim
-  Unbound.esp's place among the FULL plugins, not its place in the list
-  (#2011).
+  Deploy-DevGamemode.ps1 puts the start point's file index at the place of
+  the plugin that holds the creation room among the FULL plugins, not its
+  place in the list (#2011). The room was Skyrim Unbound's until 20 Dec
+  2026; it is the creation cellar in Thornswood-Content.esp since, and the
+  block writes the whole start point (Get-ThornswoodCreationStart).
 
   WHY. With an engine that loads light plugins (#1715) the dev loadOrder holds
   48 full and 54 light plugins, and a form id's top byte counts full plugins
@@ -28,7 +30,7 @@
   its plugins are light, read off the box on 20 Oct (#2924) into
   tests\fixtures\dev-load-order-2924.json, 103 plugins, 55 of them light,
   Skyrim Unbound.esp 94th in the list and 45th among the full plugins, the
-  same places as on 5 Oct. It runs on every machine. Until #2924 it read a
+  same places as on 5 Oct, and Thornswood-Content.esp 51st and 30th. It runs on every machine. Until #2924 it read a
   server-settings.json in a fork worktree (claude-1005-skymp) and the headers
   in C:\Thornswood\Game\Data, and once that worktree was removed it said
   SKIP everywhere: the order is the box's and the plugins it loads are on the
@@ -53,6 +55,8 @@ $script = Join-Path $repo 'scripts\deploy\Deploy-DevGamemode.ps1'
 . (Join-Path $repo 'scripts\deploy\ServerOrder.ps1')
 $script:fullIndexDef = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
 $script:lightDef = 'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}"
+$script:startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+                   'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
 
 $script:pass = 0
 $script:fail = 0
@@ -104,6 +108,7 @@ function Run-Block($settings, [hashtable]$light, $loads, [hashtable]$stage = @{}
     Write-Plugins (Join-Path $tmp 'plugins') $stage
     $fullIndexDef = $script:fullIndexDef
     $lightDef = $script:lightDef
+    $startDef = $script:startDef
     $devRecordLight = [bool]$loads
     $VoicePort = 7789
     $maxOnline = 0
@@ -116,7 +121,8 @@ function Run-Block($settings, [hashtable]$light, $loads, [hashtable]$stage = @{}
     [IO.File]::WriteAllText($file, $expanded, (New-Object Text.UTF8Encoding $true))
     $said = & $boxPs -NoProfile -ExecutionPolicy Bypass -File $file 2>&1 | ForEach-Object { "$_" }
     $after = Get-Content $p -Raw | ConvertFrom-Json
-    return @{ said = ($said -join "`n"); start = [string]@($after.startPoints)[0].worldOrCell }
+    $pt = @($after.startPoints)[0]
+    return @{ said = ($said -join "`n"); start = [string]$pt.worldOrCell; at = ((@($pt.pos) -join ',') + ' ' + $pt.angleZ) }
 }
 function Settings([string[]]$names, [string]$startAt) {
     return [ordered]@{
@@ -128,30 +134,40 @@ function Settings([string[]]$names, [string]$startAt) {
     }
 }
 
-$order = @('Skyrim.esm', '_ResourcePack.esl', 'Full One.esp', 'Light One.esp', 'Skyrim Unbound.esp', 'Full Two.esp')
-$light = @{ 'Skyrim.esm' = $false; 'Full One.esp' = $false; 'Light One.esp' = $true; 'Skyrim Unbound.esp' = $false; 'Full Two.esp' = $false }
+$order = @('Skyrim.esm', '_ResourcePack.esl', 'Full One.esp', 'Light One.esp', 'Thornswood-Content.esp', 'Full Two.esp')
+$light = @{ 'Skyrim.esm' = $false; 'Full One.esp' = $false; 'Light One.esp' = $true; 'Thornswood-Content.esp' = $false; 'Full Two.esp' = $false }
 
 try {
-    # Unbound is fifth in the list (index 4), third among the full plugins (index 2).
+    # Thornswood-Content.esp is fifth in the list (index 4), third among the full plugins (index 2).
+    $r = Run-Block (Settings $order '0x0402A000') $light $true
+    Yes 'with light plugins, a start point at the list position moves to the full index: 0x0202A000' ($r.start -eq '0x0202A000')
+    Yes '  and says Thornswood-Content.esp is full plugin 2' ($r.said -match 'Thornswood-Content\.esp is full plugin 2' -and $r.said -match 'start point set to the creation cellar, 0x0202A000, index 2')
+    Yes '  on the cellar''s own spot' ($r.at -eq '1568,-224,0 180')
+
+    # Skyrim Unbound's room, the start point before 20 Dec 2026, is written over whole.
     $r = Run-Block (Settings $order '0x0419BAD4') $light $true
-    Yes 'with light plugins, a start point at the list position moves to the full index: 0x0219BAD4' ($r.start -eq '0x0219BAD4')
-    Yes '  and says Unbound is full plugin 2' ($r.said -match 'Skyrim Unbound\.esp is full plugin 2' -and $r.said -match 'start point moved to 0x0219BAD4, index 2')
+    Yes 'the old start point in Skyrim Unbound''s room becomes the creation cellar: 0x0202A000' ($r.start -eq '0x0202A000' -and $r.at -eq '1568,-224,0 180')
 
     # A plugin this run sends is in the stage until the swap, and that copy is
     # the one the server will load: here the server's own Light One.esp is
     # full and the one going up is light.
     $serverHas = $light.Clone(); $serverHas['Light One.esp'] = $false
-    $r = Run-Block (Settings $order '0x0419BAD4') $serverHas $true @{ 'Light One.esp' = $true }
-    Yes 'a plugin in the stage is read there, not in the server''s folder: 0x0219BAD4' ($r.start -eq '0x0219BAD4')
-    $r = Run-Block (Settings $order '0x0219BAD4') $serverHas $true
-    Yes '  and with nothing in the stage the server''s own copy counts: 0x0319BAD4' ($r.start -eq '0x0319BAD4')
+    $r = Run-Block (Settings $order '0x0402A000') $serverHas $true @{ 'Light One.esp' = $true }
+    Yes 'a plugin in the stage is read there, not in the server''s folder: 0x0202A000' ($r.start -eq '0x0202A000')
+    $r = Run-Block (Settings $order '0x0202A000') $serverHas $true
+    Yes '  and with nothing in the stage the server''s own copy counts: 0x0302A000' ($r.start -eq '0x0302A000')
 
     $before = @(Get-ChildItem $tmp -Filter 'server-settings.json.before-*').Count
-    $r = Run-Block (Settings $order '0x0219BAD4') $light $true
-    Yes 'a start point already at the full index is left as it is' ($r.start -eq '0x0219BAD4' -and $r.said -notmatch 'start point moved')
+    $cellar = Settings $order '0x0202A000'
+    $cellar.startPoints = @([ordered]@{ pos = @(1568, -224, 0); worldOrCell = '0x0202A000'; angleZ = 180 })
+    $r = Run-Block $cellar $light $true
+    Yes 'a start point already the creation cellar at the full index is left as it is' ($r.start -eq '0x0202A000' -and $r.said -notmatch 'start point set')
 
-    $r = Run-Block (Settings $order '0x0219BAD4') $light $false
-    Yes 'on a box whose engine does not load light plugins every entry counts: 0x0419BAD4' ($r.start -eq '0x0419BAD4')
+    $r = Run-Block (Settings $order '0x0202A000') $light $false
+    Yes 'on a box whose engine does not load light plugins every entry counts: 0x0402A000' ($r.start -eq '0x0402A000')
+
+    $r = Run-Block (Settings @('Skyrim.esm', 'Full One.esp') '0x0119BAD4') $light $true
+    Yes 'an order without Thornswood-Content.esp stops the block and writes nothing' ($r.start -eq '0x0119BAD4' -and $r.said -match 'no creation cellar to start in')
     # #2711: the block read the box's record itself, in a try with an empty
     # catch, so a record that did not read counted as no light plugins.
     Yes '  and the block reads no record on the box, so there is none to misread' ($body -notmatch 'server-build\.json' -and $body.Contains('$loadsLight = `$$devRecordLight'))
@@ -175,9 +191,9 @@ try {
     $expanded = & { Set-StrictMode -Off; $ExecutionContext.InvokeCommand.ExpandString($body) }
     Yes '  so the block it sends sets $loadsLight to $True or $False, never a bare $' ($expanded -match '\$loadsLight = \$(True|False)\r?\n')
 
-    $odd = @('Skyrim.esm', 'Mystery.esp', 'Skyrim Unbound.esp')
-    $r = Run-Block (Settings $odd '0x0919BAD4') $light $true
-    Yes 'a plugin the box does not have leaves the start point alone' ($r.start -eq '0x0919BAD4')
+    $odd = @('Skyrim.esm', 'Mystery.esp', 'Thornswood-Content.esp')
+    $r = Run-Block (Settings $odd '0x0902A000') $light $true
+    Yes 'a plugin the box does not have leaves the start point alone' ($r.start -eq '0x0902A000')
     Yes '  and says which' ($r.said -match 'cannot tell whether mystery\.esp is light, so the start point is left alone')
 
     # The measured case: the order the dev server runs and its light plugins,
@@ -186,12 +202,15 @@ try {
     $names = [string[]]@($measured.plugins | ForEach-Object { [string]$_.name })
     $real = @{}
     foreach ($m in @($measured.plugins)) { $real[[string]$m.name] = [bool]$m.light }
-    $listAt = [Array]::IndexOf($names, 'Skyrim Unbound.esp')
-    Yes ('the record holds the dev order: {0} plugins, {1} light, Skyrim Unbound.esp {2} in the list' -f $names.Count, @($real.Values | Where-Object { $_ }).Count, $listAt) (
-        $names.Count -eq 103 -and @($real.Values | Where-Object { $_ }).Count -eq 55 -and $listAt -eq 94 -and $real.Count -eq $names.Count)
-    $r = Run-Block (Settings $names ('0x{0:X2}19BAD4' -f $listAt)) $real $true
-    Yes ('the dev server''s own order: 0x5E19BAD4, as the 10:01 PM deploy wrote it, moves to 0x2D19BAD4, the start point the box had (' + $r.start + ')') (
-        $r.start -eq '0x2D19BAD4' -and $r.start -eq [string]$measured.startPoint)
+    $listAt = [Array]::IndexOf($names, 'Thornswood-Content.esp')
+    Yes ('the record holds the dev order: {0} plugins, {1} light, Thornswood-Content.esp {2} in the list' -f $names.Count, @($real.Values | Where-Object { $_ }).Count, $listAt) (
+        $names.Count -eq 103 -and @($real.Values | Where-Object { $_ }).Count -eq 55 -and $listAt -eq 51 -and $real.Count -eq $names.Count)
+    $r = Run-Block (Settings $names ('0x{0:X2}02A000' -f $listAt)) $real $true
+    Yes ('the dev server''s own order: a start point at the list position, 0x3302A000, moves to the full index, 0x1E02A000 (' + $r.start + ')') (
+        $r.start -eq '0x1E02A000')
+    $r = Run-Block (Settings $names ([string]$measured.startPoint)) $real $true
+    Yes ('  and the start point the box had then, ' + $measured.startPoint + ' in Skyrim Unbound''s room, becomes the creation cellar (' + $r.start + ')') (
+        $r.start -eq '0x1E02A000' -and $r.at -eq '1568,-224,0 180')
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

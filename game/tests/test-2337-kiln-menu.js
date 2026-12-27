@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
@@ -89,7 +90,7 @@ function world() {
   firewood[STRANGER] = 6;
   const bases = {};
   bases[KILN_REF] = KILN_BASE;
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key === 'baseDesc') {
         if (!Object.prototype.hasOwnProperty.call(bases, id)) { throw new Error('no such reference'); }
@@ -98,7 +99,7 @@ function world() {
       return null;
     },
     getDescFromId: function () { return null; }
-  };
+  });
   const benchGate = function (actorId, baseDesc) {
     if (baseDesc === KILN_BASE && actorId === STRANGER) {
       return 'There is nothing you can make here. That bench is Charburner\'s.';
@@ -127,8 +128,8 @@ function world() {
   }
 
   const names = ['benchGate', 'notify', 'say', 'globalThis', 'mp', 'noteCameIn', 'log',
-    'kindIsContainer', 'STATIONS', 'mineSalt', 'burnCharcoal', 'isChoppingBlock', 'chopWood',
-    'SHRINES', 'bless', 'isCrop', 'farmActivate', 'isFish', 'fish', 'ALLOW', 'floraHanded',
+    'kindIsContainer', 'STATIONS', 'mineSalt', 'burnCharcoal', 'isChoppingBlock', 'chopWood', 'isSawmill', 'sawLog',
+    'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop', 'farmActivate', 'isFish', 'fish', 'ALLOW', 'floraHanded',
     'putBack', 'isGame', 'game', 'isChickenNest', 'collectEgg', 'isChurn', 'churn', 'isHive',
     'hive', 'isPlant', 'harvest', 'isVein', 'mineOre', 'milk', 'loot',
     'isWorldProduce', 'worldProduce'];
@@ -139,8 +140,8 @@ function world() {
     function () { },
     {},
     mp, function () { }, function () { },
-    never, STATIONS, tag('mineSalt'), burn || tag('burnCharcoal'), never, tag('chopWood'),
-    {}, tag('bless'), never, tag('farmActivate'), never, tag('fish'), { thornswoodAllow: true },
+    never, STATIONS, tag('mineSalt'), burn || tag('burnCharcoal'), never, tag('chopWood'), never, tag('sawLog'),
+    {}, {}, tag('bless'), never, tag('farmActivate'), never, tag('fish'), { thornswoodAllow: true },
     never, function () { }, never, tag('game'), never, tag('collectEgg'), never, tag('churn'),
     never, tag('hive'), never, tag('harvest'), never, tag('mineOre'), nothing,
     function () { rec.branch.push('loot'); return null; },
@@ -184,8 +185,9 @@ function engine(answer) {
 yes('there is no burnCharcoal and no armed window in the gamemode',
     !/function burnCharcoal\b/.test(src) && src.indexOf('KILN_ARMED') < 0 && src.indexOf('KILN_ARM_MS') < 0);
 yes('onActivate has no kiln branch', handler.indexOf('charcoalKiln') < 0);
-const basesList = take('(function publishServerBases() {', '\n})();\n');
-yes('the kiln is off the list of bases the server answers', !!basesList && basesList.indexOf('charcoalKiln') < 0);
+// The front presses nothing a second time (#9022), so there is no list of
+// bases the server answers for the kiln to be left off.
+yes('no list of bases the server answers is published, so the kiln is on none', src.indexOf('publishServerBases') < 0);
 
 // ------------------------------------------------------- the menu has rows --
 const KILN_ROWS = {
@@ -239,7 +241,7 @@ yes('the rules, the character store and the craft gate are in the gamemode', !!g
 if (!gateOk) { done(); } else {
 
 const store = {};
-const mp2 = {
+const mp2 = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -247,7 +249,7 @@ const mp2 = {
     return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
   },
   set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-};
+});
 const ctx = {
   mp: mp2, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt,

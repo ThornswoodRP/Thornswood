@@ -123,6 +123,9 @@ namespace Thornswood
             string launcherNote = Updater.LastLauncherCheck;
             Dispatcher.UIThread.Post(delegate
             {
+                // The uninstall is deleting the install: an answer that was
+                // on its way takes no update and starts no Fix in it (#5599).
+                if (removing) return;
                 LauncherAnswer(asked, launcher, launcherNote, launcherWhy, loud);
                 UpdateBySelf();
                 FixAfterVortex();
@@ -242,13 +245,15 @@ namespace Thornswood
                 InstallShown(false);
                 updatePending = false;
                 DrawStatus();
+                SayUpdateState("Up to date, " + Updater.Version);
                 if (sayUpToDate) Log("Up to date.");
                 return;
             }
             updatePending = true;
             DrawStatus();
-            txtUpdateTitle.Text = "Update available";
-            txtUpdateNote.Text = "launcher " + pendingLauncher.Version + (pendingLauncher.Channel == "dev" ? " (dev)" : "");
+            txtUpdateTitle.Text = "Launcher update";
+            txtUpdateNote.Text = Updater.Version + " \u2192 " + pendingLauncher.Version;
+            SayUpdateState(txtUpdateNote.Text);
             updateBar.IsVisible = true;
             InstallShown(true);
             if (pendingLauncher.Version != updateShownFor)
@@ -258,6 +263,12 @@ namespace Thornswood
                     ? "Update available: launcher " + pendingLauncher.Version + "."
                     : "Update available: launcher " + pendingLauncher.Version + ". Install it from the card above the Play button, or in Settings.");
             }
+        }
+
+        /// <summary>What the last check said, beside Check now in Settings.</summary>
+        static void SayUpdateState(string words)
+        {
+            if (win != null && win.TxtUpdateState != null) win.TxtUpdateState.Text = words;
         }
 
         // The launcher the card last said was available, so the line is in
