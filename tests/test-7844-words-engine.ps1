@@ -15,8 +15,9 @@
     1. The first time the key is held the launcher downloads the engine and
        the model from the Release records\words-build.json names, every file is
        the one it pins, and the engine loads.
-    2. The words said come back, phrase by phrase, and none of them is in
-       what goes to launcher.log.
+    2. The words said come back, phrase by phrase, each with the press of
+       the key it was said in, and none of them is in what goes to
+       launcher.log.
     3. Each phrase is made fast enough for the voice service, which refuses
        words more than two seconds after the key came up.
     4. A held key with nothing said makes no words.
@@ -29,12 +30,12 @@
   It downloads about 83 MB through GitHub's API without a sign-in, as the
   launcher does, so it is off the gate (tests\gate-excluded.txt): run it by
   name after a change to VoiceWordsEngine.cs or records\words-build.json. The
-  engine is a Windows build, so elsewhere it says NOT RUN. It writes only
+  engine is a Windows build, so elsewhere it builds the driver and says NOT
+  RUN. It writes only
   the repository's ignored folders and starts no launcher.
 #>
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the words engine is a Windows build, so its calls happen only on Windows'; exit 0 }
 $root = Split-Path -Parent $PSScriptRoot
 
 $up = Get-Content -LiteralPath (Join-Path $root 'launcher/words/upstream.json') -Raw | ConvertFrom-Json
@@ -61,7 +62,9 @@ namespace Thornswood
         static readonly object gate = new object();
         static readonly List<string> log = new List<string>();
         static readonly List<string> words = new List<string>();
+        static readonly List<int> of = new List<int>();   // the press each phrase came back with
         static readonly List<long> took = new List<long>();
+        static int presses;   // how often the key went down, as the voice session counts it
 
         // The engine the launcher opens, with each phrase timed on the way through.
         sealed class Timed : IWordsEngine
@@ -85,7 +88,7 @@ namespace Thornswood
 
         static VoiceWords Start()
         {
-            return new VoiceWords(Open, (turn, text) => { lock (gate) words.Add(text); }, line =>
+            return new VoiceWords(Open, (turn, press, text) => { lock (gate) { words.Add(text); of.Add(press); } }, line =>
             {
                 lock (gate) log.Add(line);
                 Console.WriteLine("      log: " + line);
@@ -119,15 +122,17 @@ namespace Thornswood
             return o;
         }
 
-        // The microphone's thread: a frame every 20 ms.
+        // The microphone's thread: a frame every 20 ms, all of one press of the
+        // key, or with the key up.
         static void Say(VoiceWords v, float[] pcm, bool held)
         {
+            int press = held ? ++presses : 0;
             var w = Stopwatch.StartNew();
             for (int f = 0; f * VoiceMix.Frame < pcm.Length; f++)
             {
                 var frame = new float[VoiceMix.Frame];
                 Array.Copy(pcm, f * VoiceMix.Frame, frame, 0, Math.Min(VoiceMix.Frame, pcm.Length - f * VoiceMix.Frame));
-                v.Frame(frame, held);
+                v.Frame(frame, press);
                 long wait = (f + 1) * 20 - w.ElapsedMilliseconds;
                 if (wait > 0) Thread.Sleep((int)wait);
             }
@@ -185,13 +190,14 @@ namespace Thornswood
                 said = string.Join(" ", words);
                 Console.WriteLine("      each phrase took: " + string.Join(", ", took) + " ms");
                 Yes("2. the words come back in more than one phrase", words.Count > 1);
+                Yes("2. every phrase comes back with the press it was said in", of.Count == words.Count && of.All(p => p == presses));
                 // A phrase of six seconds can be cut inside a word, so two of
                 // the words may be lost there and no more.
                 int got = Count(want, said);
                 Yes("2. " + got + " of the " + all + " words of \"" + want + "\" come back", got >= all - 2);
                 Yes("2. no line for the log holds a word that was said", !log.Any(l => words.Any(s => l.Contains(s, StringComparison.OrdinalIgnoreCase))));
                 Yes("3. every phrase is made in under two seconds", took.Count > 0 && took.Max() < 2000);
-                words.Clear(); log.Clear();
+                words.Clear(); of.Clear(); log.Clear();
             }
 
             // 5. off and on again, then a second start of the launcher
@@ -221,6 +227,7 @@ namespace Thornswood
 '@
 
 $exe = Build-LauncherCode -Launcher -Source $driver -Exe -Main 'Thornswood.WordsEngineTest'
+if (-not $OnWindows) { Write-Host 'NOT RUN  the words engine is a Windows build, so its calls happen only on Windows'; exit 0 }
 $work = & (Join-Path $root 'scripts/release/Get-ScratchDir.ps1') ('words-engine-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path (Join-Path $work 'Profile')
 try {
