@@ -503,7 +503,6 @@
     // name (#1603). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
-    var lapse = W.lapseDays ? W.lapseDays() * 86400000 : 0;
     try {
       /*
         AND THE RENT OWED ON EACH (#1637): what you hold is on this page and
@@ -520,7 +519,7 @@
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ ...W.pageRow(b), mine: true, since: held.at, lapses: lapse ? held.touched + lapse : 0, locked: W.buildingLocked(b), rent: rent, tax: W.taxOn ? W.taxOn(b, null) : 0,
+        rows.push({ ...W.pageRow(b), mine: true, since: held.at, lapses: W.lapsesAt(held), locked: W.buildingLocked(b), rent: rent, tax: W.taxOn ? W.taxOn(b, null) : 0,
                     before: 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.

@@ -12425,7 +12425,7 @@
     LABEL_NO: LABEL_NO,
     KEY: KEY, MOLD: MOLD,
     BENCH_PROPERTY: BENCH_PROPERTY, FORGE: FORGE,
-    lapseDays: lapseDays, DEED: DEED, DOOR_MEMORY_MS: DOOR_MEMORY_MS,
+    lapseDays: lapseDays, lapsesAt: lapsesAt, DEED: DEED, DOOR_MEMORY_MS: DOOR_MEMORY_MS,
     coversGround: coversGround, groundHere: groundHere,
     DOOR_PROPERTY: DOOR_PROPERTY,
     claims: function () { return claims; },
