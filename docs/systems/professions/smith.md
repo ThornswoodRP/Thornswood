@@ -67,8 +67,8 @@ at Master, to 120% (Patrick, 26 October, #3442). See
 
 ## What you are handed
 
-1 in Might (+0.05 melee) and 1 in Burden (+15 carry weight). The
-half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Where this is
 

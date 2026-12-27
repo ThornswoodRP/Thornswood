@@ -57,6 +57,7 @@ exit ([int]$env:TS_4427_SHIP_EXIT)
 '@
 $stubClose = @'
 function Test-GameRunning { param([string]$Root) return $false }
+function Get-LauncherProcesses { param([string]$Root) return [pscustomobject]@{ Mine = @(); Unknown = 0; Exe = '' } }
 '@
 
 function Invoke-Install([string[]]$more) {

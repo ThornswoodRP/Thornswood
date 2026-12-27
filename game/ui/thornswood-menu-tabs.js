@@ -10,6 +10,34 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var officePage = K.officePage;
 
+  /*
+    THE ORDER THEY STAND IN, as the approved drawings have it: the groups, and
+    staff's sections with their tabs. What is on neither list comes after them,
+    in the order it was added.
+  */
+  var GROUPS = ['You', 'People', 'Office', 'Help', 'Staff'];
+  var STAFF = [
+    ['People', ['staff-online', 'staff-who', 'staff-door', 'staff-rents', 'staff-craft', 'staff-give', 'staff-contracts', 'staff-reports', 'staff-record', 'staff-trade-log']],
+    ['Rules', ['gameplay', 'exhaustion', 'staff-down', 'crafting', 'fishing', 'craftwork', 'treeRules', 'journals', 'equipment', 'spellDamage', 'combat-rules', 'staff-npcs', 'player-base']],
+    ['Economy', ['fee-rules', 'staff-guild', 'staff-company', 'staff-economy']],
+    ['World', ['staff-time', 'staff-carts', 'staff-spawns', 'staff-patrols', 'staff-world', 'staff-ships', 'staff-boards']],
+    ['Content', ['staff-quests', 'staff-events', 'staff-announcements', 'staff-dungeons', 'staff-dungeon-builder', 'staff-loot']],
+    ['Server', ['server-health', 'roles']]
+  ];
+  var PLACE = {};
+  STAFF.forEach(function (s, i) { s[1].forEach(function (key, n) { PLACE[key] = {section: s[0], at: i * 100 + n}; }); });
+  function placed(list) {
+    list.forEach(function (t) { if (PLACE[t.key]) t.section = PLACE[t.key].section; });
+    function at(t) {
+      var group = GROUPS.indexOf(t.group) * 10000;
+      if (t.group !== 'Staff') return group;
+      var section = STAFF.map(function (s) { return s[0]; }).indexOf(t.section);
+      return group + (PLACE[t.key] ? PLACE[t.key].at : section * 100 + 99);
+    }
+    // The order they were added settles a tie.
+    return list.map(function (t, i) { return [at(t), i, t]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+  }
+
   /* The tabs this person has: the Office tab when the K view carries one, then the server's. */
   function tabs() {
     var out = [], o = officePage();
@@ -32,7 +60,7 @@
       add('skill-contracts','Contracts','You','Work and land','contracts','');
       if (Array.isArray(c.property)) add('skill-property','Claims','You','Work and land','claims','');
       if (window.thornswoodParty) { add('online','Online','People','People','online',''); add('party','Party','People','People','party-page',''); add('friends','Friends','People','People','friends',''); }
-      if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
+      if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeon-builder','Dungeon builder','Staff','World','dungeons','');
       if(S.events&&S.events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
         add('journal','Journal','People','People','journal','');
@@ -52,7 +80,7 @@
       add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
-      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
+      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols'],['dungeons','Dungeons']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       var kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
       if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');
@@ -62,19 +90,17 @@
       if(S.character.staffQuests)add('staff-quests','Quests','Staff','Content','staff-quests','');
     }
     if (o) {
-      var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
-        return Array.isArray(o[k]) && o[k].length > 0;
+      // What an office lets them do: Steward, Guard and Court member (thornswood-menu-office.js).
+      K.officeTabs(o, function (key, label, section) {
+        out.push({key: key, label: label, group: 'Office', section: section, source: 'office', ready: true});
       });
-      if (!(S.character && !S.character.creating) || hasOffice) {
-        out.push({ key: 'office', label: 'Office', group:'Office',section:'Office', ready: true });
-      }
       if (S.character && !S.character.creating && o.staff) {
         var pages = o.pages || [];
         ['online','down','claims','rents','progression','give','contracts','reports','record','trades','boards','loot'].forEach(function (page) {
           var t = K.STAFF_TABS[page];
           if (pages.indexOf(page) >= 0) out.push({key:t[0],label:t[1],group:'Staff',section:t[2],source:'staff-people',page:page,ready:true});
         });
-        [['down','Death','Rules'],['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
+        [['down','Death','Rules'],['company','Trading company','Economy'],['world','War stage','World'],['ships','Routes and roads','World'],
          ['carts','Carriages','World']].forEach(function (r) {
           if (o[r[0]]) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });
@@ -82,7 +108,7 @@
     }
     var vt = S.view && Array.isArray(S.view.tabs) ? S.view.tabs : [];
     vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':'Rules' })); });
-    return out;
+    return S.character && !S.character.creating ? placed(out) : out;
   }
 
   K.share({tabs: tabs});

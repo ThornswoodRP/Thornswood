@@ -94,6 +94,34 @@ namespace Thornswood.Tests
                     }
                 });
             }
+            check("News lays several screenshots side by side, and one that fails leaves no gap", () =>
+            {
+                var strips = type.GetMethod("Strips", BindingFlags.Static | BindingFlags.NonPublic);
+                var four = new[] { "one", "two", "bad", "four" }.Select(n => new NewsPicture { Url = "https://thornswood.net/news-" + n + ".png", Alt = n }).ToArray();
+                Func<NewsPicture, CancellationToken, Task<Bitmap>> fetch = (p, token) =>
+                    Task.FromResult<Bitmap>(p.Alt == "bad" ? null : new WriteableBitmap(new PixelSize(1200, 750), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul));
+                var shellWin = typeof(MainWindow).Assembly.GetType("Thornswood.Shell").GetField("win", BindingFlags.Static | BindingFlags.NonPublic);
+                object before = shellWin.GetValue(null);
+                foreach (var pictures in new[] { new[] { four[0], four[1], four[2] }, four })
+                {
+                    shellWin.SetValue(null, new MainWindow());
+                    var row = (Panel)strips.Invoke(null, new object[] { pictures, (Action<string>)(s => { }), fetch });
+                    var win = new Window { Content = new StackPanel { Children = { row } }, Width = 900, Height = 700 }; win.Show();
+                    try
+                    {
+                        int want = pictures.Length - 1;
+                        var until = DateTime.UtcNow.AddSeconds(5);
+                        while (DateTime.UtcNow < until && row.Children.Count(c => c.IsVisible) < want) { Thread.Sleep(10); Dispatcher.UIThread.RunJobs(); }
+                        win.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+                        var shown = row.Children.Where(c => c.IsVisible).ToArray();
+                        if (shown.Length != want) throw new Exception(shown.Length + " of " + want + " pictures show");
+                        double width = win.ClientSize.Width / 2;
+                        if (shown.Any(c => Math.Abs(c.Bounds.Width - width) > 1 || Math.Abs(c.Bounds.Height - 150) > 1)) throw new Exception("not two to a row: " + string.Join("; ", shown.Select(c => c.Bounds)));
+                        if (Math.Abs(row.Bounds.Height - 150 * ((want + 1) / 2)) > 1) throw new Exception("the pictures leave a gap: " + row.Bounds);
+                    }
+                    finally { win.Close(); shellWin.SetValue(null, before); }
+                }
+            });
             foreach (bool available in new[] { false, true })
             {
                 check("News screenshot lays out at desktop and narrow widths, available=" + available, () =>

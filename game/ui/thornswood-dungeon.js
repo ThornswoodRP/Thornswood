@@ -2,8 +2,8 @@
 /*
   The door into a dungeon asks first (#8088). E on a door into a cave, a
   dungeon or a sewer that has a dungeon tier does not open it: the server
-  sends this panel instead, naming the place, its tier, what that tier means
-  for its enemies and chests, and how many people are inside now. Enter
+  sends this panel instead, naming the place, its tier, possible enemies
+  and remaining tier 1 runs. Enter
   goes in; Turn back, or Escape, leaves the door shut. A door that offers a
   pick of tiers (#8101, and a built dungeon's own) shows a button for each,
   and the words are the picked tier's.
@@ -129,20 +129,18 @@
       pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
     }
     var out = '';
-    if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
     if(Array.isArray(d.offered)&&d.offered.length>1){
       out+='<div class="tiers">'+d.offered.map(function(choice){
         var marks='';for(var k=1;k<=5;k++)marks+='<span class="pip'+(k<=choice.tier?' on':'')+'"></span>';
-        return '<button data-tier="'+esc(choice.tier)+'" aria-pressed="'+(d.tier===choice.tier)+'"'+(choice.locked?' disabled':'')+'><b>Tier '+esc(choice.tier)+'</b><span class="pips">'+marks+'</span>'+(choice.locked?'<span>Locked</span>':'')+'</button>';
+        return '<button data-tier="'+esc(choice.tier)+'" aria-pressed="'+(d.tier===choice.tier)+'"'+(choice.locked?' disabled':'')+'><b>Tier '+esc(choice.tier)+'</b><span class="pips">'+marks+'</span>'+(choice.locked?'<span>'+esc(choice.reason || 'Locked')+'</span>':'')+'</button>';
       }).join('')+'</div>';
     } else out += '<div class="tier"><b>' + esc(d.tierWord || ('Tier ' + d.tier)) + '</b>' +
       '<span class="pips" aria-label="' + esc((d.tierWord || ('Tier ' + d.tier)) + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';
-    if (d.foes) { out += '<p>' + esc(d.foes) + '</p>'; }
-    if (d.enemies) { out += '<p>' + esc(d.enemies) + '</p>'; }
-    if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
+    if (Number.isInteger(d.runsLeft)) { out += '<p>Tier 1 runs left: '+ Array.from({length:3},(_,i)=>'<span class="pip'+(i<d.runsLeft?' on':'')+'" style="display:inline-block;margin-right:4px"></span>').join('')+' '+esc(d.runsLeft)+' of 3</p>'; }
+    if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
+    if (d.enemyKinds) { out += '<p>' + esc(d.enemyKinds) + '</p>'; }
+    if (d.access) { out += '<p>' + esc(d.access) + '</p>'; }
     if (d.group) { out += '<p>' + esc(d.group) + '</p>'; }
-    if (d.inside) { out += '<div class="here">' + esc(d.inside) + '</div>'; }
-    if (Number.isInteger(d.runsLeft)) { out += '<p>Tier 1 runs: '+ Array.from({length:3},(_,i)=>'<span class="pip'+(i<d.runsLeft?' on':'')+'" style="display:inline-block;margin-right:4px"></span>').join('')+' '+esc(d.runsLeft)+' of 3 left</p>'; }
     // The party's leader picks the tier and takes the ready party in; the others press Ready (#8998).
     if (d.partyCount > 0) { out += '<div class="here">Party ready: '+esc(d.readyCount)+' of '+esc(d.partyCount)+'</div>'; }
     if (d.canReady) { out += '<button data-action="ready">'+(d.ready?'Not ready':'Ready')+'</button>'; }

@@ -315,7 +315,16 @@ function Build-LauncherCode {
         ('    <RuntimeIdentifier>' + [Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier + '</RuntimeIdentifier>'),
         '    <SelfContained>false</SelfContained>',
         '    <GenerateDocumentationFile>false</GenerateDocumentationFile>',
-        '    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>'
+        '    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>',
+        # No question to git about the checkout (#5292). The .NET SDK's
+        # Source Link asks git for the commit and, for EmbedUntrackedSources,
+        # reads .git/info/exclude, since this project sits in the checkout.
+        # Nothing a harness checks rests on that answer (the build is kept by
+        # a hash of its files, not of the commit, and reused on later ones),
+        # but the gate map reads any look past .git's HEAD and config as
+        # asking git about the tree, so every harness that built launcher
+        # code ran on Windows for every change, a docs-only one too.
+        '    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>'
     ) + @(if ($Main) { '    <StartupObject>' + [Security.SecurityElement]::Escape($Main) + '</StartupObject>' }) + @(
         $props = [string[]]@($Property.Keys)
         [Array]::Sort($props, [StringComparer]::Ordinal)
@@ -468,7 +477,9 @@ function Build-LauncherProject {
         $bin = Join-Path $work 'bin'
         $sep = [IO.Path]::DirectorySeparatorChar
         Write-LauncherBuildMarker -Stage 'compile-start' -Kind 'project' -Key $hash -Project $launcherProjXml
-        $said = & $LauncherDotnet build $launcherProjPath -c Release -o $bin ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) ('-p:CreateHardLinksForCopyLocalIfPossible=' + (-not $OnWindows).ToString().ToLowerInvariant()) -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
+        # -p:EnableSourceControlManagerQueries=false: no question to git, as in
+        # Build-LauncherCode (#5292).
+        $said = & $LauncherDotnet build $launcherProjPath -c Release -o $bin ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) ('-p:CreateHardLinksForCopyLocalIfPossible=' + (-not $OnWindows).ToString().ToLowerInvariant()) '-p:EnableSourceControlManagerQueries=false' -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
         $compilerExitCode = $LASTEXITCODE
         Write-LauncherBuildMarker -Stage 'compile-exit' -Kind 'project' -Key $hash -Project $launcherProjXml -ExitCode $compilerExitCode
         if ($compilerExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $bin 'Thornswood.dll'))) {
