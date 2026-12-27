@@ -488,13 +488,15 @@ if (Test-Path -LiteralPath $trueHud) {
 # $ShipMadeFromMods): SkyUI's config.txt and itemcard.swf, SkyHUD's
 # hudmenu.swf and moreHUD's AHZHudInfo.swf, two copies. And SkyUI's
 # quest_journal.swf with no saving, loading, help or Creation Club (#3127).
+# And Skyrim's one-handed weapons' models with a belt loop for the left hip
+# (#9742, FromGameLoops.cs).
 Head 'Made from the game'
 if (-not ('Thornswood.FromGame' -as [type])) {
   $fromGameCs = @(Get-ChildItem -LiteralPath (Join-Path $Here '..\..\launcher\app') -Filter 'FromGame*.cs' -File |
     ForEach-Object { $_.FullName })
   Add-Type -Path $fromGameCs
 }
-foreach ($made in [Thornswood.FromGame]::Build((Join-Path $Game 'Data'))) {
+foreach ($made in @([Thornswood.FromGame]::Build((Join-Path $Game 'Data'))) + @([Thornswood.HandLoops]::Build((Join-Path $Game 'Data')))) {
   if ($made.Problem) { Bad ($made.Rel + ' was not made: ' + $made.Problem); continue }
   $dst = Join-Path $Game $made.Rel
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null

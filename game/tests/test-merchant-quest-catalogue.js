@@ -10,17 +10,21 @@ const catalogue = JSON.parse(read('game/data/merchant-quests.json'));
 const roster = JSON.parse(read('game/data/merchant-roster.json'));
 const population = JSON.parse(read('game/data/npc-population.json'));
 const gm = require('../../tests/gamemode-tables.js').joined(read('game/gamemode.js'));
+const parcelPins=JSON.parse(read('game/data/merchant-commission-activation.json'));
 const activation=JSON.parse(read('game/data/merchant-quest-activation.json'));
-assert.deepEqual(Object.keys(activation).sort(),['commissions','killScenes','version']);
+assert.deepEqual(Object.keys(activation).sort(),['killScenes','version']);
+assert.equal(parcelPins.version,1);
+assert.deepEqual(Object.keys(parcelPins).sort(),['commissions','version']);
 assert.equal(activation.version,1);assert.equal(activation.killScenes.length,11);
 const fieldWork=activation.killScenes.map(pin=>catalogue.quests.find(row=>row.id===pin.id))
   .filter(row=>row.tier==='novice' && (row.gate.half || row.gate.school));
 assert.deepEqual(fieldWork.map(row=>row.gate.half || row.gate.school).sort(),
   ['alteration','berserker','bulwark','conjuration','destruction','illusion','restoration']);
-assert.ok(fieldWork.every(row=>row.targets.every(target=>target.tier===1 && target.hold===row.merchant.hold)),
+assert.ok(fieldWork.every(row=>row.targets.every(target=>target.hold===row.merchant.hold &&
+  population.npcs.find(n=>n.ref===target.ref).tier===1)),
   'Every dedicated Novice field objective uses a low-tier target in the offering hold');
-const pins=activation.killScenes.concat(activation.commissions),enabled=new Set(pins.map(row=>row.id));
-assert.equal(enabled.size,pins.length);assert.equal(activation.commissions.length,242);
+const pins=activation.killScenes.concat(parcelPins.commissions),enabled=new Set(pins.map(row=>row.id));
+assert.equal(enabled.size,pins.length);assert.equal(parcelPins.commissions.length,242);
 const begin = gm.indexOf('// ==== thornswood progression ====');
 const end = gm.indexOf('// ==== end thornswood progression ====');
 assert.ok(begin >= 0 && end > begin);
@@ -36,7 +40,7 @@ const proofFields = ['owner', 'half', 'rank', 'out', 'makes', 'bench', 'inputIte
 // Settled class-Novice slots. Recipe/output authority stays in the catalogue.
 const beginnerClasses = new Map([
   ['1a67c:Skyrim.esm', 'miner'], ['19dd0:Skyrim.esm', 'fisher'],
-  ['1939ba:aaaGraniteHill.esp', 'hunter'], ['198a0:Skyrim.esm', 'farmer'],
+  ['19819:Skyrim.esm', 'hunter'], ['198a0:Skyrim.esm', 'farmer'],
   ['1aa61:Skyrim.esm', 'gatherer']
 ]);
 
@@ -69,6 +73,10 @@ function validate(catalogue, source = {recipes, tables, harvests}) {
   const ids = new Set();
   const targets = ['ref', 'base', 'cell', 'world', 'pos', 'leash', 'role', 'species',
     'location', 'locationName', 'hold', 'habitat', 'tier', 'returnMinutes'];
+  // What the cast says of a target as it stands today. A published row keeps
+  // what was true the day it was published, and the server reads these from
+  // the cast (kill-contracts.js, #10092); a draft still says today's.
+  const castOwn = ['leash', 'habitat', 'tier', 'returnMinutes'];
   let firstFinishGold = 0, dailyBound = 0;
   for (const row of catalogue.quests) {
     assert.ok(['kill', 'commission'].includes(row.kind), 'Unknown objective kind');
@@ -168,6 +176,7 @@ function validate(catalogue, source = {recipes, tables, harvests}) {
       assert.ok(source && source.keep && ['enemy', 'animal'].includes(source.role));
       assert.notEqual(source.habitat, 'city');
       for (const field of targets) {
+        if (enabled.has(row.id) && castOwn.includes(field)) continue;
         // A published placement may still name the original list head. All
         // other evidence must match the generated actor and fixed placement.
         const isPublishedParent = field === 'base' && enabled.has(row.id) && target.base === source.listBase;

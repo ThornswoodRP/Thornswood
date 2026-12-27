@@ -11,6 +11,11 @@
   Run this before any move to a different box, before any plan change, and
   every so often anyway.
 
+  Restore-Box.ps1 does not put this zip back (#6367): it has no record of
+  deletion requests, the site's uploads or the feed's store, which only the
+  nightly (vps-nightly-backup.ps1) takes. For a move, take a nightly too, with
+  Install-Backup.ps1 -RunNow, and bring it down with Fetch-Backups.ps1.
+
   What it takes:
     the website's data folder   linked Discord accounts, the boards, the
                                 documents people have typed into, the public

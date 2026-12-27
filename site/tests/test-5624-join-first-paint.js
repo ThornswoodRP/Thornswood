@@ -67,7 +67,7 @@ function ask(port, route, cookie) {
 }
 // What is inside the page's body, as the site sent it (home.html).
 function pagebody(html) {
-  const head = '<div class="page" id="page"><div class="wrap" id="pagebody">';
+  const head = '<div id="page"><div class="pgw" id="pagebody">';
   const a = html.indexOf(head);
   const m = a < 0 ? null : /<\/div><\/div>\r?\n<\/main>/.exec(html.slice(a));
   return m ? html.slice(a + head.length, a + m.index) : null;

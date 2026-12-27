@@ -1,4 +1,5 @@
 const observedOfferVersion = require('./fixtures/trade-version');
+const standInEngine = require('./stand-in-engine');
 // test-1393-company.js
 //
 // #1393. The Free Skyrim Trading Company, as docs/systems/trading-company.md,
@@ -87,7 +88,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'noticeHolds', 'heldOn', 'mayWithdraw', 'withdraw',
                'haulTenth', 'haulText', 'haulCmd', 'postHaul', 'confirmHaul', 'handHaul', 'haulTick', 'cancelHaul',
                'saleCuts', 'inCompany',
@@ -118,6 +119,7 @@ const JOB_FEE = num(/var JOB_FEE = (\d+);/);
 // by the company terms block, which every sandbox here is handed.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
 const PACK_FIRST = require('./fixtures/pack-first');
+const COURT_GOLD = require('./fixtures/court-gold');
 const HAUL_FROM = COMPANY.terms().haulCutFrom;
 const SALE_FROM = COMPANY.terms().saleCutFrom;
 yes('the job fee is 30, and the company\'s tenth and the sale\'s cuts both start at 10 gold',
@@ -159,7 +161,7 @@ function world() {
     count: function (p, baseId) {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === baseId ? e.count : 0); }, 0);
     },
-    mp: {
+    mp: standInEngine({
       makeProperty: function () { },
       lookupEspmRecordById: function (id) {
         return NAMES_OF[id] ? { record: { type: 'WEAP', editorId: NAMES_OF[id].replace(/ /g, ''),
@@ -188,7 +190,7 @@ function world() {
         w.mp.set(b, 'inventory', packB);
         return true;
       }
-    }
+    })
   };
   // A post takes out of the pack through packFirst, with receipts (#4901).
   PACK_FIRST.receipts(w.mp);
@@ -236,7 +238,7 @@ function boot(reg, w, opts) {
     ledger,
     seeding,
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.dropbox = JSON.parse(JSON.stringify(dropbox)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.dropbox = JSON.parse(JSON.stringify(dropbox)); reg.courtBook = JSON.parse(JSON.stringify(courtBook)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
     'function refreshPanel() { }',
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -257,18 +259,18 @@ function boot(reg, w, opts) {
   NAMES.forEach(function (n) { body.push(lifted[n]); });
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
-  body.push('return { packTick: packTick, boards: boards, dropbox: function () { return dropbox; }, funds: function () { return funds; }, notices: function () { return notices; }, ' +
+  body.push('return { packTick: packTick, boards: boards, courts: function () { return COURT_GOLD_HELD(courtBook); }, funds: function () { return funds; }, notices: function () { return notices; }, ' +
             'command: command, boardPanel: boardPanel, boardsView: boardsView, submitBoard: submitBoard, ' +
             'deposit: deposit, withdraw: withdraw, mayWithdraw: mayWithdraw, ' +
             'heldOn: heldOn, haulTenth: haulTenth, haulTick: function () { haulTick(); packTick(); }, saleCuts: saleCuts, inCompany: inCompany };');
-  const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', body.join('\n'));
+  const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', 'COURT_GOLD_HELD', body.join('\n'));
   const api = make(reg, w.mp, function () { },
                    function (key, fallback) {
                      return Object.prototype.hasOwnProperty.call(reg, key)
                        ? JSON.parse(JSON.stringify(reg[key])) : fallback;
                    },
                    PASSAGES, ctx, function (pid) { return (opts.stewards || []).indexOf(pid) !== -1; },
-                   ctx.say, ctx.notify);
+                   ctx.say, ctx.notify, COURT_GOLD.held);
   ctx.__thornswoodProperty = { saleCuts: api.saleCuts, inCompany: api.inCompany };
   api.ctx = ctx;
   api.told = {};
@@ -335,7 +337,7 @@ function total(w, s, who) {
   who.forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
-  for (const box of Object.values(s.dropbox())) for (const item of box.items || []) if (item.kind === 'board-fee') n += item.count;
+  for (const gold of Object.values(s.courts())) n += gold;
   return n;
 }
 
@@ -418,7 +420,7 @@ attempt('a haul, start to finish', function () {
   said = s.say(ALICE, '/haul 80 riften ' + CRATE);
   yes('H6 a haul goes up for 110, the 30 fee and the 80 pay in full',
       /That cost 110 gold: 30 for the board, and the 80 pay/.test(said) && w.gold(ALICE) === 90);
-  yes('H6 and the pay is on the ledger and the court receives 15', s.funds().whiterun === 80 && !s.funds().riften && s.dropbox().whiterun.items[0].count === 15);
+  yes('H6 and the pay is on the ledger and the court receives 15', s.funds().whiterun === 80 && !s.funds().riften && s.courts().whiterun === 15);
   const n = s.notices().whiterun[0];
   yes('H6 it is a job, a haul, with the pay and the destination', n.job === true && n.haul === true &&
       n.pay === 80 && n.dest === 'riften' && n.text === CRATE && !n.taken);
@@ -574,7 +576,7 @@ attempt('the tenth', function () {
     w.at(P, 'morthal', s);
     const said = s.say(P, '/haul done solitude 1');
     yes('K2 a pay of ' + r[0] + ': the hauler receives ' + r[2] + ' and the ledger keeps the tenth ' + r[1],
-        w.gold(H) === r[2] && s.funds().solitude === r[1] && s.dropbox().solitude.items[0].count === 15 &&
+        w.gold(H) === r[2] && s.funds().solitude === r[1] && s.courts().solitude === 15 &&
         (r[1] ? /company keeps/.test(said) : /Under 10 gold, the company keeps nothing/.test(said)));
   });
 });
@@ -749,9 +751,9 @@ attempt('the board panel', function () {
 
   const page = read('game/ui/thornswood-board.js');
   yes('B8 the panel sends the haul and the confirm, and draws both lists',
-      page.indexOf("sendSubmission('haul', [pay, dest, what])") !== -1 &&
-      page.indexOf("net('/haul done ' + from + ' ' + n)") !== -1 &&
-      /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Send a haul/.test(page) && /Confirm/.test(page) &&
+      page.indexOf("sendSubmission('haul', [pay, dest, what, field(ID + '-h-for')") !== -1 &&
+      page.indexOf("net('/haul done ' + this.getAttribute('data-from') + ' ' + n)") !== -1 &&
+      /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Ask for a haul/.test(page) && /Delivered/.test(page) &&
       /b\.steward/.test(page));
 });
 
@@ -890,7 +892,7 @@ attempt('a company sale', function () {
   const trade = read('game/ui/thornswood-trade.js');
   yes('S19 the trade panel has the button for a worker, sends the line, and shows the split to both',
       trade.indexOf("net('/trade sale')") !== -1 && /data\.canBuy/.test(trade) && /Buy for the company/.test(trade) &&
-      /saleLine\(data\.sale\)/.test(trade) && /leaves the world/.test(trade));
+      /saleHtml\(data\.sale\)/.test(trade) && /Leaves Skyrim/.test(trade));
   const branch = slice(gm, "      if (word === '/trade') {", "      if (!found.actorId) { toProfile(profileId, found.why); return true; }");
   yes('S20 the chat block hands the panel\'s line to the trade block',
       !!branch && /verb === 'sale'\) \{ out = tr2\.sale\(actorId\); \}/.test(branch) && /verb === 'pack' \|\| verb === 'sale'/.test(branch));
@@ -961,7 +963,7 @@ attempt('the pages', function () {
   const page = read('docs/systems/trading-company.md');
   const where = page.slice(page.indexOf('## Where this is'));
   yes('D1 the trading company page no longer says the company is not built, and names the buttons, not a command',
-      !/^Not built\./m.test(where) && /Send a haul/.test(page) && /Buy for the company/.test(page) &&
+      !/^Not built\./m.test(where) && /Ask for a haul/.test(page) && /Buy for the company/.test(page) &&
       !/`\/haul|`\/company/.test(page));
   const property = read('docs/systems/property.md');
   yes('D2 the property page no longer says the payout is not built',

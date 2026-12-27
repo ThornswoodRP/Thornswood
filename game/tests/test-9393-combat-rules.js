@@ -2,11 +2,12 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 const assert = require('node:assert/strict');
+const standInEngine = require('../../tests/stand-in-engine');
 const code = fs.readFileSync(path.join(__dirname,'../gamemode/combat-rules.ts'),'utf8');
 const defaults = {playerToPlayer:100,playerToNpc:100,npcToPlayer:100,sneakAttack:100};
 let persisted, value = {...defaults}, grants=true, writesFail=false, nativeFail=false, calls=0, log=[];
 const file = {readFileSync(){if(persisted===undefined)throw Object.assign(Error('absent'),{code:'ENOENT'});return persisted;}};
-const mp = {getServerSettings(){return {privDir:'test'};},getCombatRuleOverrides(){return {...value};},setCombatRuleOverrides(v){calls++;if(nativeFail)throw Error('Native refused');value={...v};},writeFileWhole(p,t){if(writesFail)throw Error('disk');persisted=t;}};
+const mp = standInEngine({getServerSettings(){return {privDir:'test'};},getCombatRuleOverrides(){return {...value};},setCombatRuleOverrides(v){calls++;if(nativeFail)throw Error('Native refused');value={...v};},writeFileWhole(p,t){if(writesFail)throw Error('disk');persisted=t;}});
 function boot(native) {
   const ctx={mp:native,require:m=>m==='fs'?file:require(m),console:{log(){}},__thornswoodStaffPermissions:{allows:(pid,key,rank)=>grants&&pid===7&&key==='rules'&&rank==='admin'},__thornswoodStaff:{record(...a){log.push(a);}}};
   vm.runInNewContext(code,ctx);return ctx.__thornswoodCombatRules;

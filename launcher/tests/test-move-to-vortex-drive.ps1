@@ -117,7 +117,8 @@ Yes '7. the move runs with the folder to itself, says a failure, and restarts th
 Yes '7. the first start after a move, and the make after it, remove the old folder (TidyOld)' (
     ([regex]::Matches($shellOwn, 'InstallMove\.TidyOld\(\)')).Count -ge 2)
 Yes '7. the install window starts on the drive Vortex deploys into' (
-    $window -match 'InstallPlace\.SkyrimForInstall\(Steam\.SkyrimPath\(\), OwnGame\.VortexFolderAtInstall\(\), Steam\.IsSkyrimCopy, out skyrimDrive\)' -and
+    $window -match 'vortexFound = OwnGame\.VortexFolderAtInstall\(\);' -and
+    $window -match 'InstallPlace\.SkyrimForInstall\(Steam\.SkyrimPath\(\), vortexFound, Steam\.IsSkyrimCopy, out skyrimDrive\)' -and
     $window -match 'installRoot = InstallPlace\.StartRoot\(skyrimDrive\);')
 
 if ($move.Length -eq 0 -or $rights.Length -eq 0 -or $skyrimFor.Length -eq 0 -or $deleteTree.Length -eq 0) { Done }
@@ -168,6 +169,7 @@ __SKYRIMFOR__
         public static string Throw;
         public static int BadNext;
         public int Bad;
+        public readonly List<string> Missed = new List<string>();
         readonly InstallChoice choice;
         public InstallSteps(InstallChoice c, Action<string> say, Action<double> progress, Func<string, bool> ask) { choice = c; }
         public void Run()
@@ -177,6 +179,7 @@ __SKYRIMFOR__
             File.WriteAllText(Path.Combine(choice.Root, "Profile", "Payload", "Thornswood-Content.esp"), "OURS");
             if (Throw != null) throw new InstallStop(Throw);
             Bad = BadNext;
+            for (int i = 0; i < BadNext; i++) Missed.Add(i == 0 ? "Multiplayer" : "Load order");
         }
     }
 '@
@@ -288,8 +291,8 @@ $driver = @'
             threw = null;
             try { InstallMove.Run(cfg, to2, null); } catch (Exception ex) { threw = ex.Message; }
             InstallSteps.BadNext = 0;
-            Yes("4. checks at the end that fail: said with how many, the new folder taken away, the record stays",
-                threw != null && threw.StartsWith("2 checks") && !Directory.Exists(to2) && InstallPlace.Recorded == old2);
+            Yes("4. checks at the end that fail: said with how many and which (#5274), the new folder taken away, the record stays",
+                threw != null && threw.StartsWith("2 checks") && threw.EndsWith(" failed: Multiplayer, Load order.") && !Directory.Exists(to2) && InstallPlace.Recorded == old2);
 
             // 5. refusals.
             Put(Path.Combine(to2, "x.txt"), "THEIRS");

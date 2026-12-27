@@ -4,17 +4,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/staff-tools.ts'), 'utf8');
 const parseNumber = require('../../tests/fixtures/character-number-source')(fs.readFileSync(path.join(__dirname, '../gamemode/small-helpers.ts'), 'utf8'));
 const staffSource = parseNumber + '\n' + fs.readFileSync(path.join(__dirname, '../gamemode/staff.ts'), 'utf8');
 const catalogSource = fs.readFileSync(path.join(__dirname, '../gamemode/command-tools.ts'), 'utf8');
 let checks = 0;
 function test(name, run) { run(); checks++; console.log('PASS  ' + name); }
+// Tests of the owner's script wait on the game's answers, so they run in turn
+// after the others.
+const waiting = [];
+function later(name, run) { waiting.push([name, run]); }
 function setup() {
   const rows = new Map([[10, {profileId: 123, pos: [0,0,0], angle: [0,0,0], worldOrCellDesc: '3c:Skyrim.esm', isDead: false,
     isGodMode: false,npc:{runtimeLifeIdentity:'actor-10-life-1'}}], [20, {profileId: 456}]]);
   const writes = [], said = [], records = [], properties = {}, natives = [], timers = [], teleports = [];
-  let staff = true, tester = true, admin = true, cuffed = false, jailed = false, clearCount = 0;
+  let staff = true, tester = true, admin = true, cuffed = false, jailed = false, clearCount = 0, online = [10,20];
   const context = {console, Date, Math, Number, Object, Array, JSON, String, WORDS:[],serverRunId:()=> 'test-run',
     log: (...args) => said.push(args.join(' ')), guard: (_, fn) => fn,
     setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => {},
@@ -26,6 +31,12 @@ function setup() {
     __thornswoodProperty: {lockedJailHere: () => jailed},
     __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{},refreshEffects:()=>{}},
     __thornswoodNpcPopulation: {staffKillable: () => true},
+    // The NPC runtime's judgment of a fight toward the person asking (#9618).
+    // It keeps each question it was asked in asked.
+    __thornswoodNpcRuntime: (() => {
+      const asked = [];
+      return {asked, hostileTo: (id, person) => { asked.push([id, person]); return rows.get(id).npc.hostileTo === person; }};
+    })(),
     __thornswoodStuck: {teleported:(pid,actor)=>teleports.push([pid,actor])},
     __thornswoodStaff: {
       unproven: (cmd, pid) => !cmd || cmd.proven !== true ? 'unproven' :
@@ -33,8 +44,10 @@ function setup() {
       record: (...args) => records.push(args)
     },
     __thornswoodToProfile: (_, text) => said.push(text),
-    mp: {
-      get: (id, name) => { if (id === 0 && name === 'onlinePlayers') return [10,20];
+    mp: standInEngine({
+      get: (id, name) => { if (id === 0 && name === 'onlinePlayers') return online;
+        // A saved private value nobody wrote reads null, as in the engine.
+        if (rows.has(id) && name.startsWith('private.') && !(name in rows.get(id))) return null;
         if (!rows.has(id) || !(name in rows.get(id))) throw Error('unreadable ' + name);
         return rows.get(id)[name]; },
       set: (id, name, value) => {
@@ -52,7 +65,7 @@ function setup() {
         return Array.from(rows.keys()); },
       getNpcAIState: id => rows.get(id).npc,
       getActorRuntimeIdentity:id=>rows.get(id).npc.runtimeLifeIdentity
-    }
+    })
   };
   vm.createContext(context); vm.runInContext(catalogSource,context); vm.runInContext(source, context); vm.runInContext(staffSource,context);
   context.__thornswoodStaff.record = (...args) => records.push(args);
@@ -60,7 +73,7 @@ function setup() {
   const run = (word, args = [], cmd = {proven:true}, pid = 123, actor = 10) =>
     context.__thornswoodCommandTools.command(cmd, word, [word].concat(args), pid, actor);
   return {context, tools, rows, writes, said, records, properties, natives, timers, teleports, run,
-    staff: v => {staff = v;}, tester:v=>{tester=v;}, admin:v=>{admin=v;}, cuffs: v => {cuffed = v;}, jail: v => {jailed = v;}, cleared: () => clearCount};
+    staff: v => {staff = v;}, tester:v=>{tester=v;}, online:v=>{online=v;}, admin:v=>{admin=v;}, cuffs: v => {cuffed = v;}, jail: v => {jailed = v;}, cleared: () => clearCount};
 }
 test('only a proven, currently admitted playtest actor can use tools', () => {
   const w = setup();
@@ -194,7 +207,7 @@ function npc(pos, extra = {}) {
   return {profileId: -1, pos, worldOrCellDesc:'3c:Skyrim.esm', isDead:false,
     npc: Object.assign({profileId:-1,isHuman:false,isConnected:false,isServerControlled:true,
       isEssential:false,isProtected:false,isUnique:false,isDead:false,isDisabled:false,
-      aggression:2,pos,cellOrWorld:60},extra)};
+      aggression:2,pos,cellOrWorld:60,hostileTo:10},extra)};
 }
 test('killall excludes people, protected, unique, distant, peaceful and unreadable actors', () => {
   const w = setup();
@@ -203,7 +216,7 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   w.rows.set(32,npc([100,0,0],{isProtected:true}));
   w.rows.set(33,npc([100,0,0],{isUnique:true}));
   w.rows.set(34,npc([2000,0,0]));
-  w.rows.set(35,npc([100,0,0],{aggression:0}));
+  w.rows.set(35,npc([100,0,0],{hostileTo:0}));
   w.rows.set(36,npc([100,0,0],{profileId:99}));
   w.rows.set(37,npc([100,0,0],{isHuman:true}));
   w.rows.set(38,npc([100,0,0],{isServerControlled:false}));
@@ -212,6 +225,34 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
   assert.equal(w.records[0][0], 'killall');
 });
+test('killall ends an Unaggressive NPC the runtime judges hostile to the staff member, and asks about that member (#9618)', () => {
+  const w = setup();
+  w.rows.set(30,npc([100,0,0],{aggression:0}));
+  w.rows.set(31,npc([100,0,0],{aggression:3,hostileTo:20}));
+  w.run('/killall');
+  assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
+  const asked = w.context.__thornswoodNpcRuntime.asked;
+  assert.ok(asked.length > 0 && asked.every(([, person]) => person === 10), JSON.stringify(asked));
+});
+test('killall ends nothing while the NPC runtime is not there to judge (#9618)', () => {
+  const w = setup();
+  w.rows.set(30,npc([100,0,0]));
+  delete w.context.__thornswoodNpcRuntime;
+  w.run('/killall');
+  assert.equal(w.writes.filter(x => x.name === 'isDead').length, 0);
+});
+test('god mode on somebody down stands them up the way a stabilize does (#8995)', () => {
+  const w = setup(), stood = [];
+  let down = true;
+  w.context.__thornswoodHurt = {read: () => ({down: down ? {at: 1} : null}),
+    standUp: (actor, how) => { stood.push([actor, how]); down = false; return 'You are back on your feet, still hurt.'; }};
+  w.run('/godmode', ['on']);
+  assert.deepEqual(stood, [[10, 'god mode']]);
+  assert.ok(w.said.includes('You are back on your feet, still hurt.'));
+  w.run('/godmode', ['off']); w.run('/godmode', ['on']);
+  assert.equal(stood.length, 1, 'somebody up is not stood up again');
+});
+
 test('a failed tool says which modes it ended (#9000)', () => {
   const w = setup();
   w.run('/godmode', ['on']);
@@ -224,32 +265,112 @@ test('killall processes at most forty eligible targets in deterministic range or
   const w = setup(); for(let i=0;i<45;i++) w.rows.set(100+i,npc([i+1,0,0]));
   w.run('/killall'); assert.equal(w.writes.filter(x => x.name === 'isDead').length, 40);
 });
-test('native property changes run once, with no browser-message/native-name bridge', () => {
-  const w = setup(), calls = [], state = {};
-  const sp = {storage:{},Debug:{toggleCollisions:()=>calls.push('collision'),setGodMode:v=>calls.push('god:'+v)},
-    Game:{getPlayer:()=>({})},printConsole:msg=>calls.push(msg)};
-  const ctx = {value:{fly:true,godmode:true,seq:1,run:'test-run',until:Date.now()+60000},state,sp};
-  vm.runInNewContext(w.properties.thornswoodStaffTools.updateOwner,{ctx});
-  vm.runInNewContext(w.properties.thornswoodStaffTools.updateOwner,{ctx});
-  assert.deepEqual(calls,['collision','god:true']);
-  ctx.value = {fly:false,godmode:false,seq:2,run:'test-run',until:Date.now()+60000};
-  vm.runInNewContext(w.properties.thornswoodStaffTools.updateOwner,{ctx});
-  assert.deepEqual(calls,['collision','god:true','collision','god:false']);
+// The owner's game as the flight script meets it: a collision switch that
+// flips, a body with a place, and sp.checkDungeonGeometry over a world drawn
+// here. fits(pos) answers the ground's height, or null where no body fits.
+function ownerGame(w, fits) {
+  const calls = [], asked = [], game = {pos:[0,0,0], place:60, outdoors:false, loading:false, busy:false, answer:null};
+  const me = {getWorldSpace:()=>game.outdoors?{getFormID:()=>game.place}:null, getParentCell:()=>({getFormID:()=>game.place}),
+    getPositionX:()=>game.pos[0], getPositionY:()=>game.pos[1], getPositionZ:()=>game.pos[2],
+    setPosition:(x,y,z)=>Promise.resolve().then(()=>{calls.push('move');game.pos=[x,y,z];})};
+  const sp = {storage: require('../../tests/fixtures/engine-storage')(),printConsole:msg=>calls.push(msg),Game:{getPlayer:()=>me},Ui:{isMenuOpen:n=>n==='Loading Menu'&&game.loading},
+    Debug:{toggleCollisions:()=>calls.push('collision'),setGodMode:v=>calls.push('god:'+v)},
+    checkDungeonGeometry:(cell,points)=>{
+      if(game.busy) throw new Error('A dungeon geometry request is already queued');
+      assert.equal(cell,game.place); assert.ok(points.length>=1&&points.length<=6);
+      asked.push(points);
+      if(game.answer) return game.answer(points);
+      return Promise.resolve(points.map(p=>{const z=fits(p.pos,p.height);
+        return z===null?{status:'blocked',reason:'blocked_body_space'}:{status:'valid',reason:'checked',groundZ:z};}));
+    }};
+  const ctx = {value:undefined,state:{},sp}; let seq = 0;
+  const script = new vm.Script(w.properties.thornswoodStaffTools.updateOwner);
+  const update = async () => { script.runInNewContext({ctx}); await new Promise(setImmediate); };
+  const mode = (fly,godmode) => { ctx.value={fly,godmode,seq:++seq,run:'test-run',until:Date.now()+60000}; };
+  const fly = async (...path) => { for(const pos of path){game.pos=pos;await update();} };
+  const settle = async () => { for(let i=0;i<60&&sp.storage.thornswoodStaffFlight;i++) await update(); };
+  return {calls,asked,game,sp,ctx,update,mode,fly,settle};
+}
+// A room with its floor at 0 whose wall starts at x = 100, and nothing past it.
+const room = p => p[0] < 70 && Math.abs(p[2]) <= 64 ? 0 : null;
+later('native property changes run once, with no browser-message/native-name bridge', async () => {
+  const w = setup(), o = ownerGame(w, room);
+  o.mode(true,true); await o.update(); await o.update();
+  assert.deepEqual(o.calls,['god:true','collision']);
+  o.mode(false,false); await o.settle(); await o.update();
+  assert.deepEqual(o.calls,['god:true','collision','god:false','collision'],'standing where the body fits, it is not moved');
   const alpha = [], neighbor = {value:{invisible:true,seq:1,run:'test-run',until:Date.now()+60000},state:{},
     sp:{Actor:{from:x=>x},printConsole:()=>{}},refr:{setAlpha:v=>alpha.push(v)}};
   vm.runInNewContext(w.properties.thornswoodStaffVisible.updateNeighbor,{ctx:neighbor});
   vm.runInNewContext(w.properties.thornswoodStaffVisible.updateNeighbor,{ctx:neighbor});
   assert.deepEqual(alpha,[0]);
 });
-test('saved modes from another server run and expired passes cannot grant native modes',()=>{
-  const w=setup(),calls=[];
-  const ctx={value:{fly:true,godmode:true,seq:10,run:'previous-run',until:Date.now()+60000},state:{},
-    sp:{storage:{},Debug:{toggleCollisions:()=>calls.push('flight'),setGodMode:v=>calls.push(v)},printConsole:()=>{}}};
-  vm.runInNewContext(w.properties.thornswoodStaffTools.updateOwner,{ctx});assert.deepEqual(calls,[false]);
-  ctx.value={fly:true,godmode:true,seq:11,run:'test-run',until:Date.now()+60000};
-  vm.runInNewContext(w.properties.thornswoodStaffTools.updateOwner,{ctx});assert.deepEqual(calls,[false,'flight',true]);
-  ctx.value.until=1;
-  vm.runInNewContext(w.properties.thornswoodStaffTools.updateOwner,{ctx});assert.deepEqual(calls,[false,'flight',true,'flight',false]);
+later('saved modes from another server run and expired passes cannot grant native modes', async () => {
+  const w = setup(), o = ownerGame(w, room);
+  o.ctx.value = {fly:true,godmode:true,seq:10,run:'previous-run',until:Date.now()+60000};
+  await o.update(); assert.deepEqual(o.calls,['god:false']);
+  o.mode(true,true); await o.update(); assert.deepEqual(o.calls,['god:false','god:true','collision']);
+  o.ctx.value.until = 1; await o.settle();
+  assert.deepEqual(o.calls,['god:false','god:true','collision','god:false','collision']);
+});
+// #9533. Main, 17 Dec 2026: god mode, which is flight, shut a tester in a wall.
+later('a flight that ends inside a wall lands where it last had room, before collisions return', async () => {
+  const w = setup(), o = ownerGame(w, room);
+  o.mode(true,true); await o.fly([-200,0,0],[-100,0,0],[0,0,0],[64,0,0],[128,0,0],[192,0,0]);
+  o.mode(false,false); await o.settle();
+  assert.deepEqual(o.calls,['god:true','collision','god:false','move','collision'],'moved first, then solid');
+  assert.deepEqual(o.game.pos,[64,0,0],'the nearest place on its way that had room');
+  assert.equal(o.sp.storage.thornswoodStaffFlight,false);
+});
+later('a flight that ends in a floor or in the air comes down on the ground there', async () => {
+  const w = setup(), o = ownerGame(w, p => Math.abs(p[2]) <= 64 ? 0 : null);
+  o.mode(true,false); await o.fly([0,0,0],[600,0,-60]);
+  o.mode(false,false); await o.settle(); assert.deepEqual(o.game.pos,[600,0,0]);
+  o.mode(true,false); await o.fly([600,0,0],[2000,0,1500]);
+  o.mode(false,false); await o.settle(); assert.deepEqual(o.game.pos,[2000,0,0],'the ground below is nearer than the takeoff');
+});
+later('outdoors, a flight that ends in a hollow house comes out from under its roof', async () => {
+  const w = setup(), level = p => Math.abs(p[2]) <= 64 ? 0 : null;
+  // Ground and room everywhere; from x = 200 to 900 a roof at 400 is over it.
+  const o = ownerGame(w, (p,height) => p[0]>200&&p[0]<900&&height>400 ? null : level(p)); o.game.outdoors = true;
+  o.mode(true,false); await o.fly([0,0,0],[150,0,0],[300,0,0],[500,0,0]);
+  o.mode(false,false); await o.settle(); assert.deepEqual(o.game.pos,[150,0,0]);
+  // With no open sky close by, where it is has room and is where it stays.
+  const u = ownerGame(setup(), (p,height) => height>400 ? null : level(p)); u.game.outdoors = true;
+  u.mode(true,false); await u.fly([0,0,0],[500,0,0]);
+  u.mode(false,false); await u.settle(); assert.deepEqual(u.game.pos,[500,0,0]); assert.ok(!u.calls.includes('move'));
+});
+later('flight stays on while the game loads, while a dungeon asks its own question, and until physics answers', async () => {
+  const w = setup(), o = ownerGame(w, room);
+  o.mode(true,false); await o.fly([0,0,0],[160,0,0]); o.mode(false,false);
+  o.game.loading = true; await o.update(); await o.update(); assert.equal(o.asked.length,0);
+  o.game.loading = false; o.game.busy = true; await o.update(); await o.update();
+  o.game.busy = false; o.game.answer = ps => Promise.resolve(ps.map(()=>({status:'unloaded',reason:'physics_not_ready'})));
+  await o.update(); await o.update(); assert.deepEqual(o.calls,['god:false','collision']);
+  o.game.answer = null; await o.settle();
+  assert.deepEqual(o.calls,['god:false','collision','move','collision']); assert.deepEqual(o.game.pos,[0,0,0]);
+});
+later('turning flight on again while it lands keeps it on', async () => {
+  const w = setup(), o = ownerGame(w, room);
+  let say; o.mode(true,false); await o.fly([0,0,0],[160,0,0]);
+  o.game.answer = ps => new Promise(r => { say = () => r(ps.map(()=>({status:'valid',groundZ:0}))); });
+  o.mode(false,false); await o.update(); o.mode(true,false); await o.update(); say(); await o.update(); await o.update();
+  assert.deepEqual(o.calls,['god:false','collision']); assert.equal(o.sp.storage.thornswoodStaffFlight,true);
+  assert.deepEqual(o.game.pos,[160,0,0]);
+});
+later('a flight through a door asks only about the place it ends in', async () => {
+  const w = setup(), o = ownerGame(w, room);
+  o.mode(true,false); await o.fly([-500,0,0],[-300,0,0]); o.game.place = 61; await o.fly([0,0,0],[160,0,0]);
+  o.mode(false,false); await o.settle(); assert.deepEqual(o.game.pos,[0,0,0]);
+  assert.ok(!o.asked.flat().some(p=>p.pos[0]<-100));
+});
+later('with no place in reach, or no answer to be had, flight still ends and says so', async () => {
+  for (const answer of [null, () => Promise.reject(new Error('no answer')), () => { throw new Error('interface is unavailable'); }]) {
+    const w = setup(), o = ownerGame(w, () => null); o.game.answer = answer;
+    o.mode(true,false); await o.fly([0,0,0],[160,0,9000]); o.mode(false,false); await o.settle();
+    assert.equal(o.sp.storage.thornswoodStaffFlight,false); assert.deepEqual(o.game.pos,[160,0,9000]);
+    assert.ok(o.calls.some(c=>/flight ends where it is/.test(c)));
+  }
 });
 test('reload withdraws every reachable mode before surfacing an unreadable actor', () => {
   const w=setup();
@@ -262,4 +383,56 @@ test('reload withdraws every reachable mode before surfacing an unreadable actor
   assert.throws(()=>w.tools.shutdown());
   assert.equal(w.rows.get(20).isGodMode,false);
 });
-console.log(checks + ' behavioral checks passed');
+// #8935. Main, 13 Dec 2026: a character in god mode ended 60 units under
+// Jorrvaskr's floor, quit and joined again, and loaded under the floor.
+const TAKEOFF = 'private.thornswoodStaffTakeoff';
+// Values made in the module's context compare by their saved form.
+const plain = v => JSON.parse(JSON.stringify(v));
+test('flight saves where it took off, and the owner\'s game ending it forgets that', () => {
+  const w = setup(); w.rows.get(10).pos = [539,-115,64]; w.rows.get(10).worldOrCellDesc = '165b5:Skyrim.esm';
+  w.run('/fly', ['on']);
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF]), {desc:'165b5:Skyrim.esm', pos:[539,-115,64], rot:[0,0,0]});
+  w.rows.get(10).pos = [551,-80,4.5]; w.tools.tick();
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF].pos), [539,-115,64], 'a flight keeps its first takeoff');
+  w.run('/fly', ['off']);
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+  w.run('/godmode', ['on']);
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF].pos), [551,-80,4.5], 'god mode flies, so it saves a takeoff too');
+  w.run('/godmode', ['off']); assert.equal(w.rows.get(10)[TAKEOFF], null);
+  w.run('/fly', ['on']); w.context.__thornswoodPassSeen.passes[123].x = 1; w.tools.tick();
+  assert.equal(w.rows.get(10)[TAKEOFF], null, 'a pass running out in the game lands there');
+});
+test('a session that ends in flight loads where the flight took off', () => {
+  const w = setup(); w.rows.get(10).pos = [539,-115,64]; w.rows.get(10).worldOrCellDesc = '165b5:Skyrim.esm';
+  w.run('/godmode', ['on']); w.rows.get(10).pos = [551,-80,4.5];
+  w.online([20]); w.tools.tick();
+  assert.equal(w.rows.get(10).isGodMode, false);
+  assert.deepEqual(plain(w.rows.get(10)[TAKEOFF].pos), [539,-115,64], 'nobody came down, so the takeoff stays');
+  w.online([10,20]); w.tools.loading(10);
+  assert.deepEqual(plain(w.rows.get(10).pos), [539,-115,64]);
+  assert.equal(w.rows.get(10).worldOrCellDesc, '165b5:Skyrim.esm');
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+  assert.deepEqual(plain(w.teleports.at(-1)), [123,10]);
+  const moves = w.writes.filter(x => x.name === 'locationalData').length;
+  w.tools.loading(10);
+  assert.equal(w.writes.filter(x => x.name === 'locationalData').length, moves, 'a load with no flight moves nothing');
+});
+test('joining again before the old session ends loads at the takeoff, then ends the flight', () => {
+  const w = setup(); w.rows.get(10).pos = [539,-115,64];
+  w.run('/fly', ['on']); w.rows.get(10).pos = [551,-80,4.5];
+  // The engine hands the character to the new connection first (spawn.ts
+  // asks loading before setUserActor); the staff tick then sees a new life.
+  w.tools.loading(10); w.rows.get(10).npc.runtimeLifeIdentity = 'actor-10-life-2'; w.tools.tick();
+  assert.deepEqual(plain(w.rows.get(10).pos), [539,-115,64]);
+  assert.equal(w.rows.get(10).thornswoodStaffTools.fly, false);
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+});
+test('a reload ends flight in the owner\'s game, so it lands there', () => {
+  const w = setup(); w.run('/fly', ['on']);
+  w.tools.shutdown();
+  assert.equal(w.rows.get(10)[TAKEOFF], null);
+});
+(async () => {
+  for (const [name, run] of waiting) { await run(); checks++; console.log('PASS  ' + name); }
+  console.log(checks + ' behavioral checks passed');
+})().catch(e => { console.log('FAIL  ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

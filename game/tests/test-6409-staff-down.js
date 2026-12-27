@@ -2,9 +2,8 @@
 /*
   test-6409-staff-down.js
 
-  #6409, staff see who is down and settle it, on the Office tab of the Esc menu
-  (the K panel's Office page until Patrick's 14 Dec 2026 answer)
-  (buttons, not commands: docs/GAME-SYSTEMS.md). What it holds to:
+  #6409, staff see who is down and settle it, on Who is down under
+  Staff in the Esc menu (buttons, not commands: docs/GAME-SYSTEMS.md). What it holds to:
     - /downstaff is a staff word: somebody who is not staff is told "That one
       is not yours to run.", staff need the proven chat, and the Office page
       carries the card for staff and nobody else.
@@ -23,24 +22,22 @@
       the next person's clock, not a clock already running, is written to
       down-minutes.json and read back at the next load, and a value outside
       1 to 30 whole minutes changes nothing.
-    - The K panel draws the card and every button sends the line the server
-      reads, Wake now asking twice.
+    - Death, under Staff, Rules, has the clock and sends the line the server
+      reads. Who is down's own buttons: test-staff-people-browser.js.
 
   The real chat command block, staff block, injury and disease block and
   staff down block run over a pretend world, as in test-3167-staff-crafting.js.
-  The real K panel runs in a stand-in document. Read only.
+  The real Esc menu runs in a stand-in document. Read only.
 */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const src = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(ROOT, 'game', 'gamemode.js')));
-const ui = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
-// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
-const menuUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-menu.js'));
 const treatUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-treat.js'));
 
 let pass = 0, fail = 0;
@@ -89,8 +86,8 @@ yes('W3 and the staff block hands it on only after the staff and proof checks',
   const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
     officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
     jarlClashOf: () => [], stewardHoldsOf: () => [], officesToHold: () => [],
-    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
-    LEDGER_HOLDS: [], g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
+    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: standInEngine({ get: () => [] }), here: () => '',
+    LEDGER_HOLDS: [], OFFICE_PEOPLE_MAX: 40, HOLD_TOWN: {}, g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
   });
   yes('W4 the Office page calls Who is down with the staff profile', !!office(100, 23).down && calls.join(',') === '23');
   officeStaff = false;
@@ -115,7 +112,7 @@ function world() {
 }
 
 function load(w, again) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -143,7 +140,7 @@ function load(w, again) {
     callPapyrusFunction: function () { },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     writeFileWhole: function (p, text) { if (w.refuseWrites) { throw new Error('refused'); } w.files[p] = String(text); }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {
@@ -246,7 +243,7 @@ w.writes.length = 0;
 w.H.goDown(A_SERA, A_BJORN);
 yes('V2 Bjorn putting Sera down tells the staff in the world at once, where she is and who did it, and nobody else (' +
     to(w.said, STAFFER) + ')',
-    /^Sera is down at Whiterun, the Whiterun Hold, put down by Bjorn Iron-Hand\. This is when the question is asked: Who is down, on the Office tab of the Esc menu/.test(to(w.said, STAFFER)) &&
+    /^Sera is down at Whiterun, the Whiterun Hold, put down by Bjorn Iron-Hand\. This is when the question is asked: Who is down, under Staff in the Esc menu/.test(to(w.said, STAFFER)) &&
     /Silence is the temple in 1 minute\./.test(to(w.said, OTHER)) &&
     to(w.said, BJORN) === '' && to(w.said, SERA) === '' && to(w.said, NOBODY) === '');
 yes('V2 and the staff in the world have their K panel drawn again, nobody else',
@@ -379,143 +376,32 @@ yes('M8 a setting the server could not keep changes nothing, and says so', w.H.D
     /could not keep the setting, so nothing changed/.test(to(got, OTHER)));
 w.refuseWrites = false;
 
-/* -------------------------------------------------------- the K panel's card */
+/* -------------------------------------------------------- the clock, on Staff, Rules, Death */
 {
-  const lines = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    const attrs = {};
-    n.setAttribute = function (name, value) { attrs[name] = String(value); };
-    n.getAttribute = function (name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (x) { n._text = String(x); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    n.querySelectorAll = function () { return []; };
-    n.addEventListener = function () { };
-    n.focus = function () { };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; },
-    addEventListener: function () { }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function () { } },
-                thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  try { vm.runInContext(menuUi, box, { filename: 'thornswood-menu.js' }); } catch (e) { ran = false; console.log(e); }
-  const menu = win.thornswoodMenu;
-  const api = win.thornswoodSkills;
-  yes('K0 the K panel runs in a stand-in document', ran && !!api);
-  if (api) {
-    // The Esc menu, built the first time it opens; goOffice opens it again as Escape would.
-    menu.setOffice({ staff: true });
-    menu.open();
-    const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-    const groupNav = mroot.children[1], nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5].children[0];
-    const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
-    const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
-    const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };
-    const goOffice = function () {
-      if (!menu.isOpen()) { menu.open(); }
-      const staff = groupNav.children.filter(function (x) { return x._text === 'Staff'; })[0];
-      if (staff) staff.onclick();
-      const rules = mroot.children[2].children.filter(function (x) { return x._text === 'Rules'; })[0];
-      if (rules) rules.onclick();
-      const r = nav.children.filter(function (x) { return x._text === 'Death'; })[0];
-      if (r) r.onclick();
-      return r;
-    };
-    const show = function (down) {
-      api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
-                                   officePage: { staff: true, down: down } } });
-    };
-    api.open();
-    // Sera down with 2:30 left, Ulfric held by Aela, Aela down herself.
-    w.dead[A_OTHER] = false; w.health[A_OTHER] = 0.2;
-    w.H.goDown(A_OTHER, 0);
-    run(w, STAFFER, '/downstaff hold ' + OTHER);
-    minutes(w, 0.5);
-    const oldView = Object.assign({},view(w, STAFFER));
-    delete oldView.seconds; delete oldView.leastSeconds; delete oldView.mostSeconds;
-    show(oldView);
-    goOffice();
-    const text = body.textContent;
-    yes('K1 staff see Who is down with each person, where, who put them down and the time left (' + text.slice(0, 400) + ')',
-        /Who is down/.test(text) && /Sera at Whiterun, the Whiterun Hold, put down by Bjorn Iron-Hand\. 2:30 left\.Stand up/.test(text) &&
-        /Ulfric at Riverwood, the Whiterun Hold, put down by the world\. Clock held at 1:00 by Aela\.Stand up/.test(text) &&
-        /Aela at Whiterun, the Whiterun Hold, put down by the world\. 0:30 left\. You: another staff member settles your down\./.test(text));
-    yes('K1 their own row has no buttons', /You: another staff member settles your down\./.test(text) &&
-        buttons(/^Stand up$/).length === 2 && buttons(/^Wake now$/).length === 2 &&
-        buttons(/^Hold the clock$/).length === 1 && buttons(/^Let the clock run$/).length === 1);
-    lines.length = 0;
-    const seraRow = all(body).filter(function (x) { return /guest/.test(x.className) && /^Sera at/.test(x.textContent); })[0];
-    const seraButtons = seraRow ? seraRow.children.filter(function (c) { return c.className === 'stop'; }) : [];
-    seraButtons.forEach(function (b) {
-      if (b.textContent === 'Stand up') { b.onclick({}); b.onclick({}); }
-      else if (b.textContent === 'Hold the clock') { b.onclick({}); }
-    });
-    yes('K2 Stand up (asked twice) and Hold the clock (once) send Sera\'s lines (' + lines.join(' | ') + ')',
-        lines.join(' | ') === '/downstaff up ' + SERA + ' | /downstaff hold ' + SERA);
-    lines.length = 0;
-    const wake = seraButtons.filter(function (b) { return b.textContent === 'Wake now'; })[0];
-    if (wake) { wake.onclick({}); }
-    yes('K3 Wake now asks first', lines.length === 0 && !!wake && wake.textContent === 'Press again to wake Sera at the temple');
-    if (wake) { wake.onclick({}); }
-    yes('K3 and the second press sends it', lines.join() === '/downstaff wake ' + SERA);
-    lines.length = 0;
-    const run1 = buttons(/^Let the clock run$/)[0];
-    if (run1) { run1.onclick({}); }
-    yes('K4 Let the clock run sends Ulfric\'s line', lines.join() === '/downstaff run ' + OTHER);
-    yes('K5 the downed clock card says the minutes now and that a change is for the next person',
-        /The downed clock/.test(text) && /goes down has 1 minute before they wake at the temple/.test(text) &&
-        /next person to go down; anybody down now keeps their clock/.test(text));
-    lines.length = 0;
-    const ins = inputs();
-    const set = buttons(/^Set$/)[0];
-    ins[0].value = '40';
-    if (set) { set.onclick({}); }
-    yes('K6 a value outside 1 to 30 sends nothing and says why (' + status.textContent + ')',
-        lines.length === 0 && /whole number of minutes from 1 to 30/.test(status.textContent));
-    ins[0].value = '2';
-    if (set) { set.onclick({}); }
-    yes('K6 2 sends the setting', lines.join() === '/downstaff minutes 2');
-    show({ minutes: 1, least: 1, most: 30, people: [] });
-    yes('K7 nobody down: the card says so', /Nobody is down now\./.test(body.textContent));
-    show(null);
-    yes('K8 no Who is down without the server\'s view', !/Who is down/.test(body.textContent));
-  }
+  const m = require('../../tests/fixtures/esc-pages')();
+  const show = function (down) { return m.show('staff-down', { officePage: { staff: true, down: down } }); };
+  const text = show(view(w, STAFFER));
+  yes('K1 Death has the clock and nobody\'s down (' + text + ')', /Down before waking/.test(text) && !/Down now/.test(text));
+  const box = m.all('input')[0];
+  yes('K2 it stands at the server\'s clock in minutes and seconds (' + (box && box.value) + ')', !!box && box.value === '1:00');
+  const save = function (v) { m.lines.length = 0; box.value = v; box.oninput(); m.press('Save'); };
+  save('40:00');
+  yes('K3 a clock the server would refuse sends nothing and says why (' + m.status() + ')', m.lines.length === 0 && /From 0:01 to 30:00/.test(m.status()));
+  save('2:30');
+  yes('K4 2 minutes 30 sends the setting (' + m.lines.join(' | ') + ')', m.lines.join() === '/downstaff seconds 150');
+  show(null);
+  yes('K5 no such page without the server\'s view', m.tabs().indexOf('staff-down') < 0);
 }
 
 /* -------------------------------------------------------- the own panel */
 {
-  const docu = { head: { appendChild: function () { } }, body: { appendChild: function () { } },
-                 addEventListener: function () { },
-                 createElement: function () { return { style: {}, setAttribute: function () { }, appendChild: function () { } }; } };
-  const win = { skyrimPlatform: { sendMessage: function () { } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; },
-                clearInterval: function () { }, Date: Date, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(treatUi, box, { filename: 'thornswood-treat.js' }); } catch (e) { ran = false; }
-  yes('T0 the treatment panel reads a held clock', ran && /downHeld/.test(treatUi) &&
-      /Staff' \+ by \+ ' are holding the clock at '/.test(treatUi));
+  const p = require('../../tests/fixtures/panel-page')();
+  p.run('thornswood-treat.js', treatUi);
+  p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
+    down: { left: 125000, held: true, heldBy: 'Hulda' } });
+  const clock = p.doc.querySelector('.down');
+  yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
+      /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

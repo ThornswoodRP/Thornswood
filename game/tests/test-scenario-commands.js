@@ -86,8 +86,8 @@ w.record(WOLF, 'NPC_', { race: '1320a:Skyrim.esm' });
 
 // ------------------------------------------------------------- A. /help --
 const help = said(LYDIA, '/help');
-yes('A1 /help names the help panel on F7 and on K, P and J (' + help.slice(0, 90) + ')',
-    /F7 opens it/.test(help) && /K, P or J/.test(help));
+yes('A1 /help says where Help is (' + help.slice(0, 90) + ')',
+    help.indexOf('Help is in the Esc menu: press Escape, then Help. ') === 0);
 yes('A1 and the commands that stay, exactly the list', help.indexOf('Typed in the chat: ' + STAY.join(', ') + '.') !== -1);
 yes('A1 and nothing a tester runs', !/\/tp|\/give|\/spawn|\/where/.test(help));
 yes('A2 /commands is the same line', said(LYDIA, '/commands') === help);
@@ -171,14 +171,14 @@ const samN = w.heard(SAM).length, tessN = w.heard(TESS).length;
 const asked = said(LYDIA, '/helpme the cart is stuck in the gate');
 const samHeard = w.heardSince(SAM, samN).join(' | ');
 yes('F2 /helpme reaches Sam, who is staff, with where she is (' + samHeard + ')',
-    samHeard.indexOf('[staff] Lydia asks for help at ' + lydiaCell + ': the cart is stuck in the gate') !== -1);
-yes('F2 and not Tess, who is not', w.heardSince(TESS, tessN).join(' ').indexOf('[staff]') === -1);
+    samHeard.indexOf('[Help] Lydia: the cart is stuck in the gate (' + lydiaCell + ')') !== -1);
+yes('F2 and not Tess, who is not', w.heardSince(TESS, tessN).join(' ').indexOf('[Help]') === -1);
 yes('F2 Lydia is told it went (' + asked + ')', /staff/i.test(asked));
 const samM = w.heard(SAM).length;
 w.say(LYDIA, '/report Tess spawned wolves at my door');
 yes('F3 /report names who and what (' + w.heardSince(SAM, samM).join(' | ') + ')',
-    w.heardSince(SAM, samM).join(' ').indexOf('[staff] Lydia reported Tess: spawned wolves at my door') !== -1);
-yes('F3 and Tess is never told she was reported', w.heardSince(TESS, tessN).join(' ').indexOf('reported') === -1);
+    w.heardSince(SAM, samM).join(' ').indexOf('[Report] Lydia: Tess: spawned wolves at my door (') !== -1);
+yes('F3 and Tess is never told she was reported', w.heardSince(TESS, tessN).join(' ').indexOf('[Report]') === -1);
 
 // ------------------------------------------------ G. before she is in --
 const h0 = w.heard(HULDA).length;
@@ -186,7 +186,7 @@ w.say(HULDA, '/needs');
 const waiting = w.heardSince(HULDA, h0).join(' | ');
 yes('G1 Hulda\'s /needs, before her character is in, waits (' + waiting + ')', /as soon as you arrive/.test(waiting) && !/Hunger/.test(waiting));
 const hh = said(HULDA, '/help');
-yes('G2 her /help is answered at once', hh.indexOf('Help is a panel') === 0);
+yes('G2 her /help is answered at once', hh.indexOf('Help is in the Esc menu') === 0);
 const ht = said(HULDA, '/give gold');
 yes('G3 a gated word is refused at once, not held', ht === '/give is not yours to run. Ask Patrick to add profile 1003.');
 const h1 = w.heard(HULDA).length;
@@ -197,10 +197,10 @@ yes('G4 once she is in, the /needs runs (' + ran.slice(0, 100) + ')', /Hunger/.t
 
 // ------------------------------------------------- H. the game's own lines --
 w.give(LYDIA, PICK, 5);
-const l0 = w.heard(LYDIA).length;
 w.say(LYDIA, '/tspicks 2');
-yes('H1 two lockpicks that broke are spent (' + w.count(LYDIA, PICK) + ' left)', w.count(LYDIA, PICK) === 3);
-yes('H1 with nothing said to her', w.heardSince(LYDIA, l0).length === 0);
+// The engine takes a lockpick that broke from its own message (#9463), so a
+// line in the chat spends none.
+yes('H1 a /tspicks line spends no lockpicks (' + w.count(LYDIA, PICK) + ' left)', w.count(LYDIA, PICK) === 5);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

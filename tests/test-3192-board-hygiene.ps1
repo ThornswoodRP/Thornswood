@@ -22,7 +22,9 @@
        a Hermes Bot's claimed label the same as anybody's (#4715), and counts
        only the claimant's own comments, commits and pull requests, never the
        pin robot's commits, another issue's mention or somebody else's
-       comment (#8929);
+       comment (#8929), and only the claims the issue still carries: a former
+       claimant's work, or an old claim label put on again and taken off,
+       keeps nothing (#9455);
        done-on-merge writes the test task of a merged pull request on its
        issue (its card follows by itself through board.yml, #5185) in a fenced
        block, and leaves alone a Refs with no test task, a closed issue and a
@@ -215,7 +217,12 @@ try {
                 @{ number = 21; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
                 @{ number = 22; created_at = (Ago 30); labels = $claim },
                 @{ number = 23; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
-                @{ number = 24; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) })
+                @{ number = 24; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
+                @{ number = 25; created_at = (Ago 30); labels = $claim },
+                @{ number = 26; created_at = (Ago 30); labels = $claim },
+                @{ number = 27; created_at = (Ago 30); labels = $claim },
+                @{ number = 28; created_at = (Ago 30); labels = $claim },
+                @{ number = 29; created_at = (Ago 30); labels = $claim })
             'GET /issues/11/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
                 @{ event = 'commented'; created_at = (Ago 5); actor = $claude })
@@ -227,7 +234,7 @@ try {
                 @{ event = 'labeled'; created_at = (Ago 2); actor = $claude; label = @{ name = 'claimed: Codex' } })
             'GET /issues/14/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
-                @{ event = 'cross-referenced'; created_at = (Ago 8); actor = $claude; source = @{ issue = @{ number = 99; state = 'open'; updated_at = (Ago 0.2); user = $claude; pull_request = @{ url = 'x' } } } })
+                @{ event = 'cross-referenced'; created_at = (Ago 8); actor = $claude; source = @{ issue = @{ number = 99; state = 'open'; updated_at = (Ago 0.2); title = 'Work on it'; body = 'Refs #12, #14'; user = $claude; pull_request = @{ url = 'x' } } } })
             'GET /issues/17/timeline?per_page=100&page=1' = @(
                 @{ event = 'referenced'; created_at = (Ago 4); actor = $claude })
             # A Hermes Bot's claim (#4715): the same three days as anybody's.
@@ -262,6 +269,36 @@ try {
             'GET /issues/24/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $bramble; label = @{ name = 'claimed: Magpie' } },
                 @{ event = 'commented'; created_at = (Ago 1); actor = $bramble })
+            # #9455: a worker's claim came off and Claude claimed it 9 days ago;
+            # the workers account's comment yesterday is a former claimant's.
+            'GET /issues/25/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 20); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'unlabeled'; created_at = (Ago 10); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'commented'; created_at = (Ago 1); actor = $workers })
+            # An old label put on again yesterday and taken off: not a claim now.
+            'GET /issues/26/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'labeled'; created_at = (Ago 1); actor = $workers; label = @{ name = 'claimed: Wisp' } },
+                @{ event = 'unlabeled'; created_at = (Ago 0.9); actor = $workers; label = @{ name = 'claimed: Wisp' } })
+            # The label now on went on before, by the workers, and came off; the
+            # standing claim is Claude's of 9 days ago.
+            'GET /issues/27/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 20); actor = $workers; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'unlabeled'; created_at = (Ago 15); actor = $workers; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'referenced'; created_at = (Ago 1); actor = $workers; commit_id = 'aaa' })
+            # The same history with the standing claimant's own comment yesterday.
+            'GET /issues/28/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 20); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'unlabeled'; created_at = (Ago 10); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'commented'; created_at = (Ago 1); actor = $claude })
+            # Another thread's open pull request, by the account all Claude
+            # threads share, only mentions it and is work on #290 and #30.
+            'GET /issues/29/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'cross-referenced'; created_at = (Ago 1); actor = $claude; source = @{ issue = @{ number = 98; state = 'open'; updated_at = (Ago 0.1); title = 'Other work'; body = 'Refs #30 and #290. Found beside #29.'; user = $claude; pull_request = @{ url = 'x' } } } })
             '404' = @('DELETE /issues/17/labels/claimed%3AGitHub')
         }
         $r = Run-Flow $f $table @{ CLAIM_DAYS = '3' }
@@ -289,6 +326,15 @@ try {
         Yes '  #23, claimed: Magpie put on by Bramble, a workers commit yesterday: kept (#8941)' (@($w | Where-Object { $_ -match '/issues/23/' }).Count -eq 0 -and $r.Out -match '#23: kept .*a commit naming it by thornswood-workers\[bot\]')
         Yes '  #24, claimed: Magpie put on by Bramble, only Bramble''s comment since: the claim comes off' (
             @($w | Where-Object { $_ -like 'DELETE /issues/24/labels/claimed%3A%20Magpie *' }).Count -eq 1)
+        Yes '  #25, a former claimant''s comment yesterday: the standing claim, 9 days old, comes off (#9455)' (
+            @($w | Where-Object { $_ -like 'POST /issues/25/comments *' -and $_ -match 'the claim going on' }).Count -eq 1 -and @($w | Where-Object { $_ -like 'DELETE /issues/25/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #26, an old label put on and taken off yesterday: the clock is the standing claim''s, which comes off' (
+            @($w | Where-Object { $_ -like 'POST /issues/26/comments *' -and $_ -match 'the claim going on' }).Count -eq 1 -and @($w | Where-Object { $_ -like 'DELETE /issues/26/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #27, the label now on once put on by the workers: their commit yesterday keeps nothing' (
+            @($w | Where-Object { $_ -like 'DELETE /issues/27/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #28, the standing claimant''s own comment yesterday after a former claim: kept' (@($w | Where-Object { $_ -match '/issues/28/' }).Count -eq 0 -and $r.Out -match '#28: kept .*a comment by EvilPatrick06')
+        Yes '  #29, only mentioned by the shared account''s open pull request for other issues: the claim comes off' (
+            @($w | Where-Object { $_ -like 'DELETE /issues/29/labels/claimed%3A%20Claude *' }).Count -eq 1)
         Yes '  #12 and #14 are kept by the claimant''s own comment and open pull request' ($r.Out -match '#12: kept .*a comment by EvilPatrick06' -and $r.Out -match '#14: kept .*open pull request #99 by EvilPatrick06')
         Yes '  every write uses the run''s own token' (@($w | Where-Object { $_ -notmatch 'Bearer run-token' }).Count -eq 0)
     }
@@ -310,7 +356,8 @@ try {
             'GET /commits/ccc' = @{ sha = $C; commit = @{ message = "A note on the forge (#3301)" } }
             'GET /pulls/3300' = @{ number = 3300; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $A; body = $body }
             'GET /pulls/3301' = @{ number = 3301; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $C; body = "Refs #613 only, no test task." }
-            'GET /issues/613' = @{ number = 613; state = 'open' }
+            'GET /issues/613' = @{ number = 613; state = 'open'; labels = @(@{ name = 'claimed: Claude' }, @{ name = 'area: Launcher' }, @{ name = 'claimed: Wisp' }) }
+            '404' = @('DELETE /issues/613/labels/claimed%3A%20Wisp')
             'GET /issues/614' = @{ number = 614; state = 'closed' }
             'GET /issues/615' = @{ number = 615; state = 'open'; pull_request = @{ url = 'x' } }
         }
@@ -322,6 +369,9 @@ try {
         Yes '  #613 gets no label: its card follows the merged test task by itself (#5185)' (@($w | Where-Object { $_ -like 'POST /issues/613/labels *' }).Count -eq 0)
         $c = @($w | Where-Object { $_ -like 'POST /issues/613/comments *' })
         Yes '  and one comment, with the run''s token, holding the test task in a fenced block' ($c.Count -eq 1 -and $c[0] -match 'Bearer run-token' -and $c[0] -match '```\\nTest task: Forge lists only what you can make\\nServer: Main' -and $c[0] -match 'What should happen: nothing a smith makes\.\\n```')
+        Yes '  every claim comes off with that comment, one already off passed over, and no other label does' (
+            (@($w | Where-Object { $_ -like 'DELETE /issues/*' } | ForEach-Object { ($_ -split ' ')[1] }) -join ' ') -eq '/issues/613/labels/claimed%3A%20Claude /issues/613/labels/claimed%3A%20Wisp' -and
+            [array]::IndexOf($w, $c[0]) -lt [array]::IndexOf($w, @($w | Where-Object { $_ -like 'DELETE *' })[0]))
         Yes '  the comment says the issue stays open until main runs it, not the merge (#2796, #5530)' ($c.Count -eq 1 -and $c[0] -match 'stays open' -and $c[0] -match 'The main release that carries it closes this issue once the live server runs it' -and $c[0] -match 'close-shipped\.yml' -and $c[0] -match 'Close-ShippedIssues\.ps1' -and $c[0] -notmatch 'When it is on main')
         Yes '  the block stops at the next test task, a heading and the footer' ($c.Count -eq 1 -and $c[0] -notmatch 'Closed one' -and $c[0] -notmatch 'harness' -and $c[0] -notmatch 'Generated')
         Yes '  two commits naming one pull request move it once, the one that is not its merge said and passed over' (
@@ -350,10 +400,11 @@ try {
         # a "More to come" line, or a closed issue.
         $N = '8' * 40
         $nbody = "Refs #621, #622, #623, #624, #625.`n`nNo test task for #621: nobody would notice this fix.`n`nMore to come on #622: the box step.`n`n<!-- No test task for #623: a note -->`n```````n No test task for #624: an example`n```````nNo test task for #625: nobody would notice this fix.`n`nRelease note: none"
-        $ntable = @{ 'GET /commits/nnn' = @{ sha = $N; commit = @{ message = 'A quiet fix (#3305)' } }; 'GET /pulls/3305' = @{ number = 3305; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $N; body = $nbody }; 'GET /issues/621' = @{ number = 621; state = 'open' }; 'GET /issues/625' = @{ number = 625; state = 'closed' } }
+        $ntable = @{ 'GET /commits/nnn' = @{ sha = $N; commit = @{ message = 'A quiet fix (#3305)' } }; 'GET /pulls/3305' = @{ number = 3305; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $N; body = $nbody }; 'GET /issues/621' = @{ number = 621; state = 'open'; labels = @(@{ name = 'claimed: Claude' }) }; 'GET /issues/622' = @{ number = 622; state = 'open'; labels = @(@{ name = 'claimed: Claude' }) }; 'GET /issues/625' = @{ number = 625; state = 'closed' } }
         $r = Run-Flow $f $ntable @{ BOARD_TOKEN = ''; COMMITS = '["nnn"]' }
         $c = @($r.Writes | Where-Object { $_ -like 'POST /issues/621/comments *' })
         Yes ("a ""No test task for #N"" line writes the Fixed by line the main release closes the issue with (exit {0}, #8144)" -f $r.Code) ($r.Code -eq 0 -and $c.Count -eq 1 -and $c[0] -match 'Bearer run-token' -and $c[0] -match '"Fixed by 888888888888 \(pull request #3305\)\.\\n\\nNo test task: nobody would notice this fix\.\\n')
+        Yes '  its claim comes off too' (@($r.Writes | Where-Object { $_ -like 'DELETE /issues/621/labels/claimed%3A%20Claude *' }).Count -eq 1)
         Yes '  and nothing for More to come, a line in an HTML comment or a fenced block, or a closed issue' (@($r.Writes | Where-Object { $_ -match '/issues/62[2-5]/' }).Count -eq 0 -and $r.Out -match '#3305 says #625 needs no test task, which is no open issue')
         $fixedBy = @{ user = @{ login = 'github-actions[bot]' }; body = "Fixed by 888888888888 (pull request #3305).`n`nNo test task: nobody would notice this fix." }
         $r = Run-Flow $f ($ntable + @{ 'GET /issues/621/comments?per_page=100&page=1' = @($fixedBy) }) @{ BOARD_TOKEN = ''; COMMITS = '["nnn"]' }

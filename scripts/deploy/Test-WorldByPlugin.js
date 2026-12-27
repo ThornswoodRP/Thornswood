@@ -42,6 +42,17 @@
   record before and after the move, a base master's or nobody's, is counted
   and let be.
 
+  Two numbers that look like one are not (#9874), and are counted apart:
+
+    - a character's number: the launcher draws it at random, so it can fall
+      where a plugin's forms are. It is one under a key that names a person
+      (pid, profileId, and every word ending in one), and where it is written
+      in decimal as a person the world or a characters register knows.
+    - the needs record's weather when it is a bare number, as gamemodes
+      before #9874 wrote it. needs.ts reads a weather only by its plugin, so
+      that number is read as no weather under any order, and the next
+      report writes the sky again.
+
   Prints MOVE and INSERTED lines for the order, FOLLOWS for each moved
   plugin with how many kept descriptors name it (one as it was and as it
   will be read), STOP for each problem, and KEEP-THE-WORLD CHECK PASSED or
@@ -55,6 +66,10 @@ const CREATED = 0xff000000;
 const DESC = /^([0-9a-f]{1,8}):(.+\.(?:esm|esp|esl))$/i;
 const HEX8 = /^(?:0x)?([0-9a-f]{8})$/i;
 const IDISH = /(?:^|[a-z_])(?:id|ids|ref|refs|base|form|forms)$/i;
+// A key whose number is a character's, never a form's (#9874).
+const PERSON = /(?:^pid|^profileId|Pid|ProfileId)s?$/;
+// Where needs.ts reads a weather, by its plugin only (#9874).
+const SKY = /\.dynamicFields\.thornswoodNeeds\.sky$/;
 // The fields StableIds keeps a plugin's form ids in (utils/StableIds.h).
 const STABLE = new Set(['baseId', 'enchantmentId', 'poisonId', 'effectId', 'leftSpell', 'rightSpell',
   'voiceSpell', 'instantSpell', 'raceId', 'headTextureSetId', 'headpartIds', 'learnedSpells', 'learnedEnchantments']);
@@ -157,8 +172,20 @@ function movesOf(was, now) {
 /*
   The check over a world and its registers. forms and registers are
   [{ name, doc }]; forget names the plugins the new order's forgetPlugins
-  names. Returns { stops, kept, follows, samples, descs, forms, registers }.
+  names. Returns { stops, kept, people, skies, follows, samples, descs, forms,
+  registers }.
 */
+/* Everybody the world or a characters register knows, by number in decimal. */
+function peopleOf(forms, registers) {
+  const out = new Set();
+  for (const f of forms) { if (f.doc && f.doc.profileId > 0) { out.add(String(f.doc.profileId)); } }
+  for (const r of registers) {
+    const who = r.doc && /(?:^|\/)characters[^/]*\.json$/.test(r.name) ? r.doc.who : null;
+    if (who && typeof who === 'object') { Object.keys(who).forEach((k) => out.add(k)); }
+  }
+  return out;
+}
+
 function scan(forms, registers, was, now, forget) {
   const forgotten = new Set((forget || []).map((x) => String(x).toLowerCase()));
   const moves = movesOf(was, now);
@@ -166,7 +193,8 @@ function scan(forms, registers, was, now, forget) {
   const stops = [];
   const follows = new Map();
   const samples = new Map();
-  let kept = 0, descs = 0;
+  const persons = peopleOf(forms, registers);
+  let kept = 0, descs = 0, people = 0, skies = 0;
 
   function desc(text, where) {
     const m = DESC.exec(text);
@@ -198,7 +226,10 @@ function scan(forms, registers, was, now, forget) {
     stops.push(where + ' is the raw id ' + hex(id) + ', ' + said(a) + ' before the move and ' + said(b) + ' after it: it would point at another record');
   }
   function walk(v, where, key, inForm) {
+    if ((typeof v === 'number' || typeof v === 'string') && PERSON.test(key || '') && /^[0-9]+$/.test(String(v))) { people++; return; }
     if (typeof v === 'string') {
+      if (persons.has(v)) { people++; return; }
+      if (SKY.test(where) && HEX8.test(v)) { skies++; return; }
       let t = v;
       if (/%3a/i.test(t)) { try { t = decodeURIComponent(t); } catch (e) { t = v; } }
       if (DESC.test(t)) { desc(t, where); return; }
@@ -214,6 +245,7 @@ function scan(forms, registers, was, now, forget) {
     if (!v || typeof v !== 'object') { return; }
     for (const k of Object.keys(v)) {
       if (DESC.test(k)) { desc(k, where + ' key ' + k); }
+      else if (persons.has(k)) { people++; }
       else if (HEX8.test(k)) { raw(parseInt(HEX8.exec(k)[1], 16), where + ' key ' + k, false); }
       // A form's own fields are the engine's; its dynamicFields are the
       // gamemode's, which the engine reads back as they were written.
@@ -229,7 +261,7 @@ function scan(forms, registers, was, now, forget) {
     walk(doc, 'form ' + f.name, '', true);
   }
   for (const r of registers) { walk(r.doc, r.name, '', false); }
-  return { stops, kept, follows, samples, descs, moves, forms: forms.length, registers: registers.length };
+  return { stops, kept, people, skies, follows, samples, descs, moves, forms: forms.length, registers: registers.length };
 }
 
 /*
@@ -306,7 +338,8 @@ function main(argv) {
       (s.was === null ? 'nothing' : hex(s.was)) + ' before and ' + hex(s.now) + ' after');
   }
   for (const s of r.stops) { console.log('STOP ' + s); }
-  const what = r.forms + ' form(s), ' + r.registers + ' register(s), ' + r.descs + ' descriptor(s), ' + r.kept + ' raw number(s) that name the same record either way';
+  const what = r.forms + ' form(s), ' + r.registers + ' register(s), ' + r.descs + ' descriptor(s), ' + r.kept + ' raw number(s) that name the same record either way, ' +
+    r.people + ' character number(s), ' + r.skies + ' weather(s) kept as a bare number and read as none';
   if (r.stops.length) { console.log('KEEP-THE-WORLD CHECK FAILED: ' + r.stops.length + ' problem(s) in ' + what); return 1; }
   console.log('KEEP-THE-WORLD CHECK PASSED: ' + what + '; every kept form follows its plugin');
   return 0;

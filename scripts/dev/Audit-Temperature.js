@@ -99,7 +99,11 @@ const mp = {
 const fakeDate = function () { return new Date(clock.now); };
 fakeDate.now = () => clock.now;
 
-const block = src.slice(a, b);
+// With the gamemode's own form ids by plugin block in front of it, which the
+// needs block keeps the weather by (#9874).
+const ids0 = src.indexOf('// ==== thornswood form ids by plugin ====');
+const ids1 = src.indexOf('// ==== end thornswood form ids by plugin ====');
+const block = src.slice(ids0, ids1) + '\n' + src.slice(a, b);
 const fn = new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',

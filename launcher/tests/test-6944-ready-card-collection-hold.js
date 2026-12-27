@@ -96,7 +96,7 @@ yes('VortexChanged no longer writes its own line while the card stays up, which 
 const checkClass = lift(checksCs, '    class Check\n');
 const parts = [lift(checksCs, 'public static string RevisionProblem(int mine, int wants)'), modsRow,
                lift(checksCs, 'static string MissingDetail(List<string> missing)')];
-const words = ['static string ReadyTitle(List<Check> blocking)', 'static string ProblemWords(Check c)']
+const words = ['static string ProblemWords(Check c)']
   .map(function (h) { return lift(shellCs, h); });
 yes('the row, the comparison and the card words can be lifted out', !!checkClass && parts.every(Boolean) && words.every(Boolean));
 const lc = require('../../tests/launcher-csc');
@@ -119,8 +119,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean) && words.every(Boolean)) {
     ' public static Check Row(int plugins, int mine) { return ModsRow(plugins, new List<Issue>(), mine); }\n}\n' +
     'static class T {\n' + words.join('\n') + '\n' +
     ' static void Say(string name, Check c) {\n' +
-    '  var blocking = new List<Check>(); if (c.Blocks) blocking.Add(c);\n' +
-    '  Console.WriteLine(name + "=" + (c.Ok ? "ok" : "fail") + "|" + c.Detail + "|" + (c.Blocks ? ProblemWords(c) : ReadyTitle(blocking)));\n' +
+    '  Console.WriteLine(name + "=" + (c.Ok ? "ok" : "fail") + "|" + c.Detail + "|" + (c.Blocks ? ProblemWords(c) : "nothing"));\n' +
     ' }\n' +
     ' static void Main() {\n' +
     '  Updater.ServerCollectionRevision = 12;\n' +
@@ -143,15 +142,15 @@ if (lc.dotnet && checkClass && parts.every(Boolean) && words.every(Boolean)) {
       has("behind=fail|revision 11, the server's is 12|Mods need updating"));
   yes('Vortex on 13, the server on 12: the card says "Mods ahead of the server"',
       has("ahead=fail|revision 13, the server's is 12|Mods ahead of the server"));
-  yes('the same revision as the server: green, and "Everything checks out"', has('level=ok|94 plugins|Everything checks out'));
-  yes('a revision that cannot be read holds nothing, as Shell.CollectionProblem holds nothing', has('unread=ok|94 plugins|Everything checks out'));
+  yes('the same revision as the server: green, and nothing on the card', has('level=ok|94 plugins|nothing'));
+  yes('a revision that cannot be read holds nothing, as Shell.CollectionProblem holds nothing', has('unread=ok|94 plugins|nothing'));
   yes('not installed still says "Mods not installed", whatever the revision', has('none=fail|30 plugins|Mods not installed'));
-  yes('no server revision known yet holds nothing', has('noserver=ok|94 plugins|Everything checks out'));
+  yes('no server revision known yet holds nothing', has('noserver=ok|94 plugins|nothing'));
   // Vortex open (29 Nov): the revision is the one Vortex had when it opened,
   // and an update made in Vortex since cannot be seen, so it holds nothing.
   yes('Vortex open on 11, the server on 12: holds nothing, since Vortex may have updated it since it opened',
-      has('openbehind=ok|94 plugins|Everything checks out'));
-  yes('Vortex open on the server\'s revision: green', has('openlevel=ok|94 plugins|Everything checks out'));
+      has('openbehind=ok|94 plugins|nothing'));
+  yes('Vortex open on the server\'s revision: green', has('openlevel=ok|94 plugins|nothing'));
   if (/ERROR/.test(out)) console.log(out);
 }
 

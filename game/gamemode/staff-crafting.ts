@@ -57,7 +57,7 @@
   var PEOPLE_MAX = 40;          // people the card offers to pick from
   var CHECK_MAX = 8;            // recipe rows one check lists
   var ASK_MOST = 60;            // characters of a recipe check kept
-  var GIVE_MOST = 1000;         // the most of one thing given back in one press
+  var GIVE_MOST = 100000;       // the most of one thing given back in one press, the staff block's own cap
   var WHY_MOST = 200;           // characters of a reason kept in the log
 
   // On globalThis, so a hot reload keeps who each staff member picked and
@@ -65,7 +65,6 @@
   // offering the people again.
   if (!g.__thornswoodStaffCraftState) { g.__thornswoodStaffCraftState = { picked: {}, checks: {} }; }
   var state = g.__thornswoodStaffCraftState;
-  state.items=state.items||{};
 
   function clog() {
     log.apply(null, ['staff crafting:'].concat(Array.prototype.slice.call(arguments)));
@@ -205,8 +204,7 @@
     view.them = {
       pid: picked, name: nameOfActor(actorId), self: picked === pid,
       ranks: canProgression?ranksOf(r, actorId, r.C.stateOf(actorId)):[],
-      check: (canProgression && check && check.pid === picked) ? checkOf(actorId, check.want) : null,
-      itemSearch:canItems&&state.items[pid]&&state.items[pid].pid===picked?state.items[pid]:null
+      check: (canProgression && check && check.pid === picked) ? checkOf(actorId, check.want) : null
     };
     return view;
   }
@@ -234,7 +232,7 @@
     }
     if (verb === 'pick') {
       var want = String(words[1] || '');
-      delete state.checks[pid];delete state.items[pid];
+      delete state.checks[pid];
       if (want === '-') { delete state.picked[pid]; redraw(actorId); return true; }
       var n = /^\d+$/.test(want) ? Number(want) : 0;
       if (!n || !actorOf(n)) { tell(pid, 'That person is not in the world now.'); redraw(actorId); return true; }
@@ -271,12 +269,6 @@
       }
       redraw(actorId);
       return true;
-    }
-
-    if(verb==='items'){
-      var query=words.slice(2).join(' ').trim().slice(0,80);
-      var rows=query&&look&&look.searchThings?look.searchThings(query):[];
-      state.items[pid]={pid:whoPid,query:query,rows:rows};redraw(actorId);return true;
     }
 
     // Everything below changes the person, so it is never your own.
@@ -321,6 +313,10 @@
       if (!hit.desc && look && look.byFormId) { hit = look.byFormId(thing) || hit; }
       if(hit.desc&&look&&look.searchThings){var match=look.searchThings(hit.desc).find(function(row){return row.desc===hit.desc;});if(match)hit=match;}
       if (!hit.desc) { tell(pid, String(hit.why || 'Nothing is called that.') + ' Nothing changed.'); return true; }
+      var gifts = g.__thornswoodStaffGifts;
+      if (!gifts) { tell(pid, 'Giving is not running on this server right now. Nothing changed.'); return true; }
+      var waits = gifts.hold({ by: pid, byName: me, account: '', pid: whoPid, name: name, item: hit.name, desc: hit.desc, count: count, why: why, back: true });
+      if (waits) { tell(pid, waits); redraw(actorId); return true; }
       if (!addItem(them, hit.desc, count)) {
         tell(pid, hit.name + '\'s plugin is not in this load order, so there is nothing to give back.');
         return true;
@@ -334,7 +330,7 @@
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'Progression and Give back, under Staff in the Esc menu, raise a rank, check a recipe and give back. Nothing changed.');
     return true;
   }
 

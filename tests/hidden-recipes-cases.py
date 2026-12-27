@@ -136,5 +136,20 @@ yes('3 the policy hides PlayFluteLuteDrum.esp\'s flute, lute and drum recipes, w
      ('2de5:PlayFluteLuteDrum.esp', 'RecipeWeaponDrum')} <= rows and bool(hidden.get('why')))
 
 print('')
+# #4208, Patrick's decision on #8227. A condition's two strings belong
+# to the check before them. The station, materials and result must survive.
+parts = [(b'EDID', b'gear'), (b'CNTO', b'ore'), (b'BNAM', b'forge'), (b'CNAM', b'boots')]
+for fn in (58, 59, 543, 629):
+    gated = parts[:3] + [(b'CTDA', ctda(fn)), (b'CIS1', b'a'), (b'CIS2', b'b')] + parts[3:]
+    yes('quest function %d comes off with its own strings' % fn,
+        bl.without_quest_groups(gated, 'test') == parts)
+for extra in ([], [(b'CTDA', ctda(59)), (b'CTDA', ctda(130))], [(b'CTDA', b'bad')]):
+    try:
+        bl.without_quest_groups(parts + extra, 'test')
+        refused = False
+    except SystemExit:
+        refused = True
+    yes('a missing, mixed or broken quest check stops the build', refused)
+
 print('%d passed, %d failed' % (passed, failed))
 raise SystemExit(1 if failed else 0)

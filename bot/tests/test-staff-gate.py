@@ -89,6 +89,9 @@ COMMANDS = {
     # Read-only. The real callback's permitted and refused viewers are
     # exercised alongside forum setup in test-testing-channels.py.
     'test-queue': FORUM,
+    # Anybody; the site says whether they pressed Send a picture in the game.
+    # test-group-logos.py runs it and its two staff buttons.
+    'logo': ANYBODY,
 }
 
 # Persistent buttons and menus, by their custom_id. One ending in a colon is
@@ -101,15 +104,6 @@ BUTTONS = [
     ('thornswood:ticket:', ANYBODY),   # each ticket desk's panel (#3317), the same
     ('thornswood:hold:', ANYBODY),     # pick a hold: Member or staff, pick_hold
     ('thornswood:ping:', ANYBODY),     # ping roles in #welcome: Member, Playtester or staff, toggle_ping
-    # A Jarl's office buttons (#2551): only the Jarl of a hold, for their own
-    # hold, and nobody while two accounts hold that Jarl role: office_press
-    # and office_change. bot/tests/test-2551-hold-offices.py presses them.
-    ('thornswood:office:', ANYBODY),
-    # A faction Leader's member buttons (#3317): only the Leader of a
-    # faction, for their own faction, and nobody while two accounts hold
-    # that Leader role: faction_press and faction_change.
-    # bot/tests/test-3317-faction-panel.py presses them.
-    ('thornswood:faction:', ANYBODY),
     # Report a problem in #test-findings (#3155): playtesters and staff, five
     # an hour each, problem_refusal. bot/tests/test-3155-problems.py holds it.
     ('thornswood:problem', ANYBODY),
@@ -332,11 +326,11 @@ yes('and every command written down here is still registered%s'
 hook = inspect.getsource(bot.Thornswood.setup_hook)
 VIEWS = re.findall(r'add_view\((\w+)\((?:desk)?\)\)', hook)
 yes('setup_hook registers the ticket panel and each ticket desk\'s (#3317), the '
-    'ticket tools, the hold panel, the ping buttons in #welcome, the office panel '
-    '(#2551), the faction panel (#3317), Report a problem (#3155) and no other panel '
-    '(the Live smoke rows are gone)',
-    sorted(VIEWS) == ['FactionPanel', 'HoldPanel', 'OfficePanel', 'PingPanel',
-                      'ProblemPanel', 'TicketPanel', 'TicketPanel', 'TicketTools']
+    'ticket tools, the hold panel, the ping buttons in #welcome, '
+    'Report a problem (#3155) and no other '
+    'panel (the Live smoke rows and the see-all button of #7535 are gone)',
+    sorted(VIEWS) == ['HoldPanel', 'PingPanel', 'ProblemPanel',
+                      'TicketPanel', 'TicketPanel', 'TicketTools']
     and 'live_smoke' not in hook
     and hook.count('add_view(') == len(VIEWS))
 

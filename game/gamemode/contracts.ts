@@ -194,7 +194,7 @@
   function offer(a) {
     var soc = social();
     var want = String(a.parts[2] || '').trim();
-    if (!want || want === '::') { return 'Look at the person the contract is with, then press K.'; }
+    if (!want || want === '::') { return 'Look at the person the contract is with, then press the key beside Write a contract.'; }
     var terms = termsOf(a.text);
     if (!terms) { return 'Write the terms of the contract. Nothing was sent.'; }
     if (terms.length > TERMS_CHARS) {
@@ -211,7 +211,7 @@
     }
     var waiting = book.offers.filter(function (c) { return Number(c.from) === Number(a.profileId); }).length;
     if (waiting >= OFFERS_EACH) {
-      return 'You have ' + waiting + ' contracts waiting to be signed. Take one back on K before you write another.';
+      return 'You have ' + waiting + ' contracts waiting to be signed. Take one back on Contracts in the Esc menu before you write another.';
     }
     var c = {
       n: book.next++,
@@ -223,7 +223,7 @@
     book.offers.push(c);
     save();
     clog(c.fromName, '(profile ' + c.from + ') wrote contract', c.n, 'with', c.toName, '(profile ' + c.to + ')');
-    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it under Contracts on K, ' +
+    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
                 'and sign or refuse it there.');
     redraw(them);
     return 'You signed the contract and gave it to ' + c.toName + '. It is kept once they sign it too.';
@@ -254,8 +254,8 @@
     book.signed.push(c);
     save();
     clog(c.toName, 'signed contract', c.n, 'from', c.fromName);
-    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it under Contracts on K.');
-    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on K.';
+    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
+    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
   }
 
   function mark(a) {
@@ -279,7 +279,7 @@
     var soc = social();
     if (!soc || !soc.findPerson || !soc.profileOf || !soc.nameOfPerson) { return 'That is not running on this server.'; }
     var verb = String(a.parts[1] || '');
-    var said = 'Contracts are written and signed under Contracts on K.';
+    var said = 'Contracts are written and signed on Contracts in the Esc menu.';
     if (verb === 'offer') { said = offer(a); }
     else if (verb === 'mark') { said = mark(a); }
     else if (verb === 'sign' || verb === 'refuse' || verb === 'withdraw') { said = answer(a, verb); }
@@ -288,7 +288,7 @@
   }
 
   function row(c, me, number) {
-    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at };
+    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
     if (c.signedAt) {
       r.signedAt = c.signedAt;
       if (me) {
@@ -317,11 +317,12 @@
     function ownRow(c) { return row(c,me,(Number(c.from)===me?c.fromNumber:c.toNumber)); }
     var v = {
       chars: TERMS_CHARS,
+      next: (Number(book.numbers[me]) || 0) + 1,
       waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(ownRow),
       sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(ownRow),
       signed: book.signed.filter(mine).map(ownRow)
     };
-    var any = v.waiting.length || v.sent.length || v.signed.length;
+    var any = v.waiting.length || v.sent.length || v.signed.length || v.next > 1;
     if (isStaff(me)) {
       v.all = book.signed.filter(function(c){return !mine(c);}).map(function(c){return row(c,0,0);});
       any = any || v.all.length;
@@ -344,8 +345,14 @@
     return false;
   }
 
+  /* Every contract, waiting or signed, newest first: Staff, People, Contracts. */
+  function staffRows() {
+    return book.offers.concat(book.signed).map(function (c) { return Object.assign(row(c, 0, 0), { fromPid: Number(c.from), toPid: Number(c.to) }); })
+      .sort(function (a, b) { return (b.signedAt || b.at) - (a.signedAt || a.at); });
+  }
+
   g.__thornswoodContracts = {
-    command: command, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
+    command: command, staffRows: staffRows, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
     TERMS_CHARS: TERMS_CHARS, OFFERS_EACH: OFFERS_EACH, ledgerPath: ledgerPath, storeRead: storeRead
   };
   clog('ready:', book.signed.length, 'signed,', book.offers.length, 'waiting');

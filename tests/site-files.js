@@ -15,6 +15,10 @@
 
     const siteFiles = require('./site-files');
     siteFiles.source()                  the whole program as one text
+    siteFiles.page('home.js')           a file of site\public as text, its lines
+                                        ending in a bare line feed too, for a
+                                        harness that lifts code out of a page
+                                        script by its lines
     siteFiles.files()                   ['server.js', 'lib/base.js', ...]
     siteFiles.copy(dir)                 server.js and lib\ into dir
     siteFiles.copy(dir, other, patch)   another copy's server.js (and its
@@ -99,6 +103,10 @@ function source(p) {
   return all.slice(1).concat(all.slice(0, 1)).map((rel) => read(w, rel).split('\r\n').join('\n')).join('\n');
 }
 
+function page(name) {
+  return fs.readFileSync(path.join(APP, 'public', name), 'utf8').split('\r\n').join('\n');
+}
+
 function copy(dir, p, patch) {
   const w = where(p);
   for (const rel of files(p)) {
@@ -149,4 +157,4 @@ function listening(child) {
   return saying(child, (out) => saidPort(out) > 0, 'listening').then((out) => ({ port: saidPort(out), out: out }));
 }
 
-module.exports = { APP, files, source, copy, listening, saying, saidPort };
+module.exports = { APP, files, source, page, copy, listening, saying, saidPort };

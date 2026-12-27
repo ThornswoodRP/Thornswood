@@ -269,6 +269,8 @@ async function allowed(table, over) {
     chars: require('../site/lib/characters'),
     // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
     slotsFor: function () { return 2; },
+    // Logo pictures (#9838); site/tests/test-group-logos.js runs them.
+    logosForDoor: function () { return []; },
     sendJson: null
   });
 }

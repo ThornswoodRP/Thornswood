@@ -130,14 +130,19 @@ Set-Content -LiteralPath (Join-Path $devDir 'data\online.json') -Value '{"now":1
 $held = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
 $held.Start()
 $gamePort = $held.LocalEndpoint.Port
-$gone = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
-$gone.Start()
-$devPort = $gone.LocalEndpoint.Port
-$gone.Stop()
+# The one nobody holds is bound and never listening, so nothing answers on
+# it, and kept to the end, so the system hands it to nothing else (#9106).
+$gone = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+$gone.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+$devPort = ([Net.IPEndPoint]$gone.LocalEndPoint).Port
+# Where the collector looks for the game server: the held port, or, once the
+# game server goes away, the one nothing answers on. The held port is never
+# let go and taken again, which something else could take in between.
+$script:gameAt = $gamePort
 
 function Collect([string[]]$more) {
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $collector, '-Root', $watch,
-           '-Ports', ('game=' + $gamePort + ',devgame=' + $devPort),
+           '-Ports', ('game=' + $script:gameAt + ',devgame=' + $devPort),
            '-GameRoot', $liveDir, '-DevGameRoot', $devDir) + $more
     $null = & $ps @a 2>&1
     return $LASTEXITCODE
@@ -240,15 +245,14 @@ Yes 'a down dev server is empty, and so is its people count though its file says
     "$($r[1].devgame_pid)" -eq '' -and "$($r[1].devonline)" -eq '')
 
 # The game server goes away.
-$held.Stop()
+$script:gameAt = $devPort
 $rc3 = Collect @()
+$script:gameAt = $gamePort
 $r = @(Import-Csv -LiteralPath $csv)
 Yes 'with the game server gone its columns are empty and so is its people count' (
     $rc3 -eq 0 -and $r.Count -eq 3 -and "$($r[2].game_pid)" -eq '' -and "$($r[2].online)" -eq '')
 
 # A broken online.json costs its own column and nothing else.
-$held = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $gamePort)
-$held.Start()
 Set-Content -LiteralPath (Join-Path $liveDir 'data\online.json') -Value 'this is not json' -Encoding ASCII
 $rc4 = Collect @()
 $r = @(Import-Csv -LiteralPath $csv)
@@ -476,6 +480,39 @@ Yes 'every five minutes, as SYSTEM' ($w -match '/sc minute /mo 5 /ru SYSTEM')
 Yes 'it sends vps-load.ps1 and parses it first' ($w -match "vps-load\.ps1" -and $w -match 'ParseFile\(\$collector')
 Yes 'it never writes into the watchdog''s own watch.ps1' ($w -notmatch 'watch\.ps1')
 
+# #9718: exercise only the process lines of the remote sample, with stand-ins
+# for both commands. The two game servers can have the same executable name.
+function ProcessLines([string[]]$Rows) {
+    function netstat.exe { $Rows }
+    function Get-Process {
+        foreach ($id in 41, 42, 43) {
+            [pscustomobject]@{ ProcessName = 'node'; Id = $id; WorkingSet64 = $id * 1MB }
+        }
+    }
+    $sampleText = [IO.File]::ReadAllText($checkLoad)
+    $from = $sampleText.IndexOf('$want =')
+    $to = $sampleText.IndexOf('# Who is actually on.', $from)
+    $processes = $sampleText.Substring($from, $to - $from).Replace('`$', '$')
+    & ([scriptblock]::Create($processes))
+}
+$usage = @(ProcessLines @(
+    '  TCP  127.0.0.1:7788  0.0.0.0:0   LISTENING  41',
+    '  TCP  [::]:3000     [::]:0      ABHOEREN    42',
+    '  TCP  127.0.0.1:3000  127.0.0.1:9100 ESTABLISHED  43'))
+Yes 'Dev and Main memory follow the listening PID in either order and language' (
+    $usage.Count -eq 3 -and $usage[0] -match '41 MB +pid 41 +Dev$' -and $usage[1] -match '42 MB +pid 42 +Main$')
+Yes 'a connection with a remote port does not label another process as a server' (
+    $usage[2] -match '43 MB +pid 43$')
+$shared = @(ProcessLines @(
+    'TCP  [::]:3000  [::]:0  LISTENING  41',
+    'TCP  0.0.0.0:3000  0.0.0.0:0  LISTENING  41',
+    'TCP  [::]:7788  [::]:0  LISTENING  41'))
+Yes 'one owner appears once even with repeated and shared listeners' (
+    $shared.Count -eq 3 -and $shared[0] -match '41 MB +pid 41 +Main \+ Dev$')
+$blank = @(ProcessLines @())
+Yes 'without a listener table the process totals are still printed without a guess' (
+    $blank.Count -eq 3 -and $blank[0] -match '41 MB +pid 41$')
+
 # The gamemode writes {"now": n, ...}. Check-Load read .count, which it never
 # wrote, and counted the object itself instead, so it said 1 whoever was on.
 $gm = [IO.File]::ReadAllText($gamemode)
@@ -486,6 +523,7 @@ Yes 'Check-Load reads now' ($cl.Count -eq 1 -and $cl[0] -match '\.now' -and $cl[
 }
 finally {
     try { if ($held) { $held.Stop() } } catch { }
+    if ($gone) { $gone.Dispose() }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

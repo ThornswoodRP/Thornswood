@@ -13,15 +13,12 @@
   the codecs its picture needs, once.
 
   WHAT IS NOT OPENED, and why, said as the reason a picture has no copies:
-    - a GIF, a moving PNG or a moving WebP, because a copy would stand still
-      where the picture moves;
-    - a WebP drawn without loss (VP8L) or with see-through parts (whose
-      alpha is drawn the same lossless way), because the WebP decoder
-      jSquash carries is libwebp 1.1.0, and libwebp before 1.3.2 writes past
-      its memory on a crafted lossless picture (CVE-2023-4863). Inside
-      WebAssembly that stays in the codec's own memory, but a picture from
-      a stranger does not go through a decoder with a known hole. A lossy
-      WebP is drawn by libwebp's lossy decoder, which has none.
+    a GIF, a moving PNG or a moving WebP, because a copy would stand still
+    where the picture moves. A WebP drawn without loss (VP8L) or with
+    see-through parts is opened: the WebP decoder is libwebp 1.6.0, built by
+    scripts/dev/Build-WebPDecoder.sh, past the fix for CVE-2023-4863 in its
+    lossless decoder (#9101). A copy of a see-through picture keeps its
+    see-through parts.
 */
 
 'use strict';
@@ -61,22 +58,18 @@ function pictureKind(b) {
     return { why: 'it is a GIF, which may move, and a copy would stand still' };
   }
   if (b.length >= 16 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') {
-    const lossless = 'it is a WebP drawn without loss or with see-through parts, which the site does not open ' +
-      '(its WebP decoder is libwebp 1.1.0, CVE-2023-4863)';
     // Every chunk is looked at, not only those before the picture, so a
-    // lossless chunk anywhere in the file keeps it from the decoder.
-    let lossy = false;
+    // frame anywhere in the file says it moves.
+    let still = false;
     for (let at = 12; at + 8 <= b.length;) {
       const type = b.subarray(at, at + 4).toString('latin1');
       const len = b.readUInt32LE(at + 4);
-      if (type === 'VP8L' || type === 'ALPH') return { why: lossless };
-      if (type === 'VP8X' && at + 9 <= b.length && (b[at + 8] & 0x10)) return { why: lossless };
       if (type === 'VP8X' && at + 9 <= b.length && (b[at + 8] & 0x02)) return { why: 'it is a moving WebP, and a copy would stand still' };
       if (type === 'ANIM' || type === 'ANMF') return { why: 'it is a moving WebP, and a copy would stand still' };
-      if (type === 'VP8 ') lossy = true;
+      if (type === 'VP8 ' || type === 'VP8L') still = true;
       at += 8 + len + (len & 1);
     }
-    return lossy ? { kind: 'webp' } : { why: 'it is a WebP with no picture in it the site can read' };
+    return still ? { kind: 'webp' } : { why: 'it is a WebP with no picture in it the site can read' };
   }
   return { why: 'it is not a JPEG, PNG or WebP' };
 }

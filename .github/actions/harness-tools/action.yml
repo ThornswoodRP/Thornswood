@@ -10,7 +10,10 @@
 # It sets up Node 24, Python 3.12 and the .NET 10 SDK, then runs
 # scripts\dev\Install-HarnessTools.ps1, which puts eslint 9.39.5 in
 # THORNSWOOD_ESLINT_CACHE and the bot's libraries in THORNSWOOD_BOT_PYTHON
-# (#7114).
+# (#7114). eslint comes from the copy dotnet-cache.yml keeps in main's cache,
+# as the SDK below does, so no share asks npm for it (#9855); the key is the
+# hash of the script that installs it, so a new version is a new copy, and
+# only until main has kept that one does a share download it.
 #
 # The harnesses compile and run launcher code with the .NET 10 SDK
 # (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
@@ -28,8 +31,32 @@
 # request alone, and a cache a harness job saved could hold what a pull
 # request put there. When the cache holds an older SDK than the newest
 # 10.0, or none, setup-dotnet downloads the newest as before.
-# NuGet's packages are not cached: 803 MB took 11 s to restore and saved
-# 3.6 s of restore on D:.
+# NuGet's packages are not cached on Windows: 803 MB took 11 s to restore
+# and saved 3.6 s of restore on D:.
+#
+# THE BOT'S LIBRARIES, TYPESCRIPT AND LINUX'S NUGET PACKAGES FROM MAIN'S
+# CACHE TOO (22 Dec 2026). Every share of every pull request build and
+# merge queue build installed them again with nothing kept: the logs of one
+# build's nine shares (22 Dec) gave the bot's venv 11 s on Windows and 34 s
+# on Linux, typescript 2 to 5 s, and the ten NuGet restores 19 to 23 s on
+# Windows and 40 to 46 s on Linux. dotnet-cache.yml keeps each, built by
+# this action on main, under the key the step "Name the tools main's cache
+# keeps" gives, which is also this action's output for that job to save
+# under: the venv by the system, the exact Python setup-python gave and the
+# hash of bot\requirements.txt and Install-HarnessTools.ps1 (a venv names
+# the Python it was made with, and the script holds how it is made);
+# typescript by the system and the hash of Install-Tsc.ps1, which pins its
+# version; Linux's NuGet folder by the SDK and the hash of every project and
+# lock file and of Restore-HarnessPackages.ps1. The venv and typescript are
+# taken only by their exact key, so a share never runs with libraries or a
+# compiler other than the pinned ones. NuGet's folder also takes an older
+# one by its prefix: a package is named by its id and version and checked by
+# its hash, so one too many is never used and one missing is downloaded by
+# the restore, as with no cache. Install-HarnessTools.ps1 still makes the
+# venv and installs the pinned libraries over what it finds, which takes
+# under a second when they are all there (measured with Python 3.12), and
+# Install-Tsc.ps1 downloads typescript only when the one it finds does not
+# run as 7.0.2.
 #
 # Why one action. Until this each job wrote its own steps. The gate's shares
 # had them all, harnesses.yml and the nightly's shares had their own eslint
@@ -41,6 +68,25 @@
 # tests\test-8259-harness-tools.ps1 holds every such job to this action.
 name: Set up what the harnesses need
 description: Node 24, Python 3.12, the .NET 10 SDK, eslint and the bot's libraries, as the harnesses look for them.
+outputs:
+  venv-key:
+    description: The key main's cache keeps the bot's venv under, for dotnet-cache.yml.
+    value: ${{ steps.keys.outputs.venv }}
+  venv-hit:
+    description: true when the venv came from main's cache by that key.
+    value: ${{ steps.venv.outputs.cache-hit }}
+  tsc-key:
+    description: The key main's cache keeps typescript under.
+    value: ${{ steps.keys.outputs.tsc }}
+  tsc-hit:
+    description: true when typescript came from main's cache by that key.
+    value: ${{ steps.tsc.outputs.cache-hit }}
+  nuget-key:
+    description: The key main's cache keeps Linux's NuGet packages under.
+    value: ${{ steps.keys.outputs.nuget }}
+  nuget-hit:
+    description: true when Linux's NuGet packages came from main's cache by that key.
+    value: ${{ steps.nuget.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -49,6 +95,7 @@ runs:
       with:
         node-version: '24'
     - name: Set up Python
+      id: python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: '3.12'
@@ -58,6 +105,38 @@ runs:
       run: |
         "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
         "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
+    # On Linux too, so the folder main's cache keeps is the one NuGet fills,
+    # whatever the runner's image sets.
+    - name: Put NuGet's packages in the runner's own folder
+      if: runner.os == 'Linux'
+      shell: pwsh
+      run: |
+        "NUGET_PACKAGES=$env:RUNNER_TEMP/nuget" >> $env:GITHUB_ENV
+    # MSVC'S TELEMETRY UPLOADER, MARKED SO THE COMPILERS NEVER START IT (#6056).
+    # cl.exe and link.exe start VCTIP.EXE, the VC++ Technology Improvement
+    # Program's uploader, whenever none is running and it is not marked
+    # unstable. It is a server of the runner's user that waits for the next
+    # build, so every harness that builds native code (the launcher's Native
+    # AOT link, test-2157-reconfigure's cmake build, test-build-vs-install)
+    # left it running: in 21 of 25 gate runs and every nightly to 14 Dec
+    # 2026. Its own mark, VCTIP.EXE -unstable:mark, is the one thing the
+    # compilers read; VSCMD_SKIP_SENDTELEMETRY and the SQM OptIn values do
+    # not stop it (each measured, Thornswood-Ops issues/6056.md). The mark is
+    # per user, so it is set here, on GitHub's runner, and never by a script
+    # a person runs on their own PC. Nightly-Harnesses.ps1 fails a harness
+    # that leaves anything running, so a toolset this misses is named.
+    - name: Keep MSVC's telemetry uploader from starting
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $roots = @(if (Test-Path -LiteralPath $vswhere) { & $vswhere -all -products * -property installationPath })
+        $tips = @(foreach ($root in $roots) { Get-ChildItem -Path (Join-Path $root 'VC\Tools\MSVC\*\bin\*\*\vctip.exe') -File -ErrorAction SilentlyContinue })
+        foreach ($tip in $tips) {
+          & $tip.FullName -unstable:mark
+          if ($LASTEXITCODE) { Write-Host ('::error::{0} -unstable:mark ended with exit {1}' -f $tip.FullName, $LASTEXITCODE); exit 1 }
+        }
+        Write-Host ('marked {0} VCTIP.EXE unstable, in {1} Visual Studio install(s)' -f $tips.Count, $roots.Count)
     - name: Take the .NET SDK from main's cache
       if: runner.os == 'Windows'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -69,6 +148,49 @@ runs:
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: '10.0.x'
+    - name: Take eslint from main's cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/herald-lint
+        key: eslint-${{ runner.os }}-${{ hashFiles('scripts/dev/Install-Eslint.ps1') }}
+    - name: Name the tools main's cache keeps
+      id: keys
+      shell: pwsh
+      env:
+        PYTHON_VERSION: ${{ steps.python.outputs.python-version }}
+        VENV_HASH: ${{ hashFiles('bot/requirements.txt', 'scripts/dev/Install-HarnessTools.ps1') }}
+        TSC_HASH: ${{ hashFiles('scripts/dev/Install-Tsc.ps1') }}
+        NUGET_HASH: ${{ hashFiles('**/*.csproj', '**/packages.lock.json', '**/Directory.Build.props', 'scripts/dev/Restore-HarnessPackages.ps1') }}
+      run: |
+        $sdk = (& dotnet --version | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $sdk) { Write-Host "::error::dotnet --version said nothing (exit $LASTEXITCODE)"; exit 1 }
+        foreach ($v in 'PYTHON_VERSION', 'VENV_HASH', 'TSC_HASH', 'NUGET_HASH') {
+          if (-not [Environment]::GetEnvironmentVariable($v)) { Write-Host "::error::$v is empty, so the cache keys would name nothing"; exit 1 }
+        }
+        "venv=bot-venv-$env:RUNNER_OS-python$env:PYTHON_VERSION-$env:VENV_HASH" >> $env:GITHUB_OUTPUT
+        "tsc=tsc-$env:RUNNER_OS-$env:TSC_HASH" >> $env:GITHUB_OUTPUT
+        "nuget-prefix=nuget-$env:RUNNER_OS-sdk$sdk-" >> $env:GITHUB_OUTPUT
+        "nuget=nuget-$env:RUNNER_OS-sdk$sdk-$env:NUGET_HASH" >> $env:GITHUB_OUTPUT
+    - name: Take the bot's libraries from main's cache
+      id: venv
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/harness-bot-venv
+        key: ${{ steps.keys.outputs.venv }}
+    - name: Take typescript from main's cache
+      id: tsc
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/gamemode-tsc
+        key: ${{ steps.keys.outputs.tsc }}
+    - name: Take NuGet's packages from main's cache
+      id: nuget
+      if: runner.os == 'Linux'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/nuget
+        key: ${{ steps.keys.outputs.nuget }}
+        restore-keys: ${{ steps.keys.outputs.nuget-prefix }}
     - name: Install eslint and the bot's libraries
       shell: pwsh
       run: |

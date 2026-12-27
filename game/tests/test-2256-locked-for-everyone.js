@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -142,7 +143,7 @@ function inDir(f) {
   try { return f(); } finally { process.chdir(was); }
 }
 
-const mp = {
+const mp = standInEngine({
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -157,7 +158,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const box = {
   console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
   BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
@@ -220,17 +221,18 @@ word(ALICE, '/claim', [hex(DOOR_OUT)]);
 let by = heard(function (tp) { W.command('/lock', ['/lock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });
 const mine = (by[ALICE.pid] || []).join(' ');
 yes('L1 the locker is told it is locked for everyone: "' + mine + '"', /You lock Honeyside\. Honeyside is locked for everyone now\./.test(mine));
-yes('L2 and who can still open it', /Only a key to it, its master key or its deed opens it/.test(mine) && /pick the lock/.test(mine));
-yes('L3 and the lock took', W.holderOf(HOME).locked === true);
+yes('L2 and who can still open it', /Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key/.test(mine) &&
+    /pick the lock/.test(mine));
+yes('L3 and the lock took, on the server, for everybody (#9062)', W.buildingLocked(HOME) === true);
 yes('L4 Bob and Carol, standing at the door, hear it is locked for everyone',
-    (by[BOB.pid] || []).join(' ') === 'Honeyside is locked for everyone now. Only a key to it, its master key or its deed opens it; anybody else has to pick the lock.' &&
+    (by[BOB.pid] || []).join(' ') === 'Honeyside is locked for everyone now. Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key; anybody else has to pick the lock.' &&
     /locked for everyone/.test((by[CAROL.pid] || []).join(' ')));
 yes('L5 nobody hears it twice, the locker included', (by[ALICE.pid] || []).length === 1 && (by[BOB.pid] || []).length === 1);
 yes('L6 Dave, in another cell, hears nothing (it went to the whole server before #2256)', !by[DAVE.pid]);
 yes('L7 Erin, in the same cell but across town, hears nothing', !by[ERIN.pid]);
 by = heard(function (tp) { W.command('/unlock', ['/unlock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });
 yes('U1 unlocking says it is open to everyone: "' + (by[ALICE.pid] || []).join(' ') + '"',
-    (by[ALICE.pid] || []).join(' ') === 'You unlock Honeyside. Honeyside is open to everyone now.' && W.holderOf(HOME).locked === false);
+    (by[ALICE.pid] || []).join(' ') === 'You unlock Honeyside. Honeyside is open to everyone now.' && W.buildingLocked(HOME) === false);
 yes('U2 and the people at the door hear the same, and Dave and Erin do not',
     (by[BOB.pid] || []).join(' ') === 'Honeyside is open to everyone now.' && !by[DAVE.pid] && !by[ERIN.pid]);
 by = heard(function (tp) { W.command('/unlock', ['/unlock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });

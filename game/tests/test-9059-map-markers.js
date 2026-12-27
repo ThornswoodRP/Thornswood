@@ -22,6 +22,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); }
 const gm = read('game/gamemode.js');
@@ -77,7 +78,7 @@ function idOf(d) {
 
 function server(store, where) {
   const logs = [], made = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, info) { made[name] = info; },
     get: function (id, prop) {
       if (prop === 'profileId') { return id === NPC ? 0 : 7; }
@@ -97,7 +98,7 @@ function server(store, where) {
     getDescFromId: descOf,
     getIdFromDesc: idOf,
     lookupEspmRecordById: function (id) { return RECORDS[id] ? { record: RECORDS[id] } : {}; }
-  };
+  });
   const box = { console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); } }, mp: mp,
                 Date: Date, Uint8Array: Uint8Array, DataView: DataView,
     DATA:{capitals:{rift:{town:'Riften',pos:[110,20]}}},
