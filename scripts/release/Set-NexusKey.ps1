@@ -12,7 +12,7 @@
                                                  puts One's key in the "desk" environment
                                                  on GitHub, for nexus-run.yml
 
-  WHERE IT GOES. %LOCALAPPDATA%\Thornswood\Nexus\api-key.txt on this machine,
+  WHERE IT GOES. %LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt on this machine,
   the place Nexus.ps1 reads it from on One. The key is his own, from
   https://www.nexusmods.com/settings/api-keys (Personal API Key, at the bottom
   of that page).

@@ -168,13 +168,19 @@ function maneuversOf(gm) {
 function minesByOre() {
   const m = readJson('game', 'data', 'mine-buildings.json');
   const out = {};
+  // Several tiers can lead to the same named mine. Rank each destination
+  // by its richest single visit, without adding mutually exclusive rooms.
+  const byOre = new Map();
   for (const id of Object.keys(m.buildings)) {
     const b = m.buildings[id];
     for (const ore of Object.keys(b.ores || {})) {
-      (out[ore] = out[ore] || []).push({ name: b.name, veins: b.ores[ore] });
+      if (!byOre.has(ore)) byOre.set(ore, new Map());
+      const sites = byOre.get(ore);
+      sites.set(b.name, Math.max(sites.get(b.name) || 0, b.ores[ore]));
     }
   }
-  for (const ore of Object.keys(out)) {
+  for (const [ore, sites] of byOre) {
+    out[ore] = Array.from(sites, ([name, veins]) => ({ name, veins }));
     out[ore].sort(function (a, b) { return b.veins - a.veins || (a.name < b.name ? -1 : 1); });
   }
   return out;

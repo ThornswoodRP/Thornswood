@@ -352,8 +352,7 @@ The quest pages behind it:
   the gold of a kill scene is counted.
 
 [Free Skyrim Trading Company](systems/trading-company.md). Hauls between
-holds. The hauler is paid out of the box. The company keeps 10%. It is not
-the East Empire Company.
+holds. The hauler is paid out of the box. The company keeps 10%.
 
 [Carriages and ferries](systems/carriages.md). How you travel with fast
 travel off. A fade, not a ride that has to stay in sync.

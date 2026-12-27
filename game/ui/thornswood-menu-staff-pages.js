@@ -145,9 +145,8 @@
         pid && K.staffHas('record') && K.press('Record', function () { K.staffOpen('record', {pid: pid, find: '#' + pid, days: 365}, {}); })];
     }
   });
-  K.css('#' + K.ID + '.staff-page>.panel>.body>*+*{margin-top:12px}');
   K.page({
-    name: 'staff-pages', rootClass: function () { return mine(K.tabOf(S.tab)) ? 'staff-page' : ''; }, views: {'from:staff-people': view},
+    name: 'staff-pages', views: {'from:staff-people': view},
     drawnFrom: function (t) {
       var p = mine(t) && pages[t.page];
       return p ? {data: [p.got && p.got.at, p.also && p.also()]} : null;

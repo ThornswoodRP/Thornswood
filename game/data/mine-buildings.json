@@ -6,24 +6,25 @@
     "4346:Dawnguard.esm"
    ],
    "ores": {
+    "Corundum Ore": 1,
+    "Moonstone Ore": 1,
     "Shellbug Chitin": 1
    },
-   "veins": 1
+   "veins": 3
   },
   "1382e:Skyrim.esm": {
    "name": "Redbelly Mine",
    "onTheWayIn": [],
    "ores": {
-    "Ebony Ore": 3
+    "Gold Ore": 3
    },
    "veins": 3
   },
   "13901:Skyrim.esm": {
-   "disabled": 7,
    "name": "Steamscorch Mine",
    "onTheWayIn": [],
    "ores": {
-    "Malachite Ore": 7
+    "Moonstone Ore": 7
    },
    "veins": 7
   },
@@ -39,9 +40,10 @@
    "name": "Fenn's Gulch Mine",
    "onTheWayIn": [],
    "ores": {
-    "Silver Ore": 1
+    "Iron Ore": 1,
+    "Silver Ore": 2
    },
-   "veins": 1
+   "veins": 3
   },
   "13a8a:Skyrim.esm": {
    "name": "Goldenrock Mine",
@@ -52,29 +54,36 @@
    "veins": 4
   },
   "140a:Dawnguard.esm": {
-   "disabled": 1,
    "name": "Arkngthamz",
    "onTheWayIn": [],
    "ores": {
+    "Corundum Ore": 4,
     "Ebony Ore": 2,
-    "Quicksilver Ore": 1
+    "Gold Ore": 1,
+    "Iron Ore": 11,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 2,
+    "Silver Ore": 2
    },
-   "veins": 3
+   "veins": 23
   },
   "142e2:Dragonborn.esm": {
    "name": "Benkongerike",
    "onTheWayIn": [],
    "ores": {
-    "Silver Ore": 4
+    "Gold Ore": 1,
+    "Iron Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 5
    },
-   "veins": 4
+   "veins": 8
   },
   "142ed:Dragonborn.esm": {
    "name": "White Ridge Barrow",
    "onTheWayIn": [],
    "ores": {
-    "Heart Stone": 2,
-    "Ruby": 4
+    "Diamond": 4,
+    "Heart Stone": 2
    },
    "veins": 6
   },
@@ -88,13 +97,12 @@
    "veins": 4
   },
   "142f1:Dragonborn.esm": {
-   "disabled": 4,
    "name": "Nchardak Great Chamber",
    "onTheWayIn": [
     "34fd2:Dragonborn.esm"
    ],
    "ores": {
-    "Malachite Ore": 4
+    "Gold Ore": 4
    },
    "veins": 4
   },
@@ -110,18 +118,31 @@
    "name": "Frossel",
    "onTheWayIn": [],
    "ores": {
-    "Gold Ore": 5
+    "Gold Ore": 6,
+    "Iron Ore": 2,
+    "Silver Ore": 1
    },
-   "veins": 5
+   "veins": 9
   },
   "142f8:Dragonborn.esm": {
    "name": "Fort Frostmoth",
    "onTheWayIn": [],
    "ores": {
-    "Heart Stone": 2,
-    "Ruby": 3
+    "Garnet": 3,
+    "Heart Stone": 2
    },
    "veins": 5
+  },
+  "142fb:Dragonborn.esm": {
+   "name": "Castle Karstaag Caverns",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 2
+   },
+   "veins": 6
   },
   "142fc:Dragonborn.esm": {
    "name": "Raven Rock Mine",
@@ -137,25 +158,63 @@
    "name": "Steepfall Burrow",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 1
+    "Corundum Ore": 3,
+    "Gold Ore": 1,
+    "Iron Ore": 7,
+    "Orichalcum Ore": 1
    },
-   "veins": 1
+   "veins": 12
   },
   "151f3:Skyrim.esm": {
    "name": "Soljund's Sinkhole",
    "onTheWayIn": [],
    "ores": {
-    "Moonstone Ore": 5
+    "Iron Ore": 1,
+    "Moonstone Ore": 5,
+    "Silver Ore": 1
    },
-   "veins": 5
+   "veins": 7
+  },
+  "151f4:Skyrim.esm": {
+   "name": "Yngvild",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 3,
+    "Gold Ore": 1,
+    "Iron Ore": 14,
+    "Moonstone Ore": 1,
+    "Silver Ore": 2
+   },
+   "veins": 21
+  },
+  "151f5:Skyrim.esm": {
+   "name": "Yngol Barrow",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Iron Ore": 4
+   },
+   "veins": 6
+  },
+  "151f6:Skyrim.esm": {
+   "name": "Wolfskull Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 1,
+    "Iron Ore": 4,
+    "Orichalcum Ore": 1
+   },
+   "veins": 6
   },
   "151f9:Skyrim.esm": {
    "name": "White River Watch",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Corundum Ore": 2,
+    "Iron Ore": 5,
+    "Silver Ore": 1
    },
-   "veins": 1
+   "veins": 8
   },
   "151fb:Skyrim.esm": {
    "name": "Volunruud",
@@ -169,10 +228,25 @@
    "name": "Tolvald's Cave",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 2,
+    "Corundum Ore": 1,
+    "Iron Ore": 4,
+    "Orichalcum Ore": 1,
     "Silver Ore": 1
    },
-   "veins": 3
+   "veins": 7
+  },
+  "15206:Skyrim.esm": {
+   "name": "Stillborn Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 7,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 12
   },
   "1520a:Skyrim.esm": {
    "name": "Sleeping Tree Cave",
@@ -182,22 +256,71 @@
    },
    "veins": 1
   },
+  "15211:Skyrim.esm": {
+   "name": "Silent Moons Camp",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 3
+   },
+   "veins": 3
+  },
+  "15215:Skyrim.esm": {
+   "name": "Shrouded Grove Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Orichalcum Ore": 1
+   },
+   "veins": 3
+  },
+  "1521c:Skyrim.esm": {
+   "name": "Shimmermist Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Iron Ore": 2,
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 6
+  },
   "15220:Skyrim.esm": {
    "name": "Saarthal Excavation",
    "onTheWayIn": [],
    "ores": {
+    "Corundum Ore": 1,
     "Gold Ore": 1,
-    "Iron Ore": 2
+    "Iron Ore": 4
    },
-   "veins": 3
+   "veins": 6
+  },
+  "15223:Skyrim.esm": {
+   "name": "Rimerock Burrow",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 3
+   },
+   "veins": 4
+  },
+  "15224:Skyrim.esm": {
+   "name": "Redoran's Retreat",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 3
+   },
+   "veins": 4
   },
   "15226:Skyrim.esm": {
    "name": "Reachwater Rock",
    "onTheWayIn": [],
    "ores": {
-    "Orichalcum Ore": 1
+    "Gold Ore": 2,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 1
+   "veins": 4
   },
   "15227:Skyrim.esm": {
    "name": "Reachcliff Cave",
@@ -208,21 +331,43 @@
    "veins": 1
   },
   "1522c:Skyrim.esm": {
-   "disabled": 1,
    "name": "Purewater Run",
    "onTheWayIn": [],
    "ores": {
-    "Quicksilver Ore": 1
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 1
+   "veins": 3
   },
   "15230:Skyrim.esm": {
    "name": "Pinepeak Cavern",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 1
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
+    "Orichalcum Ore": 1
    },
-   "veins": 1
+   "veins": 3
+  },
+  "15231:Skyrim.esm": {
+   "name": "Pinemoon Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 3,
+    "Moonstone Ore": 1
+   },
+   "veins": 5
+  },
+  "15233:Skyrim.esm": {
+   "name": "Orotheim",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Iron Ore": 2
+   },
+   "veins": 4
   },
   "15237:Skyrim.esm": {
    "name": "Nchuand-Zel Excavation Site",
@@ -241,30 +386,70 @@
    },
    "veins": 7
   },
+  "1523d:Skyrim.esm": {
+   "name": "Mzinchaleft",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 2
+   },
+   "veins": 2
+  },
   "1523f:Skyrim.esm": {
    "name": "Mzulft",
    "onTheWayIn": [],
    "ores": {
+    "Large Dwemer Plate Metal": 4,
     "Moonstone Ore": 3
    },
-   "veins": 3
+   "veins": 7
   },
   "15251:Skyrim.esm": {
    "name": "Lost Knife Cave",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 3
+    "Corundum Ore": 3,
+    "Iron Ore": 8,
+    "Silver Ore": 1
    },
-   "veins": 3
+   "veins": 12
   },
   "15253:Skyrim.esm": {
-   "disabled": 1,
    "name": "Lost Echo Cave",
    "onTheWayIn": [],
    "ores": {
-    "Quicksilver Ore": 1
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 4
    },
-   "veins": 1
+   "veins": 7
+  },
+  "15257:Skyrim.esm": {
+   "name": "Raldbthar",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 3
+   },
+   "veins": 3
+  },
+  "1525d:Skyrim.esm": {
+   "name": "Honeystrand Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
+  "1525f:Skyrim.esm": {
+   "name": "Hob's Fall Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Iron Ore": 7,
+    "Orichalcum Ore": 1
+   },
+   "veins": 10
   },
   "15261:Skyrim.esm": {
    "name": "Hillgrund's Tomb",
@@ -278,17 +463,50 @@
    "name": "Halldir's Cairn",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 2
+    "Corundum Ore": 2,
+    "Iron Ore": 7,
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 2
+   "veins": 11
+  },
+  "15268:Skyrim.esm": {
+   "name": "Haemar's Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 6,
+    "Orichalcum Ore": 1
+   },
+   "veins": 10
+  },
+  "15269:Skyrim.esm": {
+   "name": "Guldun Rock Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
+    "Orichalcum Ore": 1
+   },
+   "veins": 3
   },
   "1526b:Skyrim.esm": {
    "name": "Greywater Grotto",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 1,
+    "Corundum Ore": 2,
     "Gold Ore": 1,
     "Iron Ore": 1
+   },
+   "veins": 4
+  },
+  "1526c:Skyrim.esm": {
+   "name": "Graywinter Watch",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 2
    },
    "veins": 3
   },
@@ -296,25 +514,61 @@
    "name": "Gloomreach Cavern",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 3
+    "Corundum Ore": 3,
+    "Gold Ore": 1,
+    "Iron Ore": 3,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 3
+   "veins": 10
   },
   "1526e:Skyrim.esm": {
    "name": "Glenmoril Coven",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 5,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 8
+  },
+  "1526f:Skyrim.esm": {
+   "name": "Movarth's Lair",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 3,
+    "Iron Ore": 10,
+    "Orichalcum Ore": 1
+   },
+   "veins": 16
+  },
+  "15274:Skyrim.esm": {
+   "name": "Frostflow Lighthouse",
    "onTheWayIn": [],
    "ores": {
     "Iron Ore": 1
    },
    "veins": 1
   },
-  "1526f:Skyrim.esm": {
-   "name": "Movarth's Lair",
+  "1527e:Skyrim.esm": {
+   "name": "Forsaken Cave",
    "onTheWayIn": [],
    "ores": {
+    "Corundum Ore": 2,
     "Iron Ore": 2
    },
-   "veins": 2
+   "veins": 4
+  },
+  "15281:Skyrim.esm": {
+   "name": "Sea Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
   },
   "1528a:Skyrim.esm": {
    "name": "Dushnikh Mine",
@@ -323,6 +577,18 @@
     "Orichalcum Ore": 7
    },
    "veins": 7
+  },
+  "15290:Skyrim.esm": {
+   "name": "Duskglow Crevice",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 5,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 9
   },
   "15294:Skyrim.esm": {
    "name": "Northwind Mine",
@@ -336,34 +602,60 @@
    "name": "Darkshade",
    "onTheWayIn": [],
    "ores": {
-    "Gold Ore": 3
+    "Corundum Ore": 1,
+    "Gold Ore": 3,
+    "Iron Ore": 3,
+    "Silver Ore": 1
    },
-   "veins": 3
+   "veins": 8
+  },
+  "1529c:Skyrim.esm": {
+   "name": "Deepwood Redoubt",
+   "onTheWayIn": [],
+   "ores": {
+    "Moonstone Ore": 1
+   },
+   "veins": 1
   },
   "152a0:Skyrim.esm": {
    "name": "Crystaldrift Cave",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1,
+    "Iron Ore": 2,
     "Moonstone Ore": 1
    },
-   "veins": 2
+   "veins": 3
   },
   "152a2:Skyrim.esm": {
    "name": "Clearspring Cave",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Gold Ore": 1,
+    "Iron Ore": 2
    },
-   "veins": 1
+   "veins": 3
+  },
+  "152a5:Skyrim.esm": {
+   "name": "Cragslane Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 4,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 1
+   },
+   "veins": 6
   },
   "152a7:Skyrim.esm": {
    "name": "Cronvangr Cave",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 7,
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 1
+   "veins": 11
   },
   "152a8:Skyrim.esm": {
    "name": "Cragwallow Slope",
@@ -385,31 +677,52 @@
    },
    "veins": 4
   },
+  "152ad:Skyrim.esm": {
+   "name": "Bruca's Leap Redoubt",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
   "152ae:Skyrim.esm": {
    "name": "Brood Cavern",
    "onTheWayIn": [],
    "ores": {
     "Corundum Ore": 1,
-    "Iron Ore": 1
+    "Iron Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 2
+   "veins": 3
   },
   "152b0:Skyrim.esm": {
    "name": "Broken Helm Hollow",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 2
+    "Corundum Ore": 2,
+    "Iron Ore": 1
    },
-   "veins": 2
+   "veins": 3
   },
   "152b7:Skyrim.esm": {
-   "disabled": 3,
    "name": "Blind Cliff Bastion",
    "onTheWayIn": [],
    "ores": {
-    "Quicksilver Ore": 3
+    "Silver Ore": 3
    },
    "veins": 3
+  },
+  "152ba:Skyrim.esm": {
+   "name": "Bleakcoast Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 2,
+    "Silver Ore": 1
+   },
+   "veins": 4
   },
   "152be:Skyrim.esm": {
    "name": "Avanchnzel",
@@ -423,17 +736,28 @@
    "name": "Ansilvund Excavation",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Corundum Ore": 3,
+    "Iron Ore": 8,
+    "Orichalcum Ore": 1
    },
-   "veins": 1
+   "veins": 12
+  },
+  "152c3:Skyrim.esm": {
+   "name": "Alftand Glacial Ruins",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 3
+   },
+   "veins": 3
   },
   "161e7:Skyrim.esm": {
    "name": "Whistling Mine",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 2
+    "Iron Ore": 2,
+    "Silver Ore": 1
    },
-   "veins": 2
+   "veins": 3
   },
   "161f5:Skyrim.esm": {
    "name": "Left Hand Mine",
@@ -455,8 +779,8 @@
    "name": "Gloombound Mine",
    "onTheWayIn": [],
    "ores": {
-    "Ebony Ore": 16,
-    "Iron Ore": 6
+    "Iron Ore": 6,
+    "Moonstone Ore": 16
    },
    "veins": 22
   },
@@ -464,18 +788,21 @@
    "name": "Cidhna Mine",
    "onTheWayIn": [],
    "ores": {
+    "Iron Ore": 1,
     "Silver Ore": 6
    },
-   "veins": 6
+   "veins": 7
   },
   "16ea1:Skyrim.esm": {
    "name": "Bloodlet Throne",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1,
+    "Corundum Ore": 1,
+    "Iron Ore": 7,
+    "Orichalcum Ore": 1,
     "Silver Ore": 1
    },
-   "veins": 2
+   "veins": 10
   },
   "17b6a:Dragonborn.esm": {
    "name": "Hrothmund's Barrow",
@@ -524,10 +851,12 @@
     "15251:Skyrim.esm"
    ],
    "ores": {
-    "Corundum Ore": 2,
-    "Gold Ore": 1
+    "Corundum Ore": 3,
+    "Gold Ore": 1,
+    "Iron Ore": 3,
+    "Moonstone Ore": 1
    },
-   "veins": 3
+   "veins": 8
   },
   "1a7a8:Dragonborn.esm": {
    "name": "Benkongerike Great Hall",
@@ -547,14 +876,37 @@
    },
    "veins": 9
   },
+  "1ba33:SkyrimSewers.esp": {
+   "name": "Goblin's Causeway",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 1
+   },
+   "veins": 1
+  },
+  "1bbfb:Dragonborn.esm": {
+   "name": "Bristleback Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Gold Ore": 2,
+    "Iron Ore": 3,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 8
+  },
   "1c080:Dragonborn.esm": {
    "name": "Damphall Mine",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1,
-    "Silver Ore": 2
+    "Corundum Ore": 1,
+    "Gold Ore": 2,
+    "Iron Ore": 6,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 5
    },
-   "veins": 3
+   "veins": 15
   },
   "1f358:Skyrim.esm": {
    "name": "Ansilvund Burial Chambers",
@@ -566,15 +918,126 @@
    },
    "veins": 1
   },
+  "1fc66:Skyrim.esm": {
+   "name": "Shimmermist Grotto",
+   "onTheWayIn": [
+    "1521c:Skyrim.esm"
+   ],
+   "ores": {
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 5
+   },
+   "veins": 7
+  },
+  "200000:Thornswood-Content.esp": {
+   "name": "Redbelly Mine",
+   "onTheWayIn": [],
+   "ores": {
+    "Ebony Ore": 3
+   },
+   "veins": 3
+  },
+  "20c000:Thornswood-Content.esp": {
+   "name": "Chillwind Depths",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1,
+    "Orichalcum Ore": 2
+   },
+   "veins": 3
+  },
+  "210000:Thornswood-Content.esp": {
+   "name": "Harmugstahl",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "21c000:Thornswood-Content.esp": {
+   "name": "Geirmund's Hall",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "220000:Thornswood-Content.esp": {
+   "name": "Geirmund's Hall",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "227b9:Skyrim.esm": {
+   "name": "Yngvild Throne Room",
+   "onTheWayIn": [
+    "151f4:Skyrim.esm"
+   ],
+   "ores": {
+    "Corundum Ore": 2,
+    "Iron Ore": 4
+   },
+   "veins": 6
+  },
+  "22c000:Thornswood-Content.esp": {
+   "name": "Bleak Falls Sanctum",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "22c001:Thornswood-Content.esp": {
+   "name": "Bleak Falls Temple",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
   "22f53:Skyrim.esm": {
-   "disabled": 1,
    "name": "Forelhost Crypt",
    "onTheWayIn": [],
    "ores": {
-    "Gold Ore": 1,
-    "Quicksilver Ore": 1
+    "Corundum Ore": 1,
+    "Gold Ore": 1
    },
    "veins": 2
+  },
+  "230000:Thornswood-Content.esp": {
+   "name": "Bleak Falls Sanctum",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "230001:Thornswood-Content.esp": {
+   "name": "Bleak Falls Temple",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "234000:Thornswood-Content.esp": {
+   "name": "Bleak Falls Sanctum",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "234001:Thornswood-Content.esp": {
+   "name": "Bleak Falls Temple",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
+   },
+   "veins": 1
   },
   "2471a:Skyrim.esm": {
    "name": "Volskygge Passages",
@@ -594,37 +1057,191 @@
    },
    "veins": 1
   },
-  "26e93:Dragonborn.esm": {
-   "disabled": 1,
-   "name": "Glacial Cave",
+  "25195:Skyrim.esm": {
+   "name": "Abandoned Cave",
    "onTheWayIn": [],
    "ores": {
-    "Malachite Ore": 1
+    "Iron Ore": 1
    },
    "veins": 1
   },
+  "260000:Thornswood-Content.esp": {
+   "name": "Brittleshin Pass",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2
+   },
+   "veins": 2
+  },
+  "264000:Thornswood-Content.esp": {
+   "name": "Brittleshin Pass",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2
+   },
+   "veins": 2
+  },
+  "268000:Thornswood-Content.esp": {
+   "name": "Cold Rock Pass",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2
+   },
+   "veins": 2
+  },
+  "26c000:Thornswood-Content.esp": {
+   "name": "Cold Rock Pass",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2
+   },
+   "veins": 2
+  },
+  "26e93:Dragonborn.esm": {
+   "name": "Glacial Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 1
+   },
+   "veins": 1
+  },
+  "270000:Thornswood-Content.esp": {
+   "name": "Cold Rock Pass",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2
+   },
+   "veins": 2
+  },
+  "274000:Thornswood-Content.esp": {
+   "name": "Movarth's Lair",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2
+   },
+   "veins": 2
+  },
   "275d8:Skyrim.esm": {
-   "disabled": 1,
    "name": "Tolvald's Crossing",
    "onTheWayIn": [
     "15201:Skyrim.esm"
    ],
    "ores": {
-    "Moonstone Ore": 1,
-    "Quicksilver Ore": 1
+    "Corundum Ore": 4,
+    "Iron Ore": 8,
+    "Moonstone Ore": 3,
+    "Silver Ore": 1
    },
-   "veins": 2
+   "veins": 16
   },
   "275d9:Skyrim.esm": {
-   "disabled": 1,
    "name": "Tolvald's Gap",
    "onTheWayIn": [
     "15201:Skyrim.esm"
    ],
    "ores": {
-    "Quicksilver Ore": 1
+    "Corundum Ore": 3,
+    "Gold Ore": 1,
+    "Iron Ore": 4,
+    "Orichalcum Ore": 2
+   },
+   "veins": 10
+  },
+  "278000:Thornswood-Content.esp": {
+   "name": "Movarth's Lair",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2
+   },
+   "veins": 2
+  },
+  "27c000:Thornswood-Content.esp": {
+   "name": "Movarth's Lair",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2
+   },
+   "veins": 2
+  },
+  "27f1a:Skyrim.esm": {
+   "name": "Reeking Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 1
    },
    "veins": 1
+  },
+  "28c000:Thornswood-Content.esp": {
+   "name": "Brood Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1
+   },
+   "veins": 2
+  },
+  "290000:Thornswood-Content.esp": {
+   "name": "Brood Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1
+   },
+   "veins": 2
+  },
+  "294000:Thornswood-Content.esp": {
+   "name": "Brood Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1
+   },
+   "veins": 2
+  },
+  "2b4000:Thornswood-Content.esp": {
+   "name": "Frostmere Crypt",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
+  "2b8000:Thornswood-Content.esp": {
+   "name": "Frostmere Crypt",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
+  "2bc000:Thornswood-Content.esp": {
+   "name": "Frostmere Crypt",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
+  "2c0000:Thornswood-Content.esp": {
+   "name": "Ironbind Barrow",
+   "onTheWayIn": [],
+   "ores": {
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 2
+  },
+  "2c4000:Thornswood-Content.esp": {
+   "name": "Ironbind Barrow",
+   "onTheWayIn": [],
+   "ores": {
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 2
   },
   "2c778:Skyrim.esm": {
    "name": "Iron-Breaker Mine",
@@ -658,9 +1275,11 @@
     "152a7:Skyrim.esm"
    ],
    "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
     "Moonstone Ore": 1
    },
-   "veins": 1
+   "veins": 3
   },
   "2e760:Skyrim.esm": {
    "name": "Rockwallow Mine",
@@ -670,14 +1289,99 @@
    },
    "veins": 4
   },
+  "2ec001:Thornswood-Content.esp": {
+   "name": "Labyrinthian Thoroughfare",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 2
+   },
+   "veins": 2
+  },
+  "2f0001:Thornswood-Content.esp": {
+   "name": "Labyrinthian Thoroughfare",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 2
+   },
+   "veins": 2
+  },
+  "2f4001:Thornswood-Content.esp": {
+   "name": "Labyrinthian Thoroughfare",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 2
+   },
+   "veins": 2
+  },
+  "2f8001:Thornswood-Content.esp": {
+   "name": "Labyrinthian Thoroughfare",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 2
+   },
+   "veins": 2
+  },
   "30442:Skyrim.esm": {
-   "disabled": 1,
    "name": "Bthardamz Arcanex",
    "onTheWayIn": [],
    "ores": {
-    "Quicksilver Ore": 1
+    "Silver Ore": 1
    },
    "veins": 1
+  },
+  "308001:Thornswood-Content.esp": {
+   "name": "Fort Fellhammer Mines",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 10
+   },
+   "veins": 10
+  },
+  "30c000:Thornswood-Content.esp": {
+   "name": "Dimhollow Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Malachite Ore": 8
+   },
+   "veins": 8
+  },
+  "310000:Thornswood-Content.esp": {
+   "name": "Dimhollow Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Malachite Ore": 8
+   },
+   "veins": 8
+  },
+  "314000:Thornswood-Content.esp": {
+   "name": "Dimhollow Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Malachite Ore": 8
+   },
+   "veins": 8
+  },
+  "31c000:Thornswood-Content.esp": {
+   "name": "Dimhollow Cavern",
+   "onTheWayIn": [],
+   "ores": {
+    "Malachite Ore": 8
+   },
+   "veins": 8
+  },
+  "33779:Skyrim.esm": {
+   "name": "Gloomreach Hive",
+   "onTheWayIn": [
+    "1526d:Skyrim.esm"
+   ],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 4,
+    "Orichalcum Ore": 3,
+    "Silver Ore": 2
+   },
+   "veins": 12
   },
   "3377b:Dragonborn.esm": {
    "name": "Broken Tusk Mine",
@@ -687,6 +1391,27 @@
     "Heart Stone": 2
    },
    "veins": 3
+  },
+  "35299:Skyrim.esm": {
+   "name": "Sightless Pit",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 5,
+    "Moonstone Ore": 1
+   },
+   "veins": 8
+  },
+  "3538d:Skyrim.esm": {
+   "name": "Bonechill Passage",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 1
+   },
+   "veins": 4
   },
   "35604:Skyrim.esm": {
    "name": "Ironbind Barrow",
@@ -714,13 +1439,11 @@
    "veins": 2
   },
   "36798:Dragonborn.esm": {
-   "disabled": 2,
    "name": "Altar of Thrond Cave",
    "onTheWayIn": [],
    "ores": {
     "Moonstone Ore": 1,
-    "Quicksilver Ore": 2,
-    "Silver Ore": 1
+    "Silver Ore": 3
    },
    "veins": 4
   },
@@ -728,15 +1451,36 @@
    "name": "Bleak Falls Sanctum",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Gold Ore": 1,
+    "Iron Ore": 5,
+    "Orichalcum Ore": 1
    },
-   "veins": 1
+   "veins": 7
   },
   "371de:Skyrim.esm": {
    "name": "Bleak Falls Temple",
    "onTheWayIn": [],
    "ores": {
     "Iron Ore": 1
+   },
+   "veins": 1
+  },
+  "37b76:Skyrim.esm": {
+   "name": "Avanchnzel Animoncultory",
+   "onTheWayIn": [
+    "152be:Skyrim.esm"
+   ],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
+  },
+  "37d7:Dawnguard.esm": {
+   "name": "Swindler's Den",
+   "noDoorRoad": true,
+   "onTheWayIn": [],
+   "ores": {
+    "Shellbug Chitin": 1
    },
    "veins": 1
   },
@@ -749,13 +1493,15 @@
    "veins": 3
   },
   "3bf0:Dawnguard.esm": {
-   "disabled": 4,
    "name": "Ruunvald Excavation",
    "onTheWayIn": [],
    "ores": {
-    "Malachite Ore": 4
+    "Corundum Ore": 3,
+    "Gold Ore": 5,
+    "Iron Ore": 8,
+    "Silver Ore": 2
    },
-   "veins": 4
+   "veins": 18
   },
   "3c7f5:Dragonborn.esm": {
    "name": "White Ridge Sanctum",
@@ -769,26 +1515,36 @@
    "name": "Chillwind Depths",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1,
-    "Orichalcum Ore": 2
+    "Corundum Ore": 4,
+    "Gold Ore": 2,
+    "Iron Ore": 11,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 3
    },
-   "veins": 3
+   "veins": 21
   },
   "41777:Skyrim.esm": {
    "name": "Swindler's Den",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Corundum Ore": 3,
+    "Iron Ore": 5,
+    "Orichalcum Ore": 1
    },
-   "veins": 1
+   "veins": 9
   },
   "4346:Dawnguard.esm": {
    "name": "Darkfall Cave",
    "onTheWayIn": [],
    "ores": {
-    "Moonstone Ore": 2
+    "Corundum Ore": 1,
+    "Gold Ore": 2,
+    "Iron Ore": 6,
+    "Moonstone Ore": 2,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 4
    },
-   "veins": 2
+   "veins": 16
   },
   "43fab:Skyrim.esm": {
    "name": "Halted Stream Camp",
@@ -800,14 +1556,13 @@
    "veins": 17
   },
   "4401b:Skyrim.esm": {
-   "disabled": 2,
    "name": "Druadach Redoubt Cave",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1,
-    "Quicksilver Ore": 2
+    "Iron Ore": 2,
+    "Silver Ore": 2
    },
-   "veins": 3
+   "veins": 4
   },
   "446bf:Skyrim.esm": {
    "name": "Fort Fellhammer Mines",
@@ -817,16 +1572,30 @@
    },
    "veins": 10
   },
+  "466cb:Skyrim.esm": {
+   "name": "Irkngthand Sanctuary",
+   "onTheWayIn": [
+    "54226:Skyrim.esm"
+   ],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 2
+   },
+   "veins": 3
+  },
   "471dc:Skyrim.esm": {
-   "disabled": 1,
    "name": "Frostflow Abyss",
    "onTheWayIn": [
     "15274:Skyrim.esm"
    ],
    "ores": {
-    "Quicksilver Ore": 1
+    "Corundum Ore": 3,
+    "Gold Ore": 1,
+    "Iron Ore": 9,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 1
+   "veins": 15
   },
   "4761b:Skyrim.esm": {
    "name": "Treva's Watch Escape Tunnel",
@@ -836,45 +1605,82 @@
    },
    "veins": 1
   },
+  "480ff:SkyrimSewers.esp": {
+   "name": "Dragonsreach Substructure",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 3
+   },
+   "veins": 3
+  },
   "4b8fb:Skyrim.esm": {
    "name": "Stony Creek Cave",
    "onTheWayIn": [],
    "ores": {
+    "Gold Ore": 1,
+    "Iron Ore": 1,
     "Moonstone Ore": 2
    },
-   "veins": 2
+   "veins": 4
+  },
+  "527f2:Skyrim.esm": {
+   "name": "Irkngthand Slave Pens",
+   "onTheWayIn": [
+    "52cb5:Skyrim.esm",
+    "7614c:Skyrim.esm"
+   ],
+   "ores": {
+    "Iron Ore": 4,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 7
   },
   "52feb:Skyrim.esm": {
    "name": "Kagrenzel",
    "onTheWayIn": [],
    "ores": {
-    "Moonstone Ore": 1
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 4,
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
    },
-   "veins": 1
+   "veins": 8
+  },
+  "54226:Skyrim.esm": {
+   "name": "Bronze Water Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 2
+   },
+   "veins": 3
   },
   "54b6f:Skyrim.esm": {
    "name": "Mzulft Aedrome",
    "onTheWayIn": [],
    "ores": {
+    "Large Dwemer Plate Metal": 4,
     "Moonstone Ore": 1
    },
-   "veins": 1
+   "veins": 5
   },
   "54b70:Skyrim.esm": {
    "name": "Mzulft Boilery",
    "onTheWayIn": [],
    "ores": {
+    "Large Dwemer Plate Metal": 4,
     "Moonstone Ore": 3
    },
-   "veins": 3
+   "veins": 7
   },
   "54d0e:Skyrim.esm": {
-   "disabled": 1,
    "name": "Cold Rock Pass",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 2,
-    "Quicksilver Ore": 1
+    "Corundum Ore": 3
    },
    "veins": 3
   },
@@ -890,17 +1696,87 @@
    "name": "Lost Prospect Mine",
    "onTheWayIn": [],
    "ores": {
-    "Gold Ore": 3
+    "Gold Ore": 4,
+    "Iron Ore": 2,
+    "Orichalcum Ore": 1
    },
-   "veins": 3
+   "veins": 7
+  },
+  "56c1b:Skyrim.esm": {
+   "name": "Alftand Animonculory",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
+  },
+  "571b4:Skyrim.esm": {
+   "name": "Nchuand-Zel Armory",
+   "onTheWayIn": [
+    "55215:Skyrim.esm"
+   ],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
   },
   "5734:Dawnguard.esm": {
    "name": "Aetherium Forge",
    "onTheWayIn": [],
    "ores": {
+    "Large Dwemer Plate Metal": 4,
     "Silver Ore": 2
    },
+   "veins": 6
+  },
+  "58663:Skyrim.esm": {
+   "name": "Mzinchaleft Gatehouse",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 2
+   },
    "veins": 2
+  },
+  "58b4c:Skyrim.esm": {
+   "name": "Nchuand-Zel Control",
+   "onTheWayIn": [
+    "55215:Skyrim.esm"
+   ],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
+  },
+  "58b4d:Skyrim.esm": {
+   "name": "Nchuand-Zel Quarters",
+   "onTheWayIn": [
+    "55215:Skyrim.esm"
+   ],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
+  },
+  "597d4:Skyrim.esm": {
+   "name": "Markarth Ruins",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Gold Ore": 1,
+    "Iron Ore": 2,
+    "Moonstone Ore": 1,
+    "Silver Ore": 2
+   },
+   "veins": 7
+  },
+  "5c483:Skyrim.esm": {
+   "name": "Greenwall Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 1,
+    "Iron Ore": 2
+   },
+   "veins": 3
   },
   "5eab:Dawnguard.esm": {
    "name": "Redwater Den",
@@ -919,13 +1795,82 @@
    },
    "veins": 1
   },
+  "65ab5:Skyrim.esm": {
+   "name": "Cellar",
+   "onTheWayIn": [
+    "198e2:Skyrim.esm"
+   ],
+   "ores": {
+    "Gold Ore": 1,
+    "Iron Ore": 2,
+    "Moonstone Ore": 1
+   },
+   "veins": 4
+  },
+  "67f2a:Skyrim.esm": {
+   "name": "Snapleg Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Iron Ore": 5,
+    "Moonstone Ore": 1
+   },
+   "veins": 8
+  },
   "681dd:Skyrim.esm": {
    "name": "Boulderfall Cave",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 1
+    "Corundum Ore": 1,
+    "Iron Ore": 1,
+    "Orichalcum Ore": 1
+   },
+   "veins": 3
+  },
+  "69858:Skyrim.esm": {
+   "name": "Alftand Ruined Tower",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
+  },
+  "6e2ac:Skyrim.esm": {
+   "name": "Mor Khazgur Cellar",
+   "onTheWayIn": [],
+   "ores": {
+    "Gold Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
+  "7614c:Skyrim.esm": {
+   "name": "Irkngthand Grand Cavern",
+   "onTheWayIn": [
+    "52cb5:Skyrim.esm"
+   ],
+   "ores": {
+    "Large Dwemer Plate Metal": 1
    },
    "veins": 1
+  },
+  "778f1:Skyrim.esm": {
+   "name": "Robber's Cove",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Orichalcum Ore": 1
+   },
+   "veins": 3
+  },
+  "78124:Skyrim.esm": {
+   "name": "Raldbthar Deep Market",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
   },
   "79f9f:Skyrim.esm": {
    "name": "Knifepoint Mine",
@@ -940,17 +1885,35 @@
    "name": "Uttering Hills Cave",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 1
+    "Corundum Ore": 2,
+    "Iron Ore": 1
    },
-   "veins": 1
+   "veins": 3
   },
   "81dec:Skyrim.esm": {
    "name": "Brittleshin Pass",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 2
+    "Corundum Ore": 2,
+    "Iron Ore": 4,
+    "Silver Ore": 1
    },
-   "veins": 2
+   "veins": 7
+  },
+  "8482:Dawnguard.esm": {
+   "name": "Darkfall Grotto",
+   "onTheWayIn": [
+    "4346:Dawnguard.esm"
+   ],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 2,
+    "Moonstone Ore": 1,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 8
   },
   "8995:Dawnguard.esm": {
    "name": "Sharpslope Cave",
@@ -958,9 +1921,11 @@
     "4346:Dawnguard.esm"
    ],
    "ores": {
+    "Corundum Ore": 1,
+    "Orichalcum Ore": 1,
     "Shellbug Chitin": 1
    },
-   "veins": 1
+   "veins": 3
   },
   "8b84d:Skyrim.esm": {
    "name": "Sunderstone Gorge",
@@ -970,6 +1935,15 @@
    },
    "veins": 4
   },
+  "8e52:Dawnguard.esm": {
+   "name": "Mossy Glen Cave",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Silver Ore": 1
+   },
+   "veins": 3
+  },
   "91872:Skyrim.esm": {
    "name": "Labyrinthian Thoroughfare",
    "onTheWayIn": [],
@@ -978,30 +1952,58 @@
    },
    "veins": 2
   },
-  "a5a71:Skyrim.esm": {
-   "name": "Geirmund's Hall",
+  "961ff:Skyrim.esm": {
+   "name": "The Chill",
    "onTheWayIn": [],
    "ores": {
     "Iron Ore": 1
    },
    "veins": 1
+  },
+  "9bde:Dawnguard.esm": {
+   "name": "Dead Drop Falls",
+   "onTheWayIn": [
+    "1dba:Dawnguard.esm"
+   ],
+   "ores": {
+    "Corundum Ore": 4,
+    "Gold Ore": 1,
+    "Iron Ore": 6,
+    "Moonstone Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 13
+  },
+  "a5a71:Skyrim.esm": {
+   "name": "Geirmund's Hall",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 9,
+    "Orichalcum Ore": 1,
+    "Silver Ore": 1
+   },
+   "veins": 14
   },
   "a87c5:Skyrim.esm": {
    "name": "Ravenscar Hollow",
    "onTheWayIn": [],
    "ores": {
     "Corundum Ore": 1,
-    "Iron Ore": 1
+    "Iron Ore": 2
    },
-   "veins": 2
+   "veins": 3
   },
   "a9194:Skyrim.esm": {
    "name": "Rebel's Cairn",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 1
+    "Corundum Ore": 1,
+    "Iron Ore": 3,
+    "Orichalcum Ore": 1
    },
-   "veins": 1
+   "veins": 5
   },
   "aa20c:Skyrim.esm": {
    "name": "Liar's Retreat",
@@ -1031,29 +2033,67 @@
    },
    "veins": 2
   },
+  "af227:Skyrim.esm": {
+   "name": "Dwarven Storeroom",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 4
+   },
+   "veins": 4
+  },
   "b6be6:Skyrim.esm": {
    "name": "Embershard Mine",
    "onTheWayIn": [],
    "ores": {
-    "Iron Ore": 8
+    "Iron Ore": 9
    },
-   "veins": 8
+   "veins": 9
   },
   "ba599:Skyrim.esm": {
    "name": "Broken Oar Grotto",
    "onTheWayIn": [],
    "ores": {
-    "Corundum Ore": 1,
-    "Iron Ore": 2,
-    "Silver Ore": 1
+    "Corundum Ore": 4,
+    "Gold Ore": 1,
+    "Iron Ore": 11,
+    "Silver Ore": 2
    },
-   "veins": 4
+   "veins": 18
+  },
+  "be46a:Skyrim.esm": {
+   "name": "Mzinchaleft Depths",
+   "onTheWayIn": [],
+   "ores": {
+    "Large Dwemer Plate Metal": 1
+   },
+   "veins": 1
+  },
+  "dbf12:Skyrim.esm": {
+   "name": "Mara's Eye Den",
+   "onTheWayIn": [],
+   "ores": {
+    "Iron Ore": 2,
+    "Moonstone Ore": 1
+   },
+   "veins": 3
   },
   "eb7:Dawnguard.esm": {
    "name": "Dimhollow Cavern",
    "onTheWayIn": [],
    "ores": {
+    "Iron Ore": 1,
     "Malachite Ore": 8
+   },
+   "veins": 9
+  },
+  "eb8:Dawnguard.esm": {
+   "name": "Dimhollow Crypt",
+   "onTheWayIn": [],
+   "ores": {
+    "Corundum Ore": 2,
+    "Gold Ore": 1,
+    "Iron Ore": 4,
+    "Silver Ore": 1
    },
    "veins": 8
   }
@@ -1061,16 +2101,16 @@
  "builtBy": "scripts/dev/Measure-MineBuildings.py",
  "calledAMineWithNoVein": {},
  "counts": {
-  "behindABuilding": 53,
-  "buildings": 121,
-  "disabled": 90,
-  "inBuildings": 448,
-  "noDoor": 22,
-  "openGround": 1202,
-  "placed": 1725,
+  "behindABuilding": 52,
+  "buildings": 222,
+  "disabled": 2,
+  "inBuildings": 1210,
+  "noDoor": 21,
+  "openGround": 1203,
+  "placed": 2486,
   "removedByLaterPlugin": 0,
-  "veinBases": 581,
-  "worldsBehindABuilding": 3
+  "veinBases": 588,
+  "worldsBehindABuilding": 2
  },
  "noDoor": {
   "27333:Dragonborn.esm": {
@@ -1080,10 +2120,6 @@
   "285c6:Dragonborn.esm": {
    "name": "DLC2 WarehouseSpiders",
    "veins": 14
-  },
-  "37d7:Dawnguard.esm": {
-   "name": "Swindler's Den",
-   "veins": 1
   },
   "42b5:Dawnguard.esm": {
    "name": "testl",
@@ -1105,8 +2141,15 @@
     "24cad:Dragonborn.esm"
    ]
   },
+  "151f4:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Yngvild",
+   "shuts": [
+    "227b9:Skyrim.esm"
+   ]
+  },
   "151f6:Skyrim.esm": {
-   "holdsVein": false,
+   "holdsVein": true,
    "name": "Wolfskull Cave",
    "shuts": [
     "ac5d2:Skyrim.esm"
@@ -1120,6 +2163,13 @@
     "275d9:Skyrim.esm"
    ]
   },
+  "1521c:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Shimmermist Cave",
+   "shuts": [
+    "1fc66:Skyrim.esm"
+   ]
+  },
   "15251:Skyrim.esm": {
    "holdsVein": true,
    "name": "Lost Knife Cave",
@@ -1127,15 +2177,22 @@
     "1a337:Skyrim.esm"
    ]
   },
+  "1526d:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Gloomreach Cavern",
+   "shuts": [
+    "33779:Skyrim.esm"
+   ]
+  },
   "15274:Skyrim.esm": {
-   "holdsVein": false,
+   "holdsVein": true,
    "name": "Frostflow Lighthouse",
    "shuts": [
     "471dc:Skyrim.esm"
    ]
   },
   "1529c:Skyrim.esm": {
-   "holdsVein": false,
+   "holdsVein": true,
    "name": "Deepwood Redoubt",
    "shuts": [
     "29ab7:Skyrim.esm"
@@ -1146,6 +2203,13 @@
    "name": "Cronvangr Cave",
    "shuts": [
     "2d5d1:Skyrim.esm"
+   ]
+  },
+  "152be:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Avanchnzel",
+   "shuts": [
+    "37b76:Skyrim.esm"
    ]
   },
   "152c0:Skyrim.esm": {
@@ -1162,11 +2226,19 @@
     "2d524:Skyrim.esm"
    ]
   },
+  "198e2:Skyrim.esm": {
+   "holdsVein": false,
+   "name": "Burguk's Longhouse",
+   "shuts": [
+    "65ab5:Skyrim.esm"
+   ]
+  },
   "1dba:Dawnguard.esm": {
    "holdsVein": false,
    "name": "Fort Dawnguard",
    "shuts": [
-    "181c8:Dawnguard.esm"
+    "181c8:Dawnguard.esm",
+    "9bde:Dawnguard.esm"
    ]
   },
   "270ab:Skyrim.esm": {
@@ -1188,22 +2260,47 @@
    "name": "Darkfall Cave",
    "shuts": [
     "10a8b:Dawnguard.esm",
+    "8482:Dawnguard.esm",
     "8995:Dawnguard.esm",
     "bb5:Dawnguard.esm"
    ]
   },
-  "9bde:Dawnguard.esm": {
+  "52cb5:Skyrim.esm": {
    "holdsVein": false,
+   "name": "Irkngthand Arcanex",
+   "shuts": [
+    "527f2:Skyrim.esm",
+    "7614c:Skyrim.esm"
+   ]
+  },
+  "54226:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Bronze Water Cave",
+   "shuts": [
+    "466cb:Skyrim.esm"
+   ]
+  },
+  "55215:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Nchuand-Zel",
+   "shuts": [
+    "571b4:Skyrim.esm",
+    "58b4c:Skyrim.esm",
+    "58b4d:Skyrim.esm"
+   ]
+  },
+  "7614c:Skyrim.esm": {
+   "holdsVein": true,
+   "name": "Irkngthand Grand Cavern",
+   "shuts": [
+    "527f2:Skyrim.esm"
+   ]
+  },
+  "9bde:Dawnguard.esm": {
+   "holdsVein": true,
    "name": "Dead Drop Falls",
    "shuts": [
     "181c8:Dawnguard.esm"
-   ]
-  },
-  "abd31:Skyrim.esm": {
-   "holdsVein": true,
-   "name": "Frostmere Crypt",
-   "shuts": [
-    "c97eb:Skyrim.esm"
    ]
   }
  },
@@ -1216,6 +2313,7 @@
   "EldergleamSanctuaryWorld": 1,
   "FallowstoneCaveWorldEnd": 4,
   "FallowstoneCaveWorldStart": 3,
+  "FrostmereCryptWorld": 1,
   "KarthspireRedoubtWorld": 3,
   "MossMotherCavernWorld": 2,
   "RedEagleRedoubtWorld": 1,
@@ -1235,12 +2333,11 @@
   "Sovngarde",
   "TestMeganWorld"
  ],
- "readFrom": "106 plugins in load order (names sha256 9418c4fa8f21)",
+ "readFrom": "106 plugins in load order (names sha256 e9e00c968dd2)",
  "whatAMineIs": "a building holding at least one placed reference whose base is in ORES_BY_BASE, which is exactly what mineOre lets a person work. A building is what BUILDING_BY_DOOR says, the one /claim takes.",
  "whatOpenGroundIs": "the worldspaces in openWorlds, any other worldspace with a road in that no one building sits on, and every worldspace in reachedByNoDoor. A worldspace whose every road in goes through one building is in worlds, with the buildings on that road.",
  "worlds": {
   "29ab7:Skyrim.esm": {
-   "disabled": 1,
    "edid": "DeepwoodRedoubtWorld",
    "name": "Deepwood Vale",
    "onTheWayIn": [
@@ -1248,37 +2345,24 @@
    ],
    "ores": {
     "Corundum Ore": 1,
-    "Quicksilver Ore": 1
+    "Silver Ore": 1
    },
    "veins": 2
   },
   "bb5:Dawnguard.esm": {
-   "disabled": 20,
    "edid": "DLC01FalmerValley",
    "name": "Forgotten Vale",
    "onTheWayIn": [
     "4346:Dawnguard.esm"
    ],
    "ores": {
+    "Corundum Ore": 12,
     "Gold Ore": 6,
-    "Malachite Ore": 8,
-    "Moonstone Ore": 9,
+    "Moonstone Ore": 17,
     "Orichalcum Ore": 8,
-    "Quicksilver Ore": 12,
     "Silver Ore": 7
    },
    "veins": 50
-  },
-  "c97eb:Skyrim.esm": {
-   "edid": "FrostmereCryptWorld",
-   "name": "Frostmere Depths",
-   "onTheWayIn": [
-    "abd31:Skyrim.esm"
-   ],
-   "ores": {
-    "Orichalcum Ore": 1
-   },
-   "veins": 1
   }
  }
 }

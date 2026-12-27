@@ -398,11 +398,22 @@
       out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
                             town: 'the Soul Cairn' };
     }
+    // Staff travel only (#9175). REALMS is also the list of places a
+    // sentence can send someone to. These destinations have no such rule.
+    // The two player markers are DLC2BlackBook01PlayerStartMarker and
+    // DLC1VQ08PlayerQuickStartMarkerRef. The arena lobby door points back
+    // at 23e6 on the fighting floor. Read their winning DATA and XTEL.
+    var visits = [
+      { key: 'apocrypha', name: 'Apocrypha', desc: '1c0b2:Dragonborn.esm', marker: '16e2e:Dragonborn.esm' },
+      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' },
+      { key: 'solitude arena floor', name: 'Solitude Arena floor', desc: '1a654:Solitude Arena.esp', door: '16f0:Solitude Arena.esp' }
+    ];
     // The realms only a quest carries somebody into (#9767).
-    for (var q = 0; q < REALMS.length; q++) {
-      var spot = realmSpot(REALMS[q]);
+    var destinations = REALMS.concat(visits);
+    for (var q = 0; q < destinations.length; q++) {
+      var spot = realmSpot(destinations[q]);
       if (!spot) { continue; }
-      out[REALMS[q].key] = { desc: REALMS[q].desc, pos: spot.pos, rot: spot.rot, town: REALMS[q].name, part: true };
+      out[destinations[q].key] = { desc: destinations[q].desc, pos: spot.pos, rot: spot.rot, town: destinations[q].name, part: true };
     }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
@@ -442,10 +453,18 @@
     Pelagius' Mind the heading marker made with the quest's teleport trigger
     (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
     staff send. Nothing opens a door to either.
+
+    SOVNGARDE (#9175). It is a world of its own (2ee41) that the game enters
+    only through the end of the main quest, so `/tp sovngarde` found no
+    place: no town, ride stop or building is called that. Its one building,
+    the Hall of Valor, is entered from it, and the hall's door 227c9 leads
+    out onto the steps in front of the hall (its XTEL: door bd061 in 2ee41,
+    measured on the box 26 Dec 2026), so that is where /tp stands people.
   */
   var REALMS = [
     { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
-    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' },
+    { key: 'sovngarde', name: 'Sovngarde', desc: '2ee41:Skyrim.esm', door: '227c9:Skyrim.esm' }
   ];
 
   /** Where somebody arrives in a realm, or null when the records do not say. */

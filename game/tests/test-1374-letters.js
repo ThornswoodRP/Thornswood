@@ -64,7 +64,9 @@ const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'lett
                // The panel also lists the towns a haul can go to and the hauls that came here (#1393).
                'haulTenth',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
-               'profileOf', 'onlineActorOf'];
+               'profileOf', 'onlineActorOf',
+               // Who moved a board, for the staff log.
+               'personName'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });

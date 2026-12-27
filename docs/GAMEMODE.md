@@ -172,7 +172,7 @@ working directory (`gamemode.js:logPath`). The gamemode reads `dataDir`
 The trade ships (issue #511) and the trade carts (issue #3158) are on wherever the
 gamemode runs, with no setting to switch them (issue #5558); the load says
 `[ships] ready, on:` and `[carts] ready, on:` with their counts. A port's crate opens the
-dock and staff keep the ports and routes from the Office tab of the Esc menu (issue #2700); who may
+dock and staff keep the ports and routes on Routes and roads, under Staff in the Esc menu (issue #2700); who may
 load or sail is the Trading Company's charter. At a docked hold anybody may take what is
 aboard, written on the manifest as taken by their character and shown to staff; a hold at
 sea opens for nobody; and what nobody collects goes into that port's hold drop box under

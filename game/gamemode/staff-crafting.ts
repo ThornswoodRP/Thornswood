@@ -330,7 +330,7 @@
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'Progression and Give back, under Staff in the Esc menu, raise a rank, check a recipe and give back. Nothing changed.');
     return true;
   }
 

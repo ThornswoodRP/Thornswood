@@ -118,12 +118,24 @@ namespace Thornswood
     }
     static class SkyMp
     {
-        public static bool IsUp, Local, Throw;
+        public static bool IsUp, Local, Throw, NoName;
         // The server answers from this ask on; 0 is never.
         public static int UpFrom, Asks;
         public static string StartSays;
         public static int Starts;
         public static bool Up(Config c) { if (Throw) throw new InvalidOperationException("boom"); Asks++; return IsUp || (UpFrom > 0 && Asks >= UpFrom); }
+        // The real one looks the name up through Reach (#8908); this one
+        // says the name looked up, or with NoName that it did not.
+        public static bool Up(Config c, out Reach.Result reach)
+        {
+            reach = new Reach.Result { Host = "the-server", Ports = new[] { 3000 }, Tcp = new long[] { -1 } };
+            if (NoName) reach.LookupWhy = "this PC's own lookup failed (the name was not found)";
+            else reach.Address = System.Net.IPAddress.Loopback;
+            bool up = Up(c);
+            if (up) reach.Tcp[0] = 1;
+            return up;
+        }
+        public static int ResourcePortFor(Config c) { return 3000; }
         public static bool IsLocal(Config c) { return Local; }
         public static string Start(Config c, Action<string> say) { Starts++; return StartSays; }
     }
@@ -168,7 +180,7 @@ __METHODS__
         {
             Checks.Running = Checks.Other = Checks.Visible = false;
             Checks.Closes = 0; Checks.CloseCalls = 0; Checks.Stuck = "";
-            SkyMp.IsUp = SkyMp.Local = SkyMp.Throw = false; SkyMp.StartSays = null; SkyMp.Starts = 0; SkyMp.UpFrom = SkyMp.Asks = 0; managers = 0;
+            SkyMp.IsUp = SkyMp.Local = SkyMp.Throw = SkyMp.NoName = false; SkyMp.StartSays = null; SkyMp.Starts = 0; SkyMp.UpFrom = SkyMp.Asks = 0; managers = 0;
             Ask.Answer = false; Ask.YesFor = int.MaxValue; Ask.Asked.Clear();
             Swallow.Noted.Clear();
             logged.Clear(); young = false; waits = 0; stallSeenInside = null; stallDoing = null; gate = null;
@@ -242,14 +254,19 @@ __METHODS__
             Yes("server answering: go, nothing started or asked", EnsureServerNow() && SkyMp.Starts == 0 && Ask.Asked.Count == 0);
             Reset();
             Yes("remote server silent, refused: do not start", !EnsureServerNow() && Ask.Asked.Count == 1 && SkyMp.Starts == 0);
+            Yes("and the box says the address did not answer, and nothing starts until it does", Ask.Asked[0].Contains("the-server is 127.0.0.1, and nothing there answered on port 3000") && Ask.Asked[0].Contains("Nothing starts until it answers."));
             Reset(); Ask.Answer = true; Ask.YesFor = 2;
             Yes("remote server silent, Try again twice and then closed: asked again each time, stay blocked, never start a server",
                 !EnsureServerNow() && Ask.Asked.Count == 3 && SkyMp.Asks == 3 && SkyMp.Starts == 0);
             Reset(); Ask.Answer = true; SkyMp.UpFrom = 3;
             Yes("remote server answers on the second Try again: go, asked off the window's thread, never start a server",
-                EnsureServerNow() && Ask.Asked.Count == 2 && waits == 2 && SkyMp.Starts == 0);
+                EnsureServerNow() && Ask.Asked.Count == 2 && waits == 3 && SkyMp.Starts == 0);
+            Reset(); SkyMp.NoName = true;
+            Yes("remote name not looked up: the box says so, not that the server is silent (#8908)",
+                !EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the-server") &&
+                LoggedHas("This PC could not look up the server's name. This PC could not look up the-server") && !LoggedHas("not answering"));
             Reset(); SkyMp.Local = true;
-            Yes("local server down and comes up: started inside OffThread, go", EnsureServerNow() && SkyMp.Starts == 1 && waits == 1 && LoggedHas("The server is up."));
+            Yes("local server down and comes up: started inside OffThread, go", EnsureServerNow() && SkyMp.Starts == 1 && waits == 2 && LoggedHas("The server is up."));
             Reset(); SkyMp.Local = true; SkyMp.StartSays = "Node is missing.";
             Yes("local server will not start: stop and show why", !EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0] == "Node is missing.");
             Reset(); SkyMp.Throw = true;
@@ -274,7 +291,7 @@ __METHODS__
 $driver = $driver.Replace('__METHODS__', ($bodies -join "`r`n`r`n"))
 
 $exe = $null
-try { $exe = Build-LauncherCode -Source $driver -File (Join-Path $AppDir 'Failure.cs') -Exe } catch { Write-Host ('      ' + $_.Exception.Message) }
+try { $exe = Build-LauncherCode -Source $driver -File (Join-Path $AppDir 'Failure.cs'), (Join-Path $AppDir 'Reach.cs') -Exe } catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes 'the lifted guards build the way the project builds them' ($null -ne $exe)
 if (-not $exe) { Done }
 $lines = Invoke-LauncherExe $exe
