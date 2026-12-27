@@ -18,7 +18,7 @@ namespace Thornswood
             {
                 var pcm = Convert.FromBase64String(line);
                 Console.WriteLine(pcm.Length >= 6400 && pcm.Length <= 64000
-                    ? Convert.ToBase64String(Encoding.UTF8.GetBytes("fixture caption"))
+                    ? Convert.ToBase64String(Encoding.UTF8.GetBytes(pcm[0] == 0 ? "stale" : "fixture caption"))
                     : "-");
                 Array.Clear(pcm);
             }
@@ -69,15 +69,26 @@ namespace Thornswood
         {
             string text = "";
             using var got = new ManualResetEventSlim();
-            using var captions = new VoiceCaptions(value => { text = value; got.Set(); },
-                _ => { text = "unavailable"; got.Set(); }, OpenFixture);
+            long clock = 100, deadline = 0;
+            using var allowStartup = new ManualResetEventSlim();
+            using var captions = new VoiceCaptions((value, until) => { text = value; deadline = until; got.Set(); },
+                _ => { text = "unavailable"; got.Set(); }, () => Interlocked.Read(ref clock), () => { allowStartup.Wait(); return OpenFixture(); });
             var sample = new float[960];
             for (int i = 0; i < 20; i++) captions.Frame(sample);
-            if (got.Wait(200)) return 1; // neither capture nor caption without PTT
+            if (got.Wait(200)) { allowStartup.Set(); return 1; } // neither capture nor caption without PTT
             captions.Talking(true);
             for (int i = 0; i < 20; i++) captions.Frame(sample);
             captions.Talking(false);
-            if (!got.Wait(5000) || text != "fixture caption") return 2;
+            // Hold recognition through the first release and a new press.
+            // The first recording is now stale even though PTT is down.
+            Interlocked.Exchange(ref clock, 2101);
+            captions.Talking(true);
+            allowStartup.Set();
+            if (!engineStarted.Wait(5000) || got.Wait(250)) return 5;
+            Array.Fill(sample, 0.5f); // the next recording has different bytes
+            for (int i = 0; i < 20; i++) captions.Frame(sample);
+            captions.Talking(false);
+            if (!got.Wait(5000) || text != "fixture caption" || deadline != 4101) return 2;
             got.Reset();
             captions.Talking(true);
             for (int i = 0; i < 20; i++) captions.Frame(sample);
