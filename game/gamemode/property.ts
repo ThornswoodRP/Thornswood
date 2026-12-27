@@ -7765,6 +7765,22 @@
   */
   var STATIONS_THE_SERVER_STANDS = table('STATIONS_THE_SERVER_STANDS');
 
+  // #4302. On Dev only, stand these on the same floor as the tabletop
+  // enchanter in QASmoke. Keep their ids with the workstations so that a
+  // reload does not renew an exhausted seam, an empty plot or a fishing spot.
+  var roomStations = {};
+  try {
+    if (String((mp.getServerSettings() || {}).thornswoodServer || '').trim().toLowerCase() === 'dev') {
+      var roomStation = function (base, kind, x) {
+        return { base: base, kind: kind, beside: '101972:Skyrim.esm', cell: '32ae7:Skyrim.esm',
+                 pos: [x, 2048, 6976], angle: 0 };
+      };
+      roomStations.roomIron = roomStation('10dcc9:Skyrim.esm', 'iron seam', 448);
+      roomStations.roomLeek = roomStation('bb952:Skyrim.esm', 'leek', 1216);
+      roomStations.roomFishing = roomStation('806:ccBGSSSE001-Fish.esm', 'fishing supplies', 2048);
+    }
+  } catch (e) { plog('stations: could not read the Dev setting:', e); }
+
   function benchBookPath() {
     var path = require('path');
     return path.join(path.dirname(registerPath()), 'benches.json');
@@ -7774,7 +7790,7 @@
     var out = {};
     var raw = benchRead.doc;
     if (!raw || typeof raw !== 'object') { return out; }
-    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS];
+    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS, roomStations];
     for (var t = 0; t < tables.length; t++) {
       for (var site in tables[t]) {
         if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
@@ -7832,7 +7848,7 @@
 
   /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
   function standStation(site) {
-    var s = STATIONS_THE_SERVER_STANDS[site];
+    var s = roomStations[site] || STATIONS_THE_SERVER_STANDS[site];
     if (!s) { return false; }
     var nextTo = 0;
     try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
@@ -7874,6 +7890,7 @@
       if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
       standStation(station);
     }
+    Object.keys(roomStations).forEach(standStation);
   }
 
   /*
@@ -12489,6 +12506,10 @@
     boxOffset: boxOffset, boardAngle: boardAngle,
     standBench: standBench, standBenches: standBenches,
     benchRefs: function () { return Object.assign({}, benchRefs); },
+    roomFishingSpot: function (ref) {
+      var s = roomStations.roomFishing;
+      return !!s && ref === benchRefs.roomFishing && refStands(ref, s.base, s.cell);
+    },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
     STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
     standStation: standStation,

@@ -592,7 +592,10 @@ try {
     mp: mp, idOf: idOf, log: log, now: function () { return Date.now(); }, random: Math.random,
     setTimeout: function (fn, ms) { return setTimeout(guard('fishing', fn), ms); }, clearTimeout: function (t) { clearTimeout(t); },
     spotBases: FISHING_SPOT_BASES.map(function (d) { return d.toLowerCase(); }),
-    managed: fishingSpots.managed,
+    managed: function (ref) {
+      const property = globalThis.__thornswoodProperty;
+      return fishingSpots.managed(ref) || !!(property && property.roomFishingSpot && property.roomFishingSpot(ref));
+    },
     online: function (actorId) { try { return mp.getUserByActor(actorId) >= 0; } catch (e) { return false; } },
     near: withinResourceReach, waitWord: waitWord,
     // Here, alive and not held down (the hurt block's pose). An actor nobody plays any more is not free.

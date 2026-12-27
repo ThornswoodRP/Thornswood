@@ -95,9 +95,14 @@ Your normal profession and rank still apply.
 The grindstone and armour bench should both refuse tempering. The closed
 pot beside the anvil is scenery.
 
-Farming plots, mining, fishing, housing and the notice board still need
-separate fixtures. Use the ordinary locations for those checks. The command
-moves only the staff member using it.
+Between the two rows of benches, from west to east, are an iron seam, a leek and
+fishing supplies. Bring a Miner with a pickaxe, a Farmer with a shovel or
+a Fisher with a rod. After the first harvest, sow another leek and wait
+for it to grow.
+
+Use ordinary farms for other crops. The room still needs a house with a
+door and bed, a notice board and a drop box to test ownership and delivery.
+The command moves only the staff member using it.
 
 | Command | What it does |
 | --- | --- |
@@ -136,7 +141,7 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
-| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the benches and return to where you left. |
+| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the test room and return to where you left. |
 | `/goto <person>` | Moves you to them |
 
 For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
