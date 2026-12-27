@@ -43,13 +43,14 @@ for(const [tier,want] of [[1,10],[2,20],[3,30],[4,40],[5,50]])
 // ---- 2. who is given it ----------------------------------------------------
 const EDIDS={a:'EncDraugr05Melee1HHeadM00',b:'EncSkeleton01Melee1H',c:'EncBandit04Melee1HNordM',
   d:'EncFalmer03Melee1H',e:'TreasCorpseDraugr01',f:'EncBandit01Boss1HNordM',
-  10:'EncDwarvenCenturion03',11:'EncDwarvenSphere02',12:'EncFrostbiteSpiderGiant'};
+  10:'EncDwarvenCenturion03',11:'EncDwarvenSphere02',12:'EncFrostbiteSpiderGiant',14:'dunLabyrinthianUndeadDragon'};
 const row=(id,base,role,habitat,tier,flags,species)=>[id+':Skyrim.esm',base+':Skyrim.esm','5:Skyrim.esm',[0,0,0],100,45,role,habitat,tier,20,'b'+id,flags,species];
 const keep=[row('1','a','enemy','dungeon',3,0,'draugr'),row('2','b','enemy','dungeon',1,2,'skeleton'),
   row('3','c','enemy','cave',4,0,'nord'),row('4','d','enemy','dungeon',2,0,'falmer'),row('5','e','enemy','dungeon',2,0,'draugr'),
   row('6','f','enemy','dungeon',4,4,'nord'),row('7','a','enemy','dungeon',1,0,'draugr'),row('8','c','enemy','bandit-camp',null,0,'nord'),
   row('9','a','enemy','dungeon',null,0,'draugr'),row('13','10','enemy','dungeon',2,0,'dwarvencenturion'),
-  row('14','11','enemy','dungeon',2,0,'dwarvensphere'),row('15','12','enemy','cave',2,0,'spider')];
+  row('14','11','enemy','dungeon',2,0,'dwarvensphere'),row('15','12','enemy','cave',2,0,'spider'),
+  row('16','14','enemy','dungeon',3,0,'undeaddragon')];
 const data={version:1,plugins:['Skyrim.esm'],keep};
 let stats,tiers;
 const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(String(d).split(':')[0],16),
@@ -74,6 +75,7 @@ yes('2 a tier 1 draugr gets it too',JSON.stringify(stats[7])===JSON.stringify({h
 yes('2 a centurion Skyrim did not mark is a boss all the same',JSON.stringify(stats[0x13])===JSON.stringify({health:h.boss[2]}),JSON.stringify(stats[0x13]));
 yes('2 a kind no pattern names gets the row for every other kind',JSON.stringify(stats[0x14])===JSON.stringify({health:h.other[2]}),JSON.stringify(stats[0x14]));
 yes('2 a giant spider is a spider, not a giant',JSON.stringify(stats[0x15])===JSON.stringify({health:h.other[2]}),JSON.stringify(stats[0x15]));
+yes('2 a skeletal dragon Skyrim did not mark has a boss\'s health',JSON.stringify(stats[0x16])===JSON.stringify({health:h.boss[3]}),JSON.stringify(stats[0x16]));
 yes('2 a bandit camp is no dungeon tier: the world\'s own rules hold there',stats[8]===null,JSON.stringify(stats[8]));
 yes('2 a dungeon with no tier has none',stats[9]===null,JSON.stringify(stats[9]));
 yes('2 the tier itself still goes on, for how hard they hit',tiers[1]===3 && tiers[3]===4 && tiers[6]===4,JSON.stringify(tiers));
@@ -92,4 +94,4 @@ yes('4 the NPC start gives the policy the table',/health:dungeonEnemyHealth\(glo
 yes('4 a changed table starts the NPCs over, so it reaches who already stands',/TIER_ENEMIES\)\)\.digest/.test(start));
 
 console.log('\n'+passed+' passed, '+failed+' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
