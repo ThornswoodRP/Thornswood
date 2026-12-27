@@ -413,3 +413,15 @@ launcher.log, which it writes after painting the card, and saves
 When the picture cannot be taken the run says why and goes on to Play. The
 page can show folder paths, which carry the PC's user name, so the picture is
 read before it goes anywhere.
+
+### Khajiit claws (#9496)
+
+Use claw.json only with permission for a Dev run, on a saved Khajiit with
+both hands empty and default bindings. Keep the ground ahead clear outside
+Whiterun. Have an observer stand off to the side. Compare both views for
+three swings per mouse button standing still, then three each with W held
+from 300 ms before each press until release. In results.jsonl match each
+claw row by step index to the click and following hit watch. Check Speed
+for actual motion and IsBeastRace before and during the swing. Null means
+the graph read threw. A false read can also mean a missing variable. Only
+the observer and local view can confirm which clip actually played.

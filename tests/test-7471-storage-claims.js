@@ -91,6 +91,10 @@ const ROCK = 0x00101005;
 // build lists it in dungeonCells, and no storage is claimed there.
 const EMPTY_ROOM = '2b0f1:Skyrim.esm';
 const EMPTY_ROOM_CHEST = 0x00101006;
+// The Tribune is shared beyond the tier-five door and has no loot tier.
+const TRIBUNE = '21edb:Skyrim.esm';
+const GATE = '101010:Skyrim.esm';
+const TRIBUNE_CHEST = 0x00101007;
 
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };
@@ -124,6 +128,8 @@ function idOf(desc) {
   return ids[desc];
 }
 const refs = {};
+refs[idOf(GATE)] = { worldOrCellDesc: TRIBUNE };
+refs[TRIBUNE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: TRIBUNE, pos: [100, 0, 0] };
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: INN,
                 pos: [0, 0, 0], inventory: { entries: [] } };
@@ -163,7 +169,7 @@ function makeBlock() {
   box = {
     console: { log: function () { } },
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
-    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE, [GATE]: GATE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
     WAY_OUT: {}, BENCH_BY_BASE: {},
     NPC_POPULATION_DATA: { keep: [], dungeonCells: [EMPTY_ROOM] },
     ITEM_NAMES: {}, idOf: idOf,
@@ -249,6 +255,15 @@ delete restored.storage[caveDesc];
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(restored));
 W = makeBlock();
 
+refs[BOB.a].worldOrCellDesc = TRIBUNE;
+refs[BOB.a].thornswoodDoor = { door: GATE, at: clock.t };
+W.doorLine(BOB.a, BOB.pid);
+yes('the Tribune gate offers no claim', refs[BOB.a].thornswoodDoorLine.x === '');
+yes('a direct gate claim is refused in the Tribune', /dungeon/.test(say(BOB, '/claim')) && !W.claims()[GATE]);
+yes('a Tribune chest offers no claim', !lineFor(BOB, TRIBUNE_CHEST).x);
+yes('a direct Tribune storage claim is refused', /dungeon/.test(say(BOB, '/storage claim ' + TRIBUNE_CHEST.toString(16))) && !Object.keys(W.storage()).length);
+refs[BOB.a].worldOrCellDesc = INN;
+delete refs[BOB.a].thornswoodDoor;
 let l = lineFor(BOB, INN_CHEST);
 yes('A1 at a chest nobody holds in a building nobody holds, the line offers the claim (' + JSON.stringify(l) + ')',
     l.x === 'Claim this as your storage' && l.ref === INN_DESC);

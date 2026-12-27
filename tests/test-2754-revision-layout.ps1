@@ -509,6 +509,13 @@ Yes 'none of these asked the stand-in anything, or made the cache' ((Count) -eq 
 $shallow = "$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
 if ($shallow) { Skip "sections 3 to 9, -Scripts and the key across every run, which download from the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
 
+# #7159. Every Run starts a new pwsh but asks the same local stand-in
+# from this same checkout. Like test-2914, read the actual launcher version
+# once, not two git processes per child. The header check below sees it.
+. (P $repo 'scripts\release\LauncherVersion.ps1')
+$versionForLayout = Get-LauncherVersion -RepoDir $repo
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $versionForLayout
+
 # ---- 3: a download that is not the revision's -----------------------------------------------
 $cache = P $T 'cache'
 # An archive an older revision listed, under a file id this one does not
@@ -1037,7 +1044,11 @@ Control @{ github = @{} }
 
 # ---- the key, across every run ---------------------------------------------------
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)
-$v = @((State).violations)
+$requests = State
+$api = @($requests.requests | Where-Object { $_.path -like '*/download-link' })
+Yes 'every download link request carries this checkout''s launcher version' (
+    $api.Count -gt 0 -and @($api | Where-Object { $_.appVersion -cne $versionForLayout }).Count -eq 0)
+$v = @($requests.violations)
 Yes 'the stand-in saw no request without the key, and no key sent to the CDN' ($v.Count -eq 0)
 foreach ($x in $v) { Write-Host ('      ' + $x) }
 Done

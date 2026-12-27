@@ -55,6 +55,8 @@
 #   - another pull request that moves engine/skymp closed without merging,
 #     or the rolling pin leaves the queue without merging
 #     (engine-pin-aside.yml), so a look that stood aside for it moves on;
+#   - a merge to main that can have cured the rolling pin's red build check
+#     (engine-pin-cured.yml, #10179), so the pin is made again on it;
 #   - promote-main.yml, once the live server runs the Release it promoted, so
 #     the source notice names the engine Main now runs (#6464).
 # The ten-minute tick went once the fork's wake had run for real (1 Nov

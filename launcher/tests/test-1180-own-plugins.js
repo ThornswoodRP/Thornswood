@@ -257,6 +257,19 @@ if (block) {
   // #2791: the plugin the release's recipe makes here is never fetched;
   // tests/test-2791-last-plugin.ps1 holds that.
 
+  // #5048: what Scan and the comments say matches what Fix does, as the
+  // site's help says it: our plugin comes from the release, never the server.
+  const stale = [];
+  verify.split("\n").forEach(function (line, n) {
+    if (/(fetch|take|get|download)e?s? the server's( copy)?/i.test(line) || /server hands out/i.test(line)) stale.push("Verify.cs:" + (n + 1) + " " + line.trim());
+  });
+  yes("nothing in Verify.cs says Fix takes a plugin from the server" + (stale.length ? "\n      " + stale.join("\n      ") : ""), stale.length === 0);
+  const missing = slice(verify, 'if (!haveSet.Contains(p) || !missingSet.Contains(p))', 'issues.Add(gone);');
+  yes("Scan distinguishes Vortex, release and unavailable copies for missing files",
+      /restorable\.Contains\(p\)\s*\? "Fix puts it back from Vortex's copy\."\s*: ServedByServer\(cfg, p\)\s*\? "Fix puts in the release's copy\."\s*: null/.test(missing));
+  yes("Fix names the release when adding our missing plugin to the list",
+      verify.includes('adds our missing plugin from the release.'));
+
   const from = slice(verify, "static string FromVortex(Config cfg, string plugin)", "\n        }\n");
   yes("what to do about another author's plugin names the mod in Vortex and says to update or reinstall it",
       !!from && /OwnGame\.VortexModOf\(cfg, plugin\)/.test(from) &&

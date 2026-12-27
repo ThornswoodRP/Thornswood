@@ -54,7 +54,7 @@ const MANIFEST = path.join(ROOT, 'game', 'data', 'last-plugin.json');
 const POLICY = path.join(ROOT, 'game', 'data', 'last-plugin-policy.json');
 const CATALOGUE = path.join(ROOT, 'game', 'data', 'npc-population.json');
 const GM = path.join(ROOT, 'game', 'gamemode.js');
-const COLLECTION = path.join(ROOT, 'records', 'collection-plugins.json');
+const COLLECTION = process.env.THORNSWOOD_COLLECTION_PLUGINS || path.join(ROOT, 'records', 'collection-plugins.json');
 const CONTENT = path.join(ROOT, 'game', 'content', 'Thornswood-Content.esp');
 const TOOL = path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py');
 const POP_TOOL = path.join(ROOT, 'scripts', 'dev', 'Build-NpcPopulation.py');
@@ -472,6 +472,21 @@ yes('B2 every plugin but ours is the collection\'s own bytes, revision ' + recor
 const contentRow = built.find((r) => r.name === 'Thornswood-Content.esp');
 yes('B3 and the content plugin is the repository\'s (after a content change, run scripts/mods/Rebuild-ContentTables.ps1)',
     !!contentRow && contentRow.sha256 === crypto.createHash('sha256').update(fs.readFileSync(CONTENT)).digest('hex'));
+
+// #4176: B2 looks from the built files to the release. A new plugin absent
+// from both builders needs the opposite check, even without a game installed.
+function missingPlugins(order) {
+  const names = new Set(order.map((r) => r.name.toLowerCase()));
+  return record.plugins.filter((r) => !names.has(r.name.toLowerCase())).map((r) => r.name);
+}
+const absentFromLast = missingPlugins(built);
+const absentFromCatalogue = missingPlugins(catalogue.loadOrder);
+yes('B4 the last plugin used every collection plugin' +
+    (absentFromLast.length ? ' (rebuild the last plugin for ' + absentFromLast.join(', ') + ')' : ''),
+    absentFromLast.length === 0);
+yes('B5 the NPC catalogue used every collection plugin' +
+    (absentFromCatalogue.length ? ' (rebuild the NPC catalogue for ' + absentFromCatalogue.join(', ') + ')' : ''),
+    absentFromCatalogue.length === 0);
 
 // ---------------------------------------------------------------- rebuild
 function python(args) {
