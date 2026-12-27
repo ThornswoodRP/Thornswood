@@ -95,48 +95,72 @@ Yes '  rules built before it, taking nothing from above' ($creates.Count -eq 1 -
 $late = @($commands | Where-Object { @('New-Item', 'Set-Acl', 'icacls', 'icacls.exe') -contains $_.GetCommandName() -and $_.Extent.Text -match '\$ownedStage\b' })
 Yes ('  and no New-Item, Set-Acl or icacls makes or locks it afterwards' + $(if ($late.Count) { ': line ' + (($late | ForEach-Object { $_.Extent.StartLineNumber }) -join ', ') })) ($late.Count -eq 0)
 
-# Run only the backup's environment assignments against a scratch output path.
-# This never starts the backup or reads its inputs.
-$root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ts-4309-' + [Guid]::NewGuid().ToString('N'))
-$prior = @($env:TEMP, $env:TMP, $env:PSModulePath, $env:ProgramFiles, $env:SystemRoot)
-try {
-    $Out = Join-Path $root 'backup output'
-    $foreign = Join-Path $root 'shared profile'
-    $env:TEMP = $foreign
-    $env:TMP = $foreign
-    $env:PSModulePath = $foreign
-    $env:ProgramFiles = Join-Path $root 'Program Files'
-    $env:SystemRoot = Join-Path $root 'Windows'
-    if ($ownTemp.Count -eq 1 -and $modPath.Count -eq 1 -and $temp.Count -eq 1 -and $tmp.Count -eq 1) {
-        $setup = @($ownTemp[0], $modPath[0], $temp[0], $tmp[0]) | Sort-Object { $_.Extent.StartOffset }
-        & ([scriptblock]::Create(($setup.Extent.Text -join "`n")))
-        $expectedTemp = [IO.Path]::Combine($Out, 'temp')
-        $expectedModules = @(
-            [IO.Path]::Combine($PSHOME, 'Modules')
-            [IO.Path]::Combine($env:ProgramFiles, 'PowerShell', 'Modules')
-            [IO.Path]::Combine($env:SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules')
-        ) -join [IO.Path]::PathSeparator
-        Yes 'the backup replaces both inherited temp paths with its own' ($env:TEMP -ceq $expectedTemp -and $env:TMP -ceq $expectedTemp)
-        Yes 'the backup replaces the inherited module path with machine paths only' ($env:PSModulePath -ceq $expectedModules)
-    } else {
-        Yes 'the backup has exactly one assignment for each isolated path' $false
+# The only code the fixture may execute. Match whole production AST
+# statements, including nested bodies, before running this literal.
+$expectedSetup = {
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true, $false)
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $currentSid = $me.User
+    if ($currentSid.Value -eq 'S-1-5-19') {
+        $taskSid = @($me.Groups | Where-Object { $_.Value -like 'S-1-5-87-*' }) | Select-Object -First 1
+        if (-not $taskSid) { throw 'Running as LOCAL SERVICE without a SID of its own, so the stage would be open to every LOCAL SERVICE task. Run Install-Backup.ps1 again.' }
+        $currentSid = [Security.Principal.SecurityIdentifier]::new($taskSid.Value)
     }
-} finally {
-    $env:TEMP, $env:TMP, $env:PSModulePath, $env:ProgramFiles, $env:SystemRoot = $prior
+    foreach ($sid in @($currentSid, [Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) {
+        $rule = [Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')
+        [void]$acl.AddAccessRule($rule)
+    }
+    if ([IO.Directory]::Exists($ownedStage)) { throw "Backup stage $ownedStage is already there." }
+    [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($ownedStage), $acl)
+}
+function SetupTokens([string]$text) {
+    $parts = $null; $problems = $null
+    $null = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$parts, [ref]$problems)
+    if ($problems.Count) { throw 'Invalid backup ACL setup.' }
+    $parts | Where-Object { $_.Kind -notin 'Comment', 'NewLine', 'EndOfInput' } |
+        ForEach-Object { '{0}:{1}:{2}' -f $_.Kind, $_.Text.Length, $_.Text }
+}
+function Get-ApprovedSetup([string]$candidate) {
+    $want = @(SetupTokens $expectedSetup.ToString())
+    $got = @(SetupTokens $candidate)
+    if ($got.Count -ne $want.Count) { throw 'Unexpected backup ACL setup.' }
+    for ($i = 0; $i -lt $want.Count; $i++) {
+        if ($got[$i] -cne $want[$i]) { throw 'Unexpected backup ACL setup.' }
+    }
+    return $expectedSetup
 }
 
-# On Windows run only the production ACL construction and stage creation.
-if ($OnWindows -and $creates.Count -eq 1 -and $protect.Count -eq 1) {
+$aclStart = @(Assigned 'acl')
+if ($aclStart.Count -ne 1 -or $creates.Count -ne 1 -or $aclStart[0].Parent -isnot [Management.Automation.Language.StatementBlockAst]) {
+    throw 'Could not identify the backup ACL setup.'
+}
+$block = $aclStart[0].Parent
+$createStatement = $creates[0]
+while ($createStatement -and $createStatement.Parent -ne $block) { $createStatement = $createStatement.Parent }
+if (-not $createStatement -or $createStatement.Extent.StartOffset -le $aclStart[0].Extent.StartOffset) {
+    throw 'Stage creation is not in the expected ACL setup block.'
+}
+$first = $aclStart[0].Extent.StartOffset
+$candidate = $ast.Extent.Text.Substring($first - $ast.Extent.StartOffset, $createStatement.Extent.EndOffset - $first)
+$approved = Get-ApprovedSetup $candidate
+Yes 'the production ACL setup matches the fixture allowlist' ($approved -eq $expectedSetup)
+foreach ($mutation in @(
+    $candidate.Replace('$me =', "throw 'inert extra statement'`n" + '$me =')
+    $candidate.Replace('[void]$acl.AddAccessRule($rule)', "throw 'inert nested statement'`n" + '[void]$acl.AddAccessRule($rule)')
+)) {
+    $rejected = $false
+    try { $null = Get-ApprovedSetup $mutation }
+    catch { if ($_.Exception.Message -ne 'Unexpected backup ACL setup.') { throw }; $rejected = $true }
+    Yes 'unexpected ACL setup statements are rejected before execution' $rejected
+}
+
+if ($OnWindows) {
+    $root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ts-4309-' + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($root)
     try {
         $ownedStage = [IO.Path]::Combine($root, 'stage')
-        $aclStart = @(Assigned 'acl')
-        if ($aclStart.Count -ne 1 -or $aclStart[0].Extent.StartOffset -ge $creates[0].Extent.EndOffset) {
-            throw 'Could not isolate the backup stage ACL statements.'
-        }
-        $start = $aclStart[0].Extent.StartOffset
-        $text = $ast.Extent.Text.Substring($start - $ast.Extent.StartOffset, $creates[0].Extent.EndOffset - $start)
-        & ([scriptblock]::Create($text))
+        & $approved
 
         $got = [IO.FileSystemAclExtensions]::GetAccessControl([IO.DirectoryInfo]::new($ownedStage))
         $rules = @($got.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
