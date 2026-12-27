@@ -205,10 +205,17 @@ def build():
             planned.append((g.channels[-1], s))
             if s.get('post') and s.get('key') not in B.C.DRAFTS:
                 doc_in_order(g.channels[-1], s['key'], g.me.id)
+            if s.get('index'):
+                g.channels[-1].threads = [forum_post(s['index'], g.me.id, True)]
     # Each topic as the build sets it, once every channel it names is there.
     for ch, s in planned:
         ch.topic = B.topic_text(g, s)
     return g, named
+
+
+def forum_post(name, owner, pinned):
+    return types.SimpleNamespace(id=next(PLACES), name=name, owner_id=owner,
+                                 flags=types.SimpleNamespace(pinned=pinned))
 
 
 def doc_in_order(ch, key, me_id):
@@ -246,6 +253,18 @@ n, out = run(g)
 yes('a doc channel with no Changelog thread is a difference (#3336)',
     n == 1 and 'DIFFERS  #rules, it has no Changelog thread; -Posts makes it' in out)
 yes('who holds a staff rank is said', 'Lead Gamemaster: Djinn' in out)
+
+# ------------------------------------- the laws forum's pin (#7535) --
+g, named = build()
+laws = [c for c in g.channels if c.name == 'lawspeakers-saga'][0]
+laws.threads[0].flags.pinned = False
+laws.threads.append(forum_post('A law', 77, True))
+n, out = run(g)
+yes('an index post that is not pinned, and the post that is, are two differences',
+    n == 2 and 'DIFFERS  #lawspeakers-saga, its index post is not pinned' in out
+    and 'DIFFERS  #lawspeakers-saga, "A law" is pinned' in out)
+g, named = build()
+n, out = run(g)
 # Patrick, 12 Nov 2026: some people hold Member who should not. Nothing gives
 # Member but a hand yet (#5841), so the audit names who holds the two gate
 # roles; only somebody holding the bot's token, or the session Box-Run.ps1
