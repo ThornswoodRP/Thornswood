@@ -1898,7 +1898,7 @@ namespace Thornswood
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
                 var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),
-                                             () => stopAsked, OnStep);
+                                             () => stopAsked, OnStep, Log);
                 steps.OnFiles = (n, of) => { filesOf = of; filesDone = n; };
                 steps.Run();
                 // The checks at the end that failed, by name, as the log's
