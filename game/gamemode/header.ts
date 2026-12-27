@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-camps.json":{
   "issue": 9587,
   "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
-  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. A spot's key is what the server's register and saves know its enemy by.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
   "ask": 8400,
   "leave": 14000,
   "inside": 2400,
@@ -233,6 +233,7 @@ const STAFF_DATA = {
       "wants": {"1": {"skeever": 3, "skeleton": 3}, "2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}, "3": {"draugr": 8, "spider": 7, "boss": "draugr-overlord"}, "4": {"draugr": 9, "spider": 5, "necromancer": 5, "boss": "draugr-overlord"}},
       "seeds": [[-18399.4, 21582.9, -6878.0], [-18879.9, 21282.8, -6858.4], [-19257.8, 21672.5, -6872.0]],
       "bossAt": [-18660.0, 22127.3, -6847.6],
+      "front": {"pos": [-18026.7, 12650.7, -7310.5], "rot": [0, 0, 356.2]},
       "spots": [
         {"key": "hamvirs-rest-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2, 3, 4], "pos": [-18660.0, 22127.3, -6848.3], "boss": true},
         {"key": "hamvirs-rest-skeever-1", "kind": "skeever", "base": "23ab7:Skyrim.esm", "tiers": [1], "pos": [-18399.4, 21582.9, -6876.2]},
@@ -279,6 +280,7 @@ const STAFF_DATA = {
       "wants": {"2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}},
       "seeds": [],
       "bossBy": [-18486.4, 71788.4, -13088.8],
+      "front": {"pos": [-18154.7, 81237.3, -13965.8], "rot": [0, 0, 181.5]},
       "spots": [
         {"key": "kjenstag-ruins-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2], "pos": [-18412, 71716, -13096.0], "boss": true},
         {"key": "kjenstag-ruins-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "tiers": [2], "pos": [-18220, 72292, -13097.7]},
@@ -306,6 +308,7 @@ const STAFF_DATA = {
       "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}, "3": {"bandit": 15, "boss": "bandit-chief"}},
       "seeds": [[-80440.7, 46139.6, -11939.8], [-79957.9, 46477.4, -11647.1], [-80308.9, 48745.8, -12109.5], [-81409.9, 46571.2, -11966.3], [-81964.2, 47127.2, -12252.4]],
       "bossAt": [-79065.2, 45424.6, -11752.6],
+      "front": {"pos": [-90517.3, 48640.0, -12318.7], "rot": [0, 0, 105.7]},
       "spots": [
         {"key": "robbers-gorge-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2, 3], "pos": [-79065.2, 45424.6, -11755.4], "boss": true},
         {"key": "robbers-gorge-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [1, 2, 3], "pos": [-80440.7, 46139.6, -11939.8]},
@@ -337,6 +340,7 @@ const STAFF_DATA = {
       "wants": {"2": {"skeleton": 7, "ice-wolf": 4, "boss": "draugr-overlord"}, "3": {"spider": 6, "frost-troll": 4, "ice-wolf": 5, "boss": "frost-troll"}},
       "seeds": [],
       "bossBy": [-42106.6, 35160.9, 2587.7],
+      "front": {"pos": [-32061.8, 34183.8, -2163.2], "rot": [0, 0, 276.5]},
       "spots": [
         {"key": "eldersblood-peak-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2], "pos": [-41876, 35300, 2653.4], "boss": true},
         {"key": "eldersblood-peak-frost-troll-boss-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "tiers": [3], "pos": [-41876, 35300, 2653.4], "boss": true},
@@ -376,6 +380,7 @@ const STAFF_DATA = {
       "wants": {"1": {"ice-wraith": 3, "wisp": 2, "boss": "wispmother"}, "2": {"ice-wraith": 6, "wisp": 5, "boss": "wispmother"}, "3": {"ice-wraith": 8, "wisp": 7, "boss": "wispmother"}, "4": {"ice-wraith": 10, "wisp": 9, "boss": "wispmother"}},
       "seeds": [[-5324.0, 48238.9, 344.0], [-5838.9, 47094.2, 361.7], [-4120.7, 47920.3, 629.0]],
       "bossAt": [-4981.5, 48096.3, 331.3],
+      "front": {"pos": [-8234.7, 38379.3, -2965.6], "rot": [0, 0, 18.5]},
       "spots": [
         {"key": "skyborn-altar-wispmother-boss-1", "kind": "wispmother", "base": "23abd:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-4981.5, 48096.3, 359.0], "boss": true},
         {"key": "skyborn-altar-ice-wraith-1", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "tiers": [1, 2, 3, 4], "pos": [-5324.0, 48238.9, 375.6]},
@@ -411,6 +416,7 @@ const STAFF_DATA = {
       "wants": {"2": {"bandit": 11, "boss": "bandit-chief"}},
       "seeds": [[-88433.8, 83020.0, -13561.2], [-88305.2, 82946.5, -13567.1]],
       "bossBy": [-88250.1, 82775.6, -13581.9],
+      "front": {"pos": [-79270.0, 84594.1, -13863.1], "rot": [0, 0, 259.2]},
       "spots": [
         {"key": "riverside-bandit-camp-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2], "pos": [-88274, 82884, -13577.9], "boss": true},
         {"key": "riverside-bandit-camp-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [2], "pos": [-88433.8, 83020.0, -13568.3]},
@@ -438,6 +444,7 @@ const STAFF_DATA = {
       "wants": {"2": {"giant": 1, "mammoth": 3, "boss": "giant"}, "3": {"giant": 2, "mammoth": 4, "boss": "giant"}},
       "seeds": [[-67199.7, 23631.9, -6672.0], [-68364.0, 24221.9, -6655.6], [-66479.6, 23548.3, -6718.5]],
       "bossAt": [-72285.0, 22582.1, -5332.4],
+      "front": {"pos": [-71530.7, 13525.3, -5115.4], "rot": [0, 0, 355.2]},
       "spots": [
         {"key": "talking-stone-camp-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [2, 3], "pos": [-72285.0, 22582.1, -5317.9], "boss": true},
         {"key": "talking-stone-camp-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [2, 3], "pos": [-67199.7, 23631.9, -6662.0]},
@@ -460,6 +467,7 @@ const STAFF_DATA = {
       "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 11, "boss": "draugr-overlord"}},
       "seeds": [[94843.0, 53404.5, -3545.9], [93926.3, 53420.7, -3545.9]],
       "bossBy": [94424.8, 53799.3, -3546.2],
+      "front": {"pos": [85354.7, 49856.0, -6526.7], "rot": [0, 0, 68.1]},
       "spots": [
         {"key": "yorgrim-overlook-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "tiers": [2], "pos": [94400, 53492, -3535.9], "boss": true},
         {"key": "yorgrim-overlook-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "tiers": [1, 2], "pos": [94843.0, 53404.5, -3486.9]},
@@ -487,6 +495,7 @@ const STAFF_DATA = {
       "wants": {"3": {"giant": 3, "boss": "giant"}},
       "seeds": [[18170.3, 40812.0, -2583.1]],
       "bossAt": [17726.0, 44454.3, -1659.9],
+      "front": {"pos": [18410.7, 32234.7, -2501.3], "rot": [0, 0, 356.8]},
       "spots": [
         {"key": "stonehill-bluff-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [17726.0, 44454.3, -1652.4], "boss": true},
         {"key": "stonehill-bluff-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [18170.3, 40812.0, -2587.2]},
@@ -506,6 +515,7 @@ const STAFF_DATA = {
       "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
       "seeds": [[21304.6, 80094.3, -10229.1], [21158.7, 81366.6, -10293.6]],
       "bossBy": [20659.1, 79721.0, -10283.5],
+      "front": {"pos": [12043.3, 81976.4, -10538.4], "rot": [0, 0, 103.0]},
       "spots": [
         {"key": "red-road-pass-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2], "pos": [20633, 79998, -10292.0], "boss": true},
         {"key": "red-road-pass-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [1, 2], "pos": [21304.6, 80094.3, -10236.3]},
@@ -533,6 +543,7 @@ const STAFF_DATA = {
       "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
       "seeds": [[19228.9, 93563.0, -11843.0], [19462.7, 93712.9, -11843.0]],
       "bossBy": [19247.3, 93811.0, -11847.8],
+      "front": {"pos": [19328.6, 102485.3, -12901.3], "rot": [0, 0, 180.5]},
       "spots": [
         {"key": "windward-ruins-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2], "pos": [19254, 93876, -11722.2], "boss": true},
         {"key": "windward-ruins-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "tiers": [1, 2], "pos": [19228.9, 93563.0, -11848.9]},
@@ -560,6 +571,7 @@ const STAFF_DATA = {
       "wants": {"1": {"mudcrab": 5, "argonian-bandit": 1}, "2": {"slaughterfish": 5, "bandit": 1, "boss": "bandit-chief"}, "3": {"slaughterfish": 6, "bandit": 1, "horker": 6, "boss": "bandit-chief"}, "4": {"slaughterfish": 8, "bandit": 1, "horker": 9, "boss": "bandit-chief"}},
       "seeds": [],
       "bossBy": [51458.4, 121957.9, -13911.4],
+      "front": {"pos": [60458.7, 122112.0, -13942.2], "rot": [0, 0, 269.9]},
       "spots": [
         {"key": "helas-folly-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "tiers": [2, 3, 4], "pos": [51458, 122100, -13903.1], "boss": true},
         {"key": "helas-folly-mudcrab-1", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "tiers": [1], "pos": [51554, 122100, -13897.7]},
@@ -600,6 +612,7 @@ const STAFF_DATA = {
       "wants": {"2": {"snow-sabre-cat": 3, "ice-wolf": 5, "snow-bear": 2, "boss": "snow-bear"}, "3": {"snow-sabre-cat": 5, "ice-wolf": 7, "snow-bear": 3, "boss": "snow-bear"}},
       "seeds": [[67430, 30910, -7153]],
       "bossBy": [68817.0, 29984.9, -7047.8],
+      "front": {"pos": [77342.5, 33981.0, -8265.0], "rot": [0, 0, 245.8]},
       "spots": [
         {"key": "tumble-arch-pass-snow-bear-boss-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "tiers": [2, 3], "pos": [68774, 30124, -7056.1], "boss": true},
         {"key": "tumble-arch-pass-snow-sabre-cat-1", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "tiers": [2, 3], "pos": [67430, 30910, -7148.2]},
@@ -631,6 +644,7 @@ const STAFF_DATA = {
       "wants": {"3": {"giant": 2, "mammoth": 1, "boss": "giant"}},
       "seeds": [[39199.4, 37333.4, -9298.8], [39988.8, 37792.4, -9302.0]],
       "bossAt": [38920.6, 38885.2, -8581.1],
+      "front": {"pos": [40768.0, 47445.3, -8781.3], "rot": [0, 0, 192.2]},
       "spots": [
         {"key": "blizzard-rest-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [38920.6, 38885.2, -8581.5], "boss": true},
         {"key": "blizzard-rest-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "tiers": [3], "pos": [39199.4, 37333.4, -9289.0]},
@@ -650,6 +664,7 @@ const STAFF_DATA = {
       "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 7, "ghost": 4, "boss": "ghost"}, "3": {"skeleton": 8, "ghost": 7, "boss": "necromancer"}},
       "seeds": [],
       "bossBy": [-35249.2, -72989.6, 1449.8],
+      "front": {"pos": [-36787.8, -63852.9, 699.9], "rot": [0, 0, 169.7]},
       "spots": [
         {"key": "falkreath-watchtower-ghost-boss-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "tiers": [2], "pos": [-35123, -73037, 1471.5], "boss": true},
         {"key": "falkreath-watchtower-necromancer-boss-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "tiers": [3], "pos": [-35123, -73037, 1471.5], "boss": true},
@@ -683,6 +698,7 @@ const STAFF_DATA = {
       "seeds": [[-50074.9, -68564.9, -840.8]],
       "bossAt": [-51799.0, -68364.7, -954.5],
       "made": {"base": "20667:Skyrim.esm", "cell": "9be0:Skyrim.esm", "pos": [-51559, -68565, -957.5], "turn": 130},
+      "front": {"pos": [-60368.3, -67425.7, -452.2], "rot": [0, 0, 96.3]},
       "spots": [
         {"key": "evergreen-grove-bear-boss-1", "kind": "bear", "base": "23a8a:Skyrim.esm", "tiers": [2], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
         {"key": "evergreen-grove-spriggan-matron-boss-1", "kind": "spriggan-matron", "base": "f3905:Skyrim.esm", "tiers": [3], "pos": [-51799.0, -68364.7, -948.1], "boss": true},

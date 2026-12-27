@@ -67,7 +67,7 @@
       });
     });
     var room = lower(end[0]);
-    var c = { id: camp.id, room: room, end: end[0], theme: camp.theme, spots: camp.spots, tiers: tiers,
+    var c = { id: camp.id, room: room, end: end[0], theme: camp.theme, spots: camp.spots, tiers: tiers, front: camp.front,
       // The same shape a dungeon of dungeon-tiers.json has, for the blocks that read one.
       place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true } };
     byRoom[room] = c;
@@ -256,6 +256,9 @@
     fighters(camp.room, true).forEach(function (f) {
       try { if (!(bodies && mp.get(f.id, 'isDead') === true)) mp.set(f.id, 'isDisabled', true); } catch (e) { clog('could not switch off', f.ref + ':', String(e)); }
     });
+    // A panel that is up offers an empty camp now, so it goes.
+    var e = entry();
+    if (e && e.leftCamp) peopleAt(camp.room).forEach(function (id) { e.leftCamp(id, camp.room); });
     save();
   }
 
@@ -387,6 +390,13 @@
     tier: function (room) { var c = campAt(room); return c ? liveOf(c).tier : 0; },
     isOpen: function (room) { var c = campAt(room); return !!c && liveOf(c).open; },
     begun: function (room) { var c = campAt(room); return !!c && liveOf(c).begun; },
+    /* Whether some camp's enemies are still being stood up, so it is on no list yet. */
+    coming: function () { return ok && (!toKeep || toKeep.length > 0); },
+    /* Where staff are put before a camp, as goToSpot of staff.ts wants a spot: rooms is a place's, { room: true }. Null for a place that is no camp. */
+    frontOf: function (rooms) {
+      var c = Object.keys(rooms || {}).map(campAt).filter(Boolean)[0];
+      return c ? { desc: WORLD, pos: c.front.pos.slice(), rot: c.front.rot.slice() } : null;
+    },
     offered: offered, enter: enter, open: open, shut: shut, fighters: fighters, noteDeath: noteDeath, peopleAt: peopleAt,
     /* The camp a person is at, and the one they are fighting in. */
     roomAt: function (actorId) { var p = people[actorId]; return p ? p.room : ''; },

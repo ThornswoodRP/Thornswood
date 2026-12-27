@@ -23,6 +23,10 @@ chosen is the one nearest the middle that a hash of the key puts next, so a
 second run gives the same. A boss stands where Skyrim's did, (bossAt), or beside
 the end chest (bossBy).
 
+WHERE STAFF ARE PUT. front is the spot the Teleport button of Staff, Content,
+Dungeons goes to: dry ground on the shortest walk to the camp, just past where
+its panel opens (ask) and past every other camp's, turned to face it.
+
 Usage (from the repository root, with the masters in a folder):
     python scripts/dev/Place-CampEnemies.py --masters <folder>
     python scripts/dev/Place-CampEnemies.py --masters <folder> --check
@@ -45,6 +49,8 @@ APART, CLEAR, STEP = 190, 48, 96
 DEEP, UNDER = 260, 120
 # How far from the end chest its boss stands at least, so the chest can be reached.
 BESIDE = 100
+# How far past ask the front of a camp may be, and the clear ground it needs.
+PAST, ROOM = (150, 900), 96
 
 
 def module(name, path):
@@ -151,9 +157,9 @@ class Ground(object):
         return self.sea if level is None or level > 3e38 or level < -2e9 else level
 
 
-def squares_of(camp):
+def squares_of(camp, past=512):
     x, y = camp['at'][:2]
-    r = camp['reach'] + 512
+    r = camp['reach'] + past
     return {(i, j) for i in range(corner(x - r), corner(x + r) + 1) for j in range(corner(y - r), corner(y + r) + 1)}
 
 
@@ -231,6 +237,34 @@ def spots_for(camp, kinds, ground):
     return rows, len(grid), len(water)
 
 
+def off(camp, x, y):
+    """How far x, y is from the camp as the server measures it: along the farther axis, from the nearest spot."""
+    return min(max(abs(s['pos'][0] - x), abs(s['pos'][1] - y)) for s in camp['spots'])
+
+
+def front_of(camp, doc, ground):
+    """Where staff are put to walk up to the camp, and the way they face, in degrees."""
+    ask = doc['ask']
+    mesh = PLACE.Mesh(ground, squares_of(camp, ask + 4096))
+    first = camp['spots'][0]['pos']
+    walk = mesh.walk([mesh.nearest(first)])
+    others = [c for c in doc['camps'] if c is not camp]
+    for t, _ in sorted(walk.items(), key=lambda kv: (kv[1], kv[0])):
+        if not mesh.ok[t]:
+            continue
+        x, y, z = mesh.middle(t)
+        if not PAST[0] <= off(camp, x, y) - ask <= PAST[1] or any(off(c, x, y) < ask + PAST[0] for c in others):
+            continue
+        # The mesh cuts through the land's bumps, and nobody is put down under one.
+        land, top = ground.land(x, y), ground.top(x, y)
+        z = z if land is None else max(z, land)
+        if top is not None and z < top or not mesh.clear(x, y, z, ROOM):
+            continue
+        turn = math.degrees(math.atan2(first[0] - x, first[1] - y)) % 360
+        return {'pos': [round(x, 1), round(y, 1), round(z, 1)], 'rot': [0, 0, round(turn, 1)]}
+    raise ValueError('%s has no ground to walk up from' % camp['name'])
+
+
 def text_of(doc):
     """The file as it is written: one spot a line, so two camps never conflict."""
     camps = doc['camps']
@@ -256,13 +290,16 @@ def main(argv=None):
     doc = json.loads(before)
     squares = set()
     for c in doc['camps']:
-        squares |= squares_of(c)
+        squares |= squares_of(c, doc['ask'] + 4096)
     ground = Ground(args.masters, squares)
     for c in doc['camps']:
         c['spots'], dry, wet = spots_for(c, doc['kinds'], ground)
         print('%-24s %3d spots, %4d dry and %4d wet to choose from; %s' % (
             c['name'], len(c['spots']), dry, wet,
             ', '.join('tier %s: %d' % (t, sum(int(t) in s['tiers'] for s in c['spots'])) for t in c['wants'])))
+    for c in doc['camps']:
+        c['front'] = front_of(c, doc, ground)
+        print('%-24s front %s, %d m from its nearest spot' % (c['name'], c['front'], off(c, *c['front']['pos'][:2]) / 70))
     after = text_of(doc)
     if args.check:
         print('PASS' if after == before else 'FAIL the file is not what this writes')

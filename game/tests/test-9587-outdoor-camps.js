@@ -34,6 +34,11 @@
     I  Tier 4 needs three: a party of two is refused, and may join once three
        are fighting.
     J  A restart makes nobody twice, and keeps the tier a fight runs at.
+    K  Staff, Content, Dungeons: all sixteen camps by name, hold and tiers,
+       with who is at each and how many of its chests are opened. An admin
+       closes one, which empties it and takes the panel down, and opens it
+       again. Where Teleport puts staff no panel is up yet, and twenty metres
+       on toward the camp it comes.
     Z  Nothing threw.
 
   Read only, apart from its temp folders, which it removes.
@@ -56,7 +61,7 @@ fs.cpSync(path.join(path.dirname(GM), 'gamemode-tables'), path.join(own, 'gamemo
 // Every place on its own clock: how many are active at once is test-10367's.
 fs.writeFileSync(path.join(own, 'gamemode.js'), fs.readFileSync(GM, 'utf8').replace(/"activeAtOnce": \d+/, '"activeAtOnce": 1000'));
 
-const w = standIn.world({ name: 'outdoor-camps', gm: path.join(own, 'gamemode.js') });
+const w = standIn.world({ name: 'outdoor-camps', gm: path.join(own, 'gamemode.js'), settings: { thornswoodAdmins: [1101] } });
 const MIN = 60 * 1000, WORLD = '3c:Skyrim.esm';
 const text = function (s) { return Array.from(Buffer.from(s + '\0', 'latin1')); };
 Object.values(DOC.kinds).forEach(function (k) { k.base.forEach(function (b) { w.record(b, 'NPC_', { editorId: 'Enc' + b.split(':')[0], fields: [{ type: 'EDID', data: text('EncBandit' + b.split(':')[0]) }] }); }); });
@@ -298,6 +303,63 @@ yes('J2 nobody is made twice (' + before + ', ' + count() + ')', count() === bef
 yes('J3 the fight runs at its tier still', C().tier(endOf(REST)) === 4 && same(on(REST), wants(REST, 4)));
 yes('J4 they are of the population, a camp\'s, and staff may clear them', w.box().__thornswoodNpcPopulation.staffKillable(idOfSpot(REST, REST.spots[0])) === true);
 yes('J5 staff see the camps by name, hold and tiers', R().staffRows().rows.some(function (r) { return r.name === 'Hamvir\'s Rest' && r.tiers.join() === '1,2,3,4' && r.active; }));
+
+// ----------------------------------------------------------------- K --
+for (let m = 0; m < 60 && R().staffRows().finding; m++) { w.run(MIN); }
+ALL.forEach(function (a) { go(a, FAR); });
+const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: WORLD, pos: FAR.slice(), inventory: { entries: [] } });
+w.arrive(ADA);
+const wire = function (v) { return encodeURIComponent(JSON.stringify(v)); };
+let answer = {};
+function ask(line) {
+  answer = {};
+  w.say(ADA, line);
+  for (let i = 0; i < 6; i++) { w.run(50); const v = w.row(ADA).thornswoodStaffWorld; if (v && v.dungeons) { answer = v.said || !answer.said ? v : answer; } }
+  return answer;
+}
+const rowOf = function (c) { return (ask('/staffworld dungeons query ' + wire([c.name, 0])).dungeons || { rows: [] }).rows.find(function (r) { return r.key === endOf(c).toLowerCase(); }); };
+ask('/staffworld dungeons view');
+const HOLDS = { 'the Reach': 'The Reach', 'the Pale': 'The Pale', 'the Rift': 'The Rift' };
+const wrong = DOC.camps.filter(function (c) {
+  const r = rowOf(c);
+  return !r || r.name !== c.name || r.hold.replace(/^the /, 'The ') !== (HOLDS[c.hold] || c.hold) || r.tiers.join() !== Object.keys(c.wants).map(Number).sort().join() ||
+      typeof r.active !== 'boolean' || r.inside !== 0 || r.built;
+}).map(function (c) { return c.name + ' ' + JSON.stringify(rowOf(c) || null); });
+yes('K1 staff see all sixteen camps, each with its name, hold and tiers (' + wrong.join('; ') + ')', DOC.camps.length === 16 && wrong.length === 0);
+yes('K2 and the page is done looking', answer.dungeons.finding === false);
+const gorge = endOf(GORGE).toLowerCase();
+if (!R().isActive(gorge)) { ask('/staffworld dungeons open ' + wire(gorge)); }
+go(ANN, west(GORGE, 100 * 70)); go(BOB, west(GORGE, 100 * 70));
+yes('K3 two at the gorge are counted (' + JSON.stringify(rowOf(GORGE)) + ')', rowOf(GORGE).inside === 2 && rowOf(GORGE).active === true);
+const panels = [ANN, BOB].map(function (a) { return panel(a).open === true; });
+ask('/staffworld dungeons cooldown ' + wire(gorge));
+yes('K4 an admin closes it, with people there: it is empty and on its cooldown (' + answer.said + ')', answer.ok && /^Robber's Gorge/.test(answer.said) &&
+    on(GORGE).length === 0 && rowOf(GORGE).active === false && rowOf(GORGE).until > w.now());
+w.run(5000);
+yes('K5 and the panel they had up is gone (' + JSON.stringify(panels) + ')', panels.join() === 'true,true' && !panel(ANN).open && !panel(BOB).open);
+ask('/staffworld dungeons open ' + wire(gorge));
+yes('K6 and opens it again at its first tier (' + answer.said + ')', answer.ok && rowOf(GORGE).active === true && same(on(GORGE), wants(GORGE, 1)));
+w.run(2000);
+yes('K6b and those who stand there are asked', panel(ANN).open === true && panel(BOB).open === true);
+go(ANN, FAR); go(BOB, FAR);
+const lost = [];
+DOC.camps.forEach(function (c) {
+  const key = endOf(c).toLowerCase();
+  if (!R().isActive(key)) { R().staffTurn(key, true); }
+  const spot = C().frontOf(R().placeFor(key).rooms);
+  // The way staff.ts moves somebody: cell or world, spot and turn.
+  w.moveTo(ADA, spot.desc, spot.pos);
+  w.run(2500);
+  const pos = spot.pos, there = spot.desc === WORLD && pos.length === 3 && spot.rot.length === 3;
+  const quiet = !C().roomAt(ADA);
+  // Twenty metres on, toward the camp.
+  const a = c.front.rot[2] * Math.PI / 180;
+  go(ADA, [pos[0] + Math.sin(a) * 1400, pos[1] + Math.cos(a) * 1400, pos[2]]);
+  if (!there || !quiet || C().roomAt(ADA) !== key || !tiers(ADA)) { lost.push([c.name, there, quiet, C().roomAt(ADA), tiers(ADA)].join(' ')); }
+  go(ADA, FAR);
+});
+yes('K7 staff are put before each camp with no panel up, and twenty metres toward it the panel comes (' + lost.join('; ') + ')', lost.length === 0);
+yes('K8 a place that is no camp has no such spot', C().frontOf({ '1529d:skyrim.esm': true }) === null && C().frontOf(null) === null);
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

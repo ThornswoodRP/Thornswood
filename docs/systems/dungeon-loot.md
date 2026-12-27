@@ -285,6 +285,11 @@ dungeon rules, on the real ground (Patrick, 27 December 2026, #9587):
   the tier they fight at, and shares its loot. Whoever comes after it was
   cleared finds it resting.
 - Somebody who walks past without a fight leaves the camp as it was.
+- Staff see the camps in Staff, Content, Dungeons with every other dungeon.
+  Inside counts everybody at the camp, the panel's distance and nearer.
+  Closing one empties it and takes the panel down for those who have it up.
+  Teleport puts staff on the nearest walk to the camp, just outside the
+  panel's distance.
 
 Its chests pay as the camp's tier does, the end chest once the boss is dead,
 and the bodies there hold a dungeon's loot. The list is
