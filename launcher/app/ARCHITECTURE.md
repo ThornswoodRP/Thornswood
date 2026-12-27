@@ -1000,7 +1000,7 @@ instead of refusing the whole document), Keys.cs (the few Thornswood keys the
 Play page and the voice line name, read out of `Thornswood.ini`), Diag.cs (`Profile\Reports`), Files.cs (the logs and the newest crash
 for the support report), Secrets.cs (DPAPI and locking a file to this account), Junction.cs
 (making and reading junctions without cmd), Steam.cs (finding Steam and its
-Skyrim), Online.cs (the headcount the server publishes), Reach.cs (above), Art.cs (the art inside the exe, and the
+Skyrim), Online.cs (the headcount the server publishes), ReadTrace.cs (how far a failed game server read got, #8963), Reach.cs (above), Art.cs (the art inside the exe, and the
 full animated backdrop, `launcher-banner.webp`, an animated WebP that
 `HeaderFrames` decodes a frame at a time with SkiaSharp),
 Themes.cs (every colour, the ones mixed from a theme's sixteen by
