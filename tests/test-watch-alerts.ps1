@@ -843,6 +843,22 @@ try {
         (Set-ThornswoodHold -Target 'Thornswood Server' -Why 'x' -Root (Join-Path $tmp 'no-such-box')) -match '^no hold   Thornswood Server: there is no ')
 
     # -- the outbox does not grow forever -------------------------------------------
+    Box 'availability'
+    $script:world['game'].Up = $false; $script:world['game'].Restart = 'down'
+    Step 1
+    $script:world['game'].Up = $true
+    Step 2
+    $script:clock = $script:clock.AddDays(27)
+    Step 1
+    $journal = Join-Path $script:boxRoot 'availability.jsonl'
+    $report = & (Join-Path $Here '../scripts/vps/Read-Availability.ps1') -Path $journal -Days 28 -To $script:clock.ToString('o') -Service game -PassThru
+    Yes 'the two-day outbox empties without losing the 27-day-old outage or counting it twice' (
+        @(Outbox).Count -eq 0 -and $report.Services.Count -eq 1 -and $report.Services[0].DownMinutes -eq 10 -and
+        $report.DownOrBack -eq 2 -and ($report.Notes -join ' ') -match 'oldest down or back')
+    $script:clock = $script:clock.AddDays(94)
+    Step 1
+    Yes 'after 120 days the idle history is trimmed too' ((Get-Item -LiteralPath $journal).Length -eq 0)
+
     Box 'trim'
     $script:world['game'].Up = $false; $script:world['game'].Restart = 'down'
     Step 1

@@ -256,6 +256,19 @@ const COOK = person(0xff000205, 0x13746, 'cook', 'hearthcook');
     srv.C.stateOf = stateOf;
   }
 
+  // The menu asks for a list of ids, not thousands of refusal messages.
+  const nameOf = srv.C.nameOf;
+  const named = [];
+  srv.C.nameOf = function (key) { named.push(key); return nameOf(key); };
+  try {
+    srv.gate.recipesRefused(NONE);
+    srv.gate.recipesRefused(PLATE);
+    yes('B4: a menu skips profession name lookups even for a trained smith',
+        !named.includes('platewright') && !named.includes('edgewright'));
+    const denied = srv.gate.craftAnswer(COOK, ALL[ROW.plateAdvanced]);
+    yes('B4: a direct attempt still looks up the half by name', named.includes('platewright') && /Platewright/.test(denied.refusal));
+  } finally { srv.C.nameOf = nameOf; }
+
   // The processor time this process spent, not the wall clock: the gate runs
   // several harnesses to a core, and a wall clock there counts the time this
   // one waited for a core as the call's cost (42 ms and 31 ms in the queue on

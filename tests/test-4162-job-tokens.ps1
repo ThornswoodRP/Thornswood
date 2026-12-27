@@ -109,7 +109,7 @@ $Pushes = @{}
 # Every write of the jobs in nightly.yml and the release workflows, each
 # measured from the job's own steps (#4162, read on main 0412fe8). A job of
 # these workflows not named holds no write.
-$Scope = @('nightly.yml', 'merge-release.yml', 'hotfix.yml', 'promote-main.yml', 'release-files.yml', 'release-notes.yml', 'frida-sources.yml', 'git-ref.yml', 'deploy-agent.yml')
+$Scope = @('nightly.yml', 'merge-release.yml', 'hotfix.yml', 'promote-main.yml', 'release-files.yml', 'release-notes.yml', 'frida-sources.yml', 'git-ref.yml', 'drop-branch.yml', 'deploy-agent.yml')
 $Writes = [ordered]@{
     # Nightly-Issue.ps1 opens, comments on and closes "Nightly checks failed".
     'nightly.yml/board'           = @('issues')
@@ -155,6 +155,8 @@ $Writes = [ordered]@{
     # Set-Ref.ps1 makes and deletes refs and drafts (contents); the step
     # after it dispatches release-files.yml (actions).
     'git-ref.yml/ref'             = @('actions', 'contents')
+    # Drop-Branch.js deletes a finished branch (contents).
+    'drop-branch.yml/drop'        = @('contents')
     # gh release create/upload/edit agent-v<n> (contents); Sign-OnRunner.ps1's
     # federated sign-in (id-token).
     'deploy-agent.yml/release'    = @('contents', 'id-token')

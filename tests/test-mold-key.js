@@ -717,7 +717,7 @@ function boot(E, claims, smiths) {
     // A house the hold table does not name, so its labels are its name alone (#3899).
     'var BUILDING_HOLD = {}; var HOLD_TOWN = {}; var LABEL_NO = {};',
     'function lapseDays() { return 14; }',
-    'function isPublicDungeon() { return false; }',
+    "function nobodysPlace() { return ''; }",
     'function save() {}',
     'function pushAll() {}',
     'function plog() {}',

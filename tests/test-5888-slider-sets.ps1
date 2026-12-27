@@ -120,6 +120,30 @@ Yes '   and a game folder''s old slidersets.json goes with its other records' ($
 $verbs = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/nexus-verbs.json')) | ConvertFrom-Json
 Yes '4. Install-NexusRevision''s reads name SliderSets.ps1' (@($verbs.verbs.'Install-NexusRevision'.reads) -contains 'scripts/release/SliderSets.ps1')
 
+# The two projects in #5888. The revision check makes a later collection
+# remeasure its inputs. Never ship the authors' XML in this repository.
+$inventory = Get-Content -LiteralPath (Join-Path $Repo 'records/outfit-slider-sets.json') -Raw | ConvertFrom-Json
+$collection = Get-Content -LiteralPath (Join-Path $Repo 'records/collection.json') -Raw | ConvertFrom-Json
+$built = Get-Content -LiteralPath (Join-Path $Repo 'records/generated-outfits.txt')
+$projects = (Get-Content -LiteralPath (Join-Path $Repo 'records/generated.json') -Raw | ConvertFrom-Json).bodyslide.outfitProjects
+Yes '5. the outfit inventory follows the collection revision' ($inventory.collection -ceq $collection.collection -and $inventory.revision -eq $collection.revision)
+$expected = @{ 'CCA 3BA.osp' = 131; 'XXX 3BA Vanilla.osp' = 10; 'XXX 3BA.osp' = 1; 'CBBE More Craftable Equipment.osp' = 13 }
+$names = @($inventory.files | ForEach-Object { ($_.path -split '\\')[-1] })
+Yes '   all four files appear once' ($names.Count -eq 4 -and ($names | Sort-Object -Unique).Count -eq 4)
+foreach ($file in $inventory.files) {
+    $name = ($file.path -split '\\')[-1]
+    $id = if ($name -eq 'CBBE More Craftable Equipment.osp') { 338437 } else { 355184 }
+    $mod = @($collection.mods | Where-Object fileId -eq $id)
+    Yes "$name belongs to the named project in this revision" ($mod.Count -eq 1 -and $file.fileId -eq $id -and $file.modId -eq $mod[0].modId -and $projects -contains $name)
+    Yes "$name has its recorded size, digest and set count" ($file.size -gt 0 -and $file.sha256 -cmatch '^[0-9a-f]{64}$' -and $file.sets.Count -eq $expected[$name])
+    $wrong = foreach ($set in $file.sets) {
+        $stem = 'Data\' + $set.outputPath + '\' + $set.outputFile
+        if (!$set.name -or !$set.outputPath -or !$set.outputFile -or $set.genWeights -isnot [bool] -or
+            !$set.genWeights -or $built -notcontains ($stem + '_0.nif') -or $built -notcontains ($stem + '_1.nif')) { $stem }
+    }
+    Yes "$name names both built weights of every set" (@($wrong).Count -eq 0)
+}
+
 Write-Host ''
 Write-Host "$pass passed, $fail failed"
 if ($fail) { exit 1 }

@@ -191,6 +191,7 @@
         "Game": "^[a-z0-9]{1,40}$",
         "AddLine": "text",
         "AfterLine": "^[0-9]{1,3}$",
+        "ClientRuntimeRecord": "switch",
         "WhatIf": "switch"
       }
     },
@@ -221,6 +222,7 @@
         "scripts/mods/cistern_passage.py",
         "scripts/mods/content_ids.py",
         "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",

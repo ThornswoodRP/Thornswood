@@ -294,6 +294,27 @@ if (came && onLoad && onPlace) {
   }
 }
 
+// The world can still have a party invitation or an action bar when
+// Change character opens the choice. Read the actual fixed layers.
+{
+  function ui(name) {
+    return fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-' + name + '.js'), 'utf8');
+  }
+  function layer(source, selector) {
+    const line = source.split('\n').find(line => line.includes(selector));
+    const match = line && /z-index:(\d+)/.exec(line);
+    return match ? Number(match[1]) : NaN;
+  }
+  const selector = ui('select');
+  const choice = layer(selector, '#ts-select{position:fixed');
+  yes('The choice covers party invitations and maneuvers after Change character',
+      choice > layer(ui('party'), '#ts-ask{position:fixed') &&
+      choice > layer(ui('maneuvers'), "ID + '{position:fixed"));
+  yes('The loading page can still cover the choice and the choice can leave the world',
+      choice < layer(ui('loadscreen'), "ID + '{position:fixed") &&
+      selector.includes('#ts-select.gone{display:none}'));
+}
+
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

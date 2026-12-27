@@ -66,8 +66,9 @@ const page = {};
 for (const k of Object.keys(PAGES)) page[k] = read(PAGES[k]);
 
 // ------------------------------------------------------------- the code
+const parcelPins=JSON.parse(read('game/data/merchant-commission-activation.json'));
 const activation = JSON.parse(read('game/data/merchant-quest-activation.json'));
-const COMMISSIONS = activation.commissions.length;
+const COMMISSIONS = parcelPins.commissions.length;
 const SCENES = activation.killScenes.length;
 
 const roster = JSON.parse(read('game/data/merchant-roster.json'));

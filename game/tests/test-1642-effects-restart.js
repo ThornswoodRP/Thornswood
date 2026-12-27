@@ -191,7 +191,8 @@ function person(srv, id, pid) {
   let s = srv.P.fresh();
   const r = srv.P.pickProfession(s, 'warrior', 'berserker');
   if (r.ok) { s = r.state; }
-  s.tree = Object.assign({}, s.tree, { efficiency: 5 });
+  // Vitality and Might as well, so the engine holds other values a strain must leave alone.
+  s.tree = Object.assign({}, s.tree, { efficiency: 5, vitality: 1, might: 1 });
   srv.C.writeState(id, s);
   return id;
 }

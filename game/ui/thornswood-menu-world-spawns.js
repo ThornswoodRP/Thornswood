@@ -73,14 +73,14 @@
   function card(r, d, me) {
     var n = r.dungeon;
     function run(what) { return function () { me.send('dungeon ' + JSON.stringify([n.id, n.revision, n.runId, n.runRevision, what])); }; }
-    var go = d.canGo && (n ? n.canGo : r.setting && r.setting.canGo) ? K.press('Go to it', function () { me.send('goto ' + JSON.stringify(r.key)); }) : null;
+    var go = d.canGo && (n ? n.canGo : r.setting && r.setting.canGo) ? K.press('Go to it', function () { me.send('goto ' + JSON.stringify(r.key)); }) : '';
     if (n) {
       return K.sheet(n.name, 'dungeon, tier ' + n.tier, [
         K.pairs([['Now', STATUS[n.status] || n.status], ['Cap', n.cap + ', shared across its rooms'], ['Alive now', String(n.alive)],
           ['Hunt targets', n.required ? n.defeated + ' of ' + n.required + ' killed' : 'none'],
           n.cooldownEndsAt ? ['Back in', K.left(n.cooldownEndsAt, 'now')] : null]),
-        K.line(go, d.admin && n.fill ? n.filling ? el('span', 'dim', 'Filling\u2026') : K.press('Fill it now', run('fill')) : null,
-          d.admin && n.clear ? K.twice('Clear it', 'Press again: everything in it goes', run('clear')) : null)
+        K.line(go, d.admin && n.fill ? n.filling ? el('span', 'dim', 'Filling\u2026') : K.press('Fill it now', run('fill')) : '',
+          d.admin && n.clear ? K.twice('Clear it', 'Press again: everything in it goes', run('clear')) : '')
       ]);
     }
     var set = r.setting && (r.setting.value.cap !== null || r.setting.value.returnMinutes !== null);
@@ -89,7 +89,7 @@
         r.protected ? ['Traders and drivers', String(r.protected)] : null, set ? ['Set by staff', 'yes'] : null]),
       K.line(go, set && editable(r, d) ? K.twice('Back to as written', 'Press again', function () {
         me.send('save', {revision: d.spawns.revision, habitats: [[r.key, null]], dungeons: []});
-      }) : null)
+      }) : '')
     ]);
   }
 
@@ -104,7 +104,7 @@
     box.maxLength = 120;
     function turn(words, to) { var b = K.press(words, function () { ask(me, v.group, v.query, to); }); b.disabled = to < 0 || to >= v.total; return b; }
     K.show(
-      K.top(K.chips(GROUPS, v.group, function (g) { picked = ''; ask(me, g, find, 0); }), null, box, d.admin ? K.press('Save', function () { save(d, me); }, 'primary') : null),
+      K.line(K.chips(GROUPS, v.group, function (g) { picked = ''; ask(me, g, find, 0); }), null, box, d.admin ? K.button('Save', function () { save(d, me); }) : ''),
       K.beside({wide: 1.4, parts: [v.rows.length ? K.table(['Place', 'Kind', 'Cap', 'Alive now', 'Back after'], v.rows.map(function (r) {
         return {on: r === pick, cells: cells(r, d, me), pick: function () { picked = r.key; me.draw(); }};
       })) : K.none('Nothing by that'),

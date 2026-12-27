@@ -37,6 +37,7 @@ The records of Thornswood-Content.esp are in [content_records](content_records/R
 | [character_colors.py](character_colors.py) | Defines the character creation palettes and verifies compatible race and eye records in the collection (#8008). |
 | [cistern_passage.py](cistern_passage.py) | Verifies the retired Cistern passage roles and dependencies before enabling its ordinary pair and disabling only the old Riften cover and hidden leaves. |
 | [dawnstar_sanctuary.py](dawnstar_sanctuary.py) | Switches on the Dawnstar Sanctuary's black door and switches off the talking door in front of it, so the Sanctuary is open to everyone (#9516). |
+| [kept_switch_offs.py](kept_switch_offs.py) | Keeps switched off a reference a city mod took away and a later mod put back: Windhelm's old fire brazier under Capital Windhelm's dragon statue (#9524). |
 | [dungeon_copies.py](dungeon_copies.py) | Writes each dungeon tier's copy of a place's rooms, with everything that stands in them, into Thornswood-Content.esp for Add-ContentRecords.py, and checks the masters' rooms and ways in against game/data/dungeon-tiers.json (#8100). |
 | [kolbjorn_dig.py](kolbjorn_dig.py) | Switches the markers of Kolbjorn Barrow's dig quest as the finished quest leaves them, so its entrance and every floor are open (#9740, #9928), and tells the cast and the catalogue the same. |
 | [last_recipe.py](last_recipe.py) | Recipe generator for Thornswood-Last.esp from installed plugins (#2791). |

@@ -70,16 +70,18 @@ function liftThrough(from, anchor, to) {
   return c < 0 ? null : src.slice(a, c + to.length);
 }
 
-// The sixteen events with a fixed name: eleven read out of
+// The eighteen events with a fixed name: eleven read out of
 // skymp5-server/cpp/server_guest_lib/gamemode_events on 24 September,
 // onSpellCast, which skymp #86 added for Overcharge (#2848), onDying,
 // which skymp #101 added to ask before a death (#1626), onCraftWork, which
 // fork #115 added for the time a craft takes (#3161),
 // onEquipItemAttempt, which the fork added to ask before an item goes on
-// (#2262), and onPickUpItem, which fork #271 added to say what a pickup
-// gave (#6272). onCraftWork and onEquipItemAttempt came with the pin at
+// (#2262), onPickUpItem, which fork #271 added to say what a pickup
+// gave (#6272), and onEffectPlacedActor and onEffectBanish, which fork #450
+// added to say what a magic effect's script placed (#9889) and which summoned
+// creature a Banish landed on (#9919). onCraftWork and onEquipItemAttempt came with the pin at
 // c5e01b53 (#4896).
-const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem',
+const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
                 'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
 const ROBBERY_EVENT = 'onRobberyCompleted';

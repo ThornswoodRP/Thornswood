@@ -1410,13 +1410,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
-  function endBy(actorId, profileId, cmd, explicitId) {
+  function endBy(actorId, profileId, cmd, explicitId, why) {
     var id = explicitId || sessions[actorId].id, st = stalls[id];
     if(!st)throw new Error('No such stall.');
     var k = BOOK.keeperOf(state, id);
     if (!k) { throw new Error('Nobody keeps this stall.'); }
-    var as = officer(profileId, st);
-    if(explicitId){var staffCheck=g.__thornswoodIsStaff;as=hook('__thornswoodIsStaff',profileId)?'staff':null;}
+    // Staff's own pages always send why, so a Steward who is staff too is logged there as staff.
+    var as = why && hook('__thornswoodIsStaff', profileId) ? 'staff' : officer(profileId, st);
     if (!as) { throw new Error('Only this hold\'s steward, or staff, can end somebody\'s keeping of a stall.'); }
     var staff = g['__thornswoodStaff'];
     if (as === 'staff') {
@@ -1430,7 +1430,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var n = endStall(id, as === 'staff' ? 'staff ended the keeping' : 'the steward ended the keeping');
     if (as === 'staff') {
       staff.record('evict', Number(profileId) || 0, nameOfActor(actorId), k.profile, whoName,
-        'the market stall ' + st.place, 0, { stall: id, hold: st.hold, as: 'staff' });
+        'the market stall ' + st.place + (why ? '. ' + why : ''), 0, { stall: id, hold: st.hold, as: 'staff' });
     }
     slog('a stall\'s keeping was ended by the', as + ';', n, 'line(s) went to its hold\'s drop box');
     return 'The stall is free. What was on it went to the hold\'s drop box' + (n ? ', for its keeper.' : '.');
@@ -1438,11 +1438,29 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
+    // From the hold's list on the Steward's Door page in the Esc menu, wherever they stand: its rent, and who has it.
+    if (Array.isArray(parts) && (parts[1]==='rentby'||parts[1]==='giveby')) {
+      var named=String(parts[2]||''), number=Number(parts[3]);
+      if(parts.length!==4 || !Object.prototype.hasOwnProperty.call(stalls,named))return 'No such stall.';
+      if(officer(profileId,stalls[named])!=='steward')return 'Only the Steward of its hold can do that.';
+      try {
+        if(parts[1]==='rentby'){
+          if(!/^\d{1,7}$/.test(String(parts[3])))return 'Say a whole amount of gold.';
+          change(function (next) { next.rents[named] = number; });
+        } else {
+          var them=(mp.get(0,'onlinePlayers')||[]).filter(function(a){return profileOf(a)===number;})[0];
+          if(!them||!number)return 'Pick somebody in the world.';
+          change(function (next) { BOOK.claim(next, stalls[named], { actor: them, profile: number }, Date.now(), nameOfActor(actorId)); });
+        }
+        var redraw=g.__thornswoodCharacter;if(redraw&&redraw.stateOf&&redraw.writeState)redraw.writeState(actorId,redraw.stateOf(actorId),true);
+        return parts[1]==='rentby'?stalls[named].place+(number?' pays '+number+' gold a week.':' pays no rent.'):stalls[named].place+' is '+nameOfActor(them)+'\'s now.';
+      } catch(e) {return String(e&&e.message||e);}
+    }
     // The items come back as the words the view gave them (#6245).
     if (Array.isArray(parts) && parts[1]==='endby') {
       var id=String(parts[2]||'');
-      if(parts.length!==3 || !Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
-      try {var result=endBy(actorId,profileId,cmd,id);
+      if(!Object.prototype.hasOwnProperty.call(stalls,id))return 'No such stall.';
+      try {var result=endBy(actorId,profileId,cmd,id,parts.slice(3).join(' ').trim().slice(0,300));
         var c=g.__thornswoodCharacter;if(c&&c.stateOf&&c.writeState)c.writeState(actorId,c.stateOf(actorId),true);return result;
       } catch(e) {return String(e.message||e);}
     }
@@ -1553,6 +1571,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         return {id:id,hold:st.hold,name:st.place,where:W&&W.HOLD_TOWN&&W.HOLD_TOWN[st.hold]||'',since:row.since,lapses:row.last+BOOK.LAPSE_DAYS*86400000,
           at:W&&W.spotOf?W.spotOf(st.world,st.pos,st.place):null,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due};
       }).filter(Boolean);
+    },
+    /* Every stall of one hold, for its Steward's Door page. */
+    ofHold: function(hold) {
+      return Object.keys(stalls).filter(function(id){return stalls[id].hold===hold;}).map(function(id){
+        var k=BOOK.keeperOf(state,id),row=state.stalls[id];
+        return {id:id,place:stalls[id].place,by:k?nameOfActor(k.actor)||'Unknown':null,profile:k?k.profile:0,rent:Number(state.rents[id])||0,due:k&&row?Number(row.due)||0:0};
+      });
     },
     claimsView: function(pid) {
       var check=g.__thornswoodIsStaff;

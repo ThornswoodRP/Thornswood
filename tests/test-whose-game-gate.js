@@ -150,6 +150,11 @@ const DAY = 24 * HOUR;
 function settings(ip, bom) {
   return (bom ? String.fromCharCode(0xFEFF) : '') + JSON.stringify({ 'server-ip': ip, 'server-port': 7777 }, null, 2);
 }
+// As AutoJoin.Apply writes them since #8908: server-ip the address the name
+// looked up to, the name and that address beside it.
+function looked(ip, name, wrote) {
+  return JSON.stringify({ 'server-ip': ip, 'server-port': 7777, 'thornswood-name': name, 'thornswood-address': wrote }, null, 2);
+}
 // As Keep.LeaveNote writes it: unix milliseconds, a space, the build name.
 function note(ms) { return ms + ' Thornswood Dev'; }
 
@@ -437,6 +442,12 @@ const CASES = [
     files: { [SETTINGS]: settings('') }, want: false },
   { what: 'an address Thornswood.ini names, with a fresh note',
     files: { [INI]: '[Server]\nServerAddress = 10.9.8.7 ; the test box\n', [SETTINGS]: settings('10.9.8.7'), [NOTE]: FRESH }, want: true },
+  { what: 'ours by name, the launcher having written the address the name looked up to',
+    files: { [SETTINGS]: looked('203.0.113.9', OURS, '203.0.113.9'), [NOTE]: FRESH }, want: true },
+  { what: 'the launcher wrote our address and another launcher wrote its own over it',
+    files: { [SETTINGS]: looked('10.1.2.3', OURS, '203.0.113.9'), [NOTE]: FRESH }, want: false },
+  { what: 'an address with another server\'s name beside it',
+    files: { [SETTINGS]: looked('203.0.113.9', 'example.invalid', '203.0.113.9'), [NOTE]: FRESH }, want: false },
   { what: 'Thornswood.ini names a box and the client points at a third',
     files: { [INI]: '[Server]\nServerAddress = 10.9.8.7\n', [SETTINGS]: settings('10.1.2.3'), [NOTE]: FRESH }, want: false }
 ];

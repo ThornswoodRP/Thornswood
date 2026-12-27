@@ -112,6 +112,10 @@ folder here is named below, under the heading it belongs to.
   underwear off (#405); after a change the next Ship builds the files again,
   and stops first when the collection installed on the shipping machine
   cannot build them.
+- `outfit-slider-sets.json`: the BodySlide projects in each verified
+  archive, with its Nexus mod and file numbers and the size and SHA-256
+  of each slider set file. `tests/test-5888-slider-sets.ps1` checks the
+  projects against the outfit build.
 - `generated-outfits.txt`: every file the outfit sets of `generated.json`
   build, one path a line. Ship-Rules.ps1 ships each as Thornswood's, and Ship
   stops when the ship root would build a different list. After a collection
@@ -229,8 +233,10 @@ folder here is named below, under the heading it belongs to.
   not in the repository are in it by name, and gallery uploads and the
   collection's mods are dispositioned. Operator only: nothing that builds a
   pack, the installer, the launcher or the site reads it. A permission itself
-  is never written in it; an entry says where it is kept. No script writes
-  it: it is changed by hand in the pull request that adds or changes an
+  is never written in it; an entry says where it is kept. A picture for the
+  News has its entry in a file of its own in `news-pictures\`, written by
+  `scripts\dev\News-Picture.py`, so two pull requests can each bring one. No
+  script writes the register itself: it is changed by hand in the pull request that adds or changes an
   asset, and `tests\test-asset-provenance.js` fails on a tracked asset with
   no entry or a changed hash.
 
@@ -261,7 +267,11 @@ folder here is named below, under the heading it belongs to.
   describes, holds the draft to it and publishes it
   (`Publish-CollectionRecord.ps1`). Made from a laid out revision by
   `New-CollectionRecord.ps1`, and its `revision` moves with the records
-  that follow a publish.
+  that follow a publish. The offline check uses `collection-published.json`
+  when available. It contains the last published collection and the plugins
+  each Nexus file installed. `scripts/release/New-CollectionPublished.ps1`
+  reads them from the collection-record artifact. The offline check runs
+  the changes requested by `collection.json` against that published copy.
 - `collection-plugins.json`: every plugin the published revision installs,
   by name, size and sha256, and the revision it is.
   `scripts\mods\New-CollectionPluginRecord.ps1` writes it from the

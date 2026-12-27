@@ -435,7 +435,14 @@
       '      }',
       '      st.thornswoodCuffBound = true;',
       '      st.thornswoodCuffWhere = where;',
-      '      step("name fighting held", function () { var held = sp.storage.thornswoodControlsHeld || {}; var r = String(held.fighting || "").split(",").filter(function (x) { return !!x; }); if (r.indexOf("cuffed") < 0) { r.push("cuffed"); } held.fighting = r.join(","); sp.storage.thornswoodControlsHeld = held; });',
+      '      step("name fighting held", function () {',
+      '        var held = sp.storage.thornswoodControlsHeld;',
+      '        if (!held || typeof held !== "object") { held = {}; }',
+      '        var r = String(held.fighting || "").split(",").filter(function (x) { return !!x; });',
+      '        if (r.indexOf("cuffed") < 0) { r.push("cuffed"); }',
+      '        held.fighting = r.join(",");',
+      '        sp.storage.thornswoodControlsHeld = held;',
+      '      });',
       '      step("turn fighting off", function () { sp.Game.disablePlayerControls(false, true, false, false, false, false, false, false, 0); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
       '      step("lock the cuffs on", function () { if (cuffs && pc.getItemCount(cuffs) > 0) { pc.equipItem(cuffs, true, true); } });',
@@ -700,6 +707,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   reference, who, what, how many and who dropped it there.
                   It cannot refuse; mp.onPickUpItem hands gold to the gold
                   and trade log and answers true.
+    onEffectPlacedActor A magic effect's own script made an actor (fork
+                  EffectPlacedActorEvent, #9889), before anybody is told of
+                  it: which, who cast the effect and on whom, the effect
+                  and its seconds. It cannot refuse; mp.onEffectPlacedActor
+                  in the summons block makes the actor its caster's.
+    onEffectBanish A Banish landed on a creature somebody summoned (fork
+                  EffectBanishEvent, #9919): the creature, who cast it and
+                  the effect. It cannot refuse; mp.onEffectBanish in the
+                  summons block sends the creature away.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,

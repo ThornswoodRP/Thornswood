@@ -109,12 +109,12 @@ the hours: a trader buys and sells whenever you reach it. A trader whose
 stall the navigation cannot reach from where it stands goes on walking its
 range, and the server log names it once.
 
-That is the first piece of work the server gives them. The engine moves a
-server's NPC by its position, facing and pace only. It cannot yet show one
-sitting, sleeping, eating or working a forge, nor take one through a door
-into another place, so a day with those in it waits on the engine. No AI
-package of the game runs for a kept NPC, except the one that seats a coach
-driver.
+When someone is near, a trader looks over its wares on every third pause
+at the stall during shop hours (#9034). The server starts the same gesture
+for everyone watching and ends it before the trader moves or fights. The
+trader uses its usual standing spot. It can still buy and sell during the
+pause. No game AI package runs for a kept NPC except the one that seats a
+coach driver.
 
 A visitor is not a trespasser. In Skyrim a shop or a house is opened to
 visitors by its keeper's day, and with no such day here the game took
@@ -201,7 +201,9 @@ No NPC lives where nobody can go (#7474). A place keeps its NPCs only when
 a door people can use leads into it, from Tamriel or from a world a ride
 stops in (Solstheim's ferry), or onward from one of those. A door the game
 starts hidden, by its own flag or by the switch it follows, leads nowhere,
-since no quest here opens it. So the realms quests take you to (Apocrypha,
+since no quest here opens it. A dungeon's harder tiers have no door of their
+own: the place's own door opens into them, when that tier is picked at it, so
+they keep their enemies as the place does. So the realms quests take you to (Apocrypha,
 Skuldafn) and rooms only a quest reaches stand empty. The Soul Cairn and
 its Boneyard hold no NPC whatever door leads in: Patrick said on 28 Nov 2026
 that no NPC should ever be in a place people will not be, such as the Soul

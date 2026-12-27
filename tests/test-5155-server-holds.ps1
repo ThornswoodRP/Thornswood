@@ -158,6 +158,7 @@ try {
         'scripts/deploy/StopAndMove.ps1'      = 'the stop and wait its callers use, after they have held'
         'scripts/deploy/Install-Runner.ps1'   = 'the build runners, which the watchdog never starts'
         'scripts/dev/Trace-Gate-Box.ps1'      = 'a trace that reads the gate and stops nothing of it'
+        'scripts/vps/gate/GateBroker.ps1'     = 'stops only the limited run''s scheduled task (Thornswood Limited Build) that a content tool it ended had started, which the watchdog does not watch; it names the gate''s own task only in its help (#9130)'
         'scripts/vps/vps-harden.ps1'          = 'services of Windows, not a server'
         'scripts/vps/vps-openssh.ps1'         = 'sshd, which the watchdog does not watch'
         'scripts/vps/BotService.cs'           = 'the bot''s own service program'

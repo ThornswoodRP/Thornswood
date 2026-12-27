@@ -144,14 +144,25 @@ function Get-ThornswoodServerOrder($Record, [string[]]$Order, [string[]]$Drop = 
     foreach ($d in @($Drop)) { if ($d) { $gone[([string]$d).ToLowerInvariant()] = $true } }
     $list = New-Object 'Collections.Generic.List[string]'
     $loads = @{}
-    foreach ($n in @(@($Order) + @(@($Record.plugins) | Where-Object { $_.enabled -ne $false } | ForEach-Object { [string]$_.name }))) {
+    # A row says enabled only when it is switched off, and master only when
+    # it is one, so each is read by name: a row is a hashtable or an object,
+    # and Set-StrictMode, which Build-SetupFiles.ps1 runs, refuses a missing
+    # property read as one (#9569).
+    $field = {
+        param($row, [string]$name)
+        if ($row -is [Collections.IDictionary]) { return $row[$name] }
+        $p = $row.PSObject.Properties[$name]
+        if ($p) { return $p.Value }
+        return $null
+    }
+    foreach ($n in @(@($Order) + @(@($Record.plugins) | Where-Object { (& $field $_ 'enabled') -ne $false } | ForEach-Object { [string](& $field $_ 'name') }))) {
         if (-not $n) { continue }
         $k = ([string]$n).ToLowerInvariant()
         if ($loads.ContainsKey($k) -or $gone.ContainsKey($k)) { continue }
         $loads[$k] = $true
         $list.Add([string]$n)
     }
-    $isMaster = { param($n) $k = $n.ToLowerInvariant(); if ($byKey.ContainsKey($k)) { [bool]$byKey[$k].master } else { $n -match '\.(esm|esl)$' } }
+    $isMaster = { param($n) $k = $n.ToLowerInvariant(); if ($byKey.ContainsKey($k)) { [bool](& $field $byKey[$k] 'master') } else { $n -match '\.(esm|esl)$' } }
     $rest = @($list | Where-Object { $_ -ine 'Thornswood-Last.esp' })
     return [string[]]@(@($rest | Where-Object { & $isMaster $_ }) + @($rest | Where-Object { -not (& $isMaster $_) }) + @($list | Where-Object { $_ -ieq 'Thornswood-Last.esp' }))
 }
