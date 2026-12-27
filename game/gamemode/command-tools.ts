@@ -48,27 +48,29 @@
   }
 
   /*
-    WHAT ANYBODY CAN TYPE: a row for each of PLAYER_WORDS, in its order. more
-    is the other spellings the server answers.
+    WHAT ANYBODY CAN TYPE is PLAYER_WORDS (chat-commands.ts), in its order;
+    this says what each one does. more is the other spellings the server
+    answers.
   */
-  var anybody = [
-    { word: '/help', more: ['/commands'], syntax: '/help [command]', text: 'Your commands, or how to use one.' },
-    { word: '/stuck', syntax: '/stuck', text: 'Get out of a wedged spot.' },
-    { word: '/helpme', more: ['/help-me'], syntax: '/helpme <what>', text: 'Ask staff for help.' },
-    { word: '/report', syntax: '/report <person> <what>', text: 'Report somebody to staff.' },
-    { word: '/me', syntax: '/me <what you do>', text: 'Do something.' },
-    { word: '/do', syntax: '/do <what is there>', text: 'Describe the scene.' },
-    { word: '/w', more: ['/whisper'], syntax: '/w <words>', text: 'Whisper.' },
-    { word: '/s', more: ['/shout'], syntax: '/s <words>', text: 'Shout.' },
-    { word: '/y', more: ['/yell'], syntax: '/y <words>', text: 'Shout.' },
-    { word: '/ooc', more: ['/o'], syntax: '/ooc <words>', text: 'Talk out of character.' },
-    { word: '/p', syntax: '/p <words>', text: 'Talk to your party.' },
-    { word: '/f', syntax: '/f <words>', text: 'Talk to your faction or court.' },
-    { word: '/b', syntax: '/b <words>', text: 'Talk to your business.' },
-    { word: '/roll', more: ['/r'], syntax: '/roll [dice]', text: 'Roll dice: 20, 6x3 or 3d6.' },
-    { word: '/needs', more: ['/need'], syntax: '/needs', text: 'Your hunger, thirst, rest and warmth.' },
-    { word: '/dungeons', syntax: '/dungeons', text: 'Build a dungeon.' }
-  ];
+  var about = {
+    '/help': { more: ['/commands'], syntax: '/help [command]', text: 'Your commands, or how to use one.' },
+    '/stuck': { syntax: '/stuck', text: 'Get out of a wedged spot.' },
+    '/helpme': { more: ['/help-me'], syntax: '/helpme <what>', text: 'Ask staff for help.' },
+    '/report': { syntax: '/report <person> <what>', text: 'Report somebody to staff.' },
+    '/me': { syntax: '/me <what you do>', text: 'Do something.' },
+    '/do': { syntax: '/do <what is there>', text: 'Describe the scene.' },
+    '/w': { more: ['/whisper'], syntax: '/w <words>', text: 'Whisper.' },
+    '/s': { more: ['/shout'], syntax: '/s <words>', text: 'Shout.' },
+    '/y': { more: ['/yell'], syntax: '/y <words>', text: 'Shout.' },
+    '/ooc': { more: ['/o'], syntax: '/ooc <words>', text: 'Talk out of character.' },
+    '/p': { syntax: '/p <words>', text: 'Talk to your party.' },
+    '/f': { syntax: '/f <words>', text: 'Talk to your faction or court.' },
+    '/b': { syntax: '/b <words>', text: 'Talk to your business.' },
+    '/roll': { more: ['/r'], syntax: '/roll [dice]', text: 'Roll dice: 20, 6x3 or 3d6.' },
+    '/needs': { more: ['/need'], syntax: '/needs', text: 'Your hunger, thirst, rest and warmth.' },
+    '/dungeons': { syntax: '/dungeons', text: 'Build a dungeon.' }
+  };
+  var anybody = PLAYER_WORDS.map(function (word) { return Object.assign({ word: word }, about[word]); });
 
   // Implemented by the router and the staff blocks rather than registered.
   // A row a form. key is the staff right it asks for where its word has none
