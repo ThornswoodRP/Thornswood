@@ -24,6 +24,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const tables = require('../../tests/gamemode-tables.js');
@@ -98,7 +99,7 @@ function rig(opts) {
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
     BYDOOR, NAME, CODE, DATA, Object.assign({}, LOOT, opts.globals || {}),
     function (desc) { return opts.noDoors ? 0 : idFor(desc); },
-    {
+    standInEngine({
       get: function (id, key) {
         if (key === 'pos') { return [10, 20, 30]; }
         // The door's own cell: the building itself for an inside door, a
@@ -137,7 +138,7 @@ function rig(opts) {
         return { record: { type: 'REFR', fields: [{ type: 'XTEL', data: new Uint8Array(v.buffer) }] },
                  toGlobalRecordId: function (x) { return x; } };
       }
-    },
+    }),
     function () { }, Object, String);
 }
 
@@ -166,17 +167,24 @@ const MEASURED = {
   '60c5f:Skyrim.esm': { to: '17525:Skyrim.esm', pos: [0, 0, 0], rot: 0 },
   // The door in Morvunskar to the Misty Grove, and the Grove's own (#9767).
   '3dc45:Skyrim.esm': { to: '3dc3f:Skyrim.esm', pos: [1405.970703125, 543.5809936523438, -578.9304809570312], rot: -71.436 },
-  '3dc3f:Skyrim.esm': { to: '3dc45:Skyrim.esm', pos: [666.6171264648438, -1323.0211181640625, 598.3553466796875], rot: -46.615 }
+  '3dc3f:Skyrim.esm': { to: '3dc45:Skyrim.esm', pos: [666.6171264648438, -1323.0211181640625, 598.3553466796875], rot: -46.615 },
+  // The Hall of Valor's door out to Sovngarde, and the one back in (#9175).
+  '16f0:Solitude Arena.esp': { to: '23e6:Solitude Arena.esp', pos: [3801, 2919, 1496], rot: 90 },
+  '227c9:Skyrim.esm': { to: 'bd061:Skyrim.esm', pos: [63392, 93568, 8866.9775390625], rot: -180 },
+  'bd061:Skyrim.esm': { to: '227c9:Skyrim.esm', pos: [-592, -512, -296.95263671875], rot: 0 }
 };
 // The arrival marker in Pelagius' Mind (#9767), where it stands; the facing is this fixture's.
 const MARKERS = {
+  '16e2e:Dragonborn.esm': { pos: [2617.95, 33.91, 1192.59], rot: 15 },
+  '1a18d:Dawnguard.esm': { pos: [-9381.98, -9707.95, 8770.67], rot: 80 },
   '85c53:Skyrim.esm': { pos: [1326.1, 1250.4, 1024.0], rot: 40 }
 };
 const CELL_OF = {
   '15da5:Skyrim.esm': '3c:Skyrim.esm', '37603:Skyrim.esm': '371de:Skyrim.esm',
   '354cd:Skyrim.esm': '3c:Skyrim.esm', 'cd66d:Skyrim.esm': '83559:Skyrim.esm',
   '60c5f:Skyrim.esm': '3c:Skyrim.esm', '17525:Skyrim.esm': '1382e:Skyrim.esm',
-  '3dc45:Skyrim.esm': '15239:Skyrim.esm', '3dc3f:Skyrim.esm': '3d62b:Skyrim.esm'
+  '3dc45:Skyrim.esm': '15239:Skyrim.esm', '3dc3f:Skyrim.esm': '3d62b:Skyrim.esm',
+  '227c9:Skyrim.esm': '95c44:Skyrim.esm', 'bd061:Skyrim.esm': '2ee41:Skyrim.esm'
 };
 
 const api = rig();
@@ -341,7 +349,7 @@ if (api && NAME && BYDOOR) {
   const vm = require('vm');
   const a = src.indexOf('// ==== thornswood carriages ====');
   const b = src.indexOf('// ==== end thornswood carriages ====');
-  const box = { mp: { get() { return undefined; } }, console: { log() { } }, Date: Date };
+  const box = { mp: standInEngine({ get() { return undefined; } }), console: { log() { } }, Date: Date };
   box.globalThis = box;
   let C = null;
   try { if (a >= 0 && b > a) { vm.runInNewContext(src.slice(a, b), box); C = box.__thornswoodCarriages; } } catch (e) { C = null; }
@@ -446,6 +454,33 @@ function near(a, b) { return Array.isArray(a) && a.every(function (v, i) { retur
   const none = rig({ noDoors: true });
   yes('a load order without the records offers neither, and says so', !none.findPlace('misty grove').where &&
     !!none.findPlace('misty grove').why && !none.findPlace("pelagius' mind").where);
+}
+
+// #9175: Sovngarde is a world of its own with no door into it from Skyrim, so
+// no name found it. It is the spot the Hall of Valor's door leads out onto.
+{
+  const sov = api.findPlace('sovngarde');
+  yes('Sovngarde is a place, on the steps the Hall of Valor\'s door leads out onto (' + JSON.stringify(sov.where || sov.why) + ')',
+    sov.where?.desc === '2ee41:Skyrim.esm' && near(sov.where.pos, MEASURED['227c9:Skyrim.esm'].pos) &&
+    Math.abs(Math.abs(sov.where.rot[2]) - 180) < 0.01);
+  yes('/tp with no place lists Sovngarde', !!api.places()['sovngarde']);
+  const none = rig({ noDoors: true });
+  yes('a load order without the hall\'s door offers no Sovngarde, and says so', !none.findPlace('sovngarde').where && !!none.findPlace('sovngarde').why);
+}
+
+{
+  const none = rig({ noDoors: true });
+  for (const [key, desc, ref] of [
+    ['apocrypha', '1c0b2:Dragonborn.esm', '16e2e:Dragonborn.esm'],
+    ['forgotten vale', 'bb5:Dawnguard.esm', '1a18d:Dawnguard.esm'],
+    ['solitude arena floor', '1a654:Solitude Arena.esp', '16f0:Solitude Arena.esp']
+  ]) {
+    const spot = api.findPlace(key.toUpperCase()).where;
+    const record = MARKERS[ref] || MEASURED[ref];
+    yes(key + ' reads the placement and facing in its own world',
+      spot?.desc === desc && near(spot.pos, record.pos) && Math.abs(spot.rot[2] - record.rot) < 0.01);
+    yes(key + ' is absent without the placement', !none.places()[key]);
+  }
 }
 
 console.log('');

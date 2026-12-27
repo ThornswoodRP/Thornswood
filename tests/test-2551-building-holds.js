@@ -45,6 +45,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('').replace(/^\uFEFF/, '');
@@ -199,7 +200,7 @@ yes('B3 and ours are the repository\'s, Thornswood-Last.esp the one its manifest
   decision 1, B) are the chat block's staff test as a table, and the staff
   block's proof and log as a stand-in that keeps every row it is handed.
 */
-const LIFT = ['holdOfBuilding', 'notStewardHere', 'nameOf', 'shippedName', 'evict', 'rentCmd',
+const LIFT = ['holdOfBuilding', 'seatTitle', 'notStewardHere', 'nameOf', 'shippedName', 'evict', 'rentCmd',
               'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord'];
 const lifted = LIFT.map((n) => fnSrc(prop, n));
 const holdTown = slice(gm, '  var HOLD_TOWN = {', '};');
@@ -278,7 +279,8 @@ if (lifted.every((s) => !!s) && holdTown && officeAtDoor && inBlock && NAME) {
       const t1 = s.evict(STEW);
       const t2 = s.rent(STEW, 25);
       const town = { ravenrock: 'Raven Rock' }[h] || h.charAt(0).toUpperCase() + h.slice(1);
-      const whose = NAME[b] + ' answers to ' + town + '. Only the Steward of ' + town + ' or its Jarl ends a claim or sets rent there.';
+      const whose = NAME[b] + ' answers to ' + town + '. Only the Steward of ' + town + ' or its ' +
+                    (h === 'ravenrock' ? 'Councilor' : 'Jarl') + ' ends a claim or sets rent there.';
       if (s.claims[b] && s.claims[b].by === OWNER && !s.claims[b].rent && t1[0] === whose && t2[1] === whose) { refusedOk++; }
       else { badOut.push(b + ' by ' + o); }
     }
@@ -428,7 +430,7 @@ if (recordSrc.every((s) => !!s)) {
   try {
     const lines = [];
     const rec = new Function('fs', 'path', 'mp', 'log', recordSrc.join('\n') + '\nreturn record;')(
-      fs, path, { getServerSettings: function () { return { forBotDir: dir, thornswoodServer: 'dev' }; } },
+      fs, path, standInEngine({ getServerSettings: function () { return { forBotDir: dir, thornswoodServer: 'dev' }; } }),
       function (l) { lines.push(l); });
     rec('evict', STAFF, 'Hadvar', OWNER, 'Alice', 'Breezehome, in Whiterun', 0,
         { building: '165a8:Skyrim.esm', buildingName: 'Breezehome', hold: 'whiterun', as: 'staff', did: 'kick' });

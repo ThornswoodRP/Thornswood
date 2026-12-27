@@ -11,8 +11,10 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [What nobody may hold](#what-nobody-may-hold)
 - [City entrances](#city-entrances)
 - [A jail's guards](#a-jails-guards)
+- [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -84,6 +86,14 @@ plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
 
+## What nobody may hold
+
+Nobody claims the cellar where new characters are made, or a chest in it
+(Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
+either, or a gate standing inside one. This includes the gates and storage
+in the shared Tribune at the end of Labyrinthian. Those doors offer no Claim, a
+claim sent anyway is refused, and a steward or staff cannot grant them.
+
 ## City entrances
 
 Only the steward of the city's hold can claim an unheld gate or door that
@@ -114,6 +124,21 @@ Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
 through their barracks or guardhouse, and Windhelm's through the Palace of
 the Kings or the Palace Underworks.
 
+## A faction's base
+
+The rooms of a Legend that only certain factions fight for are claimed by
+the faction that clears it, not by a person (see
+[A faction's Legend](dungeon-loot.md#a-factions-legend)). Every other
+dungeon on the tier table stays open to visitors and is never claimed; a
+faction's Legend is the one kind that becomes somebody's. Its claim is
+held by the character of the account with the faction's Leader role, and
+moves to the next Leader's character when they open its door. Everybody
+in the faction locks and unlocks it with the lock key, as its holder does,
+and each of them going in keeps it. There is no deed. It does not count against anyone's ordinary
+property claim. Nobody claims a room of such a Legend for themselves;
+once it is cleared and held by nobody, a Leader of one of its factions
+claims it at the door, for the faction.
+
 ## Giving a claim up
 
 Patrick, 28 Nov (#7471): people give up their storage, their property
@@ -136,7 +161,7 @@ Staff end any of them from anywhere with `/unclaim` (see
 says what they hold, and `property`, `farm`, `storage` or `all` after the
 name ends that part, the same way as giving it up. They are told when they
 are in the world, and each claim ended is a line in the staff log. Evict on
-the Office tab still ends a building's claim at its door.
+Doors and rent, under Staff, still ends the claim on a building.
 
 ## Storage
 
@@ -201,7 +226,7 @@ A deed changing hands keeps the rent and the debt (Patrick, 27 Oct,
 #3893). The building keeps the rent its steward set, at the same amount
 and on the same clock, so the next rent falls due on the day it would
 have. The new holder starts at nothing owed. What the old holder owed
-stays theirs: the steward sees it at the door on the Office tab, the
+stays theirs: the steward sees it on the Door page, the
 old holder sees it on their property page of the Esc menu and at the door with
 the rent, and it is paid the same ways as any rent (see Stewards and
 rent). So handing the deed to another of your characters, or to a
@@ -291,9 +316,9 @@ next number, never used twice.
 
 A steward is whoever holds a hold's "Steward of <Hold>" Discord role,
 which that hold's Jarl gives, and the Jarl of a hold keeps it as its
-steward too (#2551, [Offices](offices.md)). Only a steward can evict, and only at the
-door: open it, then press Evict on the Office tab of the Esc menu
-within a minute. A steward evicts and sets rent only in their own
+steward too (#2551, [Offices](offices.md)). Only a steward can evict: Door, under
+Office in the Esc menu, lists every building and stall of the hold, the one whose
+door they opened last on top, and Evict on its card asks before it is sent. A steward evicts and sets rent only in their own
 hold (Patrick, 16 Oct, #2551): Riften's steward settles Riften's
 buildings and no other's. A building's hold is the hold its doors
 open onto, measured from the game's own records (see Where this
@@ -304,8 +329,7 @@ steward settles those.
 Staff end claims and set rent at any building, those with no hold
 included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
-No rent on the Office tab of the Esc menu, which staff get at every door, saying
-they act as staff there. Staff are who the staff commands take (the
+No rent on Doors and rent, under Staff in the Esc menu, for any building. Staff are who the staff commands take (the
 site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
 are and the launcher's pass is on hand. Every press is one line in the
@@ -315,12 +339,12 @@ rent set, and when. Staff who are the Steward or Jarl of a building's
 hold settle it as its steward, like anybody who keeps it.
 
 A steward grants a building at its door, in their own hold, and staff
-grant at any door (#6894). At the door of a building nobody holds, the
-Office tab of the Esc menu lists who is in the world, with Grant beside each name
-but the steward's own. Pressing it twice gives the building to that
+grant at any door (#6894). On the card of a building nobody holds, the
+Door page lists who is in the world, with Give beside each name
+but the steward's own. Pressing it, and then Give it, gives the building to that
 person as their own claim would: a new deed number, the deed and the
 master key in their pack, the ground outside the door, and the same 14
-day lapse. Both are told. A building somebody holds offers no Grant; end
+day lapse. Both are told. A building somebody holds offers no Give; end
 that claim first. A staff grant is a line in the staff log, like an
 eviction.
 
@@ -333,16 +357,22 @@ A claim ending never ends a debt (Patrick, 27 Oct, #3893 and #3950).
 When the deed goes to somebody else, a steward evicts, or the claim
 lapses, whatever its holder owed, counted up to that moment, stays
 owed by them. Rent is never counted past the day a claim lapses. The
-steward sees it at that door on the Office tab, the person sees it on
+steward sees it on that building's card on the Door page, the person sees it on
 their property page of the Esc menu, and it is paid like any rent, below. A
 steward who forgives it marks it paid.
 
-Rent is optional. A steward opens the door, then on the Office tab
+Rent is optional. A steward picks the building on the Door page,
 sets 50 and the place owes 50 gold every 7 real days, or presses No
 rent and it owes nothing. Setting a new amount on a place that already
 pays rent changes what the coming weeks cost: what is owed stays owed,
 and the clock goes on. The page shows the steward who owes what there:
 the holder, and anybody who held it before and still owes from then.
+
+A hold may also tax a claimed building by the week. It is counted and paid
+like rent, after the rent, and goes to the court's coffer
+([Offices](offices.md#a-court-on-the-office-pages)).
+Claims in the Esc menu shows the tax on each place and what is owed to each
+hold.
 
 The server counts the debt. It does not take the gold out of a pack.
 Rent is handed to a steward, or put in the hold's drop box. Gold put in
@@ -351,9 +381,9 @@ place they no longer hold before the rest. Taking it back out makes
 that rent owed again, by them.
 
 Rent handed to a steward in person is counted with Rent paid (Patrick,
-27 Oct, #3895). On the Office tab, beside each person who owes at
-that door, the steward types how much they were handed, or leaves it
-empty for all of it, and presses Rent paid. What that person owes goes
+27 Oct, #3895). On the Door page, for each person who owes on
+that building, the steward presses Rent paid and says how much they were
+handed, which starts at all of it. What that person owes goes
 down by it, never below nothing. It is one line in the hold's drop box
 record, beside the box's own payments: who was handed it, by whom, how
 much and for which building. Staff who press it at a door are in the
@@ -374,12 +404,12 @@ sees what, and who may take what out are on
 [Notice boards](noticeboards.md), under The drop box.
 
 There is no other box. A steward used to be able to mark any container
-as their hold's box from the Office tab of the Esc menu. Patrick
+as their hold's box from the Esc menu. Patrick
 decided on 15 Oct to retire it (#2298): a chest that was marked is an ordinary
 container again, and Skyrim decides what goes in it.
 
 A price list is not dropped in as an item. Someone with the Prices
-permission on a faction or business book stands at the board and
+permission in a faction or a business stands at the board and
 submits the list. The guild of that hold keeps the copy. The rules
 are on [Factions and businesses](factions.md) and
 [Merchant's Guild](merchants-guild.md).
@@ -488,9 +518,10 @@ is still in disrepair for whoever presents the deed.
 A holder can furnish the place (#2679, the full list #9255). Every piece is
 an item first: somebody makes it, anybody can sell or buy one in an ordinary
 [Trade](trade.md), and setting it down uses it up. The catalog is
-`game/data/furniture.json`: the pieces in it are the game's own furniture,
-sorted into categories, and the category says who makes a piece, where, and
-what it takes.
+`game/data/furniture.json`: the pieces in it are the game's own furniture and
+the two [fish tanks](classes/fisher.md) of the game's fishing plugin, sorted into
+categories, and the category says who makes a piece, where, and what it takes.
+The tanks are large odds and ends that take quarried stone, clay and iron.
 
 | Made by | Where | Categories |
 |---|---|---|
@@ -630,7 +661,7 @@ is `private/property.json`, with the rent still owed by somebody who no longer h
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
 keeps building furniture, receipt-backed changes, claim-scoped editor grants
 and layouts (the furniture block in `game/gamemode.js`). Eviction and the rent are
-the Office tab of the Esc menu, for a steward (the Steward or the Jarl
+Door, under Office in the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the
 door, and on the property page of the Esc menu for the holder.
@@ -740,7 +771,7 @@ what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
 it opens the board's panel. A price list is left from that
-panel. The book stays in the journal. The guild average of those
+panel or from the group's Prices page. The guild average of those
 copies is kept.
 
 Word to the holder (#2680) is the property block's word section. The

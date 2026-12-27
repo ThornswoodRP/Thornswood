@@ -41,6 +41,9 @@
   THORNSWOOD_NEXUS_STANDIN (http://127.0.0.1:<port>). Then the real key is
   never read: the stand-in is sent THORNSWOOD_NEXUS_STANDIN_KEY, a made-up
   value the harness sets, and an address that is not loopback is refused.
+  A harness that runs a hundred scripts at one commit works the launcher
+  number out once, as this does, and gives it to them in
+  THORNSWOOD_NEXUS_STANDIN_APP_VERSION. Without the stand-in it is not read.
 
   EVERY REQUEST to Nexus carries Application-Name Thornswood and
   Application-Version, main's launcher number (LauncherVersion.ps1), as
@@ -98,6 +101,7 @@ function Get-NexusField($obj, [string]$name) {
 $script:NexusAppVersion = ''
 function Get-NexusAppVersion {
   if ($script:NexusAppVersion) { return $script:NexusAppVersion }
+  if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION) { return $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION }
   . (Join-Path $script:NexusHere 'LauncherVersion.ps1')
   try { $script:NexusAppVersion = Get-LauncherVersion -RepoDir (Join-Path $script:NexusHere '..\..') }
   catch { throw ($_.Exception.Message + ' It is sent to Nexus as Application-Version.') }

@@ -69,7 +69,7 @@ function publicPageBody(route) {
       body += '<article class="rel"><div class="when">' + escAttr(n.date || '') + '</div><div><h2>' +
         escAttr(n.title || '') + '</h2>' + (n.body ? '<p>' + escAttr(n.body) + '</p>' : '') +
         (details.length ? '<ul>' + details.map(d => '<li>' + escAttr(d) + '</li>').join('') + '</ul>' : '') +
-        newsPictures.html(n.image) + '</div></article>';
+        newsPictures.list(n.images) + '</div></article>';
     }
     if (!news.length) body += '<p>No release notes are available yet.</p>';
     body += '</div>';
@@ -86,7 +86,7 @@ function publicPageBody(route) {
       const media = /\.(mp4|webm)$/i.test(g.name || '')
         ? '<video controls preload="metadata" aria-label="' + escAttr(alt) + '"><source src="' + escAttr(g.url) + '"></video>'
         : '<img src="' + escAttr(g.url) + '"' +
-          (g.srcset ? ' srcset="' + escAttr(g.srcset) + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"' : '') +
+          (g.srcset ? ' srcset="' + escAttr(g.srcset) + '" sizes="(max-width: 38em) calc(100vw - 2.5rem), 23rem"' : '') +
           ' alt="' + escAttr(alt) + '" loading="lazy">';
       body += '<figure class="shot"><div class="pic">' + media + '</div><figcaption class="cap"><span class="grow">' +
         (g.alt ? '<b>' + escAttr(g.alt) + '</b>' : '') + 'By ' + escAttr(g.by || 'the Thornswood community') + '</span></figcaption></figure>';

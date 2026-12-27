@@ -34,10 +34,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -91,6 +91,10 @@ const ROCK = 0x00101005;
 // build lists it in dungeonCells, and no storage is claimed there.
 const EMPTY_ROOM = '2b0f1:Skyrim.esm';
 const EMPTY_ROOM_CHEST = 0x00101006;
+// The Tribune is shared beyond the tier-five door and has no loot tier.
+const TRIBUNE = '21edb:Skyrim.esm';
+const GATE = '101010:Skyrim.esm';
+const TRIBUNE_CHEST = 0x00101007;
 
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };
@@ -124,6 +128,8 @@ function idOf(desc) {
   return ids[desc];
 }
 const refs = {};
+refs[idOf(GATE)] = { worldOrCellDesc: TRIBUNE };
+refs[TRIBUNE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: TRIBUNE, pos: [100, 0, 0] };
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: INN,
                 pos: [0, 0, 0], inventory: { entries: [] } };
@@ -141,7 +147,7 @@ function locked(ref) { return !!refs[ref] && refs[ref].isLocked === true; }
 const told = [];
 const farm = { held: { [ALICE.pid]: true }, saves: true };
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -156,14 +162,14 @@ function makeMp() {
     getDescFromId: function (id) { return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 let box = null;
 function makeBlock() {
   box = {
     console: { log: function () { } },
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
-    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE, [GATE]: GATE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
     WAY_OUT: {}, BENCH_BY_BASE: {},
     NPC_POPULATION_DATA: { keep: [], dungeonCells: [EMPTY_ROOM] },
     ITEM_NAMES: {}, idOf: idOf,
@@ -249,6 +255,15 @@ delete restored.storage[caveDesc];
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(restored));
 W = makeBlock();
 
+refs[BOB.a].worldOrCellDesc = TRIBUNE;
+refs[BOB.a].thornswoodDoor = { door: GATE, at: clock.t };
+W.doorLine(BOB.a, BOB.pid);
+yes('the Tribune gate offers no claim', refs[BOB.a].thornswoodDoorLine.x === '');
+yes('a direct gate claim is refused in the Tribune', /dungeon/.test(say(BOB, '/claim')) && !W.claims()[GATE]);
+yes('a Tribune chest offers no claim', !lineFor(BOB, TRIBUNE_CHEST).x);
+yes('a direct Tribune storage claim is refused', /dungeon/.test(say(BOB, '/storage claim ' + TRIBUNE_CHEST.toString(16))) && !Object.keys(W.storage()).length);
+refs[BOB.a].worldOrCellDesc = INN;
+delete refs[BOB.a].thornswoodDoor;
 let l = lineFor(BOB, INN_CHEST);
 yes('A1 at a chest nobody holds in a building nobody holds, the line offers the claim (' + JSON.stringify(l) + ')',
     l.x === 'Claim this as your storage' && l.ref === INN_DESC);
@@ -420,7 +435,8 @@ yes('F7 the chat knows the words, so none of them says "unknown command"',
 // ------------------------------------------------- G. the press, the bench, the release
 yes('G1 a press on a container asks the storage block, and is refused only on its word: a held building\'s chest (#9507)',
     /storageNo = prop\.storageOpened\(casterRefrId, refrId\) \|\| '';/.test(gm) && /if \(storageNo\) \{[\s\S]{0,160}return false;/.test(gm));
-yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
+yes('G2 a bench does not draw from storage somebody else claimed, nor from a group\'s coffer (#9838)',
+    /\(claimedBy && claimedBy\.by !== pid\) \|\| cofferOf\(containerDesc\(id\)\)\) \{ continue; \}/.test(propBlock));
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let rel = null;
 inDir(function () { rel = W.release({ profile: function (n) { return n === BOB.pid; } }); });
@@ -428,32 +444,26 @@ yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.sto
     !locked(INN_CHEST));
 
 // ------------------------------------------------- H. the property page and the front plugin
-const pieces = ['function drawGiveUp(card, line, what) {'].map(function (f) { return liftFrom(skills, f, '  '); });
-yes('H1 the property page has Give it up on what you hold', pieces.every(Boolean) &&
-    /drawGiveUp\(card, '\/giveup farm', 'your farm'\)/.test(skills) &&
-    /drawGiveUp\(card, '\/giveup storage ' \+ String\(r\.s \|\| ''\)/.test(skills) &&
-    /if \(r\.mine\) drawGiveUp\(card, '\/giveup property ' \+ String\(r\.b \|\| ''\)/.test(skills));
-if (pieces.every(Boolean)) {
-  function node(tag, cls, text) {
-    return { tag: tag, className: cls || '', textContent: text || '', kids: [], title: '', onclick: null,
-             appendChild: function (k) { this.kids.push(k); return k; } };
-  }
-  const sent = [];
-  const draw = new Function('el', 'window',
-    'var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;\n' + pieces.join('\n') + '\nreturn drawGiveUp;')(
-    node, { thornswoodNet: { say: function (s) { sent.push(s); } } });
-  const card = node('div', 'card');
-  draw(card, '/giveup property ' + HOUSE, 'Breezehome, Whiterun');
-  const b = card.kids[0].kids[0];
-  yes('H2 it says Give it up', b.textContent === 'Give it up');
-  b.onclick({ stopPropagation: function () { } });
-  yes('H3 the first press asks again and sends nothing', sent.length === 0 && /Press again to give up Breezehome/.test(b.textContent));
-  b.onclick({ stopPropagation: function () { } });
-  yes('H4 the second press sends the line for that building', sent.length === 1 && sent[0] === '/giveup property ' + HOUSE);
+{
+  const m = require('./fixtures/esc-pages')();
+  const giveUp = function (row) {
+    m.show('skill-property', { property: [Object.assign({ mine: true, sleep: [] }, row)] });
+    const had = m.lines.length;
+    const there = m.press('Give it up'), asked = m.box();
+    const early = m.lines.length > had;
+    if (asked) { m.answer(); }
+    return { there: there, asked: asked, early: early, sent: m.lines.slice(had) };
+  };
+  const house = giveUp({ name: 'Breezehome', b: HOUSE });
+  yes('H1 Claims has Give it up on what you hold', house.there);
+  yes('H3 which asks first and sends nothing', /Give up Breezehome\?/.test(house.asked) && !house.early);
+  yes('H4 the yes sends the line for that building', house.sent.join('|') === '/giveup property ' + HOUSE);
+  yes('H4 a storage and a farm send their own', giveUp({ name: 'Chest', storage: true, s: 'abc' }).sent.join('|') === '/giveup storage abc' &&
+      giveUp({ name: 'Your farm', farm: true }).sent.join('|') === '/giveup farm');
 }
 const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====') || '';
 yes('H5 the property page is sent the storage rows', /W\.storageOf\(profileId\)/.test(charBlock) &&
-    /storage: true, s: stores\[si\]\.s/.test(charBlock));
+    /storage: true \}, stores\[si\]\)/.test(charBlock));
 yes('H6 the front plugin asks about a container under the crosshair and the lock key claims it',
     /const CONTAINER_TYPE = 28;/.test(front) && /tellServer\('\/storagelook ' \+ hex\)/.test(front) &&
     /verb: st\.x \? 'storage ' \+ \(st\.v \|\| 'claim'\) : ''/.test(front) && /globalThis\.thornswoodStorageLine/.test(front));

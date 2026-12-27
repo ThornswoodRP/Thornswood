@@ -40,6 +40,9 @@
 //    work with its token, as the panel's buttons send them, then steps back
 //    and walks on; its answers are counted against the merchant block's own
 //    lines, and the gate and Load-Box.ps1 let quest through;
+//  - the runner's server is named neither main nor dev, the two names the
+//    gamemode starts its NPC runtime on (read out of npc-server-startup.ts),
+//    because its six plugins are not their load order (#9897);
 //  - the box's copy (New-LoadServer.js --from, against a stand-in for an
 //    installed server): its plugins by full path, its NPC switch and
 //    gameplay switches kept, its merchant ledger and hold price lists
@@ -424,8 +427,8 @@ function questChecks() {
   yes('the panel view they read is the property the merchant block pushes', bundle.indexOf("var property = '" + MERCHANT_VIEW + "';") >= 0);
   yes('they open the panel within the merchant block\'s own reach', new RegExp('var REACH = ' + QUEST_REACH + ';').test(bundle));
   yes('the panel\'s buttons send the quest presses and Step back the way the bots do',
-    panel.indexOf("net('/merchant quest ' + el.getAttribute('data-action') + ' ' + questId +") >= 0 && panel.indexOf("net('/merchant close')") >= 0 &&
-    panel.indexOf("' @'+token") >= 0);
+    panel.indexOf("net('/merchant quest ' + get('data-action') + ' ' + quest +") >= 0 && panel.indexOf("net('/merchant close')") >= 0 &&
+    panel.indexOf("' @' + token") >= 0);
   yes('quest is one of the plays Load-Test.js takes', PLAYS.indexOf('quest') >= 0);
   const box = fs.readFileSync(path.join(BOT, 'Load-Box.ps1'), 'utf8');
   const boxPattern = new RegExp(/ValidatePattern\('([^']+)'\)\]\s*\[string\]\$Play/.exec(box)[1]);
@@ -713,6 +716,13 @@ async function voiceChecks() {
 }
 
 async function serverChecks() {
+  const own = server.runnerSettings({ order: ['a.esm'], seats: 40, port: 7777, npcs: false, shape: 'crowd' });
+  const start = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'npc-server-startup.ts'), 'utf8');
+  const names = /if \(\/(.+)\/i\.test\(String\(cfgNpc\.thornswoodServer \|\| 'main'\)\)\)/.exec(start);
+  const starts = names && new RegExp(names[1], 'i');
+  yes('the gamemode starts its NPC runtime on the servers named main and dev', !!starts && starts.test('main') && starts.test('dev'));
+  yes('  and the runner\'s server, whose six plugins are not their load order, has a name of its own (#9897)',
+    !!starts && !!own.thornswoodServer && !starts.test(own.thornswoodServer));
   const crowd = server.startPoints('crowd');
   const spread = server.startPoints('spread');
   yes('crowd puts everybody at the engine\'s own start point outside Whiterun', crowd.length === 1 && crowd[0].pos[0] === 133857 && crowd[0].worldOrCell === '0x3c');

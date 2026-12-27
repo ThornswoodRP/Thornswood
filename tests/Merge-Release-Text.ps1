@@ -27,7 +27,7 @@ function Get-MergeReleaseText {
     $wf = [IO.File]::ReadAllText([IO.Path]::Combine($script:MergeReleaseRoot, '.github', 'workflows', 'merge-release.yml')).Replace("`r", '')
     $act = Get-BuildReleaseActionText
 
-    $uses = @([regex]::Matches($wf, '(?m)^      - name: [^\n]*\n        id: (?<id>[\w-]+)\n        uses: \./\.github/actions/build-release\n        with:\n(?<with>(?:          [^\n]*\n)+)'))
+    $uses = @([regex]::Matches($wf, '(?m)^      - name: [^\n]*\n        id: (?<id>[\w-]+)\n(?:        if: [^\n]*\n)?        uses: \./\.github/actions/build-release\n        with:\n(?<with>(?:          [^\n]*\n)+)'))
     if ($uses.Count -ne 1) { throw "merge-release.yml uses .github/actions/build-release $($uses.Count) times, not once" }
 
     # What the action takes: each input and its default.

@@ -105,7 +105,7 @@ function hasLoaded(state, id, me) {
   { verb, ... } or { why } for anything it does not know.
 
     /cart close
-    /cart load <cart> <base hex> <nth> <count> <for actor hex>
+    /cart load <cart> <base hex> <mark> <count> <for actor hex>
     /cart drive <cart> <stop>
     /cart pullin <cart>
     /cart collect <cart> <line> <count>
@@ -126,8 +126,8 @@ function parse(parts) {
   var key = function (s) { return typeof s === 'string' && KEY_RE.test(s) ? s : ''; };
   if (verb === 'close' || verb === 'staff') { return { verb: verb }; }
   if (verb === 'load') {
-    var l = { verb: 'load', cart: key(p[2]), base: h(p[3]), nth: n(p[4]), count: n(p[5]), forActor: h(p[6]) };
-    if (!l.cart || !whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
+    var l = { verb: 'load', cart: key(p[2]), base: h(p[3]), mark: String(p[4]), count: n(p[5]), forActor: h(p[6]) };
+    if (!l.cart || !whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
     return l;
   }
   if (verb === 'drive') {
@@ -161,7 +161,7 @@ function parse(parts) {
     stop      the stop key of the crate pressed
     viewer    { actor, profile }, the character at the crate
     staff     true for staff, who see every line
-    pack      [{ baseId, nth, count, name }], what they carry, coin left out by the caller
+    pack      [{ baseId, mark, count, name }], what they carry, coin left out by the caller
     people    [{ actor, profile, name }], who a load can be for, the viewer first
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
@@ -183,7 +183,7 @@ function stopView(input) {
       if (h.sailing.to === stop.key) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
-        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
+        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), driver: h.sailing.driver ? (mine ? 'You' : nameOf(h.sailing.driver) || 'Somebody') : '', dueIn: left,
                         dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
@@ -219,7 +219,7 @@ function stopView(input) {
     carts: carts, incoming: incoming,
     driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
-      return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
+      return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }),
     people: (input.people || []).map(function (p) {
       return { actor: hex(p.actor), name: same(p, me) ? 'Yourself' : p.name };
@@ -246,13 +246,14 @@ function raidView(input) {
 }
 
 /* The carts on the road, for the staff panel: where from and to, how long left, and whether a driver is still named. */
-function onRoad(reg, now) {
+function onRoad(reg, now, nameOf) {
   var out = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
                dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               driverName: s.driver && nameOf ? nameOf(s.driver) || 'Somebody' : '',
                raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;

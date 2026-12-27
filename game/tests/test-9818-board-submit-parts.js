@@ -1,7 +1,7 @@
 'use strict';
 // #9818: the notice board's private submissions, read by the chat word
 // /board-submit-v1 out of game/gamemode.js and handed to the property block's
-// submitBoard. A letter is 6 parts, a haul 7 and a parcel 10, and submitBoard
+// submitBoard. A letter is 6 parts, a haul 8 and a parcel 9, and submitBoard
 // checks each kind's length; the word read only 6 or 7, so every parcel sent
 // from the board was refused before submitBoard saw it.
 //
@@ -35,10 +35,10 @@ const owner = [1000, 'ff000001:Thornswood', '1'];
 const id = 'a'.repeat(32);
 const line = p => '/board-submit-v1 ' + JSON.stringify(p);
 const letter = ['letter', id, 'windhelm', owner, '1002', 'For you.'];
-const haul = ['haul', id, 'windhelm', owner, '15', 'whiterun', 'Crates'];
-const parcel = ['parcel', id, 'windhelm', owner, '1002', 'For the road.', '25', '1', '1397e', '2'];
+const haul = ['haul', id, 'windhelm', owner, '15', 'whiterun', 'Crates', ''];
+const parcel = ['parcel', id, 'windhelm', owner, '1002', 'For the road.', '25', '0123456789abcdef01234567', '2'];
 
-for (const [name, p] of [['a letter (6 parts)', letter], ['a haul (7 parts)', haul], ['a parcel (10 parts)', parcel]]) {
+for (const [name, p] of [['a letter (6 parts)', letter], ['a haul (8 parts)', haul], ['a parcel (9 parts)', parcel]]) {
   const r = send(line(p));
   yes(name + ' reaches submitBoard whole, from the actor and profile that sent it',
     r.got.length === 1 && JSON.stringify(r.got[0].payload) === JSON.stringify(p) && r.got[0].actorId === 0xff000001 && r.got[0].profileId === 1000 && r.said.length === 0);

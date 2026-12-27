@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/character.ts'), 'utf8');
 const start = source.indexOf('  function withSkirmish(');
@@ -12,7 +13,7 @@ const down = new Set();
 const skirmishing = new Set();
 const saved = new Map();
 const writes = [];
-const mp = {
+const mp = standInEngine({
   get(id, key) {
     if (key === 'thornswoodDown') { return { down: down.has(id) }; }
     if (key === 'isDead') { return false; }
@@ -27,7 +28,7 @@ const mp = {
     assert.deepEqual([kind, owner, name, args], ['method', 'ObjectReference', 'GetAnimationVariableBool', ['IsSprinting']]);
     return sprinting.has(Number(form.desc));
   }
-};
+});
 const g = { __thornswoodCharacter: { writeSucceeded: () => true } };
 const kit = new Function('g', 'mp', 'raceOf', 'skirmishing', 'stateOf', 'writeState',
   'SKIRMISH_PROPERTY', 'SKIRMISH_SPEED', 'SKIRMISH_DURATION', 'SKIRMISH_COOLDOWN',

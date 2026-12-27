@@ -20,6 +20,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js');
 const FRONT = process.env.FRONT || path.join(ROOT, 'game', 'plugins', 'thornswood-front.js');
@@ -55,7 +56,7 @@ const shippedTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 
 function boot(room, table, box) {
   const made = {};
   const sets = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     get: function (id, what) {
       if (id === 0 && what === 'onlinePlayers') { return Object.keys(room).map(Number); }
@@ -64,7 +65,7 @@ function boot(room, table, box) {
     },
     set: function (id, name, value) { sets.push({ id: id, name: name, value: value === null ? null : JSON.parse(JSON.stringify(value)) }); },
     writeFileWhole: function (p) { throw new Error('the block wrote ' + p); }
-  };
+  });
   let tick = null;
   const logged = [];
   const sandbox = {

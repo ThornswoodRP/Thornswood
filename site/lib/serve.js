@@ -47,6 +47,51 @@ function reportInboxFor(rows, discordId) {
   });
 }
 
+/* DONE IN THE INBOX (Patrick, 23 Dec 2026). A row is new, taken (somebody in
+   the game has it) or closed, which the hub shows on its Done tab. closed is
+   set by staff, on the hub or in the game, or by what the row follows. */
+function closeRow(row, by, how) {
+  row.state = 'closed';
+  row.closedAt = Date.now();
+  if (by) row.closedBy = by; else delete row.closedBy;
+  if (how) row.closedHow = how; else delete row.closedHow;
+}
+function openRow(row) {
+  row.state = 'new';
+  for (const k of ['closedAt', 'closedBy', 'closedHow', 'claimedById', 'claimedBy']) delete row[k];
+}
+/* What a row follows: a Discord ticket's thread or a problem's issue on the
+   board, as the bot last read it (bot/bot_inbox.py). A row used to say
+   nothing about where it came from, so closing the ticket or the issue could
+   not reach it and it read new until it aged out. The row moves only when
+   what it follows does: followOpen is what the bot said last, so a row staff
+   put back, or marked done themselves, is left alone until the ticket or the
+   issue changes again. Answers how many rows it changed. */
+const RECORD_ONLY = 'a record, nothing to do';
+const THREAD_ID = /^[0-9]{15,20}$/;
+function followRows(list, changes) {
+  let changed = 0;
+  for (const c of changes) {
+    if (!c || typeof c.open !== 'boolean') continue;
+    const id = typeof c.id === 'string' ? c.id : '';
+    const thread = typeof c.thread === 'string' && THREAD_ID.test(c.thread) ? c.thread : '';
+    const issue = Number.isSafeInteger(c.issue) && c.issue > 0 ? c.issue : 0;
+    const row = list.find((x) => x && (id ? x.id === id : !!thread && x.thread === thread));
+    if (!row) continue;
+    const was = JSON.stringify(row);
+    if (row.kind === 'ticket' && typeof c.thread === 'string') row.thread = thread;
+    if (row.kind === 'problem' && issue) row.issue = issue;
+    const before = row.followOpen !== false;
+    row.followOpen = c.open;
+    if (before && !c.open && row.state !== 'closed') {
+      closeRow(row, '', row.kind === 'problem' ? 'its issue on the board closed'
+        : row.ticket === 'member' ? RECORD_ONLY : 'its ticket closed in Discord');
+    } else if (!before && c.open && row.state === 'closed') openRow(row);
+    if (JSON.stringify(row) !== was) changed++;
+  }
+  return changed;
+}
+
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
 const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_HOLD_DAYS,
@@ -75,7 +120,7 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
-const { staffAnnouncement } = require('./staff-announcements');
+const { staffAnnouncement, eventReminders } = require('./staff-announcements');
 const gameAnnouncements = require('./staff-game-announcements');
 const { requestCopy, copyTurn } = require('./staff-policy-copy');
 
@@ -88,13 +133,14 @@ const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
-const { changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
+const { changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
+const { logosForDoor, logoFromBot, logoFromGame } = require('./logos');
 const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
-const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
-  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, takeHandCode, versionCompare,
+const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, makeVideoCode, notAllowedPage,
+  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, readVideoCode, takeHandCode, versionCompare,
   versionParts, wantsHtml } = require('./passes');
 
 // ------------------------------------------------------------------ serve --
@@ -1108,6 +1154,7 @@ async function handle(req, res) {
     const policyReady = staffPolicy.receivePolicy(srv, o, now);
     const turn = liveTurn(srv, o, now);
     const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
+    if (!eventReminders(srv, o.eventReminders, now)) return sendJson(res, 500, { error: 'could not save' });
     const announcements = gameAnnouncements.gameTurn(srv, policyReady && o.announcementCapability === true, o.announcementReceipts, now);
     /*
       Characters deleted at the character choice (#9567): this server's
@@ -1278,7 +1325,7 @@ async function handle(req, res) {
     const days = o.days == null ? 90 : o.days;
     const kind = o.kind == null ? '' : o.kind;
     if (!Number.isSafeInteger(limit) || limit<1 || limit>100 || ![1,7,30,90].includes(days) ||
-        !['','trade','sale','take','drop','put','takeback'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
+        !['','trade','sale','take','drop','put','takeback','staff'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
         (o.flagged!=null && typeof o.flagged!=='boolean')) return sendJson(res,400,{error:'Invalid ledger filters.'});
     for (const [key, at] of staffLedgerReads) if(now-at>=1000) staffLedgerReads.delete(key);
     const readKey = srv+':'+id;
@@ -1338,14 +1385,14 @@ async function handle(req, res) {
     if(act!=='view'&&act!=='detail') {
       const row=list.find(r=>r.id===id&&visible(r));
       if(!row)return sendJson(res,404,{error:'report unavailable'});
-      if(row.state==='not doing this'||row.state==='closed')return sendJson(res,409,{error:'report closed'});
+      if(row.state==='closed')return sendJson(res,409,{error:'report closed'});
       if(row.claimedById&&row.claimedById!==staffId&&!permission.admin)return sendJson(res,409,{error:'another staff member has this report'});
       const currentRevision=Number(row.revision)||0;
       if(Number(o.revision)!==currentRevision)return sendJson(res,409,{error:'report changed; refresh'});
       const text=reportLine(o.text,300);
       if(act==='reply'&&!text)return sendJson(res,400,{error:'reply is required'});
       if(act==='claim'){row.claimedById=staffId;row.claimedBy=permission.name||'Staff';row.state='taken';}
-      if(act==='close'){row.state='closed';row.closedBy=permission.name||'Staff';}
+      if(act==='close')closeRow(row,permission.name||'Staff');
       if(act==='reply') {
         row.replies=(Array.isArray(row.replies)?row.replies:[]).concat([{by:permission.name||'Staff',text,at:Date.now()}]).slice(-20);
         reply={profile:Number(row.profileId),text,report:row.id};
@@ -1486,7 +1533,10 @@ async function handle(req, res) {
     const title = String(o.title || '').trim().slice(0, 200);
     if (!title) return sendJson(res, 400, { error: 'no title' });
     const list = jsonFile(INBOX, []);
-    list.unshift({
+    // Member given or taken by the rules reaction is a record: nobody has
+    // anything to do about it, so it never waits as new.
+    const record = o.kind === 'member';
+    list.unshift(Object.assign({
       id: 'i' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
       kind: 'ticket',
       ticket: String(o.kind || '').slice(0, 20),
@@ -1495,9 +1545,11 @@ async function handle(req, res) {
       by: String(o.by || '').slice(0, 60),
       discordId: String(o.discordId || '').replace(/[^0-9]/g, '').slice(0, 20),
       at: Date.now(),
-      state: 'new',
+      state: record ? 'closed' : 'new',
       from: 'the Discord bot'
-    });
+    }, record ? { closedHow: RECORD_ONLY } : {},
+    // The ticket's thread, which the row follows; '' when it has none.
+    typeof o.thread === 'string' ? { thread: THREAD_ID.test(o.thread) ? o.thread : '' } : {}));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1509,6 +1561,24 @@ async function handle(req, res) {
                     String(o.discordId || '').replace(/[^0-9]/g, '').slice(0, 20));
     }
     return sendJson(res, 200, { ok: true });
+  }
+
+  // The bot says which tickets and issues opened or closed (followRows above).
+  if (route === '/api/inbox/follow' && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o;
+    try { o = await bodyObject(req, 200000); }
+    catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+    if (!o || !Array.isArray(o.changes) || o.changes.length > 500) {
+      return sendJson(res, 400, { error: 'changes is a list of up to 500' });
+    }
+    const list = trimInbox(jsonFile(INBOX, []), Date.now());
+    const changed = followRows(list, o.changes);
+    if (changed && !putJson(INBOX, list)) return sendJson(res, 500, { error: 'could not save' });
+    return sendJson(res, 200, { ok: true, changed });
   }
 
   if (route === '/api/roadmap' && req.method === 'GET') {
@@ -1531,7 +1601,7 @@ async function handle(req, res) {
       news: (feed.news || []).slice(0, 60).map((n) => ({
         date: n.date, title: n.title, body: n.body || '',
         details: asList(n.details), files: asList(n.files).length,
-        image: newsPictures.valid(n.image) ? n.image : null
+        images: (Array.isArray(n.images) ? n.images : []).filter(newsPictures.valid)
       }))
     });
   }
@@ -1911,7 +1981,7 @@ async function handle(req, res) {
     all, so it could not show one either.
 
     A name on gallery-pending.json therefore goes through galleryStaff, the one
-    gate the six staff doors already share, rather than a second check written
+    gate the seven staff doors already share, rather than a second check written
     here that would drift from them: st.dev, so being allowed into the game
     (st.play) is not enough. Everything else in uploads is the member cookie
     exactly as before, and an approved shot leaves the queue and is public at
@@ -1919,7 +1989,29 @@ async function handle(req, res) {
   */
   const up = p.match(/^\/up\/([A-Za-z0-9._ -]+)$/);
   if (up && req.method === 'GET') {
-    if (!w.member) {
+    /* A waiting video is opened with its own code (#9903), never the
+       sign-in: a video element cannot send the Authorization header, so a
+       ticket here would be in the address. ?ticket= on a video is refused
+       outright, so no launcher can go back to putting it there. A picture
+       still reads ?ticket= until every launcher on Main sends the header
+       (#7023, #4701). */
+    const upVideo = String(KIND[path.extname(up[1]).toLowerCase()] || '').startsWith('video/');
+    if (upVideo && url.searchParams.has('ticket')) {
+      return errorAnswer(req, res, 400, 'a video is opened with its code, not the sign-in',
+        undefined, ['Open the video from the launcher again.']);
+    }
+    const upCode = url.searchParams.get('code');
+    if (!w.member && upCode !== null) {
+      // The code is the whole door: it was handed to staff for this file
+      // alone, and the file must still be waiting.
+      if (!readVideoCode(upCode, up[1])) {
+        return errorAnswer(req, res, 403, 'that video code is for another file or has run out',
+          undefined, ['Open the video from the launcher again.']);
+      }
+      if (!jsonFile(GPENDING, []).some((x) => String(x.name) === up[1])) {
+        return errorAnswer(req, res, 404, 'no such file');
+      }
+    } else if (!w.member) {
       // Nobody who has offered neither a staff cookie nor a ticket is told
       // anything new: they get the 'sign in first' every other name gets,
       // whether that name is in the queue or not.
@@ -2238,13 +2330,31 @@ async function handle(req, res) {
   // The queue, for staff (access.dev) to look through. Never public, so it is
   // its own door rather than a field on /api/public. galleryStaff takes the hub
   // cookie or a launcher ticket for a staff account; everything below it does
-  // the same, so the six staff doors have one gate between them.
+  // the same, so the seven staff doors have one gate between them.
   if (p === '/api/gallery/pending' && req.method === 'GET') {
     const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     // A submission past PENDING_DAYS is not offered while it waits for the
     // sweep to delete it (#2353).
     return sendJson(res, 200, { pending: stalePending(jsonFile(GPENDING, []), Date.now()).left });
+  }
+
+  /* The code that opens one waiting video at /up/<name>?code= (#9903). Staff
+     only, the same gate as the queue, and the sign-in in the Authorization
+     header only: this door exists to keep it out of an address. */
+  if (p === '/api/gallery/video-code' && req.method === 'POST') {
+    if (url.searchParams.has('ticket')) return sendJson(res, 400, { error: 'Send the ticket in the Authorization header.' });
+    const gs = await galleryStaff(req, url, w);
+    if (!gs.ok) return sendJson(res, gs.code, gs.body);
+    let o = {};
+    try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
+    const name = String(o.name || '');
+    const video = /^[A-Za-z0-9._ -]+$/.test(name) &&
+      String(KIND[path.extname(name).toLowerCase()] || '').startsWith('video/');
+    if (!video || uploadRemoved(name) || !jsonFile(GPENDING, []).some((x) => String(x.name) === name)) {
+      return sendJson(res, 404, { error: 'That video is not waiting in the gallery queue. Refresh Gallery and try again.' });
+    }
+    return sendJson(res, 200, { code: makeVideoCode(name) });
   }
 
   // Approve: take it off the queue and put it on the public list. Idempotent,
@@ -2852,19 +2962,21 @@ async function handle(req, res) {
         claimed = true;
       }
     }
-    linked[t.d] = Object.assign(was, {
+    // A new list with this account's entry in it, made from pairs: an id is
+    // then only ever a name in the list, whatever it says.
+    const next = Object.fromEntries(Object.entries(linked).concat([[String(t.d), Object.assign(was, {
       id: String(t.d), name: st.name || t.n,
       first: was.first || Date.now(), seen: Date.now(),
       played: Date.now(), roles: st.roles,
       // Its characters and spare stay on whatever else comes and goes
       // (#5938); the rest is cut to the eight checked in most recently.
       profiles: chars.keepProfiles(profiles, was)
-    });
+    })]]));
     /* Not recorded is not let in: the door lists only what linked.json holds.
        It used to answer yes whatever the write did, and a linked.json that
        will not read is never written over (#2180), so the launcher went on
        to a door that would turn the character away with no reason given. */
-    if (!putJson(LINKED, linked)) {
+    if (!putJson(LINKED, next)) {
       console.error('[thornswood-docs] check in for Discord ' + t.d + ' not recorded: linked.json was not written');
       return sendJson(res, 503, { ok: false, why: 'not recorded', message:
         'The site could not record this character against your account, so the game would not let it in. ' +
@@ -2986,7 +3098,7 @@ async function handle(req, res) {
       let m = Number(o.minutes);
       if (!isFinite(m) || m < 0) m = 0;
       m = Math.round(m * 10) / 10;
-      const why = String(o.why || '') === 'update' ? 'update' : 'quit';
+      const why = o.why === 'update' || o.why === 'crash' ? o.why : 'quit';
       /* Every character played in the run, in the order first picked
          (#4643). Change character brings the menu back without closing the
          game, so profile alone, the last one, filed the whole run under it
@@ -3390,7 +3502,7 @@ async function handle(req, res) {
                   'September. The address form goes once no door says this.');
     }
     const linked = jsonFile(LINKED, {});
-    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], staffRoleNames: staffRoleCatalog(cfg.access), lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
+    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], factionProfiles: {}, devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], staffRoleNames: staffRoleCatalog(cfg.access), lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
     const seen = new Set();
     const seenDev = new Set();
     const seenAdmin = new Set();
@@ -3460,6 +3572,12 @@ async function handle(req, res) {
         if (!leaderAccounts.has(role)) leaderAccounts.set(role, new Map());
         leaderAccounts.get(role).set(String(d), profiles);
       }
+      // The factions the account is in, by any of its roles (#8110): the
+      // tier 5 dungeons only a faction may fight for, and the base it keeps.
+      for (const f of (st.factions || [])) {
+        if (!out.factionProfiles[f]) out.factionProfiles[f] = [];
+        for (const n of profiles) if (out.factionProfiles[f].indexOf(n) < 0) out.factionProfiles[f].push(n);
+      }
       if (st.devRole) {
         for (const n of profiles) if (!seenDevRole.has(n)) { seenDevRole.add(n); out.devRoleProfiles.push(n); }
       }
@@ -3492,8 +3610,7 @@ async function handle(req, res) {
     /* THE FACTION BOOKS (#3317): each faction's Leader role and the profiles
        of the account that holds it. One Leader a faction, like one Jarl a
        hold: a Leader role two accounts hold goes to neither, so the book
-       stays with nobody new until staff fix it, and the bot's faction panel
-       refuses both the same way (bot.py leader_held_twice). */
+       stays with nobody new until staff fix it. */
     for (const [role, accounts] of leaderAccounts) {
       if (accounts.size > 1) { out.factionLeaderClash.push(role); continue; }
       for (const pl of accounts.values()) out.factionLeaderProfiles[role] = pl.slice();
@@ -3504,6 +3621,8 @@ async function handle(req, res) {
        and the bans go to the door with why and until, so the game server can
        end the session of anybody banned who is online and tell them both. */
     out.bans = activeBans(Date.now());
+    // What became of the logo pictures the game's groups sent (logos.js).
+    out.logos = logosForDoor(devDoor ? 'dev' : 'main');
     /* And every character staff have killed for good (#1010), sent as pk.
        Since #7475 (Patrick, 28 Nov 2026: "We will use Soul Cairn as the place
        for PKs") the dead one is still let in, so it stays on profiles and in
@@ -3524,6 +3643,7 @@ async function handle(req, res) {
       if (Array.isArray(out.people)) out.people = [];
       out.offices = {};
       out.factionLeaderProfiles = {};
+      out.factionProfiles = {};
     }
     const dead = new Set(out.pk);
     if (dead.size) {
@@ -3535,6 +3655,10 @@ async function handle(req, res) {
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !dead.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+      for (const f of Object.keys(out.factionProfiles)) {
+        out.factionProfiles[f] = out.factionProfiles[f].filter((n) => !dead.has(Number(n)));
+        if (!out.factionProfiles[f].length) delete out.factionProfiles[f];
       }
     }
     const barred = new Set();
@@ -3553,6 +3677,10 @@ async function handle(req, res) {
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !barred.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+      for (const f of Object.keys(out.factionProfiles)) {
+        out.factionProfiles[f] = out.factionProfiles[f].filter((n) => !barred.has(Number(n)));
+        if (!out.factionProfiles[f].length) delete out.factionProfiles[f];
       }
       out.people = out.people.map((p) => Object.assign({}, p, { profiles: p.profiles.filter((n) => !barred.has(Number(n))) }))
         .filter((p) => p.profiles.length);
@@ -3580,6 +3708,32 @@ async function handle(req, res) {
       return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
     }
     return sendJson(res, 200, await changeOffice(o, route === '/dev/api/office' ? 'dev' : 'main'));
+  }
+  /* Who is in a faction, from the game the same way: changeFaction. */
+  if ((route === '/api/faction' || route === '/dev/api/faction') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    const given = req.headers['x-thornswood-key'];
+    if (given === undefined || !sameSecret(String(given), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o = {};
+    try { o = await bodyObject(req, 4096); } catch (e) {
+      return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
+    }
+    return sendJson(res, 200, await changeFaction(o, route === '/dev/api/faction' ? 'dev' : 'main'));
+  }
+  /* A group's logo picture, between the game and the bot the same way: logos.js. */
+  if ((route === '/api/logo' || route === '/dev/api/logo' || route === '/api/logo/bot') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    const given = req.headers['x-thornswood-key'];
+    if (given === undefined || !sameSecret(String(given), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o = {};
+    try { o = await bodyObject(req, 50000); } catch (e) {
+      return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
+    }
+    return sendJson(res, 200, route === '/api/logo/bot' ? logoFromBot(o) : logoFromGame(o, route === '/dev/api/logo' ? 'dev' : 'main'));
   }
 
   /*
@@ -4341,7 +4495,7 @@ async function handle(req, res) {
       if (!putSessions(rows)) return sendJson(res, 500, { error: 'could not save' });
       /* The chat it rests on is held with it (#2166), or let go with it. */
       const chatCopy = on ? copyKeptChat(rows[at]) : dropKeptChat(key);
-      return sendJson(res, 200, { ok: true, keep: on, chatCopy });
+      return sendJson(res, 200, { ok: true, keep: on, keptBy: rows[at].keptBy || '', chatCopy });
     }
 
     /* Mark a crash looked at, or take the mark off again (#2319, crashedRow
@@ -4433,8 +4587,8 @@ async function handle(req, res) {
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
       const id = o && typeof o.id === 'string' ? o.id : '';
       const act = o && o.act;
-      if (!id || ['dismiss', 'reopen', 'delete'].indexOf(act) < 0) {
-        return sendJson(res, 400, { error: 'an inbox change names a row and dismiss, reopen or delete' });
+      if (!id || ['done', 'reopen', 'delete'].indexOf(act) < 0) {
+        return sendJson(res, 400, { error: 'an inbox change names a row and done, reopen or delete' });
       }
       // Through the same keeping time as every other write (#2353), so a row
       // past it is not written back.
@@ -4444,11 +4598,13 @@ async function handle(req, res) {
         return sendJson(res, 404, { error: 'gone', inbox: reportInboxFor(list,w.id),
           message: 'That one is no longer in the inbox. It was deleted, aged out, or taken out by a deletion request.' });
       }
-      const priorState = list[at].state;
+      // Done on a done row, or Put it back on an open one, changes nothing.
+      const moves = act === 'delete' || (act === 'done') !== (list[at].state === 'closed');
       if (act === 'delete') list.splice(at, 1);
-      else list[at].state = act === 'dismiss' ? 'not doing this' : 'new';
+      else if (moves && act === 'done') closeRow(list[at], w.name || w.id);
+      else if (moves) openRow(list[at]);
       if (!putJson(INBOX, trimInbox(list, Date.now()))) return sendJson(res, 500, { error: 'could not save' });
-      if (act === 'delete' || priorState !== list[at].state) {
+      if (moves) {
         modLog({ did: 'inbox' + act, byId: w.id, byName: w.name || w.id, whoName: id });
       }
       return sendJson(res, 200, { ok: true, inbox: reportInboxFor(trimInbox(list, Date.now()),w.id) });

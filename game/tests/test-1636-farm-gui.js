@@ -31,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 
@@ -122,7 +123,7 @@ plot(NEAR_PLOT, CABBAGE, [6000, 0, 0]);   // outside Brynja's 1200, inside two o
 refs[ROCK] = { baseDesc: '1f00:Skyrim.esm', worldOrCellDesc: CELL, pos: [4060, 0, 0] };
 const hexOf = function (id) { return (id >>> 0).toString(16); };
 
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (!refs[id]) { throw new Error('no reference ' + id); }
@@ -138,7 +139,7 @@ const mp = {
   },
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; }
-};
+});
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-1636-farm-'));
 fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));

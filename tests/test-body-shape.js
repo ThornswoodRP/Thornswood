@@ -43,6 +43,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const BS = String.fromCharCode(92);
@@ -91,7 +92,7 @@ function server(settings, stored) {
   const sets = [];
   const logs = [];
   const timers = [];
-  const mp = {
+  const mp = standInEngine({
     getServerSettings: function () { if (settings === 'throw') { throw new Error('none'); } return settings; },
     get: function (id, prop) {
       if (id === 0 && prop === 'onlinePlayers') { return Object.keys(stored).map(Number); }
@@ -99,7 +100,7 @@ function server(settings, stored) {
       throw new Error('no ' + prop);
     },
     set: function (id, prop, v) { sets.push({ id: id, prop: prop, v: v }); if (prop === 'appearance') { stored[id] = v; } },
-  };
+  });
   const ctx = {
     mp: mp,
     globalThis: {},

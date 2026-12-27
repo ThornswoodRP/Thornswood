@@ -12,6 +12,7 @@
 // Read only against game/gamemode.js.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const BOM = new RegExp('^' + String.fromCharCode(0xFEFF));
@@ -134,7 +135,7 @@ function world(opts) {
   };
   const creditWork = function (actorId, key) { rec.credited.push(key); return o.rankLine || null; };
   const putBack = function () { };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key === 'baseDesc') {
         if (!Object.prototype.hasOwnProperty.call(bases, id)) { throw new Error('no such reference'); }
@@ -145,7 +146,7 @@ function world(opts) {
       return null;
     },
     getDescFromId: function () { return null; }
-  };
+  });
   const tag = function (name) {
     return function () { rec.branch.push(name); return 'answered by ' + name; };
   };

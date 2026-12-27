@@ -22,6 +22,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -65,11 +66,11 @@ function needsAt(rest) {
   const g = {};
   const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
-    g, {
+    g, standInEngine({
       makeProperty: function () { },
       get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return [ME]; } return key === 'worldOrCellDesc' ? 'cell:X.esm' : store[id]; },
       set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-    }, { now: function () { return clock.now; } }, { log: function () { } },
+    }), { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; },
     function () { }, function () { });
   // Already in the world and settled a moment ago, so nothing moves the meter.
@@ -113,11 +114,11 @@ function craftAt(rest, recipeId, hurtLine) {
   const writes = [];
   const G = { __thornswoodNeeds: needsAt(rest) };
   if (hurtLine !== undefined) { G.__thornswoodHurt = { craftRefusal: function () { return hurtLine; } }; }
-  const mp = {
+  const mp = standInEngine({
     getDescFromId: function (id) { reached.push('desc'); return 'abc:Skyrim.esm'; },
     set: function (id, key) { writes.push(key); },
     get: function () { return null; }
-  };
+  });
   const handler = new Function('globalThis', 'mp', 'guard', 'notify', 'say', 'log',
     'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake', 'unownedRefusal',
     'var onCraft;\n' + onCraftSrc.replace('mp.onCraft = guard(', 'onCraft = guard(') + '\nreturn onCraft;')(

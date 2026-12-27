@@ -42,9 +42,9 @@ const names = [];
 const re = /all\["([^"]+)"\]/g;
 let m;
 while ((m = re.exec(ys))) { names.push(m[1]); }
-yes('the launcher keeps four game files with the account (' + names.join(', ') + ')',
+yes('the launcher keeps three game files with the account (' + names.join(', ') + ')',
     JSON.stringify(names.sort()) === JSON.stringify(['game/Thornswood.ini', 'game/favourite-groups.json',
-      'game/thornswood-emote-slots.json', 'game/thornswood-intro.txt']));
+      'game/thornswood-intro.txt']));
 const ysCode = code(ys);
 yes('  and no mod menu file: nothing under Data\\MCM, no mcm/ name, no QuickLoot file',
     !/MCM|"mcm\/|QuickLootIE/.test(ysCode));

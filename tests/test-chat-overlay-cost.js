@@ -541,16 +541,16 @@ yes('the chat box itself is on screen', P.dom.onScreen(T.input));
 
 // ------------------------------------------------------- every line shown
 {
-  for (let i = 1; i <= 60; i++) { P.win.thornswoodChat.add('line ' + i); }
+  for (let i = 1; i <= 210; i++) { P.win.thornswoodChat.add('line ' + i); }
   P.settle();
   const shown = shownLines(P);
-  yes('sixty more lines leave the last fifty on screen, ' + shown.length + ' shown',
-      shown.length === 50 && P.win.chatMessages.length === 50);
+  yes('210 more lines leave the last 200 on screen, ' + shown.length + ' shown',
+      shown.length === 200 && P.win.chatMessages.length === 200);
   yes('every one of them, in order, the newest last',
-      same(shown, wantedLines(P)) && shown[49] === 'line 60' && shown[0] === 'line 11');
+      same(shown, wantedLines(P)) && shown[199] === 'line 210' && shown[0] === 'line 11');
   const sets = P.front.sets;
   yes('every draw handed the front a new list, which is how it knows to redraw',
-      sets.length > 60 && sets.every(function (s, i) { return sets.indexOf(s) === i; }));
+      sets.length > 210 && sets.every(function (s, i) { return sets.indexOf(s) === i; }));
 }
 
 // ------------------------------------------------- through thornswood-chat.js
@@ -574,7 +574,7 @@ yes('the chat box itself is on screen', P.dom.onScreen(T.input));
 
   const shown = shownLines(P);
   yes('the socket\'s lines are on screen, the newest last',
-      same(shown.slice(-3), ['Chat is on. Press enter to talk.', 'Thora: well met again', 'Sera: and you']));
+      same(shown.slice(-2), ['Thora: well met again', 'Sera: and you']));
   yes('and the list on screen is still exactly what the chat holds', same(shown, wantedLines(P)));
 
   const said = ws.sent.filter(function (m) { return m.t === 'chat'; }).map(function (m) { return m.text; });

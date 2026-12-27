@@ -20,6 +20,15 @@ capitals (the 'gem' kind).
     ThornswoodRecipeSoulGemGreater   2 common into a greater. Expert.
     ThornswoodRecipeSoulGemGrand     2 greater into a grand. Master.
     ThornswoodRecipeSoulGemBlack     2 grand into a black. Master.
+    ThornswoodRecipeSoulGemBlackFilled  1 black into a filled black. Master.
+
+The filled black soul gem (#9760). The recipes put back in the book on 20 Dec
+ask for Skyrim's filled black soul gem (SoulGemBlackFilled, 0x2E504), and
+nothing made it. Soul Trap does not make it either: a gem the game fills keeps
+its empty record and carries the soul on the entry, and a recipe asks for the
+record. So a master Wardweaver fills one empty black gem into the filled one
+here, the soul a step that costs the black gem's own chain of thirty-two petty
+gems; nothing more is asked, so no new missing input comes with it.
 
 Each makes Skyrim's own empty gem. The petty gem at the bottom is the one the
 Enchanter's Blackreach geode work gives (game/data/merchant-scarce-geodes.json),
@@ -45,6 +54,9 @@ COMMON = 0x0002E4E6
 GREATER = 0x0002E4F4
 GRAND = 0x0002E4FC
 BLACK = 0x0002E500
+# The black soul gem that already holds a soul (SoulGemBlackFilled): the gem the
+# top armour and weapon recipes of the restored book ask for (#9760).
+BLACK_FILLED = 0x0002E504
 
 # Each recipe: its editor id, the gem it makes, and the gem below it, how many
 # of which make it. The ranks are in records/recipe-owners.json.
@@ -54,6 +66,8 @@ RECIPES = (
     ('ThornswoodRecipeSoulGemGreater', GREATER, COMMON, 2),
     ('ThornswoodRecipeSoulGemGrand', GRAND, GREATER, 2),
     ('ThornswoodRecipeSoulGemBlack', BLACK, GRAND, 2),
+    # A master Wardweaver puts a soul in an empty black gem (#9760).
+    ('ThornswoodRecipeSoulGemBlackFilled', BLACK_FILLED, BLACK, 1),
 )
 
 STATIONS = {BENCH: 'soul gem benches'}

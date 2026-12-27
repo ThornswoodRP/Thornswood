@@ -45,10 +45,15 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly Dictionary<string, byte[]> Contents = new();
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
+    public readonly Dictionary<string, Dictionary<string, string>> OrderFiles = new();
+    public readonly List<string> OrderReads = new();
     public readonly List<string> Compared = new();
+    /// <summary>The commit a compare says the two stand on.</summary>
+    public string? MergeBase { get; set; }
     /// <summary>The repository's issues, as opened.</summary>
     public readonly List<JsonObject> Issues = new();
     public readonly List<string> Labels = new();
+    public readonly List<string> IssueComments = new();
     /// <summary>What opening an issue answers, for a token that may not.</summary>
     public HttpStatusCode IssueAnswer { get; set; } = HttpStatusCode.Created;
     /// <summary>Draft Releases (#5191, the content builds), oldest first, and
@@ -179,7 +184,7 @@ sealed class FakeGitHub : HttpMessageHandler
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
                 var env = q["environment"];
-                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Select(d => d.DeepClone()).ToArray()).ToJsonString());
+                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
             if (p.StartsWith(dp) && p.EndsWith("/statuses"))
             {
@@ -214,6 +219,14 @@ sealed class FakeGitHub : HttpMessageHandler
                 Downloaded.Add(Names[aid]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[aid]) };
             }
+            if (p == "/repos/O/R/contents/records" && r.Method == HttpMethod.Get)
+            {
+                var revision = q["ref"]!;
+                OrderReads.Add(revision);
+                return OrderFiles.TryGetValue(revision, out var records)
+                    ? Json(HttpStatusCode.OK, JsonSerializer.Serialize(records.Select(f => new { path = f.Key, sha = f.Value, type = "file" })))
+                    : Json(HttpStatusCode.NotFound, "{}");
+            }
             const string cn = "/repos/O/R/contents/";
             if (r.Method == HttpMethod.Get && p.StartsWith(cn))
             {
@@ -227,7 +240,7 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 Compared.Add(Uri.UnescapeDataString(p[cp.Length..]));
                 return Changed == null ? Json(HttpStatusCode.NotFound, "{\"message\":\"No common ancestor\"}")
-                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()) }.ToJsonString());
+                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()), ["merge_base_commit"] = MergeBase == null ? null : new JsonObject { ["sha"] = MergeBase } }.ToJsonString());
             }
             if (p == "/repos/O/R/labels" && r.Method == HttpMethod.Post)
             {
@@ -247,8 +260,17 @@ sealed class FakeGitHub : HttpMessageHandler
                 if (IssueAnswer != HttpStatusCode.Created) return Json(IssueAnswer, "{\"message\":\"Resource not accessible by integration\"}");
                 var i = JsonNode.Parse(body)!.AsObject();
                 i["state"] = "open";
+                i["number"] = 900 + Issues.Count;
                 Issues.Add(i);
                 return Json(HttpStatusCode.Created, "{}");
+            }
+            if (p.StartsWith("/repos/O/R/issues/") && (r.Method == HttpMethod.Patch || r.Method == HttpMethod.Post))
+            {
+                var at = p["/repos/O/R/issues/".Length..].Split('/');
+                var i = Issues.Single(x => (int)x["number"]! == int.Parse(at[0]));
+                if (at.Length == 2 && at[1] == "comments") IssueComments.Add($"{at[0]} {(string)i["state"]!}: {(string)JsonNode.Parse(body)!["body"]!}");
+                else foreach (var kv in JsonNode.Parse(body)!.AsObject()) i[kv.Key] = kv.Value!.DeepClone();
+                return Json(HttpStatusCode.OK, "{}");
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
@@ -629,11 +651,11 @@ public sealed partial class AgentTests : IDisposable
 
     /// <summary>What promote-main.yml leaves: a Release dev ran, the run that
     /// Patrick approved, and the Deployment to Main it made.</summary>
-    static long Promoted(FakeGitHub gh, string tag, long run, string approval = "approved", bool devRan = true, string path = Agent.PromoteWorkflow, string creator = "github-actions[bot]")
+    static long Promoted(FakeGitHub gh, string tag, long run, string approval = "approved", bool devRan = true, string path = Agent.PromoteWorkflow, string creator = "github-actions[bot]", string asked = "")
     {
         var dev = gh.AddDeployment("Dev", Commit, $"{{\"release\":\"{tag}\"}}");
         gh.StatusesById[dev] = new() { new JsonObject { ["state"] = devRan ? "success" : "failure", ["description"] = "x" } };
-        gh.Runs[run] = new JsonObject { ["id"] = run, ["path"] = path, ["head_branch"] = "main", ["event"] = "workflow_dispatch" };
+        gh.Runs[run] = new JsonObject { ["id"] = run, ["path"] = path, ["head_branch"] = "main", ["event"] = "workflow_dispatch", ["display_title"] = $"Promote {(asked == "" ? tag : asked)} to main" };
         gh.Approvals[run] = new JsonArray(new JsonObject
         {
             ["state"] = approval, ["user"] = new JsonObject { ["login"] = "EvilPatrick06" },
@@ -661,12 +683,13 @@ public sealed partial class AgentTests : IDisposable
     [InlineData("workflow", "not .github/workflows/promote-main.yml")]
     [InlineData("creator", "made by someone")]
     [InlineData("noread", "needs Actions: read")]
+    [InlineData("another", "not a promotion of build-1")]
     public async Task MainRefusesWhatIsNotAnApprovedPromotion(string how, string want)
     {
         var (a, gh, s, _) = MakeMain();
         GamemodeRelease(gh, "build-1", "// new gamemode\n");
         var id = Promoted(gh, "build-1", 55, approval: how == "rejected" ? "rejected" : "approved", devRan: how != "devfailed",
-            path: how == "workflow" ? ".github/workflows/merge-release.yml" : Agent.PromoteWorkflow, creator: how == "creator" ? "someone" : "github-actions[bot]");
+            path: how == "workflow" ? ".github/workflows/merge-release.yml" : Agent.PromoteWorkflow, creator: how == "creator" ? "someone" : "github-actions[bot]", asked: how == "another" ? "build-2" : "");
         if (how == "nobody") gh.Approvals[55] = new JsonArray();
         if (how == "noread") gh.RunsAnswer = System.Net.HttpStatusCode.Forbidden;
         await a.Pass("main", default);
@@ -674,6 +697,41 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal("failure", (string)last["state"]!);
         Assert.Contains(want, (string)last["description"]!);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    /// <summary>GitHub's own Deployment for the job that waits for Patrick,
+    /// read in the moment before GitHub puts "waiting" on it (23 Dec 2026,
+    /// build-1.3.276): nothing is written on it and Main is left as it is.
+    /// The same for one that names a build and no run.</summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("\"\"")]
+    [InlineData("{\"release\":\"build-1\"}")]
+    [InlineData("{\"run\":55}")]
+    public async Task MainLeavesAWaitForApprovalAlone(string payload)
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// new gamemode\n");
+        var id = gh.AddDeployment("Main", Commit, payload);
+        await a.Pass("main", default);
+        Assert.Equal("", string.Join(",", gh.States(id)));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    /// <summary>A newer build's wait never stands in front of one Patrick
+    /// approved, whatever is on it.</summary>
+    [Fact]
+    public async Task AnApprovedPromotionGoesOnMainBehindANewerWait()
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// new gamemode\n");
+        var id = Promoted(gh, "build-1", 55);
+        var wait = gh.AddDeployment("Main", Commit, "{}");
+        gh.StatusesById[wait] = new() { new JsonObject { ["state"] = "waiting", ["description"] = "" } };
+        await a.Pass("main", default);
+        Assert.Equal("in_progress,success", string.Join(",", gh.States(id)));
+        Assert.Equal("waiting", string.Join(",", gh.States(wait)));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
     }
 
     [Fact]
@@ -1867,12 +1925,11 @@ public sealed partial class AgentTests : IDisposable
         JsonNode.Parse(File.ReadAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json")))!["Commit"]!.GetValue<string>();
 
     [Fact]
-    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndFilesEachParityRowOnce()
+    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndListsEveryParityRowOnOneIssue()
     {
         var (a, gh, s, cfg, gate) = MakeAfter(null);
         gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
         gate.Answers["Check-ProdParity"] = new GateRun(0, ["main at " + Commit, Review1, Review2, "40 rows, 2 to review"]);
-        gh.Issues.Add(new JsonObject { ["title"] = "Parity: firewall Thornswood Dev UDP differs on the box", ["state"] = "open", ["labels"] = new JsonArray("parity") });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
@@ -1880,15 +1937,50 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal([Agent.LoadOrderLineAt(Commit), "Check-ProdParity"], gate.Asked);
         Assert.Empty(gh.Compared);
         Assert.Equal(Commit, MovedTo(cfg));
-        var filed = Assert.Single(gh.Issues.Skip(1));
-        Assert.Equal("Parity: service Thornswood Voice differs on the box", (string)filed["title"]!);
-        Assert.Contains("Expected: running on <address>", (string)filed["body"]!);
-        Assert.Contains("Done when", (string)filed["body"]!);
+        var filed = Assert.Single(gh.Issues);
+        Assert.Equal(Agent.ParityTitle, (string)filed["title"]!);
+        var text = (string)filed["body"]!;
+        Assert.Contains("\n- firewall Thornswood Dev UDP: expected allow 7787, found missing\n- service Thornswood Voice: expected running on <address>, found stopped\n", text);
+        Assert.Contains("Done when", text);
         Assert.Equal(["parity"], gh.Labels);
         var log = File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log"));
-        Assert.Contains("parity: already open: Parity: firewall", log);
-        Assert.Contains("parity: filed Parity: service", log);
+        Assert.Contains("parity: opened its issue", log);
         Assert.DoesNotContain("10.1.2.3", log);
+    }
+
+    [Fact]
+    public async Task TheParityIssueFollowsTheRowsAndClosesWithItsOutputWhenNoneIsLeft()
+    {
+        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        // Another parity issue is not this one's to touch.
+        gh.Issues.Add(new JsonObject { ["number"] = 7, ["title"] = "Parity: something a person filed", ["body"] = "x", ["state"] = "open", ["labels"] = new JsonArray("parity") });
+        async Task<string> Deploy(params string[] rows)
+        {
+            gate.Answers["Check-ProdParity"] = new GateRun(0, [.. rows, "40 rows"]);
+            var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+            await a.Pass("dev", default);
+            HasStates(gh, s, id, "in_progress,success");
+            return File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log"));
+        }
+        await Deploy(Review1, Review2);
+        var one = Assert.Single(gh.Issues.Skip(1));
+        var first = (string)one["body"]!;
+        Assert.Contains("lists the same rows already", await Deploy(Review1, Review2));
+        Assert.Equal(first, (string)one["body"]!);
+        Assert.Contains("lists these rows now", await Deploy(Review2));
+        Assert.DoesNotContain("firewall", (string)one["body"]!);
+        Assert.Empty(gh.IssueComments);
+        Assert.Contains("no row is left", await Deploy());
+        Assert.Equal("closed", (string)one["state"]!);
+        Assert.Equal("completed", (string)one["state_reason"]!);
+        // box-step.yml opens again a box step closed with no such comment.
+        Assert.StartsWith($"{(int)one["number"]!} open: Box step output: Check-ProdParity", Assert.Single(gh.IssueComments));
+        // None left and none open: nothing is written; a new row opens a new one.
+        await Deploy();
+        Assert.Equal(2, gh.Issues.Count);
+        await Deploy(Review1);
+        Assert.Equal(3, gh.Issues.Count);
+        Assert.Equal("open", (string)gh.Issues[0]["state"]!);
     }
 
     [Fact]
@@ -1904,6 +1996,29 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal(["Check-ProdParity"], gate.Asked);
         Assert.Equal(Commit, MovedTo(cfg));
         Assert.Empty(gh.Issues);
+    }
+
+    [Theory]
+    [InlineData("same", false)]
+    [InlineData("changed", true)]
+    [InlineData("missing", true)]
+    [InlineData("unreadable", true)]
+    public async Task AFullComparePageChecksTheFourOrderFilesBeforeTakingTheGate(string scenario, bool move)
+    {
+        var (a, gh, s, cfg, gate) = MakeAfter(Before);
+        gh.Changed = Enumerable.Range(0, 300).Select(i => $"docs/{i}.md").ToList();
+        gh.OrderFiles[Before] = Agent.LoadOrderPaths.ToDictionary(f => f, _ => Before);
+        gh.OrderFiles[Commit] = new(gh.OrderFiles[Before]);
+        gh.OrderFiles[Commit]["records/other.json"] = Commit;
+        if (scenario == "changed") gh.OrderFiles[Commit]["records/load-order.json"] = Commit;
+        if (scenario == "missing") gh.OrderFiles[Commit].Remove("records/collection-dropped.json");
+        if (scenario == "unreadable") gh.OrderFiles.Remove(Commit);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal([Before, Commit], gh.OrderReads);
+        Assert.Equal(move, gate.Asked.Contains(Agent.LoadOrderLineAt(Commit)));
+        Assert.Equal(Commit, MovedTo(cfg));
     }
 
     [Theory]
@@ -1975,7 +2090,7 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "in_progress,success");
         Assert.Empty(gh.Compared);
         Assert.Equal(["Check-ProdParity"], gate.Asked);
-        Assert.Contains("parity: THE ROWS WERE NOT ALL FILED", File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log")));
+        Assert.Contains("parity: ITS ISSUE WAS NOT PUT RIGHT", File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log")));
     }
 
     [Fact]
@@ -2254,13 +2369,14 @@ public sealed partial class AgentTests : IDisposable
         ["Bot-Pass.js"] = B("// the pass"), ["bot.js"] = B("// the bot"), ["character.js"] = B("// the character"),
     };
 
-    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null)
+    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null, Dictionary<string, byte[]>? game = null)
     {
         var parts = new Dictionary<string, Dictionary<string, byte[]>>
         {
             ["gamemode"] = new() { ["gamemode.js"] = B(body), ["thornswood-build.json"] = B("{\"commit\":\"new\"}") },
         };
         if (tables != null) parts["gamemode"][Tables.Zip] = TablesZip(tables);
+        if (game != null) parts[ServerPlugins.Part] = game;
         if (withBot) parts["bot"] = bot ?? BotPart;
         gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts, hotfix));
     }

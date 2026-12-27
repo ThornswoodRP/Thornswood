@@ -111,24 +111,28 @@
     if (known) return known;
     if (looked[id] !== undefined) return looked[id];
 
-    var name = '';
+    // The name the race menu shows, when the plugin holds it as words. A
+    // localized plugin holds a number there, so its editor id is read instead.
+    var name = '', shown = '';
     try {
       var found = mp.lookupEspmRecordById(id);
       var rec = found && found.record;
       var fields = (rec && rec.fields) || [];
       for (var i = 0; i < fields.length; i++) {
-        if (String(fields[i].type) !== 'EDID') continue;
+        var type = String(fields[i].type);
+        if (type !== 'EDID' && !(type === 'FULL' && found.isLocalized === false)) continue;
         var bytes = fields[i].data || [];
         var text = '';
         for (var b = 0; b < bytes.length; b++) {
           if (!bytes[b]) break;
           text += String.fromCharCode(bytes[b]);
         }
-        name = spaced(text);
-        break;
+        if (type === 'FULL') shown = text.trim();
+        else name = spaced(text);
       }
     } catch (e) { name = ''; }
 
+    name = shown || name;
     looked[id] = name;
     return name;
   }
@@ -430,7 +434,10 @@
     try {
       var req = https.request({
         host: u.hostname, port: u.port || 443, path: u.pathname, method: 'POST', timeout: 5000,
-        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+        // The key in the header lets the site turn a request away before it
+        // reads the body (#5498); the body's key is for a site from before.
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+                   'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         resp.resume();
         if (resp.statusCode !== 200 && !pushSaid) {
@@ -492,6 +499,15 @@
       return json.length<=10000?json:'';
     } catch(e) { return ''; }
   }
+  // "Smith · Miner", the profession and the class by name, for the character
+  // screen. A class left for later says so.
+  function calling(ch, state) {
+    var table = globalThis.__thornswoodProgression && globalThis.__thornswoodProgression.TABLE;
+    function named(key, of) { return key ? String((of && of[key] && of[key].name) || key) : ''; }
+    var prof = named((ch && ch.prof) || (state && state.class), table && table.professions);
+    var cls = named(ch && ch.cls, table && table.classes);
+    return prof || cls ? (prof || 'Later') + ' \u00b7 ' + (cls || 'Later') : '';
+  }
   function refresh() {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
@@ -517,7 +533,7 @@
           name: String((look && look.name) || ''),
           race: look ? raceName(look.raceId) : '',
           female: !!(look && look.isFemale),
-          trade: String((ch && ch.prof) || (state && state.class) || ''),
+          trade: calling(ch, state),
           town: String((state && state.destination) || ''),
           // Where they were standing the last time the server looked. Kept on
           // the row rather than thrown away when they log out, because the

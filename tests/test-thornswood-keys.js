@@ -41,7 +41,7 @@ function yes(what, cond) {
 }
 
 // Not keys: a port, a switch, a number of seconds and a text size.
-const NOT_KEYS = ['VoicePort', 'Microphone', 'ChatFade', 'NeedsBars', 'Fov', 'TextSize'];
+const NOT_KEYS = ['VoicePort', 'Microphone', 'ChatFade', 'NeedsBars', 'PartyStrip', 'Fov', 'TextSize'];
 
 const template = {};
 {

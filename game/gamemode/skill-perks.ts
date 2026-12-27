@@ -89,10 +89,10 @@
                        (TES5DamageFormula, worn ARMO and their enchantments),
                        worked again with half of it.
 
-  PRECISION. The client puts critical chance on the character and nothing
-  reads it. The server works out every blow in TES5DamageFormula, and there is
-  no critical hit in that sum at all. So the answer to a point put in
-  Precision says so, and nothing here calls a hit a critical one.
+  PRECISION. Critical chance is the engine's: TES5DamageFormula rolls it on
+  every blow (#9089). It counts a fifth of the number with a weapon and all
+  of it with bare fists, which the panel's "+2 critical chance" does not say,
+  so the answer to a point put in Precision does.
 
   NOTHING HERE IS A COMMAND (Patrick, 4 Oct: things people do are buttons and
   GUI, not chat commands). Font of Magic, the one perk a person starts, is the
@@ -174,8 +174,8 @@
                'archmagesvessel', 'leylineattunement', 'overcharge', 'spellbreaker', 'fontofmagic',
                'tireless', 'secondwind', 'windwalker', 'packmule', 'lethalaim'];
 
-  var CRIT_LINE = 'Critical chance is put on your character, and the game ignores it: the server ' +
-                  'works out what every blow deals and there is no critical hit in that.';
+  var CRIT_LINE = 'Critical chance counts for a fifth with a weapon and in full with your bare fists. ' +
+                  'A critical hit adds the weapon\'s critical damage, and a critical punch counts twice.';
 
   function plog() {
     var a = Array.prototype.slice.call(arguments);
@@ -1001,8 +1001,8 @@
 
   /*
     What a point spent says once it is in: the perk the moment a sub-skill
-    fills, and, for Precision, every time, that the game ignores critical
-    chance. Nothing for any other point: the panel shows those.
+    fills, and, for Precision, every time, what critical chance is worth.
+    Nothing for any other point: the panel shows those.
   */
   function spendLine(s, skill) {
     var key = '';
@@ -1022,7 +1022,7 @@
 
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
-    holds: holds, cheatDeath: cheatDeath, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
+    holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
     lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };

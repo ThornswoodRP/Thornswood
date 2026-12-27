@@ -262,6 +262,10 @@ sat in the fork unused (issue #1200). On 29 September the pin and both
 records were put back on one commit, `1a2e5995`, built together, and "One
 engine" below has kept them on one commit since.
 
+Recording one build twice is the same: neither record holds the time it was
+written (issue #4600), so a second `engine.yml` run over the same build of the
+fork hands back the same two records.
+
 So the recorded binaries stay unless the engine changed:
 
 - To prove the toolchain builds, copy `build\dist` to
@@ -380,7 +384,10 @@ choice:
   secret, `THORNSWOOD_PIN_WAKE`: a fine-grained token scoped to this
   repository that may start its workflows and nothing else), and
   `engine-pin-aside.yml` starts it when another pull request that moves
-  `engine/skymp` closes without merging. Nothing starts it on a clock: the
+  `engine/skymp` closes without merging, and `engine-pin-cured.yml` starts it
+  when a merge to main can have cured the pin's red build check: one whose
+  merge queue build ran a harness the pin is red on (#10179). Nothing starts
+  it on a clock: the
   ten-minute tick went once the fork's wake had run for real (1 November
   2026). Closing `engine-pin/next`'s own pull request starts no look, since
   that means "not this pin"; the next fork build looks again. Each look

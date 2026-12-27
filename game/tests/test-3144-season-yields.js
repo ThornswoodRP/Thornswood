@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8'))
@@ -57,7 +58,7 @@ process.on('exit', function () {
   try { process.chdir(startedIn); } catch (e) { }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { }
 });
-global.mp = { makeProperty: function () { }, get: function () { return ''; }, set: function () { } };
+global.mp = standInEngine({ makeProperty: function () { }, get: function () { return ''; }, set: function () { } });
 eval(seasonSrc);
 const S = global.__thornswoodSeason;
 const WEEK = S.WEEK;
@@ -128,7 +129,7 @@ const outdoorCooling = (underSrc && coolSrc)
   ? new Function('g', underSrc + '\n' + coolSrc + '\nreturn outdoorCooling;')(global) : null;
 const needsClock = 1800000000000;
 const needsAPI = new Function('globalThis','mp','Date','setInterval','clearInterval','guard','notify','say',
-  'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, {makeProperty() {}}, {now: () => needsClock},
+  'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, standInEngine({makeProperty() {}}), {now: () => needsClock},
   () => 0, () => {}, (_, fn) => fn, () => {}, () => {});
 function projectedTemperature(temp, target, cooling) {
   const n = needsAPI.fresh(); n.temp = temp; n.at = needsClock - 60000;
@@ -208,14 +209,14 @@ let time = 1000000000, credited = 0;
 const kept = new Map(), pack = {};
 const trapCtx = {
   Math, Date: { now: () => time }, Number, Object, Array, String, JSON, log() {},
-  mp: {
+  mp: standInEngine({
     makeProperty() {},
     get(id, name) {
       return name === 'baseDesc' ? SALMON : name === 'inventory' ? { entries: [{ baseId: TRAP, count: 1 }] } : kept.get(id + ':' + name);
     },
     set(id, name, value) { kept.set(id + ':' + name, JSON.parse(JSON.stringify(value))); },
     getDescFromId(id) { return Number(id).toString(16) + ':Skyrim.esm'; }
-  },
+  }),
   ITEMS: { fishTrap: TRAP }, FISH_TRAP_MAX: 3, RANK_LADDER: ['novice', 'advanced', 'expert', 'master'],
   FISH_BY_BASE: { [SALMON]: { produce: MEAT, name: 'Salmon Meat', from: 'Salmon', rank: 'novice' } },
   isFish: d => d === SALMON, idOf: d => d, classGate: () => null, rankStep: () => 0, rankWord: r => 'a ' + r,

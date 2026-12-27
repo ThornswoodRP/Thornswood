@@ -27,6 +27,18 @@
 # a cache's folder is part of what names it. Its key is the hash of
 # scripts\dev\Install-Eslint.ps1, which holds the version, so this runs when
 # that file changes on main, and downloads nothing when the key is there.
+#
+# THE REST OF WHAT THE SHARES INSTALL (22 Dec 2026). Every share still made
+# the bot's venv, installed typescript and restored ten projects' NuGet
+# packages from the internet, 40 to 80 s a share, nine shares a pull request
+# build and nine a merge queue build. The job "tools" runs
+# .github\actions\harness-tools itself, as a share does, on Windows and on
+# Linux, and saves each folder it had to make, under the key the action
+# names for it (its outputs), so a share restores it by the same path and
+# key. A change to the script, the requirements or a project on main starts
+# it; each key holds what changes the folder, so a stale one is never
+# restored by its exact key. NuGet's folder is kept for Linux only: on
+# Windows its restore took longer than the downloads it saved (12 Nov).
 name: .NET SDK and eslint cache
 on:
   schedule:
@@ -34,7 +46,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/dotnet-cache.yml', 'scripts/dev/Install-Eslint.ps1']
+    paths: ['.github/workflows/dotnet-cache.yml', 'scripts/dev/Install-Eslint.ps1', '.github/actions/harness-tools/action.yml', 'scripts/dev/Install-HarnessTools.ps1', 'scripts/dev/Install-Tsc.ps1', 'scripts/dev/Restore-HarnessPackages.ps1', 'bot/requirements.txt', '**/*.csproj', '**/packages.lock.json', '**/Directory.Build.props']
 permissions:
   contents: read
 concurrency:
@@ -121,3 +133,40 @@ jobs:
         with:
           path: ${{ runner.temp }}/herald-lint
           key: eslint-${{ runner.os }}-${{ hashFiles('scripts/dev/Install-Eslint.ps1') }}
+  tools:
+    name: Keep the harness tools in the cache (${{ matrix.os }})
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The shares' own setup, which restores what the cache already holds
+      # by its exact key and makes the rest, and names each key.
+      - name: Set up what the harnesses need
+        id: tools
+        uses: ./.github/actions/harness-tools
+      - name: Save the bot's libraries
+        if: steps.tools.outputs.venv-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/harness-bot-venv
+          key: ${{ steps.tools.outputs.venv-key }}
+      - name: Save typescript
+        if: steps.tools.outputs.tsc-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gamemode-tsc
+          key: ${{ steps.tools.outputs.tsc-key }}
+      - name: Save NuGet's packages
+        if: runner.os == 'Linux' && steps.tools.outputs.nuget-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuget
+          key: ${{ steps.tools.outputs.nuget-key }}

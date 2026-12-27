@@ -226,8 +226,10 @@ folder here is named below, under the heading it belongs to.
   not in the repository are in it by name, and gallery uploads and the
   collection's mods are dispositioned. Operator only: nothing that builds a
   pack, the installer, the launcher or the site reads it. A permission itself
-  is never written in it; an entry says where it is kept. No script writes
-  it: it is changed by hand in the pull request that adds or changes an
+  is never written in it; an entry says where it is kept. A picture for the
+  News has its entry in a file of its own in `news-pictures\`, written by
+  `scripts\dev\News-Picture.py`, so two pull requests can each bring one. No
+  script writes the register itself: it is changed by hand in the pull request that adds or changes an
   asset, and `tests\test-asset-provenance.js` fails on a tracked asset with
   no entry or a changed hash.
 

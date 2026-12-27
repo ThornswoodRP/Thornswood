@@ -61,6 +61,14 @@
       and kept apart from main's builds. A commit with one more change in it,
       one that says it is no hotfix, and -Hotfix with -Queued stop before any
       tool runs.
+  16. -Stations -Branch (#7190) measures with the station builder of a branch
+      not on main yet: only the head of a branch on GitHub, laid out in a
+      checkout of its own, every tool as the limited account, over the newest
+      build of main kept here, with the branch's own plugin, the catalogue in
+      its load order and the chain through the Last plugin made first. The table alone comes back and nothing is kept. A source
+      the chain also writes stays the branch's. A commit that heads no
+      branch, and -Branch without -Stations or with -Queued, stop before any
+      tool runs.
   13. Every file of the build is the bytes git holds at the build's commit,
       not the checkout's copy: a file committed LF that the checkout holds
       CRLF (core.autocrlf, an eol rule added later) is kept and handed back
@@ -116,6 +124,7 @@ $sites = if (Test-Path -LiteralPath $sitesAt) { ' with ' + [IO.File]::ReadAllTex
 if ($Script -eq 'scripts/mods/Add-ContentRecords.py') { W 'game/content/Thornswood-Content.esp' ("plugin for $Server from $src$sites") }
 elseif ($Script -eq 'scripts/dev/Build-StationSites.py') { W 'game/data/station-sites.json' ('sites over ' + [IO.File]::ReadAllText((Join-Path $co 'game/data/x.json'))) }
 elseif ($Script -eq 'scripts/dev/Build-NpcPopulation.py') { W 'game/data/npc-population.json' $env:TS5191_MOVED }
+elseif ($Script -eq 'scripts/mods/Rebuild-ContentTables.ps1' -and $Arguments -contains '-Through') { W 'game/content/Thornswood-Last.esp' ('Last over ' + [IO.File]::ReadAllText((Join-Path $co 'game/data/npc-population.json'))) }
 elseif ($Script -eq 'scripts/mods/Rebuild-ContentTables.ps1') {
     $plugin = [IO.File]::ReadAllText((Join-Path $co 'game/content/Thornswood-Content.esp'))
     W 'game/data/x.json' ("table of $plugin")
@@ -165,11 +174,12 @@ try {
     $env:TS5191_MOVED = 'the catalogue'
     $build = Join-Path $co 'scripts/mods/Build-ContentOnBox.ps1'
 
-    function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited, [string]$Hotfix = '') {
+    function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited, [string]$Hotfix = '', [string]$Branch = '') {
         foreach ($f in @($calls, ($calls + '.store'), ($calls + '.from'))) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
         if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
         $more = @(); if ($Stations) { $more += '-Stations' }; if ($WithoutLast) { $more += '-WithoutLast' }
         if ($Queued) { $more += @('-Queued', $Queued) }; if ($Limited) { $more += '-Limited' }; if ($Hotfix) { $more += @('-Hotfix', $Hotfix) }
+        if ($Branch) { $more += @('-Branch', $Branch) }
         $o = @(& pwsh -NoProfile -File $build -Server $Server -Out $out -Cache $cache -Keep $Keep -Runner $runner -Store $store @more 2>&1 | ForEach-Object { "$_" })
         $code = $LASTEXITCODE
         $asked = $(if (Test-Path -LiteralPath $calls) { @(Get-Content -LiteralPath $calls) } else { @() })
@@ -432,6 +442,58 @@ try {
     Fresh $main14
     $r14f = Run -Limited
     Yes '14   with the administrator''s build kept, the same files MATCH it' ($r14e.Code -eq 0 -and $r14f.Code -eq 0 -and $r14f.Key -eq $r14e.Key -and $r14f.Text -match 'MATCHES the administrator''s build')
+    Fresh $rev4
+
+    # ---- 16. a branch's station builder (#7190) ------------------------------
+    # The branch changes a source, and holds X.json as a source the chain also
+    # writes. main's newest whole build is laid under it.
+    Fresh $main14
+    $builds16 = { @(Get-ChildItem -LiteralPath $cache -Recurse -Directory -Depth 1 | ForEach-Object { $_.FullName } | Sort-Object) -join ',' }
+    $newest16 = @(Get-ChildItem -LiteralPath (Join-Path $cache 'dev') -Directory | Sort-Object LastWriteTimeUtc -Descending)[0]
+    $x16 = [IO.File]::ReadAllText((Join-Path $newest16.FullName 'files/game/data/x.json'))
+    Put 'game/data/source.json' '{"v":"branch"}'
+    Put 'game/gamemode-tables/X.json' 'the branch''s own'
+    $tables16 = [IO.File]::ReadAllText((Join-Path $co 'scripts/mods/content-tables.json'))
+    Put 'scripts/mods/content-tables.json' ($tables16.TrimEnd().TrimEnd('}') + ',"committed":{"game/gamemode-tables/X.json":"a source"}}')
+    TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'a branch''s station builder') | Out-Null
+    $branch = (TGit @('rev-parse', 'HEAD')) -join ''
+    TGit @('push', '-q', 'origin', 'HEAD:refs/heads/claude/new-station+kind') | Out-Null
+    TGit @('push', '-q', 'origin', ($unqueued + ':refs/pull/9/head')) | Out-Null
+    Fresh $main14
+    $before16 = & $builds16
+    $r16 = Run -Stations -Branch $branch
+    if ($r16.Code -ne 0) { Write-Host $r16.Text }
+    Yes '16 a branch''s station builder measures before it merges: its plugin, the catalogue in its order, the chain through the Last plugin, then its sites' (
+        $r16.Code -eq 0 -and ($r16.Calls -join '|') -eq (@('limited dev scripts/mods/Add-ContentRecords.py --masters {data} --plugins {plugins}',
+                'limited dev scripts/dev/Build-NpcPopulation.py --settings {settings}',
+                'limited dev scripts/mods/Rebuild-ContentTables.ps1 -Data {data} -PluginsTxt {plugins} -Through scripts/mods/Build-LastPlugin.py', 'limited dev scripts/dev/Build-StationSites.py --data {data}') -join '|'))
+    $tree16 = Join-Path $co ('worktrees/branch-' + $branch.Substring(0, 12))
+    Yes '16   every tool runs from the branch''s own checkout, as the limited account' (
+        $script:froms.Count -eq 4 -and -not @($script:froms | Where-Object { $_.Replace('\', '/') -ne $tree16.Replace('\', '/') }).Count)
+    Yes '16   over the tables of main''s newest build, and it says which build and which commit' (
+        [IO.File]::ReadAllText((Join-Path $out 'game/data/station-sites.json')) -eq ('sites over ' + $x16) -and
+        ($r16.Lines -contains "MEASURED $($newest16.Name)") -and ($r16.Lines -contains "FROM $branch"))
+    Yes '16   with the branch''s own plugin, not the build''s' ([IO.File]::ReadAllText((Join-Path $tree16 'game/content/Thornswood-Content.esp')) -like '*{"v":"branch"}*')
+    Yes '16   a source the chain also writes stays the branch''s' ([IO.File]::ReadAllText((Join-Path $tree16 'game/gamemode-tables/X.json')) -eq 'the branch''s own')
+    Yes '16   the table alone comes back, and no build is kept or changed' (
+        @(Get-ChildItem -LiteralPath $out -Recurse -File).Count -eq 1 -and (& $builds16) -eq $before16 -and
+        -not @($r16.Lines | Where-Object { $_ -match '^(BUILT|REUSED) ' }).Count)
+    Yes '16   the gate''s checkout is left at main' (((TGit @('rev-parse', 'HEAD')) -join '') -eq $main14 -and -not (TGit @('status', '--porcelain', '--untracked-files=no')))
+    $env:TS5191_FAIL = 'Build-StationSites'; $env:TS5191_SAYS = 'no bench has a clear spot.'
+    Fresh $main14
+    $r16b = Run -Stations -Branch $branch
+    $env:TS5191_FAIL = ''; $env:TS5191_SAYS = ''
+    Yes '16 a branch''s builder that stops says why, and hands nothing back' ($r16b.Code -eq 1 -and $r16b.Text -match 'STOP\. Build-StationSites\.py ended with exit 3: no bench has a clear spot\.' -and
+        -not (Test-Path -LiteralPath (Join-Path $out 'game/data/station-sites.json')))
+    Fresh $main14
+    $r16c = Run -Stations -Branch $unqueued
+    Yes '16 a commit that heads no branch, a pull request''s from a fork included, is refused before any tool runs' (
+        $r16c.Code -ne 0 -and $r16c.Text -match 'head of no branch of this repository' -and $r16c.Calls.Count -eq 0)
+    Fresh $main14
+    $r16d = Run -Branch $branch
+    $r16e = Run -Stations -Branch $branch -Queued $queued
+    Yes '16 -Branch without -Stations, or with -Queued, is refused before any tool runs' (
+        $r16d.Code -ne 0 -and $r16d.Text -match 'goes with -Stations' -and $r16d.Calls.Count -eq 0 -and $r16e.Code -ne 0 -and $r16e.Calls.Count -eq 0)
     Fresh $rev4
 
     # ---- 15. a hotfix (#9810) -------------------------------------------------

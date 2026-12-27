@@ -25,9 +25,9 @@
        folder that is not Thornswood's own; and says nothing when there are
        none
     B  YourSettings.PutInPlace writes the account's copy over each of the
-       four files the game reads, leaves one that is already the same
-       unwritten, leaves one the account has no copy of, and writes nothing
-       for a name the launcher does not know
+       three files the game reads. Separate cases check that it leaves a
+       file that is already the same unwritten, leaves one the account has
+       no copy of, and writes nothing for a name the launcher does not know
     C  with no sign-in, no answer or a refusal it throws and changes no file
     D  YourSettings.SendBack sends the files that are there, as they are, and
        changes none; sends nothing when there are none or with no sign-in;
@@ -37,7 +37,7 @@
 
   THE CHECKS BITE. The same build carries six copies, each with one thing
   broken, every one in a namespace of its own with its own stand-ins. Each
-  must fail at least one case, and each break must still find its text in the
+  must fail its named case, and each break must still find its text in the
   shipped file, so a change there that moves the text says so here instead of
   passing quietly. One build for all of them.
 
@@ -84,6 +84,15 @@ $breaks = [ordered]@{
     'M4' = @('a name the launcher does not know is written', 'YourSettings.cs', 'if (place == null || text == null) continue;', 'if (text == null) continue; if (place == null) place = Path.Combine(Paths.Game, "unknown.txt");')
     'M5' = @('the account''s copy is not written', 'YourSettings.cs', 'File.WriteAllText(place, text, new UTF8Encoding(false));', '')
     'M6' = @('one of the files is not sent back', 'YourSettings.cs', 'if (!File.Exists(kv.Value)) continue;', 'if (!File.Exists(kv.Value) || kv.Key == "game/favourite-groups.json") continue;')
+}
+# A different failure, including an exception, does not prove this break was caught.
+$mustFail = @{
+    M1 = 'A every other file is as it was'
+    M2 = 'A in a folder that is not Thornswood''s own nothing is deleted'
+    M3 = 'A the two saved mod menu files and QuickLoot''s are deleted'
+    M4 = 'B a name the launcher does not know writes nothing'
+    M5 = 'B the account''s copy is written over the game''s file, byte for byte'
+    M6 = 'D the three files that are there are sent, as they are, and no other'
 }
 $good = @()
 foreach ($id in $breaks.Keys) {
@@ -160,7 +169,6 @@ namespace Thornswood
         static void Case(string name, bool ok) { lines.Add((ok ? "PASS  " : "FAIL  ") + name); }
 
         const string Ini = "Data\\SKSE\\Plugins\\Thornswood.ini";
-        const string Slots = "Data\\Platform\\thornswood-emote-slots.json";
         const string Intro = "Data\\Platform\\thornswood-intro.txt";
         const string Groups = "Data\\Platform\\thornswood-favourite-groups.json";
 
@@ -241,24 +249,43 @@ namespace Thornswood
             Fresh(root, "put");
             Put(At(Ini), "old ini");
             Put(At(Intro), "off");
-            Put(At(Groups), "this PC's groups");
             Put(At("Data\\Platform\\other.txt"), "not a setting");
             var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             File.SetLastWriteTimeUtc(At(Intro), old);
             Dictionary<string, string> want = Snap();
             string ini = "[Keys]\r\nWheel = 47\r\n; caf\u00e9\r\n";
-            Discord.Reply = Files("game/Thornswood.ini", ini, "game/thornswood-emote-slots.json", "[1,2]",
-                                  "game/thornswood-intro.txt", "off", "game/unknown.txt", "x", "launcher.json", "{}");
+            string groups = "{\"a\":1}";
+            Discord.Reply = Files("game/Thornswood.ini", ini, "game/favourite-groups.json", groups,
+                                  "game/thornswood-intro.txt", "off", "launcher.json", "{}");
             string said = YourSettings.PutInPlace();
-            want[At(Ini)] = Convert.ToBase64String(new UTF8Encoding(false).GetBytes(ini));
-            want[At(Slots)] = Convert.ToBase64String(Encoding.UTF8.GetBytes("[1,2]"));
+            want[At(Ini)] = Convert.ToBase64String(Encoding.UTF8.GetBytes(ini));
+            want[At(Groups)] = Convert.ToBase64String(Encoding.UTF8.GetBytes(groups));
             Dictionary<string, string> now = Snap();
-            Case("B the account's copy is written over the game's file, byte for byte", now[At(Ini)] == want[At(Ini)]);
-            Case("B and made where there was none", now.ContainsKey(At(Slots)) && now[At(Slots)] == want[At(Slots)]);
+            Case("B the account's copy is written over the game's file, byte for byte", now.TryGetValue(At(Ini), out string iniBytes) && iniBytes == want[At(Ini)]);
+            Case("B and made where there was none", now.TryGetValue(At(Groups), out string groupBytes) && groupBytes == want[At(Groups)]);
             Case("B a file that is already the same is not written again", File.GetLastWriteTimeUtc(At(Intro)) == old);
-            Case("B one the account has no copy of stays, and a name the launcher does not know writes nothing", Same(want, now));
+            Case("B no other file is written", Same(want, now));
             Case("B the line for the log counts the two it wrote", said == "Put your settings from your Discord account in place: 2 files.");
 
+            Fresh(root, "omitted");
+            Put(At(Groups), "this PC's groups");
+            want = Snap();
+            Discord.Reply = Files("game/thornswood-intro.txt", "off");
+            YourSettings.PutInPlace();
+            Case("B a file the account has no copy of stays", Snap().TryGetValue(At(Groups), out groupBytes) && groupBytes == want[At(Groups)]);
+
+            Fresh(root, "unknown");
+            want = Snap();
+            Discord.Reply = Files("game/unknown.txt", "x");
+            YourSettings.PutInPlace();
+            Case("B a name the launcher does not know writes nothing", Same(want, Snap()));
+        }
+
+        static void PutBackRefusals(string root)
+        {
+            Fresh(root, "refused");
+            Put(At(Ini), "this PC's ini");
+            Dictionary<string, string> want = Snap();
             Discord.Ticket = null;
             Case("C with no sign-in it throws and changes nothing", Threw(() => YourSettings.PutInPlace()) != null && Same(want, Snap()));
             Discord.Ticket = "a-ticket";
@@ -316,7 +343,7 @@ namespace Thornswood
 
         public static string[] Run(string root)
         {
-            foreach (Action<string> part in new Action<string>[] { Menus, PutBack, Back, Launcher })
+            foreach (Action<string> part in new Action<string>[] { Menus, PutBack, PutBackRefusals, Back, Launcher })
             {
                 try { part(root); }
                 catch (Exception ex) { Case(part.Method.Name + " ran to its end: " + ex.GetType().Name + ": " + ex.Message, false); }
@@ -362,7 +389,10 @@ try {
     Write-Host 'each copy with one thing broken fails'
     foreach ($id in $good) {
         $f = @(Run-Cases ('Settings' + $id) $work | Where-Object { $_.StartsWith('FAIL') } | ForEach-Object { $_.Substring(6) })
-        Yes ('  ' + $breaks[$id][0] + ': ' + $(if ($f.Count) { $f -join '; ' } else { 'nothing failed' })) ($f.Count -gt 0)
+        $case = $mustFail[$id]
+        $caught = $f -ccontains $case
+        $detail = if ($caught) { $case } else { "expected '$case'; saw: " + ($f -join '; ') }
+        Yes ('  ' + $breaks[$id][0] + ': ' + $detail) $caught
     }
 }
 finally { Remove-Item -LiteralPath $work -Recurse -Force }

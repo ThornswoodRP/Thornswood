@@ -1,0 +1,244 @@
+{
+  "q-whiterun-tailor-hunt-feast-ribbons": [
+    "8895a:Skyrim.esm"
+  ],
+  "q-whiterun-tailor-white-fur-trimmings": [
+    "e84c1:Skyrim.esm"
+  ],
+  "q-solitude-smith-novice-pack": [
+    "a6d7b:Skyrim.esm",
+    "a6d79:Skyrim.esm"
+  ],
+  "q-solitude-smith-advanced-pack": [
+    "f400:Dawnguard.esm",
+    "a6d7b:Skyrim.esm"
+  ],
+  "q-solitude-smith-master-pack": [
+    "1cda3:Dragonborn.esm"
+  ],
+  "q-solitude-tailor-novice-pack": [
+    "826:MoreCraftableEquipment.esp"
+  ],
+  "q-solitude-tailor-advanced-pack": [
+    "8895a:Skyrim.esm"
+  ],
+  "q-solitude-enchanter-expert-pack": [
+    "841:MoreCraftableEquipment.esp"
+  ],
+  "q-solitude-enchanter-master-pack": [
+    "1cd9e:Dragonborn.esm"
+  ],
+  "q-riften-smith-master-pack": [
+    "1cdb4:Dragonborn.esm"
+  ],
+  "q-riften-tailor-novice-goods": [
+    "5db7e:Skyrim.esm"
+  ],
+  "q-riften-enchanter-novice-pack": [
+    "8698c:Skyrim.esm"
+  ],
+  "q-riften-enchanter-advanced-pack": [
+    "f3f7:Dawnguard.esm"
+  ],
+  "q-markarth-tailor-novice-pack": [
+    "65b9b:Skyrim.esm"
+  ],
+  "q-markarth-tailor-advanced-pack": [
+    "8895a:Skyrim.esm",
+    "824:MoreCraftableEquipment.esp"
+  ],
+  "q-markarth-tailor-expert-pack": [
+    "e84c1:Skyrim.esm"
+  ],
+  "q-markarth-tailor-master-pack": [
+    "e84c1:Skyrim.esm"
+  ],
+  "q-markarth-enchanter-expert-pack": [
+    "e84c1:Skyrim.esm"
+  ],
+  "q-windhelm-smith-novice-pack": [
+    "a6d7f:Skyrim.esm",
+    "86983:Skyrim.esm"
+  ],
+  "q-windhelm-smith-expert-pack": [
+    "86985:Skyrim.esm"
+  ],
+  "q-windhelm-smith-master-pack": [
+    "26237:Dragonborn.esm",
+    "86985:Skyrim.esm"
+  ],
+  "q-windhelm-tailor-novice-pack": [
+    "5db7e:Skyrim.esm",
+    "8698c:Skyrim.esm"
+  ],
+  "q-windhelm-tailor-advanced-pack": [
+    "8895a:Skyrim.esm",
+    "5db7e:Skyrim.esm"
+  ],
+  "q-windhelm-tailor-expert-pack": [
+    "5db7e:Skyrim.esm"
+  ],
+  "q-windhelm-enchanter-novice-pack": [
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-morthal-smith-novice-goods": [
+    "a6d79:Skyrim.esm",
+    "8697e:Skyrim.esm"
+  ],
+  "q-morthal-smith-advanced-goods": [
+    "86983:Skyrim.esm"
+  ],
+  "q-morthal-smith-expert-goods": [
+    "86985:Skyrim.esm",
+    "a6d79:Skyrim.esm"
+  ],
+  "q-morthal-tailor-novice-goods": [
+    "8698c:Skyrim.esm",
+    "828:MoreCraftableEquipment.esp"
+  ],
+  "q-morthal-tailor-advanced-goods": [
+    "8895a:Skyrim.esm",
+    "8698c:Skyrim.esm"
+  ],
+  "q-morthal-tailor-expert-goods": [
+    "8698c:Skyrim.esm"
+  ],
+  "q-morthal-enchanter-novice-pack": [
+    "8698c:Skyrim.esm",
+    "a6d79:Skyrim.esm"
+  ],
+  "q-morthal-enchanter-advanced-pack": [
+    "26235:Dragonborn.esm",
+    "86981:Skyrim.esm"
+  ],
+  "q-morthal-enchanter-expert-pack": [
+    "8697e:Skyrim.esm"
+  ],
+  "q-morthal-enchanter-master-pack": [
+    "86985:Skyrim.esm"
+  ],
+  "q-dawnstar-smith-novice-pack": [
+    "a6d7b:Skyrim.esm",
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-dawnstar-smith-advanced-pack": [
+    "a6d79:Skyrim.esm"
+  ],
+  "q-dawnstar-smith-expert-pack": [
+    "86985:Skyrim.esm",
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-dawnstar-smith-master-pack": [
+    "1cdb6:Dragonborn.esm"
+  ],
+  "q-dawnstar-tailor-novice-pack": [
+    "8698c:Skyrim.esm",
+    "62311:Skyrim.esm"
+  ],
+  "q-dawnstar-tailor-advanced-pack": [
+    "5db7e:Skyrim.esm"
+  ],
+  "q-dawnstar-tailor-expert-pack": [
+    "8698c:Skyrim.esm"
+  ],
+  "q-dawnstar-enchanter-novice-pack": [
+    "a6d79:Skyrim.esm",
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-dawnstar-enchanter-advanced-pack": [
+    "14757:Dawnguard.esm"
+  ],
+  "q-dawnstar-enchanter-master-pack": [
+    "1cda0:Dragonborn.esm",
+    "86983:Skyrim.esm"
+  ],
+  "q-winterhold-smith-novice-pack": [
+    "a6d79:Skyrim.esm",
+    "86983:Skyrim.esm"
+  ],
+  "q-winterhold-smith-advanced-pack": [
+    "d8d50:Skyrim.esm",
+    "a6d7b:Skyrim.esm"
+  ],
+  "q-winterhold-smith-expert-pack": [
+    "86985:Skyrim.esm",
+    "86981:Skyrim.esm"
+  ],
+  "q-winterhold-smith-master-pack": [
+    "1cda5:Dragonborn.esm",
+    "8697e:Skyrim.esm"
+  ],
+  "q-winterhold-tailor-advanced-pack": [
+    "8895a:Skyrim.esm"
+  ],
+  "q-winterhold-tailor-expert-pack": [
+    "826:MoreCraftableEquipment.esp"
+  ],
+  "q-winterhold-enchanter-advanced-pack": [
+    "1cd89:Dragonborn.esm"
+  ],
+  "q-winterhold-enchanter-expert-pack": [
+    "86985:Skyrim.esm"
+  ],
+  "q-winterhold-enchanter-master-pack": [
+    "26237:Dragonborn.esm",
+    "826:MoreCraftableEquipment.esp"
+  ],
+  "q-falkreath-smith-novice-pack": [
+    "a6d7f:Skyrim.esm",
+    "86981:Skyrim.esm"
+  ],
+  "q-falkreath-smith-advanced-pack": [
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-falkreath-smith-expert-pack": [
+    "86985:Skyrim.esm"
+  ],
+  "q-falkreath-smith-master-pack": [
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-falkreath-tailor-advanced-goods": [
+    "8698c:Skyrim.esm"
+  ],
+  "q-falkreath-tailor-expert-goods": [
+    "8698c:Skyrim.esm"
+  ],
+  "q-falkreath-enchanter-novice-goods": [
+    "a6d7f:Skyrim.esm"
+  ],
+  "q-falkreath-enchanter-advanced-goods": [
+    "5db7e:Skyrim.esm"
+  ],
+  "q-falkreath-enchanter-expert-goods": [
+    "86985:Skyrim.esm"
+  ],
+  "q-falkreath-enchanter-master-goods": [
+    "8697e:Skyrim.esm"
+  ],
+  "q-ravenrock-smith-advanced-pack": [
+    "1cd8c:Dragonborn.esm",
+    "1cd89:Dragonborn.esm"
+  ],
+  "q-ravenrock-smith-master-pack": [
+    "1cdba:Dragonborn.esm"
+  ],
+  "q-ravenrock-tailor-expert-pack": [
+    "65b94:Skyrim.esm"
+  ],
+  "q-ravenrock-tailor-master-pack": [
+    "e84c1:Skyrim.esm"
+  ],
+  "q-ravenrock-enchanter-novice-pack": [
+    "827:MoreCraftableEquipment.esp"
+  ],
+  "q-ravenrock-enchanter-advanced-pack": [
+    "1cd88:Dragonborn.esm",
+    "1cd8b:Dragonborn.esm"
+  ],
+  "q-ravenrock-enchanter-expert-pack": [
+    "1cd88:Dragonborn.esm"
+  ],
+  "q-ravenrock-enchanter-master-pack": [
+    "1cd88:Dragonborn.esm"
+  ]
+}

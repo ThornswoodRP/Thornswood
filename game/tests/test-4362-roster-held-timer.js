@@ -24,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -69,7 +70,7 @@ function world() {
     }
   };
   class FakeDate extends Date { constructor(...x) { if (x.length) super(...x); else super(w.t); } static now() { return w.t; } }
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (id === 0 && prop === 'onlinePlayers') return [100];
       if (prop === 'profileId') return 1;
@@ -80,7 +81,7 @@ function world() {
     writeFileWhole: function () { if (w.writeFails) throw new Error('disk full'); },
     lookupEspmRecordById: function () { return null; },
     getIdFromDesc: function () { return 0; }
-  };
+  });
   const box = {
     console: { log: function () {}, error: function () {} },
     require: function (m) { if (m === 'fs') return fakeFs; if (m === 'path') return path; if (m === 'https') return https; return {}; },

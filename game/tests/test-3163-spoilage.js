@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -86,8 +87,8 @@ if (block) {
   vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
   // The form ids by plugin block reads mp by name when a view is written,
   // after the block has looked for it.
-  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
+  box.mp = standInEngine({ getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } });
 }
 const create = box.__thornswoodSpoilageCreate;
 yes('B the block hands over its factory', typeof create === 'function');
@@ -508,7 +509,7 @@ yes('I2 a craft with a named input that is not food is refused before anything e
 const pieceSrc = slice(gm, 'function enchantedPiece(', '\n  }\n');
 const keepSrc = slice(gm, 'function keepPieceName(', '\n  }\n');
 const set = [];
-const box = { mp: { set: function (id, prop, value) { set.push([id, prop, value]); } }, log: function () {} };
+const box = { mp: standInEngine({ set: function (id, prop, value) { set.push([id, prop, value]); } }), log: function () {} };
 vm.createContext(box);
 vm.runInContext(pieceSrc + '\n' + keepSrc + '\nthis.enchantedPiece = enchantedPiece; this.keepPieceName = keepPieceName;', box);
 const GEM = 0x2e4e3;

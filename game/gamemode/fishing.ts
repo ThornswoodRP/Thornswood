@@ -65,6 +65,8 @@ const FISHING_TUNING = {
   prepareMs: 15000,
   playMs: 60000
 };
+// The staff Fishing page (server-menu.ts) sets these for the next cast.
+globalThis.__thornswoodFishingTuning = FISHING_TUNING;
 
 /*
   The fourteen catches. id and edid are the plugin's, and both are checked
@@ -324,7 +326,8 @@ function createFishing(env) {
         '      var pc = sp.Game.getPlayer();',
         '      if (pc && (hold || !pc.isDead())) {',
         '        st.thornswoodFishingHeld = hold;',
-        '        var held = sp.storage.thornswoodControlsHeld || {};',
+        '        var held = sp.storage.thornswoodControlsHeld;',
+        '        if (!held || typeof held !== "object") { held = {}; }',
         '        var f = ["movement", "fighting", "camera", "looking", "sneaking", "", "activate", ""].map(function (c) {',
         '          if (!c) { return false; }',
         '          var why = String(held[c] || "").split(",").filter(function (r) { return !!r && r !== "fishing"; });',

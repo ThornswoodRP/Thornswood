@@ -19,6 +19,7 @@
 // Runs the /roll branch out of the built game/gamemode.js; writes nothing.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
@@ -44,7 +45,7 @@ function roll(saved) {
     3: { pid: 13, name: 'Far', cell: 'town:X.esm', pos: [90000, 0, 0] },
     4: { pid: 14, name: 'Elsewhere', cell: 'inn:X.esm', pos: [0, 0, 0] }
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return [1, 2, 5, 3, 4]; }
       const r = store[id];
@@ -55,7 +56,7 @@ function roll(saved) {
       if (key === 'pos') { return r.pos; }
       return undefined;
     }
-  };
+  });
   // The social block as the gamemode hands it out: read() answers what is
   // saved for an actor or null, and write() is how state is made.
   globalThis.__thornswoodSocial = {

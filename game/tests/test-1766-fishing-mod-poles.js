@@ -48,6 +48,25 @@ OURS.concat(["1549f:Thornswood-Content.esp"]).forEach(function (id) {
   const r = recipes.recipes[id];
   yes((r ? r.name : id) + " stays in the open book", !!r && !r.book && !cutById[id]);
 });
+// The free Creation Club fishing plugin's own rods and dishes (#9902).
+const PLUGIN = /:ccBGSSSE001-Fish\.esm$/;
+const rodsOpen = Object.keys(recipes.recipes).filter(function (id) {
+  const r = recipes.recipes[id];
+  return PLUGIN.test(id) && /\brod\b/i.test(r.name) && r.book !== "cut";
+});
+const rodsCut = cutDoc.items.filter(function (i) { return PLUGIN.test(i.id) && /The fishing plugin's rod/.test(i.why); });
+yes("the fishing plugin's four rods are cut by that name (" + rodsCut.map(function (i) { return i.name; }).join(", ") + ")",
+  rodsCut.length === 4 && rodsCut.every(function (i) { return /\brod\b/i.test(i.name); }));
+yes("no rod of the fishing plugin is in the open book (" + rodsOpen.join(", ") + ")", rodsOpen.length === 0);
+const sources = JSON.parse(read("game/data/item-sources.json")).items;
+const back = cutDoc.items.filter(function (i) {
+  const r = recipes.recipes[i.id];
+  return r && PLUGIN.test(i.id) && /which nothing here gives/.test(i.why) && (r.inputItems || []).every(function (it) {
+    return sources[it.item] && sources[it.item].sources.length > 0;
+  });
+});
+yes("every dish of the plugin that is cut for want of its fish still asks for something nothing gives (" +
+  back.map(function (i) { return i.id; }).join(", ") + ")", back.length === 0);
 yes("the cut file's counts are its items", cutDoc.counts.cut === cutDoc.items.filter(function (i) { return i.disposition === "cut"; }).length);
 
 // ---- the gamemode ----------------------------------------------------------
@@ -118,7 +137,7 @@ try {
   yes("  and the result is the cut file in the repository", JSON.stringify(after) === JSON.stringify(cutDoc));
   const once = fs.readFileSync(path.join(tmp, "game", "data", "cut-items.json"), "utf8");
   const r2 = run();
-  yes("a second run adds nothing", r2.status === 0 && !/added/.test(r2.stdout) &&
+  yes("a second run adds nothing", r2.status === 0 && !/first pass, added/.test(r2.stdout) &&
     fs.readFileSync(path.join(tmp, "game", "data", "cut-items.json"), "utf8") === once);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -51,7 +52,7 @@ if (admin && recipes && names && itemsLine && lookups) {
                     0x1d4ed: { type: 'LIGH', fields: [{ type: 'DATA', data: lightData(0x0) }] } };
   const box = { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
                 idOf: function (d) { return known[d] || 0; },
-                mp: { lookupEspmRecordById: function (id) { return records[id] ? { record: records[id] } : { record: null }; } } };
+                mp: standInEngine({ lookupEspmRecordById: function (id) { return records[id] ? { record: records[id] } : { record: null }; } }) };
   vm.createContext(box);
   vm.runInContext(itemsLine.replace(/^const /, 'var ') + '\n' +
     'var ORES_BY_BASE = {}, HARVESTS_BY_BASE = {}, CROPS_BY_BASE = {}, FISH_BY_BASE = {}, HUNTS_BY_BASE = {}, GAME_BY_BASE = {};\n' +

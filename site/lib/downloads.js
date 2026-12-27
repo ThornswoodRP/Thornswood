@@ -17,11 +17,12 @@ const fs     = require('fs');
 const path   = require('path');
 const { FILES } = require('./base');
 const { cfg } = require('./config');
-const { escAttr } = require('./pages');
+const { escAttr, pageMarkdown } = require('./pages');
 const { jsonFile } = require('./store');
 const { newestSetup, serverRevision } = require('./feed');
 const { NEWS } = require('./news');
 const { publicJson } = require('./limits');
+const { needTable } = require('./written');
 
 // ------------------------------------------------------------- downloads --
 // The old installer's names: the setup program and its payload zip, stamped or
@@ -123,7 +124,8 @@ function ageStated(req) {
 function ageGateBody() {
   return '<div class="age-gate" id="ageGate">' +
     '<h1>Eighteen and over</h1>' +
-    '<span class="dim">Thornswood is an adult roleplay server.</span>' +
+    '<span class="dim">Thornswood is an adult roleplay server. It contains sexual content between adult characters, ' +
+    'violence, and language that is not written for children.</span>' +
     '<div class="row"><button class="btn first" type="button" id="ageYes">I am eighteen or older</button>' +
     '<a class="btn" href="/">Leave</a></div>' +
     '<span class="faint"><a href="/rules">Rules</a> &middot; <a href="/terms">Terms</a></span></div>';
@@ -136,6 +138,8 @@ function downloadsFacts() {
   // The revision the link opens, the one the server was built against
   // (#4115): from the signed record of the Release main runs (#5767), not the
   // feed, which only a Ship writes. The feed still names the collection.
+  // Until that revision is known there is no link: the collection's own page
+  // shows whatever revision is newest on Nexus (#6089).
   const revision = serverRevision('main');
   const base = String(feed.collection || '').replace(/\/revisions\/\d+$/, '');
   return {
@@ -143,7 +147,8 @@ function downloadsFacts() {
     open: cfg.open === true,
     invite: cfg.discord.invite || '',
     launcher: feed.launcher || '',
-    collection: base && revision > 0 ? base + '/revisions/' + revision : base,
+    need: needTable(pageMarkdown('join') || '', true),
+    collection: base && revision > 0 ? base + '/revisions/' + revision : '',
     collectionRevision: revision,
     files: listFiles()
   };
@@ -227,6 +232,7 @@ function downloadsBody(d) {
 
   let out = '<h1>Download</h1>';
   if (d.launcher) out += '<p>Launcher <b>' + esc(d.launcher) + '</b> is current.</p>';
+  out += d.need || '';
   // The one switch (#428): joining is applying in the alpha, and only being
   // in the Discord once it is open.
   out += '<h2>' + (open ? 'Join the Discord, then five steps' : 'Apply in Discord, then five steps') + '</h2><div class="steps">';
@@ -250,11 +256,11 @@ function downloadsBody(d) {
      beside the one already there, and only Vortex's own Update replaces it
      (#5546). */
   out += step('Install the collection in Vortex', row(
-    (d.collection ? button(d.collection, d.collectionRevision > 0
-      ? 'The collection on Nexus, revision ' + esc(String(d.collectionRevision)) : 'The collection on Nexus', true) : '') +
+    (d.collection ? button(d.collection,
+      'The collection on Nexus, revision ' + esc(String(d.collectionRevision)), true) : '') +
     button('https://www.nexusmods.com/site/mods/1', 'Vortex')) +
-    (d.collection ? '<div class="faint">First install only' + (d.collectionRevision > 0
-      ? ', revision ' + esc(String(d.collectionRevision)) + ' and not a newer one' : '') +
+    (d.collection ? '<div class="faint">First install only' +
+      ', revision ' + esc(String(d.collectionRevision)) + ' and not a newer one' +
       '. Already have it: Vortex, Collections, Update.</div>' : ''));
   out += step('Connect your Discord in the launcher') + step('Press Play') + '</div>' +
     row(button('/join', 'The long version') + button('/help', 'Help'));

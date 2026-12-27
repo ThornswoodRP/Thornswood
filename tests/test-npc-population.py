@@ -447,6 +447,50 @@ class PopulationTests(unittest.TestCase):
         cut = [row for row in rows if not row["keep"]]
         self.assertEqual([row["reason"] for row in cut], ["No door people can use leads here"])
 
+    def test_a_tier_copy_is_reached_by_the_door_its_tier_is_picked_at(self):
+        # #8100: no door leads into a copy; the door panel at the place's own
+        # way in puts people there. Every enemy of every copy was cut (23 Dec).
+        cat = self.catalogue
+        copies = {"dungeon": desc(0x7f8), "cave": desc(0x7f9)}
+        for room, copied in copies.items():
+            cat.tables[b"CELL"][copied] = dict(cat.tables[b"CELL"][cat.cells[room]], edid=room + "Tier2")
+        self.door_pair(0x7000, "wild", "dungeon")
+        self.door_pair(0x7020, "wild", "cave", disabled=True)
+        ways = [(desc(0x7000).lower(), copies["dungeon"].lower()), (desc(0x7020).lower(), copies["cave"].lower()),
+                (desc(0x7000).lower(), "7ff:absent.esp")]
+        for given, expected in ((ways, [True, False]), ((), [False, False])):
+            with self.subTest(ways=len(given)):
+                rows = self.kept_rows([("bandit", "dungeon"), ("bandit", "cave")])
+                for row, room in zip(rows, ("dungeon", "cave")):
+                    row["cell"] = copies[room]
+                self.population.cut_unreachable(CAST.Cast(cat.tables), rows, given)
+                self.assertEqual([row["keep"] for row in rows], expected)
+
+    def test_every_way_in_leads_into_each_tiers_copy_of_its_room(self):
+        table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
+        ways = self.population.dungeon_ways_in()
+        for place in table["places"]:
+            for tier, copy_ in (place.get("copies") or {}).items():
+                entered = {door for door, room in ways if room in {c.lower() for c in copy_["cells"].values()}}
+                self.assertEqual(entered, {door.lower() for door in place["waysIn"]}, (place["name"], tier))
+                self.assertTrue(entered, (place["name"], tier))
+
+    def test_a_room_the_tier_table_names_is_a_dungeon_where_its_location_does_not_say_so(self):
+        # Fort Dunstad's location is a military fort and no dungeon, so its
+        # enemies were cut as people of an ordinary building, in every tier.
+        cat = self.catalogue
+        cat.location("fort", "FortDunstadLocation", "LocTypeMilitaryFort", "hold")
+        cat.tables[b"CELL"][cat.cells["fort"]]["interior"] = True
+        context = CAST.Cast(cat.tables)
+        context.habitat_annotations = {}
+        ref, actor = cat.placement("bandit", "fort", 0x3700)
+        self.assertFalse(self.population.classify(context, ref, actor)["keep"])
+        self.population.tier_rooms_are_dungeons(context, {cat.cells["fort"].lower(): 2, cat.cells["cave"].lower(): 2})
+        policy = self.population.classify(context, ref, actor)
+        self.assertEqual((policy["keep"], policy["habitat"], policy["location"]),
+                         (True, "dungeon", cat.locations["fort"]))
+        self.assertEqual(set(context.habitat_annotations), {cat.cells["fort"]}, "a cave stays a cave")
+
     def test_a_door_switched_off_at_the_start_leads_nowhere(self):
         # Its own flag, or an enable parent that is off (Cast.off): the game
         # starts it hidden, and no quest here switches it on.
@@ -753,6 +797,74 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual(policy["listBase"], self.catalogue.bases["predator"])
         with self.assertRaisesRegex(ValueError, "Published quest target"):
             self.population.pick_draw(context, ref, actor, ("animal", "goat"))
+
+    def test_a_tier_boss_draws_only_the_species_its_row_names(self):
+        # #8854: LCharDraugrBoss ends in a list that draws dragon priests, so a
+        # boss the door calls a draugr lord could stand as a dragon priest.
+        self.race("DraugrRace", 0x2e4)
+        self.race("DragonPriestRace", 0x2e5)
+        self.catalogue.base("draugrlord", "EncDraugr05Boss1H", "DraugrRace")
+        self.catalogue.base("priest", "EncDragonPriest", "DragonPriestRace")
+        self.leveled("boss", "LvlDraugrBossMale", ["draugrlord", "priest", "priest"], 0x953)
+        context = CAST.Cast(self.catalogue.tables)
+        drew = set()
+        for index in range(40):
+            ref, actor = self.catalogue.placement("boss", "dungeon", 0x3400 + index)
+            policy, drawn = self.population.pick_draw(context, ref, actor, ("enemy", "draugr"), "The boss of a dungeon tier")
+            self.assertTrue(policy["keep"], policy)
+            drew.add(drawn["base"])
+        self.assertEqual(drew, {self.catalogue.bases["draugrlord"]})
+        free = set()
+        for index in range(40):
+            ref, actor = self.catalogue.placement("boss", "dungeon", 0x3400 + index)
+            free.add(self.population.pick_draw(context, ref, actor)[1]["base"])
+        self.assertIn(self.catalogue.bases["priest"], free, "without the row's species the list draws its priests")
+        ref, actor = self.catalogue.placement("boss", "dungeon", 0x3500)
+        with self.assertRaisesRegex(ValueError, "The boss of a dungeon tier"):
+            self.population.pick_draw(context, ref, actor, ("enemy", "falmer"), "The boss of a dungeon tier")
+
+    def test_a_tier_boss_that_is_switched_off_is_cut_and_asked_for_no_species(self):
+        # #10060: Folgunthur's stand-in boss is off while Mikrul is there (its
+        # enable parent, opposite), Geirmund's Hall's by its own flag. Each was
+        # asked for a draugr it may not draw, and the content build stopped.
+        self.race("DraugrRace", 0x2e4)
+        self.catalogue.base("draugrlord", "EncDraugr05Boss1H", "DraugrRace")
+        self.leveled("boss", "LvlDraugrBossMale", ["draugrlord"], 0x953)
+        kinds = {self.catalogue.cells["dungeon"].lower(): "draugr"}
+        placed = {}
+        for name, index in (("named", 0x3600), ("parented", 0x3601), ("flagged", 0x3602)):
+            placed[name] = self.catalogue.placement("boss", "dungeon", index)
+            placed[name][1]["boss"] = True
+        placed["parented"][1].update(enableParent=placed["named"][0], opposite=True)
+        placed["flagged"][1]["disabled"] = True
+        context = CAST.Cast(self.catalogue.tables)
+        target = lambda name: self.population.tier_boss_target(context, *placed[name], kinds)
+        self.assertEqual(target("named"), ("enemy", "draugr"))
+        policy, _ = self.population.pick_draw(context, *placed["named"], target("named"), "The boss of a dungeon tier")
+        self.assertTrue(policy["keep"], policy)
+        for name in ("parented", "flagged"):
+            with self.subTest(boss=name):
+                self.assertIsNone(target(name))
+                policy, _ = self.population.pick_draw(context, *placed[name], target(name))
+                self.assertFalse(policy["keep"])
+                self.assertEqual(policy["reason"], "Deleted or initially switched off")
+        placed["named"][1]["boss"] = False
+        self.assertIsNone(target("named"), "an actor Skyrim does not mark as the boss draws as it did")
+
+    def test_the_tier_table_names_the_draugr_lords_species_in_every_room_they_lead(self):
+        table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
+        kinds = self.population.dungeon_boss_kinds()
+        led = 0
+        for place in table["places"]:
+            for tier, row in (place.get("bosses") or {}).items():
+                if row["base"] != "b7988:Skyrim.esm":
+                    continue
+                self.assertEqual(row.get("species"), "draugr", place["name"])
+                cells = place["cells"] if int(tier) == place["tiers"][0] else place["copies"][tier]["cells"].values()
+                for cell in cells:
+                    self.assertEqual(kinds.get(cell.lower()), "draugr", (place["name"], tier, cell))
+                    led += 1
+        self.assertGreater(led, 0)
 
     def test_each_spot_keeps_one_creature_and_spots_share_the_list_out(self):
         self.leveled("predator", "LvlAnimalForestPredator", ["wolf", "bear"], 0x951)

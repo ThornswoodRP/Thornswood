@@ -29,6 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -179,7 +180,7 @@ function rig(state, missing) {
   const props = {};
   const said = [];
   const credited = [];
-  const mp = {
+  const mp = standInEngine({
     getIdFromDesc: function (d) { return id(d); },
     getDescFromId: function (n) { return descs[n] || ''; },
     get: function (a, key) {
@@ -191,7 +192,7 @@ function rig(state, missing) {
       if (key === 'inventory') { packs[a] = v.entries.map(function (e) { return Object.assign({}, e); }); return; }
       (props[a] = props[a] || {})[key] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, nameOf: function (h) { return h; }, weaveOf: function () { return ''; } },

@@ -119,6 +119,16 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+      # The tables that need no game, from this checkout (#9629), as every run
+      # of the harnesses builds them. The build laid above is of main's
+      # inputs, so a pull request that adds a table to the gamemode was
+      # started without it: PR 10013's NPC_NAMES.json was not there, and the
+      # gamemode did not load.
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       # The server build the checkout records: the fork's own build of the
       # pin, every file held to records/server-build.json

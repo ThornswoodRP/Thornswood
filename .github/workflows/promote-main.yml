@@ -21,8 +21,8 @@
 # WHY THE AGENT ASKS AGAIN. GitHub holds this job to the reviewer, but a
 # Deployment made any other way would be held to nothing, so the agent
 # applies a Main Deployment only when it names a run of this workflow on main
-# that was approved on Main, made no Deployment before, and is of a Release
-# dev ran (tools/DeployAgent/Agent.cs, NotApproved).
+# for that same Release that was approved on Main, made no Deployment before,
+# and is of a Release dev ran (tools/DeployAgent/Agent.cs, NotApproved).
 #
 # MAIN'S LAUNCHER (#4825). Every merge that makes dev's Velopack package
 # makes main's too: listed in the build Release's signed manifest as the part
@@ -34,8 +34,8 @@
 # out on the Release main-<build tag>, each held to its layer's sha256 and to
 # that record by name and sha256, before it makes the Deployment. That Release goes on the tag main-<build tag> the
 # build's own run made: GitHub refuses this run's token a new tag on a commit
-# whose workflow files differ from main's, which is every older commit once a
-# workflow has changed (the first promotion, 3 Nov, stopped on it). That Release is where a main launcher reads its
+# with a workflow file that is on no branch any more, which an older commit's
+# can be once main changed it (the first promotion, 3 Nov, stopped on it). That Release is where a main launcher reads its
 # updates (releases.main.json) and setup-files.main.json
 # (launcher/app/VeloRecord.cs, MainRelease), and it carries main's download,
 # Thornswood-Setup.exe. A package already out is checked and left as it is.
@@ -72,9 +72,9 @@
 # only moves a launcher forward. The gate's Deploy-Release verb never puts a
 # tag on main.
 #
-# GitHub also lists a Deployment of its own for the waiting job (no Release
-# in it); the agent never applies one, since GitHub has put a status on it
-# before the agent sees it.
+# GitHub also lists a Deployment of its own for the waiting job. It names no
+# Release and no run, so the agent never takes it for one to apply and writes
+# nothing on it (tools/DeployAgent/Agent.cs, ByPromotion).
 name: Promote to main
 run-name: Promote ${{ inputs.tag }} to main
 
@@ -172,8 +172,8 @@ jobs:
             } else {
               # The tag the Release goes on, made by the run that built the
               # package (merge-release.yml, Tag main's package for the
-              # approval): this run's token cannot make one once main's
-              # workflow files have moved past that commit.
+              # approval): this run's token cannot make one once a workflow
+              # file of that commit is on no branch any more (#10042).
               $tref = gh api "repos/$repo/git/ref/tags/$($pkg.MainTag)" --jq '.object.type + " " + .object.sha'
               if ($LASTEXITCODE -ne 0) { Stop-Promote "there is no tag $($pkg.MainTag): only a build whose run made that tag (merge-release.yml, since 3 Nov 2026) can take its package to main, so promote a newer build" }
               if ([string]$tref -ne ('commit ' + $pkg.Commit)) { Stop-Promote "the tag $($pkg.MainTag) names $tref, not the commit $($pkg.Commit) that built it" }
@@ -296,7 +296,7 @@ jobs:
           $notes = "Main's launcher and game files from $($env:MAIN_FROM), put out when $($env:TAG) was approved for main in run $($env:GITHUB_RUN_ID)."
           # On the tag merge-release.yml made with the build (Tag main's
           # package for the approval): GitHub refuses this run's token a new
-          # tag on a commit main's workflow files have moved past.
+          # tag on a commit with a workflow file that is on no branch any more.
           gh release create $env:MAIN_TAG --draft --verify-tag --title "Main $($env:MAIN_FROM)" --notes $notes --latest=false -R $repo
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:MAIN_TAG) could not be made"; exit 1 }
           gh release upload $env:MAIN_TAG @($files | ForEach-Object { $_.FullName }) -R $repo
@@ -367,8 +367,8 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'engine-pin.yml was started, so THIRD-PARTY.md names the engine Main now runs.'
 
   # THE BOARD (6 Dec 2026). While the promote job waits for Patrick, the
-  # issue labelled "notice: main approval" is open with a comment naming the
-  # build and linking this run, and once the wait is over it says how it
+  # issue labelled "notice: main approval" is open and says which build waits,
+  # what it changes and where to approve it, and once the wait is over it says how it
   # ended and is closed (scripts/release/Promote-Waits.ps1). The run says it
   # itself, so nobody has to notice it waiting: build-1.3.178 waited over an
   # hour on 6 Dec before anybody put it on Patrick's report page. Each comment
@@ -381,8 +381,11 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # deployments: read for which build Main runs, so the issue and this
+    # run's page can say what each build since then changed.
     permissions:
       contents: read
+      deployments: read
       issues: write
       pull-requests: write
     steps:
@@ -402,7 +405,7 @@ jobs:
         run: ./scripts/release/Promote-Waits.ps1 -State waiting
 
   # Approved, rejected, or cancelled (promote-on-dev.yml cancels an older
-  # waiting promotion when a newer build's starts), so always() and not the
+  # promotion nobody answered when a newer build's starts), so always() and not the
   # default, which skips a cancelled run's jobs.
   decided:
     name: Say on the board that the wait is over

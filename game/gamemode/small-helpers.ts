@@ -110,7 +110,10 @@ function stamp() {
 }
 
 function log() {
-  const args = Array.prototype.slice.call(arguments);
+  // Each part on one line (#10052): a name, a site's answer or an error with
+  // a line break in it cannot start an entry of its own in thornswood.log or
+  // on the console.
+  const args = Array.prototype.slice.call(arguments).map((a) => (a == null ? '' : String(a)).replace(/[\u0000-\u001f\u007f]/g, ' '));
   const line = '[thornswood] ' + args.join(' ');
   console.log(line);
   if (logBroken) { return; }
@@ -874,6 +877,32 @@ function migratePackText(engine, text, where, write, bare) {
   var kept = JSON.stringify(packIds(engine, stored, 'out', where, bare));
   if (kept !== JSON.stringify(stored)) { write(kept); }
 }
+/*
+  WHICH STACK A PAGE MEANS (#9826). A stack's place in the pack moves whenever
+  something ahead of it goes, so a page that names a place, or the second of a
+  kind, can name another thing by the time it is pressed. The mark is worked
+  out of everything the stack carries but its count and being worn, which is
+  how the engine tells two stacks apart, so a mark finds that stack wherever
+  it is, or nothing. The drop box, the board's parcels, the stalls, the ships
+  and the carts all name a stack by it.
+*/
+function stackMark(entry) {
+  var said = Object.keys(entry).filter(function (f) { return f !== 'count' && f !== 'worn' && f !== 'wornLeft' && entry[f] !== undefined; })
+    .sort().map(function (f) { return [f, entry[f]]; });
+  return require('crypto').createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 24);
+}
+
+/** Where in the pack the stack with that mark is, holding count or more and not worn; -1 when it is not there. Gold goes by the amount, never as a stack. */
+function stackAt(entries, mark, count) {
+  if (!/^[0-9a-f]{24}$/.test(String(mark))) { return -1; }
+  for (var i = 0; i < entries.length; i++) {
+    var it = entries[i];
+    if (!it || Number(it.baseId) === 0xF || it.worn || it.wornLeft || (Number(it.count) || 0) < count) { continue; }
+    if (stackMark(it) === mark) { return i; }
+  }
+  return -1;
+}
+
 // ==== end thornswood form ids by plugin ====
 
 /**

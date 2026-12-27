@@ -1183,6 +1183,15 @@ jobs:
           & python tests/test-8991-model-triggers.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the belt loop reader
+        shell: pwsh
+        run: |
+          # Issue #9742: scripts/dev/List-HandLoops.py and hand_loops.py, which
+          # put a left-hand belt loop into a weapon's model, read against small
+          # models, archives and plugins it writes.
+          & python tests/test-9742-left-loops.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run the voice service's /health harness
         shell: pwsh
         run: |

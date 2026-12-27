@@ -23,6 +23,7 @@ const observedOfferVersion = require('../../tests/fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -62,7 +63,7 @@ function world() {
   const properties = {};
   const g = {};
 
-  const mp = {
+  const mp = standInEngine({
     getActorRuntimeIdentity: function(id){return String(id);},
     makeProperty: function (name, config) { properties[name] = config; },
     get: function (id, key) {
@@ -90,7 +91,7 @@ function world() {
       const n = kinds[baseId];
       return n ? { record: { type: 'MISC', editorId: n, fields: [{ type: 'FULL', data: n }] } } : null;
     }
-  };
+  });
 
   function run(block) {
     return new Function(
@@ -284,6 +285,20 @@ if (social && trade) {
     yes('and it is only yours', !w.soc.stateOf(B).muted[101]);
     yes('pressing again turns it off', w.soc.toggleMute(A, 102, 'Sera') === false);
 
+    // Mute all strangers: everybody in the world who is not a friend.
+    const C = w.person(0xff000003, 'Hod', 103, 'town:X.esm', [200, 0, 0]);
+    w.soc.addFriend(A, B);
+    w.soc.toggleMute(A, 103, 'Hod');
+    const off = () => w.soc.view(A).muted;
+    w.soc.setStrangersOff(A, true);
+    w.soc.toggleMute(A, 103, 'Hod');
+    yes('muting all strangers leaves a friend heard and mutes the rest', !off()[102] && !!off()[103] && w.soc.view(A).strangersOff === true);
+    w.soc.toggleMute(A, 103, 'Hod');
+    w.soc.setStrangersOff(A, false);
+    yes('and taking it off leaves the ones you muted yourself', !!off()[103] && !off()[102]);
+    w.soc.toggleMute(A, 103, 'Hod');
+    yes('with none of those left, nobody is muted', !off()[103] && !!C);
+
     // The launcher's mixer is where the silence happens (tests/test-voice-mute.js
     // runs it). The game's page takes the list, hands it on, and hides the mark.
     const voice = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
@@ -426,8 +441,11 @@ if (social && trade) {
     yes('read access includes the verified map frame',mineB[0].pages[0].pin.map.name==='Measured room');
     w.soc.share(A,jid,'',102,'write');
     var blind=w.soc.sharedWithMe(B)[0];
-    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry'&&blind.pages[0].pin===undefined);
-    yes('write only appends without allowing replacement',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Ignored title','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.\nA new entry');
+    yes('write only never exposes a page, only how many there are',blind.access==='write'&&blind.pages.length===0&&blind.others===1&&!/rained|Day one/.test(JSON.stringify(blind)));
+    yes('write only cannot touch an entry of somebody else',/entries of your own/.test(w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day one','A new entry'))&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.');
+    yes('and adds an entry of their own',w.soc.writePageExact(B,'shared_101_'+jid,'','Sera was here','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages.length===2);
+    var own=w.soc.sharedWithMe(B)[0].pages;
+    yes('which they alone of the pages can read and correct',own.length===1&&own[0].text==='A new entry'&&w.soc.writePageExact(B,'shared_101_'+jid,own[0].id,'Sera was here','A corrected entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[1].text==='A corrected entry');
     w.soc.share(A,jid,'',102,'edit');
     yes('read and write edits the authoritative page',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day two','Edited')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='Edited');
     w.soc.share(A,jid,'',102,'read');
@@ -846,7 +864,7 @@ if (social && trade) {
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note', 'window',
-    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
+    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn", showWaiting=function(){}; ' + chat.slice(fa,fb) +
     'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text), {});
   page.thornswoodNet = offline.net;
   verb('friend');

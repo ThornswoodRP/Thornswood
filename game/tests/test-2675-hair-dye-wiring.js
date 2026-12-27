@@ -47,6 +47,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('');
@@ -113,11 +114,11 @@ const COOK = DATA.steepAt;
 function world() {
   const props = {};
   const W = { clock: 1000000, logs: [], said: [], sets: [], props: props, needs: {} };
-  const mp = {
+  const mp = standInEngine({
     get: (id, k) => { const v = (props[id] || {})[k]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
     set: (id, k, v) => { W.sets.push([id, k]); (props[id] = props[id] || {})[k] = JSON.parse(JSON.stringify(v)); },
     makeProperty: () => {}
-  };
+  });
   const g = {};
   const ctx = {
     mp: mp, console: { log: (s) => W.logs.push(String(s)) },
@@ -500,7 +501,7 @@ const BOWL = idFor(DATA.item);
   const stackSrc = lift('  function stackOf(refrId, baseId, n) {', '\n  }\n');
   const box = { mp: null };
   const inv = { entries: [{ baseId: 7, count: 3, name: 'Brown Hair Dye' }, { baseId: 7, count: 40 }, { baseId: 9, count: 5 }] };
-  box.mp = { get: () => inv };
+  box.mp = standInEngine({ get: () => inv });
   vm.runInNewContext(stackSrc + '\nthis.stackOf = stackOf;', box);
   yes('L1 the take limit finds stackOf by name', !!stackSrc && typeof box.stackOf === 'function');
   yes('L2 taking 10 of the record counts the stack of 40', box.stackOf(1, 7, 10) === 40);
@@ -522,12 +523,24 @@ const BOWL = idFor(DATA.item);
 
 // ------------------------------------------------------------ U: the panels
 {
-  const SK = read('game/ui/thornswood-skills.js'), PA = read('game/ui/thornswood-party.js'), FR = read('game/plugins/thornswood-front.js');
-  yes('U1 K has a Hair dye page, only with the server\'s hairDye', /hairdye: \{\s*title: 'Hair dye'/.test(SK) &&
-      /if \(!creating\(\) && dyeView\(\)\) sections\.push\('hairdye'\)/.test(SK));
-  yes('U2 Dye my hair sends /hairdye self, Offer to dye sends /hairdye offer', /'\/hairdye self ' \+ d\.id/.test(SK) &&
-      /'\/hairdye offer ' \+ who\.id \+ ' ' \+ d\.id/.test(SK));
-  yes('U3 K takes the look prompt\'s person through dyeFor', /dyeFor: function \(who\)/.test(SK) && /dyeTarget = null;   \/\/ and the same/.test(SK));
+  const SK = read('game/ui/thornswood-menu-dye.js'), PA = read('game/ui/thornswood-party.js'), FR = read('game/plugins/thornswood-front.js');
+  const m = require('../../tests/fixtures/esc-pages')();
+  m.show('identity', { hairDye: null });
+  yes('U1 You has a Hair dye page, only with the server\'s hairDye', m.tabs().indexOf('skill-hairdye') < 0 &&
+      !!m.show('skill-hairdye', {}) && m.tabs().indexOf('skill-hairdye') >= 0);
+  const dye = require('../../tests/fixtures/esc-character')(Date.now()).hairDye.dyes[0];
+  const dyeLines = () => m.lines.filter((l) => /^\/hairdye/.test(l));
+  m.press('Dye my hair', 0);
+  yes('U2 Dye my hair asks first, naming what it costs', dyeLines().length === 0 && m.box().indexOf(dye.name + ' is used up') >= 0);
+  m.answer();
+  yes('U2 and sends /hairdye self (' + dyeLines().join(' | ') + ')', dyeLines().join() === '/hairdye self ' + dye.id);
+  yes('U2 with nobody in front of you there is nobody to offer it to', !m.button('Offer to dye'));
+  m.lines.length = 0;
+  m.menu.close();
+  m.menu.inFront({ id: '7', name: 'Brenna', halves: [] }, 'skill-hairdye');
+  yes('U3 the look prompt\'s Hair opens the page on the person in front of you', m.S.tab === 'skill-hairdye' && /In front of you: Brenna/.test(m.text()));
+  m.press('Offer to dye', 0);
+  yes('U3 and Offer to dye sends /hairdye offer, once', dyeLines().join() === '/hairdye offer 7 ' + dye.id && m.all('.dim').some((n) => n.textContent === 'offered'));
   yes('U4 P has Dye hair only with dyes, and its words', /dyeButtons\(nr\.id\)/.test(PA) && /verb === 'dye'\) \{ net\('\/hairdye offer '/.test(PA) &&
       /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA));
   yes('U5 the look prompt offers Offer hair dye independently of apprentice eligibility', /row\.hd \? keyRow\('Hair',/.test(FR) &&
@@ -536,7 +549,7 @@ const BOWL = idFor(DATA.item);
   yes('U6 the front does not poll the hair colour: the redraw belongs to the engine fork', !/guard\('hair colour'/.test(FR) &&
       !/hairReadAt|hairSeen/.test(FR));
   // The panels run in a browser; make sure what was added parses.
-  [['game/ui/thornswood-skills.js', SK], ['game/ui/thornswood-party.js', PA], ['game/plugins/thornswood-front.js', FR]].forEach((p) => {
+  [['game/ui/thornswood-menu-dye.js', SK], ['game/ui/thornswood-party.js', PA], ['game/plugins/thornswood-front.js', FR]].forEach((p) => {
     let ok = true; try { new vm.Script(p[1], { filename: p[0] }); } catch (e) { ok = false; }
     yes('U7 ' + p[0] + ' parses', ok);
   });

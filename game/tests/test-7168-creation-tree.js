@@ -3,30 +3,39 @@
 //
 //     node game/tests/test-7168-creation-tree.js
 //
-// #7168: while making a character, the skill tree did not show the points the
-// class and profession picked there place. Those picks stay the panel's until
-// Confirm, so the server's tree held none of them, and the tree filled in only
-// once the character was in the world.
+// The skill tree while making a character. Patrick, 17 Dec 2026 (R7: "make it
+// so you start with 5 points that you can choose") and 23 Dec 2026, after
+// making a character on Dev: everybody starts with just the 5 creation
+// points. A class, a profession, a half or a school places none. On Dev a
+// Fisher and an Enchanter started with Vigor, Capacity and Ward already
+// filled. Every skill that needs an unlock said "needs Pick locks" or
+// "needs Sneak attacks" with nowhere on the page to buy it, and Ride a horse
+// could not be found at all.
 //
-//   A. The server sends its own table of what each pick places, while
-//      creating and only then.
-//   B. The real panel (game/ui/thornswood-skills.js, in the page stand-in) is
-//      given a creating state with that table. For every class, and every
-//      profession with each of its halves or each pair of a mage's schools,
-//      the picks are made on the panel, and the Skill tree's green pips are
-//      what the server's own pickProfession and pickClass place for the same
-//      picks.
-//   C. A pick that is not whole places nothing yet. Out of creation, and with
-//      a server that sends no table, nothing is added.
+//   A. No pick places a point: every class with every profession and half,
+//      or pair of a mage's schools, leaves the tree empty and the 5 points
+//      free. The server's view sends no table of placed points.
+//   B. The creation points: spent, taken back, an unlock bought from the same
+//      5 and taken back, rank points kept apart.
+//   C. The real creation panel (game/ui/thornswood-creation.js) with a class
+//      and profession picked draws nothing filled and 5 of 5 points left.
+//   D. The panel has an Unlocks tab beside the branches. A skill's "Needs
+//      Pick locks" is a button to it; Unlock there asks the server, a bought
+//      one says Take back and counts as placed, and one the game does not
+//      offer says why.
+//   E. A character saved before this change, whose class and profession
+//      placed Vigor, Capacity and Ward, keeps every point when the server
+//      writes it again, and its old record of placed points is kept, so
+//      those points can still be told apart until Patrick decides.
 //
-// Read only.
+// Read only, apart from part E's stand-in server, which writes nothing to disk.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').split(CR).join('');
-const makePage = require('../../tests/fixtures/panel-page');
+const escPages = require('../../tests/fixtures/esc-pages');
 
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
@@ -43,162 +52,203 @@ const box = { console: { log() {} } };
 box.globalThis = box;
 if (a >= 0 && b > a) { vm.runInNewContext(gm.slice(a, b), box); }
 const P = box.__thornswoodProgression;
-yes('the progression rules load out of the gamemode', !!P && !!P.TUNING && !!P.TUNING.placed);
+yes('the progression rules load out of the gamemode', !!P && !!P.TUNING && !!P.TABLE);
 if (!P || !P.TUNING) { done(); return; }
 
-{
-  const s = P.creationPoints(P.fresh());
-  yes('creation grants five free points once', s.points === 5 && P.creationPoints(s).points === 5);
-  const chosen = P.pickClass(s, 'miner').state;
-  const spent = P.spendPoint(chosen, 'vitality').state;
-  const refunded = P.refundCreationPoints(spent, 'vitality');
-  yes('creation returns a spent point without changing the placed ones', refunded.ok && refunded.state.points === 5 &&
-    JSON.stringify(refunded.state.placed) === JSON.stringify(chosen.placed));
-  yes('taking all back cannot return a class point', !P.refundCreationPoints(chosen, 'all').ok);
-  let unlock = P.buyUnlock(chosen,'locks');
-  yes('Lockpicking spends two creation points exactly once', unlock.ok && unlock.state.points===3 && P.pointOrigins(unlock.state).creationLeft===3 && !P.buyUnlock(unlock.state,'locks').ok);
-  yes('Unavailable mounted systems cannot charge a point', !P.buyUnlock(unlock.state,'ride').ok && !P.buyUnlock(unlock.state,'saddle').ok);
-  yes('Second bow cannot spend until this character is admitted to the policy', !P.buyUnlock(chosen,'bow').ok);
-  const readyBow = Object.assign(P.clone(chosen), {bowPolicy:1});
-  const bow = P.buyUnlock(readyBow,'bow');
-  yes('An admitted character unlocks a second bow for one point', bow.ok && bow.state.points===4 && bow.state.unlocks.bow===1 && !P.buyUnlock(bow.state,'bow').ok);
-  yes('Swimming only accepts payment after the character has a native enforcement policy', !P.buyUnlock(chosen,'swim').ok);
-  const readySwim = Object.assign(P.clone(chosen), {swimPolicy:1});
-  const swim = P.buyUnlock(readySwim,'swim');
-  yes('The swimming skill costs one point and cannot be bought twice', swim.ok && swim.state.points===4 && swim.state.unlocks.swim===1 && !P.buyUnlock(swim.state,'swim').ok);
-  yes('Already spent creation unlock can be returned during creation', P.refundCreationPoints(unlock.state,'unlock:locks').state.points===5);
-  let rank = P.rankUp(chosen,'miner');
-  yes('Rank source is tracked separately from free creation points', rank.ok && P.pointOrigins(rank.state).rankLeft===1 && P.pointOrigins(rank.state).creationLeft===5);
-  const mixed=P.buyUnlock(P.buyUnlock(rank.state,'locks').state,'rob').state;
-  yes('A second skill uses the same conserved pool', mixed.points===2 && P.pointOrigins(mixed).creationLeft===1);
-  const treeSpent=P.spendPoint(mixed,'vitality').state;
-  yes('Refund returns the actual point source and never rank points',P.refundCreationPoints(treeSpent,'vitality').state.creationLeft===1);
-
-}
-
-const character = read('game/gamemode/character.ts');
-yes('A the panel view carries the placing table while creating, and nothing in the world',
-    /placing: creating && P\.TUNING \? P\.TUNING\.placed : undefined,/.test(character));
-yes('A and the built gamemode carries the same line', /placing: creating && P\.TUNING \? P\.TUNING\.placed : undefined/.test(gm));
-
-// ------------------------------------------------------------ the panel
-const source = process.env.SKILLS_UI ? fs.readFileSync(process.env.SKILLS_UI, 'utf8') : read('game/ui/thornswood-skills.js');
-const TABLE = JSON.parse(JSON.stringify(P.TUNING.placed));
-function rig(patch) {
-  const p = makePage();
-  p.run('bridge', read('game/ui/thornswood-bridge.js'));
-  p.run('skills', source);
-  const state = Object.assign({ creating: true, 'class': null, profession: null, schools: [], ranks: {}, tree: {}, placed: {}, points: 0,
-    placing: TABLE, towns: [{ key: 'whiterun', name: 'Whiterun' }] }, patch);
-  p.win.thornswoodSkills.setData(null, state);
-  p.win.thornswoodSkills.open();
-  p.body = () => p.doc.getElementById('ts-skills').querySelector('.body');
-  p.click = (node) => node.onclick({ target: node, currentTarget: node, stopPropagation() {}, preventDefault() {} });
-  p.nav = (label) => p.doc.querySelectorAll('.navrow').find((n) => n.querySelector('.k').textContent === label).click();
-  p.card = (name) => p.body().querySelectorAll('.card').find((c) => c.querySelector('.name').textContent.indexOf(name) === 0);
-  p.half = (name) => p.body().querySelectorAll('.half').find((h) => h.querySelector('.hn').textContent === name);
-  // The green pips on the Skill tree, by the skill's name as the panel draws it.
-  p.tree = () => {
-    p.nav('Skill tree');
-    const out = {};
-    p.body().querySelectorAll('.skill').forEach((row) => {
-      const given = row.querySelectorAll('.pip').filter((x) => x.classList.contains('given')).length;
-      const lit = row.querySelectorAll('.pip').filter((x) => x.classList.contains('lit')).length;
-      if (given || lit) { out[row.querySelector('.sn').textContent.toLowerCase()] = [given, lit]; }
-    });
-    return out;
-  };
-  return p;
-}
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-function serverPlaced(prof, subs, cls) {
-  let s = P.fresh();
-  const r1 = P.pickProfession(s, prof, prof === 'mage' ? subs : subs[0]);
-  if (!r1.ok) { return null; }
-  const r2 = P.pickClass(r1.state, cls);
-  if (!r2.ok) { return null; }
-  const out = {};
-  for (const k of Object.keys(r2.state.placed || {})) { if (r2.state.placed[k]) { out[k] = [r2.state.placed[k], r2.state.placed[k]]; } }
-  return out;
-}
 const SCHOOLS = ['destruction', 'restoration', 'alteration', 'conjuration', 'illusion'];
-const PROFS = ['warrior', 'mage', 'alchemist', 'cook', 'smith', 'enchanter', 'tailor', 'woodworker'];
 const combos = [];
-for (const prof of PROFS) {
+for (const prof of Object.keys(P.TABLE.professions)) {
   if (prof === 'mage') {
     for (let i = 0; i < SCHOOLS.length; i++) for (let j = i + 1; j < SCHOOLS.length; j++) combos.push([prof, [SCHOOLS[i], SCHOOLS[j]]]);
   } else {
     for (const h of P.halvesOf(prof) || []) combos.push([prof, [h]]);
   }
 }
-const CLASSES = Object.keys(TABLE.classes);
-let checked = 0, wrong = [];
-const NAMES = {};
-for (const prof of PROFS) {
-  if (prof !== 'mage') { for (const h of P.halvesOf(prof) || []) { NAMES[h] = h; } }
-}
-for (const cls of CLASSES) {
-  for (const [prof, subs] of combos) {
-    const want = serverPlaced(prof, subs, cls);
-    if (!want) { wrong.push(prof + '/' + subs.join('+') + '/' + cls + ': the server refused'); continue; }
-    const p = rig();
-    p.nav('Class');
-    const c = p.card(cap(cls));
-    if (!c) { wrong.push('no ' + cls + ' card'); continue; }
-    p.click(c);
-    p.nav('Profession');
-    const pc = p.card(cap(prof));
-    if (!pc) { wrong.push('no ' + prof + ' card'); continue; }
-    p.click(pc);
-    let missing = '';
-    for (const sub of subs) {
-      const h = p.half(cap(sub));
-      if (!h) { missing = sub; break; }
-      p.click(h);
-    }
-    if (missing) { wrong.push('no ' + missing + ' under ' + prof); continue; }
-    const got = p.tree();
-    checked++;
-    if (JSON.stringify(got, Object.keys(got).sort()) !== JSON.stringify(want, Object.keys(want).sort())) {
-      wrong.push(prof + '/' + subs.join('+') + '/' + cls + ': drew ' + JSON.stringify(got) + ', the server places ' + JSON.stringify(want));
+const CLASSES = Object.keys(P.TABLE.classes);
+{
+  let checked = 0;
+  const wrong = [];
+  for (const cls of CLASSES) {
+    for (const [prof, subs] of combos) {
+      const start = P.creationPoints(P.fresh());
+      const r1 = P.pickProfession(start, prof, prof === 'mage' ? subs : subs[0]);
+      const r2 = r1.ok ? P.pickClass(r1.state, cls) : r1;
+      if (!r2.ok) { wrong.push(prof + '/' + subs.join('+') + '/' + cls + ': refused, ' + r2.why); continue; }
+      checked++;
+      const filled = Object.keys(r2.state.tree || {}).filter((k) => r2.state.tree[k]);
+      if (filled.length || r2.state.points !== 5) { wrong.push(prof + '/' + subs.join('+') + '/' + cls + ': ' + JSON.stringify(r2.state.tree) + ', ' + r2.state.points + ' points'); }
     }
   }
+  yes('A every class with every profession and half or pair of schools (' + checked + ') places no point and leaves the 5 free',
+      checked === CLASSES.length * combos.length && !wrong.length, wrong.slice(0, 3).join('; '));
+  const mage = P.pickProfession(P.creationPoints(P.fresh()), 'mage', ['destruction', 'restoration']).state;
+  const ranked = Object.assign(P.clone(mage), { ranks: Object.assign({}, mage.ranks, { destruction: 'master' }) });
+  const third = P.pickThirdSchool(ranked, 'illusion');
+  yes('A a Master mage\'s third school places no point either', third.ok && !Object.keys(third.state.tree).length, JSON.stringify(third.state && third.state.tree));
+  yes('A the tuning holds no table of placed points', !('placed' in P.TUNING));
+  yes('A a fresh character carries no placed map', !('placed' in P.fresh()));
 }
-yes('B every class with every profession and half or pair of schools (' + checked + ') shows, while creating, the points the server places for them',
-    checked === CLASSES.length * combos.length && wrong.length === 0, wrong.slice(0, 3).join('; '));
+const character = read('game/gamemode/character.ts');
+yes('A the panel view sends no table of placed points', !/placing:/.test(character) && !/placed: s\.placed/.test(character));
 
 {
-  const p = rig();
-  p.nav('Skill tree');
-  yes('B with nothing picked the tree shows nothing placed', Object.keys(p.tree()).length === 0);
-  p.nav('Class'); p.click(p.card('Hunter'));
-  const t = p.tree();
-  yes('B a class alone shows its point at once, in green', JSON.stringify(t) === JSON.stringify({ precision: [1, 1] }), JSON.stringify(t));
-  yes('B and the line above the tree says the points come with Confirm',
-      /One point comes with the class and profession chosen here, in green, once Confirm sends them\./.test(p.body().querySelector('.lead').textContent));
+  const s = P.creationPoints(P.fresh());
+  yes('B creation grants five free points once', s.points === 5 && P.creationPoints(s).points === 5);
+  const chosen = P.pickClass(s, 'miner').state;
+  const spent = P.spendPoint(chosen, 'vitality').state;
+  const refunded = P.refundCreationPoints(spent, 'vitality');
+  yes('B creation returns a spent point', refunded.ok && refunded.state.points === 5 && !refunded.state.tree.vitality);
+  yes('B taking all back with nothing spent says so', !P.refundCreationPoints(chosen, 'all').ok);
+  const unlock = P.buyUnlock(chosen, 'locks');
+  yes('B an unlock is paid from the same 5, once', unlock.ok && unlock.state.points === 3 && P.pointOrigins(unlock.state).creationLeft === 3 && !P.buyUnlock(unlock.state, 'locks').ok);
+  yes('B an unlock bought at creation comes back whole', P.refundCreationPoints(unlock.state, 'unlock:locks').state.points === 5);
+  const both = P.spendPoint(P.spendPoint(unlock.state, 'might').state, 'vigor').state;
+  const all = P.refundCreationPoints(both, 'all');
+  yes('B Take all back returns the points and the unlock', all.ok && all.state.points === 5 && !Object.keys(all.state.unlocks).length && !all.state.tree.might && !all.state.tree.vigor);
+  yes('B a mounted unlock the server does not offer takes no point', !P.buyUnlock(unlock.state, 'ride').ok && !P.buyUnlock(unlock.state, 'saddle').ok);
+  const rank = P.rankUp(chosen, 'miner');
+  yes('B rank points are kept apart from the creation points', rank.ok && P.pointOrigins(rank.state).rankLeft === 1 && P.pointOrigins(rank.state).creationLeft === 5);
+  const mixed = P.buyUnlock(P.buyUnlock(rank.state, 'locks').state, 'rob').state;
+  yes('B a second unlock uses the same pool', mixed.points === 2 && P.pointOrigins(mixed).creationLeft === 1);
+  yes('B a refund gives back what the creation points bought and never rank points', P.refundCreationPoints(P.spendPoint(mixed, 'vitality').state, 'vitality').state.creationLeft === 1);
+  const choices = P.unlockChoices(chosen);
+  yes('B every unlock says what it lets you do', choices.length && choices.every((u) => typeof u.lets === 'string' && u.lets.length > 5), JSON.stringify(choices.filter((u) => !u.lets).map((u) => u.id)));
 }
+
+// ------------------------------------------------------------ the panel
+const plain = (v) => JSON.parse(JSON.stringify(v));
+function rig(state, patch) {
+  const m = escPages(), made = require('../../tests/fixtures/esc-character').creating(Date.now());
+  const s = state || P.creationPoints(P.fresh());
+  m.feed(Object.assign(made, { points: s.points, treeBranches: plain(P.treeBranches(s)), unlocks: plain(P.unlockChoices(s)) }, patch || {}));
+  m.win.thornswoodCreation.open();
+  const c = m.creation(), p = { m: m, c: c, content: c.content, go: c.go };
+  p.choose = (name) => {
+    const at = c.content.all('.choice').find((x) => x.querySelector('b').textContent === name);
+    if (!at || at.disabled) { return false; }
+    at.click();
+    return true;
+  };
+  // Every skill with a point on it, by name, from each branch's table.
+  p.tree = () => {
+    c.go('Skill tree');
+    const out = {};
+    c.content.all('.chip').map((x) => x.textContent).filter((n) => n !== 'Unlocks').forEach((name) => {
+      c.content.press(name);
+      c.content.all('tr').forEach((row) => {
+        if (!row.querySelector('.pips')) { return; }
+        const says = Number(/(\d+) of \d+/.exec(row.textContent)[1]);
+        const filled = row.querySelectorAll('i').filter((x) => x.className).length;
+        if (says || filled) { out[row.querySelector('b').textContent.toLowerCase()] = [filled, says]; }
+      });
+    });
+    return out;
+  };
+  return p;
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 {
   const p = rig();
-  p.nav('Profession'); p.click(p.card('Mage')); p.click(p.half('Destruction'));
+  p.choose('Warrior'); p.choose('Bulwark');
+  p.go('Class'); p.choose('Fisher');
   const t = p.tree();
-  yes('C a mage with one school of two places nothing yet', Object.keys(t).length === 0, JSON.stringify(t));
+  yes('C a Warrior Bulwark Fisher sees nothing filled before placing', Object.keys(t).length === 0, JSON.stringify(t));
+  yes('C and 5 of 5 points left', /5 of 5 points left/.test(p.c.text()), p.c.text().slice(0, 200));
+  yes('C the step says 0 of 5 placed', /0 of 5 placed/.test(p.c.side.text()), p.c.side.text());
 }
 {
-  const p = rig({ placing: undefined });
-  p.nav('Class'); p.click(p.card('Hunter'));
-  yes('C a server that sends no table adds nothing', Object.keys(p.tree()).length === 0);
+  const p = rig();
+  p.choose('Mage'); p.choose(cap('destruction')); p.choose(cap('restoration'));
+  yes('C a mage with two schools sees nothing filled either', Object.keys(p.tree()).length === 0);
 }
 {
-  const p = rig({ creating: false, towns: [] });
-  p.nav('Class'); p.click(p.card('Hunter'));
-  yes('C in the world a pick not yet sent adds nothing: the server\'s tree is the tree', Object.keys(p.tree()).length === 0);
+  const p = rig();
+  p.go('Skill tree');
+  const chips = p.content.all('.chip').map((x) => x.textContent);
+  yes('D the tree has an Unlocks tab beside the branches', chips.indexOf('Unlocks') === chips.length - 1 && chips.length >= 2, chips.join(', '));
+  p.content.press('Stealth');
+  yes('D Lockpicking\'s need is a button', !!p.content.button('Needs Pick locks'), p.content.buttons().join(', '));
+  p.content.press('Needs Pick locks');
+  const text = p.content.text();
+  yes('D it opens the Unlocks tab with Pick locks on it', /Pick locks/.test(text) && /Try any lock with a lockpick/.test(text) && /Ride a horse/.test(text), text.slice(0, 300));
+  yes('D an unlock the game does not offer says why and has no Unlock button',
+      /Synchronized mounting is not available yet/.test(text) && p.content.buttons().filter((x) => x === 'Unlock').length === P.unlockChoices(P.creationPoints(P.fresh())).filter((u) => u.available && !u.blocked && !u.owned).length);
+  const before = p.m.told.length;
+  const pressed = p.content.press('Unlock', 0);
+  const told = p.m.told.slice(before).join(' | ');
+  yes('D Unlock asks the server for it', pressed && /skills:pick unlock locks/.test(told), told);
 }
 {
-  // A class the server already holds is in its tree and placed: not counted twice.
-  const p = rig({ 'class': 'hunter', ranks: { hunter: 'novice' }, tree: { precision: 1 }, placed: { precision: 1 } });
-  p.nav('Profession'); p.click(p.card('Warrior')); p.click(p.half('Berserker'));
-  const t = p.tree();
-  yes('C a pick the server holds is not added again',
-      JSON.stringify(t, Object.keys(t).sort()) === JSON.stringify({ might: [2, 2], precision: [1, 1], vitality: [1, 1] }), JSON.stringify(t));
+  const bought = P.buyUnlock(P.creationPoints(P.fresh()), 'locks').state;
+  const p = rig(bought);
+  p.go('Skill tree');
+  yes('D a bought unlock counts as placed', /2 of 5 placed/.test(p.c.side.text()) && /3 of 5 points left/.test(p.c.text()), p.c.side.text());
+  p.content.press('Stealth');
+  yes('D and Lockpicking takes points with it held', !p.content.button('Needs Pick locks') && !!p.content.button('Put a point in Lockpicking'));
+  p.content.press('Unlocks');
+  const before = p.m.told.length;
+  const pressed = p.content.press('Take back');
+  yes('D a bought unlock can be taken back', pressed && /skills:pick refund unlock:locks/.test(p.m.told.slice(before).join(' | ')), p.m.told.slice(before).join(' | '));
+}
+// ------------------------------------------------------------ saved characters
+// Patrick's answer B on q-placed-points-main (23 Dec 2026): the points a pick
+// placed are taken back once, everybody has the same 5 starting points, and
+// each changed character is told in the Esc menu's Inbox.
+{
+  // The rules alone first: a settled character is never settled again.
+  const once = P.settleStartingPoints({ tree: { might: 2 }, placed: { might: 1 }, points: 0 }).state;
+  const twice = P.settleStartingPoints(once);
+  yes('E a character is settled once and never again', once.settled && !twice.ran && JSON.stringify(twice.state) === JSON.stringify(once));
+
+  const standIn = require('../../tests/stand-in-server.js');
+  const w = standIn.world({ name: 'creation-tree-saved' });
+  const kinds = {
+    // Main's build of 16 Dec: a pick's points and no 5 creation points.
+    placedOnly: { id: 0xff00f101, pid: 701, character: { tree: { might: 1, burden: 1, precision: 1 }, placed: { might: 1, burden: 1, precision: 1 }, points: 0 } },
+    boughtOnTop: { id: 0xff00f102, pid: 702, character: { tree: { might: 3, vitality: 2 }, placed: { might: 1 }, points: 1 } },
+    // Dev since 20 Dec: the 5 had, and a full skill with a placed point in it.
+    atFive: { id: 0xff00f103, pid: 703, character: { tree: { vigor: 5 }, placed: { vigor: 1 }, points: 0,
+      creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } },
+    hadTheFive: { id: 0xff00f104, pid: 704, character: { tree: { sneak: 5, capacity: 1, ward: 1 }, placed: { capacity: 1, ward: 1 }, points: 0,
+      creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } },
+    nothing: { id: 0xff00f105, pid: 705, character: { tree: { sneak: 5 }, points: 0, creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } },
+    creating: { id: 0xff00f106, pid: 706, chargen: { stage: 'face' }, character: { tree: { might: 1 }, placed: { might: 1 }, points: 0 } }
+  };
+  Object.keys(kinds).forEach(function (k) {
+    const c = kinds[k], row = { profileId: c.pid, name: k, prof: 'smith', character: Object.assign({ settled: undefined }, c.character) };
+    if (c.chargen) row.thornswoodChargen = c.chargen;
+    w.person(c.id, row);
+  });
+  // Every saved character but one is in the register; that one only in the site's list.
+  w.writePrivate('characters.json', { who: { 701: {}, 702: {}, 703: {}, 704: {}, 706: {} } });
+  w.writePrivate('allowed.json', { profiles: [705] });
+  yes('E the stand-in server boots', w.boot());
+  const st = (k) => w.prop(kinds[k].id, 'thornswoodCharacter') || {};
+  const notice = (k) => (st(k).notices || []).filter((n) => n.id === 'starting-points')[0] || null;
+  // Nobody has arrived: the offline characters are settled at the start.
+  yes('E placed points come out and the 5 come in, while offline',
+    JSON.stringify(st('placedOnly').tree) === '{}' && st('placedOnly').points === 5 && st('placedOnly').creationPointsGranted === true && !('placed' in st('placedOnly')),
+    JSON.stringify(st('placedOnly')));
+  yes('E their notice says what changed and what there is to spend',
+    !!notice('placedOnly') && /the 3 points your profession, half or class placed/.test(notice('placedOnly').text) && /You have 5 skill points to spend/.test(notice('placedOnly').text) &&
+    /given the 5 starting points too/.test(notice('placedOnly').text), notice('placedOnly') && notice('placedOnly').text);
+  yes('E what was bought on top of a placed point stays',
+    JSON.stringify(st('boughtOnTop').tree) === JSON.stringify({ might: 2, vitality: 2 }) && st('boughtOnTop').points === 6, JSON.stringify(st('boughtOnTop')));
+  yes('E a full skill with a placed point drops to 4, and the notice says its perk waits',
+    st('atFive').tree.vigor === 4 && st('atFive').points === 0 && !!notice('atFive') && /Vigor is at 4 now, so its perk waits/.test(notice('atFive').text) && !/to spend/.test(notice('atFive').text),
+    notice('atFive') && notice('atFive').text);
+  yes('E a character that had the 5 keeps them and is not given them twice',
+    JSON.stringify(st('hadTheFive').tree) === JSON.stringify({ sneak: 5 }) && st('hadTheFive').points === 0 && st('hadTheFive').settled.gave === 0 &&
+    !!notice('hadTheFive') && !/to spend|given/.test(notice('hadTheFive').text), notice('hadTheFive') && notice('hadTheFive').text);
+  yes('E a character with nothing to change is marked and gets no notice',
+    !!st('nothing').settled && !notice('nothing') && st('nothing').points === 0 && st('nothing').tree.sneak === 5, JSON.stringify(st('nothing')));
+  yes('E somebody still making their character loses the placed point and gets the 5 from the hall, not here',
+    JSON.stringify(st('creating').tree) === '{}' && st('creating').points === 0 && !st('creating').creationPointsGranted && !notice('creating'), JSON.stringify(st('creating')));
+  // At login the corner says the Inbox has something; read, it goes.
+  w.arrive(kinds.placedOnly.id); w.run(30000);
+  const alert = w.prop(kinds.placedOnly.id, 'thornswoodAlert');
+  yes('E at login the corner points to the Inbox', !!alert && /Inbox/.test(alert.text), JSON.stringify(alert));
+  w.say(kinds.placedOnly.id, '/pick notice starting-points'); w.run(1000);
+  yes('E read in the Inbox, the notice goes', !notice('placedOnly') && st('placedOnly').points === 5, JSON.stringify(st('placedOnly').notices));
 }
 done();

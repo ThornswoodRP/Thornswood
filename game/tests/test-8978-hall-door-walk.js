@@ -16,21 +16,21 @@
 // the rules and the character block, as test-1730-forced-panel.js does, and
 // runs them over one store at the real tick, with the nine hold doors as DOOR
 // records in the load order. The client's half is the property's own script
-// every frame and the page's real applyHallDoorView and softHome
-// (thornswood-skills.js), with Begin sending what Review's Begin sends last.
+// every frame and the real creation panel (thornswood-creation.js, in the page
+// stand-in), its buttons pressed.
 //
 // Done when Go to the doors puts the panel down and it stays down while
 // walking; a hold door, pressed from inside the cellar, brings the panel back
-// on Review with that hold and moves nobody; Begin sends the character to that
-// hold's start; a town other than the door's is refused; and nothing else in
-// the cellar answers a press. GM and UI point it at other copies of
-// gamemode.js and thornswood-skills.js.
+// asking whether they are ready, with that hold, and moves nobody; Confirm
+// sends the character to that hold's start; a town other than the door's is refused; and nothing else in
+// the cellar answers a press. GM points it at another copy of gamemode.js.
 //
 // Read only.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 // A table the cloud's newest content build does not hold yet is read as empty:
@@ -77,6 +77,8 @@ const FNS = {
   hallDoorForms: fnOf('function hallDoorForms() {'),
   hallDoorView: fnOf('function hallDoorView(actorId) {'),
   setHallDoorWalk: fnOf('function setHallDoorWalk(actorId, walking) {'),
+  savePicks: fnOf('function savePicks(actorId, picks) {'),
+  picksOf: fnOf('function picksOf(actorId) {'),
   doorTownOf: fnOf('function doorTownOf(actorId) {'),
   activateInHall: fnOf('function activateInHall(refrId, actorId, baseDesc) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
@@ -138,7 +140,7 @@ function server(t0) {
     if (!ids[desc]) { ids[desc] = 0x1000 + Object.keys(ids).length; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
@@ -156,7 +158,7 @@ function server(t0) {
     getDescFromId: function (id) { return (id >>> 0).toString(16); },
     lookupEspmRecordById: function (id) { const d = Object.keys(ids).find(function (k) { return ids[k] === id; }) || ''; for (const t in CHARGEN.hallDoors) { if (CHARGEN.hallDoors[t].ref === d) return { record: { type: 'REFR' } }; if (CHARGEN.hallDoors[t].base === d) return { record: { type: 'DOOR' } }; } return null; },
     callPapyrusFunction: function () { return undefined; }
-  };
+  });
   const FakeDate = function () { return new Date(S.clock); };
   FakeDate.now = function () { return S.clock; };
   const ctx = {
@@ -227,54 +229,23 @@ function stored(id) { return JSON.parse(store[id][charProp]); }
   value on the character's model (remoteServer.ts, onUpdatePropertyMessage),
   and calls the property's script with whatever value is there on every
   frame (gamemodeUpdateService.ts, onUpdate). ctx.state lives as long as the
-  game does. The page is the K panel, in by the time the face is done.
+  game does. The page is the creation panel, in by the time the face is done.
 */
-const SKILLS = fs.readFileSync(process.env.UI || path.join(__dirname, '..', 'ui', 'thornswood-skills.js'), 'utf8').replace(/\r/g, '');
-const APPLY = (/^  function applyHallDoorView\([^\n]*\{[\s\S]*?^  }/m.exec(SKILLS) || [])[0] || null;
-const SOFT_HOME = (/^  function softHome\(\) \{[\s\S]*?^  }/m.exec(SKILLS) || [])[0] || null;
-
 function client(srv, id) {
   const script = new Function('ctx', srv.C.updateOwnerScript());
   const c = { id: id, value: undefined, handed: 0, srv: srv };
-  const page = { opened: 0, got: [], picked: {}, begun: [] };
-  function tell(what, extra) {
-    // thornswood-front.js: 'skills:refresh' and 'skills:pick X' go to the server as /pick lines.
-    if (what === 'refresh') { c.srv.chat(id, '/pick refresh'); }
-    if (what === 'pick') { c.srv.chat(id, '/pick ' + extra); }
-  }
-  /* The page's own words, where applyHallDoorView reads them. */
-  const pg = {
-    mine: null, root: { className: 'gone' },
-    creating: function () { return !!(pg.mine && pg.mine.creating); },
-    haveHome: function () { return !!(pg.mine && pg.mine.home); },
-    choose: function (sec, row) { page.picked[sec] = row; },
-    goTo: function (sec) { page.section = sec; },
-    // Review's Begin: the marks, then the town of the door, the last pick.
-    begin: function () { const h = pg.softHome(); page.begun.push(h && h.key); tell('pick', 'town ' + (h && h.key)); },
-    tell: tell
-  };
-  vm.createContext(pg);
-  vm.runInContext((SOFT_HOME || '') + '\n' + (APPLY || ''), pg);
-  Object.defineProperty(page, 'up', { get: function () { return pg.root.className !== 'gone'; } });
-  const win = {};
-  win.window = win;
-  vm.createContext(win);
-  win.thornswoodSkills = {
-    open: function () {
-      if (page.up) { return; }
-      if (pg.creating() && pg.mine.hallDoors && pg.mine.hallDoors.walking) { return; }
-      pg.root.className = '';
-      page.opened++;
-      tell('refresh');
-    },
-    setData: function (table, got) {
-      const before = pg.mine;
-      pg.mine = (got && got.panel && typeof got.panel === 'object') ? got.panel : got;
-      page.mine = pg.mine;
-      pg.applyHallDoorView(before);
-      page.got.push(JSON.stringify(pg.mine));
-    }
-  };
+  const m = require('../../tests/fixtures/esc-pages')(), win = m.win;
+  const page = { opened: 0 };
+  Object.defineProperty(page, 'up', { get: function () { return win.thornswoodCreation.isOpen(); } });
+  Object.defineProperty(page, 'mine', { get: function () { return m.S.character; } });
+  // thornswood-front.js: 'skills:refresh' and 'skills:pick X' go to the server as /pick lines, and so does the menu's own line.
+  function heard(list, take) { const push = list.push; list.push = function (x) { push.call(list, x); take(x); return list.length; }; }
+  heard(m.told, function (x) {
+    const said = /skills:(opened|refresh|pick (.*))$/.exec(typeof x === 'string' ? x : x.join(' '));
+    if (!said) { return; }
+    if (said[1] === 'opened') { page.opened++; } else { c.srv.chat(id, '/pick ' + (said[2] || 'refresh')); }
+  });
+  heard(m.lines, function (x) { if (/^\/pick /.test(x)) { c.srv.chat(id, x); } });
   const ctx = { value: undefined, state: {},
     sp: { browser: { executeJavaScript: function (src) { c.handed++; vm.runInContext(src, win); } } } };
   c.receive = function (raw) { c.value = JSON.parse(raw); };
@@ -286,7 +257,7 @@ function client(srv, id) {
     }
   };
   c.page = page;
-  c.pg = pg;
+  c.m = m;
   clients[id] = c;
   if (store[id] && store[id][charProp]) { c.receive(store[id][charProp]); }
   return c;
@@ -296,8 +267,6 @@ const T0 = 1800000000000;
 const ME = 0xff000058, PID = 744947683;
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
 
-
-yes('the page\'s applyHallDoorView and softHome are where this reads them', !!APPLY && !!SOFT_HOME);
 
 const srv = server(T0);
 srv.join(ME, HALL.desc, PID);
@@ -309,8 +278,20 @@ srv.run(4);
 yes('A1 the face is made: choosing, the panel opened by itself, and the doors are offered',
   srv.stage(ME) === 'choosing' && me.page.up && me.page.opened === 1 && !!(me.page.mine.hallDoors));
 
-// Go to the doors ('/pick halldoor walk').
-srv.chat(ME, '/pick halldoor walk');
+// Profession and class for later, the points placed, and Go to the doors.
+const panel = me.m.creation();
+panel.content.press(/^Choose later/);
+srv.run(2);
+panel.go('Class');
+panel.content.press(/^Choose later/);
+srv.run(2);
+panel.go('Skill tree');
+for (let i = 0; i < 5; i++) {
+  panel.content.all('button').filter(function (b) { return b.textContent === '+' && !b.disabled; })[0].click();
+  srv.run(2);
+}
+panel.go('Review');
+yes('A2 with the points placed, Review offers Go to the doors (' + panel.foot.text() + ')', panel.foot.press('Go to the doors'));
 srv.run(2);
 yes('A2 Go to the doors puts the panel down', !me.page.up && me.page.mine.hallDoors.walking === true);
 srv.runFor(3 * K.CHOOSE_REMIND_MS + 4 * TICK);
@@ -346,20 +327,23 @@ standBy('whiterun', 100);
 yes('A5 the Whiterun door, from inside the cellar, is answered by the server, never the engine',
   srv.chargen.activateInHall(doorRef, ME, door.base) === true && srv.chargen.doorTownOf(ME) === 'whiterun');
 srv.run(4);
-yes('A5 it brings the panel back once, on Review, asking about Whiterun',
-  me.page.up && me.page.opened === 2 && me.page.section === 'review' && !!me.pg.softHome() && me.pg.softHome().key === 'whiterun');
+const asks = function () { const q = panel.all('.over')[0]; return q ? q.textContent : ''; };
+yes('A5 it brings the panel back once, on Review, asking whether they are ready for Whiterun (' + asks() + ')',
+  me.page.up && me.page.opened === 2 && panel.at() === 'Review' && /^Confirm and leave the hall\?.*Whiterun/.test(asks()));
 yes('A5 and moves nobody: still choosing, in the cellar',
   srv.stage(ME) === 'choosing' && srv.mp.get(ME, 'worldOrCellDesc') === HALL.desc);
 srv.chat(ME, '/pick town riften');
 srv.run(2);
 yes('A6 a town other than the door\'s is refused', srv.stage(ME) === 'choosing');
 srv.runFor(3 * K.CHOOSE_REMIND_MS + 4 * TICK);
-yes('A6 the panel is not opened again while it waits on Review (#8978)', me.page.opened === 2);
-me.pg.begin();
+yes('A6 the panel is not opened again while it waits on the question (#8978)', me.page.opened === 2);
+const saidBefore = me.m.told.length;
+panel.all('.over')[0].querySelectorAll('button').pop().click();
+const sent = me.m.told.slice(saidBefore).filter(function (x) { return /pick town/.test(x); });
 srv.run(4);
 const start = PASSAGES[TOWN_BY_KEY.whiterun].start;
 const spawn = srv.mp.get(ME, 'spawnPoint') || {};
-yes('A7 Begin sends the door\'s hold, once', me.page.begun.length === 1 && me.page.begun[0] === 'whiterun');
+yes('A7 Confirm sends the door\'s hold, once', sent.length === 1 && /pick town whiterun$/.test(sent[0]));
 yes('A7 and the character is done and placed at Whiterun\'s start (#8979)',
   srv.stage(ME) === 'done' && spawn.cellOrWorldDesc === start.desc &&
   JSON.stringify(spawn.pos) === JSON.stringify(start.pos));
