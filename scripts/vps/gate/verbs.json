@@ -523,6 +523,18 @@
         "Issue": "^[0-9]{1,6}$"
       }
     },
+    "Read-LogRules": {
+      "script": "scripts/vps/Read-LogRules.ps1",
+      "reads": [
+        "scripts/deploy/ServiceAccount.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Server": "^(live|dev)$"
+      }
+    },
     "Read-CheckInFails": {
       "script": "scripts/vps/Read-CheckInFails.ps1",
       "timeoutMinutes": 10,
