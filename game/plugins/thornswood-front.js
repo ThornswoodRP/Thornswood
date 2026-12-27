@@ -6396,12 +6396,14 @@
   // A key each for what is done to the person, or the lock, under the crosshair.
   const LOOK_ACTIONS = {
     Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
-    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
+    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046,
+    Cuffs:1069
   };
   const LOOK_LABELS = {
     Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
     Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
-    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here'
+    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here',
+    Cuffs: 'Take the cuffs off'
   };
   let lookActionsIni = null, lookActionsCache = null;
   function lookActionState() {
@@ -6445,7 +6447,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6497,7 +6499,8 @@
       (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', LOOK_LABELS.Apprentice, false) : '') +
       (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
-      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '');
+      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '') +
+      (row.cf ? keyRow('Cuffs', LOOK_LABELS.Cuffs, false) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -7045,6 +7048,22 @@
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
     if (!row || !row.t) { return false; }
     return lookVerb('treat');
+  }
+
+  /*
+    Take the cuffs off the person under the crosshair (#10365). Only while
+    the prompt offers it: the server's near list saying they are in cuffs and
+    you are a guard. It sends /uncuff with their form id, and the server asks
+    every rule again, the reach among them. Answers whether it was used.
+  */
+  function uncuffPress() {
+    if (!lookingAt) { return false; }
+    if (claims.chat) { return false; }
+    if (busyMenuOpenNow()) { return false; }
+    const near = nearList();
+    const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
+    if (!row || !row.cf) { return false; }
+    return lookVerb('uncuff');
   }
 
   /*
@@ -11048,6 +11067,7 @@
     if (lookMatches('Invite',e) && partyPress()) return true;
     if (lookMatches('Sleep',e) && sleepPress()) return true;
     if (lookMatches('Treat',e) && treatPress()) return true;
+    if (lookMatches('Cuffs',e) && uncuffPress()) return true;
     if (lookMatches('Apprentice',e) && apprenticePress()) return true;
     if (lookMatches('Hair',e) && hairDyePress()) return true;
     return lookMatches('Contract',e) && contractPress();

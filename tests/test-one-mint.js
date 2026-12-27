@@ -1025,7 +1025,7 @@ function goldDescriptors(text) {
     'NEEDS.waterItems.full': 'a bottle of water for the empty bottle a well took a line before, a constant of the needs block (#1382); Clean Water, not a coin',
     'fullDesc': 'the bottle of water fillBottle hands over for the empty bottle it took a line before, NEEDS.waterItems.full at a well or NEEDS.waterItems.river at the water bucket (#4790); water, not a coin',
     'NEEDS.waterItems.empty': 'puts back the empty bottle a well took, when the water could not be handed over (#1382); not a coin',
-    'CUFFS_DESC': 'one pair of Prisoner\'s Cuffs (10e039:Skyrim.esm, clothing), a constant of the cuffs block (#2573): issued to a guard with none at most once a day, or moved from guard to prisoner and back, never gold'
+    'CUFFS_DESC': 'one pair of Prisoner\'s Cuffs (10e039:Skyrim.esm, clothing), a constant of the cuffs block (#2573): forged by a smith (#10365), and here only moved from a guard\'s pack to the prisoner\'s, never made and never gold'
   };
   const re = /\baddItem\(\s*[^,()]+,\s*([^,]+?),/g;
   const unknown = [];
