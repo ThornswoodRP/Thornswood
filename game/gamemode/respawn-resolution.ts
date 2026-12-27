@@ -156,7 +156,19 @@ function resolveArrival(site) {
   let via = hold ? 'cell' : null;
   let reason = 'own-ground';
 
-  // 3. Died outdoors, in Tamriel's coordinates (step 1 took every other
+  // 3. Died in a room the table does not map (#9526): the hold they were last
+  //    in, which the door they came in by wrote (lastHold, see nextCameIn).
+  //    A room's numbers are its own, so measured against the capitals they
+  //    always fell nearest Whiterun's, about 23,000 units from the middle of
+  //    the map, and every death in such a room (a Dawnguard dungeon, a room
+  //    of Thornswood-Content.esp, a building DATA.cellToHold leaves out) woke
+  //    in Whiterun's temple, whichever hold it was in.
+  if (!hold && !outdoors && site.cameIn && site.cameIn.lastHold) {
+    hold = site.cameIn.lastHold;
+    via = 'last-hold';
+  }
+
+  // 4. Died outdoors, in Tamriel's coordinates (step 1 took every other
   //    worldspace): nearest of the nine hold capitals. Resolving the HOLD
   //    first is what keeps the mapping in charge. Dawnstar proves it: Solitude
   //    is closer as the crow flies, but the Pale answers to Windhelm.
@@ -166,7 +178,7 @@ function resolveArrival(site) {
   }
 
   if (hold) {
-    // 4. An interior's coordinates are local to that cell, so a borrowed door
+    // 5. An interior's coordinates are local to that cell, so a borrowed door
     //    is measured from the hold's capital instead. See holdWake.
     const a = holdWake(hold, outdoors ? pos : (capitalPos(hold) || pos), reason, via);
     if (a) return a;
@@ -291,15 +303,6 @@ function ensureProperties() {
     // property already made, so this takes a real restart, not a hot reload.
     mp.makeProperty(CHARGEN_PROPERTY, {
       isVisibleByOwner: true,
-      isVisibleByNeighbors: false,
-      updateOwner: '',
-      updateNeighbor: '',
-    });
-    // How much work each tool in the pack has done (wearTool). Nothing on the
-    // client reads it and nobody standing next to you has any business knowing
-    // it, so it is invisible to both.
-    mp.makeProperty(TOOL_PROPERTY, {
-      isVisibleByOwner: false,
       isVisibleByNeighbors: false,
       updateOwner: '',
       updateNeighbor: '',

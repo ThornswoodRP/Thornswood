@@ -94,7 +94,8 @@ function settle(me, who) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -106,10 +107,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -142,7 +140,6 @@ async function raw(port, pid) {
     const me = waiter({ sock: s, frames: [], msgs: [], closed: false,
                         send: (o) => s.write(textFrame(o, true)) });
     let buf = Buffer.alloc(0), up = false;
-    const shake = setTimeout(() => bad(new Error('no answer to the handshake for ' + pid + ' within ' + BOUND_MS / 1000 + ' s')), BOUND_MS);
     s.on('connect', () => {
       s.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:' + port + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
               'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ' + crypto.randomBytes(16).toString('base64') + '\r\n' +
@@ -153,7 +150,6 @@ async function raw(port, pid) {
       if (!up) {
         const i = buf.indexOf('\r\n\r\n');
         if (i < 0) { return; }
-        clearTimeout(shake);
         if (!/^HTTP\/1\.1 101/.test(buf.slice(0, i).toString())) { bad(new Error('no 101')); return; }
         buf = buf.slice(i + 4); up = true; ok(me);
       }
@@ -173,7 +169,6 @@ async function raw(port, pid) {
       if (me.frames.length > had) { me.heard(); }
     });
     s.on('close', () => {
-      clearTimeout(shake);
       if (!up) { bad(new Error('the socket for ' + pid + ' closed before the handshake was answered')); }
       me.closed = true;
       me.heard();

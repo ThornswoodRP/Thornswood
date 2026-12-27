@@ -185,7 +185,8 @@ Yes '5 DeploysInto no longer takes the Steam copy for having any record, and say
 $vpd = Cut $checks '        public static string VortexProfileDir(string name)' '        public static int EnabledPlugins()'
 Yes '5 VortexProfileDir swallows nothing it cannot read' ($vpd -and $vpd -notmatch 'Swallow\.Note' -and $vpd -notmatch 'catch')
 $bake = Cut $own '        static void BakeVortexList()' '        /// <summary>'
+$bakeWords = (Get-Content -Raw (Join-Path $app 'VortexProfileWhy.cs')).Replace("`r`n", "`n")
 Yes '5 BakeVortexList says Vortex''s state could not be told, apart from no Thornswood profile' `
-    ($bake -and $bake -match 'could not be told from Vortex''s state' -and $bake -match 'which is not the same as there being none' -and $bake -match 'was not found')
+    ($bake -and $bake -match 'VortexProfileWhy\.Line\(tw, failed' -and $bakeWords -match 'could not be told from Vortex''s state' -and $bakeWords -match 'which is not the same as there being none' -and $bakeWords -match 'was not found')
 
 Done

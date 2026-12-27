@@ -124,9 +124,6 @@ throws('a continuation with nothing to continue is refused', () => new ws.Reader
 yes('the handshake answer is the one RFC 6455 gives for its own example key', ws.accept('dGhlIHNhbXBsZSBub25jZQ==') === 's3pPLMBiTxaQ9kYGzzhZRbK+xOo=');
 
 // ---- helpers -----------------------------------------------------------------
-function freePort() {
-  return new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-}
 function waitFor(fn, ms) {
   return new Promise((resolve) => {
     const until = Date.now() + ms;
@@ -173,11 +170,13 @@ function runClient(env, input, waitMs) {
   const echo = net.createServer((s) => { s.on('error', () => {}); s.pipe(s); });
   await new Promise((r) => echo.listen(0, '127.0.0.1', r));
   const echoPort = echo.address().port;
-  const port = await freePort();
+  // The bridge on port 0, read back from its own line, so nothing else can
+  // take its port before it holds it (#1703, #9106).
+  let port = 0;
   let log = '';
   const bridge = spawn(process.execPath, [path.join(DIR, 'bridge.js')], {
     env: Object.assign({}, process.env, {
-      THORNSWOOD_BRIDGE_PORT: String(port),
+      THORNSWOOD_BRIDGE_PORT: '0',
       THORNSWOOD_BRIDGE_TOKENS: tokens,
       THORNSWOOD_BRIDGE_TARGET: '127.0.0.1:' + echoPort,
       THORNSWOOD_BRIDGE_RESUME_MS: '2000',
@@ -213,6 +212,8 @@ function runClient(env, input, waitMs) {
 
   try {
     yes('the bridge starts on loopback and says where it joins to', await waitFor(() => /listening on 127\.0\.0\.1:\d+, joining to 127\.0\.0\.1:\d+/.test(log), 5000));
+    port = Number((/listening on 127\.0\.0\.1:(\d+),/.exec(log) || [])[1] || 0);
+    yes('  on a port the system picked for it (' + port + ')', port > 0);
 
     // ---- 2. the bridge -----------------------------------------------------
     const plain = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/' }, (res) => { let b = ''; res.setEncoding('utf8'); res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ code: res.statusCode, body: b.trim() })); }).on('error', () => resolve({ code: 0, body: '' })));
@@ -280,6 +281,72 @@ function runClient(env, input, waitMs) {
       if (hup.exitCode === null && hup.signalCode === null) hup.kill();
     }
 
+    // #7109: Windows' ssh ends the process it started outright the moment
+    // it has written its last packet, with no end of input and no signal it
+    // can catch, and its last packet (its "disconnected by user") still in
+    // the pipe. That process must not be the one carrying the session: the
+    // last bytes still reach the far end, and the close frame still reaches
+    // the bridge, so the slot goes at once instead of after RESUME_MS. The
+    // kill here is SIGKILL, which nothing can catch, and on Windows the same
+    // outright end Windows' ssh gives it.
+    {
+      const closedBefore = (log.match(/ended: the far end closed it/g) || []).length;
+      const lostBefore = (log.match(/lost its WebSocket/g) || []).length;
+      const env = Object.assign({}, process.env, { THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN });
+      delete env.HTTPS_PROXY; delete env.https_proxy;
+      env.HTTPS_PROXY = proxyUrl;
+      // Pause the carrier after forwarding its first input. The final packet
+      // remains unread when the wrapper is killed, even on an idle runner.
+      const stall = path.join(tmp, 'pause-carrier.cjs');
+      fs.writeFileSync(stall, `
+        if (process.argv.includes('--carrier')) {
+          const stdin = process.stdin;
+          const add = stdin.on;
+          stdin.on = function (event, listener) {
+            if (event !== 'data') return add.call(this, event, listener);
+            let first = true;
+            return add.call(this, event, function (chunk) {
+              listener.call(this, chunk);
+              if (first) {
+                first = false;
+                stdin.pause();
+                setTimeout(() => stdin.resume(), 750);
+              }
+            });
+          };
+        }
+      `);
+      env.NODE_OPTIONS = [env.NODE_OPTIONS, '--require "' + stall.split(path.sep).join('/') + '"'].filter(Boolean).join(' ');
+      const ended = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env });
+      const last = Buffer.from('ssh\'s last packet, still in the pipe when ssh ends this');
+      let back = Buffer.alloc(0);
+      let finishing = false;
+      let killedAfterWrite = false;
+      ended.stdin.on('error', () => {});
+      ended.stdout.on('data', (d) => {
+        back = Buffer.concat([back, d]);
+        if (back.length >= small.length && !finishing) {
+          finishing = true;
+          // A Writable can queue a write in Node without completing the pipe
+          // write. Windows ssh terminates its proxy after writing the packet.
+          // Kill abruptly only once the pipe write completes, before EOF.
+          ended.stdin.write(last, (error) => {
+            if (!error) killedAfterWrite = ended.kill('SIGKILL');
+            ended.stdin.end();
+          });
+        }
+      });
+      ended.stdin.write(small);
+      const gotEnd = await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 5000);
+      yes('the last packet was written to the pipe before SIGKILL', killedAfterWrite);
+      yes('ended outright the moment its last bytes are written, as Windows\' ssh ends it, the bridge still gets a close frame, so the slot goes at once', gotEnd);
+      const line = (log.match(/ended: the far end closed it, \d+ s, \d+ bytes in[^\n]*/g) || []).slice(-1)[0] || '';
+      const inBytes = Number((/, (\d+) bytes in/.exec(line) || [])[1]);
+      yes('  and the last bytes reached the far end (' + inBytes + ' of ' + (small.length + last.length) + ' bytes in)', gotEnd && inBytes === small.length + last.length);
+      yes('  and the session was never held for a WebSocket that would not come back', (log.match(/lost its WebSocket/g) || []).length === lostBefore);
+      await waitFor(() => ended.stdout.readableEnded || ended.stdout.destroyed, 3000);
+    }
+
     const big = crypto.randomBytes(3 * 1024 * 1024);
     r = await runClient({ THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN, HTTPS_PROXY: proxyUrl }, big, 30000);
     yes('3 MB there and back arrives byte for byte (exit ' + r.code + ', ' + r.out.length + ' bytes)', r.code === 0 && r.out.equals(big));
@@ -345,7 +412,9 @@ function runClient(env, input, waitMs) {
     // ---- 4. which hop (#3297) -----------------------------------------------
     // A front that takes the connection and the upgrade and never answers,
     // and one that answers with Cloudflare's own 502 and its ray id.
-    const silent = net.createServer((s) => { s.on('error', () => {}); s.resume(); });
+    // What reached it, so a step can wait until a client has sent its upgrade.
+    let silentGot = '';
+    const silent = net.createServer((s) => { s.on('error', () => {}); s.on('data', (d) => { silentGot += d; }); });
     await new Promise((r) => silent.listen(0, '127.0.0.1', r));
     const cf502 = net.createServer((s) => {
       s.on('error', () => {});
@@ -378,9 +447,14 @@ function runClient(env, input, waitMs) {
         let herr = '';
         h.stderr.on('data', (d) => { herr += d; });
         h.stdin.on('error', () => {});
-        await new Promise((r) => setTimeout(r, 400));
+        // SIGHUP goes once the upgrade has reached the bridge, so connect.js
+        // is at that stage with its handler on. A fixed 400 ms here sent it
+        // before node had started on a busy runner, and the default action
+        // killed it, with no exit code (#8269).
+        silentGot = '';
+        const upgradeSent = await waitFor(() => /Upgrade: websocket/.test(silentGot), 10000);
         h.kill('SIGHUP');
-        yes('ended by SIGHUP before it opened, it exits 1', await waitFor(() => h.exitCode !== null, 3000) && h.exitCode === 1);
+        yes('ended by SIGHUP before it opened, it exits 1', upgradeSent && await waitFor(() => h.exitCode !== null, 3000) && h.exitCode === 1);
         yes('  saying ssh ended it and at which stage', /box bridge: ssh ended this \(SIGHUP\) before the WebSocket to ws:\/\/localhost:\d+\/box\/ opened, waiting \d+\.\d s for the answer to the upgrade/.test(herr));
       }
 

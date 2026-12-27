@@ -1,5 +1,5 @@
 /*
-  #4414: the embassy page agrees with the Accord and leaves fares to the
+  #4414: the embassy page keeps the faction rules and leaves fares to the
   carriage page.
 
   On main 3bd7c3a docs/systems/embassy.md said "A Legion soldier under arms
@@ -26,9 +26,9 @@ function yes(name, ok) {
 const page = flat('docs/systems/embassy.md');
 const sentences = page.split(/(?<=[.!?])\s/);
 
-// 1. The Accord: every Legion soldier on the page is one who is not there.
-yes('the Accord still bars every Legion soldier under arms (lore/factions.md)',
-  /no Legion soldier sets foot in Skyrim under arms/.test(flat('lore/factions.md')));
+// 1. The current faction rules bar armed Legion soldiers.
+yes('the faction guide bars Legion soldiers under arms',
+  /no Legion soldier sets foot in Skyrim under arms/i.test(flat('lore/factions.md')));
 const legion = sentences.filter(function (s) {
   return /Legion soldier/i.test(s) && !/\bno Legion soldier\b|\bnot (?:a )?Legion\b|cannot play a (?:serving )?Legion soldier/i.test(s);
 });

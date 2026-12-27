@@ -68,6 +68,14 @@ param(
     # takes it away. With no relay at all, the command line is the one it
     # always was.
     [string]$TurnUrl  = '',
+    # Voice through the service (#4665): on puts THORNSWOOD_VOICE_FORWARD=on
+    # on the service's command line, so the roster says forward and every
+    # launcher sends its sound up its socket and connects to nobody's
+    # machine. Dev voice only (#9819): it is measured there first (#7886),
+    # and this refuses it for any other folder. Left off, whatever is
+    # running is kept, the same as -ChatRange.
+    [ValidateSet('on', 'off')]
+    [string]$Forward  = 'off',
     [string]$TaskName = 'Thornswood Voice',
     [switch]$Restart,
     # Register the task again with this install's settings and restart the
@@ -135,6 +143,11 @@ if ($Restart -and ($Remove -or $PutBack)) {
     Die '-Restart starts voice again as it is, so it does not go with -Remove or -PutBack. Nothing was sent.'
 }
 
+$forwardExplicit = $PSBoundParameters.ContainsKey('Forward')
+if ($forwardExplicit -and ($Restart -or $Remove -or $PutBack)) {
+    Die '-Forward is set when the task is registered, so it goes with an install or -TaskOnly, not with -Restart, -Remove or -PutBack. Nothing was sent.'
+}
+
 # What goes up is the voice artifact (issue #459, Artifact.ps1): the service
 # as the commit holds it, in one zip named by commit and hash. Built here,
 # before anything asks the box what it runs, because a service or log roller
@@ -169,7 +182,7 @@ $turnExplicit = $PSBoundParameters.ContainsKey('TurnUrl')
 # would start a second command.
 $turnShape = '^turns?:[A-Za-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?(,turns?:[A-Za-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?)*$'
 if ($TurnUrl -and $TurnUrl -notmatch $turnShape) { Die "-TurnUrl takes turn:host:port, or several joined by commas, and nothing else." }
-if (-not $Restart -and -not $Remove -and (-not $bindExplicit -or -not $chatExplicit -or -not $turnExplicit)) {
+if (-not $Restart -and -not $Remove -and (-not $bindExplicit -or -not $chatExplicit -or -not $turnExplicit -or -not $forwardExplicit)) {
     # The relay is read off /ice, the list every page is handed, because that
     # is what is actually being served; a relay with no key serves nothing and
     # so is not kept, and /health's turn field is read too so that is said
@@ -177,7 +190,7 @@ if (-not $Restart -and -not $Remove -and (-not $bindExplicit -or -not $chatExpli
     # answer /ice still has its bind and chat range kept. The relay
     # comes last in the answer because its address is read to the end.
     $probe = @"
-try { `$h = Invoke-RestMethod 'http://127.0.0.1:$Port/health' -TimeoutSec 5; `$t = ''; `$ie = ''; try { `$t = @((Invoke-RestMethod 'http://127.0.0.1:$Port/ice' -TimeoutSec 5).iceServers | ForEach-Object { `$_.urls } | Where-Object { "`$_" -match '^turns?:' }) -join ',' } catch { `$ie = (`$_.Exception.Message -replace '[;\r\n]', ' ') }; 'bind=' + `$h.bind + ';auth=' + `$h.auth + ';chat=' + `$h.chatRange + ';ice=' + `$ie + ';relay=' + `$h.turn + ';turn=' + `$t } catch { 'none' }
+try { `$h = Invoke-RestMethod 'http://127.0.0.1:$Port/health' -TimeoutSec 5; `$t = ''; `$ie = ''; try { `$t = @((Invoke-RestMethod 'http://127.0.0.1:$Port/ice' -TimeoutSec 5).iceServers | ForEach-Object { `$_.urls } | Where-Object { "`$_" -match '^turns?:' }) -join ',' } catch { `$ie = (`$_.Exception.Message -replace '[;\r\n]', ' ') }; 'bind=' + `$h.bind + ';auth=' + `$h.auth + ';chat=' + `$h.chatRange + ';fwd=' + `$h.voiceForward.on + ';ice=' + `$ie + ';relay=' + `$h.turn + ';turn=' + `$t } catch { 'none' }
 "@
     $current = & (Join-Path $Here '..\vps\Remote.ps1') $probe -VpsHost $VpsHost -VpsUser $VpsUser 2>$null | Select-Object -Last 1
     if ("$current" -match 'bind=([\d.]+);') {
@@ -190,6 +203,13 @@ try { `$h = Invoke-RestMethod 'http://127.0.0.1:$Port/health' -TimeoutSec 5; `$t
         $ChatRange = $Matches[1]
         if ($ChatRange -eq '0') { $ChatRange = 'off' }
         Say "  keeping the current chat range, $ChatRange, since -ChatRange was not passed" 'DarkGray'
+    }
+    # Voice through the service is kept the same way (#9819), so a Dev
+    # install after the switch went on does not quietly turn it off. A
+    # service older than the setting reports nothing and gets off.
+    if (-not $forwardExplicit -and "$current" -match ';fwd=(True|False);') {
+        $Forward = $(if ($Matches[1] -eq 'True') { 'on' } else { 'off' })
+        Say "  keeping voice through the service $Forward, as it runs, since -Forward was not passed" 'DarkGray'
     }
     # /ice that did not answer gives no relay to keep: said, so the relay is not
     # dropped with nothing on the screen (#2711).
@@ -226,6 +246,14 @@ try { `$h = Invoke-RestMethod 'http://127.0.0.1:$Port/health' -TimeoutSec 5; `$t
 . (Join-Path $Here 'MaxOnline.ps1')
 $mostSet = ''
 $voiceChannel = $(if ($Root.TrimEnd('\') -eq 'C:\Thornswood-Voice-Dev') { 'dev' } else { 'main' })
+# Voice through the service is Dev voice's only until it is measured there
+# (#7886, #9819): main voice is refused it, whether it was passed or read off
+# what runs, before anything is sent.
+if ($Forward -eq 'on' -and $voiceChannel -ne 'dev') {
+    Die "voice through the service goes on Dev voice only (C:\Thornswood-Voice-Dev), and $Root is not it. Nothing was sent."
+}
+$forwardSet = ''
+if ($Forward -eq 'on') { $forwardSet = 'set THORNSWOOD_VOICE_FORWARD=on&& ' }
 if (-not $PutBack -and -not $Remove -and -not $Restart) {
     try { $mostGot = Get-MostOnline -Channel $voiceChannel } catch { Die $_.Exception.Message }
     if ($mostGot.Note) { Say ("  " + $mostGot.Note) 'Yellow' }
@@ -428,7 +456,7 @@ if ('$Bind' -eq '127.0.0.1') {
 # -PutBack puts the files the last install replaced back under this same
 # task, and a copy from before #1303 reads it and lets unproven joins in
 # without it.
-`$cmd = ('/c "set THORNSWOOD_SITE=$Site&& set THORNSWOOD_VOICE_PORT=$Port&& set THORNSWOOD_VOICE_BIND=$Bind&& set THORNSWOOD_VOICE_AUTH=on&& set THORNSWOOD_CHAT_RANGE=$ChatRange&& $mostSet$turnSet start "" /b /wait /high "{0}" "{2}" --log "{1}" --days 90 --stamp voice-server.js & call exit %^errorlevel%"' -f `$node.Source, `$log, `$writer)
+`$cmd = ('/c "set THORNSWOOD_SITE=$Site&& set THORNSWOOD_VOICE_PORT=$Port&& set THORNSWOOD_VOICE_BIND=$Bind&& set THORNSWOOD_VOICE_AUTH=on&& set THORNSWOOD_CHAT_RANGE=$ChatRange&& $mostSet$turnSet$forwardSet start "" /b /wait /high "{0}" "{2}" --log "{1}" --days 90 --stamp voice-server.js & call exit %^errorlevel%"' -f `$node.Source, `$log, `$writer)
 
 # The task as it is now, for the way back: a new install that does not answer
 # gets its old files AND its old settings back.
@@ -503,8 +531,9 @@ function StopIt {
         if (-not `$p.CommandLine) { continue }
         if (`$p.CommandLine -notlike '*voice-server.js*') { continue }
         if (`$p.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
+        # Its parent only if that started first: a parent id outlives its process (#8384).
         `$parent = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$p.ParentProcessId) -EA SilentlyContinue
-        if (`$parent -and `$parent.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
+        if (`$parent -and `$parent.CreationDate -le `$p.CreationDate -and `$parent.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
         `$onPort = Get-NetTCPConnection -State Listen -LocalPort $Port -EA SilentlyContinue |
                   Where-Object { `$_.OwningProcess -eq `$p.ProcessId }
         if (`$onPort) { `$mine += `$p.ProcessId }
@@ -512,10 +541,11 @@ function StopIt {
     # The parent shell of each too, so it cannot outlive the node it started.
     `$shells = @()
     foreach (`$id in (`$mine | Select-Object -Unique)) {
-        `$par = (Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$id) -EA SilentlyContinue).ParentProcessId
-        if (`$par) {
+        `$me = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$id) -EA SilentlyContinue
+        if (`$me -and `$me.ParentProcessId) {
+            `$par = `$me.ParentProcessId
             `$pp = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$par) -EA SilentlyContinue
-            if (`$pp -and `$pp.Name -eq 'cmd.exe') { `$shells += [int]`$par }
+            if (`$pp -and `$pp.Name -eq 'cmd.exe' -and `$pp.CreationDate -le `$me.CreationDate) { `$shells += [int]`$par }
         }
     }
     `$held = @(Get-ThornswoodProcessHeld (@(`$mine) + @(`$shells)))
@@ -557,18 +587,39 @@ function StoppedAll {
 # after a reboot, whichever of the two got the port first was live voice.
 # Another root's task is not ours: live's and dev's leave each other alone.
 function RemoveStrayTasks {
+    `$ErrorActionPreference = 'Stop'
     `$rootDir = '$Root'.TrimEnd('\')
-    foreach (`$t in @(Get-ScheduledTask -EA SilentlyContinue)) {
-        if (`$t.TaskName -eq '$TaskName') { continue }
-        foreach (`$a in @(`$t.Actions)) {
-            `$line = [string]`$a.Execute + ' ' + [string]`$a.Arguments
-            if (`$line -notlike '*voice-server.js*') { continue }
-            `$here = ([string]`$a.WorkingDirectory).TrimEnd('\') -ieq `$rootDir -or `$line.ToLowerInvariant().Contains((`$rootDir + '\voice-server.js').ToLowerInvariant())
-            if (-not `$here) { continue }
-            Stop-ScheduledTask -TaskName `$t.TaskName -TaskPath `$t.TaskPath -EA SilentlyContinue
-            Unregister-ScheduledTask -TaskName `$t.TaskName -TaskPath `$t.TaskPath -Confirm:`$false
-            'took off the task ' + `$t.TaskName + ', which also started voice-server.js from ' + `$rootDir
-            break
+    # The ScheduledTasks cmdlets can lose the whole list when another task
+    # is removed during their walk (#7414, #7321). Enumerate each folder via
+    # Task Scheduler itself, then stop and delete matches by name.
+    `$scheduler = New-Object -ComObject Schedule.Service
+    `$scheduler.Connect()
+    `$folders = [Collections.Generic.Stack[object]]::new()
+    `$folders.Push(`$scheduler.GetFolder('\'))
+    while (`$folders.Count) {
+        `$folder = `$folders.Pop()
+        foreach (`$child in `$folder.GetFolders(0)) { `$folders.Push(`$child) }
+        # 1 includes hidden tasks; 0 is the executable action type.
+        foreach (`$task in `$folder.GetTasks(1)) {
+            `$name = [string]`$task.Name
+            if (`$name -eq '$TaskName') { continue }
+            try {
+                foreach (`$action in `$task.Definition.Actions) {
+                    if (`$action.Type -ne 0) { continue }
+                    `$line = [string]`$action.Path + ' ' + [string]`$action.Arguments
+                    if (`$line -notlike '*voice-server.js*') { continue }
+                    `$here = ([string]`$action.WorkingDirectory).TrimEnd('\') -ieq `$rootDir -or `$line.IndexOf(`$rootDir + '\voice-server.js', [StringComparison]::OrdinalIgnoreCase) -ge 0
+                    if (-not `$here) { continue }
+                    if (`$task.State -eq 4) { `$task.Stop(0) }
+                    `$folder.DeleteTask(`$name, 0)
+                    'took off the task ' + `$name + ', which also started voice-server.js from ' + `$rootDir
+                    break
+                }
+            } catch {
+                # A task deleted since GetTasks was listed is already gone.
+                `$cause = `$_.Exception.GetBaseException()
+                if (`$cause.HResult -ne -2147024894) { throw `$cause }
+            }
         }
     }
 }
@@ -576,6 +627,7 @@ function RemoveStrayTasks {
 # This install's task, or on the way back the one there was before it.
 # -PutBack leaves the task as it is and only starts it.
 function StartIt {
+    `$script:voiceTaskCleanupFailed = `$false
     if (-not `$KeepTask) {
         if (Get-ScheduledTask -TaskName '$TaskName' -EA SilentlyContinue) { Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false }
         if (`$Rolling) {
@@ -621,7 +673,12 @@ function StartIt {
                     Register-ScheduledTask -TaskName '$TaskName' -Action `$action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Settings `$settings -Principal (New-ThornswoodServicePrincipal -AsSystem) | Out-Null
                 } else { 'the task runs as LOCAL SERVICE, Limited, as NT TASK\$TaskName' }
             }
-            RemoveStrayTasks
+            try { RemoveStrayTasks }
+            catch {
+                `$script:voiceTaskCleanupFailed = `$true
+                'could not check or remove other voice tasks: ' + `$_.Exception.Message
+                return
+            }
             # A root that had the old roller keeps nothing that runs it: this
             # task runs voice under server-log.js (#2166), and nothing has run
             # roll-log.ps1 since 17 Oct 2026 (#4193), as the server's install
@@ -644,6 +701,7 @@ function Build {
 # The port answering is not the test. Which build answers is the test.
 `$healthWhy = ''
 function Healthy {
+    if (`$script:voiceTaskCleanupFailed) { return `$false }
     `$until = (Get-Date).AddSeconds(`$Wait)
     while (`$true) {
         `$up = `$false
@@ -711,7 +769,7 @@ if ($ready) {
   'PASS: ' + (Answer)
   foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -EA SilentlyContinue)) {
     $up = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $p.ParentProcessId) -EA SilentlyContinue
-    if (-not $up -or $up.CommandLine -notlike ('*' + $log + '*')) { continue }
+    if (-not $up -or $up.CreationDate -gt $p.CreationDate -or $up.CommandLine -notlike ('*' + $log + '*')) { continue }
     $class = 'unreadable'
     $proc = Get-Process -Id $p.ProcessId -EA SilentlyContinue
     if (-not $proc) { 'node, pid ' + $p.ProcessId + ', has already gone'; continue }

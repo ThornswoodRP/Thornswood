@@ -19,6 +19,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const GM = path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(GM, 'utf8').replace(/\r\n/g, '\n');
@@ -31,6 +32,7 @@ function yes(what, cond) {
 const kA = src.indexOf('// ==== thornswood asking staff ====');
 const kB = kA < 0 ? -1 : src.indexOf('// ==== end thornswood asking staff ====', kA);
 const block = (kA >= 0 && kB > kA) ? src.slice(kA, kB) : null;
+const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
 yes('the asking staff block is in the gamemode', block !== null);
 
 /*
@@ -44,7 +46,7 @@ function world(rows) {
 }
 const EVERYONE = [[11, 'Aela'], [12, 'Lydia Stormblade'], [13, 'Lydia Brown'], [14, 'Brynjolf'], [15, 'Farkas'], [16, 'Ulfric']];
 const STAFF = { 12: true, 13: true, 14: true, 15: true };
-const fakeMp = {
+const fakeMp = standInEngine({
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -55,7 +57,7 @@ const fakeMp = {
     if (prop === 'worldOrCellDesc') return a.cell;
     return undefined;
   }
-};
+});
 
 let siteReads = 0;
 const trackedFs = Object.assign({}, fs, {readFileSync(file, ...args) {
@@ -65,7 +67,7 @@ const trackedFs = Object.assign({}, fs, {readFileSync(file, ...args) {
 const trackedRequire = name => name === 'fs' ? trackedFs : require(name);
 const g = {};
 const S = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, trackedRequire, g, { log() { } }, URL, Buffer) : null;
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, trackedRequire, g, { log() { } }, URL, Buffer) : null;
 yes('the block hands out its ask', !!(S && typeof S.ask === 'function'));
 
 // No door.json where it runs, so the site answers at once that it was not reached.
@@ -124,7 +126,7 @@ if (S) {
 
   r = report('Ulfric was rude');
   yes('nobody in particular reported: every member of staff is told', r.staff.join(',') === '12,13,14,15');
-  yes('  and the line names who and what', r.said.some(function (s) { return s.pid === 15 && /Aela reported Ulfric: was rude \(at Whiterun\)/.test(s.text); }));
+  yes('  and the line names who and what', r.said.some(function (s) { return s.pid === 15 && /^\[Report\] Aela: Ulfric: was rude \(Whiterun\)$/.test(s.text); }));
 
   world([[11, 'Aela'], [12, 'Lydia Stormblade'], [13, 'Lydia Brown']]);
   r = report('lydia shoved me');
@@ -135,6 +137,23 @@ if (S) {
   r = report('Lydia Stormblade shoved me');
   yes('identical full names never pick the first character by accident',
       r.staff.length === 0 && /more than one person/i.test(r.reply));
+  r = report('#12 shoved me');
+  yes('a number sends the exact ID and excludes only the matching staff character',
+      r.told(12) === 0 && r.told(13) === 1 &&
+      r.said.some(s => s.pid === 14 && s.text.includes('[Report] Aela: #12: shoved me')));
+  r = report('#19 shoved me');
+  yes('an offline number is kept as the subject and its cooldown key',
+      r.said.some(s => s.pid === 14 && s.text.includes('[Report] Aela: #19: shoved me')) &&
+      g.__thornswoodAskSeen.by[11][0]?.about === 'p19');
+  r = report('#11 shoved me');
+  yes('a character cannot report their own number',
+      r.staff.length === 0 && r.reply.includes('That is you'));
+  for (const number of ['#0', '#12x', '#9007199254740993']) {
+    r = report(number + ' shoved me');
+    yes('an invalid number is refused before delivery or cooldown: ' + number,
+        r.staff.length === 0 && r.reply.includes('Nothing was sent') &&
+        siteReads === 0 && g.__thornswoodAskSeen.all.length === 0);
+  }
 
   world([[11, 'Aela'], [12, 'Lydia'], [13, 'Lydia Stormblade'], [14, 'Brynjolf']]);
   r = report('Lydia shoved me');
@@ -145,7 +164,7 @@ if (S) {
   r = report('Lydia Stormblade shoved me', false);
   yes('the longer full name can be reported immediately to the correct staff',
       r.staff.join(',') === '14' &&
-      r.said.some(s => s.pid === 14 && /Aela reported Lydia Stormblade: shoved me/.test(s.text)));
+      r.said.some(s => s.pid === 14 && /^\[Report\] Aela: Lydia Stormblade: shoved me/.test(s.text)));
 }
 
 fs.rmSync(scratch, { recursive: true, force: true });

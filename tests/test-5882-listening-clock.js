@@ -10,8 +10,9 @@
 // never speaks, and every site harness waits on it, or on saying(), the same
 // way (#5831 was the same failure in test-3147-lines). This checks:
 //   1. listening() and saying() set no timer, no harness hands listening() a
-//      time to give up, and no harness counts its own way to a copy's port
-//      or ready line;
+//      time to give up, no harness counts its own way to a copy's port or
+//      ready line, and no PowerShell harness's Wait-OwnLine keeps a clock
+//      (#7874);
 //   2. it resolves with the port a copy said, and what it printed;
 //   3. it rejects, with what the copy printed, when the copy stops first,
 //      and when the copy had already stopped.
@@ -67,6 +68,21 @@ function child(exitCode) {
     }
   }
   yes('no harness waits for a copy to start on a clock of its own (' + counted.join(', ') + ')', counted.length === 0);
+  // The PowerShell harnesses' Wait-OwnLine is the same wait, and kept a
+  // 20 s clock of its own (#7874).
+  const owned = [], timedPs = [];
+  for (const dir of ['tests', path.join('site', 'tests'), path.join('scripts', 'tests')]) {
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => /\.ps1$/.test(n))) {
+      const text = fs.readFileSync(path.join(ROOT, dir, f), 'utf8').replace(/\r\n/g, '\n');
+      const at3 = text.indexOf('function Wait-OwnLine(');
+      if (at3 < 0) continue;
+      owned.push(path.join(dir, f));
+      const own = text.slice(at3, text.indexOf('\n}\n', at3));
+      if (/AddSeconds|AddMilliseconds|\.Wait\(\$|did not say it was listening within/.test(own)) timedPs.push(path.join(dir, f));
+    }
+  }
+  yes('the PowerShell harnesses with a Wait-OwnLine are found (' + owned.length + ')', owned.length >= 4);
+  yes('no Wait-OwnLine keeps a clock of its own (' + timedPs.join(', ') + ')', timedPs.length === 0);
 
   // ---- 2 --------------------------------------------------------------
   let c = child();

@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1-audio-reach-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -160,6 +160,12 @@ function nameFor(reader, speaker) {
   for as long as it kept sending. So reading stops past OWNS_REPLY_MAX, and
   the whole exchange has OWNS_WAIT_MS from the moment it is asked; either is
   unchecked, like anything else unexpected here.
+
+  The reason says when the deadline was due and when it was given up, both
+  counted from the moment of asking by this service's own clock (#9962). A
+  /token answered at 9.5 s instead of 3 s on a busy machine could not say
+  whether the deadline was wrong or this process was not run in time; a
+  timer given up well after it was due is the second.
 */
 const OWNS_REPLY_MAX = 64 * 1024;
 const OWNS_WAIT_MS = 3000;
@@ -168,6 +174,7 @@ function owns(ticket, profileId, then) {
   const mod = /^https:/i.test(SITE) ? require('https') : require('http');
 
   const payload = JSON.stringify({ ticket: ticket, profileId: profileId });
+  const asked = Date.now();
   let done = false;
   let late = null;
   const finish = (v, why) => { if (!done) { done = true; clearTimeout(late); then(v, why || ''); } };
@@ -212,8 +219,10 @@ function owns(ticket, profileId, then) {
     });
   } catch (e) { finish('unchecked', 'could not start the ownership request'); return; }
 
+  const due = Date.now() + OWNS_WAIT_MS;
   late = setTimeout(() => {
-    finish('unchecked', 'ownership request reached its deadline');
+    finish('unchecked', 'ownership request reached its deadline (due at ' + (due - asked) +
+                        ' ms, given up at ' + (Date.now() - asked) + ' ms)');
     req2.destroy();
   }, OWNS_WAIT_MS);
   req2.on('error', () => finish('unchecked', 'ownership request failed in transit'));
@@ -272,6 +281,25 @@ const COMMAND_CAP = 200;
 const COMMAND_REFUSED_EVERY_MS = 10000;
 
 /*
+  AND ONE CONNECTION HOLDS AT MOST ITS SHARE OF IT (#4528).
+
+  The cap was the queue's only limit, so one connection sending slash lines
+  faster than the game server takes them filled all two hundred places, and
+  then every other person's commands and plugin reports were refused for as
+  long as it kept sending. Now a connection with COMMAND_SHARE lines still
+  waiting has its own next one refused, and it is told, so a flood stops at
+  that connection and the rest of the queue stays open to everybody else.
+
+  Twenty is far past what anybody queues: the gamemode takes the queue every
+  second and a half and acknowledges what it ran, and the plugins report a
+  swing once or twice a second, so a person rarely has more than three or
+  four waiting. Only a stopped game server lets one person's lines pile up,
+  and then twenty of them is plenty to run once it is back. It takes ten
+  connections at their share to fill the queue to its cap.
+*/
+const COMMAND_SHARE = 20;
+
+/*
   HOW LONG ONE LINE MAY BE (#2554). A line said to the room is cut at 400
   characters, the cap it always had. A slash line for the game server may be
   longer: the notice board's Make a post sends a title of up to 60
@@ -301,8 +329,32 @@ const JOURNAL_COMMAND_CHARS = 25000;
 // proven says this connection's join token checked out, which the gamemode's
 // staff commands require (#412).
 function commandOut(c) {
-  return { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
-           relay: c.relay === true };
+  const out = { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
+                relay: c.relay === true };
+  if (c.reportChat) out.reportChat = c.reportChat;
+  return out;
+}
+
+// Keep only recent nearby text actually written to this proven game socket.
+// The bounded memory is not a second chat log and is dropped with the socket.
+const REPORT_WINDOW_MS = 120000;
+const REPORT_CHAT_LINES = 20;
+function recentReportChat(peer, now) {
+  if (!peer || !peer.proven || !peer.ws.reportChat) return [];
+  return peer.ws.reportChat.filter(row => row.at <= now && row.at >= now - REPORT_WINDOW_MS).slice(-REPORT_CHAT_LINES);
+}
+function deliverReportChat(recipient, sender, copy, local) {
+  if (!local || !recipient.proven || !sender || !sender.proven || !actorOf(recipient.profileId) || !actorOf(sender.profileId)) {
+    recipient.ws.send(copy); return;
+  }
+  recipient.ws.send(copy, function(written) {
+    if (!written || recipient.ws.closed) return;
+    const row = { at: copy.at, profile: Number(copy.profileId), name: String(copy.name).slice(0,60),
+                  kind: String(copy.kind || 'say').slice(0,20), text: String(copy.text || '').slice(0,400) };
+    const rows = recentReportChat(recipient, Date.now());
+    rows.push(row);
+    recipient.ws.reportChat = rows.slice(-REPORT_CHAT_LINES);
+  });
 }
 
 /*
@@ -398,6 +450,13 @@ function silencedLeft(profileId, now) {
   return until - now;
 }
 
+/* What a silenced person is told when a line of theirs is held back, with the
+   time left as the chat box counts it. */
+function silencedLine(ms) {
+  const left = Math.max(1, Math.ceil(ms / 1000));
+  return 'Silenced: ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left. Not sent.';
+}
+
 /* Staff silence is a moderation tool, so every connection is told, including
    people who are not in earshot: a connection opened earlier still carries
    sound until the microphone is closed and the listener's level is nothing.
@@ -450,34 +509,19 @@ function sweepSilenced(now) {
  */
 const CHAT_DIR = process.env.THORNSWOOD_CHAT_DIR || path.join(HERE, 'chat');
 
-/* HOW MANY DAYS CHAT IS KEPT, AND NEVER FEWER THAN 365 (#4410).
+/* HOW MANY DAYS CHAT IS KEPT: THE PRIVACY PAGE'S 365, AND NO SETTING (#5845).
 
-   This was Number(process.env.THORNSWOOD_CHAT_DAYS || 365), used as it came.
-   Number() turns a word into NaN and a blank into 0, and the prune below
-   deletes every day older than now less this many days, so a value that was
-   not a number, blank, 0 or negative put the cutoff at or past now and the
-   prune at start deleted every day of chat, today's included, with nothing
-   to say why. The privacy page promises 365 days, and staff copy a kept
-   session's chat out of these days inside that time, so a value below 365
-   lost chat early too.
-
-   Now only a whole number of 365 or more is taken, written as digits and
-   nothing else. Anything else keeps 365 and says so in the log once, the
-   value and the days in use, and /health carries the days in use
-   (chatRetention.days). Unset is 365 with nothing said. */
-const CHAT_DAYS_MIN = 365;
-function chatDaysOf(v) {
-  if (v === undefined || v === '') return { days: CHAT_DAYS_MIN, said: '' };
-  const s = String(v).trim();
-  const n = /^\d+$/.test(s) ? Number(s) : NaN;
-  if (Number.isSafeInteger(n) && n >= CHAT_DAYS_MIN) return { days: n, said: '' };
-  return { days: CHAT_DAYS_MIN,
-           said: '[voice] THORNSWOOD_CHAT_DAYS is ' + JSON.stringify(String(v)) + ', which is not a whole number of ' +
-                 CHAT_DAYS_MIN + ' or more, so chat is kept ' + CHAT_DAYS_MIN + ' days' };
-}
-const CHAT_DAYS_READ = chatDaysOf(process.env.THORNSWOOD_CHAT_DAYS);
-const CHAT_DAYS = CHAT_DAYS_READ.days;
-if (CHAT_DAYS_READ.said) console.log(CHAT_DAYS_READ.said);
+   The privacy page says chat is kept for 365 days, then dropped, and that
+   the number comes from the code. It used to come from THORNSWOOD_CHAT_DAYS
+   as well (#4410 took any whole number of 365 or more), so a box with 500
+   in it would have kept chat 135 days past what the page promises, with
+   nothing on the page or in the log to say so. A keeping time the page
+   states is not a box setting: it is this one number, and changing it
+   means changing the page in the same pull request.
+   voice/tests/test-4410-chat-days.js reads the page and holds this to it,
+   and holds that no environment value moves it. /health carries it
+   (chatRetention.days). */
+const CHAT_DAYS = 365;
 
 /* Local time, because every other stamp on this box is local and an evening's
    argument that straddles midnight UTC should not straddle two files. */
@@ -491,6 +535,112 @@ function chatDay(at) {
    typed (#2251): the lock key's /lock used to sit in the log looking typed.
    It is the client's own word, so it labels the line and nothing else: the
    command is logged either way, and run either way. */
+/*
+  A PRIVATE GAME NOTICE, HANDED TO ONE PERSON'S CHAT (/say-targeted, #8797).
+
+  handOff writes the line to every chat connection of the profile and
+  answers how that went: accepted once one write completes, send_failed if
+  connections matched and none completed, no_matching_connection if none
+  matched. Accepted is the socket write, not a line seen on a screen.
+
+  A caller that keeps a cursor (the cart driver told what was taken, #8172)
+  moves it only on accepted, so a reply lost after the write left it unsure,
+  and its next pass asked again and the line arrived twice. So a notice can
+  carry its place in the caller's own record, { stream, seq }: seq numbers
+  the notices of one stream (a cart) in the order the caller makes them, and
+  the notice at seq says everything up to seq. The relay keeps, per profile
+  and stream, the newest seq a write was accepted for, and answers accepted
+  for that seq or an older one without writing it again. The same notice
+  asked again while its first write is still out waits for that write's
+  answer rather than starting a second.
+
+  The record is kept in the chat folder, which the service may write, so a
+  restart between the write and the caller's next pass does not send it
+  again. One number per profile and stream: it never grows with the notices.
+*/
+const NOTICE_FILE = process.env.THORNSWOOD_NOTICE_FILE || path.join(CHAT_DIR, 'notices-told.json');
+const noticesTold = (function () {
+  try {
+    const doc = JSON.parse(fs.readFileSync(NOTICE_FILE, 'utf8'));
+    if (doc && typeof doc === 'object' && !Array.isArray(doc)) return doc;
+  } catch (e) {
+    if (e && e.code !== 'ENOENT') console.log('[voice] could not read ' + NOTICE_FILE + ': ' + e.message);
+  }
+  return {};
+})();
+const noticesOut = new Map();
+
+function noticeOf(n) {
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  if (typeof n.stream !== 'string' || !n.stream.length || n.stream.length > 100) return null;
+  if (!Number.isSafeInteger(n.seq) || n.seq < 0) return null;
+  return { stream: n.stream, seq: n.seq };
+}
+
+function toldUpTo(profileId, stream) {
+  const mine = Object.prototype.hasOwnProperty.call(noticesTold, String(profileId)) ? noticesTold[String(profileId)] : null;
+  if (!mine || !Object.prototype.hasOwnProperty.call(mine, stream)) return -1;
+  return Number.isSafeInteger(mine[stream]) ? mine[stream] : -1;
+}
+
+function markTold(profileId, stream, seq) {
+  if (toldUpTo(profileId, stream) >= seq) return;
+  const key = String(profileId);
+  if (!Object.prototype.hasOwnProperty.call(noticesTold, key)) noticesTold[key] = {};
+  noticesTold[key][stream] = seq;
+  try {
+    if (!fs.existsSync(path.dirname(NOTICE_FILE))) fs.mkdirSync(path.dirname(NOTICE_FILE), { recursive: true });
+    const part = NOTICE_FILE + '.part';
+    fs.writeFileSync(part, JSON.stringify(noticesTold));
+    fs.renameSync(part, NOTICE_FILE);
+  } catch (e) {
+    // The write was accepted and this process still knows it; only a restart
+    // before the caller's next pass would send it again.
+    console.log('[voice] could not write ' + NOTICE_FILE + ': ' + (e && e.message));
+  }
+}
+
+function handOff(profileId, text) {
+  const sockets = [];
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === profileId) sockets.push(p.ws);
+  }
+  if (!sockets.length) return Promise.resolve('no_matching_connection');
+  const out = {
+    t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+    text: text.slice(0, 400), at: Date.now()
+  };
+  return new Promise((resolve) => {
+    let left = sockets.length;
+    let accepted = false;
+    for (const ws of sockets) {
+      ws.send(out, (sent) => {
+        left--;
+        if (accepted) return;
+        if (sent) {
+          accepted = true;
+          resolve('accepted');
+        } else if (!left) {
+          resolve('send_failed');
+        }
+      });
+    }
+  });
+}
+
+function noticeHandOff(profileId, notice, text) {
+  if (toldUpTo(profileId, notice.stream) >= notice.seq) return Promise.resolve('accepted');
+  const key = profileId + '\n' + notice.stream + '\n' + notice.seq;
+  if (noticesOut.has(key)) return noticesOut.get(key);
+  const going = handOff(profileId, text).then((result) => {
+    noticesOut.delete(key);
+    if (result === 'accepted') markTold(profileId, notice.stream, notice.seq);
+    return result;
+  });
+  noticesOut.set(key, going);
+  return going;
+}
+
 function chatWrite(kind, peerId, me, text, via) {
   try {
     if (!fs.existsSync(CHAT_DIR)) fs.mkdirSync(CHAT_DIR, { recursive: true });
@@ -556,13 +706,18 @@ const PLUGIN_REPORTS = [
   /^\/(?:pick|party|trade) refresh$/,
   /^\/racemenu$/,
   /^\/racedown$/,
-  /^\/face done$/,
+  /^\/face done(?: (?:0\.(?:2[5-9]|[3-9]\d)|1\.\d\d|2\.00))?$/,
   /^\/burn [01]$/,
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
-  /^\/tspicks \d+$/,
-  /^\/tspicked [0-9a-f]+$/,
+  // A map marker the game found, by its desc (#9059).
+  /^\/mapfound [0-9a-f]+:[^\s:][^:]*\.es[pml]$/i,
+  // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
+  /^\/favs(?: [+-][0-9a-f]+%3A[A-Za-z0-9%._~!*'()-]+)+$/,
   /^\/furniture look$/,
+  // The rod is in the water, and how the catch game was held (#9809): the
+  // plugin's and the fishing page's own. Cast again and Close are pressed.
+  /^\/fishing (?:cast [0-9a-f]+|finish [0-9a-f]+ \d+-[0-9a-f]+)$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
   // The chest under the crosshair, asked about on a look the same way (#7471).
@@ -597,11 +752,14 @@ function pluginReport(text) {
    command. Every "/line" still goes to the game server: this decides the log
    and nothing else. */
 function commandLogText(me, text, press) {
+  if (/^\/report(?:\s|$)/i.test(text)) return '/report [private player report]';
+  if (/^\/menustaff\s+reports(?:\s|$)/i.test(text)) return '/menustaff reports [private staff request]';
+  if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
+  if (/^\/event-v1(?:\s|$)/i.test(text)) return '/event-v1 [private event action]';
   if (/^\/journal-write-v1(?:\s|$)/i.test(text)) return '/journal-write-v1 [private page]';
-  if (/^\/letter-post-v1(?:\s|$)/i.test(text)) return '/letter-post-v1 [sealed letter]';
   if (press === true && pluginReport(text)) return '';
   if (/^\/joinpass\b/i.test(text)) return '/joinpass [pass]';
   if (/^\/line\s*$/i.test(text) && me && me.inLine) return '';
@@ -686,7 +844,8 @@ chatPrune();
  * in the box and above the head, regardless of the plain chat setting:
  * 1000 units for whispers, 12000 for shouts, and 4000 for the others.
  * Plain lines above the head use 4000 units too. Other slashes, including
- * /roll, are still queued for the game server.
+ * /roll, are still queued for the game server; a /roll asks the chat limit
+ * on its way (#8203).
  */
 function chatRangeOf(v) {
   const s = String(v == null ? '' : v).trim().toLowerCase();
@@ -755,13 +914,14 @@ function hearers(myId, me, reach) {
  * here, as { t: 'caption', text }. This decides who sees it and nothing
  * else: it does not make words out of anything, and it does not keep them.
  *
- * OFF UNLESS THORNSWOOD_CAPTIONS IS on, and /health says which it is. The
+ * ON unless THORNSWOOD_CAPTIONS is off; /health reports the setting. The
  * decisions on #2475 and #4605 are made (18 Oct): the audio never leaves the
  * speaker's PC, your own voice as words is off until you turn it on, seeing
  * other people's is on unless you turn it off, captions are kept nowhere,
  * they reach as far as voice does, and a Voice or a Text mute hides
  * someone's words. The setting is how a server is turned on once the
- * launcher makes words and the game draws them; nothing sends one yet.
+ * launcher makes words (#4605); the game draws them and says the switches
+ * (#7845).
  *
  * NOBODY'S VOICE IS SHOWN UNLESS THEY SAID SO. A person's captions go out
  * only after one of their connections has sent { t: 'captions', share: true }.
@@ -807,7 +967,7 @@ function captionNumber(v, fallback) {
   const n = Number(String(v == null ? '' : v).trim());
   return String(v == null ? '' : v).trim() !== '' && isFinite(n) && n >= 0 ? n : fallback;
 }
-const CAPTIONS = String(process.env.THORNSWOOD_CAPTIONS || '').trim().toLowerCase() === 'on';
+const CAPTIONS = String(process.env.THORNSWOOD_CAPTIONS || 'on').trim().toLowerCase() === 'on';
 const CAPTION_BURST = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_BURST, 3));
 const CAPTION_REFILL_MS = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_REFILL_MS, 1000));
 const CAPTION_TAIL_MS = captionNumber(process.env.THORNSWOOD_CAPTION_TAIL_MS, 2000);
@@ -822,12 +982,34 @@ function captionPrefsOf(profileId) {
 
 function setCaptionPrefs(profileId, msg) {
   const pid = Number(profileId) || 0;
-  if (!pid || !msg) return;
+  if (!pid || !msg) return false;
   const was = captionPrefsOf(pid);
-  captionPrefs.set(pid, {
+  const now = {
     share: typeof msg.share === 'boolean' ? msg.share : was.share,
     see: typeof msg.see === 'boolean' ? msg.see : was.see
-  });
+  };
+  captionPrefs.set(pid, now);
+  return now.share !== was.share || now.see !== was.see;
+}
+
+/*
+  EVERY CONNECTION OF A PROFILE IS TOLD ITS CAPTION CHOICES (#7843). The P
+  switches are in the game, so they come on the game's chat connection, but
+  it is the launcher's voice connection (VoiceSession.cs) that holds the
+  microphone and has to decide whether to make words at all (#4605). It was
+  never told: the choices were kept here by profile and went nowhere. So
+  each of the profile's connections is sent them, with whether captions are
+  on for this service, when they change and whenever one of its connections
+  joins, so a connection that comes after the switch still knows.
+*/
+function tellCaptions(profileId) {
+  const pid = Number(profileId) || 0;
+  if (!pid) return;
+  const c = captionPrefsOf(pid);
+  const said = { t: 'captions', share: c.share, see: c.see, on: CAPTIONS };
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === pid) p.ws.send(said);
+  }
 }
 
 function forgetCaptions(profileId) {
@@ -926,6 +1108,106 @@ function tellMode(me, now) {
   }
 }
 
+/*
+  AUDIO THROUGH THE SERVICE (#4665, option V3, decided 26 Oct).
+
+  Until this, the audio never came here. Every launcher opened its own
+  connection (ICE, DTLS-SRTP) to every person on its roster and sent each
+  of them its voice, and each listener's launcher decided on its own what
+  it played: the range from the speaker's mode and the distance, a
+  personal mute, a staff silence. So everybody in a room was handed
+  everybody's address, a pair whose ICE never met never heard each other,
+  and a listener's own machine was all that stood between them and a
+  voice they should not hear.
+
+  With THORNSWOOD_VOICE_FORWARD=on, a launcher sends each 20 ms Opus packet
+  here instead, on the socket it already holds, as one binary frame:
+
+      up    [0x01] [seq, u16 big endian] [Opus, 1 to 1275 bytes]
+      down  [0x01] [speaker's peer id, u32 big endian] [seq, u16] [Opus]
+
+  and it goes, undecoded and unmixed, only to the connections that may hear
+  it now:
+    - not the speaker's own (any of their connections);
+    - a voice place on both sides, and a connection that carries voice
+      (not a game page whose launcher holds the audio, #1925);
+    - each on the other's roster (hears, #5516);
+    - the same cell, strictly inside the launcher's audible distance for
+      the speaker's mode. Captions and speaking marks reach farther (#10143);
+    - a listener who has not muted the speaker's voice (/voicemute, #4605).
+  Nothing goes from a speaker staff have silenced. A listener's launcher
+  still sets the level and the direction from the positions, as before; it
+  is simply never handed what it may not play.
+
+  At most AUDIO_BURST packets at once and one each AUDIO_REFILL_MS after
+  that, per profile: 50 a second is what a speaker sends, and the allowance
+  is a little over that so a burst from a busy network is not cut. A packet
+  past it is dropped, since a late one is worth nothing, and counted. So is
+  one to a listener whose socket is behind (sendAudio).
+
+  The roster says forward: true while this is on, which is how a launcher
+  knows to send here instead of opening peer connections. With it off, a
+  binary frame is read past as it always was, and nothing changes.
+*/
+const VOICE_FORWARD = String(process.env.THORNSWOOD_VOICE_FORWARD || '').trim().toLowerCase() === 'on';
+const OPUS_MOST = 1275;
+const AUDIO_BURST = 10;
+const AUDIO_REFILL_MS = 18;
+const audioLimit = limiter(AUDIO_BURST, AUDIO_REFILL_MS);
+const audioCounts = { in: 0, out: 0, silenced: 0, tooFast: 0, bad: 0, backed: 0, nobody: 0 };
+
+// VoiceSession.LevelFor returns zero at Quiet, including the edge itself.
+// test-4665-voice-forward reads the launcher's table and checks both sides.
+const AUDIO_METRES = { whisper: 1.7, local: 6, yell: 30 };
+
+/* The connections a packet from me goes to, now. */
+function audioTargets(me) {
+  const pid = Number(me.profileId) || 0;
+  const mode = voiceOf(pid).mode;
+  const reach = (AUDIO_METRES[mode] || AUDIO_METRES.local) * UNITS_PER_METRE;
+  const to = [];
+  for (const [, p] of peers) {
+    const them = Number(p.profileId) || 0;
+    if (!them || them === pid) continue;
+    if (!hasVoice(p) || p.voice === false) continue;
+    if (!hears(p, me) || !hears(me, p)) continue;
+    if (voiceBlocked(them, pid)) continue;
+    if (!inSpeech(pid, them, reach, false)) continue;
+    to.push(p);
+  }
+  return to;
+}
+
+/* Why a packet went nowhere, or '' when it went to somebody. */
+function forwardAudio(me, body, now) {
+  audioCounts.in++;
+  if (!me || !hasVoice(me) || me.voice === false || body.length < 4 || body.length > 3 + OPUS_MOST || body[0] !== 0x01) {
+    audioCounts.bad++;
+    return 'bad';
+  }
+  const pid = Number(me.profileId) || 0;
+  if (silencedLeft(pid, now)) { audioCounts.silenced++; return 'silenced'; }
+  const b = bucketFor(audioLimit, me, now);
+  if (b.tokens < 1) { audioCounts.tooFast++; return 'too fast'; }
+  b.tokens -= 1;
+  const to = audioTargets(me);
+  if (!to.length) { audioCounts.nobody++; return 'nobody'; }
+  // One frame for everybody: FIN + binary, the length, the speaker's peer
+  // id, and the seq and Opus as they came.
+  const len = 4 + body.length;
+  const head = len < 126 ? 2 : 4;
+  const out = Buffer.allocUnsafe(head + len);
+  out[0] = 0x82;
+  if (head === 2) { out[1] = len; } else { out[1] = 126; out.writeUInt16BE(len, 2); }
+  out[head] = 0x01;
+  out.writeUInt32BE(Number(me.ws.peer) >>> 0, head + 1);
+  body.copy(out, head + 5, 1);
+  for (const p of to) {
+    if (p.ws.sendAudio(out)) audioCounts.out++;
+  }
+  return '';
+}
+
 /* The connections a caption from me goes to. */
 function captionTargets(me, reach, now) {
   const pid = Number(me.profileId) || 0;
@@ -985,10 +1267,12 @@ function relayCaption(me, raw, now) {
  * with it.
  *
  * SAID LINES AND EMOTES, NOT COMMANDS. What reaches other people asks: a
- * typed line, a /me, /do, /w, /s or /ooc, and an emote from the wheel, all
- * from the one bucket (#4466: an emote asked nothing and was a free-text
- * line over the head as often as a socket liked). A command is asked after
- * the slash branch, never before.
+ * typed line, a /me, /do, /w, /s or /ooc, an emote from the wheel, and a
+ * /roll or /r, all from the one bucket (#4466: an emote asked nothing and was
+ * a free-text line over the head as often as a socket liked; #8203: a roll
+ * asked nothing, though the gamemode tells it to everybody near). Any other
+ * command is never asked, and a roll is asked inside the slash branch, by
+ * its first word alone (headlines.roomCommand), never ahead of the branch.
  * The plugins report gameplay down this same socket as slash lines: /chopped
  * on every fall of the axe, /place as somebody walks about, /burn, the
  * journal, the party and the trade window. A limit ahead of that branch
@@ -1287,11 +1571,28 @@ class FrameInput {
   }
 }
 
+/*
+  THE MOST ONE MESSAGE MAY HOLD, in bytes, whether it comes as one frame or
+  as several (#5518). RFC 6455 section 5.4 lets a message be split into a
+  first frame and continuation frames, and the limit is on what the pieces
+  add up to, so splitting a message is no way past it. A message over it is
+  refused with 1009, "message too big" (section 7.4.1), as soon as a frame's
+  length says it would be, before its bytes are waited for or held.
+*/
+const MESSAGE_LIMIT = 1000000;
+
 class Sock {
   constructor(socket) {
     this.socket = socket;
     this.buf = new FrameInput();
+    // The pieces of a message that came split across frames, until its last
+    // piece (the one with FIN set) comes: { op, parts, size }, or null when
+    // no message is part way in. See the note in feed.
+    this.pending = null;
     this.onmessage = null;
+    // One Opus packet a speaker sent, as a binary frame (#4665, AUDIO
+    // THROUGH THE SERVICE). Set only while forwarding is on.
+    this.onaudio = null;
     this.onclose = null;
     this.closed = false;
     // True from a write that returned false until the socket drains.
@@ -1312,6 +1613,9 @@ class Sock {
     this.rxBytes = 0; this.txBytes = 0;
     this.pingTx = 0; this.pongRx = 0;
     this.appPingRx = 0; this.appPongTx = 0;
+    this.controlPongAt = null; this.appPingAt = null;
+    this.controlPingWrite = { enqueueAt: null, writeAt: null, queueBytes: null, written: 0, failed: 0 };
+    this.appPongWrite = { enqueueAt: null, writeAt: null, queueBytes: null, written: 0, failed: 0 };
     this.errorCode = '';
     this.closeCode = 0;
     live.add(this);
@@ -1345,18 +1649,35 @@ class Sock {
   /* A ping frame: FIN, opcode 9, no body. See the note over `live`. */
   ping() {
     if (this.closed) return;
-    try { this.pingTx++; this.write(Buffer.from([0x89, 0])); } catch (e) { this.close('write'); }
+    try { this.pingTx++; this.writeHeartbeat(Buffer.from([0x89, 0]), this.controlPingWrite); }
+    catch (e) { this.close('write'); }
+  }
+
+  // Node's callback confirms a local write, not delivery to the peer.
+  writeHeartbeat(buf, trace, done) {
+    trace.enqueueAt = performance.now();
+    trace.queueBytes = this.socket.writableLength;
+    try {
+      this.write(buf, (err) => {
+        if (err) trace.failed++;
+        else { trace.written++; trace.writeAt = performance.now(); }
+        if (done) done(err);
+      });
+    } catch (e) {
+      trace.failed++;
+      throw e;
+    }
   }
 
   /* Where what socket.write says is heard. See the note over QUEUE_CEILING.
      Corked for the rest of this turn: see the note over corked. */
-  write(buf) {
+  write(buf, done) {
     if (!corked.has(this)) {
       corked.add(this);
       this.socket.cork();
       if (!uncorkDue) { uncorkDue = true; setImmediate(uncorkAll); }
     }
-    if (this.socket.write(buf) === false) { this.backed = true; this.uncork(); }
+    if (this.socket.write(buf, done) === false) { this.backed = true; this.uncork(); }
     this.txAt = performance.now(); this.txBytes += buf.length;
     const queued = this.socket.writableLength;
     if (queued > QUEUE_CEILING) {
@@ -1367,19 +1688,41 @@ class Sock {
     }
   }
 
-  send(obj) {
-    if (this.closed) return;
+  send(obj, done) {
+    const finish = done && ((sent) => {
+      if (!done) return;
+      const callback = done;
+      done = undefined;
+      callback(sent);
+    });
+    if (this.closed) { if (finish) finish(false); return; }
     // A roster held back while this socket was backed goes out first, so
     // every message still arrives after the roster that was current when it
     // was sent, as it did before rosters were held back. Counted, so a
     // harness can tell this from a drain having sent it already.
     if (this.latest) rostersAhead++;
     this.flushLatest();
-    if (this.closed) return;
+    if (this.closed) { if (finish) finish(false); return; }
     try {
-      if (obj.t === 'pong') this.appPongTx++;
-      this.write(frame(JSON.stringify(obj)));
-    } catch (e) { this.close('write'); }
+      const buf = frame(JSON.stringify(obj));
+      const complete = finish && ((err) => finish(!err));
+      if (obj.t === 'pong') {
+        this.appPongTx++;
+        this.writeHeartbeat(buf, this.appPongWrite, complete);
+      } else this.write(buf, complete);
+    } catch (e) {
+      this.close('write');
+      if (finish) finish(false);
+    }
+  }
+
+  /* For audio only (#4665): skipped while backed, and counted. A voice
+     packet is worth nothing late, and the next one is 20 ms away. */
+  sendAudio(buf) {
+    if (this.closed) return false;
+    if (this.backed) { audioCounts.backed++; return false; }
+    try { this.write(buf); } catch (e) { this.close('write'); return false; }
+    return true;
   }
 
   /* For the position tick only: skipped while backed, and counted. Says
@@ -1443,13 +1786,26 @@ class Sock {
 
   summary(reason) {
     const now = performance.now();
+    const age = (at) => at === null ? null : Math.round(now - at);
+    const write = (trace) => ({ enqueueAgeMs: age(trace.enqueueAt), writeAgeMs: age(trace.writeAt),
+      queueBytes: trace.queueBytes, written: trace.written, failed: trace.failed });
     console.log(JSON.stringify({ event: 'voice_socket_closed', reason, peer: this.peer,
       ageMs: Math.round(now - this.startedAt), rxAgeMs: Math.round(now - this.rxAt),
       txAgeMs: Math.round(now - this.txAt), pingTx: this.pingTx, pongRx: this.pongRx,
       appPingRx: this.appPingRx, appPongTx: this.appPongTx,
       rxBytes: this.rxBytes, txBytes: this.txBytes, queuedBytes: this.socket.writableLength,
       backed: this.backed, previousTickLagMs: pingLoopLag,
-      sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode }));
+      sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode,
+      heartbeat: { controlPing: write(this.controlPingWrite), appPong: write(this.appPongWrite),
+        controlPongReadAgeMs: age(this.controlPongAt), appPingReadAgeMs: age(this.appPingAt) } }));
+  }
+
+  /* A close frame carrying code, then the socket closed. For a frame this
+     service will not read: 1002 a protocol error, 1009 a message too big
+     (RFC 6455 section 7.4.1). */
+  refuse(code, reason) {
+    this.socket.write(Buffer.from([0x88, 2, code >> 8, code & 0xff]));
+    this.close(reason);
   }
 
   close(reason = 'closed') {
@@ -1484,7 +1840,7 @@ class Sock {
       if (this.buf.length < 2) return;
       const head = this.buf.peek(2);
       const b0 = head[0], b1 = head[1];
-      const op = b0 & 0x0f;
+      let op = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
       /*
         A frame from the client that is not masked ends the connection
@@ -1495,19 +1851,32 @@ class Sock {
         their own (voice/tests/test-backpressure.js, voice/tests/test-keepalive.js), so
         nothing that talks to this service sends one.
       */
-      if (!masked) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea]));   // FIN+close, len 2, 1002
-        this.close('protocol');
-        return;
-      }
+      if (!masked) { this.refuse(1002, 'protocol'); return; }
+      /*
+        A frame this service cannot read ends the connection with 1002
+        (#5518), the way an unmasked one does. RFC 6455 section 5.2: the RSV
+        bits "MUST be 0 unless an extension is negotiated", and none is, and
+        "if an unknown opcode is received, the receiving endpoint MUST _Fail
+        the WebSocket Connection_". Both used to be read past, so the frame
+        went without a word and the connection stayed open.
+
+        A control frame (close, ping, pong) is one whole frame of at most 125
+        bytes (section 5.5). A ping of any other shape used to be refused
+        here already, before it could be echoed as a pong; a close or a pong
+        of that shape is the same error.
+
+        A message split across frames (section 5.4) is a first frame, text or
+        binary, with FIN clear, then continuation frames (opcode 0), the last
+        with FIN set; control frames may come between them, but no other
+        message may start until it ends. So a continuation with no message
+        part way in, or a new text or binary frame while one is, is the same
+        error.
+      */
+      if ((b0 & 0x70) !== 0 || (op > 0x2 && op < 0x8) || op > 0xa) { this.refuse(1002, 'protocol'); return; }
+      const fin = (b0 & 0x80) !== 0;
       let len = b1 & 0x7f;
-      // A control PING is one whole frame with at most125bytes (RFC6455§5.5).
-      // Reject invalid shapes before echoing them as a control PONG.
-      if (op === 0x9 && (!(b0 & 0x80) || len > 125)) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea])); // protocol error1002
-        this.close('protocol');
-        return;
-      }
+      if (op >= 0x8 && (!fin || len > 125)) { this.refuse(1002, 'protocol'); return; }
+      if (op === 0x0 ? !this.pending : op <= 0x2 && this.pending) { this.refuse(1002, 'protocol'); return; }
 
       let off = 2;
 
@@ -1517,9 +1886,13 @@ class Sock {
       } else if (len === 127) {
         if (this.buf.length < 10) return;
         const big = this.buf.peek(10).readBigUInt64BE(2);
-        if (big > 1000000n) { this.close('frame_limit'); return; }
+        // Read as a BigInt first: a length past 2^53 is not a whole Number.
+        if (big > BigInt(MESSAGE_LIMIT)) { this.refuse(1009, 'frame_limit'); return; }
         len = Number(big); off = 10;
       }
+      // What this frame and the pieces before it of the same message come
+      // to (#5518). See the note over MESSAGE_LIMIT.
+      if ((op === 0x0 ? this.pending.size : 0) + len > MESSAGE_LIMIT) { this.refuse(1009, 'frame_limit'); return; }
 
       // Every frame here is masked: one that is not has closed it above.
       if (this.buf.length < off + 4 + len) return;
@@ -1568,7 +1941,7 @@ class Sock {
       if (op === 0x9) {
         if (!this.backed) {
           try {
-            // §5.5.3: the reply carries identical application bytes.
+            // Â§5.5.3: the reply carries identical application bytes.
             const pong = Buffer.allocUnsafe(2 + body.length);
             pong[0] = 0x8a; pong[1] = body.length;
             body.copy(pong, 2);
@@ -1579,13 +1952,56 @@ class Sock {
       }
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
-      if (op === 0xa) { this.pongRx++; continue; }
+      if (op === 0xa) { this.pongRx++; this.controlPongAt = performance.now(); continue; }
+
+      /*
+        A text or binary message, whole: one frame with FIN set, or the
+        pieces of one put back together once its last piece is in (#5518).
+        Before, FIN was never read: the first piece of a split text message
+        was parsed as JSON on its own and dropped when that failed, and every
+        continuation frame was read past as not text, so the message was
+        lost without a word. The pieces are this socket's own bytes (see the
+        note over FrameInput), so they are held as they are and copied once,
+        into the whole message, when the last one comes.
+      */
+      let message = body;
+      if (op === 0x0) {
+        const held = this.pending;
+        held.parts.push(body); held.size += body.length;
+        if (!fin) continue;
+        this.pending = null;
+        op = held.op;
+        message = Buffer.concat(held.parts, held.size);
+      } else if (!fin) {
+        this.pending = { op, parts: [body], size: body.length };
+        continue;
+      }
+
+      /*
+        A binary frame is one Opus packet a speaker sent (#4665). It is
+        handed on here, in this same turn, and forwardAudio copies what it
+        passes on into a frame of its own before it returns. With forwarding
+        off there is no onaudio and it is read past, as every binary frame
+        was before.
+      */
+      if (op === 0x2) {
+        if (this.onaudio) {
+          try {
+            this.onaudio(message);
+          } catch (e) {
+            console.log('[voice] closed a connection whose audio could not be handled: ' + (e && e.stack || e));
+            this.close('handler');
+            return;
+          }
+        }
+        continue;
+      }
       if (op !== 0x1) continue;                         // only text is used
 
       let msg = null;
-      try { msg = JSON.parse(body.toString('utf8')); } catch (e) { continue; }
+      try { msg = JSON.parse(message.toString('utf8')); } catch (e) { continue; }
       if (!msg || !this.onmessage) continue;
-      if (msg.t === 'ping') this.appPingRx++;
+      if (msg.t === 'ping') { this.appPingRx++; this.appPingAt = performance.now(); }
       /*
         A fault in handling one message costs that one socket (#4206). It
         used to leave the process, and every socket in the room went with
@@ -1657,15 +2073,74 @@ function cleanMode(v) {
   carries voice (#1925, over roster).
 */
 const SDP_TYPES = ['offer', 'answer', 'pranswer'];
+
+/*
+  AND HOW MUCH OF IT, HOW FAST (#4532).
+
+  Signalling was passed on at any size up to the one-megabyte frame and at
+  any rate, and everything sent to a page waits in that page's own queue.
+  So one connection could aim a burst of near-megabyte offers at one person
+  and fill their queue past QUEUE_CEILING, and the service closed the
+  person who was sent them, voice or the game's chat socket, while the one
+  sending stayed. Now the limits are on the sender:
+
+  An offer or answer may be SIGNAL_SDP_CHARS long. A real one, audio only,
+  is two to six thousand characters from a browser or the launcher, so
+  32,768 leaves room for every candidate written into it. A candidate line
+  may be SIGNAL_CANDIDATE_CHARS; a real one is about two hundred. One past
+  either goes nowhere.
+
+  And what one profile's connections pass on comes out of one allowance
+  (bucketFor, as the chat limit does, so a reconnect finds the one it left),
+  counted in SIGNAL_UNIT bytes: SIGNAL_BURST units (512 KB) at once, then
+  one every SIGNAL_REFILL_MS (about 32 KB a second). Joining a room of
+  sixty in reach is about sixty offers of a few kilobytes and a few
+  candidates each, some 400 KB, inside the burst. The burst is half of
+  QUEUE_CEILING, and the most one position message can be is about 200 KB,
+  so one sender can no longer fill anybody's queue. Past it, the sender's
+  signalling goes nowhere until the allowance comes back, and the service
+  log says so once for each time it runs out.
+*/
+const SIGNAL_SDP_CHARS = 32768;
+const SIGNAL_CANDIDATE_CHARS = 1024;
+const SIGNAL_UNIT = 512;
+// Settable like the chat limit, and for the same reason. voice/tests/
+// test-backpressure.js sets it high to reach QUEUE_CEILING from one sender,
+// which is what it measures; test-4532-signal-flood.js holds this one.
+const SIGNAL_BURST = Number(process.env.THORNSWOOD_SIGNAL_BURST) || 1024;
+const SIGNAL_REFILL_MS = 16;
+const signalLimit = limiter(SIGNAL_BURST, SIGNAL_REFILL_MS);
+
+/* Whether this signalling message, cost units of it, may go. */
+function signalAllow(me, peerId, cost, now) {
+  const b = bucketFor(signalLimit, me, now);
+  if (b.tokens >= cost) {
+    b.tokens -= cost;
+    me.signalSlowed = false;
+    return true;
+  }
+  if (!me.signalSlowed) {
+    me.signalSlowed = true;
+    console.log('[voice] held back signalling from peer ' + peerId + ' (profile ' + me.profileId + '): more than ' +
+                (SIGNAL_BURST * SIGNAL_UNIT / 1024) + ' KB at once, or more than ' + SIGNAL_UNIT +
+                ' bytes every ' + SIGNAL_REFILL_MS + 'ms');
+  }
+  return false;
+}
+
 function signal(msg) {
   const to = pageNumber(msg.to);
   if (msg.t === 'sdp') {
     const d = msg.sdp;
     if (!d || typeof d !== 'object' || SDP_TYPES.indexOf(d.type) === -1 || typeof d.sdp !== 'string') return null;
+    if (d.sdp.length > SIGNAL_SDP_CHARS) return null;
     return { t: 'sdp', to: to, sdp: { type: d.type, sdp: d.sdp } };
   }
   const c = msg.candidate;
   if (!c || typeof c !== 'object' || typeof c.candidate !== 'string') return null;
+  if (c.candidate.length > SIGNAL_CANDIDATE_CHARS) return null;
+  if (typeof c.sdpMid === 'string' && c.sdpMid.length > 64) return null;
+  if (typeof c.usernameFragment === 'string' && c.usernameFragment.length > 256) return null;
   const out = { candidate: c.candidate };
   if (typeof c.sdpMid === 'string' || c.sdpMid === null) out.sdpMid = c.sdpMid;
   if (Number.isInteger(c.sdpMLineIndex) || c.sdpMLineIndex === null) out.sdpMLineIndex = c.sdpMLineIndex;
@@ -1806,7 +2281,8 @@ function sendRoster() {
     const list = lists.get(key);
     p.inRoom = voice;
     if (list === p.rosterSent) continue;
-    if (!frames.has(key)) frames.set(key, frame('{"t":"peers","peers":' + list + ',"iceServers":' + JSON.stringify(ice) + '}'));
+    if (!frames.has(key)) frames.set(key, frame('{"t":"peers","peers":' + list + ',"iceServers":' + JSON.stringify(ice) +
+                                                (VOICE_FORWARD ? ',"forward":true' : '') + '}'));
     p.ws.sendLatest(frames.get(key));
     p.rosterSent = list;
   }
@@ -1856,8 +2332,10 @@ function onJoin(ws, msg, profileId) {
 
   ws.send({ t: 'welcome', peer: id, profileId: profileId });
   if (profileId && silencedLeft(profileId, Date.now())) {
-    ws.send({ t: 'hush', profileId: profileId, on: true });
+    ws.send({ t: 'hush', profileId: profileId, on: true, remainingMs: silencedLeft(profileId, Date.now()) });
   }
+  // Its caption choices, to every connection of the profile (#7843).
+  tellCaptions(profileId);
   // A profile already in the world takes its voice place (#3570): this
   // socket joins the room, and the roster naming it goes out this turn.
   if (voiced.has(profileId)) announce();
@@ -1895,13 +2373,13 @@ function actorOf(profileId) {
 
 /* Same cell, then a straight line. The speaker is always inside their own
    reach, so they see the line above their own head. */
-function inSpeech(aPid, bPid, reach) {
+function inSpeech(aPid, bPid, reach, includeEdge = true) {
   if (Number(aPid) && Number(aPid) === Number(bPid)) return true;
   const now = Date.now();
   const a = positions.get(Number(aPid) || 0);
   const b = positions.get(Number(bPid) || 0);
   if (!a || !b || now - a.at > STALE_MS || now - b.at > STALE_MS) return false;
-  return headlines.sameCellWithin(a, b, reach);
+  return headlines.sameCellWithin(a, b, reach, includeEdge);
 }
 
 function snapshot() {
@@ -2125,7 +2603,7 @@ const movedTimer = setInterval(() => {
   THIS MACHINE, AND NOT SOMETHING CADDY CARRIED IN (#1797).
 
   The gamemode's routes (/positions, /commands, /commands/ack, /silenced,
-  /textmute, /say) are kept to the gamemode by asking whether the socket
+  /textmute, /say, /say-targeted) are kept to the gamemode by asking whether the socket
   came from loopback. Caddy carries https://thornswood.net/voice/ and
   /voice-dev/ to this service from 127.0.0.1, so everything it forwarded
   passed that test too: on 5 Oct a POST from outside to
@@ -2556,8 +3034,8 @@ function spendToken(raw, now) {
   timestamp and the password is an HMAC of it. Nobody gets a standing password
   to a relay, which matters because that relay would carry their bandwidth bill.
 
-  A plain username and password are supported too, for a service that does not
-  do the REST scheme, but the ephemeral one is better and is what to prefer.
+  A shared key is required to offer TURN. Fixed logins do not expire, so
+  the service never includes them in its ICE list (#5519).
 */
 const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
 /*
@@ -2574,11 +3052,10 @@ const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
   folder on the VPS, put there by hand, and is read once at start. The
   variable still wins when it is set.
 
-  No file, which is every box today, changes nothing: nothing is logged, /ice
-  answers the same bytes, and /health the same fields, with only the build name
-  moved so an install can tell this copy is the one running.
-  voice/tests/test-turn-key.js holds it to that. The key itself is never logged,
-  only where it was read from.
+  An absent file does not log a file error. Without a key from either source,
+  a configured relay URL is ignored and warned about at startup. Without a URL,
+  the service offers STUN only. The key itself is never logged, only where it
+  was read from. voice/tests/test-turn-key.js checks the file handling.
 
   Written by hand on Windows, so it may arrive as UTF-16 with a byte order
   mark, which is what Windows PowerShell's > and Out-File write, or as UTF-8
@@ -2614,9 +3091,11 @@ if (TURN_SECRET && !TURN_SECRET_SET) {
   console.log('[voice] relay key read from ' + TURN_KEY_FILE +
               (TURN_URL ? '' : ', but THORNSWOOD_TURN_URL is not set, so no relay is offered'));
 }
-const TURN_USER = String(process.env.THORNSWOOD_TURN_USER || '').trim();
-const TURN_PASS = String(process.env.THORNSWOOD_TURN_PASS || '').trim();
 const TURN_TTL = Number(process.env.THORNSWOOD_TURN_TTL || 3600) || 3600;
+const TURN_MODE = TURN_URL ? (TURN_SECRET ? 'ephemeral' : 'MISCONFIGURED') : 'none';
+if (TURN_MODE === 'MISCONFIGURED') {
+  console.log('[voice] THORNSWOOD_TURN_URL is set but no credentials can be issued without a relay key, so it is being ignored');
+}
 
 // The public STUN that has always been here. Kept as the floor so that a box
 // with nothing configured behaves exactly as it does today.
@@ -2624,23 +3103,14 @@ const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 function iceServers() {
   const list = STUN.slice();
-  if (!TURN_URL) return list;
+  if (TURN_MODE !== 'ephemeral') return list;
   const urls = TURN_URL.split(',').map((s) => s.trim()).filter(Boolean);
-  if (TURN_SECRET) {
-    // coturn's use-auth-secret scheme: username is <expiry unix seconds>, and
-    // the password is base64 of HMAC-SHA1 over that username.
-    const until = Math.floor(Date.now() / 1000) + TURN_TTL;
-    const user = String(until);
-    const pass = crypto.createHmac('sha1', TURN_SECRET).update(user).digest('base64');
-    list.push({ urls: urls, username: user, credential: pass });
-  } else if (TURN_USER && TURN_PASS) {
-    list.push({ urls: urls, username: TURN_USER, credential: TURN_PASS });
-  } else {
-    // A relay nobody can authenticate to is worse than none: the browser spends
-    // its gathering time on it and gives up. Say so rather than serving it.
-    console.log('[voice] THORNSWOOD_TURN_URL is set but no credentials are, so it is being ignored');
-    return list;
-  }
+  // coturn's use-auth-secret scheme: username is <expiry unix seconds>, and
+  // the password is base64 of HMAC-SHA1 over that username.
+  const until = Math.floor(Date.now() / 1000) + TURN_TTL;
+  const user = String(until);
+  const pass = crypto.createHmac('sha1', TURN_SECRET).update(user).digest('base64');
+  list.push({ urls: urls, username: user, credential: pass });
   return list;
 }
 
@@ -2772,6 +3242,32 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /*
+    Who is speaking now, for the site's live page for staff (#9079), which
+    asks it on this box. Loopback only, like the gamemode's routes, so a
+    request Caddy carried in is refused: who is talking right now is staff's
+    to see and nobody else's. One row a profile with an open microphone, on
+    any of its connections, with the name the position feed gave it and how
+    loudly it speaks; silenced says the service is holding it back.
+  */
+  if (req.method === 'GET' && route === '/speakers') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    const now = Date.now();
+    const seen = new Set();
+    const speakers = [];
+    for (const [, p] of peers) {
+      const pid = Number(p.profileId) || 0;
+      if (!pid || !p.talking || seen.has(pid)) continue;
+      seen.add(pid);
+      const at = positions.get(pid);
+      speakers.push({ profileId: pid, name: String((at && at.name) || ''), mode: String(p.mode || 'local'),
+                      silenced: silencedLeft(pid, now) > 0 });
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ speakers: speakers, at: now }));
+    return;
+  }
+
   // /choose, /choices and /claimed lived here until 20 September: the
   // launcher's creation choice, waiting for the gamemode to collect it. Gone
   // with the launcher's selector; the picks ride the command queue below.
@@ -2833,7 +3329,7 @@ const server = http.createServer((req, res) => {
       for (const pid of silenced.keys()) {
         const clear = { t: 'headclear', profileId: pid };
         const hush = { t: 'hush', profileId: Number(pid), on: true };
-        for (const [, p] of peers) { p.ws.send(clear); p.ws.send(hush); }   // see tellHush
+        for (const [, p] of peers) { p.ws.send(clear); p.ws.send(Number(p.profileId) === pid ? { ...hush, remainingMs: silencedLeft(pid, now) } : hush); }   // see tellHush
       }
       for (const pid of before) {
         if (!silenced.has(pid)) tellHush(pid, false);
@@ -2880,6 +3376,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
@@ -2888,6 +3385,29 @@ const server = http.createServer((req, res) => {
         }
       }
       res.writeHead(204).end();
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && route === '/say-targeted') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    readBody(req, res, 4000, (doc) => {
+      const profileId = doc.profileId;
+      if (!Number.isSafeInteger(profileId) || profileId <= 0 ||
+          typeof doc.text !== 'string' || !doc.text.length) {
+        res.writeHead(400).end('need profile and text');
+        return;
+      }
+      const notice = doc.notice == null ? null : noticeOf(doc.notice);
+      if (doc.notice != null && !notice) {
+        res.writeHead(400).end('a notice is { stream, seq }');
+        return;
+      }
+      function answer(result) {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result }));
+      }
+      if (!notice) { handOff(profileId, doc.text).then(answer); return; }
+      noticeHandOff(profileId, notice, doc.text).then(answer);
     });
     return;
   }
@@ -2977,7 +3497,7 @@ const server = http.createServer((req, res) => {
                             uptimeSeconds: Math.round(process.uptime()),
                             startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
                             bind: BIND,
-                            turn: TURN_URL ? (TURN_SECRET ? 'ephemeral' : (TURN_USER ? 'static' : 'MISCONFIGURED')) : 'none',
+                            turn: TURN_MODE,
                             chatRange: CHAT_RANGE,
                             peers: peers.size, tracked: positions.size,
                             most: MOST, people: voiced.size, refusedFull: refusedFull,
@@ -2992,7 +3512,12 @@ const server = http.createServer((req, res) => {
                             captions: { on: CAPTIONS, sent: captionCounts.sent, dropped: captionCounts.dropped,
                                         tailMs: CAPTION_TAIL_MS, burst: CAPTION_BURST, refillMs: CAPTION_REFILL_MS,
                                         reach: CAPTION_REACH || 'voice' },
-                            rostersAhead: rostersAhead }));
+                            rostersAhead: rostersAhead,
+                            // Audio through the service (#4665): on or off, and where each packet went.
+                            voiceForward: { on: VOICE_FORWARD, burst: AUDIO_BURST, refillMs: AUDIO_REFILL_MS,
+                                            in: audioCounts.in, out: audioCounts.out, silenced: audioCounts.silenced,
+                                            tooFast: audioCounts.tooFast, bad: audioCounts.bad, backed: audioCounts.backed,
+                                            nobody: audioCounts.nobody } }));
     return;
   }
 
@@ -3157,8 +3682,15 @@ server.on('upgrade', (req, socket, head) => {
   const ws = new Sock(socket);
   holdFor(proven);
   let myId = 0;
-  // When this connection was last told the command queue is full.
+  // When this connection was last told its command was refused, for a full
+  // queue or for its own share of it.
   let refusedAt = 0;
+
+  // Audio, only while forwarding is on (#4665), and only after the join:
+  // a packet from a connection that has not joined is nobody's.
+  if (VOICE_FORWARD) {
+    ws.onaudio = (body) => { forwardAudio(myId ? peers.get(myId) : null, body, Date.now()); };
+  }
 
   ws.onmessage = (msg) => {
     // One join per connection, as the profile its token proved. A second
@@ -3211,6 +3743,10 @@ server.on('upgrade', (req, socket, head) => {
       if (!hears(me, to) || !hears(to, me)) return;
       const out = signal(msg);
       if (!out) return;
+      // On the sender's allowance, before anything reaches the other's
+      // queue. See AND HOW MUCH OF IT, HOW FAST.
+      const cost = Math.max(1, Math.ceil(JSON.stringify(out).length / SIGNAL_UNIT));
+      if (!signalAllow(me, myId, cost, Date.now())) return;
       out.from = myId;
       to.ws.send(out);
       return;
@@ -3271,7 +3807,7 @@ server.on('upgrade', (req, socket, head) => {
     // see other people's (#2475). See captions, above.
     if (msg.t === 'captions') {
       const me = peers.get(myId);
-      if (me) setCaptionPrefs(me.profileId, msg);
+      if (me && setCaptionPrefs(me.profileId, msg)) tellCaptions(me.profileId);
       return;
     }
 
@@ -3293,10 +3829,8 @@ server.on('upgrade', (req, socket, head) => {
       if (hush) {
         if (me && (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS)) {
           me.hushTold = Date.now();
-          const mins = Math.max(1, Math.ceil(hush / 60000));
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                    text: 'Staff have silenced you for another ' + mins +
-                          (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                    text: silencedLine(hush) });
         }
         return;
       }
@@ -3363,14 +3897,6 @@ server.on('upgrade', (req, socket, head) => {
           text:'That page request is too long. It was not sent to the game server; keep your unsaved draft.'});
         return;
       }
-      // A malformed private opcode is refused before either speech or logging.
-      // Oversized new requests are never cut into a possibly different letter.
-      if (/^\s+\/letter-post-v1(?:\s|$)/i.test(rawCommand) ||
-          (/^\/letter-post-v1(?:\s|$)/i.test(rawCommand) && rawCommand.length > COMMAND_CHARS)) {
-        ws.send({t:'chat',from:0,profileId:0,name:'Thornswood',at:Date.now(),
-          text:'That letter request is invalid or too long. It was not sent; keep your draft.'});
-        return;
-      }
       const long = exactJournal ? rawCommand : rawCommand.slice(0, COMMAND_CHARS);
       const text = (long.charAt(0) === '/' && !headlines.floatLine(long)) ? long : long.slice(0, SAID_CHARS);
       if (!text) return;
@@ -3390,10 +3916,8 @@ server.on('upgrade', (req, socket, head) => {
           chatWrite('silenced', myId, me, text);
           if (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS) {
             me.hushTold = Date.now();
-            const mins = Math.max(1, Math.ceil(hush / 60000));
             ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                      text: 'Staff have silenced you for another ' + mins +
-                            (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                      text: silencedLine(hush) });
           }
           return;
         }
@@ -3407,15 +3931,19 @@ server.on('upgrade', (req, socket, head) => {
         };
         const heard = hearers(myId, me, floated.reach);
         const targets = heard ? heard.to : [me].filter(Boolean);
-        let sent = 0;
+        // Who heard it is other people who were sent it (#4813): not the
+        // speaker's own second connection (the game's chat and the
+        // launcher's voice page are both theirs), and not anybody who has
+        // the speaker's text off, who is sent nothing.
+        const others = new Set();
         for (const p of targets) {
           if (!p || !p.ws) continue;
           if (p !== me && textBlocked(p.profileId, out.profileId)) continue;
           // The speaker's name as this reader knows it (#7476).
-          p.ws.send(Object.assign({}, out, { name: nameFor(p, me) }));
-          sent++;
+          deliverReportChat(p,me,Object.assign({},out,{name:nameFor(p,me)}),!!(heard&&heard.placed&&inSpeech(me.profileId,p.profileId,floated.reach)));
+          if (Number(p.profileId) !== Number(out.profileId)) others.add(Number(p.profileId));
         }
-        if (sent <= 1) {
+        if (others.size === 0) {
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
                     text: heard && heard.placed ? 'Nobody near enough to hear that.'
                                                 : 'Your character is not in the world yet, so nobody heard that.' });
@@ -3443,6 +3971,24 @@ server.on('upgrade', (req, socket, head) => {
         // sending into a full queue wrote a log line for every one; the
         // service log says the queue is full, at most once in
         // COMMAND_REFUSED_EVERY_MS.
+        // A connection at its share is refused before the cap is asked, so
+        // a flood is refused at the connection sending it. See the note
+        // over COMMAND_SHARE.
+        let mine = 0;
+        for (const c of commands) { if (c.conn === ws) mine++; }
+        if (mine >= COMMAND_SHARE) {
+          const now = Date.now();
+          if (now - refusedAt >= COMMAND_REFUSED_EVERY_MS) {
+            refusedAt = now;
+            console.log('[voice] a connection already has ' + COMMAND_SHARE + ' commands waiting, so a command from profile ' +
+                        (me ? me.profileId : 0) + ' was refused and they were told');
+            ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+                      text: 'You have sent commands faster than the server can take them, so that one was not run. ' +
+                            'The ones before it are still waiting.',
+                      at: now });
+          }
+          return;
+        }
         if (commands.length >= COMMAND_CAP) {
           const now = Date.now();
           if (now - refusedAt >= COMMAND_REFUSED_EVERY_MS) {
@@ -3457,6 +4003,12 @@ server.on('upgrade', (req, socket, head) => {
           }
           return;
         }
+        // A /roll or /r reaches everybody near once the gamemode rolls it, so
+        // it draws from the chat limit as an /ooc does (#8203). Asked after the
+        // full queue, so a roll the queue refused spends nothing. Every other
+        // command is the game server's alone and is never asked; see the chat
+        // limit note above the websocket code.
+        if (headlines.roomCommand(text) && !chatAllow(me, myId, Date.now())) return;
         // What the chat log keeps of it: the pass masked, and a waiting
         // menu's repeated "/line" and the front plugin's own reports not at
         // all (commandLogText). Asked before lineMark below, which is what
@@ -3472,7 +4024,11 @@ server.on('upgrade', (req, socket, head) => {
           text: text,
           at: Date.now(),
           offers: 0,
-          proven: !!(me && me.proven)
+          proven: !!(me && me.proven),
+          reportChat: /^\/report(?:\s|$)/i.test(text)&&me&&me.proven ? recentReportChat(me,Date.now()) : undefined,
+          // Whose share it counts against. Never handed out: commandOut
+          // names what the gamemode gets.
+          conn: ws
         });
         return;
       }
@@ -3490,10 +4046,8 @@ server.on('upgrade', (req, socket, head) => {
         chatWrite('silenced', myId, me, text);
         if (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS) {
           me.hushTold = Date.now();
-          const mins = Math.max(1, Math.ceil(hush / 60000));
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                    text: 'Staff have silenced you for another ' + mins +
-                          (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                    text: silencedLine(hush) });
         }
         return;
       }
@@ -3522,23 +4076,26 @@ server.on('upgrade', (req, socket, head) => {
       };
       // The box stays worldwide while the range switch is off, and local
       // while it is on. The line above the head is local either way, and
-      // you always get your own.
+      // you always get your own. Answers whether this was somebody else who
+      // was sent the line, which is what "nobody heard" counts (#4813).
       function deliver(p) {
-        if (!p || !p.ws) return;
-        if (p !== me && textBlocked(p.profileId, profileId)) return;
+        if (!p || !p.ws) return false;
+        if (p !== me && textBlocked(p.profileId, profileId)) return false;
         // The speaker's name as this reader knows it (#7476).
         const copy = Object.assign({}, out, { name: nameFor(p, me) });
         if (head && inSpeech(profileId, p.profileId, headlines.SPEECH)) {
           copy.head = head;
           copy.actor = actor;
         }
-        p.ws.send(copy);
+        deliverReportChat(p,me,copy,inSpeech(profileId,p.profileId,CHAT_RANGE||headlines.SPEECH));
+        return Number(p.profileId) !== Number(profileId);
       }
       if (CHAT_RANGE) {
         const heard = hearers(myId, me, CHAT_RANGE);
         if (heard) {
-          for (const p of heard.to) deliver(p);
-          if (heard.to.length <= 1) {
+          const others = new Set();
+          for (const p of heard.to) if (deliver(p)) others.add(Number(p.profileId));
+          if (others.size === 0) {
             ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
                       text: heard.placed ? 'Nobody near enough to hear that.'
                                          : 'Your character is not in the world yet, so nobody heard that.' });

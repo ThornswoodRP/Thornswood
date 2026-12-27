@@ -17,10 +17,11 @@
   Nobody has stood up a relay, so what matters first is that this changes
   nothing while the file is not there. That is held here byte for byte: the
   /ice answer every client reads and its headers, the fields of /health, and
-  the log, as the service wrote them before the file existed. The clients (the
-  game's page, and the launcher's voice, C# in VoiceSession.cs since #4823)
-  each start from a list of their own and swap it for whatever the service
-  hands them, so the same answer means the same clients.
+  the log, as the service wrote them before the file existed. The one client
+  (the launcher's voice, C# in VoiceSession.cs since #4823; the game's page
+  holds no voice connections since #7002) starts from a list of its own and
+  swaps it for whatever the service hands it, so the same answer means the
+  same client.
 
   Then the file itself: made into credentials the way coturn's REST scheme
   expects, read correctly whatever encoding a Windows box wrote it in, never
@@ -53,7 +54,8 @@ const STUN_ONLY = '{"iceServers":[{"urls":"stun:stun.l.google.com:19302"}]}';
 const HEALTH_FIELDS = ['ok', 'build', 'deploy', 'auth', 'uptimeSeconds', 'startedAt', 'bind', 'turn',
                        'chatRange', 'peers', 'tracked', 'most', 'people', 'refusedFull', 'queuedCommands',
                        'backed', 'largestQueueBytes', 'droppedPositions', 'skippedRosters',
-                       'closedBacklogged', 'closedSilent', 'chatRetention', 'captions', 'rostersAhead'];
+                       'closedBacklogged', 'closedSilent', 'chatRetention', 'captions', 'rostersAhead',
+                       'voiceForward'];
 // The two lines every start wrote, with nothing configured, on the port that
 // start was given. Loopback with nothing configured since #1304.
 const startLog = (port) => '[voice] listening on 127.0.0.1:' + port + ' (loopback only, so something must be proxying to it)\n' +
@@ -70,7 +72,8 @@ function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -82,10 +85,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -172,16 +172,14 @@ function leaks(r, key) {
   yes('and still says there is no relay', !!r.health && r.health.turn === 'none');
   yes('the log is the two lines every start writes, and nothing about a relay', r.log === startLog(r.port));
 
-  // Each client starts from its own list and swaps in whatever /ice answers,
-  // so an unchanged answer leaves every client exactly where it started.
+  // The launcher starts from its own list and swaps in whatever /ice answers,
+  // so an unchanged answer leaves it exactly where it started. The game's
+  // page makes no voice connections since #7002, so it holds no list at all.
   {
     let text = '';
     try { text = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-voice.js'), 'utf8'); } catch (e) { text = ''; }
-    const m = /(?:var|let) ICE = (\[[^\n]*?\]);/.exec(text);
-    let start = null;
-    try { start = m ? vm.runInNewContext('(' + m[1] + ')') : null; } catch (e) { start = null; }
-    yes('the in-game page starts from the very list /ice hands it, so reading it changes nothing',
-        !!start && !!r.ice && same(start, r.ice));
+    yes('the in-game page holds no ICE list and makes no connection of its own, so /ice reaches only the launcher',
+        text.length > 0 && !/(?:var|let) ICE = |iceServers|new RTCPeerConnection/.test(text));
   }
   {
     // The launcher's voice is C# since #4823: VoiceSession.cs starts from

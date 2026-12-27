@@ -4,8 +4,8 @@
 //
 // #1797. The voice service keeps its routes to the gamemode by asking whether
 // a request's socket came from loopback: POST /positions, GET /commands,
-// POST /commands/ack, POST /silenced, POST /textmute, POST /voicemute (#4605)
-// and POST /say. Caddy
+// POST /commands/ack, POST /silenced, POST /textmute, POST /voicemute (#4605),
+// POST /say and GET /speakers (#9079). Caddy
 // carries https://thornswood.net/voice/ and /voice-dev/ to the service from
 // 127.0.0.1, so everything it forwarded passed that test, and on 5 Oct a POST
 // from outside to /voice-dev/positions got "bad json" rather than "no".
@@ -43,7 +43,8 @@ fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, '
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -55,10 +56,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -112,7 +110,9 @@ const ROUTES = [
   { name: 'POST /silenced', method: 'POST', where: '/silenced', body: { profiles: { 42: Date.now() + 600000 } }, ok: 200 },
   { name: 'POST /textmute', method: 'POST', where: '/textmute', body: { by: { 42: [43] } }, ok: 200 },
   { name: 'POST /voicemute', method: 'POST', where: '/voicemute', body: { by: { 42: [43] } }, ok: 200 },
-  { name: 'POST /say', method: 'POST', where: '/say', body: { profileId: 42, text: 'from the server' }, ok: 204 }
+  { name: 'POST /say', method: 'POST', where: '/say', body: { profileId: 42, text: 'from the server' }, ok: 204 },
+  // Who is speaking, for the site's live page (#9079): staff's to see only.
+  { name: 'GET /speakers', method: 'GET', where: '/speakers', body: null, ok: 200 }
 ];
 
 (async () => {

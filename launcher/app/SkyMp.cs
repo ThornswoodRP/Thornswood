@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
-using System.Net.Sockets;
 using System.Text;
 
 namespace Thornswood
@@ -73,19 +73,23 @@ namespace Thornswood
         /// <summary>True when something is answering on the resources port.</summary>
         public static bool Up(Config cfg)
         {
-            string ip = (cfg.ServerAddress == null ? "" : cfg.ServerAddress.Trim());
-            if (ip.Length == 0) return false;
-            try
-            {
-                using (var c = new TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect(ip, ResourcePortFor(cfg), null, null);
-                    if (!ar.AsyncWaitHandle.WaitOne(700)) return false;
-                    c.EndConnect(ar);
-                    return c.Connected;
-                }
-            }
-            catch { return false; }
+            Reach.Result reach;
+            return Up(cfg, out reach);
+        }
+
+        /// <summary>
+        /// True when something is answering on the resources port, with the
+        /// whole test, so a caller can say which step failed (#8908): the name
+        /// is looked up on its own wait and the port asked at the address it
+        /// gave, and the address is pinged only when the port did not answer.
+        /// It waits on the network, so it is never called on the window's
+        /// thread.
+        /// </summary>
+        public static bool Up(Config cfg, out Reach.Result reach)
+        {
+            int port = ResourcePortFor(cfg);
+            reach = Reach.Look(cfg.ServerAddress, new int[] { port }, 2000, false);
+            return reach.At(port) == Reach.Where.Answers;
         }
 
         /// <summary>The server this launcher started, if it is still running.</summary>
@@ -94,16 +98,39 @@ namespace Thornswood
             try
             {
                 if (!File.Exists(PidFile)) return null;
+                // The pid and the start time WritePid recorded. A pid is
+                // reused once the process behind it is gone, and another
+                // node can be handed it, so a pid with a matching name was
+                // not enough to say the process is the one started here
+                // (#5691). A file without both is no server of ours.
+                string[] parts = File.ReadAllText(PidFile).Trim().Split(' ');
                 int pid;
-                if (!int.TryParse(File.ReadAllText(PidFile).Trim(), out pid)) return null;
+                long started;
+                if (parts.Length != 2 ||
+                    !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out pid) ||
+                    !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out started)) return null;
                 Process p = Process.GetProcessById(pid);
-                if (p == null || p.HasExited) return null;
-                // A pid gets reused once the process behind it is gone, so the
-                // name is checked too before anything is done to it.
+                if (p.HasExited) return null;
+                if (p.StartTime.ToUniversalTime().Ticks != started) return null;
                 if (!p.ProcessName.Equals("node", StringComparison.OrdinalIgnoreCase)) return null;
                 return p;
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                // Gone, or not ours to read; either way not a server to stop.
+                Swallow.Note("SkyMp.Ours, reading " + PidFile, ex);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Records the server this launcher started: its pid and when it
+        /// started, which Ours asks of the process before Stop touches it.
+        /// </summary>
+        internal static void WritePid(Process p)
+        {
+            File.WriteAllText(PidFile, p.Id.ToString(CultureInfo.InvariantCulture) + " " +
+                p.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
         }
 
         public static string NodeExe()
@@ -158,9 +185,14 @@ namespace Thornswood
                 psi.CreateNoWindow = true;
                 psi.RedirectStandardOutput = true;
                 psi.RedirectStandardError = true;
+                // Node writes UTF-8, and server.log is UTF-8; read as the
+                // console's code page, which the launcher has none of, a path
+                // with letters outside English was garbled there (#4736).
+                psi.StandardOutputEncoding = new UTF8Encoding(false);
+                psi.StandardErrorEncoding = new UTF8Encoding(false);
 
                 Process p = Process.Start(psi);
-                try { File.WriteAllText(PidFile, p.Id.ToString()); } catch (Exception ex) { Swallow.Note("SkyMp.Start, writing pid file", ex); }
+                try { WritePid(p); } catch (Exception ex) { Swallow.Note("SkyMp.Start, writing pid file", ex); }
 
                 // Kept, because when the server refuses to come up the reason is
                 // in here and nowhere else.

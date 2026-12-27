@@ -86,7 +86,7 @@ $builtBad = New-Object System.Collections.Generic.List[string]
 $items = 0
 foreach ($f in $files) {
     $src = Read $f.FullName
-    foreach ($m in [regex]::Matches($src, "(?<![\w.])(\w+)\s*=\s*new ($made)\(\)\s*;")) {
+    foreach ($m in [regex]::Matches($src, "(?<![\w.])(\w+)\s*=\s*new ($made)(?:\(\)\s*;|\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*;)")) {
         $v = $m.Groups[1].Value
         $kind = $m.Groups[2].Value
         $builtSeen++
@@ -101,6 +101,9 @@ foreach ($f in $files) {
         $where = $f.Name + ':' + ($src.Substring(0, $from).Split("`n").Count) + ' ' + $kind + ' ' + $v
 
         $set = [regex]::Match($scope, "AutomationProperties\.SetName\(\s*$ev\s*,\s*(.+?)\);\s*\n")
+        # A row that is filled again as things change is named where it is
+        # filled, not where it is made.
+        if (-not $set.Success -and $m.Groups[3].Success) { $set = [regex]::Match($src, "AutomationProperties\.SetName\(\s*$ev\s*,\s*(.+?)\);\s*\n") }
         $setExpr = if ($set.Success) { $set.Groups[1].Value } else { '' }
         $setFromItem = $set.Success -and ([regex]::Replace($setExpr, '"(?:[^"\\]|\\.)*"', '') -match '[A-Za-z_]')
 
@@ -112,7 +115,7 @@ foreach ($f in $files) {
         $sig = [regex]::Match($scope, '^\s*\n?\s*[^\n(]*\(([^)]*)\)')
         if ($sig.Success) { foreach ($p in ($sig.Groups[1].Value -split ',')) { $w = ($p.Trim() -split '\s+'); if ($w.Count -ge 2) { [void]$locals.Add($w[$w.Count - 1]) } } }
         [void]$locals.Remove($v)
-        $click = [regex]::Match($scope, "$ev\.Click \+= delegate\s*\{([\s\S]*?)\};")
+        $click = [regex]::Match($scope, "$ev\.Click \+= (?:async )?delegate\s*\{([\s\S]*?)\};")
         $item = $false
         if ($click.Success) {
             foreach ($call in [regex]::Matches($click.Groups[1].Value, '\w+\(([^()]*)\)')) {
@@ -122,7 +125,9 @@ foreach ($f in $files) {
             }
         }
 
+        # Set after it is made, or where it is made.
         $content = [regex]::Match($scope, "$ev\.Content = (.+?);\s*\n")
+        if (-not $content.Success) { $content = [regex]::Match($m.Groups[3].Value, '\bContent = ("(?:[^"\\]|\\.)*"|[^,{}]+)') }
         $words = $false
         if ($content.Success) {
             $c = $content.Groups[1].Value.Trim()
@@ -137,7 +142,7 @@ foreach ($f in $files) {
         }
         if ($item) {
             $items++
-            if (-not $setFromItem) {
+            if (-not $setFromItem -and -not ($m.Groups[3].Success -and $words)) {
                 $builtBad.Add("$where (acts on one item; " + $(if ($set.Success) { 'its name is a fixed string, ' + $setExpr } else { 'no name says which' }) + ')')
             }
             continue

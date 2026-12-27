@@ -1,0 +1,974 @@
+{
+  "schema": 1,
+  "tool": "scripts\\release\\SliderSets.ps1",
+  "collection": "7essxf",
+  "revision": 18,
+  "files": [
+    {
+      "path": "Data\\CalienteTools\\Bodyslide\\SliderSets\\CBBE More Craftable Equipment.osp",
+      "sha256": "4a69f972344c45bbc5a3cbf98e2de360a0fbed80dbfc522d51b4b3fba39a4173",
+      "size": 206232,
+      "modId": 44666,
+      "fileId": 338437,
+      "sets": [
+        {
+          "name": "CBBE MCE - Body - Dark Brotherhood Short-Sleeved",
+          "outputPath": "Meshes\\MCE\\Armor\\DBArmor",
+          "outputFile": "DBArmorSleeveless_F",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Body - Executioner",
+          "outputPath": "Meshes\\MCE\\Clothes\\Executioner\\F",
+          "outputFile": "Body",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Body - Giant",
+          "outputPath": "Meshes\\MCE\\Clothes\\Giant\\F",
+          "outputFile": "GiantBody",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Body - Tsun",
+          "outputPath": "Meshes\\MCE\\Armor\\Tsun\\F",
+          "outputFile": "TsunCuirass",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hands - Giant",
+          "outputPath": "Meshes\\MCE\\Clothes\\Giant\\F",
+          "outputFile": "GiantGauntlets",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hands - Giant (Arg)",
+          "outputPath": "Meshes\\MCE\\Clothes\\Giant\\F",
+          "outputFile": "GiantGauntletsBeast",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hands - Tsun",
+          "outputPath": "Meshes\\MCE\\Armor\\Tsun\\F",
+          "outputFile": "TsunGauntlets",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hands - Tsun (Arg)",
+          "outputPath": "Meshes\\MCE\\Armor\\Tsun\\F",
+          "outputFile": "TsunGauntletsBeast",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hoods - Executioner",
+          "outputPath": "Meshes\\MCE\\Clothes\\Executioner\\F",
+          "outputFile": "Hood",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hoods - Executioner (Arg)",
+          "outputPath": "Meshes\\MCE\\Clothes\\Executioner\\F",
+          "outputFile": "HoodArgonian",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Hoods - Executioner (Kha)",
+          "outputPath": "Meshes\\MCE\\Clothes\\Executioner\\F",
+          "outputFile": "HoodKhajiit",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Feet - Giant",
+          "outputPath": "meshes\\MCE\\Clothes\\Giant\\F",
+          "outputFile": "GiantBoots",
+          "genWeights": true
+        },
+        {
+          "name": "CBBE MCE - Feet - Tsun",
+          "outputPath": "Meshes\\MCE\\Armor\\Tsun\\F",
+          "outputFile": "TsunBoots",
+          "genWeights": true
+        }
+      ]
+    },
+    {
+      "path": "Data\\CalienteTools\\BodySlide\\SliderSets\\CCA 3BA.osp",
+      "sha256": "f287369e1fdc467628de202ee16dad42a39324325fe164572de735e24598ce04",
+      "size": 10826061,
+      "modId": 83980,
+      "fileId": 355184,
+      "sets": [
+        {
+          "name": "CCA 3BA Travel Clothes New Variants Mineraclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "mineraclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants Minerbclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "minerbclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants Minercclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "minercclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants Minerdclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "minerdclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 1clothesbf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "1clothesbf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants Chainmailhidef",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "chainmailhidef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants Chainmailhidedarkf",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "Chainmailhidedarkf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Armor Chainmail1f",
+          "outputPath": "Meshes\\armor\\travel clothes\\armor",
+          "outputFile": "Chainmail1f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Armor Oiledchainmail1f",
+          "outputPath": "Meshes\\armor\\travel clothes\\armor",
+          "outputFile": "oiledchainmail1f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 6bclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "6bclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 6aclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "6aclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 5clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "5clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 5aclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "5aclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 3clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "3clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 3bclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "3bclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 3cclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "3cclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 3aclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "3aclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 1quiltedtunicf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "1quiltedtunicf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 3clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "3clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 6clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "6clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 6bclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "6bclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 4bclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "4bclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 4clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "4clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 5clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "5clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 1clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "1clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 1clothesaf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "1clothesaf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Imperial Colovian Cuirassmediumfi",
+          "outputPath": "meshes\\armor\\imperial\\colovian",
+          "outputFile": "cuirassmediumfi",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage Clothesf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage Clothes2f",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "clothes2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage Clothes3f",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "clothes3f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 6robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "6robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 6brobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "6brobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 6crobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "6crobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 2robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "2robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 6robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "6robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 16hcuirassmediumf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "16hcuirassmediumf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 6rrobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "6rrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 6arobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "6arobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 6drobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "6drobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 2hrobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "2hrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 5robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "5robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 4robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "4robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 4hrobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "4hrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage cuirasslightbf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirasslightbf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage cuirasslightdf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirasslightdf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage Cuirasslightcf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirasslightcf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage cuirasslight2f",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirasslight2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigandage cuirasslightf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirasslightf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants torso3f",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "torso3f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants torso4f",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "torso4f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants torso5f",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "torso5f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 7clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "7clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Armor chainmail3f",
+          "outputPath": "Meshes\\armor\\travel clothes\\armor",
+          "outputFile": "chainmail3f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1cclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1cclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1dclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1dclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 2bclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "2bclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 2clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "2clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1hclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1hclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1gclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1gclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1fclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1fclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes torsof",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "torsof",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes torso2f",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "torso2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 2bquiltedtunicf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "2bquiltedtunicf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Quiltedrobe 2quiltedtunicf",
+          "outputPath": "Meshes\\armor\\travel clothes\\quiltedrobe",
+          "outputFile": "2quiltedtunicf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Armor nordicironf",
+          "outputPath": "Meshes\\armor\\travel clothes\\armor",
+          "outputFile": "nordicironf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Robef",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "robef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants torso6f",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "torso6f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Armor oiledchainmail2f",
+          "outputPath": "Meshes\\armor\\travel clothes\\armor",
+          "outputFile": "oiledchainmail2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants torso7f",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "torso7f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Studdedf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "studdedf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Studdedbf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "studdedbf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 1beltedrobef",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "1beltedrobef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 2beltedrobef",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "2beltedrobef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 3beltedrobef",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "3beltedrobef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 4beltedrobef",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "4beltedrobef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 5beltedrobef",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "5beltedrobef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 1beltedrobenhf",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "1beltedrobenhf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 2beltedrobenhf",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "2beltedrobenhf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 3beltedrobenhf",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "3beltedrobenhf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 4beltedrobenhf",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "4beltedrobenhf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Beltedrobe 5beltedrobenhf",
+          "outputPath": "Meshes\\armor\\travel clothes\\beltedrobe",
+          "outputFile": "5beltedrobenhf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Cuirassskirtedf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirassskirtedf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Clothes 4clothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\clothes",
+          "outputFile": "4clothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Armor chainmail2f",
+          "outputPath": "Meshes\\armor\\travel clothes\\armor",
+          "outputFile": "chainmail2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1jclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1jclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 1iclothesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "1iclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand cuirassmediumf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "cuirassmediumf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Raiderplatef",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "raiderplatef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Raiderplatebf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "raiderplatebf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Pillagerf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "pillagerf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leatherf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leatherf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leatherbf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leatherbf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leathermediumf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leathermediumf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leathermedium2f",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leathermedium2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Ironf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "ironf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand ironhidebf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "ironhidebf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand ironhidef",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "ironhidef",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leathercf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leathercf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leathergf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leathergf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leatheref",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leatheref",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Leatherdf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "leatherdf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmorf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmorf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmor2f",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmor2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Robe2f",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "robe2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Robebf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "robebf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Ironbf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "ironbf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmordf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmordf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Dwemerf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "dwemerf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmorcf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmorcf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmorccf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmorccf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Studded_Jehennian Body",
+          "outputPath": "meshes\\armor\\studded_jehennian\\female",
+          "outputFile": "body",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel clothes Armor Robedironf",
+          "outputPath": "meshes\\armor\\travel clothes\\armor",
+          "outputFile": "robedironf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel clothes Armor Robediron2f",
+          "outputPath": "meshes\\armor\\travel clothes\\armor",
+          "outputFile": "robediron2f",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel clothes Armor Boiledleatherf",
+          "outputPath": "meshes\\armor\\travel clothes\\armor",
+          "outputFile": "boiledleatherf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 5bclothesf",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "5bclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 5cclothesf",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "5cclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 5dclothesf",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "5dclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 5eclothesf",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "5eclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Variants 5fclothesf",
+          "outputPath": "meshes\\armor\\travel clothes\\new variants",
+          "outputFile": "5fclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmorbf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmorbf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Raiderplateaf",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "raiderplateaf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 7hrobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "7hrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 3hrobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "3hrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 7robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "7robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes Robes 3robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\robes",
+          "outputFile": "3robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 3robesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "3robesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 3crobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "3crobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 3brobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "3brobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 3arobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "3arobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Travel Clothes New Robes 3hrobesf",
+          "outputPath": "Meshes\\armor\\travel clothes\\new robes",
+          "outputFile": "3hrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "CCA 3BA Armor Brigand Lightarmoref",
+          "outputPath": "Meshes\\armor\\brigand",
+          "outputFile": "lightarmoref",
+          "genWeights": true
+        }
+      ]
+    },
+    {
+      "path": "Data\\CalienteTools\\BodySlide\\SliderSets\\XXX 3BA Vanilla.osp",
+      "sha256": "d319078033bc3b58413c60501eefb86113b1818119c24dd4e868e4c78078c0fc",
+      "size": 276189,
+      "modId": 83980,
+      "fileId": 355184,
+      "sets": [
+        {
+          "name": "XXX 3BA Vanilla - Body - Hide skirt",
+          "outputPath": "meshes\\armor\\hide\\f",
+          "outputFile": "cuirasslight",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Farm Clothes 4",
+          "outputPath": "meshes\\clothes\\farmclothes04",
+          "outputFile": "robef",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Journeyman Pants",
+          "outputPath": "meshes\\clothes\\magejourneyman",
+          "outputFile": "magejourneymanrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Journeyman skirt pants",
+          "outputPath": "meshes\\clothes\\magejourneyman",
+          "outputFile": "magejourneymanrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Farm Clothes Vest 2",
+          "outputPath": "meshes\\clothes\\farmclothes04",
+          "outputFile": "robef",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Miner Top",
+          "outputPath": "meshes\\clothes\\minerclothes",
+          "outputFile": "minerclothesf",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Journeyman skirt pants2",
+          "outputPath": "meshes\\clothes\\magejourneyman",
+          "outputFile": "magejourneymanrobesf",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Farm Clothes 2",
+          "outputPath": "meshes\\clothes\\farmclothes02\\f",
+          "outputFile": "dress",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Prisoner",
+          "outputPath": "meshes\\clothes\\prisoner",
+          "outputFile": "prisonerclothes_f",
+          "genWeights": true
+        },
+        {
+          "name": "XXX 3BA Vanilla - Body - Fur 1",
+          "outputPath": "meshes\\armor\\bandit",
+          "outputFile": "bodyf",
+          "genWeights": true
+        }
+      ]
+    },
+    {
+      "path": "Data\\CalienteTools\\BodySlide\\SliderSets\\XXX 3BA.osp",
+      "sha256": "a808e92e7e67651b25ea086239bbd595977793762b333e2078c462b83238b03e",
+      "size": 52137,
+      "modId": 83980,
+      "fileId": 355184,
+      "sets": [
+        {
+          "name": "XXX 3BA Vanilla - Body - Farm Clothes 3",
+          "outputPath": "meshes\\clothes\\farmclothes03",
+          "outputFile": "farmerrobef",
+          "genWeights": true
+        }
+      ]
+    }
+  ]
+}

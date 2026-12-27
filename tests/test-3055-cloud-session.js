@@ -22,9 +22,14 @@
      sets the clone's core.hooksPath to .githooks, so the pre-push checks
      run before every push, and says so; --register sets nothing. #5191:
      it lays the newest content build over the clone
-     (Get-ContentBuild.ps1 -Newest) and says which key in one line; a lay
+     (Get-ContentBuild.ps1 -Newest) and says which key in one line, and
+     over a build of other inputs builds the tables that need no game from
+     the clone (Rebuild-RunnerTables.ps1, #9629) in that line; a lay
      that fails says so and the session still starts; --register lays
-     nothing.
+     nothing. Thornswood-Ops #446: the same file puts scripts/dev/cloud-bin
+     first on PATH, once however often it is read, so the session's gh
+     checks a merge's closing words first, and says so; --register writes
+     nothing there.
   D  --register adds the hook once to the settings it is pointed at and keeps
      every other key; off Linux it refuses and writes nothing.
   E  scripts/dev/cloud-environment-setup.sh, the text of the environment's
@@ -123,10 +128,10 @@ else {
   function called() { return fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8') : ''; }
   // #5191: the lay, which would fetch a build and write over this clone.
   const layCalls = path.join(tmp, 'lay.txt');
-  function standLay(code) {
+  function standLay(code, key) {
     const p = path.join(bin, 'pwsh');
     fs.writeFileSync(p, '#!/bin/sh\necho "$*" >> \'' + layCalls + '\'\n' +
-      (code ? 'echo "STOP. stand-in lay said no"\n' : 'echo "TOOK abc FROM def: 1 files over this checkout"\necho "SAME KEY: this checkout is the build\'s"\n') +
+      (code ? 'echo "STOP. stand-in lay said no"\n' : 'echo "TOOK abc FROM def: 1 files over this checkout"\necho "' + (key || 'SAME') + ' KEY: this checkout is the build\'s"\n') +
       'exit ' + code + '\n');
     fs.chmodSync(p, 0o755);
   }
@@ -147,11 +152,22 @@ else {
     const envFile = path.join(tmp, 'session.env');
     r = run([], { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: envFile });
     const line = called().trim();
-    yes('C1 in a cloud session it exits 0 (' + r.status + ') with one line each for the identity, the pre-push checks, the content build and the libraries',
-      r.status === 0 && r.stdout.trim().split('\n').length === 4 && r.stderr === '');
+    yes('C1 in a cloud session it exits 0 (' + r.status + ') with one line each for the identity, the merge guard, the pre-push checks, the content build and the libraries',
+      r.status === 0 && r.stdout.trim().split('\n').length === 5 && r.stderr === '');
     yes('C8 #5191: it lays the newest content build over the clone, and says which key (' + laid().trim() + ')',
       laid().trim() === '-NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest' &&
       r.stdout.indexOf('The newest content build is laid over this clone (SAME KEY).') >= 0);
+    // #9629: over a build of other inputs it builds the tables that need no
+    // game from the clone, in the same one line.
+    standLay(0, 'OTHER');
+    fs.rmSync(layCalls, { force: true });
+    r = run([], { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: path.join(tmp, 'other.env') });
+    yes('C11 #9629: over a build of other inputs it then builds the tables that need no game, still one line (' + laid().trim().split('\n').join(' / ') + ')',
+      r.status === 0 && r.stdout.trim().split('\n').length === 5 && r.stderr === '' &&
+      laid().trim() === '-NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest\n-NoProfile -File scripts/release/Rebuild-RunnerTables.ps1' &&
+      r.stdout.indexOf('The newest content build is laid over this clone (OTHER KEY), and the tables that need no game are built from the clone (#9629).') >= 0);
+    standLay(0);
+    fs.rmSync(layCalls, { force: true });
     let hooks = '';
     try { hooks = cp.execFileSync('git', ['--git-dir', fakeGit, 'config', 'core.hooksPath'], { encoding: 'utf8' }).trim(); }
     catch (e) { hooks = 'not set'; }
@@ -161,7 +177,7 @@ else {
     const envLines = envText.trim().split('\n');
     const NOREPLY = '187923600+EvilPatrick06@users.noreply.github.com';
     yes('C4 #5231: the session\'s environment file makes its commits EvilPatrick06\'s, author and committer (' + envLines.length + ' lines)',
-      envLines.length === 4 &&
+      envLines.length === 5 &&
       envLines.indexOf("export GIT_AUTHOR_NAME='EvilPatrick06'") >= 0 &&
       envLines.indexOf("export GIT_AUTHOR_EMAIL='" + NOREPLY + "'") >= 0 &&
       envLines.indexOf("export GIT_COMMITTER_NAME='EvilPatrick06'") >= 0 &&
@@ -174,6 +190,17 @@ else {
     catch (e) { who = 'git var failed: ' + e.message; }
     yes('C5 and git, with that file read, names EvilPatrick06 as author and committer',
       who.split('\n').filter(function (l) { return l.indexOf('EvilPatrick06 <' + NOREPLY + '>') === 0; }).length === 2);
+    const BIN = path.join(ROOT, 'scripts', 'dev', 'cloud-bin');
+    let pathSeen = '';
+    try {
+      pathSeen = cp.execFileSync('bash', ['-c', '. "$1"; . "$1"; printf "%s" "$PATH"', 'x', envFile],
+        { encoding: 'utf8', env: Object.assign({}, process.env, { PATH: '/usr/bin:/bin' }) });
+    }
+    catch (e) { pathSeen = 'bash failed: ' + e.message; }
+    const parts = pathSeen.split(':');
+    yes('C10 Thornswood-Ops #446: that file puts scripts/dev/cloud-bin first on PATH once, however often it is read, and it says so (' + parts.slice(0, 2).join(':') + ')',
+      parts[0] === BIN && parts.filter(function (p) { return p === BIN; }).length === 1 &&
+      r.stdout.indexOf('check their closing words first (Thornswood-Ops #446)') >= 0);
     fs.unlinkSync(calls);
     r = run([], { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: null });
     yes('C6 with no CLAUDE_ENV_FILE it says the identity was not set, and still installs and exits 0',

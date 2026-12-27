@@ -7,6 +7,9 @@ import json
 import struct
 import unittest
 import zlib
+import importlib.util
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 source = Path(__file__).resolve().parents[1] / 'scripts/dev/Build-MerchantRetrievalSources.py'
 tree = ast.parse(source.read_text(encoding='utf-8'))
@@ -65,26 +68,20 @@ class Reader(unittest.TestCase):
                 self.scan(record(raw, 0x40000))
 
 class Scarce(unittest.TestCase):
-    # The scarce geode and harvest sources are measured in the load order
-    # (#5191): each document is written from the winning REFR rows, in the
-    # shape and order of keys the committed documents and their pins have.
-    root = Path(__file__).resolve().parents[1]
-
+    # Use winning REFR fixtures rather than the generated documents, which
+    # are absent on a clean checkout (#5191).
     def rows(self):
-        refs = {}
-        for target, *_ in scope['SCARCE']:
-            for s in json.loads((self.root / target).read_text(encoding='utf-8'))['sources']:
-                refs[s['reference']] = {'base': s['base'], 'world': s['world'], 'cell': 'c', 'pos': tuple(s['position'])}
-        return refs
+        return {ref: {'base': '2:Skyrim.esm', 'world': '3:Skyrim.esm', 'cell': '4:Skyrim.esm', 'pos': (1, 2, 3)}
+                for _, *_, wanted in scope['SCARCE'] for ref in wanted}
 
-    def test_measured_documents_are_the_committed_ones_but_for_the_order(self):
+    def test_measured_documents_keep_the_source_rows_and_order_pin(self):
         out = scope['measure_scarce'](self.rows(), lambda ref: False, 'f' * 64)
         self.assertEqual([t for t, _ in out], ['game/data/merchant-scarce-geodes.json', 'game/data/merchant-scarce-harvest.json'])
-        for target, doc in out:
-            committed = json.loads((self.root / target).read_text(encoding='utf-8'))
-            self.assertEqual(doc['loadOrderSha256'], 'f' * 64)
-            committed['loadOrderSha256'] = doc['loadOrderSha256']
-            self.assertEqual(json.dumps(doc), json.dumps(committed), target)
+        for (target, doc), (_, quest, label, item, kind, rank, minutes, wanted) in zip(out, scope['SCARCE']):
+            self.assertEqual(doc, {'version': 1, 'quest': quest, 'label': label, 'loadOrderSha256': 'f' * 64,
+                'sources': [{'reference': ref, 'base': '2:Skyrim.esm', 'world': '3:Skyrim.esm',
+                             'position': [1, 2, 3], 'item': item, 'itemType': kind, 'rank': rank,
+                             'returnMinutes': minutes} for ref in wanted]}, target)
 
     def test_a_source_gone_or_off_stops_it(self):
         ref = scope['SCARCE'][0][7][0]
@@ -99,6 +96,52 @@ class Scarce(unittest.TestCase):
             off = (lambda r: r == ref) if change == 'off' else (lambda r: False)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 scope['measure_scarce'](rows, off, 'f' * 64)
+
+class HoldOnly(unittest.TestCase):
+    def test_clean_build_checks_each_generated_table_before_writing(self):
+        repo = source.parents[2]
+        steps = json.loads((repo / 'scripts/mods/content-tables.json').read_text(encoding='utf-8'))['steps']
+        last = next(s for s in steps if s['tool'] == 'scripts/mods/Build-LastPlugin.py')
+        retrieval = next(s for s in steps if s['tool'] == source.relative_to(repo).as_posix())
+        manifest = 'game/data/last-plugin.json'
+        self.assertLess(steps.index(last), steps.index(retrieval))
+        self.assertIn(manifest, last['writes'])
+        spec = importlib.util.spec_from_file_location('merchant_retrieval', source)
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        scarce = builder.measure_scarce(Scarce().rows(), lambda ref: False, 'f' * 64)
+        authored = ('merchant-orchard.json', 'merchant-scarce-fishing.json')
+        source_docs = scarce + [('game/data/' + name, {'sources': [{'reference': '%x:Skyrim.esm' % i}]})
+                                for i, name in enumerate(authored, 1)]
+        for target, doc in source_docs:
+            ref = doc['sources'][0]['reference']
+            for field in ('off', 'heldByServer', 'swapped'):
+                with self.subTest(target=target, field=field), TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    (root / manifest).parent.mkdir(parents=True)
+                    (root / manifest).write_text(json.dumps({'holdOnly': {
+                        field: [dict(ref=ref.upper()) if field == 'swapped' else ref.upper()]
+                    }}), encoding='utf-8')
+                    for path, table in source_docs[len(scarce):]:
+                        (root / path).write_text(json.dumps(table), encoding='utf-8')
+                    self.assertFalse(any((root / p).exists() for p in retrieval['writes']))
+                    with patch.object(builder, 'ROOT', root), patch.object(builder, 'build', return_value=({}, [], scarce)), \
+                            patch('sys.argv', [str(source)]):
+                        with self.assertRaisesRegex(SystemExit, ref + '.*' + Path(target).name):
+                            builder.main()
+                    self.assertFalse(any((root / p).exists() for p in retrieval['writes']))
+        self.assertIn(manifest, retrieval['reads'])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / manifest).parent.mkdir(parents=True)
+            (root / manifest).write_text('{"holdOnly":{"off":["ffff:Skyrim.esm"]}}', encoding='utf-8')
+            for path, table in source_docs[len(scarce):]:
+                (root / path).write_text(json.dumps(table), encoding='utf-8')
+            with patch.object(builder, 'ROOT', root), patch.object(builder, 'build', return_value=({}, [], scarce)), \
+                    patch('sys.argv', [str(source)]):
+                builder.main()
+            self.assertTrue(all((root / p).is_file() for p in retrieval['writes']))
+
 
 if __name__ == '__main__':
     unittest.main()

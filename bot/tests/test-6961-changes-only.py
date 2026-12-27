@@ -35,6 +35,10 @@ and channel a stand-in that records what would have been asked of Discord:
      above #announcements in the plan as on the live sidebar: the old
      #updates becomes #announcements before #news takes its name, both
      keeping their ids (renames_first);
+  6f. a role the plan renamed that is there under both names, the new one
+     renamed by hand and the old one made again by the bot (Raven Rock, Dec
+     2026): the old one goes when nobody holds it, and stays, said, when
+     somebody does; there under the old name alone, it is renamed and kept;
   7. a post whose words changed is the only post written;
   8. Discord refusing a change leaves the record where it was;
   9. without a record a run stops before Discord is asked anything, and
@@ -105,6 +109,12 @@ class Role(object):
             self.hoist = kw['hoist']
         if 'permissions' in kw:
             self.permissions = kw['permissions']
+        if 'name' in kw:
+            self.name = kw['name']
+
+    async def delete(self, **kw):
+        self.guild.calls.append(('role.delete', self.name, kw))
+        self.guild.roles.remove(self)
 
 
 class Member(object):
@@ -133,6 +143,19 @@ class Channel(object):
         self.id = next(IDS)
         self.position = self.id
         self.channels = []
+        # A forum's posts, for the index every run keeps (#7535, #9736).
+        self.threads = []
+        self.available_tags = []
+
+    def archived_threads(self, limit=None):
+        async def none():
+            return
+            yield
+        return none()
+
+    async def create_thread(self, **kw):
+        self.guild.calls.append(('create_thread', self.name, kw))
+        raise AssertionError('the stand-in server already has every index post')
 
     @property
     def type(self):
@@ -242,7 +265,53 @@ def live_server():
         for s in specs:
             if s.get('make', True) and s['kind'] != 'voice':
                 named(g, B._place_name(B.place_key(catname, s)), catname).topic = B.topic_text(g, s)
+    # Every index post as the last run left it, so a run with nothing to do
+    # finds it right (#9736: a run of the plan's changes keeps it).
+    for catname, specs in B.PLAN:
+        for s in specs:
+            if s.get('index') and s.get('make', True):
+                forum = named(g, B._place_name(B.place_key(catname, s)), catname)
+                forum.threads.append(IndexPost(forum, s['index']))
     return g, state
+
+
+class Said(object):
+    def __init__(self, post, author_id, content):
+        self.post = post
+        self.author = types.SimpleNamespace(id=author_id)
+        self.content = content
+
+    async def edit(self, **kw):
+        self.post.forum.guild.calls.append(('index.edit', self.post.name, kw))
+        self.content = kw.get('content', self.content)
+
+
+class IndexPost(object):
+    """A forum's index post as a run left it: the bot's, pinned, its words
+       law_index_text of a forum with no other post (#7535)."""
+    def __init__(self, forum, title):
+        self.forum = forum
+        self.id = next(IDS)
+        self.name = title
+        self.owner_id = forum.guild.me.id
+        self.applied_tags = []
+        self.archived = False
+        self.flags = types.SimpleNamespace(pinned=True)
+        self.msgs = [Said(self, self.owner_id, c) for c in B.law_index_text(title, [], [], skip=self.id)]
+
+    def history(self, limit=None, oldest_first=True):
+        msgs = list(self.msgs)
+
+        async def gen():
+            for m in msgs:
+                yield m
+        return gen()
+
+    async def edit(self, **kw):
+        self.forum.guild.calls.append(('index.post.edit', self.name, kw))
+
+    async def send(self, content):
+        self.forum.guild.calls.append(('index.send', self.name, content))
 
 
 def named(g, name, cat):
@@ -407,6 +476,41 @@ try:
         'would move' in out and '#news in Information becomes #updates' in out
         and not any(c[0] == 'edit' for c in g.calls))
 
+    # ---- 6f ---------------------------------------------------------------
+    NEW_SEAT, OLD_SEAT = 'Councilor of Raven Rock', 'Jarl of Raven Rock'
+
+    def seat_renamed(both):
+        g, state = live_server()
+        before = json.loads(json.dumps(state).replace(NEW_SEAT, OLD_SEAT))
+        seat = next(r for r in g.roles if r.name == NEW_SEAT)
+        if both:
+            extra = Role(g, OLD_SEAT, 1, hoist=True)
+            g.roles.insert(-1, extra)
+        else:
+            extra = None
+            seat.name = OLD_SEAT
+        return g, before, seat, extra
+
+    def role_calls(g):
+        return [(c[0], c[1]) for c in g.calls if c[0].startswith('role.')]
+
+    g, before, seat, extra = seat_renamed(True)
+    out = run(g, before, check=True)
+    yes('6f -Check says it would remove the old one, and removes nothing',
+        'would remove' in out and OLD_SEAT in out and extra in g.roles and role_calls(g) == [])
+    run(g, before)
+    yes('6f the old one goes, and it is all that is asked of the roles',
+        role_calls(g) == [('role.delete', OLD_SEAT)] and seat in g.roles and os.path.exists(RECORD))
+    g, before, seat, extra = seat_renamed(True)
+    extra.members = ['somebody']
+    out = run(g, before)
+    yes('6f while somebody holds the old one it stays, the run says so and the record waits',
+        extra in g.roles and 'held by 1' in out and not os.path.exists(RECORD))
+    g, before, seat, extra = seat_renamed(False)
+    run(g, before)
+    yes('6f there under the old name alone, it is renamed and never removed',
+        seat in g.roles and seat.name == NEW_SEAT and not any(c[0] == 'role.delete' for c in g.calls))
+
     # ---- 6e ---------------------------------------------------------------
     g, state = live_server()
     rel = named(g, 'updates', 'Information')
@@ -508,6 +612,39 @@ try:
     words = B.change_words(before, after)
     yes('the audit log says a change as words',
         'allow +send_messages' in words and 'position 4 -> 9' in words)
+
+    # ---- 11 (#8128) ---------------------------------------------------------
+    # Who deleted a forum post: the bot's record of a post somebody else
+    # deleted stays, so the audit names each deletion, the bot's and a
+    # person's, with the post's name and its forum, over all 45 days.
+    import datetime as _dt
+    asked = {}
+
+    class _Log(object):
+        def audit_logs(self, **kw):
+            asked.update(kw)
+
+            async def rows():
+                for who, is_bot, name in (('Thornswood', True, 'Ring the bell'),
+                                          ('staffer', False, 'Light the beacon')):
+                    yield types.SimpleNamespace(
+                        user=types.SimpleNamespace(name=who, bot=is_bot),
+                        target=types.SimpleNamespace(id=77), reason=None,
+                        created_at=_dt.datetime(2026, 11, 20, 18, 5, tzinfo=_dt.timezone.utc),
+                        changes=types.SimpleNamespace(before=types.SimpleNamespace(
+                            name=name, parent_id=900)))
+            return rows()
+
+    g = _Log()
+    g.channels = [types.SimpleNamespace(id=900, name='test-tasks')]
+    got = asyncio.run(B.thread_delete_lines(g))
+    yes('the audit names every deleted forum post, who deleted it and its forum',
+        got == ['2026-11-20 18:05 UTC  Thornswood (bot)  deleted "Ring the bell" in #test-tasks',
+                '2026-11-20 18:05 UTC  staffer  deleted "Light the beacon" in #test-tasks'])
+    yes('  asked for thread deletions only, over the 45 days Discord keeps',
+        asked.get('action') == discord.AuditLogAction.thread_delete
+        and B.THREAD_LOG_DAYS == 45
+        and (discord.utils.utcnow() - asked['after']).days in (44, 45))
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

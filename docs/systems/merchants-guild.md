@@ -41,8 +41,8 @@ price is the average of the sell prices on the same lines, so a trader
 never pays more for an item than it sells it for. 0 is free, and it
 counts. The average is rounded to the nearest gold. A half rounds up.
 
-A line with one side blank stays in the book and still shows in J,
-but no trader uses it. A book line cannot buy above its own sell: the
+A line with one side blank stays on the group's Prices page, but no
+trader uses it. A book line cannot buy above its own sell: the
 book refuses it when the price is set. Two names for the same item,
 such as Iron Ingot and Iron Ingots, are one item.
 
@@ -53,15 +53,31 @@ submit its own uses that, so two holds can differ.
 An item whose only lines are one-sided, anywhere, is not traded by the
 guild until someone submits a line with both.
 
+Staff can set what one trader buys and sells an item at (Patrick,
+21 Dec 2026). That price has both sides, the buy never above the sell,
+and holds at that trader alone until the next price list is submitted
+to its hold's box, which puts every trader of that hold back on the
+lists. Emptying both prices puts the item back at once.
+
 ## The trader's purse
 
 Each guild trader starts with 250 gold. It is once, when that trader
 is first stood up. After that the purse
-changes only when they buy and sell, the way a person's purse does.
-They do not mint. They do not receive the starting 40. An empty
-purse refuses a buy. An empty shelf refuses a sale.
+changes through trading, and through gold an admin puts in or takes out
+on the Merchant's Guild page. It never refills by itself. They do not
+receive the starting 40. An empty purse refuses a buy. An empty shelf
+refuses a sale.
 
-They start with gold and no goods. Stock is what they have bought.
+Nothing caps what a trader pays (Patrick, 6 Dec 2026, #4815). A price
+list that is the only one at a hold for an item sets that hold's price,
+so one high line can empty a trader's purse in a single sale. Other
+books' lists for the same item at that hold average it down.
+
+They start with gold and no goods. Stock is what they have bought, and
+what an admin puts on the shelf. The gold and goods an admin adds are
+made new, what an admin takes is gone, and each change is in the trade
+log and the staff record (Patrick, 21 Dec 2026). Nobody's pack is
+touched, and a trader who is finishing a trade is changed only after it.
 The quests they give are on [Custom quests](quests.md). A supply
 quest pays out of this same purse. A scene quest does not. Its gold
 is created, at the amount written on that quest, and it does not
@@ -76,6 +92,30 @@ out of the menu. If there is no new work, the trader says they have nothing
 for the person at the moment. Accepted work keeps its return and leave
 controls, including work that needs recovery. The server checks every
 request again; hiding an offer does not change who can accept it.
+
+## The staff page
+
+Esc, Staff, Economy, Merchant's Guild, for whoever has the Rules
+permission. It lists the 60 traders with their town, hold, purse and
+wares, by hold, by trade or by name. A picked trader shows where its
+prices come from, each ware with how many it has and what it buys and
+sells it at, and the quests it gives. Staff change the prices; only an
+admin changes the purse and the wares. Everything typed is saved
+together with Save, on the shelf as the page showed it: when the trader
+traded meanwhile, the server refuses it and shows the shelf again.
+
+Guild work pay, on the same page, is what guild commissions pay for each
+good (`/book reward`). Quests opens [the quest editor](quests.md#quests-staff-write).
+
+The server's half is `game/gamemode/staff-guild.ts`, the page
+`game/ui/thornswood-menu-guild.js`. The prices staff set are in the
+books' own file, beside the submitted lists.
+
+## Talk in the shop
+
+A trader's panel also says what talk in the shop is of that day: a
+dungeon with a pick of tiers, where it is, and which tiers its door
+offers. See [Dungeon loot](dungeon-loot.md#how-a-place-is-found) (#8113).
 
 ## Guild sites
 
@@ -121,8 +161,11 @@ ledger is in the private folder, with atomic replacement, integrity checking
 and a record of references not yet initialized. The per-NPC property mirrors
 it. A lost NPC save restores the ledger balance, including zero, rather than
 handing out 250 again. Missing or damaged ledger state refuses service.
-The ledger keeps all 249 identities the guild once had; the 189 retired
-ones hold nothing, are never stood up and never receive a purse. The
+The ledger keeps all 257 identities the guild has had; the 197 retired
+ones hold nothing, are never stood up and never receive a purse. Eight of
+the 60 are Skyrim's own townspeople of Morthal, Dawnstar, Winterhold and
+Falkreath, whom the roster names for a trade: those towns had too few
+vendors of their own once the world additions left the collection (#9569). The
 opening merchant total is 15,000 gold across the 60 guild traders. The
 server's minute report lists the verified count and first-time grants.
 Failed startup revokes the new service; paths into served resources, including
@@ -154,8 +197,13 @@ gold are removed. Incoming payment or goods wait for that exact debit
 to be saved. The purse and shelf then change together in the ledger,
 and the incoming inventory is credited. Completion waits for its exact
 saved receipt. Other inventory earned or spent during the save is kept.
-Item names, condition, charge and other inventory details stay with the
-goods. A reload resumes the saved offer without paying twice. The record limit is
+A trader buys, shelves and sells only the plain piece its price book
+prices (#4721): no condition or quality tier in its name, no enchantment,
+temper, soul or poison, and not worn on the body. Such a piece stays in the
+pack, and the panel and the sale line name it. A commission turn-in takes
+plain pieces the same way. Food's days left, and salted or smoked, are
+the food's own freshness, not another piece: such food is sold, shelved and
+aged as [Spoilage](spoilage.md) says (#8118). A reload resumes the saved offer without paying twice. The record limit is
 512 KiB. Before removing anything, the server reserves space for both
 recovery inventory snapshots at their full 128 KiB limits. After the
 outgoing inventory is saved, its redundant snapshots are retired in the
@@ -177,7 +225,13 @@ ordinary NPC property is a projection of the private ledger and cannot
 replace it as the authority.
 
 Exact counts and places are in [Merchant trader counts](merchant-traders.md).
-Pressing E on a trader opens the panel. The two CWGuardTemplates
+Pressing E on a trader opens the panel. It opens on the guild's work, or on
+the trade where that trader has no work, with the trader's purse at the
+top for everybody. Each price says whose list it is off, this hold's own
+or the mean of the others'. Food shows the days it has left. Somebody on
+staff who may read the trade log has a Sales record there too: that
+trader's last 40 finished trades and paid commissions, who, what and how
+much, kept in `private/merchant-sales.json`. The two CWGuardTemplates
 quartermasters are priced: the Imperial one as Haafingar, the Stormcloak
 one as Eastmarch. Their cell is not in a hold. The guild site for each
 hold is below. A later walk can move a spot. Traders are not moved by it.

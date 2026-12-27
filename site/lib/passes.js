@@ -8,9 +8,9 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { errorPage, feedLaunchers, getWithToken, makePass, makeTicket,
-  notAllowedPage, notFoundPage, passLoginKey, plainPage, readTicket,
-  versionCompare, versionParts, wantsHtml };
+module.exports = { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket,
+  makeVideoCode, notAllowedPage, notFoundPage, passLoginKey, plainPage, readTicket,
+  readVideoCode, takeHandCode, versionCompare, versionParts, wantsHtml };
 
 const https  = require('https');
 const fs     = require('fs');
@@ -40,6 +40,86 @@ function readTicket(t) {
   catch (e) { return null; }
   if (!o || !o.d || !o.x || o.x < Date.now()) return null;
   return o;
+}
+
+/*
+  THE LAUNCHER'S ONE-TIME CODE (#7023, the site half of #4701).
+
+  The Discord callback used to hand the launcher its 30-day ticket in the
+  address of the loopback redirect, so the ticket sat in the browser's
+  history, and in its synced history. A launcher that asks with hand=code is
+  handed this instead: 32 random bytes in base64url, good once, for 60
+  seconds, for the nonce the launcher sent, and held in this process's memory
+  only, so a restart drops every code not yet taken. The launcher posts it,
+  with that nonce, to /api/launcher/exchange and gets the ticket in the
+  answer's body, which no browser keeps.
+
+  takeHandCode spends a code on its first ask, whatever it then answers, so a
+  code read out of a browser's history after the launcher took it is worth
+  nothing, and a wrong nonce cannot be tried twice. Nothing here logs a code
+  or a ticket.
+*/
+const HAND_CODE_MS = 60000;
+const handCodes = new Map();
+
+function dropOldHandCodes(now) {
+  for (const [k, v] of handCodes) { if (now - v.at > HAND_CODE_MS) handCodes.delete(k); }
+}
+
+function handCode(ticket, name, avatar, nonce) {
+  const now = Date.now();
+  dropOldHandCodes(now);
+  const code = crypto.randomBytes(32).toString('base64url');
+  handCodes.set(code, { at: now, nonce: String(nonce || ''), ticket: String(ticket),
+                        name: String(name || ''), avatar: String(avatar || '') });
+  return code;
+}
+
+function takeHandCode(code, nonce) {
+  const now = Date.now();
+  const key = String(code || '');
+  const v = handCodes.get(key);
+  handCodes.delete(key);
+  dropOldHandCodes(now);
+  if (!v || now - v.at > HAND_CODE_MS || !v.nonce || v.nonce !== String(nonce || '')) return null;
+  return { ticket: v.ticket, name: v.name, avatar: v.avatar };
+}
+
+/*
+  A WAITING VIDEO'S CODE (#9903).
+
+  The launcher plays a waiting video in a video element, and a video element
+  cannot send a header, so its address used to carry the 30-day sign-in as
+  ?ticket=, where the player's page, Cloudflare and anything in between keep
+  it. Staff ask POST /api/gallery/video-code with the sign-in in the
+  Authorization header, and get this for the one file:
+
+      vc1.<body>.<sig>
+
+  body is base64url JSON: n the file's name and x when it runs out. sig is
+  sign('video:' + body), so it is no ticket and no ticket is one of these. It
+  is signed rather than held, like the ticket, so a site restart in the middle
+  of a video does not stop it. It names no account, and it opens /up/<n> only,
+  for VIDEO_CODE_MS: long enough to watch and seek a gallery video, and short
+  enough that a copy left in a log is worth one waiting file for a quarter of
+  an hour.
+*/
+const VIDEO_CODE_MS = 15 * 60000;
+
+function makeVideoCode(name) {
+  const body = Buffer.from(JSON.stringify({ n: String(name), x: Date.now() + VIDEO_CODE_MS })).toString('base64url');
+  return 'vc1.' + body + '.' + sign('video:' + body);
+}
+
+/* Whether code is a good video code for the file name, now. */
+function readVideoCode(code, name) {
+  const parts = String(code || '').split('.');
+  if (parts.length !== 3 || parts[0] !== 'vc1') return false;
+  if (!sameSecret(parts[2], sign('video:' + parts[1]))) return false;
+  let o;
+  try { o = JSON.parse(Buffer.from(parts[1], 'base64url').toString()); }
+  catch (e) { return false; }
+  return !!o && typeof o.n === 'string' && o.n === String(name) && typeof o.x === 'number' && o.x >= Date.now();
 }
 
 /*
@@ -164,7 +244,16 @@ function wantsHtml(req) {
   return String((req && req.headers && req.headers.accept) || '').indexOf('text/html') >= 0;
 }
 
-function plainPage(title, lines) {
+/*
+  THE ONE DOCUMENT EVERY PAGE THE SITE WRITES ITSELF GOES OUT IN (#4367).
+  The language, the viewport and the main landmark are here once: without
+  lang a screen reader may read the page in the wrong voice, and without the
+  viewport a phone draws it at desktop width and shrinks it. The Not allowed
+  in page used to write its own document with none of the three, so on a
+  phone the reason and the account id were too small to read. inner is the
+  page's own markup, already escaped by whoever wrote it.
+*/
+function doorPage(title, inner) {
   const esc = (t) => String(t == null ? '' : t).replace(/[<>&]/g, '');
   return '<!doctype html><html lang="en"><head><meta charset=utf-8><title>' + esc(title) + ' | Thornswood</title>' +
     '<meta name="description" content="Find your way back to Thornswood, the Skyrim roleplay community.">' +
@@ -172,11 +261,15 @@ function plainPage(title, lines) {
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<link rel="stylesheet" href="/door.css">' +
     '</head><body class="door">' +
-    '<main class="door-box">' +
+    '<main class="door-box">' + inner + '</main></body></html>';
+}
+
+function plainPage(title, lines) {
+  const esc = (t) => String(t == null ? '' : t).replace(/[<>&]/g, '');
+  return doorPage(title,
     '<h1>' + esc(title) + '</h1>' +
     lines.map((t) => '<p>' + esc(t) + '</p>').join('') +
-    '<p><a href="/">Back to Thornswood</a> · <a href="/help">Get help</a></p>' +
-    '</main></body></html>';
+    '<p><a href="/">Back to Thornswood</a> · <a href="/help">Get help</a></p>');
 }
 
 function notFoundPage() {
@@ -234,14 +327,12 @@ function notAllowedPage(me, st) {
           (st.roles && st.roles.length ? '<b>' + st.roles.map(esc).join(', ') + '</b>' : 'none') +
           '.<br>It needs one of: <b>' + (cfg.access.play || []).map(esc).join(', ') + '</b>.</p>';
   }
-  return '<!doctype html><meta charset=utf-8><title>Not allowed in</title>' +
-    '<link rel="stylesheet" href="/door.css">' +
-    '<body class="door">' +
-    '<div class="door-box"><h1>Not allowed in</h1>' +
+  return doorPage('Not allowed in',
+    '<h1>Not allowed in</h1>' +
     why +
     '<p class="door-note">Signed in to Discord as <b>' + nm +
     '</b>, id <code>' + id + '</code>. Quote that id if you ask about it.</p>' +
-    '<p><a href="/">Back to the site</a></p></div></body>';
+    '<p><a href="/">Back to the site</a></p>');
 }
 
-Object.assign(module.exports, { PASS_MS });
+Object.assign(module.exports, { HAND_CODE_MS, PASS_MS, VIDEO_CODE_MS });

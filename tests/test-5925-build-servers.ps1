@@ -25,8 +25,15 @@
   too:
 
     dotnet / $dotnet / $dotnet.Source / $LauncherDotnet, then restore,
-    build, test, run, publish or pack, with --disable-build-servers among
-    its arguments.
+    build, test, run, publish, pack or msbuild, with
+    --disable-build-servers among its arguments.
+
+  Issue #6056. The nightly killed an MSBuild node and its conhost after
+  launcher\tests\test-app-manifest.ps1 every night from 25 to 29 Nov 2026.
+  Windows' process start events on GitHub's runner (30 Nov) named the
+  harness's own `dotnet msbuild -t:ThornswoodManifest` as what started it
+  (MSBuild.exe /nodemode:8, the MSBuild server), and msbuild was not among
+  the verbs read here, so nothing held it.
 
   Never runs dotnet.
 #>
@@ -51,7 +58,7 @@ function Get-DotnetBuilds([string]$path) {
         if ($e.Count -lt 2) { continue }
         $exe = $e[0].Extent.Text
         if ($exe -notmatch '^(dotnet|\$dotnet(\.Source)?|\$LauncherDotnet|\$[A-Za-z]*[Dd]otnet[A-Za-z]*(\.Source)?)$') { continue }
-        if ($e[1].Extent.Text -notmatch '^(restore|build|test|run|publish|pack)$') { continue }
+        if ($e[1].Extent.Text -notmatch '^(restore|build|test|run|publish|pack|msbuild)$') { continue }
         [pscustomobject]@{
             File = $path.Substring($repo.Length + 1).Replace('\', '/')
             Line = $c.Extent.StartLineNumber
@@ -79,6 +86,8 @@ Yes ('every one of them turns the build servers off, so none leaves an MSBuild n
 # The case this was found on, by name.
 $cc = @($all | Where-Object { $_.File -eq 'scripts/dev/Check-Change.ps1' -and $_.Verb -eq 'run' })
 Yes 'Check-Change.ps1''s dotnet run of tools\ReleaseNotes, which test-5183 runs, turns them off' ($cc.Count -ge 1 -and -not @($cc | Where-Object { $_.On }).Count)
+$ms = @($all | Where-Object { $_.File -eq 'launcher/tests/test-app-manifest.ps1' -and $_.Verb -eq 'msbuild' })
+Yes ('test-app-manifest''s dotnet msbuild of the stamping target turns them off, so the nightly finds no MSBuild server after it (#6056, ' + $ms.Count + ' found)') ($ms.Count -ge 2 -and -not @($ms | Where-Object { $_.On }).Count)
 $rs = @($all | Where-Object { $_.File -eq 'tests/test-5180-deploy-agent.ps1' -and $_.Verb -eq 'restore' })
 Yes '  and test-5180''s locked restore turns them off, so it takes no node another harness left' ($rs.Count -ge 1 -and -not @($rs | Where-Object { $_.On }).Count)
 

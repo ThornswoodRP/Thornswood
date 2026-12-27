@@ -1,13 +1,13 @@
 // ==== thornswood trade ships ====
 /*
-  TRADE SHIPS ON THE SERVER (#511), SWITCHED OFF BY DEFAULT.
+  TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
 
   The manifest is game\trade-cargo.js, bundled just below so the one file the
   server loads carries it (scripts\dev\Build-TradeCargoGamemode.js writes the
   bundle; game\tests\test-511-trade-cargo.js fails when it is stale). This block is
   the server's side of it: the register on disk, the release of deleted
-  characters, the line the load says and, with the switch on, the dock, the
-  staff panel and the clock (#2700, game\trade-ship-dock.js, bundled below
+  characters, the line the load says, the dock, the staff panel and the
+  clock (#2700, game\trade-ship-dock.js, bundled below
   it). Nothing is placed in the world: a port's dock is a crate already in it.
 
   THE REGISTER is private\trade-cargo.json, beside the other registers that
@@ -24,14 +24,13 @@
   server holds is what a restart reads, and a write that fails changes
   nothing.
 
-  THE SWITCH. "thornswoodTradeShips": true in server-settings.json switches
-  the ships on: this block then puts the register's handle on globalThis as
-  __thornswoodTradeShips, which mp.onActivate asks about a pressed crate and
-  the word /ship from the panel reaches. Off, which is every
-  server today, the register is still read, still let go of deleted
-  characters and still counted in the log, so a list of deleted characters
-  never waits on a switch and staff can see what is aboard before turning
-  anything on; but there is no handle, so nothing can load, sail or hand out.
+  NO SWITCH (#5558). Features ship on: once the register reads, this block
+  puts its handle on globalThis as __thornswoodTradeShips, which mp.onActivate
+  asks about a pressed crate and the word /ship from the panel reaches, and
+  the load says "[ships] ready, on". With no port on the staff list nobody
+  meets a ship, and who may load or sail is the Trading Company's charter
+  (company-terms.ts). A register that does not read gets no handle, so
+  nothing can load, sail or hand out until it is put right.
 
   THE RELEASE (#2351, #2668). As this block loads it asks for the part
   'cargo' through __thornswoodRelease, before anything else acts on the

@@ -120,8 +120,9 @@ $sent = Get-ThornswoodServiceAccountScript
 $ok = $true
 try { $null = [scriptblock]::Create($sent) } catch { $ok = $false }
 Yes 'the functions sent to the box parse' $ok
-# Six from #2578, nine more for who owns what a service makes (#4077).
-Yes 'and carry all fifteen' (([regex]::Matches($sent, '(?m)^function ')).Count -eq 15)
+# Six from #2578, nine more for who owns what a service makes (#4077), and
+# the task read by its key (#7849).
+Yes 'and carry all sixteen' (([regex]::Matches($sent, '(?m)^function ')).Count -eq 16)
 
 # ---- never reach ---------------------------------------------------------------
 if ($OnWindows) {

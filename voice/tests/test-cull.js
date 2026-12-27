@@ -34,6 +34,7 @@ const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SERVER = process.env.VOICE_SERVER || path.join(__dirname, '..', 'voice-server.js');
 const GM = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
@@ -131,7 +132,7 @@ yes('the voice feed block is in the gamemode', !!feed);
 const g = {};
 const store = {};
 for (const p of people) { store[p.actor] = p; }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return people.map(p => p.actor); }
@@ -140,13 +141,14 @@ const mp = {
     if (key === 'profileId') { return r.pid; }
     if (key === 'appearance') { return { name: r.name }; }
     if (key === 'worldOrCellDesc') { return r.cell; }
+    if (key === 'locationalData') { return { cellOrWorldDesc: r.cell, pos: r.pos, rot: r.angle }; }
     if (key === 'pos') { return r.pos; }
     if (key === 'angle') { return r.angle; }
     if (key === 'inventory') { return { entries: [] }; }
     return r[key];
   },
   set: function (id, key, v) { if (store[id]) { store[id][key] = v; } }
-};
+});
 
 new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
@@ -254,7 +256,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -266,10 +269,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -314,25 +314,25 @@ function join(pid, name) {
     const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/', ['thornswood', tokenFor(pid)]);
     const me = { pid: pid, ws: ws, welcome: false, last: null, lastText: '' };
     sockets.push(ws);
-    const late = setTimeout(() => reject(new Error('no welcome for ' + pid + ' in twenty seconds')), 20000);
+    ws.addEventListener('close', (ev) => reject(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
     ws.onopen = () => { ws.send(JSON.stringify({ t: 'join', profileId: pid, name: name })); };
     ws.onmessage = (ev) => {
       const text = String(ev.data);
       if (text.startsWith('{"t":"peers"')) { return; }
       let m = null;
       try { m = JSON.parse(text); } catch (e) { return; }
-      if (m.t === 'welcome') { me.welcome = true; clearTimeout(late); resolve(me); return; }
+      if (m.t === 'welcome') { me.welcome = true; resolve(me); return; }
       /* The whole view first, then only what moved (issue #482), kept the
          way every client keeps it, so what is checked below is what a
          client would hold. */
-      if (m.t === 'pos') { me.last = { at: m.at, who: m.who || {} }; me.lastText = text; }
+      if (m.t === 'pos') { me.last = { at: m.at, who: new Map(Object.entries(m.who || {})) }; me.lastText = text; }
       if (m.t === 'moved' && me.last) {
-        for (const k of Object.keys(m.who || {})) { me.last.who[k] = m.who[k]; }
-        for (const id of (m.gone || [])) { delete me.last.who[id]; }
+        for (const [k, row] of Object.entries(m.who || {})) { me.last.who.set(k, row); }
+        for (const id of (m.gone || [])) { me.last.who.delete(String(id)); }
         me.last.at = m.at;
       }
     };
-    ws.onerror = () => { clearTimeout(late); reject(new Error('socket for ' + pid + ' failed')); };
+    ws.onerror = () => { reject(new Error('socket for ' + pid + ' failed')); };
   });
 }
 
@@ -369,7 +369,7 @@ function frameBytes(text) {
   let otherCell = 0, missingNear = 0, missingParty = 0, farKept = 0, noSelf = 0, leaked = 0;
   let rowsTotal = 0, rowsMost = 0, bytesAfter = 0;
   for (const j of joined) {
-    const who = (j.last && j.last.who) || {};
+    const who = Object.fromEntries((j.last && j.last.who) || []);
     const me = byPid[j.pid];
     const mates = partyOf[j.pid] || [];
     const keys = Object.keys(who);
@@ -411,16 +411,16 @@ function frameBytes(text) {
   const seenIn = joined.filter(j => j.pid === 1016)[0];
   const seenOut = joined.filter(j => j.pid === 1018)[0];
   yes('two people ' + REACH + ' m apart in the open world hear each other',
-      !!(seenIn && seenIn.last.who[1017]) && !!probeIn);
+      !!(seenIn && seenIn.last.who.has('1017')) && !!probeIn);
   yes('two people 150 m apart in the open world are told nothing about each other',
-      !!(seenOut && !seenOut.last.who[1019]) && !!probeOut);
+      !!(seenOut && !seenOut.last.who.has('1019')) && !!probeOut);
   const pair = joined.filter(j => j.pid === 1014)[0];
   yes('two in a party 400 m apart still see each other for the party strip',
-      !!(pair && pair.last.who[1015]));
+      !!(pair && pair.last.who.has('1015')));
 
   const outWho = (outsider.last && outsider.last.who) || null;
   yes('a socket with no row in the game is told about nobody',
-      !!outWho && Object.keys(outWho).length === 0);
+      !!outWho && outWho.size === 0);
 
   // ----------------------------------------------------------- the bill
   /*

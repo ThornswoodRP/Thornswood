@@ -46,7 +46,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -58,10 +59,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -143,7 +141,7 @@ async function join(svc, profileId, name) {
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; svc.socks.push(c); done(c); }
       if (m.t === 'chat') { c.got.push(m); }
       // A Map, so no key the service sends can name a property of the object.
       if (m.t === 'pos') { c.rows = new Map(Object.entries(m.who || {}).map(([k, v]) => [String(k), Object.assign({}, v)])); }
@@ -154,7 +152,7 @@ async function join(svc, profileId, name) {
       if (m.t === 'roster') { c.roster = m.peers || m.roster || m.list || null; }
     };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 

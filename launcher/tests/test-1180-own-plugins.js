@@ -24,6 +24,7 @@ const REPO_DIR = require("path").join(__dirname, "..", "..");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const standInEngine = require("../../tests/stand-in-engine");
 const CR = String.fromCharCode(13);
 function read() {
   return fs.readFileSync(path.join.apply(path, [REPO_DIR].concat([].slice.call(arguments))), "utf8").split(CR).join("");
@@ -118,7 +119,7 @@ function run(opts) {
     require: function (name) { return name === "fs" ? d.fs : name === "path" ? path.posix : null; },
     console: { log: function () { d.log.push([].join.call(arguments, " ")); } },
     // The engine's whole-file write (#2740), onto the fake disk.
-    mp: { writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } },
+    mp: standInEngine({ writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } }),
     setInterval: function () { d.log.push("a retry was started"); return 0; },
     clearInterval: function () {}
   };
@@ -263,8 +264,11 @@ if (block) {
     if (/(fetch|take|get|download)e?s? the server's( copy)?/i.test(line) || /server hands out/i.test(line)) stale.push("Verify.cs:" + (n + 1) + " " + line.trim());
   });
   yes("nothing in Verify.cs says Fix takes a plugin from the server" + (stale.length ? "\n      " + stale.join("\n      ") : ""), stale.length === 0);
-  yes("a plugin of ours missing from Data: Scan says Fix puts in the release's copy",
-      verify.indexOf('"Fix puts it back from Vortex\'s copy, or puts in the release\'s copy when it is ours."') >= 0);
+  const missing = slice(verify, 'if (!haveSet.Contains(p) || !missingSet.Contains(p))', 'issues.Add(gone);');
+  yes("Scan distinguishes Vortex, release and unavailable copies for missing files",
+      /restorable\.Contains\(p\)\s*\? "Fix puts it back from Vortex's copy\."\s*: ServedByServer\(cfg, p\)\s*\? "Fix puts in the release's copy\."\s*: null/.test(missing));
+  yes("Fix names the release when adding our missing plugin to the list",
+      verify.includes('adds our missing plugin from the release.'));
 
   const from = slice(verify, "static string FromVortex(Config cfg, string plugin)", "\n        }\n");
   yes("what to do about another author's plugin names the mod in Vortex and says to update or reinstall it",

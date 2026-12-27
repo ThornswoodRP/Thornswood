@@ -225,11 +225,11 @@ async function service(opts) {
   });
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
+  // Until it says its port or stops, with no clock of its own (#7859).
   const port = await new Promise((ok, bad) => {
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening within fifteen seconds. It printed:\n' + out)), 15000);
     const look = () => { const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m) { end(null, Number(m[1])); } };
     const gone = (code) => end(new Error('the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    function end(err, got) { clearTimeout(late); srv.stdout.removeListener('data', look); srv.removeListener('exit', gone); if (err) { bad(err); } else { ok(got); } }
+    function end(err, got) { srv.stdout.removeListener('data', look); srv.removeListener('exit', gone); if (err) { bad(err); } else { ok(got); } }
     srv.stdout.on('data', look);
     srv.on('exit', gone);
     look();

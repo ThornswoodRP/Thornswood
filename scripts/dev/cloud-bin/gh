@@ -1,0 +1,102 @@
+#!/bin/bash
+# gh, as a Claude Code cloud session runs it (Thornswood-Ops #446).
+#
+# WHY. GitHub closes what a merged pull request's title, body or commits name
+# after a closing word (fix, fixes, closes, resolves and the rest), in any
+# repository the merger may write to, a pull request as well as an issue. An
+# evidence pull request in Thornswood-Ops closed four open pull requests that
+# way between 26 Nov and 7 Dec 2026 (skymp #199, skymp #237, Thornswood #8218,
+# Thornswood #8335), each the second a cloud thread or Bramble merged it.
+# Thornswood-Ops is private on GitHub Free, which keeps no rulesets, no
+# required checks and no drafts there, so nothing on GitHub can refuse such a
+# merge: the merge call is the last place it can be stopped. A cloud thread
+# merges its Ops pull requests with gh api ... pulls/N/merge, so this stands in
+# front of gh and runs bot/closing_words.py before that call; when it fails,
+# the call never reaches GitHub. Bramble's merges go through tw-git, which
+# refuses the same words (TWHermesAgents #262).
+#
+# WHAT IT DOES. Every gh command goes through to the real gh unchanged, except
+# a gh api call that is not a GET (an -X/--method, or a field, which makes it a
+# POST) to repos/<owner>/<name>/pulls/<N>/merge: that one first has
+# closing_words.py read the pull request's title, body and commits, and stops
+# with its lines and exit 1 when any closing word names another repository or
+# a pull request. {owner} and {repo} are read from GH_REPO or this folder's
+# origin, as gh reads them; a merge call it cannot name the repository of is
+# stopped too, since nothing merges unread.
+#
+# HOW IT IS FOUND. scripts/dev/Setup-CloudSession.sh, the cloud session's
+# SessionStart hook, puts this folder first on PATH through CLAUDE_ENV_FILE,
+# in cloud sessions only. The real gh is the next gh on PATH after this one.
+# bot/tests/test-446-closing-words.py holds it over a stand-in gh.
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$here/../../.." && pwd)"
+real=''
+IFS=: read -r -a dirs <<< "${PATH:-}"
+for d in "${dirs[@]}"; do
+  [ -n "$d" ] || continue
+  if [ "$(cd "$d" 2>/dev/null && pwd)" = "$here" ]; then continue; fi
+  if [ -x "$d/gh" ] && [ ! -d "$d/gh" ]; then real="$d/gh"; break; fi
+done
+if [ -z "$real" ]; then
+  echo "gh: no gh on PATH besides $here/gh" >&2
+  exit 127
+fi
+if [ "${1:-}" != api ]; then exec "$real" "$@"; fi
+
+method=''
+fields=0
+endpoint=''
+args=("$@")
+i=1
+while [ $i -lt ${#args[@]} ]; do
+  a="${args[$i]}"
+  case "$a" in
+    -X|--method) i=$((i + 1)); method="${args[$i]:-}" ;;
+    -X*) method="${a#-X}" ;;
+    --method=*) method="${a#--method=}" ;;
+    -f|-F|--field|--raw-field|--input) fields=1; i=$((i + 1)) ;;
+    -f*|-F*|--field=*|--raw-field=*|--input=*) fields=1 ;;
+    -H|--header|-q|--jq|-t|--template|--hostname|--cache|-p|--preview) i=$((i + 1)) ;;
+    -*) ;;
+    *) [ -z "$endpoint" ] && endpoint="$a" ;;
+  esac
+  i=$((i + 1))
+done
+if [ -z "$method" ]; then
+  if [ "$fields" = 1 ]; then method=POST; else method=GET; fi
+fi
+path="${endpoint#https://api.github.com/}"
+path="${path#/}"
+path="${path%%\?*}"
+if [ "$(printf '%s' "$method" | tr '[:lower:]' '[:upper:]')" = GET ] \
+   || ! [[ "$path" =~ ^repos/([^/]+)/([^/]+)/pulls/([0-9]+)/merge/?$ ]]; then
+  exec "$real" "$@"
+fi
+owner="${BASH_REMATCH[1]}"
+name="${BASH_REMATCH[2]}"
+number="${BASH_REMATCH[3]}"
+if [ "$owner" = '{owner}' ] || [ "$name" = '{repo}' ]; then
+  from="${GH_REPO:-}"
+  if [ -z "$from" ]; then
+    url="$(git remote get-url origin 2>/dev/null || true)"
+    from="$(printf '%s' "$url" | sed -nE 's#^.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed -E 's#\.git$##')"
+  fi
+  if [ -z "$from" ]; then
+    echo "gh: this merge call names {owner}/{repo} and no repository could be read for it here, so it was not sent; name the repository (Thornswood-Ops #446)" >&2
+    exit 1
+  fi
+  [ "$owner" = '{owner}' ] && owner="${from%%/*}"
+  [ "$name" = '{repo}' ] && name="${from#*/}"
+fi
+python="$(command -v python3 || true)"
+if [ -z "$python" ]; then
+  echo "gh: no python3 here to read the closing words of $owner/$name#$number with, so the merge was not sent (Thornswood-Ops #446)" >&2
+  exit 1
+fi
+if ! out="$("$python" -I "$repo_root/bot/closing_words.py" --repo "$owner/$name" --pr "$number" --gh "$real" 2>&1)"; then
+  printf '%s\n' "$out" >&2
+  echo "gh: $owner/$name#$number was not merged: its words would close what the lines above name. Edit them and merge again (Thornswood-Ops #446)." >&2
+  exit 1
+fi
+exec "$real" "$@"

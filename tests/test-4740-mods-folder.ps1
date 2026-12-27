@@ -94,9 +94,12 @@ foreach ($n in $machine) {
 $me = 'tests/' + (Split-Path -Leaf $PSCommandPath)
 $names = ($retired + $machine) | ForEach-Object { [regex]::Escape($_) }
 $oldRx = [regex]('(?i)scripts[\\/]+mods[\\/]+(' + ($names -join '|') + ')|[("''\s]mods/(' + ($names -join '|') + ')|''mods'',\s*''(' + ($names -join '|') + ')''')
-$all = @(Get-ChildItem -LiteralPath $Repo -Recurse -File -Force -ErrorAction SilentlyContinue |
-         Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|local|worktrees|temp)[\\/]' -and $_.Length -lt 2MB } |
-         ForEach-Object { $_.FullName.Substring($Repo.Length + 1).Replace('\', '/') })
+# Read the committed checkout paths. A recursive filesystem listing also enters
+# ignored build/cache folders before it can filter them out, while another
+# gate harness is free to create and remove those transient paths.
+$all = @(& git -C $Repo ls-files -- '*.md' '*.ps1' '*.psm1' '*.js' '*.ts' '*.cs' '*.py' '*.json' '*.yml' '*.yaml' '*.txt' '*.cmd' '*.bat' '*.html')
+if ($LASTEXITCODE -ne 0) { throw 'Could not enumerate tracked checkout source files.' }
+$all = @($all | Where-Object { ('/' + $_) -notmatch '/(\.git|node_modules|local|worktrees|temp)/' -and (Get-Item -LiteralPath (Join-Path $Repo $_)).Length -lt 2MB })
 Yes ('the walk finds the checkout''s files (' + $all.Count + ')') ($all.Count -gt 500)
 $hits = @()
 foreach ($f in $all) {

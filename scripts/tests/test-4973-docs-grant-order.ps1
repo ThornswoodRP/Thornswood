@@ -209,7 +209,7 @@ try {
         Yes 'refused: the setup script has the segment to run' $false
     } else {
         $code = $standIns + "`n" +
-            'function Get-ScheduledTask { }' + "`n" +
+            'function Get-ThornswoodTask { }' + "`n" +
             'function Register-ScheduledTask { $script:log += ''register'' }' + "`n" +
             'function Set-ScheduledTask { $script:log += ''update'' }' + "`n" +
             $seg.Replace($nodeLine, '$node = ''cmd.exe''') + "`n" + "'SETUP DONE'"
@@ -251,7 +251,10 @@ try {
             $seg = SegmentOf (Build '' $docs $scratchTask)
             $code = $standIns + "`n" + $seg.Replace($nodeLine, '$node = $cmdExe') + "`n" + "'SETUP DONE'"
             try { $r = Run $code } catch { $r = @{ said = 'THREW: ' + $_.Exception.Message; log = @() } }
-            $task = Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue
+            # By its key, which another harness removing its own task at the
+            # same moment cannot make miss, as it could Get-ScheduledTask (#7849).
+            $task = $null
+            try { $task = Get-ThornswoodTask $scratchTask } catch { $r.said += "`nREAD BACK: " + $_.Exception.Message }
             Yes 'real task: one deploy registers the task' ($r.said -match 'scheduled task created' -and $null -ne $task)
             Yes 'real task: on LOCAL SERVICE' ($task -and $task.Principal.UserId -match 'LOCAL SERVICE$')
             Yes 'real task: its SID maps once it is registered' (Maps $scratchSid)

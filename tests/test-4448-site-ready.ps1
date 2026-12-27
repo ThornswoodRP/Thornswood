@@ -26,7 +26,8 @@
        is shut, and a 503 that names no file still tells;
     7. the header's list of what is checked names /api/ready.
 
-  Read only apart from its own temp folder. Listens on one loopback port.
+  Read only apart from its own temp folder. Listens on one loopback port,
+  one the system picks and the harness keeps to its end.
 #>
 [CmdletBinding()]
 param()
@@ -43,47 +44,46 @@ function Yes([string]$what, [bool]$cond) {
 }
 
 # ---- the stand-in site --------------------------------------------------------
-$probe = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
-$probe.Start(); $port = ([Net.IPEndPoint]$probe.LocalEndpoint).Port; $probe.Stop()
-$listener = New-Object Net.HttpListener
-$listener.Prefixes.Add("http://127.0.0.1:$port/")
+# On a port the system picks and this harness keeps until it ends, so nothing
+# else can take it between the pick and the use (#1703, #9106). The site gone
+# is the same watcher asking port 0, where nothing can listen (section 4), so
+# the port is never let go and taken back.
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
+$port = $listener.LocalEndpoint.Port
 $site = [hashtable]::Synchronized(@{ Code = 200; Body = '{"ok":true,"broken":[]}'; Asked = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)) })
+# The serving runspace waits for a connection or for $stop, whichever comes
+# first, so it ends when told to and never sits in a call the listener's Stop
+# has to break (#8256).
 $answer = {
-    param($l, $site)
-    while ($l.IsListening) {
-        try { $ctx = $l.GetContext() } catch { break }
-        $path = $ctx.Request.Url.AbsolutePath
-        [void]$site.Asked.Add($path)
-        $code = 404; $body = '{}'
-        if ($path -eq '/api/public') { $code = 200; $body = '{"open":true}' }
-        elseif ($path -eq '/api/ready') { $code = $site.Code; $body = $site.Body }
+    param($l, $site, $stop)
+    while ($true) {
+        try { $wait = $l.BeginAcceptTcpClient($null, $null) } catch { break }
+        if ([Threading.WaitHandle]::WaitAny(@($wait.AsyncWaitHandle, $stop)) -ne 0) { break }
+        try { $c = $l.EndAcceptTcpClient($wait) } catch { break }
         try {
+            $s = $c.GetStream()
+            $r = New-Object IO.StreamReader($s, [Text.Encoding]::ASCII, $false, 1024, $true)
+            $first = [string]$r.ReadLine()
+            while ($r.ReadLine()) { }
+            $path = ($first -split ' ')[1].Split('?')[0]
+            [void]$site.Asked.Add($path)
+            $code = 404; $reason = 'Not Found'; $body = '{}'
+            if ($path -eq '/api/public') { $code = 200; $body = '{"open":true}' }
+            elseif ($path -eq '/api/ready') { $code = $site.Code; $body = $site.Body }
+            if ($code -eq 200) { $reason = 'OK' } elseif ($code -eq 503) { $reason = 'Service Unavailable' }
             $b = [Text.Encoding]::UTF8.GetBytes($body)
-            $ctx.Response.StatusCode = $code
-            $ctx.Response.ContentType = 'application/json; charset=utf-8'
-            $ctx.Response.ContentLength64 = $b.Length
-            $ctx.Response.OutputStream.Write($b, 0, $b.Length)
-            $ctx.Response.Close()
-        } catch { }
+            $h = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $code $reason`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($b.Length)`r`nConnection: close`r`n`r`n")
+            $s.Write($h, 0, $h.Length)
+            $s.Write($b, 0, $b.Length)
+            $s.Flush()
+        } catch { } finally { $c.Close() }
     }
 }
-# The stand-in up, answering on its port.
-function SiteUp() {
-    $listener.Start()
-    $script:serve = [powershell]::Create()
-    $null = $script:serve.AddScript($answer).AddArgument($listener).AddArgument($site)
-    $script:serving = $script:serve.BeginInvoke()
-}
-# The stand-in gone, its port refusing, as a site whose process stopped. Not
-# a listener that aborts a request: measured on Linux, HttpListener's
-# Response.Abort() before anything is written sends HTTP 200, empty.
-function SiteGone() {
-    $listener.Stop()
-    try { $script:serve.EndInvoke($script:serving) } catch { }
-    $script:serve.Dispose()
-}
-SiteUp
+$stop = New-Object Threading.ManualResetEvent($false)
+$serve = [powershell]::Create()
+$null = $serve.AddScript($answer).AddArgument($listener).AddArgument($site).AddArgument($stop)
+$serving = $serve.BeginInvoke()
 function Ready([int]$code, $broken) {
     $site.Code = $code
     if ($broken -is [string]) { $site.Body = $broken }
@@ -95,7 +95,7 @@ $errs = $null
 $outer = [System.Management.Automation.Language.Parser]::ParseFile($WatchPath, [ref]$null, [ref]$errs)
 $assign = $outer.Find({ param($a) $a -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($a.Left)" -eq '$watcher' }, $true)
 $text = $assign.Right.Find({ param($a) $a -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true).Value
-$text = $text.Replace('http://127.0.0.1:3001/', "http://127.0.0.1:$port/")
+Yes 'the watcher lifted out of Watch-Services.ps1 asks the site at http://127.0.0.1:3001/' ($text.Contains('http://127.0.0.1:3001/'))
 $inner = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$errs)
 Yes 'the watcher lifted out of Watch-Services.ps1 parses' ($errs.Count -eq 0)
 
@@ -111,7 +111,10 @@ foreach ($s in $inner.EndBlock.Statements) {
     if ($s -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($s.Left)" -eq '$root') { $body += '$root = $script:boxRoot'; continue }
     $body += $s.Extent.Text
 }
-$script:watchBlock = [scriptblock]::Create($body -join "`n")
+# One watcher asks the stand-in, the other port 0, the site gone.
+$script:watchBlocks = @{}
+foreach ($p in @($port, 0)) { $script:watchBlocks[$p] = [scriptblock]::Create(($body -join "`n").Replace('http://127.0.0.1:3001/', "http://127.0.0.1:$p/")) }
+$script:sitePort = $port
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-4448-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -132,7 +135,7 @@ function Answers($port) { return $true }
 function SiteAnswers($url) { return $true }
 function BotAlive() { return $true }
 function BotProcs() { return @() }
-function HealthProblem($url) { if ($url -like "http://127.0.0.1:$port/*") { return (& $script:realHealth $url) }; return '' }
+function HealthProblem($url) { if ($url -like "http://127.0.0.1:$($script:sitePort)/*") { return (& $script:realHealth $url) }; return '' }
 function ReadyProblem($url) { return '' }
 function EndTask($task, $p) { $script:runs += ('end ' + $task); return ('ended ' + $task) }
 function HowItEnded($task) { return '' }
@@ -146,7 +149,7 @@ function PostWebhook($url, $text) { return '' }
 function Step([int]$n = 1) {
     for ($i = 0; $i -lt $n; $i++) {
         $script:clock = $script:clock.AddMinutes(5)
-        $null = . $script:watchBlock
+        $null = . $script:watchBlocks[$script:sitePort]
     }
 }
 function Outbox() {
@@ -184,19 +187,19 @@ try {
     Yes '   and restart nothing' ($script:runs.Count -eq 0)
 
     # -- 4: the site cannot be asked -------------------------------------------
-    SiteGone
+    $script:sitePort = 0
     $refused = $false
-    try { $r = [Net.HttpWebRequest]::Create("http://127.0.0.1:$port/api/ready").GetResponse(); $r.Close() } catch {
+    try { $r = [Net.HttpWebRequest]::Create("http://127.0.0.1:$($script:sitePort)/api/ready").GetResponse(); $r.Close() } catch {
         $e = $_.Exception
         while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }
         $refused = ($e -and -not $e.Response)
     }
-    Yes '4. the stand-in, stopped, answers nothing at all' $refused
+    Yes '4. the site gone answers nothing at all' $refused
     Step 3
     Yes ('   a site that does not answer /api/ready is not said to be back (' + @(Mine).Count + ')') (@(Mine).Count -eq 1)
     Yes '   the website check tells that instead' (@(Outbox | Where-Object { $_.service -eq 'website' -and $_.kind -eq 'down' }).Count -eq 1)
     Yes '   and nothing is ended for it here' ($script:runs.Count -eq 0)
-    SiteUp
+    $script:sitePort = $port
 
     # -- 5: mended ---------------------------------------------------------------
     Ready 200 @()
@@ -228,8 +231,12 @@ try {
     Step 20
     Yes '   a site that reads everything says nothing in twenty runs' (@(Outbox).Count -eq 0 -and $script:runs.Count -eq 0)
 } finally {
-    if ($listener.IsListening) { SiteGone }
-    $listener.Close()
+    # The runspace ends first, then the listener stops (#8256, above $answer).
+    $null = $stop.Set()
+    try { $serve.EndInvoke($serving) } catch { }
+    $serve.Dispose()
+    $stop.Dispose()
+    $listener.Stop()
     Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
 }
 

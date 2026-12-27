@@ -150,7 +150,7 @@ Yes 'Steam not starting says so on the card' ($wait -match 'Stop\("Steam did not
 # 1.6.1170's own download, which a first build is made from.
 Yes '1.6.1170''s files already downloaded says on the card that nothing needs downloading' ($run -match 'status\("1\.6\.1170''s files are already downloaded\. Thornswood''s own folder is made from them next\."\);')
 Yes 'TypeIntoConsole asks Steam through AskSteam' ($type -match 'AskSteam\("steam://open/console", log\);')
-$reask = $type.IndexOf('if (!reopened && (DateTime.Now - start).TotalSeconds > 8)')
+$reask = $type.IndexOf('if (!reopened && Stopwatch.GetElapsedTime(start).TotalSeconds > 8)')
 $check = $type.IndexOf('if (h == IntPtr.Zero) continue;')
 Yes 'Steam is asked again halfway before the check for a window, so a Steam with no window is asked twice' ($reask -ge 0 -and $check -gt $reask)
 Yes 'with no window at all it asks for Steam''s main window too' ($type -match 'MainWindow\(\) == IntPtr\.Zero \? "steam://open/main" : "steam://open/console"')

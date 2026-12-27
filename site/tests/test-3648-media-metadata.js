@@ -96,7 +96,7 @@ function ask(method, where, headers, body) {
     req.end();
   });
 }
-const submit = (file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(MEMBER_ID) + '&name=' + encodeURIComponent(file) + '&by=Djinn',
+const submit = (file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(MEMBER_ID) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
   { 'content-type': type }, bytes);
 const approve = (name) => ask('POST', '/api/gallery/approve?' + T(ADMIN_ID), { 'content-type': 'application/json' }, JSON.stringify({ name: name }));
 
@@ -161,7 +161,8 @@ function leaks(b) {
       if (c.clean === null) {
         yes(file + ', whose blocks cannot be walked, is refused 415 (' + r.status + ')', r.status === 415);
         yes('and nothing of it is kept', fs.readdirSync(path.join(dir, 'uploads')).length === before);
-        yes('and the site says which upload in its log', await logged(/could not clean the upload \S+broken\.jpg: its blocks could not be walked/, 10000));
+        // By the name it was saved under, which since #7890 is shot plus its kind.
+        yes('and the site says which upload in its log', await logged(/could not clean the upload \S+-shot\.jpg: its blocks could not be walked/, 10000));
         continue;
       }
       const name = r.json && r.json.name;

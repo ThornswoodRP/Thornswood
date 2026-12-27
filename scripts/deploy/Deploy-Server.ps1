@@ -876,7 +876,8 @@ if (Test-Path -LiteralPath $rp) {
 '@
   # The content plugin the box holds, by size and sha256, rides in the same
   # answer: ServerContent.ps1's far side text, the read Ship makes (#2308).
-  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $ThornswoodServerContentText) |
+  $contentProbe = Get-ThornswoodServerContentProbe $Root.Replace('/', '\')
+  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $contentProbe) |
                ForEach-Object { "$_".Trim() })
   $livePort = 0
   $boxPass = ''
@@ -1013,13 +1014,24 @@ if (Test-Path -LiteralPath $rp) {
     $livePlugins = ($Root -replace '\\', '/') + '/plugins'
     $thereRaw = @(Remote ("Get-ChildItem -LiteralPath '" + $livePlugins.Replace('/', '\') + "' -File | ForEach-Object { `$_.Name + '|' + `$_.Length }"))
     $thereSize = @{}
+    $thereAll = @{}
     foreach ($row in $thereRaw) {
       $bits = "$row".Trim() -split '\|'
       if ($bits.Count -eq 2 -and $bits[0] -match '\.es[pml]$') { $thereSize[$bits[0].ToLowerInvariant()] = [int64]$bits[1] }
+      if ($bits.Count -eq 2 -and $bits[1] -match '^\d+$') { $thereAll[$bits[0]] = [int64]$bits[1] }
     }
     if (-not $thereSize.Count) { throw ('nothing readable at ' + $livePlugins + ' on the box, so there is no telling which plugins it holds. Nothing was sent and the server was not touched.') }
+    # A Skyrim.ccc plugin records\creation-plugins.json names, and its
+    # archive, are the game's own: from the box's store of them, each held to
+    # its record (CreationPlugins.ps1, docs\LOAD-ORDER-MOVE.md), never from
+    # the collection's store. Deploy-DevGamemode.ps1 -FromRecord does the same.
+    . (Join-Path $Here '..\mods\OnBox.ps1')
+    . (Join-Path $Here '..\mods\CreationPlugins.ps1')
+    try { $creationSend = Get-ThornswoodCreationSend $repoRoot $recordOrder $thereAll (Join-Path $ThornswoodGameArchiveStore $ThornswoodCreationFolder) }
+    catch { throw ($_.Exception.Message + ' Nothing was sent and the server was not touched.') }
     foreach ($n in $recordOrder) {
       if ($n -ieq $ThornswoodLastPlugin -or (Test-ThornswoodRepoPlugin $n)) { continue }
+      if (@($creationSend.Names) -contains $n) { continue }
       $inStore = Join-Path $store.Dir $n
       $has = $thereSize.ContainsKey($n.ToLowerInvariant())
       if (Test-Path -LiteralPath $inStore -PathType Leaf) {
@@ -1034,6 +1046,8 @@ if (Test-Path -LiteralPath $rp) {
     }
     . (Join-Path $Here 'CollectionPlugins.ps1')
     Assert-ThornswoodCollectionPlugins -RecordPath (Join-Path $repoRoot 'records\collection-plugins.json') -Files $sendPlugins -Exempt $ThornswoodRepoPlugins -What 'this deploy'
+    $sendPlugins += @($creationSend.Send)
+    $changed += @($creationSend.Changed)
     $orderWire = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($recordOrder -join "`n"))
     Write-Host ('{0,-22} the one the content build reads, {1} plugins, collection revision {2}, over the live server''s {3}' -f 'load order', $recordOrder.Count, $store.Revision, @($boxContent.Order).Count) -ForegroundColor Yellow
   }
@@ -1356,7 +1370,9 @@ if ($FromStore) {
     $ourLight = ($rec.PSObject.Properties.Name -contains 'lightPlugins' -and $rec.lightPlugins -eq $true)
     $orderLines = ('$OrderWire = ''' + $orderWire + '''' + "`r`n") + ('$LoadsLight = $' + $ourLight + "`r`n") +
                   'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}`r`n" +
-                  'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}`r`n"
+                  'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}`r`n" +
+                  'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`r`n" +
+                  'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}`r`n"
   }
   $carryScript = [IO.File]::ReadAllText((Join-Path $Here 'ServerSettings.ps1')) + "`r`n" + $ThornswoodRecordSumText + "`r`n" +
                  (SwapVars $Root $Task $stageName $prevName $Wait $hashes $liveKeys) + ('$WasRecord = ''' + $boxRecord + '''' + "`r`n") + $orderLines + $settingsStoreBlock

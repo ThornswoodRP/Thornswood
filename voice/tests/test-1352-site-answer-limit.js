@@ -18,7 +18,9 @@
     hands the launcher the site's why;
     an answer that will not stop is cut off a little past 64 KB, the token
     is not a checked one, it is answered at once, and the service lives;
-    an answer that trickles is given up on at three seconds, unchecked;
+    an answer that trickles is given up on at three seconds, unchecked, and
+    the service says it was its own deadline, due three seconds after it
+    asked (#9962);
     a slow answer that is whole inside the three seconds still counts;
     and (#1339) the service's output never carries the ticket or a token it
     minted.
@@ -51,7 +53,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -63,10 +66,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -131,8 +131,20 @@ const siteServer = http.createServer((req, res) => {
   });
 });
 
+/*
+  The longest this harness went without running, while it waited for an
+  answer (#9962): a tick every 50 ms, and the widest gap between two. On a
+  machine so busy that a process is not run for seconds, an answer is late
+  for reasons the service has no part in, and this says by how much.
+*/
 async function token(port) {
   const t0 = Date.now();
+  let tick = t0, stalled = 0;
+  const ticker = setInterval(() => { const now = Date.now(); stalled = Math.max(stalled, now - tick - 50); tick = now; }, 50);
+  try { const r = await tokenOnce(port, t0); r.stalled = Math.max(stalled, Date.now() - tick - 50, 0); return r; }
+  finally { clearInterval(ticker); }
+}
+async function tokenOnce(port, t0) {
   try {
     const r = await fetch('http://127.0.0.1:' + port + '/token', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -200,9 +212,26 @@ const checked = (r) => r.status === 200 && !!r.doc && typeof r.doc.token === 'st
 
   console.log('\nan answer that trickles:');
   site.mode = 'trickle';
+  const logBefore = srvLog.length;
   r = await token(PORT);
   if (r.doc && r.doc.token) { minted.push(r.doc.token); }
-  yes('/token answers at about three seconds (' + r.ms + ' ms)', r.status !== 0 && r.ms >= 2500 && r.ms < 5000);
+  /*
+    Which was late, the service or the machine (#9962). The service says when
+    its deadline was due and when it gave up, by its own clock from asking: a
+    deadline due later than three seconds, or reset by the bytes that keep
+    arriving, is the service's, and fails. A timer given up after it was due
+    is a process that was not run in time, and so is a gap in this harness's
+    own ticks: the larger of the two is taken off the time /token took, and
+    what is left must be about three seconds.
+  */
+  await wait(100);
+  const said = /ownership request reached its deadline \(due at (\d+) ms, given up at (\d+) ms\)/.exec(srvLog.slice(logBefore));
+  const due = said ? Number(said[1]) : -1, gaveUp = said ? Number(said[2]) : -1;
+  const machine = Math.max(said ? gaveUp - due : 0, r.stalled || 0);
+  yes('the service gave up at its own deadline, due three seconds after asking (due at ' + due + ' ms, given up at ' + gaveUp + ' ms)',
+      !!said && due >= 2500 && due < 5000 && gaveUp >= due);
+  yes('/token answers at about three seconds (' + r.ms + ' ms, ' + machine + ' ms of it the machine not running a process)',
+      r.status !== 0 && r.ms >= 2500 && r.ms - machine < 5000);
   yes('and not with a checked token (' + r.status + ')', !checked(r));
   await wait(200);
   yes('and the service hung up on the site', site.cut);

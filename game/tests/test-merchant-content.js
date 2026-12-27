@@ -65,7 +65,39 @@ for(const [i,key] of expectedKeys.entries()) {
 // Every old station and every new quest placement is accounted for. An extra
 // accidental placement cannot hide behind filtering to the station bases.
 const stations=JSON.parse(fs.readFileSync(path.join(root,'game/data/station-sites.json'),'utf8')).sites;
-const expected=new Set(Object.values(stations).concat(Object.values(doc.sites)).map(r=>fid(r.ref)));
+const expected=new Set(Object.values(stations).filter(r=>r.standBy!=='server').concat(Object.values(doc.sites)).map(r=>fid(r.ref)));
+// Closed ferry passenger cabins share this plugin. Account for each new
+// fixture only after checking its exact identity, parent cell, and base.
+for(let i=0;i<5;i++) {
+ const cell=0x05029000+i, cabin=records.get(cell);
+ assert(cabin&&cabin.tag==='CELL','missing ferry cabin '+i);
+ assert(fields(cabin.body).get('DATA').readUInt16LE(0)&1,'ferry cabin must be an interior');
+ for(let j=0;j<24;j++) {
+  const id=0x05029100+i*0x20+j, ref=records.get(id);
+  assert(ref&&ref.tag==='REFR','missing ferry fixture '+i+'/'+j);
+  const f=fields(ref.body);
+  assert.deepEqual([...f.keys()],['EDID','NAME','DATA']);
+  assert.equal(f.get('NAME').readUInt32LE(0),j<12?0x985a2:j<22?0x98594:0x88237);
+  assert(ref.groups.some(g=>g[0]===cell&&g[1]===9),'ferry fixture belongs to its own cabin');
+  expected.add(id);
+ }
+}
+// The dungeon tier copies (#8100) and the creation cellar (#9614) are copied
+// rooms, held by their own harnesses: each placement in a copied tier room, a thing
+// written over in a place's own rooms, taken out of the world or locked (#8854),
+// and the cellar's own range and its nine hall doors in the cellar.
+{
+ // A record of the masters keeps their number: the plugin's own is 05.
+ const MASTERS=['skyrim.esm','update.esm','dawnguard.esm','hearthfires.esm','dragonborn.esm'];
+ const overId=desc=>{const [id,owner]=desc.split(':'),i=MASTERS.indexOf(owner.toLowerCase());assert(i>=0,desc+' is no master\'s');return i*0x1000000+parseInt(id,16);};
+ const tier=require('../../tests/dungeon-tier-placements').placements(root,desc=>desc.endsWith(':Thornswood-Content.esp')?fid(desc):overId(desc));
+ const cellar=JSON.parse(fs.readFileSync(path.join(root,'game/data/creation-cellar.json'),'utf8'));
+ const doors=new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root,'game/data/chargen.json'),'utf8')).hallDoors||{}).map(d=>fid(d.ref)));
+ const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
+ const placed=[...records].filter(([,r])=>r.tag==='REFR').map(([id,r])=>({...r,fid:id}));
+ assert.deepEqual(tier.wrongOutside(placed,r=>fields(r.body).get('XLOC')),[],'what a dungeon names outside its rooms is switched off or locked');
+ for(const r of placed) if(tier.declares(r)||(((r.fid>=from&&r.fid<=to)||doors.has(r.fid))&&tier.inCell(r,cellarCell)))expected.add(r.fid);
+}
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers
 // must not become ordinary unbounded fishing while that controller is absent.
@@ -73,7 +105,7 @@ assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=
  const vm=require('node:vm'),gm=fs.readFileSync(path.join(root,'game/gamemode.js'),'utf8');
  const start=gm.indexOf('function fish(actorId'),end=gm.indexOf('\n}',start)+2;
  let grants=0;const longfin='154a5:Thornswood-Content.esp',clam='85f80:Skyrim.esm';
- const context={isFish:()=>true,FISH_BY_BASE:{[longfin]:{rank:'master',name:'Longfin',from:'Water',produce:'106e1b:Skyrim.esm'},
+ const context={isFish:()=>true,LONGFIN_WATER:longfin,FISH_BY_BASE:{[longfin]:{rank:'master',name:'Longfin',from:'Water',produce:'106e1b:Skyrim.esm'},
   [clam]:{rank:'novice',name:'Clam Meat',from:'Clam',produce:'ec03:Skyrim.esm'}},withinResourceReach:()=>true,
   __thornswoodResourceStock:{left:()=>0,take(ref,span,give){return {ok:give()};}},
   classGate:()=>null,toolGate:()=>null,poleTooWeak:()=>null,rankStep:()=>3,rankWord:v=>v,
@@ -81,7 +113,7 @@ assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=
   randInt:()=>4,addItemsAtomic:()=>{grants++;return true;},creditWork:()=>'',economyGathered:()=>{},wearTool:()=>'',waitWord:String};
  vm.runInNewContext(gm.slice(start,end),context);
  assert.match(context.fish(1,999999,longfin),/unavailable/);assert.equal(grants,0);
- assert.match(context.fish(1,999999,clam),/4 Clam Meat/);assert.equal(grants,1,'ordinary clams still work');
+ assert.equal(context.fish(1,999999,clam),null);assert.equal(grants,0,'a pole takes nothing at a trap water');
 }
 const {spawnSync}=require('node:child_process');
 const code=String.raw`

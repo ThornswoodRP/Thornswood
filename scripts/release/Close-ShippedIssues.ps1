@@ -44,6 +44,14 @@
   Oct 2026 (#3192) found 26 of the 36 open issues in Done moved by hand, none
   of which a main Ship could close.
 
+  A LATER MERGE WITH NO TEST TASK. done-on-merge writes that same line for a
+  pull request that says "No test task for #N". When an earlier merge left a
+  test task on the issue, that test task still stands, and the issue closes
+  with it once the release carries both merges. Until 23 Dec 2026 the later
+  line stood alone, and eight fixes people would notice (#8886, #8984 and
+  #9538 among them) were about to close with nobody asked to test them. The
+  same line written by a person still stands alone.
+
   WHAT STAYS OPEN, each said by number:
     - an issue with done-on-merge's comment whose card is not in Merged or
       Done (#4289): the board did not move it, or someone moved it back, and
@@ -68,6 +76,11 @@
 
   Whether the release carries a merge is asked of git in -RepoDir, the checkout
   the Ship built from, so a shallow checkout, which cannot answer, is refused.
+
+  A HOTFIX (#9810) is the build Main ran plus one fix, a commit of its own
+  beside main's, so git says it holds what that build held and not the fix's
+  merge. Its commits say which merges they are (HotfixCommit.ps1), and those
+  are carried too.
 
   A DEV RELEASE (-Dev, #5199). A Dev test task is for developers, and goes
   up as soon as a dev release carries the fix (Patrick, 22 Oct), which was a
@@ -110,6 +123,12 @@
 .PARAMETER Build
   With -Dev, the dev release's name, as its release record gives it.
 
+.PARAMETER DevDeployment
+  With -Dev, the successful GitHub deployment ID that proves Dev runs this build.
+
+.PARAMETER MainDeployment
+  Successful Main deployment ID to confirm when publishing issue test tasks.
+
 .PARAMETER Check
   Read and say what would close, and change nothing on GitHub. The board read
   still starts board-read.yml, which changes nothing either.
@@ -131,6 +150,8 @@ param(
     [switch]$Check,
     [switch]$Dev,
     [string]$Build = '',
+    [long]$DevDeployment = 0,
+    [long]$MainDeployment = 0,
     [switch]$NoPause
 )
 
@@ -155,11 +176,37 @@ function Stop-Here($m) { Say "STOP. $m" 'Red'; Finish 1 }
 $Footer = '_Done on merge, .github/workflows/done-on-merge.yml_'
 $MergedLine = '^Pull request #(\d+) merged \(([0-9a-fA-F]{7,40})\)'
 $Robot = 'github-actions[bot]'
+$HandoffFooter = '_Known issue handoff, .github/workflows/close-shipped.yml_'
 $TaskMark = '^\s*test task\s*:'
 # The line a person writes for an issue moved to Done by hand (#3411), first
 # in its comment, and the line that says the fix needs no test task.
 $HandLine = '^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #(\d+)\)\.'
+$HandAuthors = @('OWNER', 'MEMBER', 'COLLABORATOR')
 $NoTaskLine = '(?m)^No test task: nobody would notice this fix\.\s*$'
+# Only the test task's own lines go on the issue (#8127), read with
+# done-on-merge.yml's grammar: a "Release note:" or "Whose work:" line ends
+# the task, and after a blank line it goes on only with a line of its own (a
+# numbered step, "What should happen:", "What it checks:", "Server:" or
+# "Build:"). A block that
+# done-on-merge wrote before that grammar, or a person's Fixed by comment,
+# can hold the pull request's Release note block and draft notes under the
+# test task; until 6 Dec 2026 this posted them for testers as they were.
+$FieldLine = '(?i)^\s*(?:Release note|Whose work)\s*:'
+$OwnLine = '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'
+function Get-OwnLines([string]$Task) {
+    $all = @(($Task -replace "`r`n", "`n") -split "`n")
+    $keep = New-Object System.Collections.Generic.List[string]
+    $keep.Add($all[0])
+    $gap = $false
+    for ($i = 1; $i -lt $all.Count; $i++) {
+        $l = $all[$i]
+        if ($l -match $FieldLine) { break }
+        if ($gap -and $l.Trim() -and $l -notmatch $OwnLine) { break }
+        $keep.Add($l)
+        $gap = -not $l.Trim()
+    }
+    return (($keep -join "`n").Trim())
+}
 # Dev when "Server: Dev" is the line under the title, as the bot reads it.
 function Kind-Of([string[]]$Lines) {
     if ($Lines.Count -gt 1 -and $Lines[1] -match '^\s*server\s*:\s*dev\s*$') { return 'Dev' }
@@ -217,8 +264,57 @@ function Invoke-GitHub([string]$Method, [string]$Path, $Body) {
     catch { throw ("GitHub answered $Method $Path with: " + $_.Exception.Message) }
 }
 
-# Every comment on an issue, oldest first, a page of 100 at a time.
+# The comments and labels of many issues at once, 25 to a question, kept in
+# $script:ReadIssue by issue number and read from there by Get-Comments and
+# Get-Labels. A workflow's token has 1,000 REST calls an hour for the whole
+# repository. Asked one issue at a time, an issue took four of them (comments,
+# labels, the test task, the close), so a Main release carrying the 286 fixes
+# that waited on 23 Dec 2026 needed over 1,100 and would have stopped before
+# the last were closed. GraphQL answers 25 issues in one call and counts apart
+# from those. Each comment is kept in the
+# shape the REST API gives it: a bot's login ends in [bot] there and not here.
+# An issue GitHub does not hand back is not kept, and Get-Comments says so.
+$script:ReadIssue = @{}
+function Read-Issues([int[]]$Numbers) {
+    $owner, $name = $GitHubRepo -split '/', 2
+    $want = @($Numbers | Where-Object { -not $script:ReadIssue.ContainsKey($_) } | Sort-Object -Unique)
+    for ($at = 0; $at -lt $want.Count; $at += 25) {
+        $some = @($want[$at..([Math]::Min($at + 24, $want.Count - 1))])
+        $parts = @($some | ForEach-Object {
+                "i${_}: issue(number: $_) { labels(first: 100) { nodes { name } } comments(first: 100) { pageInfo { hasNextPage } nodes { databaseId body authorAssociation author { login __typename } } } }"
+            })
+        $ask = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ' + ($parts -join ' ') + ' } }'
+        $got = Invoke-GitHub 'POST' 'graphql' @{ query = $ask; variables = @{ owner = $owner; name = $name } }
+        $repo = if ($got.PSObject.Properties['data'] -and $got.data) { $got.data.repository } else { $null }
+        if (-not $repo) {
+            $why = if ($got.PSObject.Properties['errors']) { (@($got.errors) | ForEach-Object { [string]$_.message }) -join '; ' } else { 'no data' }
+            throw "GitHub did not answer for the comments of $($some.Count) issues: $why"
+        }
+        foreach ($n in $some) {
+            $one = if ($repo.PSObject.Properties["i$n"]) { $repo."i$n" } else { $null }
+            if (-not $one) { continue }
+            $cs = @($one.comments.nodes | ForEach-Object {
+                    $login = if (-not $_.author) { '' } elseif ($_.author.__typename -eq 'Bot') { [string]$_.author.login + '[bot]' } else { [string]$_.author.login }
+                    [pscustomobject]@{ id = $_.databaseId; body = [string]$_.body; author_association = [string]$_.authorAssociation; user = [pscustomobject]@{ login = $login } }
+                })
+            $script:ReadIssue[$n] = [pscustomobject]@{
+                Labels   = @($one.labels.nodes | ForEach-Object { [string]$_.name })
+                Comments = $cs
+                More     = [bool]$one.comments.pageInfo.hasNextPage
+            }
+        }
+    }
+}
+function Get-Labels([int]$Number) {
+    if (-not $script:ReadIssue.ContainsKey($Number)) { throw "GitHub handed back nothing for issue $Number" }
+    return $script:ReadIssue[$Number].Labels
+}
+
+# Every comment on an issue, oldest first: what Read-Issues holds, or, for the
+# few with more than 100, a page of 100 at a time.
 function Get-Comments([int]$Number) {
+    if (-not $script:ReadIssue.ContainsKey($Number)) { throw "GitHub handed back nothing for issue $Number" }
+    if (-not $script:ReadIssue[$Number].More) { return $script:ReadIssue[$Number].Comments }
     $all = New-Object System.Collections.Generic.List[object]
     for ($page = 1; ; $page++) {
         $got = @(Invoke-GitHub 'GET' ("repos/$GitHubRepo/issues/$Number/comments?per_page=100&page=$page") $null | ForEach-Object { $_ })
@@ -241,6 +337,35 @@ $g = Invoke-Git @('rev-parse', '--verify', '--quiet', ($Commit + '^{commit}'))
 if ($g.Code -ne 0 -or -not $g.First) { Stop-Here "commit $Commit is not in $RepoDir. git fetch origin, then run this again." }
 $shipped = $g.First
 Say ("  the release was built from {0}" -f $shipped.Substring(0, 12)) 'DarkGray'
+
+# What a hotfix carries besides what it stands on, and the commit of main
+# under it (A HOTFIX, above).
+$fixes = @()
+$onMainAt = $shipped
+. (Join-Path $Here 'HotfixCommit.ps1')
+if (Read-HotfixStep $RepoDir $shipped) {
+    try { $hotfix = Read-HotfixCommit -Commit $shipped -RepoDir $RepoDir } catch { Stop-Here $_.Exception.Message }
+    $fixes = @($hotfix.Fixes)
+    $onMainAt = $hotfix.Base
+    Say ("  a hotfix on {0}, with {1}" -f $hotfix.Live.Substring(0, 12), (@($fixes | ForEach-Object { $_.Substring(0, 12) }) -join ', ')) 'DarkGray'
+}
+
+if (($Dev -and $DevDeployment -gt 0) -or (-not $Dev -and $MainDeployment -gt 0)) {
+    $channel = if ($Dev) { 'Dev' } else { 'Main' }
+    $deploymentId = if ($Dev) { $DevDeployment } else { $MainDeployment }
+    $deploymentPath = "repos/$GitHubRepo/deployments/$deploymentId"
+    try {
+        $deployment = Invoke-GitHub 'GET' $deploymentPath $null
+        $payload = $deployment.payload
+        if ($payload -is [string]) { $payload = $payload | ConvertFrom-Json }
+        $latest = @(Invoke-GitHub 'GET' "$deploymentPath/statuses?per_page=1" $null)[0]
+        if ($deployment.environment -ne $channel -or $deployment.sha -ne $shipped -or
+            $payload.release -notmatch '^build-[0-9][0-9A-Za-z._-]*$' -or ($Dev -and $payload.release -cne $Build) -or
+            $latest.state -ne 'success' -or $latest.creator.login -ne 'thornswood-box-admin[bot]') {
+            Stop-Here "The $channel deployment does not confirm this build is running."
+        }
+    } catch { Stop-Here "The $channel deployment receipt could not be confirmed: $($_.Exception.Message)" }
+}
 
 # ------------------------------------------------------------- the board
 Head 'The board'
@@ -312,23 +437,26 @@ $offCard = New-Object System.Collections.Generic.List[string]
 $q = [uri]::EscapeDataString(('repo:{0} is:issue is:open in:comments "{1}"' -f $GitHubRepo, 'Done on merge'))
 $cardOf = @{}
 foreach ($it in @($board.items)) { if ($it.kind -eq 'Issue' -and [string]$it.repo -eq $GitHubRepo -and $null -ne $it.number) { $cardOf[[int]$it.number] = [string]$it.status } }
+$others = New-Object System.Collections.Generic.List[int]
 for ($page = 1; $page -le 10; $page++) {
     try { $found = Invoke-GitHub 'GET' ("search/issues?q=$q&per_page=100&page=$page") $null }
     catch { Stop-Here "GitHub's issue search for the merges' done comments did not answer, so nothing was closed: $($_.Exception.Message)" }
     $items = @(if ($found -and $found.PSObject.Properties['items']) { $found.items })
     foreach ($it in $items) {
         if ($it.PSObject.Properties['pull_request'] -and $it.pull_request) { continue }
-        $num = [int]$it.number
-        if ($seen.Contains($num)) { continue }
-        try { $cs = @(Get-Comments $num) }
-        catch { Stop-Here "the comments of #$num could not be read, so nothing was closed: $($_.Exception.Message)" }
-        # Not $robot: PowerShell names are not case sensitive, and $Robot is the bot's login.
-        $merged = @($cs | Where-Object { [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($Footer) -and ([string]$_.body) -match $MergedLine }) | Select-Object -Last 1
-        if (-not $merged) { continue }
-        [void]$seen.Add($num)
-        $offCard.Add(('#{0} ({1}, pull request #{2})' -f $num, $(if ($cardOf.ContainsKey($num)) { $cardOf[$num] } else { 'not on the board' }), [regex]::Match([string]$merged.body, $MergedLine).Groups[1].Value))
+        if ($seen.Add([int]$it.number)) { $others.Add([int]$it.number) }
     }
     if ($items.Count -lt 100) { break }
+}
+try { Read-Issues (@($done | ForEach-Object { [int]$_.number }) + @($others)) }
+catch { Stop-Here "the issues' comments could not be read, so nothing was closed: $($_.Exception.Message)" }
+foreach ($num in $others) {
+    try { $cs = @(Get-Comments $num) }
+    catch { Stop-Here "the comments of #$num could not be read, so nothing was closed: $($_.Exception.Message)" }
+    # Not $robot: PowerShell names are not case sensitive, and $Robot is the bot's login.
+    $merged = @($cs | Where-Object { [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($Footer) -and ([string]$_.body) -match $MergedLine }) | Select-Object -Last 1
+    if (-not $merged) { continue }
+    $offCard.Add(('#{0} ({1}, pull request #{2})' -f $num, $(if ($cardOf.ContainsKey($num)) { $cardOf[$num] } else { 'not on the board' }), [regex]::Match([string]$merged.body, $MergedLine).Groups[1].Value))
 }
 if ($offCard.Count) { Say ("  {0} open issue(s) with a merge's done comment whose card is not in Merged or Done" -f $offCard.Count) 'Yellow' }
 
@@ -337,6 +465,7 @@ Head 'Each issue'
 $closed = New-Object System.Collections.Generic.List[string]
 $notCarried = New-Object System.Collections.Generic.List[string]
 $noTask = New-Object System.Collections.Generic.List[string]
+$knownAgain = New-Object System.Collections.Generic.List[string]
 $trouble = New-Object System.Collections.Generic.List[string]
 $waitBox = New-Object System.Collections.Generic.List[string]
 
@@ -346,15 +475,43 @@ foreach ($card in $done) {
     catch { Say "  #${n}: $($_.Exception.Message)" 'Red'; $trouble.Add("#$n"); continue }
 
     # The newest of done-on-merge's comment and a person's "Fixed by" line.
-    $mark = -1; $byHand = $false
+    # A "Fixed by" line done-on-merge itself wrote says only that its own
+    # pull request needs no test task, so a test task an earlier merge left
+    # still stands (header, A LATER MERGE WITH NO TEST TASK). $newest is the
+    # last merge either way.
+    $mark = -1; $byHand = $false; $newest = -1
     for ($i = $comments.Count - 1; $i -ge 0; $i--) {
         $c = $comments[$i]
         $body = ([string]$c.body) -replace "`r`n", "`n"
-        if ([string]$c.user.login -eq $Robot -and $body.Contains($Footer) -and $body -match $MergedLine) { $mark = $i; break }
-        if ($body.TrimStart() -match $HandLine) { $mark = $i; $byHand = $true; break }
+        $robots = [string]$c.user.login -eq $Robot -and $body.Contains($Footer)
+        $isFixedBy = $body.TrimStart() -match $HandLine
+        if (-not $isFixedBy -and -not ($robots -and $body -match $MergedLine)) { continue }
+        $saysNone = $isFixedBy -and $body -match $NoTaskLine
+        if ($newest -lt 0) { $newest = $i; $mark = $i; $byHand = $isFixedBy }
+        elseif (-not $saysNone) { $mark = $i; $byHand = $isFixedBy }
+        if (-not ($robots -and $saysNone)) { break }
     }
     if ($mark -lt 0) {
         if (-not $byHandOnly.Contains($n)) { $noTask.Add("#$n") }
+        continue
+    }
+
+    # Staff may confirm the issue again after testing a released fix. That
+    # evidence supersedes the old merge for both deployment channels.
+    $reportedAgain = $false
+    for ($i = $newest + 1; $i -lt $comments.Count; $i++) {
+        $c = $comments[$i]
+        $firstLine = (([string]$c.body).Trim() -split '\r?\n', 2)[0]
+        if ($firstLine -match '^\s*Known issue\s*:\s*(.*?)\s*$' -and $Matches[1] -and
+                $Matches[1] -ne 'unchanged' -and ([string]$c.user.login -eq $Robot -or
+                ($c.PSObject.Properties['author_association'] -and [string]$c.author_association -in $HandAuthors))) {
+            $reportedAgain = $true
+            break
+        }
+    }
+    if ($reportedAgain) {
+        Say "  #${n}: stays open, staff confirmed the known issue again after this fix" 'DarkGray'
+        $knownAgain.Add("#$n")
         continue
     }
 
@@ -372,6 +529,7 @@ foreach ($card in $done) {
     }
     $fence = [regex]::Match($body, '(?ms)^```\n(.*?)\n```\s*$')
     $task = if ($fence.Success) { $fence.Groups[1].Value.Trim() } else { '' }
+    if ($task -match $TaskMark) { $task = Get-OwnLines $task }
     $none = $byHand -and $task -notmatch $TaskMark -and $body -match $NoTaskLine
     if ($task -notmatch $TaskMark -and -not $none) {
         Say "  #${n}: $whose holds no Test task: block and does not say it needs none, so there is nothing to close it with" 'Red'
@@ -390,11 +548,12 @@ foreach ($card in $done) {
 
     $a = Invoke-Git @('merge-base', '--is-ancestor', $merge, $shipped)
     $held = (Invoke-Git @('rev-parse', '--verify', '--quiet', ($merge + '^{commit}'))).Code -eq 0
+    $carried = $a.Code -eq 0 -or $fixes -ccontains (Invoke-Git @('rev-parse', '--verify', '--quiet', ($merge + '^{commit}'))).First
     if ($a.Code -ne 0 -and $held -and $a.Code -ne 1) {
         Say ("  #{0}: git could not say whether {1} carries {2}: {3}" -f $n, $shipped.Substring(0, 12), $merge, (($a.Lines | Select-Object -Last 1) -join '')) 'Red'
         $trouble.Add("#$n"); continue
     }
-    if ($a.Code -ne 0) {
+    if (-not $carried) {
         # Not in this release. That is only "not yet" when the merge is on
         # main: after the shipped commit in this checkout, or else on main as
         # GitHub has it (a merge newer than this checkout's fetch, or a
@@ -403,7 +562,7 @@ foreach ($card in $done) {
         # ever without a word: the 21 issues in Done whose comments named
         # merge ids from before main's history was rewritten (#3684) did
         # exactly that through the main Ship of 31 Oct. Said as a stop instead.
-        $onMain = $held -and (Invoke-Git @('merge-base', '--is-ancestor', $shipped, $merge)).Code -eq 0
+        $onMain = $held -and (Invoke-Git @('merge-base', '--is-ancestor', $onMainAt, $merge)).Code -eq 0
         $why = ''
         if (-not $onMain) {
             try {
@@ -420,8 +579,49 @@ foreach ($card in $done) {
         Say ("  #{0}: stays open, pull request #{1}'s merge {2} is not in this release" -f $n, $pr, $merge) 'DarkGray'
         $notCarried.Add("#$n"); continue
     }
+    if ($newest -ne $mark) {
+        $l = [regex]::Match((([string]$comments[$newest].body) -replace "`r`n", "`n").TrimStart(), $HandLine)
+        $last = $l.Groups[1].Value + '^{commit}'
+        if ((Invoke-Git @('merge-base', '--is-ancestor', $last, $shipped)).Code -ne 0 -and $fixes -cnotcontains (Invoke-Git @('rev-parse', '--verify', '--quiet', $last)).First) {
+            Say ("  #{0}: stays open, pull request #{1}'s merge {2} is not in this release" -f $n, $l.Groups[2].Value, $l.Groups[1].Value) 'DarkGray'
+            $notCarried.Add("#$n"); continue
+        }
+    }
 
     if ($Dev) {
+        if ($DevDeployment -gt 0 -and -not $none -and $kind -eq 'Main' -and
+                $task -match '(?i)^Test task:[^\n]+\nServer: Main[ \t]*(?:\n|$)' -and
+                -not $body.Contains('<!-- tw-known-unchanged -->') -and
+                (-not $byHand -or ($comments[$mark].PSObject.Properties['author_association'] -and
+                  [string]$comments[$mark].author_association -in $HandAuthors)) -and
+                $comments[$mark].PSObject.Properties['id']) {
+            $fixId = [long]$comments[$mark].id
+            $existing = 'Main task prepared for fix comment ' + $fixId + '.'
+            $prepared = @($comments | Where-Object {
+                [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($existing) -and
+                ([string]$_.body).Contains($HandoffFooter)
+            })
+            if (-not $prepared.Count) {
+                try {
+                    $fixPr = Invoke-GitHub 'GET' "repos/$GitHubRepo/pulls/$pr" $null
+                    $mergeFull = (Invoke-Git @('rev-parse', '--verify', ($merge + '^{commit}'))).First
+                    if ($fixPr.merge_commit_sha -cne $mergeFull -or $fixPr.base.ref -cne 'main' -or -not $fixPr.merged_at) {
+                        throw 'The prepared task does not name the actual merge of this pull request.'
+                    }
+                    $unchanged = [string]$fixPr.body -match "(?im)^\s*Known issue for #${n}\s*:\s*unchanged\s*$"
+                    if ($unchanged) { Say "  #${n}: its pull request keeps the known issue visible" 'DarkGray' }
+                    elseif ($Check) { Say "  #${n}: would prepare its Main test task after Dev deployment $DevDeployment" 'Green' }
+                    else {
+                        $receipt = "Dev deployment $DevDeployment runs $Build ($shipped). $existing`n`n$HandoffFooter"
+                        $null = Invoke-GitHub 'POST' "repos/$GitHubRepo/issues/$n/comments" @{ body = $receipt }
+                        Say "  #${n}: its Main test task is prepared after Dev deployment $DevDeployment" 'Green'
+                    }
+                } catch {
+                    Say "  #${n}: $($_.Exception.Message)" 'Red'
+                    $trouble.Add("#$n")
+                }
+            }
+        }
         # Only a Dev block goes up on a dev release, once.
         if ($none -or $kind -ne 'Dev') { Say ("  #{0}: its test task is for main, so the main Ship that carries it writes it" -f $n) 'DarkGray'; $notCarried.Add("#$n"); continue }
         if ($own) { Say ("  #{0}: its Dev test task is already written after the merge" -f $n) 'DarkGray'; $closed.Add("#$n"); continue }
@@ -440,13 +640,7 @@ foreach ($card in $done) {
     # A box step closes on the step's own output, never on the release that
     # carries its merge (#5611, scripts/ops/Box-Step.js): box-step.yml would
     # open it again, and the next Ship close it again.
-    $boxStep = $false
-    try {
-        $issue = Invoke-GitHub 'GET' "repos/$GitHubRepo/issues/$n" $null
-        $labels = if ($issue -and $issue.PSObject.Properties['labels']) { @($issue.labels) } else { @() }
-        $boxStep = @($labels | Where-Object { $_ -and $_.PSObject.Properties['name'] -and [string]$_.name -eq 'box step' }).Count -gt 0
-    }
-    catch { Say "  #${n}: $($_.Exception.Message)" 'Red'; $trouble.Add("#$n"); continue }
+    $boxStep = @(Get-Labels $n) -contains 'box step'
     if ($boxStep -and -not @($comments | Where-Object { ([string]$_.body).TrimStart().StartsWith('Box step output:') }).Count) {
         Say ("  #{0}: stays open, its box step has no output on it yet" -f $n) 'DarkGray'
         $waitBox.Add("#$n"); continue
@@ -476,6 +670,7 @@ if (-not $closed.Count) { Say $(if ($Dev) { '  No Dev test task in Done is carri
 Line $verb $closed 'Green'
 Line $(if ($Dev) { 'Not written, not carried or for main' } else { 'Stay open, their merge is not in this release' }) $notCarried 'DarkGray'
 Line 'Stay open, in Done with no test task from a merge to close them with' $noTask 'DarkGray'
+Line 'Stay open, staff confirmed the known issue again after the fix' $knownAgain 'DarkGray'
 Line 'Stay open, their box step has no output on them yet' $waitBox 'DarkGray'
 Line 'Left open, a merge''s done comment is on them but their card is not in Merged or Done: move the card to Merged for the next release, or back to work if the fix did not hold' $offCard 'Yellow'
 if ($trouble.Count) {

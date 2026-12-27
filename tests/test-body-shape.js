@@ -43,6 +43,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const BS = String.fromCharCode(92);
@@ -91,7 +92,7 @@ function server(settings, stored) {
   const sets = [];
   const logs = [];
   const timers = [];
-  const mp = {
+  const mp = standInEngine({
     getServerSettings: function () { if (settings === 'throw') { throw new Error('none'); } return settings; },
     get: function (id, prop) {
       if (id === 0 && prop === 'onlinePlayers') { return Object.keys(stored).map(Number); }
@@ -99,7 +100,7 @@ function server(settings, stored) {
       throw new Error('no ' + prop);
     },
     set: function (id, prop, v) { sets.push({ id: id, prop: prop, v: v }); if (prop === 'appearance') { stored[id] = v; } },
-  };
+  });
   const ctx = {
     mp: mp,
     globalThis: {},
@@ -333,8 +334,12 @@ if (!names.length) {
 */
 const builder = read(path.join(ROOT, 'scripts', 'mods', 'Build-ModMenus.py'));
 const modMenus = read(path.join(ROOT, 'launcher', 'app', 'FromGameModMenus.cs'));
+// A profile switch can reuse the same actor. Only RaceMenu's height key clears
+// on that switch (#7103); the old per-frame body node removals must stay gone.
+const frontWithoutHeightReset = front.replace(
+    "sp.callNative('NiOverride', 'RemoveNodeTransformScale', undefined, pc, firstPerson, female, 'NPC', 'RSMPlugin')", '');
 yes('the front plugin has no "body shape" loop any more',
-    front.indexOf('BODY_NODES') < 0 && front.indexOf("guard('body shape'") < 0 && !/RemoveNodeTransform/.test(front));
+    front.indexOf('BODY_NODES') < 0 && front.indexOf("guard('body shape'") < 0 && !/RemoveNodeTransform/.test(frontWithoutHeightReset));
 yes('the RaceMenu menu edit is one of the mod menus the builder makes',
     /\('RaceMenuMenu', 'RaceMenu', 'RaceMenu\.bsa', 'interface\\\\racesex_menu\.swf', 'Data\\\\Interface\\\\racesex_menu\.swf', edit_racemenu, 'movie'\)/.test(builder));
 yes('and it keeps ChangeHeight alone of the Papyrus sliders, and adds no Papyrus category',

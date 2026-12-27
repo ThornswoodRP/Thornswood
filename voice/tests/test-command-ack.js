@@ -88,7 +88,8 @@ function tokenFor(pid) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -100,10 +101,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -162,7 +160,7 @@ function join(profileId, name) {
       if (m.t === 'chat') { heard.push(m); }
     };
     ws.onerror = () => fail2(new Error('could not join'));
-    setTimeout(() => fail2(new Error('no welcome')), 4000);
+    ws.addEventListener('close', (ev) => fail2(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 
@@ -311,12 +309,23 @@ function done() {
 
   // ---- a full queue refuses the newest and says so -------------------------
   console.log('\na full queue refuses the newest, keeps the oldest, and tells the sender:');
+  // One connection holds at most its share (#4528, test-4528-command-share),
+  // so the queue is filled by CAP / SHARE of them, each to its share.
+  const shareMatch = /const COMMAND_SHARE = (\d+);/.exec(voiceSrc);
+  const SHARE = shareMatch ? Number(shareMatch[1]) : 0;
+  yes('a connection\'s share divides the cap', SHARE > 0 && CAP % SHARE === 0);
   // Each slash line does a sync chat log write in the service. Under load
   // (a full harness sweep) two hundred of those can take longer than five
   // seconds to land, and the refusal checks below cascade from this one.
-  for (let i = 1; i <= CAP; i++) {
-    djinn.say('/n ' + i);
-    if (i % 25 === 0) { await wait(0); }
+  const fillers = [];
+  for (let k = 0; SHARE > 0 && k < CAP / SHARE; k++) { fillers.push(await join(5000 + k, 'Filler ' + k)); }
+  let n = 0;
+  for (const f of fillers) {
+    for (let i = 0; i < SHARE; i++) { f.say('/n ' + (++n)); }
+    // The first filler's lines are in before any other's, so '/n 1' is the
+    // oldest whatever order the other sockets are read in.
+    if (n === SHARE) { await until(async () => (await queued()) === SHARE, 30000); }
+    await wait(0);
   }
   yes('the queue fills to its cap', await until(async () => (await queued()) === CAP, 30000));
   const heardBefore = djinn.heard.length;

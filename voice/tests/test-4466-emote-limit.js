@@ -18,8 +18,9 @@
        they spend the same limit;
     B  an emote whose name the wheel cannot send goes nowhere and is not in
        the chat log, and one the wheel can send still goes out;
-    C  more commands than the queue holds: every refused one is left out of
-       the chat log, and the service log says the queue is full once;
+    C  more commands than one connection's share of the queue: every
+       refused one is left out of the chat log, and the service log says
+       the refusal once;
     D  the names the service takes are the wheel's own list
        (game\plugins\thornswood-emotes.js, EMOTES), every one of them.
 
@@ -64,7 +65,8 @@ function tokenFor(pid) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -72,9 +74,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') + ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said); srv.stderr.removeListener('data', more); srv.removeListener('exit', gone);
       if (err) { bad(err); } else { ok(got); }
     }
@@ -97,11 +97,11 @@ function join(profileId, name) {
       got.push(m);
       if (m.t === 'welcome') {
         peer = m.peer;
-        clearTimeout(late); done({ got: got, peer: () => peer, send: (o) => ws.send(JSON.stringify(o)) });
+        done({ got: got, peer: () => peer, send: (o) => ws.send(JSON.stringify(o)) });
       }
     };
     ws.onerror = () => bad(new Error('could not join'));
-    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.addEventListener('close', (ev) => bad(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 function logged() {
@@ -163,18 +163,21 @@ function logged() {
     yes('and is not in the chat log', !logged().some((e) => e.text === FREE));
 
     // ------------------------------------------------------------------ C --
-    console.log('\nC. a command refused at the cap is not written each time:');
+    console.log('\nC. a command refused past the sender\'s share is not written each time:');
+    // One connection is held to its share of the queue (#4528), so that is
+    // where its refusals start.
+    const SHARE = Number((/const COMMAND_SHARE = (\d+);/.exec(fs.readFileSync(VOICE, 'utf8')) || [])[1]) || 0;
     const c = await join(4663, 'Cicero');
     const SENT = 230;
     for (let i = 0; i < SENT; i++) c.send({ t: 'chat', text: '/xyzzy ' + i });
     const cmds = () => logged().filter((e) => e.kind === 'command' && e.profileId === 4663).length;
-    await until(() => /the command queue is full/.test(srvLog) && cmds() >= 200, 5000);
+    await until(() => /commands waiting, so a command from profile 4663 was refused/.test(srvLog) && cmds() >= SHARE, 5000);
     await wait(500);
-    yes('the commands the queue took are in the chat log, and none it refused (' + cmds() + ' of ' + SENT + ' sent, 200 taken)',
-        cmds() === 200);
-    const full = (srvLog.match(/the command queue is full/g) || []).length;
-    yes('the service log says the queue is full once (' + full + ')', full === 1);
-    yes('and the sender is told once', c.got.filter((m) => m.t === 'chat' && m.from === 0 && /not taking commands/.test(String(m.text))).length === 1);
+    yes('the commands the queue took are in the chat log, and none it refused (' + cmds() + ' of ' + SENT + ' sent, ' + SHARE + ' taken)',
+        SHARE > 0 && cmds() === SHARE);
+    const full = (srvLog.match(/commands waiting, so a command from profile 4663 was refused/g) || []).length;
+    yes('the service log says the refusal once (' + full + ')', full === 1);
+    yes('and the sender is told once', c.got.filter((m) => m.t === 'chat' && m.from === 0 && /faster than the server can take them/.test(String(m.text))).length === 1);
 
     // ------------------------------------------------------------------ D --
     console.log('\nD. the names the service takes are the wheel\'s:');

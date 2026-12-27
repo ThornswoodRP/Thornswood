@@ -71,7 +71,8 @@ function tokenFor(pid) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -83,10 +84,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -170,14 +168,13 @@ function listener(pid) {
         if (at < 0) return;
         shook = true;
         buf = buf.slice(at + 4);
-        clearTimeout(late);
         send(s, { t: 'join', profileId: pid, name: 'Listener ' + pid });
         resolve(room);
       }
       drain();
     });
     s.on('error', () => { });
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 function send(s, obj) {
@@ -295,7 +292,7 @@ async function lateJoin(room) {
 function source() {
   console.log('\n4. the overlay\'s own source:');
   yes('the range is said on every welcome',
-      /if \(m\.t === 'welcome'\) \{ myPeer = Number\(m\.peer\) \|\| 0; sayMode\(\); return; \}/.test(OVERLAY_SRC));
+      /if \(m\.t === 'welcome'\) \{ sayMode\(\); return; \}/.test(OVERLAY_SRC));
   yes('and the chat hands every welcome to the overlay after it marks the socket in',
       /if \(msg\.t === 'welcome'\) \{[\s\S]*?joined = true;[\s\S]*?fanout\(msg\);/.test(CHAT_SRC));
 }

@@ -40,17 +40,20 @@ yes('the deposit is in the gamemode', block !== null);
 function rig(startAt) {
   const store = {};
   const clock = { now: startAt || 1000000 };
-  const logs = [];
+  const logs = [], stages = [];
   const fn = new Function(
     'mp', 'log', 'Date', 'Number', 'Math', 'String',
     block + '\nreturn { left: depositLeft, take: takeFromDeposit, ' +
             'backMs: depositBackMs, backIn: depositBackIn, SIZE: DEPOSIT_SIZE };');
   const api = fn(
     { get: function (id, key) { return store[key]; },
-      set: function (id, key, v) { store[key] = v; } },
+      set: function (id, key, v) { store[key] = v; },
+      getDescFromId: id => id.toString(16) + ':Skyrim.esm',
+      callPapyrusFunction: (kind, type, method, ref, args) => stages.push([kind,type,method,ref.desc,args,store.thornswoodDeposit.left]) },
     function () { logs.push(Array.prototype.join.call(arguments, ' ')); },
     { now: function () { return clock.now; } },
     Number, Math, String);
+  api.stages = stages;
   api.clock = clock;
   api.store = store;
   return api;
@@ -94,17 +97,33 @@ if (block !== null) {
     const r = rig();
     const ten = ['Corundum Ore', 'Silver Ore'];
     const slow = ['Clay', 'Quarried Stone', 'Moonstone Ore', 'Quicksilver Ore',
-                  'Orichalcum Ore', 'Malachite Ore', 'Shellbug Chitin'];
+                  'Orichalcum Ore', 'Malachite Ore', 'Shellbug Chitin', 'Large Dwemer Plate Metal'];
     let allTen = true, allSlow = true;
     ten.forEach(function (n) { if (r.backMs(n) !== 10 * 60000) { allTen = false; } });
     slow.forEach(function (n) { if (r.backMs(n) !== 30 * 60000) { allSlow = false; } });
     yes('S4 iron comes back in fifteen minutes', r.backMs('Iron Ore') === 15 * 60000);
     yes('S4 gold in twenty', r.backMs('Gold Ore') === 20 * 60000);
     yes('S4 corundum and silver in ten', allTen);
-    yes('S4 clay, quarried stone, moonstone, quicksilver, orichalcum, malachite and shellbug in thirty', allSlow);
+    yes('S4 clay, quarried stone, moonstone, quicksilver, orichalcum, malachite, shellbug and the Dwemer plate in thirty', allSlow);
     yes('S4 and an ore nobody named takes the LONGER one, not the shorter',
         r.backMs('Some Modded Ore') === 30 * 60000);
     yes('S4 and so does one with no name at all', r.backMs('') === 30 * 60000);
+  }
+
+  // #9001. The game draws the same seam that the server just emptied.
+  {
+    const r = rig();
+    for (let i = 0; i < 19; i++) r.take(REF, 600000);
+    yes('a partial seam still shows its ore', r.stages.length === 0);
+    r.take(REF, 600000);
+    r.take(REF, 600000);
+    const changes = r.stages.filter(x => x[2] === 'DamageObject');
+    yes('one shared empty stage after the last swing even with two miners',
+        JSON.stringify(changes) === JSON.stringify([['method','ObjectReference','DamageObject','abc:Skyrim.esm',[100],0]]));
+    r.clock.now += 600000;
+    r.take(REF, 600000);
+    yes('the first strike on a refilled seam clears any stale destruction',
+        r.stages.at(-1)[2] === 'ClearDestruction' && r.stages.at(-1)[5] === 0 && r.left(REF, 600000) === 19);
   }
 
   // S5: a deposit read while it is refilling does not half-refill.
@@ -170,9 +189,9 @@ if (block !== null) {
   */
   yes('mining plays one animation, not the engine\'s as well',
       mineBody.indexOf('return ALLOW') === -1);
-  yes('the swing script only fires when the stamp moves, or for a start still waiting on its sheathe (#4549)',
+  yes('the swing script only fires when the stamp moves, or for a start still waiting on the animation graph (#4549)',
       /var fresh = st\.thornswoodSwingAt !== v\.at;/.test(code) &&
-      /if \(!fresh && st\.thornswoodSwingSheathing !== v\.at\) \{ return; \}/.test(code));
+      /if \(!fresh && st\.thornswoodSwingPendingAt !== v\.at\) \{ return; \}/.test(code));
   yes('and it gives up when there is no state to remember the stamp in',
       /var st = ctx\.state;[\s\S]{0,40}if \(!st\) \{ return; \}/.test(code));
   yes('a swing is taken off the character once it is swung',
@@ -202,10 +221,10 @@ if (block !== null) {
       /if \(mining\(actorId\)\) \{[\s\S]{0,120}stopMining\(actorId\);/.test(code));
   yes('every swing checks it is still the spell it started under',
       /if \(MINE_SESSION\[actorId\] !== spell\) \{ return; \}/.test(code));
-  yes('walking away from the seam ends it',
-      /if \(!stillAt\(actorId, refrId\)\)/.test(code) && /MINE_AWAY/.test(code));
-  yes('and the distance is measured off the server rather than asked of the client',
-      /function stillAt[\s\S]{0,400}mp\.get\(refrId, 'pos'\)/.test(code));
+  yes('walking away from the seam ends it, by the one gather reach check (#4795)',
+      /if \(!withinResourceReach\(actorId, refrId\)\) \{\s*stopMining\(actorId\);/.test(code));
+  yes('and the seam keeps no reach of its own beside it',
+      !/\nfunction stillAt\(/.test(code) && !/MINE_AWAY/.test(code));
   yes('a pick that broke ends it',
       /if \(toolGate\(actorId, 'miner'\)\) \{ stopMining\(actorId\); return; \}/.test(code));
   yes('the seam running out ends it',
@@ -241,7 +260,7 @@ if (block !== null) {
   // for pc.equipItem(it, false, true), which since #611 only the wear script
   // had, so it was holding the wrong code; the wear script is gone (#1560).
   yes('the client takes the pick off for the swing and puts it back after, if it was on',
-      /if \(had\) \{ pc\.unequipItem\(it, false, true\); \}/.test(code) &&
+      /if \(equipped\) \{\x27,\s*\x27\s*pc\.unequipItem\(it, false, true\);/.test(code) &&
       /if \(back\) \{ pc\.equipItem\(back, false, true\); \}/.test(code));
   yes('a held swing is not ended by a timer, because the spell ends it',
       /if \(o\.hold\) \{/.test(code) && /function swingEnd\(actorId, tool\)/.test(code));
@@ -253,7 +272,7 @@ if (block !== null) {
                  code.indexOf('\n}\n', code.indexOf('function chopWood')))
           .indexOf('swing(') === -1);
   yes('the skills panel is not pushed to the browser every frame',
-      /st\.thornswoodPanel === body/.test(code));
+      /st\.thornswoodPanelSent === v\.sent\) \{ return; \}/.test(code));
   yes('the clock is read by the whole name, so quicksilver is never silver',
       /'quicksilver ore': 30/.test(code) && /'silver ore': 10/.test(code) &&
       /hasOwnProperty\.call\(DEPOSIT_BACK_MIN, n\)/.test(code));

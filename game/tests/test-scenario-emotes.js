@@ -58,9 +58,9 @@ function fireAt(who, away) {
 
 const CITY = '1691d:Skyrim.esm';
 const INN = '16bdf:Skyrim.esm';
-const LUTE = '1d9b:PlayFluteLuteDrum.esp';
+const LUTE = 'dabab:Skyrim.esm';
 const SIT = 'IdleSitCrossLeggedEnter', PLAY_LUTE = 'IdleLuteStart', SING = 'IdleDialogueHappyStart', WAVE = 'IdleWave';
-w.record(LUTE, 'WEAP', { editorId: 'LuteWeapon' });
+w.record(LUTE, 'MISC', { editorId: 'Lute01' });
 const id = w.idOf;
 function at(n) { return [2000 + 60 * n, 0, 0]; }
 

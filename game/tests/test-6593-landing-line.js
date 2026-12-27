@@ -10,7 +10,13 @@
 // the feet, whether the game has the character in the air, the camera and
 // whether a menu is up.
 //
-// Runs the real landingSaid, landingKey and the landing tick out of
+// Those lines said every load arrives in first person (27 and 28 Nov, 9 of
+// 9) but not what the wheel did. For a minute after each arrival the front
+// now also writes every wheel turn the game made an input event of, with its
+// user event, and every camera change (#6594).
+//
+// Runs the real landingSaid, landingKey, the landing tick and the wheel and
+// camera handlers out of
 // game/plugins/thornswood-front.js over a stand-in sp. Read only.
 'use strict';
 const fs = require('fs');
@@ -26,7 +32,7 @@ const front = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'plugins'
   .split(CR).join('');
 
 const a = front.indexOf('  function landingSaid(pc) {');
-const b = front.indexOf('  }));', a);
+const b = front.indexOf('  }));', front.indexOf("guard('landing camera'", a));
 yes('the landing probe is in the front plugin', a > 0 && b > a);
 
 if (a > 0 && b > a) {
@@ -40,18 +46,28 @@ if (a > 0 && b > a) {
     getParentCell() { const c = this.cell; return { isInterior: () => c.interior, getFormID: () => c.id }; },
     getWorldSpace() { const w = this.world; return w ? { getFormID: () => w } : null; }
   };
-  const state = { cam: 0, menu: false, player: pc };
-  let tick = null;
+  const state = { cam: 0, menu: false, player: pc, camSwitch: true, page: false };
+  let tick = null, button = null, camera = null;
   const sp = {
-    on(ev, f) { if (ev === 'update') { tick = f; } },
-    Game: { getPlayer: () => state.player, getCameraState: () => state.cam },
-    Utility: { isInMenuMode: () => state.menu }
+    on(ev, f) {
+      if (ev === 'update') { tick = f; }
+      if (ev === 'buttonEvent') { button = f; }
+      if (ev === 'cameraStateChanged') { camera = f; }
+    },
+    Game: {
+      getPlayer: () => state.player, getCameraState: () => state.cam,
+      isCamSwitchControlsEnabled: () => state.camSwitch
+    },
+    Utility: { isInMenuMode: () => state.menu },
+    browser: { isFocused: () => state.page }
   };
   const FakeDate = { now: () => clock.now };
   new Function('sp', 'log', 'guard', 'Date', block)(
     sp, function () { lines.push(Array.prototype.join.call(arguments, ' ')); },
     function (n, f) { return f; }, FakeDate);
   yes('the probe registers an update handler', typeof tick === 'function');
+  yes('and a wheel handler and a camera handler',
+      typeof button === 'function' && typeof camera === 'function');
 
   function run(ms) {
     const end = clock.now + ms;
@@ -93,6 +109,39 @@ if (a > 0 && b > a) {
   run(400);
   yes('a new interior cell is an arrival, named by the cell',
       lines.length === before + 1 && /arriving in cell 16789/.test(lines[before]));
+
+  // The wheel and the camera after an arrival (#6594).
+  run(7000);
+  const w0 = lines.length;
+  pc.cell = { interior: true, id: 0x2f19bad4 };
+  state.cam = 0;
+  run(400);
+  const w1 = lines.length;
+  clock.now += 1000;
+  button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 1 });
+  yes('a wheel turn after an arrival is written with its user event and the camera',
+      lines.length === w1 + 1 &&
+      /^landing wheel: down, the game's user event "Zoom Out", value 1, \d+ms after arriving in cell 2f19bad4, camera first person, camera switch on, menu no, page focus no$/.test(lines[w1]));
+  button({ device: 0, code: 9, userEventName: 'Something', value: 1 });
+  button({ device: 1, code: 0, userEventName: 'Left Attack/Block', value: 1 });
+  yes('a key or a mouse button is not a wheel turn', lines.length === w1 + 1);
+  camera({ oldStateId: 0, newStateId: 9 });
+  yes('a camera change after an arrival is written from and to',
+      lines.length === w1 + 2 && /^landing camera: first person to third person, \d+ms after arriving in cell 2f19bad4$/.test(lines[w1 + 1]));
+  for (let i = 0; i < 20; i++) { button({ device: 1, code: 8, userEventName: 'Zoom In', value: 1 }); }
+  yes('at most twelve wheel lines an arrival',
+      lines.filter((l, i) => i >= w1 && /^landing wheel:/.test(l)).length === 12);
+  clock.now += 61000;
+  const w2 = lines.length;
+  button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 1 });
+  camera({ oldStateId: 9, newStateId: 0 });
+  yes('nothing a minute after the arrival', lines.length === w2);
+  pc.cell = { interior: true, id: 0x16789 };
+  run(400);
+  const w3 = lines.length;
+  button({ device: 1, code: 9, userEventName: 'Zoom Out', value: 1 });
+  yes('the next arrival starts the count again', lines.length === w3 + 1 && /arriving in cell 16789/.test(lines[w3]));
+  yes('the arrival before these is still written', w0 > 0 && w1 > w0);
 
   // A game that answers nothing still gets its line.
   const quiet = new Function('sp', block.slice(0, block.indexOf('  // Where the character is')) + '\nreturn landingSaid;')({
