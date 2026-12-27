@@ -142,16 +142,16 @@
     return historyRead.rows;
   }
   var WAYS=['East','North-east','North','North-west','West','South-west','South','South-east'],HOLD_NAMES={WhiterunHoldLocation:'Whiterun',HaafingarHoldLocation:'Haafingar',RiftHoldLocation:'The Rift',ReachHoldLocation:'The Reach',EastmarchHoldLocation:'Eastmarch',FalkreathHoldLocation:'Falkreath',HjaalmarchHoldLocation:'Hjaalmarch',PaleHoldLocation:'The Pale',WinterholdHoldLocation:'Winterhold',DLC2SolstheimLocation:'Solstheim'};
-  /* A place in words: a room's own name, or the way from the hold's town outdoors. */
+  /* A place in words: its own name, or in the wild the way from the hold's town. */
   function placeWords(cell,pos,hold){
-    var town=WORLDSPACES.has(cell)&&hold&&DATA.capitals[hold];
+    var named=WORLDSPACES.has(cell)&&groundOf(cell,pos).name,town=WORLDSPACES.has(cell)&&hold&&DATA.capitals[hold];
+    if(named)return named;
     if(!town){
       var said=g.__thornswoodPlaceName;
-      try{said=typeof said==='function'?String(said(cell)||''):'';}catch(error){said='';}
+      try{said=typeof said==='function'?String(said(cell,pos)||''):'';}catch(error){said='';}
       return said||HOLD_NAMES[hold]||'Unnamed place';
     }
     var x=pos[0]-town.pos[0],y=pos[1]-town.pos[1],far=Math.sqrt(x*x+y*y);
-    if(far<8192)return town.town;
     var way=WAYS[(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8];
     return (far<50000?way+' of ':'Far '+way.toLowerCase()+' of ')+town.town;
   }

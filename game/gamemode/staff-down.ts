@@ -77,7 +77,7 @@
   }
   function whereOf(actorId) {
     var f = g.__thornswoodPlaceName;
-    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc')) || '')) || 'somewhere unknown'; }
+    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc'), mp.get(actorId, 'pos')) || '')) || 'somewhere unknown'; }
     catch (e) { return 'somewhere unknown'; }
   }
   function hurt() {

@@ -9399,6 +9399,10 @@ function table(name) {
 }
 
 const DATA = table('DATA');
+// What the game calls each place and which hold it is in, by the square of
+// ground outdoors and by the room (#10246, scripts/dev/Build-PlaceTable.py);
+// see groundOf in respawn-resolution.ts.
+const PLACES = table('PLACES');
 const STATIONS = {"saltQuarry":"dde4ef:Thornswood-Content.esp","charcoalKiln":"1547e:Thornswood-Content.esp","beehive":"dbf8b3:Thornswood-Content.esp"};
 const ITEMS = {"saltPile":"34cdf:Skyrim.esm","fireSalts":"3ad5e:Skyrim.esm","frostSalts":"3ad5f:Skyrim.esm","voidSalts":"3ad60:Skyrim.esm","firewood":"6f993:Skyrim.esm","charcoal":"33760:Skyrim.esm","charcoalT1":"15481:Thornswood-Content.esp","charcoalT2":"15482:Thornswood-Content.esp","charcoalT3":"15484:Thornswood-Content.esp","charcoalT4":"15485:Thornswood-Content.esp","butter":"353c:HearthFires.esm","milk":"3534:HearthFires.esm","chickenEgg":"23d77:Skyrim.esm","honeycomb":"b08c5:Skyrim.esm"};
 const WATERS = table('WATERS');
@@ -10643,9 +10647,83 @@ function dist2(ax, ay, bx, by) {
 // (Older comments named respawn-holds.json; that file never lived in this repo.)
 // ---------------------------------------------------------------------------
 
+/** The hold a room is in: by DATA.cellToHold, which names Skyrim's and
+ *  Solstheim's, or by the room's own location (PLACES), which names every
+ *  other plugin's too (#10246). The build stops when the two disagree. */
 function holdOfCell(cellDesc) {
   const h = DATA.cellToHold[cellDesc];
-  return h || null;
+  if (h) return h;
+  const r = PLACES.rooms[cellDesc];
+  return (r && PLACES.holds[r[1]]) || null;
+}
+
+/*
+  WHOSE GROUND IT IS (#10246).
+
+  Patrick, 23 Dec: "it says tamriel when I am clearly in Whitrun maybe that
+  will also help with the respawns so we respawn in the right place". The
+  mainland outdoors is one worldspace, and nothing here knew which of its
+  ground was whose: a place was called by the worldspace, "Tamriel", and a
+  death outdoors answered to the hold whose capital is nearest, which is
+  another hold's for 214 of the 994 squares the game itself gives to a hold
+  (Rorikstead, Ivarstead, Loreius Farm, Anga's Mill).
+
+  PLACES has the game's own answer for every square of ground, 4096 units a
+  side, that carries a location. Every reader asks here, so the name somebody
+  is told and the hold they wake in are always the same place's.
+*/
+const GROUND_SQUARE = 4096;
+const TAMRIEL_GROUND = '3c:Skyrim.esm';
+const HOLD_WORDS = {
+  WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar',
+  RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
+  EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
+  HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale',
+  WinterholdHoldLocation: 'Winterhold', DLC2SolstheimLocation: 'Solstheim',
+};
+
+/** The hold of the square nearest this one that the game gives to a hold, for
+ *  the wild between places, which it gives to nobody. Tamriel's squares only,
+ *  so only for a worldspace laid out in Tamriel's coordinates. */
+function nearestGroundHold(sx, sy) {
+  if (!nearestGroundHold.squares) {
+    nearestGroundHold.found = {};
+    nearestGroundHold.squares = [];
+    const all = PLACES.grounds[TAMRIEL_GROUND].squares;
+    for (const k in all) {
+      const hold = PLACES.holds[all[k][1]];
+      const xy = k.split(',');
+      if (hold) nearestGroundHold.squares.push([Number(xy[0]), Number(xy[1]), hold]);
+    }
+  }
+  const key = sx + ',' + sy;
+  if (nearestGroundHold.found[key]) return nearestGroundHold.found[key];
+  let best = null;
+  let bestD = Infinity;
+  for (const s of nearestGroundHold.squares) {
+    const d = dist2(s[0], s[1], sx, sy);
+    if (d < bestD) { bestD = d; best = s[2]; }
+  }
+  nearestGroundHold.found[key] = best;
+  return best;
+}
+
+/**
+ * A spot in a worldspace: { name, hold, via }. name is what the game calls it,
+ * '' in the wild; hold is the hold's location record, or null; via is
+ * 'location' when the game gives the ground to that hold, 'nearest-place'
+ * when it is the wild and the nearest place's hold answers.
+ */
+function groundOf(desc, pos) {
+  const world = PLACES.grounds[desc];
+  const spot = pos && isFinite(pos[0]) && isFinite(pos[1])
+    ? [Math.floor(pos[0] / GROUND_SQUARE), Math.floor(pos[1] / GROUND_SQUARE)] : null;
+  const said = world && ((spot && world.squares[spot[0] + ',' + spot[1]]) || world.at);
+  const name = (said && PLACES.names[said[0]]) || (world && world.name) || '';
+  const hold = (said && PLACES.holds[said[1]]) || null;
+  if (hold) return { name: name, hold: hold, via: 'location' };
+  if (!spot || !WORLDSPACES.has(desc) || ownWorldOf(desc)) return { name: name, hold: null, via: null };
+  return { name: name, hold: nearestGroundHold(spot[0], spot[1]), via: 'nearest-place' };
 }
 
 function capitalPos(hold) {
@@ -10750,9 +10828,13 @@ function resolveArrival(site) {
   //    Retching Netch. A worldspace with none of the three (every other one,
   //    measured 5 Oct) wakes where a death in the hold of the door they came
   //    in by would wake (Patrick, 5 Oct; see THE DOOR A PERSON CAME IN BY
-  //    below), via came-in-by. Only a person with no door recorded into this
-  //    worldspace, or none with a hold, wakes at the fallback temple, and the
-  //    death log says which: own-world-no-door or own-world-no-hold.
+  //    below), via came-in-by. Somebody with no door recorded into it (staff
+  //    brought them) wakes in the hold they were last in, via last-hold, as
+  //    in a room no hold names (step 3). Two did in the Soul Cairn on
+  //    27 Nov, last in the Rift and Eastmarch, and woke in Whiterun
+  //    (#10246). Only a person with no hold recorded at all wakes at the
+  //    fallback temple, and the death log says which: own-world-no-door or
+  //    own-world-no-hold.
   const own = ownWorldOf(site.desc);
   if (own) {
     let best = null;
@@ -10764,12 +10846,12 @@ function resolveArrival(site) {
     if (!best) {
       const came = site.cameIn;
       const here = String(site.desc).toLowerCase();
-      if (!came || !came.world || String(came.world).toLowerCase() !== here) {
-        return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-door');
-      }
-      if (!came.hold) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, 'own-world-no-hold');
-      return holdWake(came.hold, capitalPos(came.hold) || { x: 0, y: 0 }, 'own-ground', 'came-in-by') ||
-        arrive(FALLBACK_DESTINATION, came.hold, 'fallback', null, 'came-in-by');
+      const byDoor = !!(came && came.world && String(came.world).toLowerCase() === here);
+      const from = (byDoor ? came.hold : came && came.lastHold) || null;
+      if (!from) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
+      const via = byDoor ? 'came-in-by' : 'last-hold';
+      return holdWake(from, capitalPos(from) || { x: 0, y: 0 }, 'own-ground', via) ||
+        arrive(FALLBACK_DESTINATION, from, 'fallback', null, via);
     }
     return {
       destination: best.destination || '',
@@ -10795,24 +10877,24 @@ function resolveArrival(site) {
 
   // 3. Died in a room the table does not map (#9526): the hold they were last
   //    in, which the door they came in by wrote (lastHold, see nextCameIn).
-  //    A room's numbers are its own, so measured against the capitals they
-  //    always fell nearest Whiterun's, about 23,000 units from the middle of
-  //    the map, and every death in such a room (a Dawnguard dungeon, a room
-  //    of Thornswood-Content.esp, a building DATA.cellToHold leaves out) woke
-  //    in Whiterun's temple, whichever hold it was in.
+  //    A room's numbers are its own and say nothing about where on the map it
+  //    is, so with no such record either it wakes at the fallback temple.
   if (!hold && !outdoors && site.cameIn && site.cameIn.lastHold) {
     hold = site.cameIn.lastHold;
     via = 'last-hold';
   }
 
   // 4. Died outdoors, in Tamriel's coordinates (step 1 took every other
-  //    worldspace): nearest of the nine hold capitals. Resolving the HOLD
-  //    first is what keeps the mapping in charge. Dawnstar proves it: Solitude
-  //    is closer as the crow flies, but the Pale answers to Windhelm.
-  if (!hold) {
-    hold = nearestCapital(pos);
-    via = outdoors ? 'nearest-capital' : 'unmapped-interior';
+  //    worldspace): the hold whose ground it is (#10246, see groundOf).
+  //    Resolving the HOLD first is what keeps the mapping in charge. Dawnstar
+  //    proves it: Solitude is closer as the crow flies, but the Pale answers
+  //    to Windhelm.
+  if (outdoors) {
+    const ground = groundOf(site.desc, site.pos);
+    hold = ground.hold;
+    via = ground.via;
   }
+  if (!hold) via = 'unmapped-interior';
 
   if (hold) {
     // 5. An interior's coordinates are local to that cell, so a borrowed door
@@ -10826,7 +10908,7 @@ function resolveArrival(site) {
 
 /**
  * Where a death in this hold wakes: its own consecrated ground, or, for a
- * hold with none of its own (the Pale, Hjaalmarch, Winterhold, Falkreath), the
+ * hold with none of its own (the Pale, Hjaalmarch and Winterhold), the
  * nearest temple or Hall of the Dead door to `from`, which must be a position
  * genuinely in Tamriel's frame. Null when neither answers.
  */
@@ -10858,8 +10940,8 @@ function holdWake(hold, from, reason, via) {
 
   The record is { lastHold, world, hold, door }:
     lastHold  the last hold they pressed anything in: a room the load order
-              maps to a hold, or a worldspace in Tamriel's coordinates by its
-              nearest capital. A room it does not map (the Pit's waiting room)
+              maps to a hold, or ground outdoors by whose it is (groundOf).
+              A room it does not map (the Pit's waiting room)
               and a worldspace of its own leave it as it was.
     world     the worldspace of its own the door they came in by leads into,
               out of DATA.ownWorldDoors (Build-WakeTable.js);
@@ -10874,14 +10956,13 @@ function holdWake(hold, from, reason, via) {
 */
 const CAME_IN_PROPERTY = 'thornswoodCameIn';
 
-/** The hold a place answers to, or null: a room by DATA.cellToHold, a
- *  worldspace in Tamriel's coordinates by its nearest capital. */
+/** The hold a place answers to, or null: a room by holdOfCell, ground in
+ *  Tamriel's coordinates by whose it is (groundOf). */
 function holdAt(place) {
   if (!place || !place.desc) return null;
   if (ownWorldOf(place.desc)) return null;
   if (WORLDSPACES.has(place.desc)) {
-    const p = place.pos || [];
-    return nearestCapital({ x: Number(p[0]) || 0, y: Number(p[1]) || 0 });
+    return groundOf(place.desc, place.pos).hold;
   }
   return holdOfCell(place.desc);
 }
@@ -24493,88 +24574,19 @@ log('gamemode loaded:',
   }
 
   /*
-   * Where somebody is, in words: the main menu's Last location and the
-   * launcher's "last seen in".
+   * Where somebody is, in words: every page and line that names a place asks
+   * here, so they all say the same (#10246). desc is worldOrCellDesc, a form
+   * descriptor, and pos is where in it: outdoors the mainland is one
+   * worldspace, so without pos there is no saying whose ground it is, and the
+   * answer is '' rather than "Tamriel".
    *
-   * worldOrCellDesc is a form descriptor, "16789:Skyrim.esm", which is the
-   * right thing to store and the wrong thing to show anybody. A claimable
-   * building is named from BUILDING_NAME, the names measured out of the
-   * plugins and their string tables (Build-DoorTable.py): "Volkihar Keep",
-   * "Candlehearth Hall". Anything else falls back to its editor id spaced
-   * out, which gives something readable rather than nothing, and a cell with
-   * neither is left alone rather than guessed at.
-   *
-   * Then the hold, read the way the game reads it (#2551): the cell's or the
-   * worldspace's location (XLCN), and that location's parents (PNAM) up to a
-   * hold's own location record. The server reads the record that wins the
-   * load order, so the places Thornswood-Last.esp gives a hold (Patrick,
-   * 17 Oct, decision 2 = B on #2551: Castle Volkihar, Nightingale Hall,
-   * Ironbind Barrow, Jakob's and Frederik's houses, Oar's Rest's utility
-   * room, the Lost Hut, Darkfall Cave, Dayspring Canyon and its caves) are
-   * named in it: "Volkihar Keep, Haafingar". Until this the line was the
-   * spaced editor id alone, "DLC1 Vampire Castle Guildhall", and named no
-   * hold anywhere. A place no hold's location covers (open ground on
-   * Tamriel, which is one worldspace here, Apocrypha, a test cell) is named
-   * without one.
-   *
-   * Cached because a cell's name never changes and this runs every four
-   * seconds for everybody online.
+   * A room is its name and its hold: "Volkihar Keep, Haafingar". A claimable
+   * building is named from BUILDING_NAME, the names a claim goes by
+   * (Build-DoorTable.py), any other room by its own name in the plugins
+   * (PLACES). Outdoors it is what the game calls that ground and its hold,
+   * "Rorikstead, Whiterun Hold", and in the wild the hold alone (groundOf in
+   * respawn-resolution.ts, which the place somebody wakes is read from too).
    */
-  var places = {};
-
-  // Each hold's location record, by editor id, to the hold's name as the
-  // creation hall writes it (CHARGEN's towns), and Solstheim for Raven Rock.
-  // The same ten records scripts/dev/Build-BuildingHolds.py reads.
-  var HOLD_NAMES = {
-    WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar',
-    RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
-    EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
-    HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale',
-    WinterholdHoldLocation: 'Winterhold', DLC2SolstheimLocation: 'Solstheim'
-  };
-
-  function fieldOf(rec, type) {
-    var fields = (rec && rec.fields) || [];
-    for (var i = 0; i < fields.length; i++) {
-      if (fields[i] && String(fields[i].type) === type) { return fields[i].data || null; }
-    }
-    return null;
-  }
-
-  function plainText(bytes) {
-    var text = '';
-    for (var i = 0; bytes && i < bytes.length; i++) {
-      if (!bytes[i]) break;
-      text += String.fromCharCode(bytes[i]);
-    }
-    return text;
-  }
-
-  // A form id a record names, in the server's own numbering, or 0.
-  function namedForm(found, rec, type) {
-    var b = fieldOf(rec, type);
-    if (!b || b.length < 4) return 0;
-    var local = (b[0] | (b[1] << 8) | (b[2] << 16)) + b[3] * 0x1000000;
-    if (!local || !found || typeof found.toGlobalRecordId !== 'function') return 0;
-    return Number(found.toGlobalRecordId(local)) || 0;
-  }
-
-  // The name of the hold a cell or worldspace record is in, or ''.
-  function holdOfPlace(found, rec) {
-    var loc = namedForm(found, rec, 'XLCN');
-    var seen = {};
-    while (loc && !seen[loc]) {
-      seen[loc] = true;
-      var lres = mp.lookupEspmRecordById(loc);
-      var lrec = lres && lres.record;
-      if (!lrec || String(lrec.type) !== 'LCTN') return '';
-      var edid = plainText(fieldOf(lrec, 'EDID'));
-      if (Object.prototype.hasOwnProperty.call(HOLD_NAMES, edid)) return HOLD_NAMES[edid];
-      loc = namedForm(lres, lrec, 'PNAM');
-    }
-    return '';
-  }
-
   var buildingNames = null;
 
   function buildingNamed(desc) {
@@ -24589,59 +24601,22 @@ log('gamemode loaded:',
     return Object.prototype.hasOwnProperty.call(buildingNames, key) ? buildingNames[key] : '';
   }
 
-  function placeName(desc) {
+  function placeName(desc, pos) {
     desc = String(desc || '');
     if (!desc) return '';
-    if (places[desc] !== undefined) return places[desc];
-
-    var out = '';
-    try {
-      var id = mp.getIdFromDesc(desc);
-      var found = id ? mp.lookupEspmRecordById(id) : null;
-      var rec = found && found.record;
-      var fields = (rec && rec.fields) || [];
-
-      /*
-        EDID first, FULL only when it is really text.
-
-        Skyrim.esm and the DLCs are localized, which means a FULL field does
-        not hold a name at all: it holds a four byte index into the strings
-        file beside the plugin. Reading those bytes as characters wrote four
-        bytes of binary into characters.json as somebody's location, for every
-        vanilla cell in the game.
-
-        The editor id is always plain ASCII and always present, so it is the
-        one to trust. A FULL is taken only when every byte of it is printable
-        ASCII, which a real name in an unlocalized plugin is and a string index
-        almost never is.
-      */
-      var edid = '';
-      var full = '';
-      for (var i = 0; i < fields.length; i++) {
-        var t = String(fields[i].type);
-        if (t === 'FULL' && !full) {
-          var bytes = fields[i].data || [];
-          var text = '';
-          var printable = bytes.length > 0;
-          for (var b = 0; b < bytes.length; b++) {
-            if (!bytes[b]) break;
-            if (bytes[b] < 32 || bytes[b] > 126) { printable = false; break; }
-            text += String.fromCharCode(bytes[b]);
-          }
-          if (printable && text) { full = text; }
-        } else if (t === 'EDID' && !edid) {
-          edid = plainText(fields[i].data || []);
-        }
-      }
-      var name = buildingNamed(desc);
-      if (!name && edid) { name = spaced(edid); }
-      else if (!name && full) { name = full; }
-      var hold = name ? holdOfPlace(found, rec) : '';
-      out = hold ? name + ', ' + hold : name;
-    } catch (e) { out = ''; }
-
-    places[desc] = out;
-    return out;
+    var name = '', hold = null;
+    if (Object.prototype.hasOwnProperty.call(PLACES.grounds, desc)) {
+      var ground = groundOf(desc, pos);
+      name = ground.name;
+      hold = ground.hold;
+    } else {
+      var room = PLACES.rooms[desc];
+      name = buildingNamed(desc) || (room && PLACES.names[room[0]]) || '';
+      hold = holdOfCell(desc);
+    }
+    var held = (hold && HOLD_WORDS[hold]) || '';
+    if (!name || name === held) return held;
+    return held ? name + ', ' + held : name;
   }
 
   /*
@@ -24882,7 +24857,7 @@ log('gamemode loaded:',
         try { ch = mp.get(id, 'thornswoodCharacter'); } catch (e) { ch = null; }
 
         var where = '';
-        try { where = placeName(mp.get(id, 'worldOrCellDesc')); } catch (e) { where = ''; }
+        try { where = placeName(mp.get(id, 'worldOrCellDesc'), mp.get(id, 'pos')); } catch (e) { where = ''; }
 
         var row = {
           name: String((look && look.name) || ''),
@@ -24935,7 +24910,7 @@ log('gamemode loaded:',
     return !dirty;
   };
   globalThis.__thornswoodRefreshRoster = refresh;
-  // A place's name and its hold, for the words a claimed storage goes by (#7471).
+  // A place's name and its hold, (desc, pos): every place in words is this one (#10246).
   globalThis.__thornswoodPlaceName = placeName;
   globalThis.__thornswoodRaceName = raceName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
@@ -24973,7 +24948,7 @@ log('gamemode loaded:',
               it left, under the hold it went to (confirmHaul).
 
   THE HOLD is the one the work was done in: the room's hold, or in the open
-  world the nearest capital (holdAt, the same answer the respawn gives), with
+  world whose ground it is (holdAt, the same answer the respawn gives), with
   Solstheim's own worldspace as Raven Rock. Anywhere holdAt has no answer for
   (Blackreach, a room no hold names) is the hold of the door the person came
   in by, and with no door either it is counted under 'elsewhere', never
@@ -48221,18 +48196,24 @@ module.exports = {
     try { return String(mp.getDescFromId(n) || ''); } catch (e) { return ''; }
   }
 
-  /* What a container's place is called, for its storage's words. */
-  function storagePlace(cell) {
+  /* What the place of a container, a board or a person is called: its room, or the ground it is on. */
+  function storagePlace(cell, pos) {
     if (cell && Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return placeOf(cell); }
     var named = '';
     var f = g.__thornswoodPlaceName;
-    try { named = typeof f === 'function' ? String(f(cell) || '') : ''; } catch (e) { named = ''; }
+    try { named = typeof f === 'function' ? String(f(cell, pos) || '') : ''; } catch (e) { named = ''; }
     return named || 'the open';
+  }
+
+  /* Where a container by its plugin stands, or null when the world has none. */
+  function containerPos(desc) {
+    try { return mp.get(idOf(desc), 'pos') || null; }
+    catch (e) { plog('could not read where the container', desc, 'stands:', e); return null; }
   }
 
   /*
     The container this press or look is about, and whether it may be
-    claimed: { desc, cell, why }, why '' when it may, or null when it is
+    claimed: { desc, cell, pos, why }, why '' when it may, or null when it is
     not a container at all.
   */
   function storageAt(refrId, profileId) {
@@ -48241,12 +48222,13 @@ module.exports = {
     var base = '';
     try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return null; }
     if (!base || typeof kindIsContainer !== 'function' || !kindIsContainer(base)) { return null; }
-    var desc = '', cell = '';
+    var desc = '', cell = '', pos = null;
     try {
       desc = String(mp.getDescFromId(id) || '');
       cell = String(mp.get(id, 'worldOrCellDesc') || '');
+      pos = mp.get(id, 'pos');
     } catch (e) { return null; }
-    var out = { desc: desc, cell: cell, why: '' };
+    var out = { desc: desc, cell: cell, pos: pos, why: '' };
     if (id >= 0xff000000 || desc.indexOf(':') < 0) {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
@@ -48399,7 +48381,7 @@ module.exports = {
     var now = Date.now();
     var who = personName(actorId);
     storage[at.desc] = { by: profileId, name: who, at: now, touched: now, cell: at.cell,
-                         label: 'Storage in ' + storagePlace(at.cell) };
+                         label: 'Storage in ' + storagePlace(at.cell, at.pos) };
     if (!save()) {
       delete storage[at.desc];
       toProfile(profileId, 'The register could not save your claim, so nothing changed. Ask staff to check it.');
@@ -48579,7 +48561,7 @@ module.exports = {
       return { why: 'A court\'s coffer is one of the chests that belong to its hall.' };
     }
     if (storageHolder(at.desc)) { return { why: 'Somebody has claimed that chest as their storage.' }; }
-    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell, at.pos) };
   }
 
   /* The nearest chest within reach that may be the coffer of a group this profile owns: { desc, place }, or { why }. */
@@ -48592,7 +48574,7 @@ module.exports = {
     if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
-    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell, at.pos) };
   }
 
   /* The chest is a coffer now: no longer its owner's own storage, and locked. */
@@ -48617,7 +48599,7 @@ module.exports = {
     var kept = false;
     if (cell && owner.pid && !holderOf(cell) && !storageHeldBy(owner.pid).length) {
       var now = Date.now();
-      storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell) };
+      storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell, containerPos(desc)) };
       kept = save();
       if (!kept) { delete storage[desc]; }
     }
@@ -49026,7 +49008,7 @@ module.exports = {
       if (!c) { return null; }
       var count = -1;
       try { count = boxItems(idOf(d)).reduce(function (n, x) { return n + x.count; }, 0); } catch (e) { plog('could not count the storage', d, e); }
-      return { id: d, name: c.label, where: storagePlace(c.cell), hold: holdOfBuilding(c.cell) || '', by: c.name, pid: c.by, items: count, seen: c.touched, at: c.at };
+      return { id: d, name: c.label, where: storagePlace(c.cell, containerPos(d)), hold: holdOfBuilding(c.cell) || '', by: c.name, pid: c.by, items: count, seen: c.touched, at: c.at };
     }).filter(Boolean).sort(function (a, b) { return a.where.localeCompare(b.where) || a.id.localeCompare(b.id); });
   }
   function staffStorageRename(desc, words) {
@@ -49048,7 +49030,7 @@ module.exports = {
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
     tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + name + '.');
-    tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell) + '.');
+    tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell, containerPos(desc)) + '.');
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
@@ -49081,7 +49063,7 @@ module.exports = {
   }
   function staffBoards() {
     return LEDGER_HOLDS.filter(function (h) { return Object.prototype.hasOwnProperty.call(boards, h); }).map(function (h) {
-      return { hold: h, where: boards[h].where || h, near: storagePlace(boards[h].cell), moved: Number(boards[h].placed) || 0, posts: staffWall(h).length };
+      return { hold: h, where: boards[h].where || h, near: storagePlace(boards[h].cell, boards[h].pos), moved: Number(boards[h].placed) || 0, posts: staffWall(h).length };
     });
   }
   /* Where a reader of the board stands, facing it. */
@@ -49185,7 +49167,7 @@ module.exports = {
   function standsNow(actorId) {
     try {
       var turn = mp.get(actorId, 'angle');
-      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
+      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc'), mp.get(actorId, 'pos')), facing: Math.round(Number(turn && turn[2]) || 0) };
     } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
   }
   function officeBuildings(actorId,holds,viewer) {
@@ -49329,7 +49311,7 @@ module.exports = {
     for (var h = 0; h < LEDGER_HOLDS.length; h++) {
       var bh = LEDGER_HOLDS[h];
       if (!Object.prototype.hasOwnProperty.call(boards, bh) || keeps.indexOf(bh) === -1) { continue; }
-      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh, near: storagePlace(boards[bh].cell), facing: Math.round(boardFacing(bh)),
+      view.boards.push({ hold: bh, where: (boards[bh] && boards[bh].where) || bh, near: storagePlace(boards[bh].cell, boards[bh].pos), facing: Math.round(boardFacing(bh)),
                          moved: Number(boards[bh].placed) || 0, movedBy: String(boards[bh].placedBy || ''),
                          fees: BOARD_FEE_KINDS.map(function (kind) { return { kind: kind, amount: boardFeeNow(bh, kind) }; }) });
     }
@@ -84911,17 +84893,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /* The hold a spot outdoors is in, by the name on the map, for the list of bedrolls staff read. */
-  var HOLD_ON_THE_MAP = {
-    WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift',
-    ReachHoldLocation: 'The Reach', EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
-    HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold',
-    DLC2SolstheimLocation: 'Solstheim'
-  };
   function whereIs(world, pos) {
-    if (String(world).toLowerCase() === '800:dragonborn.esm') { return 'Solstheim'; }
-    var at = null;
-    try { at = holdAt({ desc: world, pos: pos }); } catch (e) { at = null; }
-    return at && own(HOLD_ON_THE_MAP, at) ? HOLD_ON_THE_MAP[at] : 'The wilds';
+    return HOLD_WORDS[groundOf(world, pos).hold] || 'The wilds';
   }
 
   /* A worldspace, and so out of doors, by its own record. Asked once per place. */
@@ -95637,20 +95610,9 @@ module.exports = {
       } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
-  /*
-    A place in words, for the party's list and a journal's pin: the building
-    indoors, the town within its walls and fields, the hold beyond them.
-  */
-  var HOLDS_AT_LARGE = { WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
-    EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold', HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold' };
-  var TOWN_REACH = 14000;
+  /* A place in words, for the party's list, a journal's pin and a farm. */
   function placeWords(cell, pos) {
-    if (!cell) { return ''; }
-    if (!WORLDSPACES.has(cell)) { return g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
-    if (ownWorldOf(cell)) { return cell.toLowerCase() === '800:dragonborn.esm' ? 'Solstheim' : g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
-    if (!Array.isArray(pos)) { return ''; }
-    var hold = nearestCapital({ x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }), town = DATA.capitals[hold];
-    return dist2(town.pos[0], town.pos[1], pos[0], pos[1]) < TOWN_REACH * TOWN_REACH ? town.town : HOLDS_AT_LARGE[hold];
+    return g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell, pos) : '';
   }
   function together(a, b) {
     var x = whereIs(a), y = whereIs(b);
@@ -98947,7 +98909,7 @@ module.exports = {
       // The place in words, as the staff page names it; the cell's own
       // reference where no name is known.
       var named = '';
-      try { named = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(cell) || '') : ''; } catch (e) { named = ''; }
+      try { named = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(cell, pos) || '') : ''; } catch (e) { named = ''; }
       var line = (kind === 'help' ? '[Help] ' + mine + ': ' + (said ? said + ' ' : '')
                                   : '[Report] ' + mine + ': ' + about.name + ': ' + said + ' ') +
         '(' + (named || cell || 'somewhere unknown') + ')';
@@ -99269,13 +99231,13 @@ module.exports = {
   inside is an interior, so the distance is measured to its door on the
   map outside:
     - standing outdoors in Tamriel or one of the five walled cities, which all
-      share Tamriel's coordinates: from where they stand, over the five
-      mainland temples;
+      share Tamriel's coordinates: from where they stand, over the six
+      mainland places below;
     - on Solstheim: Raven Rock's, the only temple on that map;
     - indoors, or on any other map (Blackreach, Sovngarde, the Soul Cairn):
       from the newest trail point on one of those two maps, which is where
       they went in; failing that, the capital of the hold the cell is in
-      (DATA.cellToHold and DATA.capitals, the same tables the death respawn
+      (holdOfCell and DATA.capitals, the same answer the death respawn
       reads); failing that, Whiterun's, the death respawn's own fallback.
 
   Nothing here is kept on disk. A restart forgets the trail and the 5 minutes,
@@ -99311,6 +99273,9 @@ module.exports = {
     sent people to since it shipped, read out of the Respawn - Death Overhaul
     marker in that cell (REFR DATA, radians turned to degrees), kept in
     game\data\data.json as destinations.<key>.temple and installed in DATA.
+    Falkreath's is its Hall of the Dead, the one place of the kind in that
+    hold, so it is destinations.falkreath.hallOfTheDead, at the point its own
+    front door puts anybody who walks in (#10246).
     door and doorWorld: the temple's door on the map outside, the same
     record's entrancePos and entranceWorld. The cell names are the load
     order's own, out of BUILDING_NAME. tests\test-stuck.js checks every number
@@ -99333,6 +99298,9 @@ module.exports = {
     { key: 'riften', name: 'the Temple of Mara in Riften', frame: 'tamriel',
       desc: '16bd7:Skyrim.esm', pos: [-1408, -384, 68], rot: [0, 0, 0],
       door: [176376, -97022], doorWorld: '16bb4:Skyrim.esm' },
+    { key: 'falkreath', name: 'the Hall of the Dead in Falkreath', frame: 'tamriel',
+      desc: '13a71:Skyrim.esm', pos: [-1721.4, -332.2, 0], rot: [0, 0, 2.4],
+      door: [-34593.5, -84340.3], doorWorld: '3c:Skyrim.esm' },
     { key: 'ravenrock', name: 'the temple in Raven Rock', frame: 'solstheim',
       desc: '17ec3:Dragonborn.esm', pos: [1.4, -542.8, 0], rot: [0, 0, -1.28],
       door: [32848.4, 35142], doorWorld: '800:Dragonborn.esm' }
@@ -99341,7 +99309,7 @@ module.exports = {
 
   /*
     Which maps share which coordinates. Tamriel (3c) and the five walled
-    cities, whose worldspaces are the doorWorld of the five mainland temples
+    cities, whose worldspaces are the doorWorld of the five city temples
     above and are laid out in Tamriel's coordinates; and Solstheim, which is
     not. Anything else has coordinates of its own and is never measured
     against these.
@@ -99542,8 +99510,7 @@ module.exports = {
       var tf = frameOf(c.trail[i].desc);
       if (tf) { return { frame: tf, x: c.trail[i].pos[0], y: c.trail[i].pos[1] }; }
     }
-    var hold = null;
-    try { hold = DATA.cellToHold[here.desc] || null; } catch (e) { hold = null; }
+    var hold = holdOfCell(here.desc);
     if (hold === 'DLC2SolstheimLocation') {
       var rr = templeByKey('ravenrock');
       return { frame: 'solstheim', x: rr.door[0], y: rr.door[1] };
@@ -103192,10 +103159,10 @@ module.exports = {
   function percent(v) {
     return (typeof v === 'number' && Number.isFinite(v)) ? Math.round(v * 100) : null;
   }
-  function placeOf(desc) {
+  function placeOf(desc, pos) {
     var f = g.__thornswoodPlaceName;
     var name = '';
-    try { name = typeof f === 'function' ? String(f(desc) || '') : ''; } catch (e) { name = ''; }
+    try { name = typeof f === 'function' ? String(f(desc, pos) || '') : ''; } catch (e) { name = ''; }
     return name || String(desc || '');
   }
   /* The name off the appearance, which is a whole document the engine
@@ -103230,7 +103197,7 @@ module.exports = {
       try { silenced = staff && staff.silencedFor ? Number(staff.silencedFor(pid)) || 0 : 0; } catch (e) { silenced = 0; }
       out.push({
         pid: pid, name: nameOf(actor, now), actor: (actor >>> 0).toString(16), account: account,
-        place: placeOf(desc), cell: desc, health: percent(vitals.health),
+        place: placeOf(desc, read(actor, 'pos')), cell: desc, health: percent(vitals.health),
         silenced: silenced, frozen: !!(staff && staff.state && staff.state.frozen && staff.state.frozen[pid])
       });
     }
@@ -103282,7 +103249,7 @@ module.exports = {
     var ap = read(actor, 'appearance') || {};
     return { ok: true, said: '', look: {
       pid: pid, name: String(ap.name || ''), actor: (actor >>> 0).toString(16),
-      place: placeOf(desc), cell: desc,
+      place: placeOf(desc, pos), cell: desc,
       pos: Array.isArray(pos) ? pos.map(function (n) { return Math.round(Number(n) || 0); }) : [],
       health: percent(vitals.health), magicka: percent(vitals.magicka), stamina: percent(vitals.stamina),
       food: Number(needs.food), drink: Number(needs.drink), rest: Number(needs.rest), temp: Number(needs.temp),
@@ -103915,7 +103882,7 @@ module.exports = {
   }
   function whereOf(actorId) {
     var f = g.__thornswoodPlaceName;
-    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc')) || '')) || 'somewhere unknown'; }
+    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc'), mp.get(actorId, 'pos')) || '')) || 'somewhere unknown'; }
     catch (e) { return 'somewhere unknown'; }
   }
   function hurt() {
@@ -113955,7 +113922,7 @@ function questItemBlocked(baseId) {
   function text(v, most) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most || TEXT_MOST); }
   function placeName(actor) {
     var f = g.__thornswoodPlaceName;
-    return (typeof f === 'function' && String(f(mp.get(actor, 'worldOrCellDesc')) || '')) || 'somewhere unknown';
+    return (typeof f === 'function' && String(f(mp.get(actor, 'worldOrCellDesc'), mp.get(actor, 'pos')) || '')) || 'somewhere unknown';
   }
   function here() {
     return online().map(function (a) { return { pid: profileOf(a), name: nameOf(a) }; }).filter(function (p) { return p.pid > 0; })
@@ -114504,16 +114471,16 @@ function questItemBlocked(baseId) {
     return historyRead.rows;
   }
   var WAYS=['East','North-east','North','North-west','West','South-west','South','South-east'],HOLD_NAMES={WhiterunHoldLocation:'Whiterun',HaafingarHoldLocation:'Haafingar',RiftHoldLocation:'The Rift',ReachHoldLocation:'The Reach',EastmarchHoldLocation:'Eastmarch',FalkreathHoldLocation:'Falkreath',HjaalmarchHoldLocation:'Hjaalmarch',PaleHoldLocation:'The Pale',WinterholdHoldLocation:'Winterhold',DLC2SolstheimLocation:'Solstheim'};
-  /* A place in words: a room's own name, or the way from the hold's town outdoors. */
+  /* A place in words: its own name, or in the wild the way from the hold's town. */
   function placeWords(cell,pos,hold){
-    var town=WORLDSPACES.has(cell)&&hold&&DATA.capitals[hold];
+    var named=WORLDSPACES.has(cell)&&groundOf(cell,pos).name,town=WORLDSPACES.has(cell)&&hold&&DATA.capitals[hold];
+    if(named)return named;
     if(!town){
       var said=g.__thornswoodPlaceName;
-      try{said=typeof said==='function'?String(said(cell)||''):'';}catch(error){said='';}
+      try{said=typeof said==='function'?String(said(cell,pos)||''):'';}catch(error){said='';}
       return said||HOLD_NAMES[hold]||'Unnamed place';
     }
     var x=pos[0]-town.pos[0],y=pos[1]-town.pos[1],far=Math.sqrt(x*x+y*y);
-    if(far<8192)return town.town;
     var way=WAYS[(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8];
     return (far<50000?way+' of ':'Far '+way.toLowerCase()+' of ')+town.town;
   }
