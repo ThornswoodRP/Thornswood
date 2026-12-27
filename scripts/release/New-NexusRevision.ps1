@@ -1397,7 +1397,14 @@ if ($adds.Count -or $rules.Count -or $removals.Count -or $dropPlugins.Count) {
   $masters = $null
   if (Test-Path -LiteralPath $recordFile) {
     $rec = Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($recordFile)) $recordFile }
-    if ([string]$rec.collection -eq $Slug -and [int]$rec.revision -eq $start -and $startStatus -eq 'published') {
+    # The Dev collection's revision is the records' less dev.offset (#7193),
+    # as for a moved mod's answers above; matched on the main collection's
+    # numbers alone, a Dev draft knew no plugin installed off the list and no
+    # plugin's masters, and the draft for #9787 stopped on CommonClothes.esp
+    # loading after RaceMenuMorphsCBBE.esp, which revision 6 installs off it.
+    $recDev = [bool]($rec.PSObject.Properties['dev'] -and $rec.dev -and [string]$rec.dev.collection -eq $Slug)
+    $recFollows = if ($recDev) { [int]$rec.revision - [int]$rec.dev.offset -eq $start } else { [string]$rec.collection -eq $Slug -and [int]$rec.revision -eq $start }
+    if ($recFollows -and $startStatus -eq 'published') {
       $unlisted = @(@($rec.plugins) | Where-Object { $_ -and $_.enabled -eq $false } | ForEach-Object { [string]$_.name })
       if ($unlisted.Count) { Say ('  installed off the list, by the record: ' + ($unlisted -join ', ')) 'DarkGray' }
       if ($adds.Count) {

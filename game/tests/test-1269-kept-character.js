@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -69,14 +70,14 @@ function world(opts) {
   const asked = [];
   const made = { appearance: 0 };
   const copy = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
-  const mp = {
+  const mp = standInEngine({
     get(id, key) { return copy((props[id] || {})[key]); },
     set(id, key, value) {
       if (key === PROP && opts.write === 'drop') { return; }
       if (key === PROP && opts.write === 'throw') { throw new Error('no such property'); }
       (props[id] = props[id] || {})[key] = copy(value);
     },
-  };
+  }, { without: opts.binding === 'none' ? ['getUnreadableChangeForms'] : [] });
   if ((opts.binding || 'yes') === 'yes') {
     mp.getUnreadableChangeForms = function (pid) {
       asked.push(pid);

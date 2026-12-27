@@ -41,7 +41,6 @@ namespace Thornswood
         long sentAt;
         long answerAt;
         double queuedMs = -1;
-        string failed;
 
         /// <summary>The kind of failure, without its times: the route, the connection and how far the read got.</summary>
         public string Shape { get; private set; }
@@ -90,7 +89,7 @@ namespace Thornswood
             if (connectionId < 0)
             {
                 Shape = routeShape + "|no connection";
-                return route + "; it had no connection yet" + Failed() + "; " + gaveUp;
+                return route + "; it had no connection yet" + "; " + gaveUp;
             }
             Opened o;
             lock (connections) connections.TryGetValue(connectionId, out o);
@@ -118,16 +117,11 @@ namespace Thornswood
             {
                 Shape = routeShape + "|" + connShape + "|no answer";
                 return route + "; " + conn + "; no answer had started " + Ms(sentAt, now) + " ms after the request went" +
-                       Failed() + "; " + gaveUp;
+                       "; " + gaveUp;
             }
             Shape = routeShape + "|" + connShape + "|answered";
             return route + "; " + conn + "; the answer started " + Ms(sentAt, answerAt) + " ms after the request went" +
-                   Failed() + "; " + gaveUp;
-        }
-
-        string Failed()
-        {
-            return string.IsNullOrEmpty(failed) ? "" : " (the client said: " + failed + ")";
+                   "; " + gaveUp;
         }
 
         static long Ms(long from, long to)
@@ -234,9 +228,6 @@ namespace Thornswood
                     break;
                 case "ResponseHeadersStart":
                     if (t.requestSeen && t.sentAt != 0) t.answerAt = now;
-                    break;
-                case "RequestFailed":
-                    if (t.requestSeen) t.failed = S(e, "exceptionMessage");
                     break;
             }
         }

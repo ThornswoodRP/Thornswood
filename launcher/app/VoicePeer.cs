@@ -7,8 +7,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Concentus;
-using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Tls;
+using TransportCertificate = SharpDTLS.TransportCertificate;
 using SharpSRTP.DTLS;
 using SharpSRTP.DTLSSRTP;
 using SharpSRTP.SRTP;
@@ -26,31 +26,34 @@ namespace Thornswood
     static class VoiceCert
     {
         static readonly object gate = new object();
-        static Certificate cert;
-        static AsymmetricKeyParameter key;
+        static TransportCertificate cert;
         static string fingerprint;
 
-        public static void Get(out Certificate c, out AsymmetricKeyParameter k, out string fp)
+        public static void Get(out TransportCertificate c, out string fp)
         {
             lock (gate)
             {
                 if (cert == null)
                 {
                     // ECDSA P-256, what browsers use for WebRTC.
-                    var made = DtlsCertificateUtils.GenerateCertificate("WebRTC", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(30), false);
-                    cert = made.Certificate;
-                    key = made.PrivateKey;
-                    fingerprint = Fingerprint(cert);
+                    cert = DtlsCertificateUtils.GenerateCertificate("WebRTC", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(30), false);
+                    fingerprint = Fingerprint(cert.Certificate.RawData);
                 }
-                c = cert; k = key; fp = fingerprint;
+                c = cert; fp = fingerprint;
             }
         }
 
-        /// <summary>SHA-256 of the first certificate, as "AB:CD:..." the way SDP writes it.</summary>
+        /// <summary>SHA-256 of the first certificate the other side showed, as "AB:CD:..." the way SDP writes it.</summary>
         public static string Fingerprint(Certificate c)
         {
             if (c == null || c.IsEmpty) return "";
-            byte[] h = SHA256.HashData(c.GetCertificateAt(0).GetEncoded());
+            return Fingerprint(c.GetCertificateAt(0).GetEncoded());
+        }
+
+        /// <summary>SHA-256 of a certificate's DER bytes, as "AB:CD:..." the way SDP writes it.</summary>
+        static string Fingerprint(byte[] der)
+        {
+            byte[] h = SHA256.HashData(der);
             var b = new StringBuilder(h.Length * 3);
             for (int i = 0; i < h.Length; i++)
             {
@@ -82,8 +85,7 @@ namespace Thornswood
         public readonly bool Offerer;
         readonly VoiceIce ice;
         readonly VoiceMix mix;
-        readonly Certificate cert;
-        readonly AsymmetricKeyParameter key;
+        readonly TransportCertificate cert;
         readonly string fingerprint;
         readonly uint ssrc;
         readonly uint tsBase;
@@ -100,10 +102,8 @@ namespace Thornswood
         string remoteSetup = "";
         ushort seq;
         bool spurt = true;
-        int lastSeq = -1;
         bool heardAudio;
-        readonly IOpusDecoder decoder;
-        readonly float[] pcm = new float[5760];
+        readonly VoiceOpusIn heard;
 
         /// <summary>A candidate line to send, an ICE state, the first audio heard, and launcher.log lines.</summary>
         public Action<string> OnCandidate = delegate { };
@@ -128,14 +128,14 @@ namespace Thornswood
             Id = id;
             Offerer = offerer;
             this.mix = mix;
-            VoiceCert.Get(out cert, out key, out fingerprint);
+            VoiceCert.Get(out cert, out fingerprint);
             Span<byte> r = stackalloc byte[12];
             RandomNumberGenerator.Fill(r);
             ssrc = BinaryPrimitives.ReadUInt32BigEndian(r);
             tsBase = BinaryPrimitives.ReadUInt32BigEndian(r.Slice(4));
             seq = BinaryPrimitives.ReadUInt16BigEndian(r.Slice(8));
             session = (BinaryPrimitives.ReadUInt32BigEndian(r.Slice(4)) & 0x7FFFFFFF).ToString(CultureInfo.InvariantCulture);
-            decoder = OpusCodecFactory.CreateDecoder(VoiceMix.Rate, 1);
+            heard = new VoiceOpusIn(id, mix);
 
             ice = new VoiceIce(offerer);
             ice.OnCandidate = delegate (string l) { OnCandidate(l); };
@@ -254,13 +254,13 @@ namespace Thornswood
             {
                 if (server)
                 {
-                    var s = new CheckedServer(cert, key, FingerprintOk);
+                    var s = new CheckedServer(cert, FingerprintOk);
                     s.OnSessionStarted += delegate (object o, DtlsSessionStartedEventArgs e) { got = e.Context; };
                     tr = s.DoHandshake(out error, io);
                 }
                 else
                 {
-                    var c = new CheckedClient(cert, key, FingerprintOk);
+                    var c = new CheckedClient(cert, FingerprintOk);
                     c.OnSessionStarted += delegate (object o, DtlsSessionStartedEventArgs e) { got = e.Context; };
                     tr = c.DoHandshake(out error, io);
                 }
@@ -379,8 +379,8 @@ namespace Thornswood
         sealed class CheckedClient : BcDtlsSrtpClient
         {
             readonly Func<Certificate, bool> check;
-            public CheckedClient(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
-                : base(c, k, SignatureAlgorithm.ecdsa, Org.BouncyCastle.Tls.HashAlgorithm.sha256) { this.check = check; }
+            public CheckedClient(TransportCertificate c, Func<Certificate, bool> check)
+                : base(c, null) { this.check = check; }
             public override TlsAuthentication GetAuthentication() { return new Checked(base.GetAuthentication(), check); }
         }
 
@@ -400,8 +400,8 @@ namespace Thornswood
         sealed class CheckedServer : BcDtlsSrtpServer
         {
             readonly Func<Certificate, bool> check;
-            public CheckedServer(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
-                : base(c, k, SignatureAlgorithm.ecdsa, Org.BouncyCastle.Tls.HashAlgorithm.sha256) { this.check = check; }
+            public CheckedServer(TransportCertificate c, Func<Certificate, bool> check)
+                : base(c) { this.check = check; }
             public override void NotifyClientCertificate(Certificate clientCertificate)
             {
                 base.NotifyClientCertificate(clientCertificate);
@@ -460,22 +460,7 @@ namespace Thornswood
         /// </summary>
         void Decode(ushort s, ReadOnlySpan<byte> opus)
         {
-            int gap = lastSeq < 0 ? 0 : (ushort)(s - (ushort)(lastSeq + 1));
-            if (gap >= 0x8000) return;   // late, or a repeat
-            lastSeq = s;
-            if (gap > 0 && gap <= 5)
-            {
-                for (int i = 0; i < gap - 1; i++)
-                {
-                    int k = decoder.Decode(ReadOnlySpan<byte>.Empty, pcm.AsSpan(0, VoiceMix.Frame), VoiceMix.Frame, false);
-                    if (k > 0) mix.Push(Id, pcm.AsSpan(0, k));
-                }
-                int f = decoder.Decode(opus, pcm.AsSpan(0, VoiceMix.Frame), VoiceMix.Frame, true);
-                if (f > 0) mix.Push(Id, pcm.AsSpan(0, f));
-            }
-            int got = decoder.Decode(opus, pcm, pcm.Length, false);
-            if (got <= 0) return;
-            mix.Push(Id, pcm.AsSpan(0, got));
+            if (!heard.Packet(s, opus)) return;
             if (!heardAudio) { heardAudio = true; OnAudio(); }
         }
 
@@ -524,7 +509,7 @@ namespace Thornswood
             dtlsInputClosed = true;
             dtlsIn.End();
             ice.Dispose();
-            lock (recvLock) decoder.Dispose();
+            lock (recvLock) heard.Dispose();
         }
     }
 }

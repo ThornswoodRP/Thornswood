@@ -199,7 +199,8 @@ try {
     Put (Join-Path $other 'scam_native.node') 'a binary of another engine commit'
     $r = Run $shells[0].Path @('-Dist', $other)
     Yes 'goes past the stop, naming the build it packs' ($r.Out -notmatch 'there is no built server' -and $r.Out -match ('built server\s+' + [regex]::Escape($other)))
-    Yes '  and is refused as not the recorded build' ($r.Code -eq 1 -and $r.Out -match 'not the build' -and $r.Out -match 'Export-ServerPayload\.ps1 exited')
+    # Before the gamemode artifact is built for it (#9635), not by the export after.
+    Yes '  and is refused as not the recorded build, before the gamemode artifact is built' ($r.Code -eq 1 -and $r.Out -match 'not the build' -and $r.Out -notmatch 'gamemode artifact' -and $r.Out -notmatch 'Packing the payload')
     Yes ("  before anything is copied: no ssh or scp ({0} calls)" -f $r.Calls.Count) ($r.Calls.Count -eq 0 -and $r.Out -notmatch '(?m)^Copying')
     if ($r.Code -ne 1 -or $r.Out -notmatch 'not the build') { Write-Host $r.Out }
 

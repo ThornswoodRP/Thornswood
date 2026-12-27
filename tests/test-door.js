@@ -31,6 +31,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const GM = process.env.GAMEMODE || path.join(REPO_DIR, 'game', 'gamemode.js');
 const src = fs.readFileSync(GM, 'utf8').split(CR).join('');
@@ -97,7 +98,7 @@ function rig(enforce, profiles) {
 
   const world = { online: [], pid: {}, user: {} };
   const kicked = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (id === 0 && prop === 'onlinePlayers') return world.online.slice();
       if (prop === 'profileId') return world.pid[id];
@@ -109,7 +110,7 @@ function rig(enforce, profiles) {
     kick: function (u) { kicked.push(u); },
     // The engine's whole-file write (#2740), onto the fake disk.
     writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); }
-  };
+  });
 
   const timers = {};
   const pendingKicks = [];

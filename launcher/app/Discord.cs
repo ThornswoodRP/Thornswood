@@ -49,6 +49,12 @@ namespace Thornswood
         public string NetFailure = "";
         public string Message = "";
         public string Invite = "";
+        // With banned: staff's reason, and when it ends in milliseconds since
+        // 1970, 0 for no end. Known only for a ban on staff's list (Listed);
+        // the Banned role on its own carries neither.
+        public string Reason = "";
+        public long Until;
+        public bool Listed;
         public bool Admin;
         // Allowed on the dev build. The site decides: the staff roles in its
         // access.dev list (site/config.example.json holds the default). Patrick's call on 27 September for the install gate (#605).
@@ -685,6 +691,13 @@ namespace Thornswood
             st.Why      = Field(reply, "why");
             st.Message  = Field(reply, "message");
             st.Invite   = Field(reply, "invite");
+            if (st.Why == "banned" && reply.Contains("\"until\""))
+            {
+                st.Listed = true;
+                st.Reason = Field(reply, "reason");
+                long until;
+                if (long.TryParse(Field(reply, "until"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out until)) st.Until = until;
+            }
             st.Admin    = Field(reply, "admin") == "true";
             st.Dev      = Field(reply, "dev") == "true";
             int slots;
@@ -1003,9 +1016,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The game has closed. minutes is how long it ran; why is "quit" when
-        /// the person closed it and "update" when the launcher closed it for a
-        /// release. Make the body before either the session or characters change.
+        /// The game has closed. minutes is how long it ran. A known Windows
+        /// exception is "crash" even if Crash Logger wrote nothing (#9556).
+        /// Keep "update" for releases and "quit" for other exits.
+        /// Make the body before either the session or characters change.
         /// </summary>
         public static string SessionEndBody(int profileId, double minutes, string why)
         {
@@ -1014,7 +1028,7 @@ namespace Thornswood
             if (session.Length == 0) session = Guid.NewGuid().ToString("N");
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
-            string reason = why == "update" ? "update" : "quit";
+            string reason = why == "update" || why == "crash" ? why : "quit";
             return Head(session, profileId) + PlayedJson() +
                    ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
                    ",\"why\":\"" + reason + "\"}";

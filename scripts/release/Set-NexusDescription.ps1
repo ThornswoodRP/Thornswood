@@ -66,6 +66,11 @@
   A file holding a whole description as the editor holds it, which replaces
   the description: the file this keeps before an edit puts the page back.
 
+.PARAMETER ClientRuntimeRecord
+  Replaces only Skyrim Special Edition mod 192762 with the full description
+  from records/client-runtime-page.md. Takes no path or text from the caller.
+  Use -WhatIf to check without sending it.
+
 .PARAMETER WhatIf
   Reads everything and says what it would send. Writes nothing.
 
@@ -79,6 +84,7 @@ param(
   [string]$AddLine,
   [int]$AfterLine = 1,
   [string]$From,
+  [switch]$ClientRuntimeRecord,
   [switch]$WhatIf,
   [switch]$NoPause
 )
@@ -125,12 +131,51 @@ function Test-Writable([string]$t, [string]$what) {
   }
 }
 
-if (-not $AddLine -and -not $From) { Die 'Say what to change: -AddLine with the line, or -From with a whole description.' }
-if ($AddLine -and $From) { Die 'Give -AddLine or -From, not both.' }
+# The record uses headings, flat lists, inline code and HTTPS links. Nexus
+# takes BBCode, not Markdown. Keep all text and link targets, and refuse
+# markup that this small renderer does not understand.
+function Convert-ClientRuntimePage([string]$source) {
+  $out = New-Object 'Collections.Generic.List[string]'
+  $inList = $false
+  $inline = '`([^`\[\]]+)`|\[([^\[\]`]+)\]\((https://[A-Za-z0-9./_%~+-]+)\)'
+  foreach ($line in $source.Split([char]10)) {
+    $bullet = $line.StartsWith('- ')
+    if ($bullet -and -not $inList) { $out.Add('[list]'); $inList = $true }
+    if (-not $bullet -and $inList) { $out.Add('[/list]'); $inList = $false }
+    $plain = if ($bullet) { $line.Substring(2) } else { $line }
+    $heading = $plain -match '^#{1,2} '
+    if ($heading) { $plain = $plain -replace '^#{1,2} ', '' }
+    if ([regex]::Replace($plain, $inline, 'x') -match '[\[\]`*#]|^\s+\S') {
+      Die 'The Client Runtime page record has unsupported Markdown.'
+    }
+    $rendered = [regex]::Replace($plain, $inline, {
+      param($m)
+      if ($m.Groups[1].Success) { return $m.Groups[1].Value }
+      return '[url=' + $m.Groups[3].Value + ']' + $m.Groups[2].Value + '[/url]'
+    })
+    if ($bullet) { $rendered = '[*]' + $rendered + '[/*]' }
+    elseif ($heading) { $rendered = '[b]' + $rendered + '[/b]' }
+    $out.Add($rendered)
+  }
+  if ($inList) { $out.Add('[/list]') }
+  return ($out -join $NL)
+}
+
+if (@(@([bool]$AddLine, [bool]$From, [bool]$ClientRuntimeRecord) | Where-Object { $_ }).Count -ne 1) {
+  Die 'Give exactly one of -AddLine, -From or -ClientRuntimeRecord.'
+}
 if ($Game -notmatch '^[a-z0-9]+$') { Die ('-Game ' + $Game + ' is not a game domain.') }
 $Mod = @($Mod | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 foreach ($m in $Mod) { if ($m -notmatch '^\d+$') { Die ('-Mod ' + $m + ' is not a mod number.') } }
 $fromText = $null
+if ($ClientRuntimeRecord) {
+  if ($Game -cne 'skyrimspecialedition' -or $Mod.Count -ne 1 -or $Mod[0] -cne '192762' -or
+      $PSBoundParameters.ContainsKey('AfterLine') -or $PSBoundParameters.ContainsKey('AddLine') -or
+      $PSBoundParameters.ContainsKey('From')) {
+    Die '-ClientRuntimeRecord takes only Skyrim Special Edition mod 192762 and no other description inputs.'
+  }
+  $From = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'records/client-runtime-page.md'
+}
 if ($AddLine) {
   $AddLine = $AddLine.Trim()
   if (-not $AddLine -or $AddLine.Contains($NL)) { Die '-AddLine is one line of text.' }
@@ -143,6 +188,7 @@ else {
   $fromText = ([IO.File]::ReadAllText($From, (New-Object Text.UTF8Encoding($false)))).Replace([string][char]13 + $NL, $NL).TrimStart([char]0xFEFF)
   if (-not $fromText.Trim()) { Die ($From + ' is empty, and Nexus refuses a blank description.') }
   Test-Writable $fromText ('The description in ' + $From)
+  if ($ClientRuntimeRecord) { $fromText = Convert-ClientRuntimePage $fromText }
 }
 [void](Step { Read-NexusKey })
 
@@ -156,10 +202,14 @@ function Read-Stored([string]$m, [string]$gameId) {
   $d = Invoke-NexusGraph $q $null ('Reading the description of mod ' + $m)
   $n = Get-NexusField $d 'mod'
   if (-not $n) { throw ('Nexus has no mod ' + $m + ' on ' + $Game + ' to read a description from.') }
+  if ($ClientRuntimeRecord -and ([string](Get-NexusField $n 'modId') -cne '192762' -or
+      [string](Get-NexusField $n 'name') -cne 'Thornswood Client Runtime')) {
+    throw 'The description returned by Nexus is not for the Client Runtime.'
+  }
   return [string](Get-NexusField $n 'description')
 }
 
-$scratch = & (Join-Path $Here 'Get-ScratchDir.ps1') 'nexus-description'
+if (-not $WhatIf) { $scratch = & (Join-Path $Here 'Get-ScratchDir.ps1') 'nexus-description' }
 
 foreach ($m in $Mod) {
   Head ('Mod ' + $m)
@@ -168,6 +218,11 @@ foreach ($m in $Mod) {
   if (-not $uid) { Die ('Nexus answered for mod ' + $m + ' without its id.') }
   $gameId = [string](Get-NexusField $info 'game_id')
   if ($gameId -notmatch '^\d+$') { Die ('Nexus answered for mod ' + $m + ' without its game''s number.') }
+  if ($ClientRuntimeRecord -and ($uid -notmatch '^[1-9][0-9]*$' -or $gameId -cne '1704' -or
+      [string](Get-NexusField $info 'game_scoped_id') -cne '192762' -or
+      [string](Get-NexusField $info 'name') -cne 'Thornswood Client Runtime')) {
+    Die 'The mod returned by Nexus is not Skyrim Special Edition mod 192762 (Thornswood Client Runtime).'
+  }
   Say ('  ' + (Get-NexusField $info 'name') + ' (id ' + $uid + ')')
   $stored = Step { Read-Stored $m $gameId }
   $editor = ConvertFrom-Stored $stored

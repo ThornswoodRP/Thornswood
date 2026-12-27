@@ -75,7 +75,7 @@ yes("a bench with no rows and no halves is shut for everybody before the charact
   /if \(!\(Array\.isArray\(bench\.rows\) && bench\.rows\.length\) && !Object\.keys\(halves\)\.length\) \{\s*return 'There is nothing anybody can make here\.';/.test(gm) &&
   gm.indexOf("There is nothing anybody can make here.") < gm.indexOf("const C = globalThis.__thornswoodCharacter;", gm.indexOf("function benchGate(")));
 yes("benchGate asks craftAnswer of the bench's rows, and the row's trade tool (#3162)",
-  /if \(Array\.isArray\(bench\.rows\)\) \{[\s\S]{0,200}craftRow\(bench\.rows\[i\]\)[\s\S]{0,100}!craftAnswer\(actorId, row\)\.refusal && toolFree\(benchToolKey\(row\)\)\) \{ return null; \}/.test(gm));
+  /if \(Array\.isArray\(bench\.rows\)\) \{[\s\S]{0,200}craftRow\(bench\.rows\[i\]\)[\s\S]{0,120}craftAnswer\(actorId, row\)\.refusal\) \{ continue; \}[\s\S]{0,80}if \(!toolFree\(benchToolKey\(row\)\)\) \{ continue; \}/.test(gm));
 
 // The page's bench table: | Bench | Who |.
 const rows = {};
@@ -101,7 +101,7 @@ const PAGE = {
   "Dawnguard bench": "DLC1CraftingDawnguard", "Forge": "CraftingSmithingForge",
   "Tanning rack": "CraftingTanningRack", "Loom": "MCE_CraftingLoom",
   "Armour table": "CraftingSmithingArmorTable", "Aetherium forge": "DLC1LD_CraftingForgeAetherium",
-  "Smelter": "CraftingSmelter",
+  "Smelter": "CraftingSmelter", "Soul gem bench": "ThornswoodCraftingSoulGem",
   // The Mage's bench (#4672), named on the page since #9109.
   "Writing desk": "ThornswoodCraftingWritingDesk"
 };
@@ -144,6 +144,11 @@ if (RECIPES && ACCESS) {
   Object.keys(RECIPES.recipes).forEach(function (d) {
     const r = RECIPES.recipes[d];
     if (r.bench && r.fires !== false) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
+  });
+  // A row one class makes (#4675, classWork): a row of its bench like any other.
+  Object.keys(RECIPES.classWork || {}).forEach(function (d) {
+    const r = RECIPES.classWork[d];
+    if (r.bench) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
   });
   const badRows = Object.keys(ACCESS).filter(function (k) {
     const a = ACCESS[k];

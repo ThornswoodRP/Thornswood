@@ -77,6 +77,7 @@ yes('S4 no row is gold', ids.every(function (id) { return id.toLowerCase() !== '
 const recipes = json('game/data/recipes.json');
 const cuts = json('game/data/cut-items.json');
 const cutRecipe = {};
+json('game/data/last-plugin-policy.json').recipesHidden.recipes.forEach(row => { cutRecipe[row.recipe] = true; });
 cuts.items.forEach(function (c) { if (c.disposition === 'cut') { cutRecipe[c.id] = true; } });
 const TEMPER = /^CraftingSmithing(SharpeningWheel|ArmorTable)$/;
 let live = 0;
@@ -130,6 +131,13 @@ yes('Q2 every dungeon exclusive (' + exclusive.length + ') is found',
 yes('Q3 the pickaxe a new miner is handed is start, and crafted by a smith as well',
     table.items['e3c16:Skyrim.esm'] && table.items['e3c16:Skyrim.esm'].sources.indexOf('start') >= 0 &&
     table.items['e3c16:Skyrim.esm'].sources.indexOf('crafted') >= 0);
+const catchPlugin = /const FISHING_PLUGIN = '([^']+)'/.exec(gm)[1];
+const catchAt = gm.indexOf('const FISHING_CATCHES = [');
+const catches = (gm.slice(catchAt, gm.indexOf('\n];', catchAt)).match(/\{ id: 0x[0-9a-f]+/g) || []).map(function (s) { return s.slice(8) + ':' + catchPlugin; });
+yes('Q3b every fish of the catch game (' + catches.length + ') is gathered by a Fisher at any rank (#9902)',
+    catches.length === 14 && catches.every(function (d) {
+      return table.items[d] && table.items[d].via.some(function (v) { return v.kind === 'gathered' && v.by === 'fisher' && v.rank === '' && /FISHING_CATCHES/.test(v.table); });
+    }));
 yes('Q4 the guild satchel a retrieval asks for is quest only',
     JSON.stringify((table.items['17000:Thornswood-Content.esp'] || {}).sources) === '["quest"]');
 const dyes = json('game/data/hair-dyes.json');
@@ -226,6 +234,18 @@ function build(dir, ...options) {
     fs.copyFileSync(path.join(REPO, 'game/data/cut-items.json'), cutPath);
     const recPath = path.join(dir, 'game/data/recipes.json');
     const rec = JSON.parse(fs.readFileSync(recPath, 'utf8'));
+    // A runner with a previous release still lists a now hidden recipe.
+    const hidden = '24e3e:FishingInSkyrim.esp';
+    delete rec.refused[hidden];
+    rec.unowned[hidden] = { name: 'Fishing Net', out: 'd68:FishingInSkyrim.esp', type: 'MISC',
+      inputItems: [{ item: '2334c:FishingInSkyrim.esp', name: 'Fishing Net - Damaged', type: 'MISC' }] };
+    fs.writeFileSync(recPath, JSON.stringify(rec));
+    const rebuilt = build(dir);
+    const net = JSON.parse(fs.readFileSync(tablePath, 'utf8')).items['d68:FishingInSkyrim.esp'];
+    yes('P4 an older recipe table cannot bring a hidden net repair back as a maker or customer',
+        rebuilt.status === 0 && net.via.some(v => v.recipe === '6c21:FishingInSkyrim.esp') &&
+        !net.via.some(v => v.recipe === hidden) &&
+        !Object.values(JSON.parse(fs.readFileSync(tablePath, 'utf8')).items).some(i => (i.askedBy || []).includes(hidden)));
     const roll = Object.keys(rec.recipes).find(function (id) { return rec.recipes[id].roll; });
     const open = Object.keys(rec.recipes).find(function (id) {
       const r = rec.recipes[id];

@@ -127,7 +127,7 @@ const TOOLS = {
     name: 'crude fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
-    use: 'Press E on a salmon or a clam in the water to fish it. Plain water has nothing to catch.'
+    use: 'Press E on a set of fishing supplies by the water to cast.'
   },
   /*
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
@@ -1421,7 +1421,9 @@ const DEPOSIT_UNWRITABLE = {};
   The miner page's own table (docs/systems/classes/miner.md, "The seam"),
   issue #1380: iron fifteen minutes, gold twenty, corundum and silver ten, and
   thirty for clay, quarried stone, orichalcum, quicksilver, moonstone,
-  malachite and shellbug chitin. Until then it was Patrick's two numbers of
+  malachite and shellbug chitin, and thirty for the Large Dwemer Plate Metal
+  a Miner breaks off the Dwemer wreckage (#8415), the same as the other
+  expert seams but gold. Until then it was Patrick's two numbers of
   21 September, ten for iron, gold, corundum and silver and thirty for the
   rest. Ebony, the gems, stalhrim and heart stone are not on it: each is one
   place, opened by a scarce quest, and never reaches the deposit.
@@ -1443,7 +1445,8 @@ const DEPOSIT_BACK_MIN = {
   'quicksilver ore': 30,
   'moonstone ore': 30,
   'malachite ore': 30,
-  'shellbug chitin': 30
+  'shellbug chitin': 30,
+  'large dwemer plate metal': 30
 };
 if(globalThis.__thornswoodMiningRules)globalThis.__thornswoodMiningRules.renew=DEPOSIT_BACK_MIN;
 const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).map(function (k) {
@@ -1461,10 +1464,9 @@ function depositBackMs(name) {
  * How many are left in this deposit right now, refilling it when its time is up.
  *
  * Reading is what refills it, the same choice the property lapse and the farm
- * claims made: there is no tick that would notice sooner and nothing in the
- * world changes until somebody asks.
+ * claims made. The rock itself comes back on the engine clock (#9001).
  */
-function depositLeft(refrId, backMs) {
+function depositLeft(refrId, backMs, striking = false) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
@@ -1473,18 +1475,41 @@ function depositLeft(refrId, backMs) {
   if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) {
+    if (striking) { showDepositStage(refrId, false); }
+    return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE;
+  }
   return 0;
+}
+
+/*
+  #9001. MineOreScript normally changes the rock with DamageObject and
+  ClearDestruction. We block that script and keep the count on the server.
+  Skyrim's 556 ore bases all have 100 health and one capped stage at half
+  health that ignores weapon damage. Script damage reaches that stage and
+  the engine sends it to people nearby and to anyone entering later.
+  The first strike after a refill also mends a rock if the saved state
+  outlasted its timer. Furniture and other bases with no stage ignore damage.
+*/
+function showDepositStage(refrId, empty) {
+  try {
+    const ref = { type: 'form', desc: mp.getDescFromId(refrId) };
+    mp.callPapyrusFunction('method', 'ObjectReference', empty ? 'DamageObject' : 'ClearDestruction',
+      ref, empty ? [100] : []);
+  } catch (e) {
+    log('could not show the seam at', refrId.toString(16), 'empty=' + empty, e);
+  }
 }
 
 /** Take one out, and stamp the moment it ran dry. */
 function takeFromDeposit(refrId, backMs) {
-  const left = depositLeft(refrId, backMs);
+  const left = depositLeft(refrId, backMs, true);
   if (left <= 0) { return 0; }
   const now = left - 1;
   try {
     mp.set(refrId, DEPOSIT_PROPERTY, { left: now, at: now === 0 ? Date.now() : 0 });
     delete DEPOSIT_UNWRITABLE[refrId];
+    if (now === 0) { showDepositStage(refrId, true); }
   } catch (e) {
     /*
       ONCE PER SEAM, NOT ONCE PER SWING, AND NEVER SILENTLY.
@@ -1538,7 +1563,8 @@ function depositBackIn(refrId, backMs) {
   each name is an equal chance. Ebony, the gems, stalhrim and heart stone are
   never an extra, so a roll that would go past the third tier gives nothing,
   and the same-ore roll still stands. Shellbug chitin is in no tier: its own
-  seam can give a second one, and no other seam ever gives it.
+  seam can give a second one, and no other seam ever gives it. Nor is the
+  Dwemer wreckage's plate (#8415), for the same reason.
 
   The extra comes out of the same seam of twenty, so a seam still holds twenty
   ore in all, and it is the same swing and the same one piece of work.
@@ -1562,7 +1588,10 @@ const ORE_TIERS = [
   than falling through to the ordinary deposit, because a seam of twenty ebony
   at every vein in the province is the one thing the plan rules out.
 */
-const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'];
+// Garnet and diamond (#4674) are the gem quest's too: their geodes are
+// Thornswood-Content.esp's, standing only in their one places.
+const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim',
+  'Heart Stone'];
 let ORE_DESC_BY_NAME = null;
 
 /* The ore a name gives, read off the seam table once, so no form id is typed here. */

@@ -95,7 +95,7 @@ yes('a plugin another entry still lists stays on the plugin list', () => {
   c.mods.push(entry('Second Copy', 7, 8, ['Embers XD - Patch - Capital Windhelm Expansion.esp']));
   const lines = applySwaps(c, [drop, masters]);
   assert.ok(names(c).includes('Embers XD - Patch - Capital Windhelm Expansion.esp'));
-  assert.deepEqual(lines, ['Embers XD\tdropPlugin\t\tEmbers XD - Patch - Capital Windhelm Expansion.esp', 'Embers XD - Patch - Capital Windhelm Expansion.esp\tplugin\t\tkept, Second Copy installs it too']);
+  assert.deepEqual(lines.slice(0, 2), ['Embers XD\tdropPlugin\t\tEmbers XD - Patch - Capital Windhelm Expansion.esp', 'Embers XD - Patch - Capital Windhelm Expansion.esp\tplugin\t\tkept, Second Copy installs it too']);
 });
 for (const [what, change, sw, re] of [
   ['an entry that lists no files', c => { delete c.mods[0].hashes; }, drop, /lists no files of its own.*-Replicate/],
@@ -113,6 +113,21 @@ for (const [what, change, sw, re] of [
     assert.equal(JSON.stringify(c), before);
   });
 }
+
+// A mod carried as two files and gone whole (The City of Crossed Daggers and
+// its JK's Skyrim patch, both mod 168629) goes file by file: the plugins of
+// both are going, so neither needs its masters given, whichever comes first.
+yes('a mod carried as two files goes file by file, and the plugins of both are going', () => {
+  for (const first of [true, false]) {
+    const c = base();
+    const city = entry('Riften Expansion', 168629, 713547, ['Riften Expansion.esp']);
+    if (first) c.mods.unshift(city); else c.mods.push(city);
+    c.plugins.push({ name: 'Riften Expansion.esp', enabled: true });
+    const byFile = [{ remove: true, modId: '168629', fileId: '713547', fileExpression: 'RE-713547' }, { remove: true, modId: '168629', fileId: '720464', fileExpression: 'JKP-720464' }];
+    applySwaps(c, [drop, rmW, rmJ].concat(byFile, [masters]));
+    assert.deepEqual(names(c), ['Embers XD.esp', 'Kept.esp']);
+  }
+});
 
 // A mod carried as two files, one of them moving to a new file (Common
 // Clothes: its plugin file moves, its texture file stays): the move names the

@@ -183,7 +183,15 @@ async function find(o) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(String(o.repo || ''))) { return { run: '', why: 'no repository was given' }; }
   const whys = [];
   // A run of the merge queue (#5182) on this very commit, or on this tree.
-  const queued = await o.get('repos/' + o.repo + '/actions/workflows/' + WORKFLOW.split('/').pop() + '/runs?event=merge_group&status=success&per_page=50');
+  // Of any status: the queue lands a group once its Build check result has
+  // passed, and the run is not done until its Gate report job, which waits
+  // for a runner of its own, has finished too. Asking only for runs whose
+  // status was success missed a run that had passed every check the queue
+  // reads but was still writing its report, and main then built the whole
+  // gate again (13 Dec 2026: run 49171116728 asked at 10:15 PM UTC, 19 s
+  // before the queue's run 49168687112 ended). passedOn below reads every
+  // job that counts, so a run still going counts only when each has passed.
+  const queued = await o.get('repos/' + o.repo + '/actions/workflows/' + WORKFLOW.split('/').pop() + '/runs?event=merge_group&per_page=50');
   const groups = (queued && Array.isArray(queued.workflow_runs) ? queued.workflow_runs : []).filter(r => r &&
     (r.head_sha === o.commit || (r.head_commit && r.head_commit.tree_id === o.tree))).sort((a, b) => b.id - a.id);
   for (const r of groups) {

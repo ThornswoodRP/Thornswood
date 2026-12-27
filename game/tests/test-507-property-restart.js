@@ -54,6 +54,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 
@@ -168,7 +169,7 @@ let logged = [];
 const told = [];
 function boot() {
   logged = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -188,7 +189,7 @@ function boot() {
     },
     // The master key record is in the server's content plugin.
     lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null; }
-  };
+  });
   function takeItem(actorId, desc, n) {
     const baseId = idOf(desc);
     const entries = refs[actorId].inventory.entries;

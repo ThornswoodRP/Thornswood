@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const gm = read('game/gamemode.js');
@@ -52,13 +53,13 @@ function world(opts) {
   opts = opts || {};
   const w = { time: 1000, timers: [], said: [], views: {}, logs: [], given: {}, credits: 0, rank: opts.rank || 0,
     race: opts.race === undefined ? 'WolfRace' : opts.race, near: true, dead: true, stockState: { dressed: false, steps: [] } };
-  w.mp = {
+  w.mp = standInEngine({
     makeProperty() {}, set(id, key, v) { if (key === 'thornswoodCarcassView') w.views[id] = v; },
     lookupEspmRecordById(id) {
       if (id !== 0x3ad74) return {};
       return { record: { type: 'MISC', fields: [{ type: 'KWDA', data: [0xea, 0x14, 0x09, 0x00] }] }, toGlobalRecordId: (x) => x };
     }
-  };
+  });
   w.stock = {
     steps() { return JSON.parse(JSON.stringify(w.stockState)); },
     dress(ref, grant) { if (!w.dead || w.stockState.dressed) return { ok: false }; w.stockState.dressed = true; grant(); return { ok: true }; },

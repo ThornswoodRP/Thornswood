@@ -262,7 +262,7 @@ if (-not (Test-Path -LiteralPath $LauncherDotnet)) {
 
 $dll = $null
 try {
-    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'ReadTrace.cs'), (Join-Path $App 'Http.cs'))
+    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'ReadTrace.cs'), (Join-Path $App 'Reach.cs'), (Join-Path $App 'Http.cs'))
 } catch { Yes 'ReadTrace and Http build with a driver' $false $_.Exception.Message; Done }
 Yes 'ReadTrace and Http build with a driver' ($null -ne $dll)
 

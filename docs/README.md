@@ -8,7 +8,7 @@ and the long form of each, are in the Developer Guide's pages under
 | Page | What it answers |
 | --- | --- |
 | [guide/](../Developer-Guide.md#the-pages) | The Developer Guide's pages, one task each, in the order a first day reads them: [Set up a machine](guide/set-up-a-machine.md), [Make a change](guide/make-a-change.md), [The rules](guide/rules.md), [The board, issues and test tasks](guide/the-board.md), [Settled design](guide/settled-design.md), [How work moves](guide/how-work-moves.md), [Release to dev](guide/release-to-dev.md), [Release to main](guide/release-to-main.md), [After a pull request is merged](guide/after-a-merge.md), [How the system fits together](guide/the-system.md), [The tools, A to O](guide/tools.md), [Secrets](guide/secrets.md), [Staff commands](guide/staff-commands.md). [Developer-Guide.md](../Developer-Guide.md) is their index. |
-| [FEED.md](FEED.md) | The update feed launchers read: every field of version.json, who writes it, who reads it, and what happens when it is wrong. |
+| [FEED.md](FEED.md) | The update feed, which no launcher has read since #5608: every field of version.json, who writes it, and what still reads it until #5783 takes it down. |
 | [JSON-STATE-INVENTORY.md](JSON-STATE-INVENTORY.md) | Every critical JSON file, who writes and reads it, how it is checked, and the records held to a version and shape (#2180), held to the code by a test (#4434). |
 | [ICONS.md](ICONS.md) | Which icon file is which: Main launcher badge, Dev launcher monogram, site favicon. |
 | [PATREON.md](PATREON.md) | Every word pasted into Thornswood's Patreon page: the blurb, the tiers, and connecting the tiers to their Discord roles. |
@@ -29,7 +29,7 @@ and the long form of each, are in the Developer Guide's pages under
 | [DEPLOY-AGENT.md](DEPLOY-AGENT.md) | The box deploy agent (#5180): deploying a signed Release by its tag through the gate and rolling back, how a merge reaches the dev server by itself, what it holds, how it updates itself and how it is installed. |
 | [WINDOWS-TURN.md](WINDOWS-TURN.md) | Pinned native relay packaging, security boundaries, cutover prerequisites and rollback. |
 | [SIGNED-RELEASES.md](SIGNED-RELEASES.md) | The signed release design (#2163): what gets signed and how, custody, rotation, revocation, the rollout that keeps every checksum, and the test-only pilot. |
-| [NEWS-PICTURES.md](NEWS-PICTURES.md) | Captioned screenshots in Discord, website and launcher News: the note format, image names, publication order and display. |
+| [NEWS-PICTURES.md](NEWS-PICTURES.md) | Pictures in the News in Discord, the site and the launcher: when a release note needs one, where it comes from, how to put it in place and what each place shows. |
 | [CLEAN-INSTALL-RUN.md](CLEAN-INSTALL-RUN.md) | The checklist for a stranger's first install, and what each step should show. |
 | [COLLECTION-CHANGES.md](COLLECTION-CHANGES.md) | How a mod is added, taken out or moved: a pull request to records/collection.json, its check, and the merge that drafts and publishes the revision (#5189). |
 | [COLLECTION-REVISIONS.md](COLLECTION-REVISIONS.md) | Which revision the collection is on, what each published revision changed, and how a new one goes from Nexus to a release (#4533). |

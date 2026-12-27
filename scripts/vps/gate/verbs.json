@@ -41,12 +41,15 @@
         "All": "switch",
         "Dev": "switch",
         "Days": "^[0-9]{1,3}$",
-        "Match": "^[A-Za-z0-9][A-Za-z0-9 .,:_()#=-]{0,159}$"
+        "Match": "^[A-Za-z0-9][A-Za-z0-9 .,:_()#=-]{0,159}$",
+        "Deployment": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
       }
     },
     "Deploy-DevGamemode": {
       "script": "scripts/deploy/Deploy-DevGamemode.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "records/creation-plugins.json",
         "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
@@ -87,7 +90,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
@@ -363,7 +370,9 @@
       "timeoutMinutes": 10,
       "afterDeploy": ["dev"],
       "fixed": ["-Root", "C:\\Thornswood-Voice-Dev", "-TaskName", "Thornswood Dev Voice", "-Port", "7789", "-Site", "http://127.0.0.1:3001", "-TaskOnly", "-NoPause"],
-      "params": {}
+      "params": {
+        "Forward": "^(on|off)$"
+      }
     },
     "Request-Restart": {
       "script": "scripts/vps/Request-Restart.ps1",
@@ -514,6 +523,18 @@
         "Issue": "^[0-9]{1,6}$"
       }
     },
+    "Read-LogRules": {
+      "script": "scripts/vps/Read-LogRules.ps1",
+      "reads": [
+        "scripts/deploy/ServiceAccount.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Server": "^(live|dev)$"
+      }
+    },
     "Read-CheckInFails": {
       "script": "scripts/vps/Read-CheckInFails.ps1",
       "timeoutMinutes": 10,
@@ -539,6 +560,17 @@
       "fixed": [],
       "params": {
         "Days": "^[0-9]{1,3}$"
+      }
+    },
+    "Read-SshLog": {
+      "script": "scripts/vps/Read-SshLog.ps1",
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "From": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]$",
+        "Minutes": "^[0-9]{1,5}$",
+        "All": "switch"
       }
     },
     "Read-RideLines": {
@@ -729,6 +761,8 @@
     "Publish-Server": {
       "script": "scripts/release/Publish-ServerOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -767,7 +801,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/Set-Ref.ps1",
@@ -792,6 +830,7 @@
         "scripts/release/Nexus-Run.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/NexusPublished.ps1",
+        "scripts/release/PayloadBuild.ps1",
         "scripts/release/Publish-Server.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/release/RecordShape.ps1",
@@ -830,6 +869,8 @@
     "Deploy-Server": {
       "script": "scripts/deploy/Deploy-Server.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "records/creation-plugins.json",
         "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
@@ -866,7 +907,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/WorkflowRun.ps1",
@@ -923,6 +968,8 @@
     "Publish-Server-Main": {
       "script": "scripts/release/Publish-ServerOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -961,7 +1008,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/Set-Ref.ps1",
@@ -986,6 +1037,7 @@
         "scripts/release/Nexus-Run.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/NexusPublished.ps1",
+        "scripts/release/PayloadBuild.ps1",
         "scripts/release/Publish-Server.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/release/RecordShape.ps1",
@@ -1065,6 +1117,35 @@
       "fixed": ["-Survey", "-NoPause"],
       "params": {"Server": "^(dev|main)$"}
     },
+    "Undo-Wipe-Dev": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-Server", "dev", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
+    "Undo-Wipe-Main": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "build": true,
+      "fixed": ["-Server", "main", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
     "Reset-Npcs-Dev": {
       "script": "scripts/ops/Reset-Npcs.ps1",
       "reads": [
@@ -1116,6 +1197,26 @@
       "timeoutMinutes": 3,
       "params": { "Server": "^(dev|main)$" }
     },
+    "Count-ClaimsByPlugin": {
+      "script": "scripts/ops/Count-ClaimsByPlugin.ps1",
+      "reads": [
+        "records/collection.json",
+        "scripts/ops/CountClaimsByPlugin.js"
+      ],
+      "timeoutMinutes": 3,
+      "params": { "Server": "^(dev|main)$" }
+    },
+    "Count-WorldByPlugin": {
+      "script": "scripts/ops/Count-WorldByPlugin.ps1",
+      "reads": [
+        "records/collection.json",
+        "scripts/deploy/World.ps1",
+        "scripts/ops/CountWorldByPlugin.js",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 10,
+      "params": { "Server": "^(dev|main)$" }
+    },
     "Reset-DevClaims": {
       "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
@@ -1148,6 +1249,8 @@
     "Build-Content": {
       "script": "scripts/mods/Build-ContentOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -1160,6 +1263,7 @@
         "scripts/dev/Build-NpcPopulation.py",
         "scripts/dev/Build-StationSites.py",
         "scripts/dev/Build-WoodworkingBenches.py",
+        "scripts/dev/List-ModelNodes.py",
         "scripts/dev/MerchantRoster.py",
         "scripts/dev/OwnPlugins.ps1",
         "scripts/dev/bsa.py",
@@ -1169,6 +1273,7 @@
         "scripts/dev/gamemode-source.js",
         "scripts/dev/gamemode_source.py",
         "scripts/dev/gamemode_tables.py",
+        "scripts/dev/model_shapes.py",
         "scripts/dev/own_plugins.py",
         "scripts/dev/riftweald.py",
         "scripts/mods/Add-ContentRecords.py",
@@ -1182,7 +1287,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/WorkflowRun.ps1",
@@ -1191,6 +1300,7 @@
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/HotfixCommit.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1220,13 +1330,17 @@
       "params": {
         "Server": "^(dev|main)$",
         "Stations": "switch",
+        "Branch": "^[0-9a-f]{40}$",
         "Queued": "^[0-9a-f]{40}$",
-        "Limited": "switch"
+        "Limited": "switch",
+        "Hotfix": "^[0-9a-f]{40}$"
       }
     },
     "List-GameData": {
       "script": "scripts/mods/List-GameDataOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/dev/Audit-PapyrusEvents.py",
@@ -1239,6 +1353,8 @@
         "scripts/dev/List-AttackAnimations.py",
         "scripts/dev/List-CellFlags.py",
         "scripts/dev/List-CellRefs.py",
+        "scripts/dev/List-CellWater.py",
+        "scripts/dev/List-HandLoops.py",
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ModelNodes.py",
         "scripts/dev/List-ModelTriggers.py",
@@ -1247,11 +1363,13 @@
         "scripts/dev/List-ToolRecords.py",
         "scripts/dev/Measure-DwemerWreckage.js",
         "scripts/dev/Measure-NewSeams.js",
+        "scripts/dev/attack_timings.py",
         "scripts/dev/bsa.py",
         "scripts/dev/claim_sites.py",
         "scripts/dev/claimable_doors.py",
         "scripts/dev/gamemode-source.js",
         "scripts/dev/gamemode_tables.py",
+        "scripts/dev/hand_loops.py",
         "scripts/dev/own_plugins.py",
         "scripts/dev/riftweald.py",
         "scripts/mods/Add-ContentRecords.py",
@@ -1264,7 +1382,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
@@ -1279,8 +1401,9 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|AttackAnimations|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|ModelTriggers|NewSeams|Records|ScriptCalls|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|AttackAnimations|CellFlags|CellRefs|CellWater|DwemerWreckage|HandLoops|KillMoveIdles|ModelNodes|ModelTriggers|NewSeams|Records|ScriptCalls|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
+        "Beside": "^[A-Za-z0-9_*]{1,64},[0-9]{1,5}$",
         "Cell": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl]){0,3}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Edids": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$",
@@ -1291,6 +1414,8 @@
     "Ship-Dev": {
       "script": "scripts/release/Ship-OnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "launcher/app/Signature.cs",
         "launcher/app/Updater.cs",
         "launcher/app/VortexProfileState.cs",
@@ -1328,7 +1453,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
@@ -1355,6 +1484,7 @@
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/HotfixCommit.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1416,6 +1546,8 @@
     "Ship-Main": {
       "script": "scripts/release/Ship-OnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "launcher/app/Signature.cs",
         "launcher/app/Updater.cs",
         "launcher/app/VortexProfileState.cs",
@@ -1453,7 +1585,11 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
@@ -1480,6 +1616,7 @@
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/HotfixCommit.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1584,6 +1721,7 @@
         "scripts/bot/bot.js",
         "scripts/bot/character.js",
         "scripts/deploy/Mongo.ps1",
+        "scripts/deploy/ServerFolderTurn.ps1",
         "scripts/deploy/ServerOrder.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/deploy/Test-WorldByPlugin.js",

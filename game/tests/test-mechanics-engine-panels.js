@@ -28,6 +28,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const START = "// ==== thornswood server menu: the engine's panels ====";
@@ -52,7 +53,7 @@ function world(opts) {
     fs.mkdirSync(path.join(dir, 'private'), { recursive: true });
     for (const name in opts.files) { fs.writeFileSync(path.join(dir, 'private', name), JSON.stringify(opts.files[name])); }
   }
-  const mp = {
+  const mp = standInEngine({
     getServerSettings: function () { return { privDir: path.join(dir, 'private') }; },
     writeFileWhole: function (file, text) {
       if (w.failWrite) { throw new Error('disk full'); }
@@ -69,7 +70,8 @@ function world(opts) {
     isConnected: function (u) { return !!USERS[u]; },
     sendCustomPacket: function (u, json) { w.sent.push({ user: u, packet: JSON.parse(json) }); },
     getLocalizedString: function () { return ''; }
-  };
+  }, { without: opts.old ? ['getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
+    'getCraftingEditorCatalog', 'setCraftingEditorOverrides'] : [] });
   if (!opts.old) {
     mp.getSpellDamageCatalog = function () {
       return [{ id: 0x12fcd, desc: '12fcd:Skyrim.esm', editorId: 'Flames', name: 'Flames', original: 8 },

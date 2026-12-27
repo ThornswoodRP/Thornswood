@@ -8,12 +8,14 @@ out of the open book are in [Cut items](../../cut-items.md).
 A staff asks for its spell's rank in the book. You unlock a spell only
 at a Bladebinder rank at least the spell's. Heart stone is Master
 mining, so below that rank you buy it from a Master Miner. See
-[Miner](../../classes/miner.md).
+[Miner](../../classes/miner.md). The unenchanted staff of its school is a
+Woodwright's, made at the woodworking bench. See
+[Woodwright](../woodworker/woodwright.md).
 
 ## The spell the menu asks for
 
 A staff recipe that names a spell appears only once that spell is on
-you. Unlocking it on K puts that spell on you. A spell with the same
+you. Unlocking it in the Esc menu puts that spell on you. A spell with the same
 name from a different source does not satisfy the recipe.
 
 ## Staff spells
@@ -33,8 +35,7 @@ stick, and only if you unlocked it.
 
 ## What you are handed
 
-The half places 1 in Potency. With no school held, that point does not
-change a spell.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 ## What you cannot do
 

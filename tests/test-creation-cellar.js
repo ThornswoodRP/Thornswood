@@ -21,7 +21,7 @@
 //     engine uses nothing there, and only a hold door pressed from inside the
 //     cellar, once the face is made, chooses where to start: it ends the walk
 //     and opens the panel, and moves nobody;
-//   - the page's real applyHallDoorView takes a door press to Review, never
+//   - the real page takes a door press to Review, never
 //     sends anything by itself, and puts the panel down for the walk;
 //   - the game's own return keys take a walk back to the panel.
 //
@@ -30,6 +30,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('./stand-in-engine');
 
 function read(file) {
   return fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, '');
@@ -40,7 +41,6 @@ function ok(what, cond) {
 }
 
 const chargen = read('game/gamemode/character-creation.ts');
-const skills = read('game/ui/thornswood-skills.js');
 const front = read('game/plugins/thornswood-front.js');
 const emotes = read('game/plugins/thornswood-emotes.js');
 const order = read('scripts/deploy/ServerOrder.ps1');
@@ -99,7 +99,7 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
     TOWN_BY_KEY: Object.fromEntries(townKeys.map((key) => [key, key])),
     hallDoorRecords: undefined,
     idOf: (desc) => ids.get(desc) || 0,
-    mp: {
+    mp: standInEngine({
       get(actor, property) {
         if (property === 'worldOrCellDesc') return actor === 1 ? cell : refCell;
         if (property === 'pos') return actor === 1 ? [0, 0, 0] : [distance, 0, 0];
@@ -112,7 +112,7 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
       lookupEspmRecordById(id) {
         return id && id !== missing ? { record: { type: id < 200 ? 'REFR' : 'DOOR' } } : null;
       }
-    },
+    }),
     __thornswoodCharacter: { beginCreation(actor) { opened.push(actor); } },
     log() {}
   });
@@ -161,55 +161,51 @@ ok('a door whose base is not a DOOR record is said in the log, and its press sti
   broken.env.activateInHall(100, 1, 'base0') === true);
 
 // ------------------------------------------------------------- the page --
-const update = skills.match(/^  function applyHallDoorView\([^\n]*\{[\s\S]*?^  }/m);
-const softHome = skills.match(/^  function softHome\(\) \{[\s\S]*?^  }/m);
-ok('the page applies the door view, and reads the door\'s hold as where to start', !!update && !!softHome);
-const transitions = [];
-const ui = vm.createContext({
-  mine: { creating: true, hallDoors: { walking: true }, towns: [{ key: 'whiterun', name: 'Whiterun', hold: 'Whiterun Hold' }] },
-  creating: () => true,
-  root: { className: '' },
-  tell: (message) => transitions.push(message),
-  goTo: (page) => transitions.push(page)
-});
-vm.runInContext(softHome[0] + '\n' + update[0], ui);
-ui.applyHallDoorView(null);
-ok('walking puts the panel down and tells the front', ui.root.className === 'gone' && transitions.join() === 'closed');
-ui.mine.hallDoors = { walking: false, town: 'whiterun', choice: 1 };
-ui.root.className = '';
-ui.applyHallDoorView({ hallDoors: { walking: true } });
-ok('a door press takes the panel to Review, and sends nothing by itself', transitions.join() === 'closed,review');
-ui.applyHallDoorView({ hallDoors: { walking: false, town: 'whiterun', choice: 1 } });
-ok('the same view drawn again does nothing twice', transitions.join() === 'closed,review');
-ok('Review\'s Begin is the door\'s hold', JSON.stringify(ui.softHome()) === JSON.stringify({ key: 'whiterun', t: 'Whiterun', hold: 'Whiterun Hold', c: 'chosen' }));
-ok('the page has no Starting Location tab: the doors are the only way to choose', !/title:\s*'Starting Location'/.test(skills));
+{
+  const m = require('./fixtures/esc-pages')(), who = require('./fixtures/esc-character').creating(Date.now());
+  Object.assign(who, { points: 0, picks: { profession: '', subs: [], 'class': '', spells: [], later: ['profession', 'class'] } });
+  const doors = (walking, town, choice) => m.feed(Object.assign({}, who, { hallDoors: { walking: walking, town: town, choice: choice } }));
+  m.feed(who);
+  m.win.thornswoodCreation.open();
+  const c = m.creation(), asked = () => !!c.host().querySelector('.over');
+  c.go('Review');
+  c.foot.press('Go to the doors');
+  ok('Go to the doors asks the server for the walk', m.told.pop() === 'thornswood-front skills:pick halldoor walk');
+  m.told.length = 0;
+  doors(true, '', 0);
+  ok('walking puts the panel down and tells the front', !c.up() && m.told.join() === 'thornswood-front skills:closed');
+  doors(false, 'whiterun', 1);
+  ok('a door press brings the panel back on Review with its question, and sends nothing by itself',
+    c.up() && c.at() === 'Review' && asked() && /Whiterun/.test(c.host().querySelector('.over').textContent) && m.told.join().indexOf('pick') < 0);
+  c.press('Back', c.buttons().filter((b) => b === 'Back').length - 1);
+  c.go('Class');
+  doors(false, 'whiterun', 1);
+  ok('the same view drawn again does nothing twice', c.at() === 'Class' && !asked());
+  c.go('Review'); c.foot.press('Confirm'); m.told.length = 0;
+  c.host().querySelector('.over').querySelectorAll('button').pop().click();
+  ok('and what Confirm sends is the door\'s hold', m.told.join() === 'thornswood-front skills:pick town whiterun');
+  ok('no step chooses where to start: the doors are the only way', c.steps().every((step) => !/start|home|location/i.test(step)));
+}
 
 // ---------------------------------------------------------- the front --
 const commands = [];
 const client = vm.createContext({
-  ESC: 1, SKILLS_KEY: 37, JOURNAL_MENU: 'Journal Menu',
-  skillsHallWalking: false, claims: {}, hallDoorEscapeAt: 0,
-  journalOpen: false, journalShuts: 0,
-  Date: { now: () => 1000 },
-  tellServer: (command) => commands.push(command),
-  sp: { Ui: { isMenuOpen: () => client.journalOpen } },
-  shutJournal: () => { client.journalShuts++; }
+  ESC: 1, skillsHallWalking: false, claims: {},
+  tellServer: (command) => commands.push(command)
 });
 const returnKey = front.match(/^  function returnFromHallWalk\([^\n]*\{[\s\S]*?^  }/m);
-ok('the game handles the keys that take a walk back to the panel', !!returnKey);
+ok('the game handles the key that takes a walk back to the panel', !!returnKey);
 vm.runInContext(returnKey[0], client);
-ok('not walking, K is the panel\'s as always', client.returnFromHallWalk({ code: 37 }) === false);
+ok('not walking, Escape is the menu\'s as always', client.returnFromHallWalk({ code: 1 }) === false);
 client.skillsHallWalking = true;
 client.claims.chat = true;
-ok('chat keeps its keys', client.returnFromHallWalk({ code: 37 }) === false);
+ok('chat keeps its keys', client.returnFromHallWalk({ code: 1 }) === false);
 client.claims.chat = false;
 ok('E stays the game\'s, so a door can be opened', client.returnFromHallWalk({ code: 18 }) === false);
-ok('K and Escape take the walk back to the panel',
-  client.returnFromHallWalk({ code: 37 }) === true && client.returnFromHallWalk({ code: 1 }) === true && client.hallDoorEscapeAt === 1000);
-client.journalOpen = true;
-ok('a game menu already open is shut at once',
-  client.returnFromHallWalk({ code: 1 }) === true && client.journalShuts === 1 && client.hallDoorEscapeAt === 0);
-ok('each sends the return to the server', JSON.stringify(commands) === JSON.stringify(Array(3).fill('/pick halldoor return')));
+ok('Escape takes the walk back to the panel, and that is what the server is asked',
+  client.returnFromHallWalk({ code: 1 }) === true && JSON.stringify(commands) === JSON.stringify(['/pick halldoor return']));
+ok('Skyrim\'s own menu is kept shut under it: the client holds Escape back the whole time a character is made',
+  /keepEscKey\(\(\(escMenuIn && escMenuHas\) \|\| skillsCreating\) && /.test(front));
 ok('the walk\'s notification says to open the door of the hold', /Open the door of the hold you want to start in\./.test(front));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -21,6 +21,7 @@
     C3  every plugin it reads is one the manifest was built against, at
         those bytes
     C4  it reads to its end, and the bytes it makes add up to the plugin
+    D1  docs/DECIDED.md records that decision
 */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -33,6 +34,12 @@ const CASES = path.join(ROOT, 'tests', 'last-recipe-cases.py');
 
 let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
+
+// D1: the rule this harness holds is on record where rules are read
+// (docs/DECIDED.md), beside the 22 Oct line it leaves nothing to cover.
+const decided = fs.readFileSync(path.join(ROOT, 'docs', 'DECIDED.md'), 'utf8').split('\r').join('');
+yes('D1 docs/DECIDED.md records Patrick\'s A of 26 Oct: the Last plugin goes out only as a recipe',
+    /\*\*Thornswood-Last\.esp goes out only as a recipe;\*\*[\s\S]{0,300}issuecomment-6429350941/.test(decided));
 
 function python(args) {
   for (const exe of ['python', 'py', 'python3']) {

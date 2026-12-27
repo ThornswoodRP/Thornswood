@@ -36,7 +36,7 @@ const ECONOMY = path.join(DATA, 'economy.json');
 const ECONOMY_KINDS = ['gathered', 'crafted', 'bought', 'sold', 'hauled'];
 const ECONOMY_HOLDS = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm',
                        'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock', 'elsewhere'];
-const ECONOMY_KEEP_DAYS = 30;
+const ECONOMY_KEEP_DAYS = 90;
 const ECONOMY_MOST = 1000000000;
 /* The box's own date, the day the game server counts a row on (same box). */
 function economyDay(t) {

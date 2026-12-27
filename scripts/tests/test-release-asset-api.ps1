@@ -202,10 +202,14 @@ try {
     $stallUrl = 'http://127.0.0.1:' + $stall.LocalEndpoint.Port
     $ready = [Threading.ManualResetEventSlim]::new($false)
     $bodySent = [Threading.ManualResetEventSlim]::new($false)
+    # Set when the transfer is over, so the worker ends by itself. Stopping a
+    # pipeline that is ending makes PowerShell cancel what it has just thrown
+    # away, and that ended this whole process on a gate runner (#10034).
+    $over = [Threading.ManualResetEventSlim]::new($false)
     $clock = [Diagnostics.Stopwatch]::new()
     $reached = [hashtable]::Synchronized(@{})
-    $stallJob = Start-ThreadJob -ArgumentList $stall, $body, $ready, $bodySent, $clock, $reached -ScriptBlock {
-        param($server, $body, $ready, $bodySent, $clock, $reached)
+    $stallJob = Start-ThreadJob -ArgumentList $stall, $body, $ready, $bodySent, $over, $clock, $reached -ScriptBlock {
+        param($server, $body, $ready, $bodySent, $over, $clock, $reached)
         $socket = $null
         try {
             $ready.Set()
@@ -220,7 +224,7 @@ try {
             $stream.Write($body, 0, 1)
             $stream.Flush()
             $bodySent.Set()
-            Start-Sleep -Seconds 4
+            $over.Wait()
             $stream.Write($body, 1, $body.Length - 1)
         } catch {} finally { if ($socket) { $socket.Dispose() } }
     }
@@ -249,10 +253,12 @@ try {
     } finally {
         $script:stallApiBody = ''
         $script:stallApiMetadata = ''
+        # The listener first: a worker nobody reached is still in its accept.
         $stall.Stop()
-        Stop-Job $stallJob -ErrorAction SilentlyContinue
-        Remove-Job $stallJob -Force -ErrorAction SilentlyContinue
-        $ready.Dispose(); $bodySent.Dispose()
+        $over.Set()
+        $null = Wait-Job $stallJob
+        Remove-Job $stallJob
+        $ready.Dispose(); $bodySent.Dispose(); $over.Dispose()
     }
     }
     Yes ("6. every sign-in lookup went to the stand-in gh, none to this machine's own ({0} asked)" -f $script:ghAsked) (

@@ -4909,6 +4909,7 @@ namespace Thornswood
             // What the launcher makes from the game before every Play (#2827),
             // which no pack names any more.
             foreach (string rel in MadeInGame) set.Add(rel);
+            foreach (string rel in HandLoopList.Files) set.Add(rel);
             return set;
         }
 

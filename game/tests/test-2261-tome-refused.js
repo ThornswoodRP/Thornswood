@@ -4,6 +4,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
 let pass = 0, fail = 0;
 function yes(what, ok) { if (ok) { pass++; console.log('  ok   ' + what); } else { fail++; console.log('  FAIL ' + what); } }
@@ -16,10 +17,10 @@ const block = src.slice(a, b + 4);
 function rig(answer) {
   const sets = [], timers = [], told = [];
   const pack = { entries: [{ baseId: 0xa26f3, count: 1 }] };
-  const mp = {
+  const mp = standInEngine({
     get: (id, k) => (k === 'inventory' ? pack : null),
     set: (id, k, v) => { sets.push([id, k, v]); }
-  };
+  });
   const g = { __thornswoodTomes: { read: () => answer } };
   const fn = new Function('mp', 'globalThis', 'guard', 'notify', 'say', 'setTimeout',
     block + '\nreturn mp.onReadBook;');

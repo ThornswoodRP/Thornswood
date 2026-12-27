@@ -42,10 +42,8 @@ old class rank and its work are removed. Spent skill points, free earned
 points, the profession and its school or half ranks, and carried equipment
 stay. Starting tools and seeds are not handed out again.
 
-The points placed by the old choices are rebuilt from the current choices
-through the normal allocation rules. This removes the old class's bonus,
-adds the new class's bonus, and keeps spent points under the same caps.
-Switching back and forth does not stack bonuses or award skill points.
+No choice places skill points, so the tree is not touched. Switching back
+and forth does not award skill points.
 Gathering gates and the character panel use the new class immediately.
 
 ## Changing profession
@@ -54,7 +52,7 @@ The new profession and its chosen half or schools start at Novice. The old
 profession's ranks, work and placed attribute bonuses are removed through
 the normal allocation rules. Your gathering class, spent skill points,
 free earned skill points and carried equipment stay. An active apprenticeship
-or teaching relationship must end through its normal K page first.
+or teaching relationship must end through its normal page in the menu first.
 
 Learned spell and staff knowledge stays in saved history. Only knowledge
 allowed by the current profession, chosen schools and rank is active in

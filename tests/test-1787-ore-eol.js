@@ -42,7 +42,7 @@ yes("the gamemode's table goes to its own file, through GamemodeTables.ps1 (#519
   script.indexOf("Write-GamemodeTable 'ORES_BY_BASE'") >= 0 && !/game\\gamemode\.js'|'gamemode\.js'/.test(script));
 yes("no CRLF is written anywhere", script.split('"`r`n"').length - 1 === 0);
 
-// ---- a plugin with two ores and two veins --------------------------------
+// ---- a plugin with three ores and three veins ----------------------------
 function sub(tag, body) {
   const h = Buffer.alloc(6); h.write(tag, 0, "ascii"); h.writeUInt16LE(body.length, 4);
   return Buffer.concat([h, body]);
@@ -82,11 +82,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tw-1787-"));
 try {
   const data = path.join(tmp, "Data");
   fs.mkdirSync(data);
-  // DLC2HeartStone is one of them because RANK_BY_ORE names it, and a build
-  // without it stops rather than writing.
+  // DLC2HeartStone and DwarvenPlateMetalLarge (the Dwemer wreckage's plate,
+  // #8415) are two of them because RANK_BY_ORE names them, and a build
+  // without either stops rather than writing.
   fs.writeFileSync(path.join(data, "Skyrim.esm"), Buffer.concat([header(),
-    grup("MISC", [misc(0x800, "OreIron", "Iron Ore", 2), misc(0x801, "DLC2HeartStone", "Heart Stone", 100)]),
-    grup("ACTI", [vein(0x900, "MineOreIron01", 0x800), vein(0x901, "MineOreHeartStone01", 0x801)])]));
+    grup("MISC", [misc(0x800, "OreIron", "Iron Ore", 2), misc(0x801, "DLC2HeartStone", "Heart Stone", 100),
+      misc(0x802, "DwarvenPlateMetalLarge", "Large Dwemer Plate Metal", 15)]),
+    grup("ACTI", [vein(0x900, "MineOreIron01", 0x800), vein(0x901, "MineOreHeartStone01", 0x801),
+      vein(0x902, "ThornswoodActivatorDwemerWreckage", 0x802)])]));
   ["Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"].forEach(function (m) {
     fs.writeFileSync(path.join(data, m), header());
   });
@@ -119,7 +122,7 @@ try {
     fs.writeFileSync(out, "{\n  \"old\": true\n}\n");
     const r = build();
     yes("a run against the small Data folder writes the table and the gamemode's table file (exit " + r.code + ")",
-      r.code === 0 && /wrote .*ores\.json \(2 veins/.test(r.out) && /wrote 2 veins into .*ORES_BY_BASE\.json/.test(r.out));
+      r.code === 0 && /wrote .*ores\.json \(3 veins/.test(r.out) && /wrote 3 veins into .*ORES_BY_BASE\.json/.test(r.out));
     if (r.code !== 0) { console.log(r.out.split("\n").slice(-30).join("\n")); }
     const t1 = fs.readFileSync(out, "utf8");
     const g1 = fs.existsSync(gm) ? fs.readFileSync(gm, "utf8") : "";
@@ -127,11 +130,13 @@ try {
     yes("the detail rows inside it are LF too", /"editorId": "MineOreIron01",\n      "plugin"/.test(t1));
     let doc = null;
     try { doc = JSON.parse(t1); } catch (e) { doc = null; }
-    yes("the table parses and holds the two veins", !!doc && doc.count === 2 &&
+    yes("the table parses and holds the three veins", !!doc && doc.count === 3 &&
       !!doc.ores["900:Skyrim.esm"] && doc.ores["900:Skyrim.esm"].ore === "800:Skyrim.esm");
     yes("the gamemode's table file is LF", g1.indexOf(CR) < 0 && g1.indexOf("\n") >= 0);
     const gt = table(g1);
-    yes("and holds the two veins", !!gt && Object.keys(gt).length === 2 && !!gt["901:Skyrim.esm"] && gt["901:Skyrim.esm"].ore === "801:Skyrim.esm");
+    yes("and holds the three veins, the plate at expert as RANK_BY_ORE names it", !!gt && Object.keys(gt).length === 3 &&
+      !!gt["901:Skyrim.esm"] && gt["901:Skyrim.esm"].ore === "801:Skyrim.esm" &&
+      !!gt["902:Skyrim.esm"] && gt["902:Skyrim.esm"].rank === "expert");
     const r2 = build();
     yes("a second run changes neither file", r2.code === 0 &&
       fs.readFileSync(out, "utf8") === t1 && fs.readFileSync(gm, "utf8") === g1);
