@@ -806,10 +806,10 @@ function world(opts) {
       if (k === 'onlinePlayers') { return online.slice(); }
       const row = store.get(id);
       if (BUILT_IN.indexOf(k) < 0) {
-        if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+        if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
         return customGet(id, k);
       }
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       switch (k) {
         case 'locationalData': return { cellOrWorldDesc: row.worldOrCellDesc, pos: copy(row.pos), rot: copy(row.angle) };
         case 'isOnline': return online.indexOf(id) >= 0;
@@ -835,7 +835,7 @@ function world(opts) {
       godModeFormId(id, k);
       id = id >>> 0;
       const row = store.get(id);
-      if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
+      if (!row) { throw new Error('Form with id 0x' + id.toString(16) + ' doesn\'t exist'); }
       saw(id, 'set', k, copy(v));
       if (BUILT_IN.indexOf(k) < 0) {
         if (k.indexOf(PRIVATE) !== 0 && !made.has(k)) { throw new Error('Property \'' + k + '\' doesn\'t exist'); }
