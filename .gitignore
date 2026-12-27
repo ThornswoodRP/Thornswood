@@ -210,6 +210,7 @@ bot/data/
 /game/data/town-cells.json
 /game/data/climate-cells.json
 /game/data/palaces.json
+/game/data/dungeon-places.json
 /game/data/woodworking-benches.json
 /game/data/market-stalls.json
 /game/plugins/thornswood-table-stall-spots.js
