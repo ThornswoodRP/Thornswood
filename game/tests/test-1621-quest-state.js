@@ -310,6 +310,9 @@ function checkBakeryOrder() {
 
 function checkApprenticeLessons() {
   const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'],adrianne=npcIds['1a67c:Skyrim.esm'];
+  // The Skyrim Army's lieutenant on the road below White River Watch (#9578), who is no trader.
+  const GIVER=require('../data/quest-givers.json').givers.ThornswoodGiverWhiteRiver,lieutenant=npcIds[GIVER.ref]=npcIds[GIVER.ref]||992;
+  npcStates[lieutenant]=npcStates[lieutenant]||{ref:GIVER.ref,base:GIVER.base,world:GIVER.world,pos:GIVER.pos.slice()};
   // A body lying in Bleak Falls Barrow's halls above the sanctum, for the claw work's kills (#8108).
   const barrowDead=990,elsewhereDead=991;
   let standing, learned=[], tasted=[], delved=[];
@@ -324,7 +327,7 @@ function checkApprenticeLessons() {
       ctx.__thornswoodAccountProfiles=()=>[77,78];
       ctx.mp.getActorsByProfileId=pid=>[pid===77?actor:alt];
       ctx.__questRankRead=()=>({...standing,staffSpells:learned});
-      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':'';
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':id===lieutenant?GIVER.role:'';
       ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
       ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
       // The dungeon's half of the guild's dungeon work (#8108).
@@ -445,18 +448,20 @@ function checkApprenticeLessons() {
     delete forms[alt];
   }
   /*
-    THE BROKEN OATH (#9578): White River Watch at tier 3, from Adrianne. The
+    THE BROKEN OATH (#9578): White River Watch at tier 3, from the Army's lieutenant. The
     gold, the weapon and the piece of armor are drawn as it is turned in, and
     the deserters' ledger is handed over for more.
   */
   for (const ledger of [0,1]) {
     let svc=service();
     const OATH='q-white-river-oath',GOLD='f:Skyrim.esm';
-    const show=()=>svc.describe(actor,adrianne).find(row=>row.id===OATH);
-    const act=verb=>svc.act(actor,verb,OATH,null,adrianne);
+    const show=()=>svc.describe(actor,lieutenant).find(row=>row.id===OATH);
+    const act=verb=>svc.act(actor,verb,OATH,null,lieutenant);
     const row=new Function('return ['+block.slice(block.indexOf("{id:'q-white-river-oath'"),block.indexOf('\n  ];',block.indexOf("{id:'q-white-river-oath'")))+'][0]')();
     standing={v:1,prof:'miner',ranks:{}};
-    yes('9578: Adrianne offers the oath to anyone and says what comes with its gold',
+    yes('9578: no trader has it, only the lieutenant, who has nothing else',
+      !svc.describe(actor,adrianne).some(r=>r.id===OATH) && svc.describe(actor,lieutenant).map(r=>r.id).join()===OATH);
+    yes('9578: the lieutenant offers the oath to anyone and says what comes with its gold',
       show().state==='available' && show().gold===40 && /weapon and a piece of armor/.test(show().gives));
     yes('9578: it waits for its end chest', act('take').ok && act('return').why==='delve-progress');
     delved.push(actor+':'+OATH);

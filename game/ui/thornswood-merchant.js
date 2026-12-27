@@ -270,13 +270,14 @@
     root.className = 'on';
     shown = true;
     if (page === 'sales' && !data.sales) { page = 'buy'; }
+    if (data.workOnly) { mode = 'work'; }
     var place = String(data.place || '');
     root.querySelector('#' + ID + '-title').textContent = (data.trader || 'Trader') + (place ? ' at ' + place : '');
-    root.querySelector('#' + ID + '-sub').textContent = mode === 'work' ? 'Guild work' : holdName() === place ? '' : holdName();
+    root.querySelector('#' + ID + '-sub').textContent = data.workOnly ? 'Work' : mode === 'work' ? 'Guild work' : holdName() === place ? '' : holdName();
     patch('#' + ID + '-extra', (mode === 'trade' ? '<input class="in" id="' + ID + '-search" placeholder="Find" aria-label="Find by name" style="width:170px">' : '') +
-      '<button type="button" class="btn" data-mode="' + (mode === 'work' ? 'trade' : 'work') + '">' + (mode === 'work' ? 'Trade' : 'Guild work') + '</button>');
-    root.querySelector('#' + ID + '-count').innerHTML = '<span class="purse">Trader&#39;s purse<b id="' + ID + '-purse">' + esc(data.purse == null ? 'Unknown' : data.purse) +
-      (data.reservedPurse ? ' (' + esc(data.reservedPurse) + ' promised)' : '') + '</b>Your gold<b id="' + ID + '-gold">' + (Number.isInteger(data.gold) ? data.gold : 'Unknown') + '</b></span>';
+      (data.workOnly ? '' : '<button type="button" class="btn" data-mode="' + (mode === 'work' ? 'trade' : 'work') + '">' + (mode === 'work' ? 'Trade' : 'Guild work') + '</button>'));
+    root.querySelector('#' + ID + '-count').innerHTML = '<span class="purse">' + (data.workOnly ? '' : 'Trader&#39;s purse<b id="' + ID + '-purse">' + esc(data.purse == null ? 'Unknown' : data.purse) +
+      (data.reservedPurse ? ' (' + esc(data.reservedPurse) + ' promised)' : '') + '</b>') + 'Your gold<b id="' + ID + '-gold">' + (Number.isInteger(data.gold) ? data.gold : 'Unknown') + '</b></span>';
     patch('#' + ID + '-body', (data.note ? '<div class="said" role="status">' + esc(data.note) + '</div>' : '') +
       '<div class="stack" data-row-key="' + mode + '" data-section="' + mode + '">' + (mode === 'work' ? work() : trade()) + '</div>' + (reading ? readSheet() : ''));
     var host = root.querySelector('#' + ID + '-body');

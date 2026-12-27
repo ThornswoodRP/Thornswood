@@ -187,7 +187,9 @@ def theme_of_location(context, location):
 def dungeon_themes(context, rows, rooms):
     """{lower-case cell: theme} for every room with a dungeon tier: the
        tier table's rooms and every interior holding a kept enemy with a
-       tier. 'general' is left out."""
+       tier. A room that is a worldspace of its own (Bloated Man's Grotto,
+       #9579) takes the theme of the location its cells name. 'general' is
+       left out."""
     enemies = collections.defaultdict(collections.Counter)
     for r in rows:
         if r['keep'] and r['role'] == 'enemy' and r.get('tier') and not r.get('world') and r.get('cell'):
@@ -202,6 +204,15 @@ def dungeon_themes(context, rows, rooms):
             theme = next((t for t, word in SPECIES_THEMES if word.search(species)), '')
         if theme:
             out[cell.lower()] = theme
+    worlds = {key.lower(): key for key in context.t[b'WRLD']}
+    of_world = collections.defaultdict(set)
+    for cell in context.cells.values():
+        if cell.get('location') and (cell.get('world') or '').lower() in rooms:
+            of_world[cell['world']].add(cell['location'])
+    for world in sorted(worlds[room] for room in rooms if room in worlds):
+        theme = next((t for t in (theme_of_location(context, l) for l in sorted(of_world[world])) if t), '')
+        if theme:
+            out[world.lower()] = theme
     return out
 
 
@@ -688,7 +699,8 @@ def cap_bucket(row):
         return (place, 'bandits'), 7
     # Wildlife out in the open at a dungeon's door is the wild's, not the
     # dungeon's: Kilkreath's hares and fox took four of its sixteen (#8628).
-    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world'):
+    # A worldspace the tier table names as a room is the dungeon itself (#9579).
+    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world') and not row.get('dungeonTier'):
         return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
     if habitat in DUNGEON_HABITATS and role in {'enemy', 'animal'}:
         return (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
@@ -964,8 +976,11 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     tier_rooms_are_dungeons(context, rooms)
     rows = []
     targets = published_target_kinds()
-    village = {}
+    village, givers = {}, {}
     if 'Thornswood-Content.esp' in order:
+        givers = {row['ref']: row for row in json.loads((QUEST_DATA / 'quest-givers.json').read_text(encoding='utf8'))['givers'].values()}
+        if not set(givers).issubset(tables[b'ACHR']):
+            raise ValueError('Quest givers missing from authored content; rebuild content first')
         village = {row['ref']: row for row in json.loads((QUEST_DATA / 'village-drivers.json').read_text(encoding='utf8'))['drivers']}
         if not set(village).issubset(tables[b'ACHR']):
             raise ValueError('Village drivers missing from authored content; rebuild content first')
@@ -981,6 +996,14 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                 raise ValueError('Village road marker changed: ' + v['marker'])
             policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
                           displayName='Village Coach Driver', reason='Authored standing village coach driver')
+        elif ref in givers:
+            g = givers[ref]
+            if (actor.get('base') != g['base'] or actor.get('cell') != g['cell'] or actor.get('world') != g['world'] or
+                    actor.get('deleted') or context.off(ref) or actor.get('pos') is None or
+                    any(abs(a-b) > 0.01 for a,b in zip(actor['pos'], g['pos']))):
+                raise ValueError('Quest giver differs from the approved placement: ' + ref)
+            policy = dict(classify(context, ref, actor), role='giver', keep=True, habitat='city',
+                          reason='Gives the quest ' + g['place'] + ' has')
         elif ref not in targets and tier_boss_target(context, ref, actor, boss_kinds):
             # The boss of a tier the table names draws only its own kind.
             policy, actor = pick_draw(context, ref, actor, tier_boss_target(context, ref, actor, boss_kinds),
@@ -1004,6 +1027,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
             row['hold'] = {'whiterun':'Whiterun','solitude':'Haafingar','windhelm':'Eastmarch','riften':'the Rift',
                            'markarth':'the Reach','morthal':'Hjaalmarch','dawnstar':'the Pale','falkreath':'Falkreath'}[village[ref]['hold']]
             row['holdFrom'] = 'Authored carriage stop'
+        elif ref in givers:
+            row['hold'], row['holdFrom'] = givers[ref]['hold'], 'Authored quest giver'
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
@@ -1016,8 +1041,10 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     for r in rows:
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
-        if not r['world'] and (r['cell'] or '').lower() in rooms:
-            r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
+        # A room of the tier table is an interior or a worldspace of its own.
+        room = (r['world'] or r['cell'] or '').lower()
+        if room in rooms:
+            r['tier'] = r['dungeonTier'] = rooms[room]
         if r['role'] == 'trader':
             minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':

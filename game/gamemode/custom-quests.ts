@@ -201,16 +201,19 @@
       delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
     /*
       THE BROKEN OATH (#9578). The designer's tier 3 quest for White River
-      Watch: 40 to 70 gold, one steel or orcish weapon and one mid-tier piece
-      of armor, each drawn when the work is turned in (goldTo, draws), and more
-      for the ledger the lieutenant's body holds (bonus), which is handed over
-      with it. gives says what comes with the gold.
+      Watch, given by the Skyrim Army's lieutenant on the road below it
+      (game/data/quest-givers.json), who is no guild trader: Patrick's answer B,
+      27 Dec 2026, an exception for this quest alone. It pays 40 to 70 gold,
+      one steel or orcish weapon and one mid-tier piece of armor, each drawn
+      when the work is turned in (goldTo, draws), and more for the ledger the
+      deserters' lieutenant carries (bonus), which is handed over with it.
+      gives says what comes with the gold.
     */
     {id:'q-white-river-oath', kind:'lesson', name:'The broken oath',
       gate:{open:true}, who:'Open to anyone',
-      role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'White River Watch, tier 3', gold:40, goldTo:70,
+      role:'Army', merchantRef:'9b6a02:Thornswood-Content.esp', place:'White River Watch, tier 3', gold:40, goldTo:70,
       gives:'up to 30 more, a steel or orcish weapon and a piece of armor',
-      check:'A lieutenant of the Skyrim Army left word with Adrianne: “They once swore an oath to defend Skyrim. Now they prey upon the very people they were sworn to protect. White River Watch has become their refuge. Put an end to their betrayal.” Go into White River Watch at tier 3, defeat the deserter lieutenant and the sergeant in the upper chamber and open the end chest there. The lieutenant carries the ledger they stole from the Army: bring it too and the Army pays 25 gold more. Return to Adrianne at Warmaiden’s in Whiterun.',
+      check:'“They once swore an oath to defend Skyrim. Now they prey upon the very people they were sworn to protect. White River Watch has become their refuge. Put an end to their betrayal.” Go into White River Watch at tier 3, defeat the deserter lieutenant and the sergeant in the upper chamber and open the end chest there. The lieutenant carries the ledger they stole from the Army: bring it too and the Army pays 25 gold more. Return to the Army lieutenant on the road below White River Watch.',
       draws:[
         [['13989:Skyrim.esm','Steel Sword'],['13983:Skyrim.esm','Steel War Axe'],['13986:Skyrim.esm','Steel Dagger'],['13988:Skyrim.esm','Steel Mace'],['13987:Skyrim.esm','Steel Greatsword'],['13984:Skyrim.esm','Steel Battleaxe'],['1398a:Skyrim.esm','Steel Warhammer'],
           ['13991:Skyrim.esm','Orcish Sword'],['1398b:Skyrim.esm','Orcish War Axe'],['13990:Skyrim.esm','Orcish Mace'],['1398e:Skyrim.esm','Orcish Dagger']],

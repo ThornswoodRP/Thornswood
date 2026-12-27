@@ -209,7 +209,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       kinds:Array.from(kinds.values(),row=>({kind:row.kind,role:row.role,species:row.species,placed:row.placed,
         extra:kindCounts.get(row.kind)||0,tiers:Array.from(row.tiers).sort((a,b)=>a-b),returns:Array.from(row.returns).sort((a,b)=>a-b),value:rules.rows[row.kind]||defaults}))
         .sort((a,b)=>a.role.localeCompare(b.role)||a.species.localeCompare(b.species)),
-      protected:Array.from(allowed.values()).filter(rule=>['trader','transport'].includes(rule.row[6])).map(rule=>({
+      protected:Array.from(allowed.values()).filter(rule=>['trader','transport','giver'].includes(rule.row[6])).map(rule=>({
         reference:rule.row[0],base:rule.row[1],cell:rule.row[2],role:rule.row[13]||rule.row[6],protected:true
       }))};
   }
@@ -438,7 +438,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
-    if(rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
+    // Somebody who gives work (#9578) stands where they were set, like a village's coach driver.
+    if(rule.row[6]==='giver' || rule.row[6]==='transport' && rule.row[13]==='Village Coach Driver') policy.stand=true;
     if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
       const seats=options && typeof options.seats==='function' ? options.seats() : null;
       const seat=seats && seats[rule.row[0]];
@@ -535,7 +536,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   },keepsAlive:id=>{
     // Only the active placed cast. Both Northern Maiden ports count as ferry service.
     const row=allowed.get(id)?.row;
-    return row?.[6]==='trader' || row?.[6]==='transport';
+    return row?.[6]==='trader' || row?.[6]==='transport' || row?.[6]==='giver';
   },isTemporary:id=>{
     // A spawn staff did not keep (#2623): removed when it dies.
     const entry=configured.get(id);

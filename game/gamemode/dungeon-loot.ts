@@ -120,13 +120,18 @@
     pile. Such an end chest holds what its list says and no tome or burial
     piece beside it.
   */
-  function dataFile(carried, name) {
+  function dataDocs() {
     var fs = require('fs'), path = require('path');
-    return carried ? JSON.parse(JSON.stringify(carried))
-      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^\uFEFF/, ''));
+    return {
+      tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+      people: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-people.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-people.json'), 'utf8').replace(/^\uFEFF/, ''))
+    };
   }
-  var TIER_DOC = dataFile(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json'], 'dungeon-tiers.json');
-  var PEOPLE_DOC = dataFile(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'], 'dungeon-people.json');
+  var DOCS = dataDocs(), TIER_DOC = DOCS.tiers, PEOPLE_DOC = DOCS.people;
   function topGold() {
     var chest = 0, body = 6;   // a body anywhere holds up to 6 (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop)
     Object.keys(PILES).forEach(function (t) {

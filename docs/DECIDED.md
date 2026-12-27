@@ -1477,6 +1477,12 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **The broken oath, White River Watch's quest, is given by a lieutenant of
+  the Skyrim Army who stands on the road outside it, as the designer wrote
+  it. That is an exception to the 6 Dec rule that dungeon quests come from
+  the Merchant's Guild traders and no new kind of NPC is added, for this
+  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
+  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
 
 ## Kept, after being asked
 

@@ -106,6 +106,10 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        // Who gives a quest and trades nothing (#9578).
+        givers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['quest-givers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['quest-givers.json']))
+          : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),

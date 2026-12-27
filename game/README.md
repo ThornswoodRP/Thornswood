@@ -154,6 +154,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `station-sites.json` | `scripts\dev\Build-StationSites.py` |
+| `quest-givers.json` | Who stands somewhere to give a quest and trades nothing, by hand: each row is an exception Patrick allowed (`docs\DECIDED.md`). `scripts\mods\Add-ContentRecords.py` places them |
 | `village-drivers.json` | Authored carriage stop locations, NPC bases and fresh placement IDs for the nineteen village coach drivers, measured against the collection road markers. `scripts\mods\Add-ContentRecords.py` places them; `scripts\dev\Build-NpcPopulation.py` includes them in the population. |
 
 ## On your machine

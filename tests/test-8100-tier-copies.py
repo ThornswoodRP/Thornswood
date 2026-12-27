@@ -1286,6 +1286,9 @@ class ThePeopleOfItsOwn(unittest.TestCase):
         for p in real['places']:
             for boss in (p.get('bosses') or {}).values():
                 named |= {boss['base']} | {b['base'] for b in boss.get('with', [])}
+        # The rest stand somewhere to give a quest (#9578).
+        with open(os.path.join(os.path.dirname(DC.PEOPLE), 'quest-givers.json'), encoding='utf-8') as f:
+            named |= {g['person'] for g in json.load(f)['givers'].values()}
         self.assertEqual({n for n in named if n.startswith('Thornswood')}, set(self.doc['people']))
 
     def test_two_bosses_stand_beside_the_end_chest_and_tier_1_opens_without_them(self):
