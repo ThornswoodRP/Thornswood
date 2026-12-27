@@ -1391,9 +1391,10 @@ issue where the card did.
 - **The report page is not drawn from issues**: it would put private to-dos on
   the public repository (q-p03-page-from-issues). 31 Oct 2026,
   [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
-- **No batched releases**: a release per change stays
-  (q-p09-batch-releases). 31 Oct 2026,
-  [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
+- **No batched releases**: each merge that changes what ships stays its own
+  Dev update, not two a day, one a day or only when Patrick says
+  (q-p09-batch-releases, kept by q-10374-dev-grouping). 27 Dec 2026,
+  [#10374](https://github.com/ThornswoodRP/Thornswood/issues/10374#issuecomment-8128773017).
 - **No box runner on the public repository** (q-p10-public-box-runner). 31 Oct
   2026, [#4013](https://github.com/ThornswoodRP/Thornswood/issues/4013).
 - **No separate dev server**: it costs money (q-p11-separate-dev-box). 31 Oct
