@@ -135,6 +135,8 @@ namespace Thornswood.Tests
             w.Show();
             Settle(w);
             show.Invoke(w, null);
+            if (((TextBox)Field(w, "txtLog")).IsVisible) throw new InvalidOperationException("The log must be optional.");
+            winType.GetMethod("ToggleLog", Any).Invoke(w, null);
             Settle(w);
             for (int i = 1; i <= 120; i++)
                 line.Invoke(w, new object[] { "Copying Data\\Thornswood-Content.esp, line " + i + " of what the install says, long enough to wrap at a large text size" });

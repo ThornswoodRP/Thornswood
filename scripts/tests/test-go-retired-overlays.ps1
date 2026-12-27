@@ -131,9 +131,12 @@ try {
     # The menu's painting files: the .mp4 a ship root already has goes.
     Put-Text (Join-Path $ui 'thornswood-menu.webm') 'the loop'
     Put-Text (Join-Path $ui 'thornswood-menu.mp4') 'the loop the game cannot play'
+    # The Esc menu's page shares the name (#9168); build-1.3.214 shipped without it.
+    Put-Text (Join-Path $ui 'thornswood-menu.js') 'the Esc menu'
     $art = @(Remove-RetiredMenuArt $ui @('thornswood-menu.webm', 'thornswood-menu.jpg'))
     Yes 'the menu''s .mp4 is taken out, and it is the one path returned' (
         -not (Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.mp4')) -and $art.Count -eq 1 -and (Split-Path -Leaf $art[0]) -eq 'thornswood-menu.mp4')
+    Yes '  the Esc menu''s page, thornswood-menu.js, stays (#9168)' (Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.js'))
     Yes '  the .webm and the .jpg stay' ((Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.webm')) -and (Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.jpg')))
     Yes '  and nothing else in UI is touched' ((Test-Path -LiteralPath (Join-Path $ui 'thornswood-theme.mp3')) -and
         (Test-Path -LiteralPath (Join-Path $ui 'index.html')) -and (Test-Path -LiteralPath (Join-Path $ui 'thornswood-chat.js')))

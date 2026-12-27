@@ -40,17 +40,20 @@ yes('the deposit is in the gamemode', block !== null);
 function rig(startAt) {
   const store = {};
   const clock = { now: startAt || 1000000 };
-  const logs = [];
+  const logs = [], stages = [];
   const fn = new Function(
     'mp', 'log', 'Date', 'Number', 'Math', 'String',
     block + '\nreturn { left: depositLeft, take: takeFromDeposit, ' +
             'backMs: depositBackMs, backIn: depositBackIn, SIZE: DEPOSIT_SIZE };');
   const api = fn(
     { get: function (id, key) { return store[key]; },
-      set: function (id, key, v) { store[key] = v; } },
+      set: function (id, key, v) { store[key] = v; },
+      getDescFromId: id => id.toString(16) + ':Skyrim.esm',
+      callPapyrusFunction: (kind, type, method, ref, args) => stages.push([kind,type,method,ref.desc,args,store.thornswoodDeposit.left]) },
     function () { logs.push(Array.prototype.join.call(arguments, ' ')); },
     { now: function () { return clock.now; } },
     Number, Math, String);
+  api.stages = stages;
   api.clock = clock;
   api.store = store;
   return api;
@@ -94,17 +97,33 @@ if (block !== null) {
     const r = rig();
     const ten = ['Corundum Ore', 'Silver Ore'];
     const slow = ['Clay', 'Quarried Stone', 'Moonstone Ore', 'Quicksilver Ore',
-                  'Orichalcum Ore', 'Malachite Ore', 'Shellbug Chitin'];
+                  'Orichalcum Ore', 'Malachite Ore', 'Shellbug Chitin', 'Large Dwemer Plate Metal'];
     let allTen = true, allSlow = true;
     ten.forEach(function (n) { if (r.backMs(n) !== 10 * 60000) { allTen = false; } });
     slow.forEach(function (n) { if (r.backMs(n) !== 30 * 60000) { allSlow = false; } });
     yes('S4 iron comes back in fifteen minutes', r.backMs('Iron Ore') === 15 * 60000);
     yes('S4 gold in twenty', r.backMs('Gold Ore') === 20 * 60000);
     yes('S4 corundum and silver in ten', allTen);
-    yes('S4 clay, quarried stone, moonstone, quicksilver, orichalcum, malachite and shellbug in thirty', allSlow);
+    yes('S4 clay, quarried stone, moonstone, quicksilver, orichalcum, malachite, shellbug and the Dwemer plate in thirty', allSlow);
     yes('S4 and an ore nobody named takes the LONGER one, not the shorter',
         r.backMs('Some Modded Ore') === 30 * 60000);
     yes('S4 and so does one with no name at all', r.backMs('') === 30 * 60000);
+  }
+
+  // #9001. The game draws the same seam that the server just emptied.
+  {
+    const r = rig();
+    for (let i = 0; i < 19; i++) r.take(REF, 600000);
+    yes('a partial seam still shows its ore', r.stages.length === 0);
+    r.take(REF, 600000);
+    r.take(REF, 600000);
+    const changes = r.stages.filter(x => x[2] === 'DamageObject');
+    yes('one shared empty stage after the last swing even with two miners',
+        JSON.stringify(changes) === JSON.stringify([['method','ObjectReference','DamageObject','abc:Skyrim.esm',[100],0]]));
+    r.clock.now += 600000;
+    r.take(REF, 600000);
+    yes('the first strike on a refilled seam clears any stale destruction',
+        r.stages.at(-1)[2] === 'ClearDestruction' && r.stages.at(-1)[5] === 0 && r.left(REF, 600000) === 19);
   }
 
   // S5: a deposit read while it is refilling does not half-refill.

@@ -1,0 +1,86 @@
+# Wakes the engine pin when a merge to main can have cured its red pull
+# request (#10179).
+#
+# WHY. engine-pin.yml makes a red pin again on main as it is now, but it only
+# looks when woken, and a push to main wakes it only when engine/skymp moves.
+# On 23 Dec 2026 the pin of 7d1b479f was red on a fault of main's (#10173);
+# the fix merged at 2:43 PM Mountain, touched nothing of the pin's, and the pin
+# would have sat red until the next fork build.
+#
+# TWO MOMENTS, because either can be the last. A push to main, which asks
+# about the commits it brought. And the end of the pin's own build check in
+# red, which asks about every commit main gained since the pin was made: a fix
+# that merged while that build ran was pushed before there was a red to cure.
+#
+# WHICH MERGES. Get-EnginePinCure (scripts\release\EnginePin.ps1) says: one
+# whose queue build ran a harness the pin is red on, or any while the pin
+# conflicts with main. A look on every merge would build a pin that is red by
+# its own fault again every time, about 25 jobs each. A green or still running
+# pin is left alone.
+#
+# Both events run main's copy of this file and check out main, never the
+# pin's branch, and the token may read and start a workflow, nothing else.
+# There is no concurrency group: each push asks about its own commits, and
+# GitHub drops the older of two waiting runs in a group.
+# tests\test-5148-engine-pin.ps1 holds this file's shape.
+name: Engine pin, main cured it
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['Build check (pull requests)']
+    types: [completed]
+    branches: [engine-pin/next]
+permissions:
+  contents: read
+jobs:
+  cured:
+    name: Look again when main can have cured the pin
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+      pull-requests: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Ask what main gained, and start a look when it can be the cure
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ github.event.before || github.event.workflow_run.head_sha }}
+          TO: ${{ github.event_name == 'push' && github.sha || 'main' }}
+        run: |
+          . ./scripts/release/EnginePin.ps1
+          $get = {
+            param([string]$Path)
+            $out = @(gh api $Path 2>&1 | ForEach-Object { [string]$_ })
+            if ($LASTEXITCODE -ne 0) { throw ("GitHub answered GET $Path with: " + (($out | Select-Object -Last 2) -join ' ')) }
+            return (($out -join "`n") | ConvertFrom-Json)
+          }
+          $ran = {
+            param([long]$Run)
+            $to = Join-Path $env:RUNNER_TEMP "gate-report-$Run"
+            $said = @(gh run download $Run --repo $env:GITHUB_REPOSITORY --name gate-report --dir $to 2>&1 | ForEach-Object { [string]$_ })
+            if ($LASTEXITCODE -ne 0) { throw ("the harness report of run $Run could not be read: " + ($said -join ' ')) }
+            foreach ($f in @(Get-ChildItem -LiteralPath $to -Filter '*.xml' -File -Recurse)) { Read-EnginePinReport $f.FullName }
+          }
+          $gained = & $get "repos/$env:GITHUB_REPOSITORY/compare/$env:FROM...$env:TO"
+          $c = Get-EnginePinCure @($gained.commits | ForEach-Object { [string]$_.sha }) $get $ran
+          Write-Host $c.Why
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $c.Why
+          if (-not $c.Wake) { exit 0 }
+          gh workflow run engine-pin.yml --repo $env:GITHUB_REPOSITORY --ref main
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::engine-pin.yml could not be started, so the pin stays red until the next fork build; gh says why above'; exit 1 }
+          Write-Host 'engine-pin.yml started to make the pin again on main'

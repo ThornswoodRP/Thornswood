@@ -158,13 +158,13 @@ const routes = ['/api/signins', '/api/all', '/api/staff/records', '/api/deploys'
     }
     {
       const id = mode(['staff']);
-      yes('current staff retains staff data', (await get('/api/staff/records', id)).text.includes(marker));
+      yes('current staff cannot read admin records', (await get('/api/staff/records', id)).status === 403);
       yes('staff still cannot read admin signins', (await get('/api/signins', id)).status === 403);
       expire(id, ['staff'], 'fail');
       const refused = await get('/api/staff/records', id);
       yes('last-good nonadmin staff also loses private data on failure', refused.status !== 200 && refused.reads === '');
       expire(id, ['staff'], '');
-      yes('current role recovery resumes actual data', (await get('/api/staff/records', id)).text.includes(marker));
+      yes('current staff role recovery still cannot read admin records', (await get('/api/staff/records', id)).status === 403);
     }
     {
       mode([], 'fail');

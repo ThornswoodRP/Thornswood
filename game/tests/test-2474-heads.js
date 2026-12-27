@@ -256,6 +256,43 @@ function constLine(src, name) {
   }
 }
 
+// #9498. The movement sample must read the same local actor as the voice
+// mark, including when the server's number happens to name somebody else.
+{
+  const part = (start, stop) => front.slice(front.indexOf(start), front.indexOf(stop, front.indexOf(start)));
+  const samples = [], asked = [], remote = 0xff000816, local = 0xff000003;
+  let x = 0, now = 100000, actorId = local, tick;
+  const person = {
+    getFormID: () => actorId, getPositionX: () => x, getPositionY: () => 0, getPositionZ: () => 0,
+    getAnimationVariableFloat: () => 0
+  };
+  const sp = {
+    storage: {idTextNickname: {[remote]: 5}},
+    Game: {getFormEx(id) { asked.push(id); return id === actorId ? person : null; }},
+    Actor: {from: ref => ref}, ObjectReference: {from: ref => ref},
+    on: (event, fn) => { if (event === 'update') tick = fn; }
+  };
+  const g = {thornswoodSocialClientId: id => id === remote ? actorId : 0};
+  new Function('sp', 'globalThis', 'Date', 'guard', 'say',
+    part('  function localRef(serverId) {', '  /* The head, in screen pixels') +
+    part('  function nameTags() {', '  function removeCharacterNumberTag') +
+    part('  const floatLast = {};', '  const tagWrote = {};')
+  )(sp, g, {now: () => now}, (_, fn) => fn, line => samples.push(line));
+  tick();
+  x = 180; now += 2000; tick();
+  yes('a gliding player uses only the local actor for both samples', asked.length === 2 && asked.every(id => id === local));
+  yes('the line still identifies the server actor and movement', samples.length === 1 && samples[0].includes('person ff000816 moved 180 units'));
+  x += 180; now += 2000; tick();
+  yes('the same slide does not fill the log', samples.length === 1);
+  actorId++; x += 1000; now += 32000; tick();
+  yes('a new copy after a teleport starts with no movement', samples.length === 1);
+  x += 120; now += 2000; tick();
+  yes('the new copy can show the problem too', samples.length === 2);
+  delete g.thornswoodSocialClientId;
+  now += 2000; tick();
+  yes('without the mapping no server number is used as a local actor', asked.length === 5);
+}
+
 // ------------------------------------------------- the mark, live, by mode
 {
   const MARK = /const MARK_COLOUR = \{([\s\S]*?)\};/.exec(front);
@@ -266,8 +303,10 @@ function constLine(src, name) {
   }
   const MODES = /var MODES = \{([\s\S]*?)\};/.exec(voice);
   const modes = MODES ? new Function('return {' + MODES[1] + '};')() : {};
-  const nativeMarks = /var NATIVE_MARK_MAX = (\{[^}]+\});/.exec(voice);
-  const nativeMax = nativeMarks ? new Function('return ' + nativeMarks[1])() : {};
+  // The launcher's mixer is the only voice (#7002), so a mark's distance is
+  // where the mixer has that voice at nothing.
+  const nativeMax = {};
+  for (const k of Object.keys(modes)) { nativeMax[k] = modes[k].max; }
   const nativeVoice = fs.readFileSync(path.join(__dirname, '../../launcher/app/VoiceSession.cs'), 'utf8');
   const quietAt = Object.fromEntries(Array.from(nativeVoice.matchAll(
     /\{ "(whisper|local|yell)",\s*new Range \{ Full = [\d.]+,\s*Quiet = ([\d.]+)/g),
@@ -293,25 +332,26 @@ function constLine(src, name) {
   yes('the voice page publishes marks', !!pub);
   if (pub) {
     const sent = [];
-    const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'NATIVE_MARK_MAX', 'inRelay', 'UNITS_PER_METRE', 'window',
+    const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
       'var markSig = "";\n' + pub[0] + '\nreturn publishMarks;');
     const who = {
       1: { pos: [0, 0, 0], cell: 'c', actor: 0xff000001 },
-      2: { pos: [20 * 70, 0, 0], cell: 'c', actor: 0xff000002, talk: 1, mode: 'local' },
-      3: { pos: [20 * 70, 0, 0], cell: 'c', actor: 0xff000003, talk: 1, mode: 'whisper' },
-      4: { pos: [80 * 70, 0, 0], cell: 'c', actor: 0xff000004, talk: 1, mode: 'yell' },
-      5: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000005, talk: 0, mode: 'local' }
+      2: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000002, talk: 1, mode: 'local' },
+      3: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000003, talk: 1, mode: 'whisper' },
+      4: { pos: [25 * 70, 0, 0], cell: 'c', actor: 0xff000004, talk: 1, mode: 'yell' },
+      5: { pos: [1 * 70, 0, 0], cell: 'c', actor: 0xff000005, talk: 0, mode: 'local' },
+      6: { pos: [10 * 70, 0, 0], cell: 'c', actor: 0xff000006, talk: 1, mode: 'local' }
     };
-    let relay = false;
-    const publish = run(who, { profileId: 1 }, {}, {}, modes, nativeMax, () => relay, 70,
+    const publish = run(who, { profileId: 1 }, {}, {}, modes, 70,
       { skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } } });
     publish();
     const list = sent.length ? JSON.parse(sent[0].slice(6)) : [];
     const by = {};
     list.forEach(r => { by[r.a] = r.m; });
-    yes('ordinary speech at 20 metres is marked, white', by[0xff000002] === 'local');
-    yes('a whisper at 20 metres is not: you cannot hear it', !(0xff000003 in by));
-    yes('a yell at 80 metres is marked, amber', by[0xff000004] === 'yell');
+    yes('ordinary speech at 5 metres is marked, white', by[0xff000002] === 'local');
+    yes('a whisper at 5 metres is not: you cannot hear it', !(0xff000003 in by));
+    yes('a yell at 25 metres is marked, amber', by[0xff000004] === 'yell');
+    yes('ordinary speech at 10 metres is not: the launcher has it at nothing', !(0xff000006 in by));
     yes('somebody close with the key up has no mark', !(0xff000005 in by));
     who[5].talk = 1;
     publish();
@@ -319,9 +359,7 @@ function constLine(src, name) {
     who[5].talk = 0;
     publish();
     yes('and it goes when they let go', sent.length === 3 && !/4278190085/.test(sent[2]));
-    relay = true;
-    publish();
-    yes('taking audio over in the launcher clears marks beyond its audible range', sent.at(-1) === 'marks:[]');
+    delete who[3]; delete who[4]; delete who[6];
     for (const [mode, metres] of Object.entries(quietAt)) {
       who[2].mode = mode;
       who[2].pos[0] = metres * 70 - 1;

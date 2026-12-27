@@ -1,63 +1,44 @@
-// Creation's footer follows the same sections as its sidebar. Read only.
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+'use strict';
+// Creation's Back and Next follow the same steps as its list, and hold a step
+// until it has what it needs or it was left for later (#6452). The real panel
+// (game/ui/thornswood-creation.js) in the stand-in document. Read only.
 const assert = require('assert');
-const src = fs.readFileSync(path.join(__dirname, '../game/ui/thornswood-skills.js'), 'utf8').replace(/\r/g, '');
-function lift(name) {
-  const start = src.indexOf('\n  function ' + name + '(');
-  assert(start >= 0, name + ' exists');
-  return src.slice(start, src.indexOf('\n  }\n', start) + 5);
-}
-const c = {
-  section: 'profession', sections: ['profession', 'class', 'tree', 'guides', 'home', 'review'],
-  picked: {}, later: {}, mine: { towns: [{ key: 'whiterun', name: 'Whiterun' }] }, cr: true,
-  creating() { return c.cr; }, haveProf() { return false; }, haveClass() { return false; }, haveHome() { return false; },
-  rowOf(sec, key) { return ({ warrior: { name: 'Warrior', pick: 1 }, mage: { name: 'Mage', pick: 2 }, hunter: { name: 'Hunter' } })[key]; },
-  nameOf(sec, key) { return key; },
-  elBack: { style: {} }, elNext: { style: {} }, draws: 0,
-  elBody: { focus() {} },
-  goTo(sec) { c.section = sec; }, draw() { c.draws++; c.drawCreationNav(); }
-};
-vm.createContext(c);
-vm.runInContext(['softProf', 'softClass', 'softHome', 'canCreationNext', 'drawCreationNav', 'creationStep'].map(lift).join('\n'), c);
-c.drawCreationNav();
-assert.equal(c.elBack.style.display, 'none', 'no Back on the first tab');
-assert.equal(c.elNext.disabled, true, 'Next disabled until profession is chosen or deferred');
-c.creationStep(1); assert.equal(c.section, 'profession', 'a disabled Next cannot navigate programmatically');
-c.picked.profession = { row: 'warrior', subs: [] };
-assert.equal(c.canCreationNext(), false, 'profession without its half is incomplete');
-c.picked.profession = { row: 'mage', subs: ['destruction'] };
-assert.equal(c.canCreationNext(), false, 'a mage needs both schools');
-c.picked.profession.subs.push('restoration');
-assert.equal(c.canCreationNext(), true);
-c.picked.profession = null; c.later.profession = true;
-c.creationStep(1); assert.equal(c.section, 'class'); assert.equal(c.cr, true);
-assert.equal(c.elBack.style.display, '', 'Back appears after the first tab');
-assert.equal(c.elNext.disabled, true, 'class requires a choice or deferral');
-c.picked.class = { row: 'hunter' }; assert.equal(c.canCreationNext(), true);
-c.picked.class = null; c.later.class = true;
-c.creationStep(1); assert.equal(c.section, 'tree'); assert.equal(c.elNext.disabled, false);
-c.creationStep(1); assert.equal(c.section, 'guides'); assert.equal(c.elNext.disabled, false);
-c.creationStep(1); assert.equal(c.section, 'home'); assert.equal(c.elNext.disabled, true);
-c.creationStep(1); assert.equal(c.section, 'home', 'location cannot be skipped');
-c.later.home = true; assert.equal(c.canCreationNext(), false, 'a location cannot be deferred');
-c.picked.home = { row: 'not-a-town' }; assert.equal(c.canCreationNext(), false);
-c.picked.home = { row: 'whiterun' }; c.creationStep(1);
-assert.equal(c.section, 'review'); assert.equal(c.elNext.style.display, 'none', 'Review offers final Confirm instead of Next');
-c.creationStep(1); assert.equal(c.section, 'review', 'Next never wraps or finishes creation');
-for (const sec of ['home', 'guides', 'tree', 'class', 'profession']) { c.creationStep(-1); assert.equal(c.section, sec); }
-c.creationStep(-1); assert.equal(c.section, 'profession');
-c.sections.splice(1, 0, 'spells'); c.creationStep(1);
-assert.equal(c.section, 'spells', 'conditional sidebar tabs are also visited');
-assert.equal(c.elNext.disabled, false, 'spell book does not require marking anything');
-c.cr = false; c.drawCreationNav();
-assert.equal(c.elBack.style.display, 'none'); assert.equal(c.elNext.style.display, 'none');
-c.creationStep(1); assert.equal(c.section, 'spells', 'navigation is creation-only');
-assert.match(src, /home:\s*\{\s*title:\s*'Starting Location'/);
-assert.match(src, /home:\s*\{\s*title:\s*'Starting Location',\s*lead: 'Your story begins in 4E 205[^']*Civil War and the Dragon Crisis have recently ended\./);
-assert.match(src, /data-act="back"[\s\S]*data-act="next"[\s\S]*data-act="close"/, 'navigation sits beside Close Skyrim');
-assert.match(src, /<button[^>]*data-act="next"/, 'Next uses native disabled button semantics');
-assert.match(src, /elBack\.onclick = function \(\) \{ creationStep\(-1\); \};/);
-assert.match(src, /elNext\.onclick = function \(\) \{ creationStep\(1\); \};/);
-console.log('PASS creation navigation: ordered tabs, choice gates, deferrals, boundaries and footer controls');
+const m = require('./fixtures/esc-pages')();
+const who = require('./fixtures/esc-character').creating(Date.now());
+who.points = 0;
+m.feed(who);
+m.win.thornswoodCreation.open();
+const c = m.creation();
+const next = () => c.foot.button('Next'), back = () => c.foot.button('Back');
+const pick = (name) => assert(c.content.press(new RegExp('^' + name)), name + ' is there to pick');
+
+assert.equal(c.at(), 'Profession');
+assert.equal(back(), null, 'no Back on the first step');
+assert.equal(next().disabled, true, 'Next waits until profession is chosen or left for later');
+c.foot.press('Next'); assert.equal(c.at(), 'Profession', 'and a disabled one goes nowhere');
+pick('Warrior'); assert.equal(next().disabled, true, 'profession without its half is not enough');
+pick('Mage'); pick('Destruction'); assert.equal(next().disabled, true, 'a mage needs both schools');
+assert(c.steps().includes('Spells'), 'and has a step for spells');
+pick('Restoration'); assert.equal(next().disabled, false);
+c.foot.press('Next'); assert.equal(c.at(), 'Spells', 'which Next visits too');
+assert.equal(next().disabled, true, 'two spells, or the points kept');
+c.content.press('Keep both points for later'); assert.equal(next().disabled, false);
+c.go('Profession'); pick('Choose later'); assert(!c.steps().includes('Spells'));
+c.foot.press('Next'); assert.equal(c.at(), 'Class');
+assert(back(), 'Back is there after the first step');
+assert.equal(next().disabled, true, 'class needs a choice or to be left for later');
+pick('Hunter'); assert.equal(next().disabled, false);
+pick('Choose later'); assert.equal(next().disabled, false);
+c.foot.press('Next'); assert.equal(c.at(), 'Skill tree'); assert.equal(next().disabled, false, 'every point is placed');
+m.feed(Object.assign({}, who, { points: 2 })); assert.equal(next().disabled, true, 'and with points left it waits');
+m.feed(who);
+c.foot.press('Next'); assert.equal(c.at(), 'Profession guides'); assert.equal(next().disabled, false);
+// Where to start is a door of the creation cellar (Patrick, 20 Dec 2026), not a step.
+c.foot.press('Next'); assert.equal(c.at(), 'Review');
+assert.equal(next(), null, 'Review has Go to the doors, or Confirm once one was opened, instead of Next');
+assert(c.foot.button('Go to the doors'));
+for (const step of ['Profession guides', 'Skill tree', 'Class', 'Profession']) { c.foot.press('Back'); assert.equal(c.at(), step); }
+assert.equal(back(), null);
+m.feed(require('./fixtures/esc-character')(Date.now()));
+assert.equal(c.up(), false, 'and there is no panel once the character is made');
+console.log('PASS creation navigation: ordered steps, what each waits for, left for later, and the ends');

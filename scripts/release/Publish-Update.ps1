@@ -469,12 +469,26 @@ elseif ($null -ne $ownCollection) {
 # 3 October. Revision 2 supplies the baseline; our packs supply subsequent
 # fishing and crafting records. Updater unshares each destination before
 # extraction, preserving Vortex staging and the independently updated channel.
-# The behavior files and bodies are built on each computer by the launcher
-# since #3715 and never ship (Ship-Rules Test-ShipGenerated), so nothing here
-# reads the generated record any more.
+# The behavior files, bodies and outfits the ship root builds are ours and
+# ship (Ship-Rules Test-ShipGenerated, 14 Dec 2026), even where Vortex
+# deploys a file of the same name, as the collection's prebuilt CBBE 3BA body
+# and Skyrim's own behaviour graphs are: the folder's copy is the one built.
+# Only what the build's own record names (Profile\OwnGame\generated.txt, one
+# "file <sha256> <path>" line each), never a file that merely fits
+# Test-ShipGenerated's patterns: another mod's loose behaviour file that
+# Pandora did not make stays the collection's and never ships.
+$builtHere = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+$builtRecord = Join-Path $ProfileDir 'OwnGame\generated.txt'
+if (-not $FromFeed -and -not $IsCollection -and (Test-Path -LiteralPath $builtRecord)) {
+    foreach ($line in [IO.File]::ReadAllLines($builtRecord)) {
+        $bm = [regex]::Match($line, '^file [0-9a-f]{64} (.+)$')
+        if ($bm.Success -and (Test-ShipGenerated $bm.Groups[1].Value)) { [void]$builtHere.Add($bm.Groups[1].Value) }
+    }
+}
 function Test-FromCollection([string]$rel) {
     if ($null -eq $vortexFiles) { return $false }
     if (Test-ThornswoodRepoPlugin $rel) { return $false }
+    if ($null -ne $builtHere -and $builtHere.Contains($rel)) { return $false }
     return $vortexFiles.Contains($rel)
 }
 # Place plugins the load order names that Vortex does not deploy under that
@@ -905,7 +919,9 @@ if ($FromFeed) {
     if (-not $feedBox.OrderRead) {
         Die ("The $Channel server's load order could not be read off the box, so nothing was built. It said: " + (@($feedBox.Said | Select-Object -First 5) -join ' | '))
     }
-    $feedOrder = Get-ShipFeedOrderProblem $feedBox.Order $feedEnabled
+    $feedFirst = @()
+    if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) { $feedFirst = @(Read-ThornswoodCreationPlugins $RepoDir | ForEach-Object { $_.Name }) }
+    $feedOrder = Get-ShipFeedOrderProblem $feedBox.Order $feedEnabled $feedFirst
     if ($feedOrder.Problem) { Die ('Nothing was published, posted or told to a server: ' + $feedOrder.Problem) }
     Say ("  {0} plugins enabled, the {1} server's order: the masters, {2}, then the list" -f $feedEnabled.Count, $Channel, $(if ($feedOrder.Ccc.Count) { $feedOrder.Ccc -join ', ' } else { 'no Creation Club plugin' })) 'Green'
     if (Test-ShipLastPluginHeld $RepoDir) {
@@ -1215,8 +1231,10 @@ if ($changed.Count -or $removed.Count -or $profileChanged.Count) {
     Head 'Building the pack'
 
     # One part, whatever the release contains. The site takes the zip as a
-    # file and has no asset cap this used to split on.
-    $groups = @(,$changed)
+    # file and has no asset cap this used to split on. Never a file the ship
+    # root builds (#4571, Test-ShipLocked): a pack goes to the open assets
+    # folder, and those go only to the locked one, file by file, below.
+    $groups = @(,@($changed | Where-Object { -not (Test-ShipLocked $_) }))
 
     for ($g = 0; $g -lt $groups.Count; $g++) {
         $part   = $g + 1
@@ -1603,9 +1621,7 @@ foreach ($k in @($prev.Keys)) {
     if (-not (Test-ShipNotOurs $k)) { continue }
     # Bethesda's, one machine's and backups never become hash-gone: a delete
     # must not reach Steam copies of those (#1152, #1239, #1261). Nor what the
-    # launcher builds on each computer (#3715): an install whose build made
-    # the very bytes a release once carried would lose them at every update
-    # and build them again at the next Play.
+    # ship root builds (Test-ShipGenerated): ours, and gone only as ours is.
     # Nor Thornswood-Last.esp, which the launcher makes from the recipe on
     # each computer before every Play (#2791, Test-ShipMadeFromRecipe).
     if ((Test-ShipBethesda $k) -or (Test-ShipOneMachine $k) -or (Test-ShipBackup $k) -or (Test-ShipGenerated $k) -or (Test-ShipMadeFromRecipe $k)) { continue }
@@ -1631,7 +1647,7 @@ foreach ($k in @($shippedNotOurs.Keys)) {
 # ==== thornswood nothing made here is gone ====
 # tests\test-4798-made-here-not-gone.ps1 runs this block on its own.
 #
-# What the launcher makes or builds on each computer is never gone, however it
+# What the launcher makes on each computer is never gone, however it
 # came onto the list (#4798): carried from the record before, put there by the
 # #1261 loop, or named by records\shipped-not-ours.json (RaceMenu's menu, which
 # the launcher now makes from RaceMenu's own archive). An update would delete
@@ -1697,10 +1713,17 @@ if ($machineInRecord.Count) {
 # ==== end thornswood no one machine's files in the record ====
 
 if (-not $NoUpload) {
+    # The files the ship root builds go to /feed[-dev]/locked/ instead
+    # (#4571, Ship-Rules.ps1 Test-ShipLocked): the site serves that folder
+    # only to a launcher it would give a join pass to, never at the open
+    # assets route, and no release copy is made of them on GitHub. The record
+    # names them like any file, so the next release is diffed against them.
     $recordFiles = @()
+    $lockedFiles = @()
     foreach ($k in @($now.Keys)) {
         if ($k.StartsWith(':')) { continue }
-        $recordFiles += (Join-Path $GameDir $k)
+        if (Test-ShipLocked $k) { $lockedFiles += (Join-Path $GameDir $k) }
+        else { $recordFiles += (Join-Path $GameDir $k) }
     }
     $recordFiles += @($recordSend.Values)
     # Nothing that must never ship goes up loose either (Check-Secrets, entry
@@ -1732,14 +1755,28 @@ if (-not $NoUpload) {
     try { & (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @sendArgs }
     catch { $sendWhy = $_.Exception.Message }
     if (-not $sendWhy -and $LASTEXITCODE -ne 0) { $sendWhy = "Remirror-Site-Feed.ps1 -Send exited $LASTEXITCODE" }
+    if (-not $sendWhy -and $lockedFiles.Count) {
+        $lockArgs = @{ Dev = $Dev; Send = $lockedFiles; Quiet = $true; WorkDir = $DistDir; Locked = $true }
+        if ($SiteDir) { $lockArgs['SiteDir'] = $SiteDir }
+        $global:LASTEXITCODE = 0
+        try { & (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @lockArgs }
+        catch { $sendWhy = $_.Exception.Message }
+        if (-not $sendWhy -and $LASTEXITCODE -ne 0) { $sendWhy = "Remirror-Site-Feed.ps1 -Send -Locked exited $LASTEXITCODE" }
+        if (-not $sendWhy) { Say ("  {0:n0} built file(s) in the locked folder, for launchers the site lets in" -f $lockedFiles.Count) 'DarkGray' }
+    }
     # And every one of them is there under the sha256 the record names: a file
     # rewritten between the scan and the send would be up under another name.
+    # The locked ones in the locked folder, the rest in the assets folder.
     if (-not $sendWhy) {
         $haveArgs = @{ Dev = $Dev; Have = $true }
         if ($SiteDir) { $haveArgs['SiteDir'] = $SiteDir }
         try {
             $there = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
             foreach ($h in @(& (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @haveArgs)) { [void]$there.Add([string]$h) }
+            if ($lockedFiles.Count) {
+                $haveArgs['Locked'] = $true
+                foreach ($h in @(& (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @haveArgs)) { [void]$there.Add([string]$h) }
+            }
             $wanted = Get-RecordFileShas $now
             $absent = @($wanted.Keys | Where-Object { -not $there.Contains($_) })
             if ($absent.Count) { $sendWhy = ("{0} file(s) of this release are not on the site under the sha256 the record names; one changed while this ran?" -f $absent.Count) }
@@ -2004,7 +2041,7 @@ if (Test-Path $cfgPath) {
         # card in Discord and its two buttons. Facts about the project, not
         # choices, so they travel the same way.
         foreach ($pair in @(@('ServerAddress', 'serverAddress'), @('ServerPort', 'serverPort'),
-                            @('UpdateFeedUrl', 'updateFeedUrl'), @('VoicePort', 'voicePort'),
+                            @('VoicePort', 'voicePort'),
                             @('DiscordAppId', 'discordAppId'), @('SiteUrl', 'siteUrl'),
                             @('PresenceImage', 'presenceImage'))) {
             if ($cfg.PSObject.Properties.Name -contains $pair[0]) { Set-Prop $doc $pair[1] ([string]$cfg.($pair[0])) }
@@ -2041,24 +2078,13 @@ if (Test-Path $cfgPath) {
             Set-Prop $doc 'voiceUrl' $vu
         }
 
-        # Site feed URL (#649). A move is announced by shipping the new URL
-        # under the old feed first. Default from channel when
-        # the shipping machine's config.json has not set UpdateFeedUrl yet.
-        $feedUrl = ''
-        if ($cfg.PSObject.Properties.Name -contains 'UpdateFeedUrl') { $feedUrl = [string]$cfg.UpdateFeedUrl }
-        if (-not $feedUrl) { $feedUrl = Get-HostFeedVersionUrl -Dev:$Dev }
-        # The feed names its own channel's feed, whatever the shipping
-        # machine's config.json says (Djinn, 2 Oct). On 1 Oct the dev feed
-        # went out naming the main feed, because this machine's UpdateFeedUrl
-        # is the main one, and every dev launcher that read it moved itself
-        # onto the main feed. Same rule as voiceUrl above.
-        $isDevUrl = $feedUrl -match '/feed-dev/'
-        if ([bool]$Dev -ne $isDevUrl) {
-            $was = $feedUrl
-            $feedUrl = Get-HostFeedVersionUrl -Dev:$Dev
-            Say "  updateFeedUrl $feedUrl (config.json said $was, which is the other channel's feed)" 'Yellow'
+        # updateFeedUrl named the feed a launcher should ask next (#649).
+        # Since #5796 the launcher asks no feed address of its own and nothing
+        # reads the field, so the feed stops naming one (#7234).
+        if ($doc.PSObject.Properties.Name -contains 'updateFeedUrl') {
+            $doc.PSObject.Properties.Remove('updateFeedUrl')
+            Say '  the feed no longer names a feed address (updateFeedUrl)' 'DarkGray'
         }
-        Set-Prop $doc 'updateFeedUrl' $feedUrl
 
         # How many the room holds. A number, not a string, because the launcher
         # reads it as one and a quoted "25" comes back as zero, which reads as
@@ -2127,7 +2153,7 @@ if (Test-Path $cfgPath) {
             Say '  took the server password out of version.json' 'Yellow'
         }
         Say "  server $(Val $cfg 'ServerAddress'):$(Val $cfg 'ServerPort')" 'Green'
-        Say "  updates from $(Val $doc 'updateFeedUrl'), voice on $(Val $cfg 'VoicePort')" 'Green'
+        Say "  voice on $(Val $cfg 'VoicePort')" 'Green'
     } catch {
         Say "  could not read config.json, left the server details alone: $($_.Exception.Message)" 'Yellow'
     }

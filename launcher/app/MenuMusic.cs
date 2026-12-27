@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
@@ -72,6 +72,17 @@ namespace Thornswood
             mixerIcon = icon;
         }
 
+        public static string NowPlaying
+        {
+            get
+            {
+                var current = playback;
+                if (current == null || !current.Audible) return "";
+                TimeSpan elapsed = current.Elapsed;
+                return "Now playing: Thornswood theme · " + ((int)elapsed.TotalMinutes) + ":" + elapsed.Seconds.ToString("00");
+            }
+        }
+
         /// <summary>
         /// Stops the theme and closes its sound output. Called when the game
         /// starts: Patrick, 28 September (#963), nothing of the launcher's
@@ -131,18 +142,20 @@ namespace Thornswood
         static void Open()
         {
             if (string.IsNullOrEmpty(trackPath)) return;
+            Playback p = null;
             try
             {
-                var p = new Playback(trackPath, mixerName, mixerIcon, audioOutputId);
+                p = new Playback(trackPath, mixerName, mixerIcon, audioOutputId);
                 p.Set(wantPlay, wantVol);
                 playback = p;
                 Opened++;
+                p.Step("starting the theme's own thread");
                 p.Begin();
             }
             catch (Exception ex)
             {
                 playback = null;
-                Stamp("Menu music: did not start (" + Failure.Why("MenuMusic, starting", ex) + ")");
+                Stamp("Menu music: did not start (" + Failure.Why("MenuMusic, starting", ex) + ")" + (p != null ? p.After() : ""));
             }
         }
 
@@ -177,8 +190,41 @@ namespace Thornswood
             readonly AutoResetEvent wake = new AutoResetEvent(false);
             // Set once the thread has closed the track, or never had it.
             readonly ManualResetEvent released = new ManualResetEvent(false);
+            // From the playback being made, for the time on each step's line.
+            readonly System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
             volatile bool play, stop, begun;
             double vol;
+            volatile bool audible;
+            long playedTicks, durationTicks;
+            public bool Audible { get { return audible && play && !stop; } }
+            public TimeSpan Elapsed
+            {
+                get
+                {
+                    long ticks = Interlocked.Read(ref playedTicks);
+                    long duration = Interlocked.Read(ref durationTicks);
+                    return TimeSpan.FromTicks(duration > 0 ? ticks % duration : ticks);
+                }
+            }
+
+            /// <summary>
+            /// One line for each step the playback reaches on its way to the
+            /// sound (#7862), with how long after Play it got there. Until
+            /// #7862 only the outcome was said, so on a stalled Windows gate
+            /// share (#7424) ten seconds of silence named no step. Each line
+            /// says what it is about to do, so the last one is the step that
+            /// is slow. "Menu music, " and not "Menu music: ", which starts
+            /// the outcome and every failure.
+            /// </summary>
+            public void Step(string what)
+            {
+                Stamp("Menu music, " + since.ElapsedMilliseconds + " ms after Play: " + what);
+            }
+
+            public string After()
+            {
+                return " (" + since.ElapsedMilliseconds + " ms after Play)";
+            }
 
             public Playback(string path, string name, string icon, string outputId)
             {
@@ -229,9 +275,11 @@ namespace Thornswood
                 bool paused = false;
                 try
                 {
+                    Step("reading " + path + " with NLayer");
                     file = new NLayer.MpegFile(path);
                     int channels = file.Channels;
                     int rate = file.SampleRate;
+                    Interlocked.Exchange(ref durationTicks, file.Duration.Ticks);
                     int bytes = FramesPerBuffer * channels * 2;
 
                     var fmt = new WaveFormat
@@ -245,6 +293,7 @@ namespace Thornswood
                         Extra = 0
                     };
                     var completion = done.SafeWaitHandle.DangerousGetHandle();
+                    Step("NLayer read it, " + rate + " Hz in " + channels + " channels; opening a sound output");
                     int output = AudioOutput.WaveOutIndex(outputId);
                     int r = waveOutOpen(out dev, output, ref fmt, completion, IntPtr.Zero, CallbackEvent);
                     if (r != 0 && output != AudioOutput.WaveMapper)
@@ -252,10 +301,12 @@ namespace Thornswood
                     if (r != 0)
                     {
                         dev = IntPtr.Zero;
-                        Stamp("Menu music: Windows would not open a sound output (waveOutOpen " + r + ")");
+                        Stamp("Menu music: Windows would not open a sound output (waveOutOpen " + r + ")" + After());
                         return;
                     }
+                    Step("the sound output is open; naming its entry in the Volume Mixer");
                     MixerEntry.Name(name, icon, Stamp);
+                    Step("decoding the first " + Buffers + " tenths of a second and handing them to the output");
 
                     var floats = new float[FramesPerBuffer * channels];
                     var pcm = new short[FramesPerBuffer * channels];
@@ -276,7 +327,8 @@ namespace Thornswood
                         r = waveOutWrite(dev, heads[i], HeaderSize);
                         if (r != 0) { Stamp("Menu music: waveOutWrite " + r); return; }
                     }
-                    Stamp("Menu music: the theme is on, from " + path);
+                    audible = true;
+                    Stamp("Menu music: the theme is on, from " + path + After());
 
                     var waits = new WaitHandle[] { done, wake };
                     while (true)
@@ -291,6 +343,7 @@ namespace Thornswood
                         for (int i = 0; i < Buffers; i++)
                         {
                             if ((Marshal.ReadInt32(heads[i], FlagsAt) & HeaderDone) == 0) continue;
+                            Interlocked.Add(ref playedTicks, TimeSpan.TicksPerSecond * FramesPerBuffer / rate);
                             if (!Fill(file, floats, pcm, heads[i], datas[i])) return;
                             r = waveOutWrite(dev, heads[i], HeaderSize);
                             if (r != 0) { Stamp("Menu music: waveOutWrite " + r); return; }
@@ -299,13 +352,14 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    Stamp("Menu music: stopped (" + Failure.Why("MenuMusic, playing", ex) + ")");
+                    Stamp("Menu music: stopped (" + Failure.Why("MenuMusic, playing", ex) + ")" + After());
                 }
                 finally
                 {
                     // The track first, before the sound device: End waits for
                     // this, and closing a file never waits on a driver.
                     if (file != null) { try { file.Dispose(); } catch (Exception ex) { Swallow.Note("MenuMusic.Playback, dispose", ex); } }
+                    audible = false;
                     released.Set();
                     if (dev != IntPtr.Zero)
                     {

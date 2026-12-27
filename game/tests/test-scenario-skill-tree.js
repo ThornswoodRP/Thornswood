@@ -23,7 +23,7 @@
        sixth is refused. The server is given the same map for its own hits
        (valueAdds, #8416): Might's attackDamageMult among it.
     C  A point taken out, and a sub-skill that does not exist, are refused.
-    D  A point in Precision says the game ignores critical chance.
+    D  A point in Precision says what critical chance is worth.
     E  A rank is a free point: Wynn's next piece makes her an Advanced
        Bladebinder and hands her one, said.
     F  Might is strength: Brenna is refused a weapon of weight 30 (Might 3)
@@ -118,14 +118,14 @@ yes('B5 and so is everybody else, Brenna\'s Resilience as damageResist 10 (' + J
 
 // ------------------------------------------------- C. nothing comes back out --
 yes('C1 a point taken out is refused (' + say(CORVIN, '/spend vitality -1') + ')',
-  last(CORVIN) === 'No: a point goes in one at a time, and a point already placed cannot be moved.' &&
+  last(CORVIN) === 'No: a point goes in one at a time.' &&
   tree(CORVIN).vitality === 5 && ch(CORVIN).points === 4);
 yes('C2 a sub-skill that does not exist is refused (' + say(CORVIN, '/spend luck') + ')',
   last(CORVIN) === 'No: no such sub-skill.' && ch(CORVIN).points === 4);
 
 // --------------------------------------------------------- D. Precision --
-yes('D1 a point in Precision says the game ignores critical chance (' + say(CORVIN, '/spend precision') + ')',
-  /^Critical chance is put on your character, and the game ignores it/.test(last(CORVIN)) && tree(CORVIN).precision === 1);
+yes('D1 a point in Precision says what critical chance is worth (' + say(CORVIN, '/spend precision') + ')',
+  /^Critical chance counts for a fifth with a weapon and in full with your bare fists/.test(last(CORVIN)) && tree(CORVIN).precision === 1);
 
 // ------------------------------------------------------- E. a rank's point --
 heardAt = w.heard(WYNN).length;
@@ -136,7 +136,7 @@ w.activate(TABLE, WYNN);
 w.run(300);
 yes('E1 a rank is a free point: Wynn is an Advanced Bladebinder with one to spend, and is told (' + w.heardSince(WYNN, heardAt).join(' | ') + ')',
   e1.made && (ch(WYNN).ranks || {}).bladebinder === 'advanced' && ch(WYNN).points === 1 &&
-  w.heardSince(WYNN, heardAt).some(function (l) { return /^You are now an Advanced Bladebinder\. 1 skill point to spend, on K\./.test(l); }));
+  w.heardSince(WYNN, heardAt).some(function (l) { return /^You are now an Advanced Bladebinder\. 1 skill point to spend, on Skill tree in the Esc menu\./.test(l); }));
 say(WYNN, '/spend burden');
 yes('E2 and she spends it (' + JSON.stringify(tree(WYNN)) + ', ' + effects(WYNN).carryWeight + ')',
   tree(WYNN).burden === 1 && ch(WYNN).points === 0 && effects(WYNN).carryWeight === 15);

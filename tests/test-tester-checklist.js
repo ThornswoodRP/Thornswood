@@ -77,7 +77,7 @@ const ver = ui.indexOf('x:Name="TxtVersion"', settings);
 yes('the launcher puts its version at the bottom of the side panel, under Settings',
   dock >= 0 && settings > dock && ver > settings);
 yes('the launcher writes its version into that line',
-  /txtVersion\.Text\s*=\s*"launcher "\s*\+\s*Updater\.Version/.test(read(SHELL)));
+  /txtVersion\.Text\s*=\s*Updater\.Version/.test(read(SHELL)));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

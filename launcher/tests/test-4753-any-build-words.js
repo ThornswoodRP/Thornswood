@@ -24,22 +24,12 @@ function yes(name, ok, why) {
   if (!ok) failed++;
 }
 
-// The window's opening text, as the person reads it: the string pieces of
-// txtBody joined.
+// The window's own code: its Steam row names the build it found.
 const win = read('launcher/app/InstallWindow.cs');
-const a = win.indexOf('txtBody = new TextBlock');
-const b = a < 0 ? -1 : win.indexOf('body.Children.Add(txtBody);', a);
-yes('the window\'s opening text is found (txtBody in InstallWindow.cs)', a >= 0 && b > a);
-const body = (a >= 0 && b > a ? win.slice(a, b).match(/"(?:[^"\\]|\\.)*"/g) || [] : [])
-  .map(s => JSON.parse(s)).join('').replace(/\s+/g, ' ');
-
-yes('it no longer says Skyrim must be on build 1.6.1170',
-  !/Skyrim on build 1\.6\.1170/.test(body) && !/(need|must)[^.]*1\.6\.1170/i.test(body), body.slice(-300));
-yes('it says the Steam copy can be on any build', /can be on any build/.test(body));
-yes('it says the launcher\'s Downgrade button gets 1.6.1170 for Thornswood\'s own folder',
-  /Downgrade button gets that build's files for Thornswood's own folder/.test(body) && /1\.6\.1170/.test(body));
-yes('and that the Steam copy is left as it is', /leaves your Steam copy as it is/.test(body));
-
+yes('the window detects and shows the Steam build', /Checks\.AddressLibraryFile\(skyrimPath, out steamBuild\)/.test(win));
+yes('an incompatible build is marked Downgrade later', /Text = "Downgrade later"/.test(win));
+yes('the choice needs a Steam copy, regardless of build', /InstallPlace\.CanInstall\(skyrimPath, true\)/.test(win));
+yes('the own folder choice is on the window, with what turning it off needs', /InstallPlace\.SayOwnGame/.test(win) && /Off: also needs about/.test(read('launcher/app/InstallPlace.cs')));
 // What the window says has to stay true.
 const steps = read('launcher/app/InstallSteps.cs');
 yes('setup still installs on another build: a wrong build is a next step for the Downgrade button',

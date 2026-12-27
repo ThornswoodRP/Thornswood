@@ -323,9 +323,9 @@
     A known effect is named when the mixtures list names it, which is every
     effect a brew here can make. The names of the rest are in Skyrim's
     strings files, which the server does not load, and no brew here makes
-    them, so they are counted and not named. effects: null is an ingredient
-    whose record this server cannot find (a plugin taken out of the load
-    order): what was eaten stays, and the page says the rest is not known.
+    them, so they say that. of: 0 is an ingredient whose record this server
+    cannot find (a plugin taken out of the load order): what was eaten stays,
+    with nothing beside it.
   */
   function page(actorId) {
     var id = Number(actorId) || 0;
@@ -336,16 +336,13 @@
       if (!own(rec.eaten, desc)) { continue; }
       var slots = effectsOf(idOfDesc(desc));
       var mask = Number(rec.known[desc]) || 0;
-      var row = { name: nameOf(desc), effects: null, other: 0, known: 0, of: 0 };
+      // slots: each of its effects in the order it carries them, by name, or null while it is not known.
+      var row = { name: nameOf(desc), slots: [], of: 0 };
       if (slots) {
-        row.effects = [];
         row.of = Math.min(slots.length, SLOTS);
         for (var s = 0; s < row.of; s++) {
-          if (!(mask & (1 << s))) { continue; }
-          row.known++;
-          var md = descOf(slots[s]);
-          if (md && typeof MIXTURES !== 'undefined' && own(MIXTURES, md)) { row.effects.push(MIXTURES[md].name); }
-          else { row.other++; }
+          var md = (mask & (1 << s)) ? descOf(slots[s]) : null;
+          row.slots.push(md === null ? null : (typeof MIXTURES !== 'undefined' && own(MIXTURES, md) ? MIXTURES[md].name : 'No mix uses it'));
         }
       }
       eaten.push(row);

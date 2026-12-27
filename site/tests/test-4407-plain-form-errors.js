@@ -29,9 +29,9 @@
   Then a good report of each kind, so a refusal above is the case and not a
   door shut anyway.
 
-  And the gallery page's Report press, run in a stand-in page with the
+  And the gallery popup's Send report, run in a stand-in page with the
   site's answer chosen by the harness: the site's sentence goes in a line
-  beside the button, an answer that is not JSON and no answer at all get a
+  under the button, an answer that is not JSON and no answer at all get a
   sentence of the page's own, and nothing calls alert().
 
   Nothing leaves the machine. The scratch folder is removed at the end.
@@ -210,48 +210,48 @@ const errorOf = (r) => (r.json && typeof r.json.error === 'string') ? r.json.err
 const refusedInWords = (r) => r.status >= 400 && !(r.json && r.json.ok === true) && sentence(errorOf(r));
 
 /* ---- the gallery page's Report press, in a stand-in page ---------------- */
-const a = HOME.indexOf('    function bindGalleryReports() {');
-const b = a < 0 ? -1 : HOME.indexOf('\n    bindGalleryReports();', a);
-const BIND = (a >= 0 && b > a) ? HOME.slice(a, b) : '';
+// The picture opens in a popup with Report in it (#9206): the reason goes in
+// a box and Send report sends it. That form's submit is lifted whole.
+const a = HOME.indexOf("    whyForm.addEventListener('submit', function (e) {");
+const b = a < 0 ? -1 : HOME.indexOf('\n    });\n', a);
+const SUBMIT = (a >= 0 && b > a) ? HOME.slice(a, b + '\n    });'.length) : '';
 
 async function press(answer) {
   const alerts = [];
-  const line = { textContent: '' };
-  const attrs = { 'data-galreport': 'b-shot.png', 'aria-label': 'Report picture 1, a hall' };
-  let click = null;
-  const btn = {
-    disabled: false, textContent: 'Report',
-    getAttribute: (k) => (attrs[k] === undefined ? null : attrs[k]),
-    setAttribute: (k, v) => { attrs[k] = String(v); },
-    addEventListener: (ev, fn) => { if (ev === 'click') click = fn; },
-    parentNode: { querySelector: (sel) => (/data-galsaid/.test(sel) ? line : null) }
-  };
+  const sent = [];
+  const line = { textContent: 'left from before', bad: null, classList: { toggle: (k, on) => { line.bad = on; } } };
+  const btn = { disabled: false };
+  const report = { disabled: false, textContent: 'Report' };
+  let submit = null;
+  const whyForm = { hidden: false, addEventListener: (ev, fn) => { if (ev === 'submit') submit = fn; } };
+  const byId = { shotSend: btn, shotReason: { value: 'not theirs to post' } };
   const sandbox = {
-    document: { querySelectorAll: () => [btn] },
-    window: { prompt: () => 'not theirs to post', alert: (m) => alerts.push(m) },
+    document: { getElementById: (id) => byId[id] || null },
+    window: { alert: (m) => alerts.push(m) },
     alert: (m) => alerts.push(m),
-    request: () => answer(),
+    openShot: { name: 'b-shot.png' }, whyForm: whyForm, report: report, line: line,
+    request: (url, o) => { sent.push([url, JSON.parse(o.body)]); return answer(); },
     JSON: JSON, Promise: Promise
   };
-  vm.runInNewContext(BIND + '\nbindGalleryReports();', sandbox);
-  if (click) click();
+  vm.runInNewContext(SUBMIT, sandbox);
+  if (submit) submit({ preventDefault() { } });
   // The press is a chain of promises; one turn of the event loop lets it
   // finish whatever it does.
   await new Promise((ok) => setImmediate(ok));
-  return { alerts: alerts, line: line.textContent, btn: btn, bound: !!click };
+  return { alerts: alerts, line: line.textContent, bad: line.bad, btn: btn, report: report, form: whyForm, sent: sent, bound: !!submit };
 }
 const answered = (ok, json) => Promise.resolve({ ok: ok, status: ok ? 200 : 404, json: () => Promise.resolve(json) });
 
 (async () => {
   /* ---- the page ---------------------------------------------------------- */
   console.log('the gallery page:');
-  yes('home.js has the gallery Report press', !!BIND);
-  const cards = (HOME.match(/function galleryCards\([\s\S]*?\n    \}/) || [''])[0];
-  yes('each card has a line beside its Report button, there from the start, read out when it changes',
-    /data-galreport[\s\S]*?<p[^>]*data-galsaid[^>]*role="status"/.test(cards));
+  yes('home.js has the gallery report\'s submit', !!SUBMIT);
+  yes('the popup has a line under Report, there from the start and empty, read out when it changes',
+    /id="shotReport"[\s\S]*?<p class="said" id="shotSaid" role="status" aria-live="polite"><\/p><\/dialog>/.test(HOME));
   const WORDS = 'That picture is not on the gallery any more, so there is nothing to report. Reload the page to see what is up now.';
   let p = await press(() => answered(false, { error: WORDS }));
-  yes('P1 the site\'s sentence goes in the line beside the button (' + JSON.stringify(p.line) + ')', p.bound && p.line === WORDS);
+  yes('P1 the site\'s sentence goes in the line beside the button (' + JSON.stringify(p.line) + ')', p.bound && p.line === WORDS && p.bad === true);
+  yes('  and what was sent is the picture and the reason', JSON.stringify(p.sent) === JSON.stringify([['/api/gallery/report', { name: 'b-shot.png', why: 'not theirs to post' }]]));
   yes('  and nothing calls alert()', p.bound && p.alerts.length === 0, p.alerts.join(' | '));
   yes('  and the button can be pressed again', p.bound && p.btn.disabled === false);
   p = await press(() => Promise.resolve({ ok: false, status: 502, json: () => Promise.reject(new SyntaxError('not JSON')) }));
@@ -260,7 +260,8 @@ const answered = (ok, json) => Promise.resolve({ ok: ok, status: ok ? 200 : 404,
   p = await press(() => Promise.reject(new TypeError('Failed to fetch')));
   yes('P3 no answer at all gets a sentence too (' + JSON.stringify(p.line) + ')', p.bound && sentence(p.line) && p.alerts.length === 0);
   p = await press(() => answered(true, { ok: true, id: 'x' }));
-  yes('P4 a report the site took says Reported, with the line empty', p.bound && p.btn.textContent === 'Reported' && p.line === '');
+  yes('P4 a report the site took says Reported, and the reason\'s box goes away', p.bound && p.report.textContent === 'Reported' &&
+    p.report.disabled === true && p.form.hidden === true && /^Reported to staff\.$/.test(p.line) && p.bad === false);
   yes('P5 no public page of the site calls alert()', !/\balert\(/.test(HOME));
 
   /* ---- the site ---------------------------------------------------------- */

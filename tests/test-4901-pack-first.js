@@ -39,6 +39,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const stackMark = require('./fixtures/stack-mark');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -124,7 +126,7 @@ function engine() {
 }
 function mpOf(e) {
   const where = { profileId: ALICE.pid, appearance: { name: ALICE.name }, worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0] };
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return [ALICE.a]; }
@@ -172,7 +174,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 12, 18, 0, 0) };
@@ -229,7 +231,7 @@ function boot(dir, e) {
   };
   box.__thornswoodMerchantTrade = merchantReservation(e, box.mp);
   box.globalThis = box;
-  inDir(dir, function () { vm.runInNewContext(P, box, { filename: 'gamemode.js property' }); });
+  inDir(dir, function () { vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 function command(dir, W, line) {
@@ -245,29 +247,31 @@ function register(dir) { return JSON.parse(fs.readFileSync(path.join(dir, 'priva
   Each move: what it is, the line that makes it, what it takes out of the
   pack (base and count), and how much of it the register holds.
 */
+function boardHeld(r) { return (Number((r.funds || {})[HOLD]) || 0) + courtHeld(r); }
+function courtHeld(r) { return ((r.courtBook && r.courtBook.holds[HOLD]) || { total: 0 }).total; }
 const MOVES = [
   { name: 'gold in the drop box', line: '/dropbox gold 60', base: GOLD, n: 60,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === GOLD ? x.count : 0); }, 0); } },
-  { name: 'a dagger left in the drop box', line: '/dropbox leave 1 1 Lydia', base: DAGGER, n: 1,
+  { name: 'a dagger left in the drop box', line: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Lydia', base: DAGGER, n: 1,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === DAGGER ? x.count : 0); }, 0); } },
-  { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
-  { name: 'a job with a 40 reward', line: '/job 40 Firewood :: two cords to the Mare', base: GOLD, n: 70,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
+  { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20, retained: 10,
+    held: boardHeld },
+  { name: 'a job with a 40 reward', line: '/job 40 Firewood :: two cords to the Mare', base: GOLD, n: 70, retained: 55,
+    held: boardHeld },
   // A letter is written on the board for a friend picked by profile (#4834): the private submission.
   { name: 'a letter', run: function (W) {
       const said = [];
       W.submitBoard(['letter', '0'.repeat(31) + '1', HOLD, [ALICE.pid, (ALICE.a >>> 0).toString(16), '123'], LYDIA_PID,
                      'Meet me at the Mare at dusk.'], ALICE.a, ALICE.pid, function (pid, m) { said.push(m); });
       return said.join(' ');
-    }, base: GOLD, n: 35,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
-  { name: 'a haul to Riften with 50 pay', line: '/haul 50 riften a crate of mead', base: GOLD, n: 60,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
+    }, base: GOLD, n: 35, retained: 25,
+    held: boardHeld },
+  { name: 'a haul to Riften with 50 pay', line: '/haul 50 riften a crate of mead', base: GOLD, n: 60, retained: 55,
+    held: boardHeld },
   // A carriage fare (#5908): the ride block's call into the property block, into the hold's box.
   { name: 'a carriage fare', run: function (W) { return (W.payFare(ALICE.a, HOLD, 20, 'Whiterun to Riverwood by carriage').why || ''); },
     base: GOLD, n: 20,
-    held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.kind === 'fare' ? x.count : 0); }, 0); } }
+    held: courtHeld }
 ];
 function make(dir, W, m) { return m.run ? inDir(dir, function () { return m.run(W); }) : command(dir, W, m.line); }
 
@@ -302,7 +306,7 @@ MOVES.forEach(function (m) {
     const inPack = e.count(ALICE.a, m.base) === had - m.n;
     const inReg = m.held(register(dir));
     yes('3 ' + m.name + ': a restart after the pack is saved finds it in the register, once, and out of the pack (pack ' +
-        e.count(ALICE.a, m.base) + ' of ' + had + ', register ' + inReg + ')', inPack && inReg === m.n);
+        e.count(ALICE.a, m.base) + ' of ' + had + ', register ' + inReg + ')', inPack && inReg === (m.retained ?? m.n));
   }
   // ------------------------------------------------- 3 no restart at all
   {
@@ -316,7 +320,7 @@ MOVES.forEach(function (m) {
     settle(dir, W);
     const after = m.held(register(dir));
     yes('4 ' + m.name + ': it is in the register only once the pack is saved, and then once (' + before + ' before, ' +
-        after + ' after)', before === 0 && after === m.n && e.count(ALICE.a, m.base) === had - m.n);
+        after + ' after)', before === 0 && after === (m.retained ?? m.n) && e.count(ALICE.a, m.base) === had - m.n);
     yes('4 ' + m.name + ': the pack was written with a receipt, never a plain write', e.writes === 1 && e.plain === 0);
   }
 });
