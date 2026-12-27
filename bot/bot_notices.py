@@ -18,10 +18,10 @@ from bot_base import DATA_DIR
 from bot_core import (WATCH_ID, _int_env, _state_read, _state_write, client,
     log)
 from bot_staff_channel import watch_send
-from bot_github import GITHUB_API, github_token, known_repo_now, pass_failure
+from bot_github import (GITHUB_API, github_labelled, github_token,
+    known_repo_now, pass_failure)
 from bot_task_text import strip_footer
 from bot_post_rules import github_say
-from bot_roadmap import github_labelled
 
 
 # A staff notice can be an issue on the board labelled "notice: staff" (#5187):
