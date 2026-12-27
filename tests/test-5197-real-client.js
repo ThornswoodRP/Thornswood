@@ -2468,7 +2468,9 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
   yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
-      /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
+      /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) &&
+      /\$dep = Get-RealClientDeployment \$Repo \$Deployment\n/.test(RUNNER) && RUNNER.split('$dep = ').length === 2 &&
+      /"deployments\/\$Id"/.test(read(path.join('scripts', 'dev', 'RealClientInstall.ps1'))));
   yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
   if (ver.status === 0) {
