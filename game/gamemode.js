@@ -11101,13 +11101,12 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not say the profession:', e);
       }
 
-      // A guard is issued their Prisoner's Cuffs as they arrive, and a new
-      // session looks at their pair afresh (#2573, cameIn()).
+      // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;
         if (cuffsHere && cuffsHere.cameIn) { cuffsHere.cameIn(actorId); }
       } catch (e) {
-        log('login', actorId.toString(16), 'could not issue the cuffs:', e);
+        log('login', actorId.toString(16), 'could not start the cuffs afresh for them:', e);
       }
 
       /*
@@ -23482,23 +23481,8 @@ log('gamemode loaded:',
     return 0;
   }
 
-  /*
-    A session this pass let in just now, that was held before it: the blocks
-    that wait for that moment are told here, once, and the launcher's later
-    passes for the same session tell nobody. Only the cuffs wait on it, so a
-    guard who arrived still waiting on their pass is issued their pair now
-    (#2573, passShown()).
-  */
-  function letIn(profileId) {
-    var cuffs = g.__thornswoodCuffs;
-    if (!cuffs || !cuffs.passShown) { return; }
-    try { cuffs.passShown(profileId); }
-    catch (e) { console.log('[thornswood] join pass: the cuffs issue for profile ' + profileId + ' failed: ' + e); }
-  }
-
   /* One "/joinpass <pass>" from the relay, sent under profileId. */
   function take(profileId, raw, now) {
-    var heldBefore = held(profileId, now);
     var r = readPass(raw, passKey(now), now, serverName());
     if (r.ok && r.p !== profileId) { r = { why: 'a pass for profile ' + r.p, p: r.p }; }
     // The character may be on a new connection the sweep has not seen yet
@@ -23531,7 +23515,6 @@ log('gamemode loaded:',
       console.log('[thornswood] join pass for profile ' + profileId + ', launcher ' + r.v);
     }
     seen.passes[profileId] = { at: now, x: r.x, v: r.v, d: r.d, i: r.i, id: r.id, s: r.s };
-    if (heldBefore && !held(profileId, now)) { letIn(profileId); }
     return r;
   }
 
@@ -33163,6 +33146,24 @@ module.exports = {
   var JAIL_KEY = table('JAIL_KEY');
   var JAIL_ROAD = table('JAIL_ROAD');
 
+  /*
+    A LOOSE GRATE IS THE CELL'S SECOND WAY OUT (#10363). Two cells have one: a
+    grate the game lets a prisoner crawl out through, and it is a door like
+    any other. A gate locked beside an open grate held nobody (Patrick, 23
+    Dec 2026), so a guard's lock turns both, whichever of the two they are
+    at. Each grate, and the gate of the cell it is in, measured from where
+    the plugins place them in all ten jails. The other grates there are not in
+    a cell: 37b19:Dragonborn.esm is further down the Bulwark's tunnel, and
+    ab46a and e8217:Skyrim.esm are the one between Riften's guards and the
+    Ratway.
+  */
+  var CELL_GRATE = {
+    'a577d:Skyrim.esm': 'a7618:Skyrim.esm',        // Dragonsreach Dungeon
+    '337d2:Dragonborn.esm': '19b09:Dragonborn.esm' // The Bulwark Jail
+  };
+  /* How hard a guard's cell lock is to open: Apprentice, which a lockpick and both of Ondusi's spells open (#10364). */
+  var CELL_LOCK_LEVEL = 25;
+
   function lawPath() {
     var path = require('path');
     return path.join(path.dirname(registerPath()), 'law.json');
@@ -33449,7 +33450,7 @@ module.exports = {
     // A cell a guard locked, which nobody has picked open since (#9062).
     for (var d in law.cells) {
       if (Object.prototype.hasOwnProperty.call(law.cells, d) && law.cells[d] === true && JAIL_DOOR[d] === hold &&
-          lockedNow(d)) {
+          cellShut(d)) {
         return JAIL_NAME[hold];
       }
     }
@@ -33459,6 +33460,21 @@ module.exports = {
   /** Whether a cell door is locked, for everybody: the server's lock (#9062). */
   function cellLocked(doorDesc) {
     return lockedNow(String(doorDesc || ''));
+  }
+
+  /** The gate of the cell this door is in: a grate's own gate, or the door itself. */
+  function gateOf(doorDesc) {
+    var d = String(doorDesc || '');
+    return Object.prototype.hasOwnProperty.call(CELL_GRATE, d) ? CELL_GRATE[d] : d;
+  }
+  /** Every door out of the cell this door is in: its gate first, then its grate. */
+  function cellDoors(doorDesc) {
+    var gate = gateOf(doorDesc);
+    return [gate].concat(Object.keys(CELL_GRATE).filter(function (d) { return CELL_GRATE[d] === gate; }));
+  }
+  /** Whether the whole cell is locked. One door of it picked open, and it is not. */
+  function cellShut(doorDesc) {
+    return cellDoors(doorDesc).every(cellLocked);
   }
 
   /** The cell door a key press names, by the form id the crosshair gives, or null. */
@@ -33475,7 +33491,8 @@ module.exports = {
     while the cell door is the door they just opened or are looking at, the
     way a house is locked at its door: /lock or /unlock with the door's id,
     which nobody is told to type. Only a guard of the jail's hold. It turns
-    the server's lock, for everybody (#9062).
+    the server's lock, for everybody (#9062), on every door out of that cell
+    (CELL_GRATE). The register keeps the cell by its gate.
   */
   function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
@@ -33496,20 +33513,21 @@ module.exports = {
         : 'A cell is a guard\'s to lock.');
       return true;
     }
-    if (cellLocked(doorDesc) === !!on) {
+    var ways = cellDoors(doorDesc), gate = ways[0];
+    if (ways.every(function (d) { return cellLocked(d) === !!on; })) {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    if (!turnLock(doorDesc, on)) {
-      toProfile(profileId, 'The cell\'s lock did not turn, so nothing changed. Ask staff to check it.');
+    if (!ways.map(function (d) { return (!on || setLockLevel(d, CELL_LOCK_LEVEL)) && turnLock(d, on); }).every(Boolean)) {
+      toProfile(profileId, 'The cell\'s lock did not turn. Ask staff to check it.');
       return true;
     }
-    law.cells[doorDesc] = !!on;
+    law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[doorDesc] = Date.now(); law.cellBy[doorDesc] = { pid: Number(profileId), name: personName(actorId) };
-      var shut = shutIn(doorDesc, actorId);
-      if (shut) { law.cellIn[doorDesc] = shut; } else { delete law.cellIn[doorDesc]; }
-    } else { delete law.cellTimes[doorDesc]; delete law.cellBy[doorDesc]; delete law.cellIn[doorDesc]; }
+      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      var shut = shutIn(gate, actorId);
+      if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
+    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
     // record of which cells a guard locked, and when. Said as it is, not
     // turned back: saveLaw logs why it could not write.
@@ -33518,7 +33536,7 @@ module.exports = {
     }
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
-         'cell door', doorDesc, 'in', JAIL_NAME[hold]);
+         'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
     toProfile(profileId, on
       ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
       : 'You unlock the cell. It opens for anybody now.');
@@ -33565,7 +33583,7 @@ module.exports = {
   function nearestCell(actorId, hold) {
     var best = '', bestD = Infinity;
     for (var d in JAIL_DOOR) {
-      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold || gateOf(d) !== d) { continue; }
       var far = distanceTo(actorId, idOf(d));
       if (far >= 0 && far < bestD) { bestD = far; best = d; }
     }
@@ -33584,9 +33602,11 @@ module.exports = {
   }
   /* Who the cell is shut on, as it is locked, or null when the door's place could not be read. */
   function shutIn(doorDesc, guardActor) {
-    var at = throughDoor(idOf(doorDesc), guardActor);
+    // A grate is inside its cell, wherever the guard stands.
+    var grate = cellDoors(doorDesc)[1];
+    var at = throughDoor(idOf(doorDesc), grate ? idOf(grate) : guardActor);
     if (!at || !at.deep) { return null; }
-    var side = at.deep > 0 ? -1 : 1;
+    var side = (at.deep > 0) === !!grate ? 1 : -1;
     return { side: side, people: peopleBehind(doorDesc, side) };
   }
   /* Who is in a locked cell now: whoever is behind its door, and whoever left the world from in there. */
@@ -34801,6 +34821,17 @@ module.exports = {
       return true;
     } catch (e) {
       plog('could not', on ? 'lock' : 'unlock', desc + ':', e);
+      return false;
+    }
+  }
+
+  /* How hard one door's lock is to open, in the game's own levels. Answers whether the server took it. */
+  function setLockLevel(desc, level) {
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'SetLockLevel', { type: 'form', desc: desc }, [level]);
+      return true;
+    } catch (e) {
+      plog('could not set the lock level of', desc + ':', e);
       return false;
     }
   }
@@ -43150,11 +43181,6 @@ module.exports = {
     var had = holdHere(office, hold, profileId, name);
     pushAll();
     officeRedraw(actorId, had ? had.pid : 0);
-    // A guard now: their Prisoner's Cuffs, if they have none (#2573).
-    var cuffsOffice = g.__thornswoodCuffs;
-    if (office === 'guard' && cuffsOffice && cuffsOffice.guardOffice) {
-      try { cuffsOffice.guardOffice(actorId); } catch (e) { plog('law: the cuffs issue for', name, 'failed:', e); }
-    }
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
     toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
@@ -44431,9 +44457,9 @@ module.exports = {
                  carts: permitted('world') && !!(g.__thornswoodTradeCarts && g.__thornswoodTradeCarts.command) };
     var guardHolds=o.guard.concat(o.jarl).filter(function(h,i,all){return all.indexOf(h)===i;});
     if(guardHolds.length)view.jails=guardHolds.map(function(h){
-      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
+      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
-      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellLocked(d);
+      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
         return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
@@ -70828,6 +70854,10 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // so deliberately NOT in PLAYER_WORDS. See the injury and
                // disease block.
                '/treat',
+               // Take the cuffs off (#10365): sent by the look prompt's key
+               // on a cuffed person, never typed, and so deliberately NOT in
+               // PLAYER_WORDS. See takeOff in the cuffs block.
+               '/uncuff',
                // Furniture in a held building (#2679): sent by the inventory
                // key, the crosshair keys and the furniture panel, never typed,
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
@@ -73804,6 +73834,16 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
+    // Take the cuffs off, from the look prompt's key on a cuffed person
+    // (#10365). The work and every check are in the cuffs block.
+    if (word === '/uncuff') {
+      if (!needCharacter()) { return; }
+      var cuffsOff = g.__thornswoodCuffs;
+      if (!cuffsOff || !cuffsOff.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
+      cuffsOff.takeOff(actorId, parseInt(String(parts[1] || ''), 16) || 0);
+      return;
+    }
+
     // Furniture in a held building (#2679), from the inventory key, the
     // crosshair keys and the furniture panel's buttons. The work and every
     // check are in the furniture block; this only hands it the character.
@@ -74795,25 +74835,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
-  FREEING. A guard facing the cuffed person puts a pair on the same way: the
-  cuffs come off the prisoner, the idle ends, fighting comes back, and the
-  prisoner's pair goes into that guard's pack. WHICH guard: any guard of any
-  hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a hold, the
-  hold that cuffed them or the one they stand in; being a guard is the whole
-  of it. Anybody else is told that any guard of any hold can take them off,
-  and the prisoner is told the same as the cuffs go on.
+  FREEING. The look prompt on a cuffed person has Take the cuffs off, for a
+  guard only (LOOK_ACTIONS in the front plugin, cf on the near list from
+  canFree()), and its key asks takeOff(): the cuffs come off the prisoner,
+  the idle ends and fighting comes back. It takes no pair, since the pair is
+  a made thing that putting it on uses up (#10365). WHICH guard: any guard
+  of any hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a
+  hold, the hold that cuffed them or the one they stand in; being a guard is
+  the whole of it, and the prisoner is told so as the cuffs go on. A pair
+  put on facing somebody already in cuffs does nothing and stays in the pack.
 
-  WHERE A GUARD'S CUFFS COME FROM. A guard of any hold who carries no cuffs
-  and is not cuffed is issued one pair, at most once a real day per
-  character, at the three moments that can make somebody such a guard in the
-  world, and at no other time: they arrive (the per-session hook in the
-  chargen tick, cameIn()), their join pass is shown (passShown(), for
-  somebody who arrived still waiting on it), and they take a guard office on
-  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
-  nothing changes in between. Cuffing moves the pair to the prisoner and
-  freeing gives it back, so the issue only covers a pair that went away, and
-  a guard whose pair went away is issued the next one when they next arrive
-  a day or more later.
+  WHERE CUFFS COME FROM (#10365, Patrick, 23 Dec 2026: "a crafted item, not
+  infinite and used up upon each use, and not given a free pair when you
+  become a guard"). A smith forges them (scripts/mods/content_records/
+  prisoner_cuffs.py) and a guard gets them from one. Each use is one pair:
+  it goes from the guard's pack onto the prisoner's wrists, and is gone when
+  a guard takes the cuffs off. Nothing here makes a pair.
 
   THE CLIENT SCRIPTS ACT ONCE, ON A CHANGE. updateOwner and updateNeighbor
   run every frame (see SWING_PROPERTY). What the prisoner's game is told to
@@ -74839,8 +74876,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var g = globalThis;
   var CUFFS_DESC = '10e039:Skyrim.esm';
   var CUFF_PROPERTY = 'thornswoodCuffed';
-  var ISSUED_PROPERTY = 'thornswoodCuffsIssued';
-  var ISSUE_EVERY_MS = 24 * 3600 * 1000;
   var USE_PROPERTY = 'thornswoodCuffsUsed';
   // Arm's reach, in game units (about 2.8 m), and in front: within 60 degrees
   // either side of the way the guard faces.
@@ -74849,6 +74884,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var stamp = 0;
   // actorId -> whether their pair was worn at the last look this session.
   var wornWas = {};
+  /*
+    actorId -> whether they are in cuffs, for the near list, which asks about
+    every pair of people near each other each pass. Their record is read once
+    a session and followed by write(), the only thing that changes it.
+  */
+  var boundNow = {};
 
   function clog() {
     var a = Array.prototype.slice.call(arguments);
@@ -74862,7 +74903,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     Somebody still waiting on their join pass (#410), or with no profile on
     them yet, has no character this server may act on: the number they are
     in the world under is one their client picked. Nothing they do counts
-    yet, so they cuff nobody, free nobody and are issued nothing, and on
+    yet, so they cuff nobody and free nobody, and on
     onEquipItemAttempt (which guard() does not hold back, it is not in its
     ACTS_AS list) the cuffs give no answer at all rather than a refusal.
   */
@@ -74916,6 +74957,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     delete wornWas[id];
     // The pair by its plugin, never the raw id (#6245).
     mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: CUFFS_DESC });
+    boundNow[id] = !!bound;
   }
 
   /*
@@ -74933,6 +74975,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     17 Oct): no hold rule at all.
   */
   function mayFree(guardPid) { return guardHolds(guardPid).length > 0; }
+
+  /* How far apart two places are, squared; Infinity in two cells or with no place. */
+  function distance2(a, b) {
+    if (!a || !b || !a.pos || !b.pos || !a.cellOrWorldDesc || a.cellOrWorldDesc !== b.cellOrWorldDesc) { return Infinity; }
+    var dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], dz = b.pos[2] - a.pos[2];
+    return dx * dx + dy * dy + dz * dz;
+  }
 
   /*
     The person actorId faces within arm's reach in the same cell, the nearest
@@ -74952,10 +75001,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       // still waiting is answered by used(), not looked past.
       if (id === actorId) { continue; }
       var l = read(id, 'locationalData');
-      if (!l || !l.pos || l.cellOrWorldDesc !== me.cellOrWorldDesc) { continue; }
-      var dx = l.pos[0] - me.pos[0], dy = l.pos[1] - me.pos[1], dz = l.pos[2] - me.pos[2];
-      var d = dx * dx + dy * dy + dz * dz;
+      var d = distance2(me, l);
       if (d > bestD) { continue; }
+      var dx = l.pos[0] - me.pos[0], dy = l.pos[1] - me.pos[1];
       var flat = Math.sqrt(dx * dx + dy * dy);
       if (flat > 1 && (dx * fx + dy * fy) / flat < FRONT_COS) { continue; }
       best = id; bestD = d;
@@ -74980,24 +75028,43 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     addItem(targetId, CUFFS_DESC, 1);
     write(targetId, true, hold);
     tell(casterId, 'You put the cuffs on them in the name of ' + town(hold) +
-                   '. Facing them, put on a pair again to take the cuffs off.');
+                   ', and the pair is used up. To free them, look at them and use Take the cuffs off.');
     tell(targetId, 'A guard of ' + town(hold) + ' puts you in cuffs. Any guard of any hold can take them off.');
     clog(hex(casterId), '(profile ' + cp + ') cuffed', hex(targetId), '(profile ' + tp + ') for', hold);
     return true;
   }
 
-  function free(casterId, cp, targetId, tp, on) {
-    if (!mayFree(cp)) {
-      tell(casterId, 'They are in the cuffs of ' + town(on.hold) + '. Any guard of any hold can take them off, and you are not a guard.');
-      return true;
+  /* May actorId take the cuffs off targetId? What the look prompt offers it on. */
+  function canFree(actorId, targetId) {
+    if (boundNow[targetId] === undefined) { boundNow[targetId] = !!cuffedBy(targetId); }
+    return boundNow[targetId] && !cuffedBy(actorId) && mayFree(pidOf(actorId));
+  }
+
+  /*
+    Take the cuffs off, on the look prompt: actorId's key on targetId. Every
+    rule is asked again here. The pair is used up: it leaves the prisoner's
+    pack and nobody gets it. Answers whether they were freed.
+  */
+  function takeOff(actorId, targetId) {
+    if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
+    var on = cuffedBy(targetId);
+    if (!on) { tell(actorId, 'They are not in cuffs.'); return false; }
+    if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
+    var cp = pidOf(actorId);
+    if (!mayFree(cp)) { tell(actorId, notAGuard(on)); return false; }
+    if (!(distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH)) {
+      tell(actorId, 'Stand within arm\'s reach to take the cuffs off.');
+      return false;
     }
-    var back = takeItemById(targetId, cuffsId(), 1);
-    if (back) { addItem(casterId, CUFFS_DESC, 1); }
+    takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(casterId, 'You take the cuffs off. ' + (back ? 'Their pair is in your pack.' : ''));
+    tell(actorId, 'You take the cuffs off.');
     tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
-    clog(hex(casterId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + tp + ') from the cuffs of', on.hold);
+    clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
+  }
+  function notAGuard(on) {
+    return 'They are in the cuffs of ' + town(on.hold) + '. Any guard of any hold can take them off, and you are not a guard.';
   }
 
   /*
@@ -75012,7 +75079,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var targetId = facing(actorId);
     if (!targetId) {
       if (guardHolds(cp).length) {
-        tell(actorId, 'Face the person you mean to cuff or free, within arm\'s reach, and put the cuffs on again.');
+        tell(actorId, 'Face the person you mean to cuff, within arm\'s reach, and put the cuffs on again.');
         return true;
       }
       return false;
@@ -75020,11 +75087,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     // The person in front still waiting on their pass, or with no profile on
     // them yet, has no state of their own loaded: a cuffed record written now
     // would land on a profile that is not yet theirs. Nothing happens, no
-    // cuff, no free and no refusal; the pair stays on the wearer as clothing.
+    // cuff and no refusal; the pair stays on the wearer as clothing.
     if (waiting(targetId)) { return false; }
     var tp = pidOf(targetId);
     var on = cuffedBy(targetId);
-    return on ? free(actorId, cp, targetId, tp, on) : bind(actorId, cp, targetId, tp);
+    if (!on) { return bind(actorId, cp, targetId, tp); }
+    tell(actorId, mayFree(cp) ? 'They are in cuffs already. To free them, look at them and use Take the cuffs off.' : notAGuard(on));
+    return true;
   }
 
   function isWeapon(baseId) {
@@ -75085,56 +75154,19 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     return false;
   }
 
-  /* One pair for a guard who has none, at most once a real day. */
-  function issue(actorId) {
-    if (waiting(actorId)) { return false; }
-    var pid = pidOf(actorId);
-    var holds = guardHolds(pid);
-    if (!holds.length || cuffedBy(actorId) || carried(actorId) > 0) { return false; }
-    var last = Number(read(actorId, ISSUED_PROPERTY)) || 0;
-    if (Date.now() - last < ISSUE_EVERY_MS) { return false; }
-    if (!addItem(actorId, CUFFS_DESC, 1)) { return false; }
-    try { mp.set(actorId, ISSUED_PROPERTY, Date.now()); } catch (e) { clog('could not write the issue of', hex(actorId) + ':', e); }
-    tell(actorId, 'As Guard of ' + town(holds[0]) + ' you are issued a pair of Prisoner\'s Cuffs. ' +
-                  'Facing somebody within arm\'s reach, put the cuffs on from your pack to cuff them, and again to free them.');
-    clog('issued a pair of cuffs to', hex(actorId), '(profile ' + pid + ')');
-    return true;
-  }
-
   /*
-    THE PER-SESSION HOOK (the chargen tick's first sight of somebody, #1642).
-    A new session starts with no look at their pair yet, and a guard who is
-    not still waiting on their pass is issued theirs now; one who is waiting
-    is issued it when the pass is shown (passShown).
+    THE PER-SESSION HOOK (the chargen tick's first sight of somebody, #1642):
+    a new session starts with no look at their pair or their record yet.
   */
   function cameIn(actorId) {
     delete wornWas[actorId];
-    if (waiting(actorId)) { return false; }
-    return issue(actorId);
+    delete boundNow[actorId];
   }
   /* Gone from the world (the same tick's offline pass): nothing kept on them. */
   function wentOut(actorId) {
     delete wornWas[actorId];
+    delete boundNow[actorId];
   }
-  /*
-    Their join pass was shown (the dispatcher's /joinpass, on the change from
-    held to shown only, so the launcher's later passes do nothing here).
-  */
-  function passShown(pid) {
-    pid = Number(pid) || 0;
-    if (!pid) { return false; }
-    var on = [];
-    try { on = mp.get(0, 'onlinePlayers') || []; } catch (e) { clog('could not list who is online for the pass of profile', pid + ':', e); return false; }
-    for (var i = 0; i < on.length; i++) {
-      if (pidOf(on[i]) === pid) { return issue(on[i]); }
-    }
-    return false;
-  }
-  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
-  function guardOffice(actorId) {
-    return issue(actorId);
-  }
-
   /*
     The lines every client script starts with: step(what, f) runs one thing
     the game is asked to do, and one that throws is written to the game's
@@ -75264,14 +75296,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   } catch (e) {
     clog('the', USE_PROPERTY, 'property was made already, so its script is the last load\'s until a restart:', e);
   }
-  try {
-    mp.makeProperty(ISSUED_PROPERTY, {
-      isVisibleByOwner: false, isVisibleByNeighbors: false,
-      updateOwner: '', updateNeighbor: ''
-    });
-  } catch (e) {
-    clog('the', ISSUED_PROPERTY, 'property was made already (a reload):', e);
-  }
 
   /*
     ONE ENGINE EVENT, MORE THAN ONE GATE. A cuffed person's weapon, and a
@@ -75316,10 +75340,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   g.__thornswoodCuffs = {
     used: used, facing: facing, mayEquip: mayEquip, equipped: equipped, mayFree: mayFree,
     useScript: useScript, USE_PROPERTY: USE_PROPERTY, equipBefore: equipBefore, REACH: REACH,
-    mayLetGo: mayLetGo, issue: issue, cameIn: cameIn, wentOut: wentOut, passShown: passShown,
-    guardOffice: guardOffice, cuffedBy: cuffedBy,
+    mayLetGo: mayLetGo, cameIn: cameIn, wentOut: wentOut, cuffedBy: cuffedBy,
+    canFree: canFree, takeOff: takeOff,
     bindingHold: bindingHold, ownerScript: ownerScript, neighborScript: neighborScript,
-    CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY, ISSUE_EVERY_MS: ISSUE_EVERY_MS
+    CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY
   };
 })();
 // ==== end thornswood cuffs ====
@@ -89691,6 +89715,8 @@ module.exports = {
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
     // in the contracts block.
     var contracts = g.__thornswoodContracts;
+    // And whether it offers a guard "Take the cuffs off" (#10365).
+    var cuffs = g.__thornswoodCuffs;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
@@ -89736,6 +89762,8 @@ module.exports = {
         if (them.care) { w[them.id.toString(16)].t = 1; }
         // dn: they are down, and the prompt offers anybody Open their pack (#9546).
         if (them.down) { w[them.id.toString(16)].dn = 1; }
+        // cf: they are in cuffs, and you are a guard who may take them off (#10365).
+        if (cuffs && cuffs.canFree && cuffs.canFree(me.id, them.id)) { w[them.id.toString(16)].cf = 1; }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }

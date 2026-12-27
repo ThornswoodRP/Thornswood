@@ -2848,6 +2848,16 @@
       return;
     }
 
+    // Take the cuffs off, from the look prompt's key on a cuffed person
+    // (#10365). The work and every check are in the cuffs block.
+    if (word === '/uncuff') {
+      if (!needCharacter()) { return; }
+      var cuffsOff = g.__thornswoodCuffs;
+      if (!cuffsOff || !cuffsOff.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
+      cuffsOff.takeOff(actorId, parseInt(String(parts[1] || ''), 16) || 0);
+      return;
+    }
+
     // Furniture in a held building (#2679), from the inventory key, the
     // crosshair keys and the furniture panel's buttons. The work and every
     // check are in the furniture block; this only hands it the character.
