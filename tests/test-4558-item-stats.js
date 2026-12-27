@@ -1,7 +1,7 @@
 // test-4558-item-stats.js
 //
-// scripts/dev/Build-ItemStats.js reads what each item the item source table
-// names is, off the records: armour rating, type, slots and keywords; weapon
+// scripts/dev/Build-ItemStats.js reads what each item in the load order is,
+// off the records: armour rating, type, slots and keywords; weapon
 // damage, type, speed, reach and keywords; ammunition damage; and the weight
 // of anything.
 //
@@ -16,12 +16,12 @@
 //   a compressed record read the same as a plain one;
 //   an override in a later plugin wins, under the form id of the plugin that
 //     made the record;
-//   an item the source table does not name is not written, and one it names
-//     that no plugin has is listed as not found;
+//   every item is written, whether somebody can come to hold it or not;
 //   one of Update.esm's Creation Club records is left out (#479);
 //   no value is written anywhere;
-//   and the content build runs it as a step of the chain, after the source
-//     table it reads, and git ignores what it writes.
+//   and the content build runs it as a step of the chain, after the last
+//     plugin and reading no built table, so no change to the gamemode's source
+//     makes it stale (#9629), and git ignores what it writes.
 //
 // Nothing outside the temporary folder is written.
 const fs = require('fs');
@@ -98,7 +98,7 @@ try {
     grup('KYWD', [kywd(0x6bbe8, 'ArmorHeavy'), kywd(0x6c0ec, 'ArmorCuirass'), kywd(0x1e711, 'WeapTypeSword')]),
     grup('ARMO', [armo(0x12e49, 'ArmorIronCuirass', 2500, 30, 0x4, 1, [0x6bbe8, 0x6c0ec], true),
                   armo(0x13911, 'ArmorSteelCuirassA', 3100, 35, 0x4, 1, [0x6bbe8, 0x6c0ec, 0x00abcdef], false),
-                  armo(0x99999, 'ArmorNobodyAsked', 100, 1, 0x4, 0, [], false)]),
+                  armo(0x8a8a8, 'ArmorNobodyAsked', 100, 1, 0x4, 0, [], false)]),
     grup('WEAP', [weap(0x12eb7, 'IronSword', 7, 9, 1, 1, 1, [0x1e711])]),
     grup('AMMO', [ammo(0x1397d, 'IronArrow', 8, 0)]),
     grup('MISC', [misc(0x5ace4, 'IngotIron', 1)])
@@ -115,19 +115,13 @@ try {
   ]));
   const PLUGINS = path.join(TMP, 'plugins.txt');
   fs.writeFileSync(PLUGINS, '*Mod.esp\n');
-  const SOURCES = path.join(TMP, 'item-sources.json');
-  const named = ['12e49:Skyrim.esm', '13911:Skyrim.esm', '12eb7:Skyrim.esm', '1397d:Skyrim.esm', '5ace4:Skyrim.esm',
-                 '306d:Update.esm', '4242:Nowhere.esp'];
-  const items = {};
-  for (const d of named) { items[d] = { name: d, sources: [] }; }
-  fs.writeFileSync(SOURCES, JSON.stringify({ items: items }));
   const OUT = path.join(TMP, 'item-stats.json');
 
   const p = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-ItemStats.js'),
-    '--data', DATA, '--plugins', PLUGINS, '--sources', SOURCES, '--out', OUT], { encoding: 'utf8' });
+    '--data', DATA, '--plugins', PLUGINS, '--out', OUT], { encoding: 'utf8' });
   if (p.status !== 0) { console.log(p.stdout + p.stderr); }
   yes('the builder runs on a load order of six plugins', p.status === 0 && fs.existsSync(OUT));
-  const t = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : { items: {}, notFound: [] };
+  const t = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : { items: {} };
   const i = t.items;
   const iron = i['12e49:Skyrim.esm'] || {};
   yes('an armour carries its rating, type, slots and weight (and a compressed record reads the same)',
@@ -144,24 +138,27 @@ try {
     sword.reach === 1 && sword.weight === 9 && JSON.stringify(sword.keywords) === JSON.stringify(['WeapTypeSword']));
   yes('ammunition carries its damage', (i['1397d:Skyrim.esm'] || {}).damage === 8);
   yes('a misc item carries its weight', (i['5ace4:Skyrim.esm'] || {}).weight === 1);
-  yes('an item the source table does not name is not written', !i['99999:Skyrim.esm']);
-  yes('an item the table names that no plugin has is listed as not found',
-    Array.isArray(t.notFound) && t.notFound.indexOf('4242:Nowhere.esp') >= 0);
+  yes('an item nobody can come by is written too', (i['8a8a8:Skyrim.esm'] || {}).rating === 1 && Object.keys(i).length === 6);
   yes('Update.esm\'s Creation Club record is left out, and said',
     !i['306d:Update.esm'] && /1 of them Update\.esm's Creation Club records, left out/.test(p.stdout));
   yes('no value is written anywhere', !/"value"|999|777/.test(fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : 'value'));
 
   // The content build makes the table (#5191: nothing generated is committed),
-  // so the builder is a step of the chain, after the source table it reads,
-  // and what it writes is ignored by git like every other step's write.
+  // so the builder is a step of the chain, after the last plugin, whose items
+  // it reads as well, and git ignores what it writes like every other step's.
+  // It reads no table a step writes: item-sources.json comes from the
+  // gamemode's source, and a step that needs the game and read it would leave
+  // the build stale with every gamemode change (#9629).
   const chain = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), 'utf8'));
   const tools = chain.steps.map((s) => s.tool);
   const at = tools.indexOf('scripts/dev/Build-ItemStats.js');
   const step = chain.steps[at] || {};
-  yes('the chain runs the builder after item-sources.json is written, with the Data folder and the load order',
-    at > tools.indexOf('scripts/dev/Build-ItemSources.js') && tools.indexOf('scripts/dev/Build-ItemSources.js') >= 0 &&
-    step.data === '--data' && step.plugins === '--plugins' &&
+  const last = tools.indexOf('scripts/mods/Build-LastPlugin.py');
+  yes('the chain runs the builder after the last plugin is built, with the Data folder and the load order',
+    last >= 0 && at > last && step.data === '--data' && step.plugins === '--plugins' &&
     JSON.stringify(step.writes) === JSON.stringify(['game/data/item-stats.json']));
+  yes('and it reads no built table and none of the gamemode\'s source',
+    Array.isArray(step.reads) && step.reads.length === 0 && !step.uses && !step.readsBack);
   yes('and no longer sets it aside', !(chain.notInChain || {})['scripts/dev/Build-ItemStats.js']);
   yes('git ignores the table the build writes',
     fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/).indexOf('/game/data/item-stats.json') >= 0);

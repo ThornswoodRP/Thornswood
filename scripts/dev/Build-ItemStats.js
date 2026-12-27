@@ -1,10 +1,9 @@
 // Build-ItemStats.js
 //
-// Builds game\data\item-stats.json: for every item game\data\item-sources.json
-// names, what the records say it is. Its record type and weight for all of
-// them; the armour rating, armour type, body slots and keywords of armour;
-// the damage, weapon type, speed, reach and keywords of a weapon; the damage
-// of ammunition.
+// Builds game\data\item-stats.json: for every item in the load order, what the
+// records say it is. Its record type and weight for all of them; the armour
+// rating, armour type, body slots and keywords of armour; the damage, weapon
+// type, speed, reach and keywords of a weapon; the damage of ammunition.
 //
 // WHY. Issue #4558. What people craft is weighed against race crafts, the
 // Free Skyrim Trading Company's goods, and faction and quest items of the
@@ -35,19 +34,26 @@
 //   other DATA  uint32 value, float weight (MISC, INGR, SLGM, KEYM)
 // Value is not written: balance is never judged by gold.
 //
+// EVERY ITEM, NOT ONLY THE ONES SOMEBODY CAN GET. Which items somebody can
+// come to hold is item-sources.json, and that table is built from the
+// gamemode's source too. A step that needs the game and read it would go stale
+// with every gamemode change, and each one would wait for a new content build
+// on the box (#9629). So this reads the records and nothing built, and what
+// weighs one item against another joins the two tables by desc.
+//
 // UPDATE.ESM'S CREATION CLUB RECORDS ARE LEFT OUT, as Build-IngredientTable.js
 // says why (#479).
 //
 // Read only. It opens the plugins of the build and writes
 // game\data\item-stats.json. The content build runs it as a step of
-// scripts\mods\content-tables.json, right after Build-ItemSources.js writes
-// the table it reads, so the comparison reads the stats of the build it is
+// scripts\mods\content-tables.json, after Build-LastPlugin.py, whose plugin
+// overrides items too, so the comparison reads the stats of the build it is
 // part of (#5191: nothing generated is committed).
 //
 // Usage:
 //   node scripts\dev\Build-ItemStats.js
 //   node scripts\dev\Build-ItemStats.js --data "C:\Thornswood\Game\Data" --plugins "C:\path\to\plugins.txt"
-//   node scripts\dev\Build-ItemStats.js --sources <item-sources.json> --out <file>
+//   node scripts\dev\Build-ItemStats.js --out <file>
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -61,17 +67,12 @@ function opt(name, def) {
 const ROOT = path.join(__dirname, '..', '..');
 const DATA = opt('data', 'C:\\Thornswood\\Game\\Data');
 const OUT = opt('out', path.join(ROOT, 'game', 'data', 'item-stats.json'));
-const SOURCES = opt('sources', path.join(ROOT, 'game', 'data', 'item-sources.json'));
 const PLUGINS_TXT = opt('plugins', '');
 
 const CREATION = {};
 for (const local of Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'update-creation-club.json'), 'utf8')).records)) {
   CREATION[local.toLowerCase() + ':Update.esm'] = true;
 }
-
-// The items to read: every row of the item source table, by desc.
-const WANTED = {};
-for (const d of Object.keys(JSON.parse(fs.readFileSync(SOURCES, 'utf8')).items)) { WANTED[d.toLowerCase()] = d; }
 
 // The plugin list, the same default as Build-IngredientTable.js.
 function pluginsTxt() {
@@ -186,11 +187,11 @@ function walk(b, start, end) {
         keywordName[desc] = itemOf(type, rec).edid;
       } else if (CREATION[desc]) {
         creation++;
-      } else if (WANTED[desc.toLowerCase()]) {
+      } else {
         read++;
         const it = itemOf(type, rec);
         it.from = here.file;
-        items[WANTED[desc.toLowerCase()]] = it;
+        items[desc] = it;
       }
     }
     j += 24 + dataSize;
@@ -218,11 +219,10 @@ for (const d of Object.keys(items).sort()) {
   if (it.keywords) { it.keywords = it.keywords.map((kd) => { if (keywordName[kd]) { return keywordName[kd]; } unnamed++; return kd; }); }
   out[d] = it;
 }
-const missing = Object.values(WANTED).filter((d) => !out[d]).sort();
 
 console.log(order.length + ' plugins in the order, ' + read + ' item records read, ' +
             creation + ' of them Update.esm\'s Creation Club records, left out');
-console.log(Object.keys(out).length + ' of ' + Object.keys(WANTED).length + ' items found, ' +
+console.log(Object.keys(out).length + ' items, ' +
             unnamed + ' keyword(s) no plugin names');
 
 if (!Object.keys(out).length) {
@@ -231,10 +231,9 @@ if (!Object.keys(out).length) {
 } else if (!process.exitCode) {
   fs.writeFileSync(OUT, JSON.stringify({
     builtBy: 'scripts/dev/Build-ItemStats.js',
-    source: 'the item records of the plugins in load order, for every item game/data/item-sources.json names (#4558)',
+    source: 'the item records of the plugins in load order, every item (#4558)',
     readFrom: 'ARMO DNAM, DATA and BOD2; WEAP DATA and DNAM; AMMO DATA; the weight in each type\'s DATA; KWDA by its KYWD editor id',
     note: 'no value is kept: balance is what a thing takes to make or get plus its stats, never gold (22 Oct)',
-    notFound: missing,
     items: out
   }, null, 1) + '\n');
   console.log('wrote ' + OUT);
