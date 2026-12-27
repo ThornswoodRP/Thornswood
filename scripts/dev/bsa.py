@@ -86,7 +86,58 @@ def names(path):
         buf.close()
 
 
-def _read(buf, path, wanted_folder, names_only=False):
+def index(path):
+    """Where each file of the archive lies, as {'folder/name': (size, offset)},
+    with the archive's version and flags, and none of the data: for reading
+    one file at a time with read_one (#4673: the station builder reads each
+    model near a station, and inflating whole folders of meshes in pure
+    Python for one model each would take far longer than the measure)."""
+    with open(path, 'rb') as fh:
+        buf = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+    try:
+        return _read(buf, path, None, entries_only=True)
+    finally:
+        buf.close()
+
+
+def read_one(path, idx, key):
+    """One file's bytes, by the index index(path) gave, or None when the
+    archive has no such file. key is 'folder/name' as index gives it."""
+    version, flags, files = idx
+    got = files.get(key.replace('\\', '/').lower())
+    if got is None:
+        return None
+    with open(path, 'rb') as fh:
+        buf = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+    try:
+        return _data(buf, path, version, flags, key, got[0], got[1])
+    finally:
+        buf.close()
+
+
+def _data(buf, path, version, flags, what, size, foff):
+    compressed = bool(flags & FLAG_COMPRESSED)
+    if size & INVERT_COMPRESSION:
+        compressed = not compressed
+    n = size & SIZE_MASK
+    q = foff
+    if flags & FLAG_EMBEDDED_NAMES:
+        embedded = buf[q]
+        q += 1 + embedded
+        n -= 1 + embedded
+    if compressed:
+        original = struct.unpack_from('<I', buf, q)[0]
+        if version >= 105:
+            data = lz4_frame(buf[q + 4:q + n])
+        else:
+            data = zlib.decompress(buf[q + 4:q + n])
+        if len(data) != original:
+            raise ValueError('%s inflated to the wrong size' % what)
+        return data
+    return buf[q:q + n]
+
+
+def _read(buf, path, wanted_folder, names_only=False, entries_only=False):
     if len(buf) < HEADER or buf[:4] != b'BSA\x00':
         raise ValueError('%s is not a BSA' % path)
     (version, offset, flags, folder_count, file_count,
@@ -135,30 +186,15 @@ def _read(buf, path, wanted_folder, names_only=False):
     if names_only:
         return ['%s/%s' % (folder.replace('\\', '/').lower(), fname.lower())
                 for (folder, _size, _foff, _take), fname in zip(order, names)]
+    if entries_only:
+        return (version, flags, {'%s/%s' % (folder.replace('\\', '/').lower(), fname.lower()): (size, foff)
+                                 for (folder, size, foff, _take), fname in zip(order, names)})
 
     for (folder, size, foff, take), fname in zip(order, names):
         if not take:
             continue
-        compressed = bool(flags & FLAG_COMPRESSED)
-        if size & INVERT_COMPRESSION:
-            compressed = not compressed
-        n = size & SIZE_MASK
-        q = foff
-        if flags & FLAG_EMBEDDED_NAMES:
-            embedded = buf[q]
-            q += 1 + embedded
-            n -= 1 + embedded
-        if compressed:
-            original = struct.unpack_from('<I', buf, q)[0]
-            if version >= 105:
-                data = lz4_frame(buf[q + 4:q + n])
-            else:
-                data = zlib.decompress(buf[q + 4:q + n])
-            if len(data) != original:
-                raise ValueError('%s/%s inflated to the wrong size' % (folder, fname))
-        else:
-            data = buf[q:q + n]
-        out['%s/%s' % (folder.replace('\\', '/').lower(), fname.lower())] = data
+        out['%s/%s' % (folder.replace('\\', '/').lower(), fname.lower())] = _data(
+            buf, path, version, flags, '%s/%s' % (folder, fname), size, foff)
     return out
 
 

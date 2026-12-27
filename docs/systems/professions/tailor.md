@@ -63,8 +63,8 @@ without its mark until that is fixed in the fork.
 
 ## What you are handed
 
-1 in Agility (+2 speed) and 1 in Efficiency (-3 spell cost, only in
-schools you hold). The half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Where this is
 

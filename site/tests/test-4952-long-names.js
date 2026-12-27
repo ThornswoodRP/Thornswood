@@ -12,12 +12,12 @@
 
   Against a copy of the site in a scratch folder on a spare port:
     A  a gallery picture with a 109-character name ending in .png is taken,
-       queued and saved under a name that still ends in .png and keeps the
-       name's start, at most 90 characters after the site's stamp;
+       queued and saved as shot.png after the site's stamp, since the
+       gallery keeps no name it was sent with (#7890);
     B  a hub upload with a long .txt name is saved ending in .txt;
-    C  a short name is saved as it was sent, and a long name whose only dot
-       is near its start (so its "extension" is longer than the cap) is cut
-       whole and still refused by the gallery, as before.
+    C  a short hub name is saved as it was sent, and a long name whose only
+       dot is near its start (so its "extension" is longer than the cap) is
+       still refused by the gallery, as before.
 
   Nothing leaves the machine. The scratch folder is removed at the end.
 */
@@ -110,8 +110,7 @@ const kept = (saved) => String(saved || '').replace(/^\d{8}-\d{4}-[0-9a-f]{12}-/
     yes('it is taken (' + r.status + ')', r.status === 200 && !!g, r.body);
     yes('and queued, its file saved', !!g && queued().indexOf(g) >= 0 && fs.existsSync(path.join(UPDIR, g)));
     yes('under a name that still ends in .png (' + g + ')', /\.png$/.test(String(g)));
-    yes('keeping the start of the name, at most 90 characters (' + kept(g).length + ')',
-        kept(g).length <= 90 && kept(g).indexOf('Screenshot of the long hall') === 0);
+    yes('which is shot.png, since the gallery keeps no name it was sent with (#7890)', kept(g) === 'shot.png');
 
     console.log('\nB. a hub upload with a long name:');
     const longText = 'server log from the evening of the twenty seventh with the crash and everything after it as well.txt';
@@ -121,9 +120,9 @@ const kept = (saved) => String(saved || '').replace(/^\d{8}-\d{4}-[0-9a-f]{12}-/
     yes('and saved ending in .txt (' + h + ')', /\.txt$/.test(String(h)) && kept(h).length <= 90 && kept(h).indexOf('server log from') === 0 && files().indexOf(h) >= 0);
 
     console.log('\nC. names the cut leaves as they were:');
-    r = await submit('Screenshot 2026-10-30 214512.png');
-    yes('a short name is saved as it was sent (' + (r.json && r.json.name) + ')',
-        r.status === 200 && kept(r.json && r.json.name) === 'Screenshot 2026-10-30 214512.png', r.body);
+    r = await hub('server log 2026-10-30.txt');
+    yes('a short hub name is saved as it was sent (' + (r.json && r.json.name) + ')',
+        r.status === 200 && kept(r.json && r.json.name) === 'server log 2026-10-30.txt', r.body);
     r = await submit('a.' + 'b'.repeat(120));
     yes('a long name whose only dot is near its start is still refused as the wrong kind (' + r.status + ')', r.status === 415, r.body);
   } catch (e) {

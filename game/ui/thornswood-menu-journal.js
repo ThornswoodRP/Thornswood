@@ -404,6 +404,12 @@
       }
     };
   }
+  /* The two lists, and the page beside them down to the foot of the menu. */
+  function open() {
+    var d = el('div', 'cols jbook');
+    Array.prototype.forEach.call(arguments, function (part) { d.appendChild(Array.isArray(part) ? K.box('col', part) : part); });
+    return d;
+  }
   function view() {
     var j = facts();
     if (!j) { K.show(K.none('Waiting for the server.')); return; }
@@ -435,7 +441,7 @@
     }).concat(list === 'mine' && all.length < max.journals ? [sideRow('+ New journal', false, function () { ask({books: all.length}, '/journal new Journal'); })] : []));
     var bottom = el('span', 'faint'); bottom.setAttribute('data-jfoot', '');
     if (kept) trouble = 'Not saved';
-    if (!book) { if (!kept) { paper = null; paperOf = ''; } K.show(bar, K.beside({fixed: 190, parts: [side]}, kept ? [paper, K.line(bottom)] : [K.none(list === 'mine' ? 'No journals yet' : 'Nobody has shared one')])); foot(); return; }
+    if (!book) { if (!kept) { paper = null; paperOf = ''; } K.show(bar, open(side, kept ? [paper, pageFoot(bottom)] : [K.none(list === 'mine' ? 'No journals yet' : 'Nobody has shared one')])); foot(); return; }
 
     if (page) setPaper(book, page, write); else if (!kept) { paper = null; paperOf = ''; titleBox = null; }
     var pages = K.box('side', book.pages.map(function (p, i) {
@@ -447,8 +453,9 @@
       !kept && (book.mine || book.whole && mayWrite(book, null)) && book.pages.length + (book.others || 0) < max.pages ? [sideRow('+ New page', false, function () {
         ask({book: book.key, pages: book.pages.length}, '/journal-write-v1 ' + JSON.stringify([book.key, '', 'New page', '']));
       })] : []));
-    K.show(bar, K.beside({fixed: 190, parts: [side]}, {fixed: 170, parts: [pages]}, page ? [write ? tools(book, page) : null, paper,
-      K.line(bottom, null, el('span', 'faint', 'Page ' + (book.pages.indexOf(page) + 1) + ' of ' + book.pages.length + ' \u00b7 ' + max.pages + ' at most'))] : kept ? [paper, K.line(bottom)] : [K.none('No pages yet')]));
+    pages.style.width = '170px';
+    K.show(bar, open(side, pages, page ? [write ? tools(book, page) : null, paper,
+      pageFoot(bottom, null, el('span', 'faint', 'Page ' + (book.pages.indexOf(page) + 1) + ' of ' + book.pages.length + ' \u00b7 ' + max.pages + ' at most'))] : kept ? [paper, pageFoot(bottom)] : [K.none('No pages yet')]));
     if (hadPaper && paper) putBack();
     hadPaper = false;
     foot();
@@ -458,15 +465,15 @@
     }
   }
 
-  K.css(['.side{width:auto;display:flex;flex-direction:column;gap:2px}',
-    '.side>button,.side>label{display:block;box-sizing:border-box;width:100%;margin:0;padding:6px 10px;border:0;border-radius:var(--round);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}',
-    '.side>.on{background:var(--accsoft);color:var(--bright);box-shadow:inset 2px 0 0 var(--acc)}', '.side>label.on{display:flex;align-items:center;gap:4px;cursor:text}',
-    '.side>label input{flex:1;width:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit}', '.side .faint{font-size:12px}', '.side .under{display:block}', '.side .lbl{padding:8px 10px 2px}',
+  function pageFoot() { var d = K.line.apply(null, arguments); d.style.minHeight = '0'; return d; }
+  K.css(['.side>button{overflow-wrap:anywhere}',
+    '.side>label{display:flex;align-items:center;gap:4px;box-sizing:border-box;padding:8px 12px;border-radius:max(2px,calc(var(--round) - 2px));background:var(--accsoft);box-shadow:inset 2px 0 0 var(--acc);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);cursor:text}',
+    '.side>label input{flex:1;width:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit}', '.side .faint{font-size:12px}', '.side .under{display:block}', '.side .lbl{padding:12px 12px 4px}',
     '.jtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
-    '.jt{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;margin:0;padding:0 7px;border:1px solid var(--line);border-radius:4px;background:none;color:var(--bright);font:12px var(--font);cursor:pointer}',
-    '.jt.sw{min-width:20px;width:20px;height:20px;padding:0;border-radius:50%}', '.jsep{width:1px;height:20px;margin:0 4px;background:var(--line2)}', '.jpick{width:auto;min-height:26px;height:26px;padding:0 6px;font-size:12px}',
-    '.jpaper{box-sizing:border-box;min-height:300px;margin:8px 0;padding:16px 20px;border:1px solid rgba(110,80,35,.4);border-radius:var(--round);background:#efe3c3;color:#2b2010;font:14px/1.5 Georgia,serif;white-space:pre-wrap;outline:none;overflow-wrap:anywhere}',
-    '.jpaper.ro{background:#e8dcbc;cursor:default}', '.jpaper p{margin:0 0 8px;color:inherit;font-size:inherit}', '.jpaper h2{margin:0 0 8px;color:inherit;font:400 20px/1.3 Georgia,serif}', '.jpaper h3{margin:0 0 6px;color:inherit;font:700 16px/1.3 Georgia,serif}',
+    '.jt{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;margin:0;padding:0 7px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:none;color:var(--bright);font:12px var(--font);cursor:pointer}',
+    '.jt.sw{min-width:18px;width:18px;height:18px;padding:0;border-radius:50%}', '.jsep{width:1px;height:20px;margin:0 4px;background:var(--line)}',
+    '.jbook{flex:1;align-items:stretch}', '.jpaper{flex:1;box-sizing:border-box;min-height:300px;padding:16px 18px;border:1px solid rgba(110,80,35,.4);border-radius:var(--round);background:#efe3c3;color:#2b2010;font:14px/1.65 Georgia,serif;white-space:pre-wrap;outline:none;overflow-wrap:anywhere}',
+    '.jpaper.ro{background:#e8dcbc;cursor:default}', '.jpaper p{margin:0 0 8px;color:inherit;font-size:inherit}', '.jpaper h2{margin:0 0 8px;color:inherit;font:400 20px/1.65 Georgia,serif}', '.jpaper h3{margin:0 0 6px;color:inherit;font:700 16px/1.65 Georgia,serif}',
     '.jpaper ul,.jpaper ol{margin:0 0 8px 22px;padding:0}', '.jpaper li{display:list-item;margin:0;list-style:inherit}', '.jpaper ul{list-style:disc}', '.jpaper ol{list-style:decimal}',
     '.jpaper blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid #8a5a12;color:#5a4526}', '.jpaper hr{height:0;margin:8px 0;border:0;border-top:1px solid rgba(110,80,35,.4)}',
     '.jpaper b{font-weight:700}', '.jpaper i{font-style:italic}',

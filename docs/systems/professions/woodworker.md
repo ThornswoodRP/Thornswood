@@ -25,8 +25,8 @@ a fire, and you within 300 of them in the same cell.
 
 ## What you are handed
 
-1 in Endurance (+10 stamina) and 1 in Burden (+15 carry). The half
-places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Where this is
 

@@ -712,7 +712,7 @@ function world(opts) {
       out.thornswoodChargen = { stage: 'done', at: 1, destination: r.town || 'whiterun' };
       out.thornswoodPurse = 1;   // the forty gold every character is handed once, already in the pack
       out.thornswoodCharacter = Object.assign({ v: 1, cls: r.cls || null, prof: prof, half: half, schools: [],
-        ranks: ranks, taught: [], spells: null, tree: {}, points: 0, work: {}, placed: {} }, r.character || {});
+        ranks: ranks, taught: [], spells: null, tree: {}, points: 0, work: {}, settled: { took: 0, gave: 0 } }, r.character || {});
     }
     delete r.profileId; delete r.name; delete r.cell; delete r.pos; delete r.angle; delete r.inventory;
     delete r.finished; delete r.town; delete r.prof; delete r.half; delete r.rank; delete r.cls; delete r.character;
@@ -1478,7 +1478,22 @@ function world(opts) {
       if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
     });
   }
+  /*
+    A world that is done is over (#10087). done() takes the process back to
+    the folder the harness started in, which is the checkout's root when a
+    harness runs from there, and deletes this world's folder; the gamemode
+    writes its logs by relative names, so anything of it that ran after that
+    would write into the checkout. A harness whose gamemode did not load ends
+    its checks with t.done(w), and every use of the world after that (a boot,
+    a restart, a reload, the clock, an event or the server object) stops the
+    harness here, saying why, instead of running the gamemode there.
+  */
+  let over = '';
+  function alive(what) {
+    if (over) { throw new Error('the stand-in world is done (' + over + '), so it cannot ' + what); }
+  }
   function boot() {
+    alive('boot');
     declareEmotePowers();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
@@ -1572,6 +1587,7 @@ function world(opts) {
   }
   /* The clock moved on by ms, every timer due in it run in order. */
   w.run = function (ms) {
+    alive('run its clock');
     const end = clock + (ms || 0);
     for (;;) {
       const timers = proc.timers;
@@ -1612,18 +1628,20 @@ function world(opts) {
   w.boot = function () { boot(); return w.loaded(); };
   w.loaded = function () { return proc && !proc.err; };
   w.loadError = function () { return proc && proc.err ? (proc.err.stack || String(proc.err)) : ''; };
-  w.box = function () { return proc.box; };
+  w.box = function () { alive('hand out its gamemode\'s scope'); return proc.box; };
   w.timers = function () { return Array.from(proc.timers, t => ({ every: t.every || 0, at: t.at })); };
-  w.mp = function () { return proc.box.mp; };
+  w.mp = function () { alive('hand out its server object'); return proc.box.mp; };
   w.propertyDefinition = function (name) { return copy(propertyDefinitions.get(name)); };
   /* The gamemode deployed again while the server runs: same process, same mp. */
   w.reload = function () {
     // gamemodeLoad.ts clears the native registrations before reloading.
+    alive('reload');
     made = new Set(); madeVisible = new Set(); madeNeighbors = new Set(); propertyDefinitions = new Map();
     proc.err = null; load(); return w.loaded();
   };
   /* The server stopped and started: a new process, the change forms through JSON. */
   w.restart = function () {
+    alive('restart');
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
     // valueAdds and hitMods are kept in the server's memory only (#8416, #9823).
     for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; delete row.hitMods; }
@@ -1637,6 +1655,7 @@ function world(opts) {
   // ------------------------------------------------------------ events --
   /* One event, as OnMpApiEvent hands it over. Answers true when allowed. */
   function fire(name, args, extra) {
+    alive('send ' + name);
     const f = proc.box.mp[name];
     saw(0, 'event', name, copy(args));
     if (typeof f !== 'function') { return true; }
@@ -1656,6 +1675,7 @@ function world(opts) {
 
   /* A person comes in through the login (thornswoodLogin.ts). Answers whether they were handed over. */
   w.arrive = function (actorId) {
+    alive('let somebody in');
     actorId = actorId >>> 0;
     const row = store.get(actorId);
     if (!row) { throw new Error('no such character ' + actorId.toString(16)); }
@@ -2098,6 +2118,7 @@ function world(opts) {
   /* Lines the gamemode logged that match re. */
   w.logged = function (re) { return w.log.filter(function (l) { return re.test(l); }); };
   w.done = function () {
+    if (!over) { over = w.loaded() ? 'its checks ended' : 'its gamemode did not load'; }
     process.chdir(START);
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   };

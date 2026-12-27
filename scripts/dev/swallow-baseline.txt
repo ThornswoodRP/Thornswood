@@ -191,7 +191,7 @@ Presence.cs 2
 Roster.cs 3
 Shell.cs 6
 ShellChars.cs 1
-SkyMp.cs 2
+SkyMp.cs 1
 Steam.cs 1
 SteamUpdates.cs 4
 Swap.cs 1
@@ -402,7 +402,7 @@ game\ui\thornswood-party.js 5
 game\ui\thornswood-preserve.js 2
 game\ui\thornswood-repair.js 2
 game\ui\thornswood-ride.js 2
-game\ui\thornswood-select.js 8
+game\ui\thornswood-select.js 7
 game\ui\thornswood-settings.js 1
 game\ui\thornswood-ship.js 2
 game\ui\thornswood-stall.js 2
