@@ -1388,15 +1388,16 @@
     The ledger stays the record. A chest rolls its pile the first time it is
     opened after its rest, and keeps it in its reservation as what is left
     (left); a body's drop is rolled at death and kept the same way. A press
-    puts what is left into the chest itself, or into the window that stands
-    beside the body, and lets Skyrim open it (pack-window.ts). A chest with
+    shows what is left in the chest itself, or in the window that stands
+    beside the body, and lets Skyrim open it (pack-window.ts), for as many
+    people at once as press it. A chest with
     nothing left opens empty and says when it fills again; once its rest has
     passed, the next open rolls afresh and what was left of the old roll goes
     with it. A body keeps what is left until it stands back up (onStand).
 
     Each take is asked of reserve below before the engine moves it, and is
     written in the ledger first. So a server that stops between the two has
-    the ledger saying it is gone, and the next press puts in what the ledger
+    the ledger saying it is gone, and the next press shows what the ledger
     says and no more.
 
     The tier 1 runs (#8103) are counted at the take, since a take is what
@@ -1416,11 +1417,26 @@
   function tookFrom(entry, actorId) {
     return !!entry && Array.isArray(entry.takers) && entry.takers.indexOf(Number(actorId) >>> 0) >= 0;
   }
-  /* What is left as goods to put in a container: gold and each item, by its record. */
-  function goodsOf(left) {
-    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; });
+  /*
+    What is left, as pack-window.ts shows it: gold and each item as a stack,
+    and the hook that answers a take of one. The engine moves only what
+    reserve wrote down as theirs.
+  */
+  function shownFor(actorId, look, left) {
+    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; }), descs = {};
     if (left.gold > 0) { goods.unshift({ desc: GOLD_DESC, count: left.gold }); }
-    return goods;
+    return {
+      stacks: goods.map(function (it) {
+        var baseId = idOf(it.desc);
+        descs[baseId] = it.desc;
+        return { baseId: baseId, count: it.count };
+      }).filter(function (stack) { return stack.baseId; }),
+      take: function (entry, count) {
+        var done = reserve(actorId, look, descs[entry.baseId], count);
+        if (done.line) say(actorId, done.line);
+        return done.ok ? undefined : false;
+      }
+    };
   }
 
   /*
@@ -1496,47 +1512,24 @@
     return { ok: true, line: lines.join(' ') };
   }
 
-  /* The hook a press leaves with what it filled: the engine moves only what reserve wrote down. */
-  function taking(actorId, look) {
-    return function (desc, count) {
-      var done = reserve(actorId, look, desc, count);
-      if (done.line) say(actorId, done.line);
-      return done.ok ? undefined : false;
-    };
-  }
-
-  /* What a press on a chest found, until the press has been past the food and wear clocks (fill). */
-  var found = null;
-  /* What is left goes into the chest, last thing before the press goes on to the engine. */
-  function fill(actorId, refrId) {
-    var f = found;
-    found = null;
-    if (!f || f.actorId !== actorId || f.look.refrId !== refrId) return;
-    if (f.look.title) packWindow().title(refrId, f.look.title);
-    packWindow().show(refrId, actorId, goodsOf(f.left), { take: taking(actorId, f.look) });
+  /* What is left is shown in the chest as Skyrim opens it for this person. */
+  function showChest(actorId, look, left) {
+    if (look.title) packWindow().title(look.refrId, look.title);
+    var shown = shownFor(actorId, look, left);
+    packWindow().show(look.refrId, actorId, shown.stacks, { take: shown.take });
   }
   function packWindow() { return g.__thornswoodPackWindow; }
 
   /*
     Called when a container is pressed. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
-    which fill puts in it when the press is about to go on. Answers true to
+    which showChest has Skyrim show in it (pack-window.ts). Answers true to
     hold the press, and null to let it go on, with loot or with none.
   */
   function onChest(actorId, refrId) {
-    found = null;
     if(!active || !ledger) return null;
     if (!actorId || !refrId) return null;
     if (refrId >= 0xff000000) return null;
-    // Somebody has it open: nothing is changed under them, and Skyrim opens
-    // it for one person at a time.
-    if (packWindow().heldByAnother(refrId, actorId)) {
-      say(actorId, 'Somebody else is looking in it.');
-      return true;
-    }
-    // What the last person did not take is the ledger's again, whatever this
-    // press is answered with.
-    packWindow().unshow(refrId);
     try {
       var actorState=mp.getNpcAIState(actorId);
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
@@ -1626,7 +1619,7 @@
         return null;
       }
       look.at = prior.at;
-      found = { actorId: actorId, look: look, left: left };
+      showChest(actorId, look, left);
       return null;
     }
     if (run && run.kind === 'had') {
@@ -1667,7 +1660,7 @@
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
     if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
-    found = { actorId: actorId, look: look, left: leftOf(next.entries[reference]) };
+    showChest(actorId, look, leftOf(next.entries[reference]));
     try {
       console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
     } catch (e7) { /* logging is not the roll */ }
@@ -2024,19 +2017,14 @@
     // It could not be placed (pack-window.ts said why in the log).
     if (!packWindow().isWindow(idOf(prior.window))) return 'That did not work. Tell staff with /helpme.';
     var look = { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', word: 'body', at: prior.at };
-    var take = taking(actorId, look), descs = {};
-    var stacks = goodsOf(leftOf(prior)).map(function (it) {
-      var baseId = idOf(it.desc);
-      descs[baseId] = it.desc;
-      return { baseId: baseId, count: it.count };
-    });
-    var opened = packWindow().openWindow(idOf(prior.window), refrId, actorId, stacks, {
-      take: function (entry, count) { return take(descs[entry.baseId], count); },
+    var shown = shownFor(actorId, look, leftOf(prior));
+    packWindow().openWindow(idOf(prior.window), refrId, actorId, shown.stacks, {
+      take: shown.take,
       put: function () { say(actorId, 'Nothing can be left on a body.'); return false; }
     });
     // The window is the answer: nothing is said, and the press on the body
     // itself goes on to the engine, which opens nothing there.
-    return opened ? '' : 'Somebody else is searching this body.';
+    return '';
   }
 
   /*
@@ -2280,7 +2268,6 @@
     shutdown:function(){active=false;},
     rollBody: rollBody,
     onChest: onChest,
-    fill: fill,
     bossesIn: bossesIn,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,

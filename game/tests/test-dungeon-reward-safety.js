@@ -9,7 +9,7 @@ let ledger={version:1,entries:{}},clock=1000000000000,brokenSave=false,payments=
 const storage={load:()=>JSON.parse(JSON.stringify(ledger)),save:next=>{
   if(brokenSave)throw new Error('disk unavailable');ledger=JSON.parse(JSON.stringify(next));}};
 let cell='371de:Skyrim.esm',distance=20,dead=false,human=true;
-// The chest, 2: the goods stand in it, and the engine moves what the block lets go (#10249).
+// The chest, 2, holds nothing: it shows what the ledger has, and the engine moves what the block lets go (#10249).
 const chest={baseDesc:'100:Skyrim.esm',inventory:{entries:[]}},ids={};
 const engine=packWindow.engine({2:chest},()=>2,()=>'');
 const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
@@ -17,16 +17,16 @@ const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
   STAFF_DATA:{'dungeon-tiers.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-tiers.json'),'utf8'))},
   createPrivateEconomyLedger:()=>storage,idOf:d=>{const desc=String(d);if(!ids[desc])ids[desc]=Object.keys(ids).length+100;return ids[desc];},guard:(n,f)=>f,
   withinResourceReach:()=>distance<=400,
-  mp:standInEngine({getServerSettings:()=>({thornswoodServer:channel}),makeProperty(){},getDescFromId:id=>Object.keys(ids).find(d=>ids[d]===id)||id.toString(16)+':Skyrim.esm',getIdFromDesc:d=>ctx.idOf(d),
+  mp:engine.around(standInEngine({getServerSettings:()=>({thornswoodServer:channel}),makeProperty(){},getDescFromId:id=>Object.keys(ids).find(d=>ids[d]===id)||id.toString(16)+':Skyrim.esm',getIdFromDesc:d=>ctx.idOf(d),
     getNpcAIState:()=>({isHuman:human,profileId:human?1:0,isDead:dead,isDisabled:false}),
     get:(id,key)=>key==='worldOrCellDesc'?cell:id===2?chest[key]:undefined,
     set(id,key,v){assert.equal(id,2,'only the chest is written, never a pack');chest[key]=v;},
-    lookupEspmRecordById:()=>({record:{fields:[{type:'EDID',data:Array.from(Buffer.from('TreasureChestLarge\0'))}]}})}),say(){}};
-function reload(){vm.createContext(ctx);vm.runInContext(block,ctx);return ctx.__thornswoodDungeonLoot;}
-// A press fills the chest and everything is taken out of it; a look alone moves nothing. Answers what was there, or null.
-function press(svc,actor,ref){if(svc.onChest(actor,ref)===true)return null;svc.fill(actor,ref);return chest.inventory.entries.length?chest.inventory.entries.slice():null;}
-function takeAll(actor){const all=chest.inventory.entries.map(e=>({...e}));
-  const moved=all.filter(e=>engine.take(ctx.__thornswoodPackWindow,2,actor,e.baseId,e.count)).length;if(moved)payments++;return moved===all.length;}
+    lookupEspmRecordById:()=>({record:{fields:[{type:'EDID',data:Array.from(Buffer.from('TreasureChestLarge\0'))}]}})})),say(){}};
+function reload(){vm.createContext(ctx);vm.runInContext(block,ctx);engine.windows=ctx.__thornswoodPackWindow;return ctx.__thornswoodDungeonLoot;}
+// A press shows what is left and everything is taken out of it; a look alone moves nothing. Answers what was there, or null.
+function press(svc,actor,ref){engine.press(ref,actor);if(svc.onChest(actor,ref)===true)return null;const seen=engine.sees(ref,actor);return seen.length?seen:null;}
+function takeAll(actor){const all=engine.sees(2,actor);
+  const moved=all.filter(e=>engine.take(2,actor,e.baseId,e.count)).length;if(moved)payments++;return moved===all.length;}
 function pay(svc,actor,ref){const shown=press(svc,actor,ref);if(shown)takeAll(actor);return shown;}
 let service=reload();
 brokenSave=true;assert.equal(pay(service,1,2),null);assert.equal(payments,0,'A failed durable reservation cannot mint a reward');
@@ -41,9 +41,9 @@ clock+=31*60000;distance=401;assert.equal(pay(service,1,2),null);assert.equal(pa
 distance=20;dead=true;assert.equal(pay(service,1,2),null);dead=false;
 human=false;assert.equal(pay(service,1,2),null);human=true;
 assert.equal(payments,1,'Out-of-reach, dead and NPC activators cannot receive rewards');
-// The server stops between a take's ledger line and the engine's move: the chest still has the goods, the ledger has none.
-assert.ok(press(service,1,2));const still=JSON.stringify(chest);assert.ok(takeAll(1));payments--;Object.assign(chest,JSON.parse(still));
-service=reload();assert.equal(takeAll(1),false,'What is in it is not taken before a press asks the ledger');
+// The server stops between a take's ledger line and the engine's move: the ledger has them gone.
+assert.ok(press(service,1,2));const seen=engine.sees(2,1);assert.ok(takeAll(1));payments--;
+service=reload();ctx.mp.set(2,'goodsShown',{actor:1,entries:seen});assert.equal(takeAll(1),false,'What a window still shows is not taken before a press asks the ledger');
 assert.equal(pay(service,1,2),null);assert.equal(payments,1,'An uncertain move is not replayed');
 clock+=31*60000;assert.ok(pay(service,1,2));assert.equal(payments,2,'The next legitimate return may pay');
 ledger.entries['4:Skyrim.esm']={at:clock,legacy:true};

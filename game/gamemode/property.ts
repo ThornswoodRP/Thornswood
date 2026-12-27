@@ -4612,7 +4612,7 @@
     return { stacks: stacks, byKey: byKey, gold: gold.map(function (row) { return row.n; }) };
   }
 
-  /* E on the box. Answers whether the press goes on, so that Skyrim opens it. */
+  /* E on the box, which Skyrim then opens. */
   function openBox(boxRef, actorId, profileId, hold) {
     var windows = g.__thornswoodPackWindow;
     var held = boxStacks(hold, actorId, profileId);
@@ -4620,16 +4620,15 @@
     function tell(line) { if (line) { say(actorId, line); } }
     // What the window holds follows what was done, never what was asked.
     function moved(entry, done, by) {
-      if (done.n) { windows.adjust(boxRef, entry, by * done.n); }
+      if (done.n) { windows.adjust(boxRef, actorId, entry, by * done.n); }
       tell(done.line);
       return false;
     }
-    var opened = windows.fill(boxRef, actorId, held.stacks, {
+    windows.show(boxRef, actorId, held.stacks, {
       take: function (entry, count) { return moved(entry, boxTaken(hold, actorId, profileId, held, into, entry, count), -1); },
       put: function (entry, count) { return moved(entry, boxPut(actorId, into, entry, count), 1); },
       closed: function () { boxClosed(hold, actorId, profileId, into); }
     });
-    if (!opened) { tell('Somebody else is at the drop box.'); return false; }
     var owes = rentOwedBy(profileId).reduce(function (sum, row) {
       return sum + (Number((row.before ? arrearsRow(row.building, profileId) : claims[row.building].rent).owed) || 0);
     }, 0);
@@ -4638,7 +4637,6 @@
       tell('You owe ' + [owes ? owes + ' gold of rent' : '', tax ? tax + ' gold of tax' : ''].filter(Boolean).join(' and ') +
            '. Gold you put in the box pays it.');
     }
-    return true;
   }
 
   /*
@@ -7990,7 +7988,8 @@
         return 'board';
       }
       if ((Number(b.boxRef) >>> 0) === id) {
-        return openBox(id, actorId, pid, hold) ? 'box' : 'box held';
+        openBox(id, actorId, pid, hold);
+        return 'box';
       }
     }
     return '';

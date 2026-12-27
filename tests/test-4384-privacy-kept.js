@@ -57,7 +57,6 @@ const MARKS = 'marks that say a step was already done';
 const KEPT = {
   thornswoodCarcassView: { page: PANELS },
   thornswoodDelves: { page: 'the quests you finished' },
-  thornswoodShownLoot: { not: 'a dungeon chest, the loot in it that a run\'s record counts (pack-window.ts)' },
   thornswoodDungeonRune: { page: PANELS },
   thornswoodLegend: { page: 'titles and renown' },
   thornswoodEmoteSlots: { page: 'your emote wheel' },

@@ -433,14 +433,11 @@ const WRITERS = {
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
   'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
-  // Skyrim's own window on the server's records (#10249). What is written here is a
-  // container, never a pack, and nothing leaves it that its record has not let go of:
-  // the checks on takeShown, onTake and reserve below.
-  'pack window/show': [1, 'what is left of a dungeon chest\'s roll in the ledger, put into that chest as it is opened'],
-  'pack window/unshow': [1, 'only takes away what show put in and nobody took'],
-  'pack window/fill': [1, 'what a drop box or a body\'s ledger entry holds, shown in a container whose every take is asked of that record'],
-  'pack window/adjust': [1, 'the same window after a take or a put its record has answered'],
-  'pack window/closed': [1, 'empties the window as it shuts'],
+  // Skyrim's own window on the server's records (#10249). goodsShown is no pack, but the
+  // engine puts what it names in one when the record behind it says yes: the checks on
+  // onTake and reserve below.
+  'pack window/show': [1, 'what a dungeon chest, a body or a drop box shows one person: every take of it is asked of the ledger or the box\'s record first'],
+  'pack window/adjust': [1, 'the same after a take or a put its record has answered'],
   'spoils/purse': [1, 'THE MINT: forty gold a character, no more characters paid than the account has slots'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
   'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
@@ -459,8 +456,9 @@ const writes = {};
 {
   // A pack is written by mp.set of 'inventory', by mp.setInventoriesTogether
   // (both packs, #5814), or by a call to the trade block's bothPacks, which
-  // makes that one and is counted where it is called.
-  const res = [/\bmp\.set\(\s*[^,()]+,\s*(['"])inventory\1/g, /\bmp\.setInventoriesTogether\(/g,
+  // makes that one and is counted where it is called. goodsShown is what the engine
+  // may put in a pack from a container's window (#10249).
+  const res = [/\bmp\.set\(\s*[^,()]+,\s*(['"])(?:inventory|goodsShown)\1/g, /\bmp\.setInventoriesTogether\(/g,
                /(?<!function )\bbothPacks\(/g];
   for (const re of res) {
     let m;
@@ -636,14 +634,14 @@ for (const at of Object.keys(WRITERS)) {
       callers.join(',') === 'character/command,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
       (code.match(/\bgive: addItemsAtomic\b/g) || []).length === 1);
   // A dungeon chest's or a body's gold leaves its container only after the ledger has
-  // counted it out (#10249): the engine moves what takeShown lets go of, takeShown asks
+  // counted it out (#10249): the engine moves something shown only when onTake lets it, onTake asks
   // the hook first, and the hook is reserve, which refuses what is not left and saves.
-  const reserved = bodyOf('dungeon loot/reserve') || '', shown = bodyOf('pack window/takeShown') || '';
+  const reserved = bodyOf('dungeon loot/reserve') || '', shown = bodyOf('pack window/onTake') || '';
   yes('a dungeon reward\'s gold is counted down in the ledger, and saved, before the engine may move it',
       /want -= Math\.min\(want, keptLeft\.gold\);/.test(reserved) && /if \(want\) return \{ ok: false,/.test(reserved) &&
       reserved.indexOf('storage.save') > reserved.indexOf('if (want)') && reserved.indexOf('return { ok: true') > reserved.indexOf('storage.save') &&
-      /return done\.ok \? undefined : false;/.test(bodyOf('dungeon loot/taking') || '') &&
-      /if \(w\.take\(key, n\) === false\) \{ return false; \}/.test(shown) &&
+      /return done\.ok \? undefined : false;/.test(bodyOf('dungeon loot/shownFor') || '') &&
+      /return hooks \? hooks\.take\(entry, count\) : refuse\(actorId\);/.test(shown) &&
       /var MOST_GOLD = PILES\[TOP_TIER\]\.end\.gold\[1\];/.test(code));
 }
 

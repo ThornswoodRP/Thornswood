@@ -106,14 +106,15 @@ yes('B1 E on the board: onActivate refuses the engine\'s own handling', !b1.allo
 yes('B1 and the board\'s panel is written for her', !!w.prop(BRENNA, 'thornswoodBoardOpen'));
 const boardBefore = JSON.stringify(w.prop(BRENNA, 'thornswoodBoardOpen'));
 const b2 = w.activate(b.boxRef, BRENNA);
-yes('B2 E on the box: Skyrim opens the box itself, for her (#10249)', b2.allowed && b2.opened && w.holds(b.boxRef) === BRENNA);
+yes('B2 E on the box: Skyrim opens the box itself, for her (#10249)', b2.allowed && b2.opened && w.hasOpen(b.boxRef, BRENNA));
 yes('B2 no page of ours is written for it, and the board\'s is not written again',
     !w.prop(BRENNA, 'thornswoodBoxAsk') && JSON.stringify(w.prop(BRENNA, 'thornswoodBoardOpen')) === boardBefore);
 const b3 = w.activate(b.boxRef, ALDIS);
-yes('B3 Aldis, pressing it meanwhile, is told so and nothing opens (' + last(ALDIS) + ')', !b3.allowed && !b3.opened &&
-    last(ALDIS) === 'Somebody else is at the drop box.' && w.holds(b.boxRef) === BRENNA);
+yes('B3 Aldis, pressing it meanwhile, has it open too', b3.allowed && b3.opened &&
+    w.hasOpen(b.boxRef, ALDIS) && w.hasOpen(b.boxRef, BRENNA));
 w.activate(b.boxRef, BRENNA);
-yes('B3 she shuts it, and it is free', !w.holds(b.boxRef));
+yes('B3 she shuts it, and his stays open', !w.hasOpen(b.boxRef, BRENNA) && w.hasOpen(b.boxRef, ALDIS));
+w.activate(b.boxRef, ALDIS);
 
 // ----------------------------------------------------------- C. notice --
 let g0 = gold(BRENNA);
@@ -168,9 +169,10 @@ yes('E2 60 gold into the box leave her pack, and 50 of it pays the rent (' + las
 const item = (P().dropbox().windhelm.items || []).filter(function (x) { return x.by === 1000 && x.kind === 'gold'; })[0];
 yes('E2 the box holds it as hers, with the rent it paid', !!item && item.count === 60 && item.rent && item.rent[0].amount === 50);
 w.activate(b.boxRef, BRENNA);
-yes('E3 opened again, the window holds her 60', w.count(b.boxRef, GOLD) === 60);
+const inWindow = function () { return w.sees(b.boxRef, BRENNA).reduce(function (n, e) { return n + (e.baseId === GOLD ? e.count : 0); }, 0); };
+yes('E3 opened again, the window shows her 60, and none lies in the box', inWindow() === 60 && w.count(b.boxRef, GOLD) === 0);
 w.take(b.boxRef, BRENNA, GOLD, 60);
-yes('E3 and none once she has taken it', w.count(b.boxRef, GOLD) === 0);
+yes('E3 and none once she has taken it', inWindow() === 0);
 w.activate(b.boxRef, BRENNA);
 // What is taken out is owed into the pack, and the server's pack tick pays it (#4258).
 w.run(1300);

@@ -68,9 +68,9 @@ opens it in Skyrim's own container window, like any storage (Patrick, 24
 December 2026, #10249), and only the box: E on the board opens the
 board. You use it standing at the board, within 400 of it. The server
 stands the box beside its board and turns it with the board. What is in it
-is the server's own record: the window is filled with what you may take as
-you open it, each thing named for who left it. One person can look in a
-box at a time; anybody else is told so.
+is the server's own record: the window shows you what you may take, each
+thing named for who left it. Several people can have a box open at once,
+and each sees only what is theirs to take.
 
 What you put in leaves your pack when you close the box. Gold goes in as
 it is. For anything else a small sheet asks who it is for; Keep them

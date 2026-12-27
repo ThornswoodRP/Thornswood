@@ -14696,7 +14696,7 @@ function kindIsContainer(baseDesc) {
 mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // The server's own window on a body or the like opens for the server alone (#10249).
   const packWindow = globalThis.__thornswoodPackWindow;
-  const windowPress = packWindow ? packWindow.pressed(refrId) : null;
+  const windowPress = packWindow ? packWindow.pressed(refrId, casterRefrId) : null;
   if (windowPress !== null) return windowPress ? undefined : false;
   if([0x33fa6,0x846ea,0x846eb].includes(refrId)) {
     if(!casterRefrId)return false;
@@ -14804,8 +14804,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   /*
     A NOTICE BOARD OR ITS DROP BOX (#2516, #2298): the server's own
     references, and nothing else in this chain sees the press. The board opens
-    the board's panel. The box is a container: it was just filled with what
-    this person may take, and Skyrim opens it (#10249).
+    the board's panel. The box is a container, which Skyrim opens with what
+    this person may take shown in it (#10249).
   */
   try {
     const propBoard = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodProperty;
@@ -15101,15 +15101,6 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (rot && rot.pressed) {
     try { rot.pressed(casterRefrId, refrId, baseDesc, Date.now()); } catch (e) {
       log('the spoilage press threw, so the press goes on:', e);
-    }
-  }
-
-  // What a dungeon chest still holds goes in now, after the clocks above: it
-  // has spent no days in there (#10249, dungeon-loot.ts).
-  const chestLoot = globalThis.__thornswoodDungeonLoot;
-  if (chestLoot && chestLoot.fill) {
-    try { chestLoot.fill(casterRefrId, refrId); } catch (e) {
-      log('the chest could not be filled, so it opens as it is:', e);
     }
   }
 
@@ -32337,13 +32328,13 @@ module.exports = {
   People's storage is a real container and needs nothing here. Three things
   are not: what a dungeon chest and a body still hold is the dungeon ledger's
   (dungeon-loot.ts), and what is in a drop box is the property register's
-  (property.ts). Those records stay the truth. This block puts what one of
-  them says into a container as somebody opens it, and hands every take and
-  put to the block whose record it is, before the engine moves anything:
+  (property.ts). Those records stay the truth. This block has the engine show
+  what one of them says to whoever presses, and hands every take and put to
+  the block whose record it is, before the engine moves anything:
 
-    fill      what the opener may see, and who answers for it (hooks)
-    onTake    a take out of one, from mp.onTakeItem (cuffs.ts)
-    onPut     a put into one, from mp.onPutItem
+    show      what the one who pressed may see, and who answers for it (hooks)
+    onTake    a take of something shown, from mp.onTakeItem (cuffs.ts)
+    onPut     a put, from mp.onPutItem
     closed    the window shut, from Papyrus SkympOnActivateClose, which the
               engine raises on the container (fork, MpObjectReference
               Activate) when the client says so
@@ -32351,27 +32342,24 @@ module.exports = {
   A hook answers a take or a put with nothing to let the engine move it, or
   false to refuse it. The engine sends a refused pack back by itself.
 
-  TWO KINDS OF CONTAINER.
-    a real one   a dungeon chest, an urn, a cupboard. People may leave things
-                 of their own in it, so what was put in for the ledger is kept
-                 on the chest (SHOWN_PROPERTY) in the same save as its
-                 contents, and unshow takes out that and nothing else.
-    a window     a container of the server's own with a model nobody can see
-                 or press (ThornswoodPackWindow), one beside each body, since
-                 Skyrim's window needs a container and a body's own pack is
-                 the gear it is wearing. It stands from the death on, so every
-                 game near has it before anybody presses.
+  SHOWN, NOT PUT IN. The goods are never in the container: goodsShown (fork,
+  MpObjectReference::SetGoodsShownTo) adds them to what one person sees in it
+  as it opens, and a yes from the hook puts them in the pack. So any number of
+  people can look in one at once, each sees what is theirs to take, whoever
+  crashes with it open holds nobody up, and what somebody leaves in a dungeon
+  chest of their own is a thing apart. Two people who go for the same thing
+  both ask the record, and the second is told it has gone.
 
-  ONE PERSON AT A TIME, as for every container: the engine opens one for one
-  person and nobody else until they close it or walk off (occupant). Nothing
-  is written into a container somebody else has open.
+  A body needs a container for its window, since its own pack is the gear it is
+  wearing. Beside each stands one of the server's own with a model nobody can
+  see or press (ThornswoodPackWindow), from the death on, so every game near
+  has it before anybody presses.
 */
 (function () {
   'use strict';
   if (typeof mp === 'undefined' || !mp) { return; }
   var g = (typeof globalThis !== 'undefined') ? globalThis : this;
   var WINDOW_DESC = '688e6e:Thornswood-Content.esp';
-  var SHOWN_PROPERTY = 'thornswoodShownLoot';
   var OPEN_AGAIN = 'What is in it has changed. Open it again.';
   // Further than this from what it belongs to, a window is moved to it.
   var BESIDE = 128;
@@ -32381,83 +32369,42 @@ module.exports = {
     for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
     console.log(a.join(' '));
   }
-  try {
-    mp.makeProperty(SHOWN_PROPERTY, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
-  } catch (e) { /* made by an earlier load. harmless. */ }
 
-  // Who has which container open and what answers for it. In memory only: a
-  // reload forgets it, and a take from a window still open then is refused.
+  // What answers for what each person is shown, by container and then by
+  // person. In memory only: a reload forgets it, and a take from a window
+  // still open then is refused.
   var open = {};
-  // The window the server itself is opening right now (openWindow).
-  var opening = 0;
+  // The window the server itself is opening right now (openWindow), and for whom.
+  var opening = null;
   var titled = {};
 
   function self(id) { return { type: 'form', desc: mp.getDescFromId(id) }; }
   function call(fn, id, args) { return mp.callPapyrusFunction('method', 'ObjectReference', fn, self(id), args); }
-  function entriesOf(id) {
-    var inv = mp.get(id, 'inventory');
-    return JSON.parse(JSON.stringify((inv && inv.entries) || []));
-  }
-
-  /* Somebody other than this person has it open now, by the engine's own answer. */
-  function heldByAnother(refrId, actorId) {
-    var by = Number(mp.get(refrId, 'occupant')) || 0;
-    return by > 0 && by !== Number(actorId);
-  }
-
-  /* A stack with nothing on it but its kind and count, as loot is put in. */
-  function plain(entry) {
-    return !!entry && Object.keys(entry).every(function (k) { return k === 'baseId' || k === 'count'; });
-  }
-
-  // ------------------------------------------------ a real container --
-
-  function shownOf(refrId) {
-    var v = null;
-    try { v = mp.get(refrId, SHOWN_PROPERTY); } catch (e) { v = null; }
-    return v && typeof v === 'object' && v.goods && typeof v.goods === 'object' ? v.goods : null;
-  }
-
-  /* What was put in for the ledger comes out again; what people left stays. */
-  function unshow(refrId) {
-    var shown = shownOf(refrId);
-    if (!shown) { return; }
-    var entries = entriesOf(refrId);
-    Object.keys(shown).forEach(function (desc) {
-      var baseId = Number(mp.getIdFromDesc(desc)) || 0;
-      var left = Number(shown[desc]) || 0;
-      for (var i = entries.length - 1; i >= 0 && left > 0; i--) {
-        if (entries[i].baseId !== baseId || !plain(entries[i])) { continue; }
-        var n = Math.min(left, Number(entries[i].count) || 0);
-        entries[i].count -= n;
-        left -= n;
-        if (!(entries[i].count > 0)) { entries.splice(i, 1); }
-      }
-    });
-    mp.set(refrId, 'inventory', { entries: entries });
-    mp.set(refrId, SHOWN_PROPERTY, null);
+  function hooksOf(refrId, actorId) { return open[refrId] && open[refrId][actorId]; }
+  function forget(refrId, actorId) {
+    if (!open[refrId]) { return; }
+    delete open[refrId][actorId];
+    if (!Object.keys(open[refrId]).length) { delete open[refrId]; }
   }
 
   /*
-    The ledger's goods into a real container, for the person opening it:
-    [{ desc, count }]. Nobody's goods are stolen goods, so a chest a faction
-    owns in the record is nobody's from here on.
+    What this person sees in the container besides what it holds, written as
+    mp.get(id, 'inventory') has entries, and who answers for it. Called while
+    the press is being answered: the engine sends it as the container opens.
   */
-  function show(refrId, actorId, goods, hooks) {
-    unshow(refrId);
-    var shown = {}, entries = entriesOf(refrId);
-    goods.forEach(function (it) {
-      var baseId = Number(mp.getIdFromDesc(it.desc)) || 0;
-      var n = Math.floor(Number(it.count)) || 0;
-      if (!baseId || !(n > 0)) { return; }
-      shown[it.desc] = (shown[it.desc] || 0) + n;
-      var stack = entries.filter(function (e) { return e.baseId === baseId && plain(e); })[0];
-      if (stack) { stack.count += n; } else { entries.push({ baseId: baseId, count: n }); }
-    });
-    if (mp.get(refrId, 'owner') !== 0) { mp.set(refrId, 'owner', 0); }
-    mp.set(refrId, 'inventory', { entries: entries });
-    mp.set(refrId, SHOWN_PROPERTY, { goods: shown });
-    open[refrId] = Object.assign({ actor: Number(actorId) }, hooks);
+  function show(refrId, actorId, entries, hooks) {
+    mp.set(refrId, 'goodsShown', { actor: Number(actorId), entries: entries });
+    if (!open[refrId]) { open[refrId] = {}; }
+    open[refrId][actorId] = hooks;
+  }
+
+  /* So many more, or fewer, of one stack that this person is shown. */
+  function adjust(refrId, actorId, entry, by) {
+    var row = mp.get(refrId, 'goodsShown').filter(function (r) { return r.actor === Number(actorId); })[0];
+    var entries = row ? row.entries : [], mark = stackMark(entry);
+    var stack = entries.filter(function (e) { return stackMark(e) === mark; })[0];
+    if (stack) { stack.count += by; } else { entries.push(Object.assign({}, entry, { count: by })); }
+    mp.set(refrId, 'goodsShown', { actor: Number(actorId), entries: entries.filter(function (e) { return e.count > 0; }) });
   }
 
   /* The name in its window's title and under the crosshair. Saved with it, so it is given once a start. */
@@ -32465,23 +32412,6 @@ module.exports = {
     if (titled[refrId] === name) { return; }
     call('SetDisplayName', refrId, [name, true]);
     titled[refrId] = name;
-  }
-
-  /* A take from a real container: how much of it is the ledger's, asked of the hook. */
-  function takeShown(refrId, actorId, shown, baseId, count, entry) {
-    if (!plain(entry)) { return undefined; }
-    var desc = String(mp.getDescFromId(baseId) || '');
-    var key = Object.keys(shown).filter(function (d) { return d.toLowerCase() === desc.toLowerCase(); })[0];
-    var n = key ? Math.min(Number(shown[key]) || 0, Number(count) || 0) : 0;
-    if (!(n > 0)) { return undefined; }
-    var w = open[refrId];
-    if (!w || w.actor !== Number(actorId)) { say(actorId, OPEN_AGAIN); return false; }
-    if (w.take(key, n) === false) { return false; }
-    var next = Object.assign({}, shown);
-    next[key] -= n;
-    if (!(next[key] > 0)) { delete next[key]; }
-    mp.set(refrId, SHOWN_PROPERTY, { goods: next });
-    return undefined;
   }
 
   // ------------------------------------------- a window of the server's --
@@ -32521,43 +32451,25 @@ module.exports = {
     try { call('Delete', id, []); } catch (e) { wlog('could not take', Number(id).toString(16), 'away:', e); }
   }
 
-  /*
-    What this person may see, into a container that holds nothing else, and
-    who answers for it. entries is written as mp.get(id, 'inventory') has it.
-    Answers false when somebody else has it open.
-  */
-  function fill(refrId, actorId, entries, hooks) {
-    if (heldByAnother(refrId, actorId)) { return false; }
-    mp.set(refrId, 'inventory', { entries: entries });
-    open[refrId] = Object.assign({ actor: Number(actorId), whole: true }, hooks);
-    return true;
-  }
-
-  /* So many more, or fewer, of one stack in a container that holds only the server's record. */
-  function adjust(refrId, entry, by) {
-    var mark = stackMark(entry), entries = entriesOf(refrId);
-    var stack = entries.filter(function (e) { return stackMark(e) === mark; })[0];
-    if (stack) { stack.count += by; } else { stack = Object.assign({}, entry, { count: by }); entries.push(stack); }
-    mp.set(refrId, 'inventory', { entries: entries.filter(function (e) { return e.count > 0; }) });
-  }
-
   /* A window opened for somebody who pressed what it stands beside. */
   function openWindow(id, besideId, actorId, entries, hooks) {
-    if (!isWindow(id)) { return false; }
     if (!besideNow(id, besideId)) { call('MoveTo', id, [self(besideId), 0, 0, 0, false]); }
-    if (!fill(id, actorId, entries, hooks)) { return false; }
-    opening = id;
-    try { call('Activate', id, [self(actorId), false]); } finally { opening = 0; }
-    return true;
+    opening = { id: Number(id), actor: Number(actorId), entries: entries, hooks: hooks };
+    try { call('Activate', id, [self(actorId), false]); } finally { opening = null; }
   }
 
   /*
-    From mp.onActivate, before anything else: a window opens for the server
-    and for nobody else. null for everything that is not one.
+    From mp.onActivate, before anything else. A press shows only what its own
+    answer says, so what the last one showed this person is forgotten, as the
+    engine forgets it. A window opens for the server and for nobody else: true
+    or false for one, and null for everything that is not one.
   */
-  function pressed(refrId) {
+  function pressed(refrId, actorId) {
+    forget(refrId, actorId);
     if (!isWindow(refrId)) { return null; }
-    return opening === Number(refrId);
+    if (!opening || opening.id !== Number(refrId) || opening.actor !== Number(actorId)) { return false; }
+    show(refrId, actorId, opening.entries, opening.hooks);
+    return true;
   }
 
   // ------------------------------------------------- what the engine says --
@@ -32571,42 +32483,35 @@ module.exports = {
       try { return fn.apply(null, arguments); }
       catch (e) {
         wlog('a move at', Number(refrId).toString(16), 'was refused:', (e && e.stack) || e);
-        refuse(actorId);
-        return false;
+        return refuse(actorId);
       }
     };
   }
-
-  function onTake(refrId, actorId, baseId, count, entry) {
-    var shown = shownOf(refrId);
-    if (shown) { return takeShown(refrId, actorId, shown, baseId, count, entry); }
-    var w = open[refrId];
-    if (!w) { return whole(refrId) ? refuse(actorId) : undefined; }
-    if (!w.whole) { return undefined; }
-    return w.actor === Number(actorId) ? w.take(entry, count) : false;
-  }
-  function onPut(refrId, actorId, baseId, count, entry) {
-    var w = open[refrId];
-    if (!w) { return whole(refrId) ? refuse(actorId) : undefined; }
-    if (!w.whole) { return undefined; }
-    return w.actor === Number(actorId) ? w.put(entry, count) : false;
-  }
   function refuse(actorId) { say(actorId, OPEN_AGAIN); return false; }
 
-  /* Holds the server's record and nothing of anybody's own: a window, or a drop box. */
-  function whole(refrId) {
+  /* shown is the engine's word that this is something shown, not something the container holds. */
+  function onTake(refrId, actorId, entry, count, shown) {
+    if (!shown) { return undefined; }
+    var hooks = hooksOf(refrId, actorId);
+    return hooks ? hooks.take(entry, count) : refuse(actorId);
+  }
+  function onPut(refrId, actorId, entry, count) {
+    var hooks = hooksOf(refrId, actorId);
+    if (hooks && hooks.put) { return hooks.put(entry, count); }
+    return holdsNothing(refrId) ? refuse(actorId) : undefined;
+  }
+
+  /* A window or a drop box: whatever is put in is for its record, and nothing may lie in it. */
+  function holdsNothing(refrId) {
     if (isWindow(refrId)) { return true; }
     var prop = g.__thornswoodProperty;
     return !!(prop && prop.isDropBox && prop.isDropBox(refrId));
   }
 
   function closed(refrId, actorId) {
-    var w = open[refrId];
-    if (!w || w.actor !== Number(actorId)) { return; }
-    delete open[refrId];
-    // What one person was shown is not left in it for the next game that comes near.
-    if (w.whole) { mp.set(refrId, 'inventory', { entries: [] }); }
-    if (w.closed) { w.closed(); }
+    var hooks = hooksOf(refrId, actorId);
+    forget(refrId, actorId);
+    if (hooks && hooks.closed) { hooks.closed(); }
   }
   mp['onPapyrusEvent:SkympOnActivateClose'] = guard('onPapyrusEvent:SkympOnActivateClose', function (refrId, who) {
     var desc = who && typeof who === 'object' ? String(who.desc || '') : '';
@@ -32616,9 +32521,9 @@ module.exports = {
   });
 
   g.__thornswoodPackWindow = {
-    WINDOW_DESC: WINDOW_DESC, SHOWN_PROPERTY: SHOWN_PROPERTY,
-    heldByAnother: heldByAnother, plain: plain, show: show, unshow: unshow,
-    isWindow: isWindow, place: place, remove: remove, fill: fill, adjust: adjust, title: title, openWindow: openWindow,
+    WINDOW_DESC: WINDOW_DESC,
+    show: show, adjust: adjust, title: title,
+    isWindow: isWindow, place: place, remove: remove, openWindow: openWindow,
     pressed: pressed, onTake: safely(onTake), onPut: safely(onPut), closed: closed
   };
 })();
@@ -37237,7 +37142,7 @@ module.exports = {
     return { stacks: stacks, byKey: byKey, gold: gold.map(function (row) { return row.n; }) };
   }
 
-  /* E on the box. Answers whether the press goes on, so that Skyrim opens it. */
+  /* E on the box, which Skyrim then opens. */
   function openBox(boxRef, actorId, profileId, hold) {
     var windows = g.__thornswoodPackWindow;
     var held = boxStacks(hold, actorId, profileId);
@@ -37245,16 +37150,15 @@ module.exports = {
     function tell(line) { if (line) { say(actorId, line); } }
     // What the window holds follows what was done, never what was asked.
     function moved(entry, done, by) {
-      if (done.n) { windows.adjust(boxRef, entry, by * done.n); }
+      if (done.n) { windows.adjust(boxRef, actorId, entry, by * done.n); }
       tell(done.line);
       return false;
     }
-    var opened = windows.fill(boxRef, actorId, held.stacks, {
+    windows.show(boxRef, actorId, held.stacks, {
       take: function (entry, count) { return moved(entry, boxTaken(hold, actorId, profileId, held, into, entry, count), -1); },
       put: function (entry, count) { return moved(entry, boxPut(actorId, into, entry, count), 1); },
       closed: function () { boxClosed(hold, actorId, profileId, into); }
     });
-    if (!opened) { tell('Somebody else is at the drop box.'); return false; }
     var owes = rentOwedBy(profileId).reduce(function (sum, row) {
       return sum + (Number((row.before ? arrearsRow(row.building, profileId) : claims[row.building].rent).owed) || 0);
     }, 0);
@@ -37263,7 +37167,6 @@ module.exports = {
       tell('You owe ' + [owes ? owes + ' gold of rent' : '', tax ? tax + ' gold of tax' : ''].filter(Boolean).join(' and ') +
            '. Gold you put in the box pays it.');
     }
-    return true;
   }
 
   /*
@@ -40615,7 +40518,8 @@ module.exports = {
         return 'board';
       }
       if ((Number(b.boxRef) >>> 0) === id) {
-        return openBox(id, actorId, pid, hold) ? 'box' : 'box held';
+        openBox(id, actorId, pid, hold);
+        return 'box';
       }
     }
     return '';
@@ -48658,15 +48562,16 @@ module.exports = {
     The ledger stays the record. A chest rolls its pile the first time it is
     opened after its rest, and keeps it in its reservation as what is left
     (left); a body's drop is rolled at death and kept the same way. A press
-    puts what is left into the chest itself, or into the window that stands
-    beside the body, and lets Skyrim open it (pack-window.ts). A chest with
+    shows what is left in the chest itself, or in the window that stands
+    beside the body, and lets Skyrim open it (pack-window.ts), for as many
+    people at once as press it. A chest with
     nothing left opens empty and says when it fills again; once its rest has
     passed, the next open rolls afresh and what was left of the old roll goes
     with it. A body keeps what is left until it stands back up (onStand).
 
     Each take is asked of reserve below before the engine moves it, and is
     written in the ledger first. So a server that stops between the two has
-    the ledger saying it is gone, and the next press puts in what the ledger
+    the ledger saying it is gone, and the next press shows what the ledger
     says and no more.
 
     The tier 1 runs (#8103) are counted at the take, since a take is what
@@ -48686,11 +48591,26 @@ module.exports = {
   function tookFrom(entry, actorId) {
     return !!entry && Array.isArray(entry.takers) && entry.takers.indexOf(Number(actorId) >>> 0) >= 0;
   }
-  /* What is left as goods to put in a container: gold and each item, by its record. */
-  function goodsOf(left) {
-    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; });
+  /*
+    What is left, as pack-window.ts shows it: gold and each item as a stack,
+    and the hook that answers a take of one. The engine moves only what
+    reserve wrote down as theirs.
+  */
+  function shownFor(actorId, look, left) {
+    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; }), descs = {};
     if (left.gold > 0) { goods.unshift({ desc: GOLD_DESC, count: left.gold }); }
-    return goods;
+    return {
+      stacks: goods.map(function (it) {
+        var baseId = idOf(it.desc);
+        descs[baseId] = it.desc;
+        return { baseId: baseId, count: it.count };
+      }).filter(function (stack) { return stack.baseId; }),
+      take: function (entry, count) {
+        var done = reserve(actorId, look, descs[entry.baseId], count);
+        if (done.line) say(actorId, done.line);
+        return done.ok ? undefined : false;
+      }
+    };
   }
 
   /*
@@ -48766,47 +48686,24 @@ module.exports = {
     return { ok: true, line: lines.join(' ') };
   }
 
-  /* The hook a press leaves with what it filled: the engine moves only what reserve wrote down. */
-  function taking(actorId, look) {
-    return function (desc, count) {
-      var done = reserve(actorId, look, desc, count);
-      if (done.line) say(actorId, done.line);
-      return done.ok ? undefined : false;
-    };
-  }
-
-  /* What a press on a chest found, until the press has been past the food and wear clocks (fill). */
-  var found = null;
-  /* What is left goes into the chest, last thing before the press goes on to the engine. */
-  function fill(actorId, refrId) {
-    var f = found;
-    found = null;
-    if (!f || f.actorId !== actorId || f.look.refrId !== refrId) return;
-    if (f.look.title) packWindow().title(refrId, f.look.title);
-    packWindow().show(refrId, actorId, goodsOf(f.left), { take: taking(actorId, f.look) });
+  /* What is left is shown in the chest as Skyrim opens it for this person. */
+  function showChest(actorId, look, left) {
+    if (look.title) packWindow().title(look.refrId, look.title);
+    var shown = shownFor(actorId, look, left);
+    packWindow().show(look.refrId, actorId, shown.stacks, { take: shown.take });
   }
   function packWindow() { return g.__thornswoodPackWindow; }
 
   /*
     Called when a container is pressed. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
-    which fill puts in it when the press is about to go on. Answers true to
+    which showChest has Skyrim show in it (pack-window.ts). Answers true to
     hold the press, and null to let it go on, with loot or with none.
   */
   function onChest(actorId, refrId) {
-    found = null;
     if(!active || !ledger) return null;
     if (!actorId || !refrId) return null;
     if (refrId >= 0xff000000) return null;
-    // Somebody has it open: nothing is changed under them, and Skyrim opens
-    // it for one person at a time.
-    if (packWindow().heldByAnother(refrId, actorId)) {
-      say(actorId, 'Somebody else is looking in it.');
-      return true;
-    }
-    // What the last person did not take is the ledger's again, whatever this
-    // press is answered with.
-    packWindow().unshow(refrId);
     try {
       var actorState=mp.getNpcAIState(actorId);
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
@@ -48896,7 +48793,7 @@ module.exports = {
         return null;
       }
       look.at = prior.at;
-      found = { actorId: actorId, look: look, left: left };
+      showChest(actorId, look, left);
       return null;
     }
     if (run && run.kind === 'had') {
@@ -48937,7 +48834,7 @@ module.exports = {
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
     if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
-    found = { actorId: actorId, look: look, left: leftOf(next.entries[reference]) };
+    showChest(actorId, look, leftOf(next.entries[reference]));
     try {
       console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
     } catch (e7) { /* logging is not the roll */ }
@@ -49294,19 +49191,14 @@ module.exports = {
     // It could not be placed (pack-window.ts said why in the log).
     if (!packWindow().isWindow(idOf(prior.window))) return 'That did not work. Tell staff with /helpme.';
     var look = { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', word: 'body', at: prior.at };
-    var take = taking(actorId, look), descs = {};
-    var stacks = goodsOf(leftOf(prior)).map(function (it) {
-      var baseId = idOf(it.desc);
-      descs[baseId] = it.desc;
-      return { baseId: baseId, count: it.count };
-    });
-    var opened = packWindow().openWindow(idOf(prior.window), refrId, actorId, stacks, {
-      take: function (entry, count) { return take(descs[entry.baseId], count); },
+    var shown = shownFor(actorId, look, leftOf(prior));
+    packWindow().openWindow(idOf(prior.window), refrId, actorId, shown.stacks, {
+      take: shown.take,
       put: function () { say(actorId, 'Nothing can be left on a body.'); return false; }
     });
     // The window is the answer: nothing is said, and the press on the body
     // itself goes on to the engine, which opens nothing there.
-    return opened ? '' : 'Somebody else is searching this body.';
+    return '';
   }
 
   /*
@@ -49550,7 +49442,6 @@ module.exports = {
     shutdown:function(){active=false;},
     rollBody: rollBody,
     onChest: onChest,
-    fill: fill,
     bossesIn: bossesIn,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
@@ -75661,7 +75552,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
   // Into a drop box or onto a body, whose record is the server's (#10249).
   var windowPut = globalThis.__thornswoodPackWindow;
-  if (windowPut && windowPut.onPut(containerRefrId, actorId, baseId, count, entry) === false) { return false; }
+  if (windowPut && windowPut.onPut(containerRefrId, actorId, entry, count) === false) { return false; }
   // Gold into the gold and trade log (#6270), which keeps it by account.
   var ledgerPut = globalThis.__thornswoodLedger;
   if (ledgerPut && typeof ledgerPut.gold === 'function') {
@@ -76034,7 +75925,7 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry) {
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry, shown) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -76071,7 +75962,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
   // Out of a dungeon chest, a body or a drop box, whose record is the server's
   // (#10249, pack-window.ts). Asked last: a yes writes the take in that record.
   var windowTake = globalThis.__thornswoodPackWindow;
-  if (windowTake && windowTake.onTake(sourceRefrId, actorId, baseId, count, entry) === false) { return false; }
+  if (windowTake && windowTake.onTake(sourceRefrId, actorId, entry, count, shown) === false) { return false; }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.

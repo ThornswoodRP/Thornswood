@@ -126,7 +126,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
 | Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, `mp.onPickUpItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
-| Containers and bodies | `game/gamemode/pack-window.ts`: every storage and every body opens in Skyrim's own window (#10249). It puts what a record of the server's holds into a real container, or into a window of its own beside a body, as it opens, asks that record before each take, and takes out again what was left; dungeon loot and the drop box use it. |
+| Containers and bodies | `game/gamemode/pack-window.ts`: every storage and every body opens in Skyrim's own window (#10249). It has a container, or a window of the server's own beside a body, show each person who opens it what a record of the server's holds for them, and asks that record before each take; dungeon loot and the drop box use it. |
 | Accepted loot | `mp.onLootTaken` receives the exact container and item after the native move commits, for owner feedback and dungeon accounting. |
 | Robbery alert | The server calls `mp.onRobberyCompleted` after moving the items. The victim gets a private alert. |
 | Needs | See "Needs". |

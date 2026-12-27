@@ -75,7 +75,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
   const descs = {};
   const descOf = id => descs[id] || id.toString(16) + (id >= 0xff000000 ? '' : id === 0x2a4126 ? ':Thornswood-Content.esp' : ':Skyrim.esm');
   const engine = packWindow.engine(store, desc => store[parseInt(desc, 16)] ? parseInt(desc, 16) : idOf(desc), descOf);
-  const mp = standInEngine({
+  const mp = engine.around(standInEngine({
     callPapyrusFunction: (...args) => { blasts.push(args); engine.papyrus(...args); },
     place: engine.place,
     getIdFromDesc: idOf,
@@ -95,7 +95,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     lookupEspmRecordById: function (baseId) {
       return records[baseId] || null;
     }
-  });
+  }));
   function addItem(actorId, desc, count) {
     given.push({ actorId: actorId, desc: desc, count: count });
     return true;
@@ -147,19 +147,19 @@ function rig(random, seed, extraKeep, themes, rumours) {
   // Most checks here are about what a roll pays, so onChest and onBody are the
   // press and then everything out.
   const real = { chest: api.onChest, body: api.onBody };
-  const windows = g.__thornswoodPackWindow;
-  function rowsIn(id) {
-    return (((store[id] || {}).inventory || {}).entries || []).map(e => ({ desc: descOf(e.baseId), count: e.count }));
+  engine.windows = g.__thornswoodPackWindow;
+  function rowsIn(id, actorId) {
+    return engine.sees(id, actorId).map(e => ({ desc: descOf(e.baseId), count: e.count }));
   }
   api.rowsIn = rowsIn;
   api.heldBack = false;
   api.press = function (actorId, refrId) {
     engine.held = 0;
     if (store[refrId] && !store[refrId].inventory) store[refrId].inventory = { entries: [] };
+    engine.press(refrId, actorId);
     api.heldBack = real.chest(actorId, refrId) === true;
     if (api.heldBack) return null;
-    api.fill(actorId, refrId);
-    const entry = saved.entries[descOf(refrId)], rows = rowsIn(refrId);
+    const entry = saved.entries[descOf(refrId)], rows = rowsIn(refrId, actorId);
     if (!rows.length) return null;
     engine.held = refrId;
     return { opened: refrId, title: (store[refrId] || {}).displayName || '', rows: rows, tier: entry.tier,
@@ -168,14 +168,14 @@ function rig(random, seed, extraKeep, themes, rumours) {
   api.pressBody = function (actorId, refrId) {
     engine.held = 0;
     const line = real.body(actorId, refrId), id = engine.held;
-    return { line: line, opened: id, title: (store[id] || {}).displayName || '', rows: rowsIn(id) };
+    return { line: line, opened: id, title: (store[id] || {}).displayName || '', rows: rowsIn(id, actorId) };
   };
   api.take = function (id, actorId, desc, count) {
-    if (!engine.take(windows, id, actorId, idOf(desc), count)) return false;
+    if (!engine.take(id, actorId, idOf(desc), count)) return false;
     given.push({ actorId: actorId, desc: desc, count: count });
     return true;
   };
-  api.shut = function (id, actorId) { windows.closed(id, actorId); };
+  api.shut = function (id, actorId) { engine.shut(id, actorId); };
   function takeAll(id, actorId, rows) {
     const took = rows.filter(row => api.take(id, actorId, row.desc, row.count)).length;
     api.shut(id, actorId);
@@ -1103,8 +1103,8 @@ if (block) {
 
 
 // #8989: what a chest or a body holds is there to pick from, and what is left
-// stays for the next person until the place has rested. #10249: it lies in the
-// chest itself, and beside a body in a window, and Skyrim's own menu opens on it.
+// stays for the next person until the place has rested. #10249: the
+// chest shows it, or a window beside the body does, and Skyrim's own menu opens on it.
 if (block) {
   // The least gold, then three different goods: an ordinary chest pays no
   // burial piece to make up a list (#8613).
@@ -1116,8 +1116,8 @@ if (block) {
   r.putChest(chest, 'TreasureChestLarge');
   const shown = r.press(1, chest);
   const kept = r.ledger().entries[ref];
-  yes('#10249 a press puts the roll in the chest itself, the gold and each thing, and hands nothing over',
-    shown && r.given.length === 0 && shown.rows.length === 1 + shown.items.length &&
+  yes('#10249 a press shows the roll in the chest, the gold and each thing, and puts nothing in it or in a pack',
+    shown && r.given.length === 0 && r.store(chest).inventory.entries.length === 0 && shown.rows.length === 1 + shown.items.length &&
     shown.rows[0].desc === GOLD && shown.rows[0].count === shown.gold &&
     shown.rows.slice(1).every(function (row, i) { return row.desc === shown.items[i].desc && row.count === shown.items[i].count; }));
   yes('#8989 and the ledger keeps the whole roll as what is left', kept.left.gold === shown.gold &&
@@ -1126,19 +1126,22 @@ if (block) {
   const one = shown.rows[1];
   yes('#8989 a take is that one thing and nothing else', r.take(chest, 1, one.desc, one.count) && r.given.length === 1 && r.given[0].desc === one.desc);
   yes('#8989 what is left is the rest, in the ledger and in the chest',
-    r.ledger().entries[ref].left.items.length === shown.items.length - 1 && r.rowsIn(chest).length === shown.rows.length - 1);
+    r.ledger().entries[ref].left.items.length === shown.items.length - 1 && r.rowsIn(chest, 1).length === shown.rows.length - 1);
   yes('#8989 the take starts the run, with this chest on it', r.ledger().entries['runs:1'].runs[0].chests.indexOf(ref) >= 0);
-  r.store(chest).occupant = 1;
-  yes('#10249 while one person has it open, another is told so and nothing in it changes',
-    r.press(2, chest) === null && r.heldBack && /^Somebody else is looking in it\.$/.test(r.said.pop()) &&
-    r.rowsIn(chest).length === shown.rows.length - 1 && r.take(chest, 1, GOLD, 1));
-  r.store(chest).occupant = 0;
+  const both = r.press(2, chest), last1 = both.rows[both.rows.length - 1];
+  yes('#10249 while one person has it open, another opens it too and sees what is left',
+    !r.heldBack && JSON.stringify(both.rows) === JSON.stringify(r.rowsIn(chest, 1)) && both.rows.length === shown.rows.length - 1);
+  yes('#10249 what one of them takes, the other is refused, and told it has gone', r.take(chest, 1, last1.desc, last1.count) &&
+    r.take(chest, 2, last1.desc, last1.count) === false && /has changed\. Open it again\.$/.test(r.said.pop()) &&
+    r.given.filter(function (g) { return g.desc === last1.desc; }).length === 1);
+  yes('#10249 and the first can go on taking', r.take(chest, 1, GOLD, 1));
+  r.shut(chest, 2);
   r.shut(chest, 1);
   // A torch the first person left in it is theirs to give: it is no part of the roll.
   r.store(chest).inventory.entries.push({ baseId: r.idOf('1d4ec:Skyrim.esm'), count: 1 });
   const second = r.press(2, chest);
   yes('#8989 the next person to open it sees what is left, not a new roll',
-    !!second && second.gold === shown.gold - 1 && second.items.length === shown.items.length - 1 && r.ledger().entries[ref].at === kept.at);
+    !!second && second.gold === shown.gold - 1 && second.items.length === shown.items.length - 2 && r.ledger().entries[ref].at === kept.at);
   yes('#10249 and what somebody left in it, once', second.rows.filter(function (row) { return row.desc === '1d4ec:Skyrim.esm' && row.count === 1; }).length === 1 &&
     second.rows.length === 2 + second.items.length);
   yes('#10249 a take the ledger cannot write down moves nothing', (function () {
@@ -1150,7 +1153,7 @@ if (block) {
   })());
   second.rows.forEach(function (row) { r.take(chest, 2, row.desc, row.count); });
   yes('#8989 everything out leaves nothing in the ledger, the coin somebody left was theirs to take',
-    r.ledger().entries[ref].left.items.length === 0 && r.ledger().entries[ref].left.gold === 0 && r.rowsIn(chest).length === 0);
+    r.ledger().entries[ref].left.items.length === 0 && r.ledger().entries[ref].left.gold === 0 && r.rowsIn(chest, 2).length === 0);
   r.shut(chest, 2);
   r.said.length = 0;
   yes('#8989 an emptied chest opens empty and says when it fills again',
@@ -1171,8 +1174,10 @@ if (block) {
   const back = rig(function () { return 0; }, r2.ledger());
   back.putActor(1, '371de:Skyrim.esm');
   back.putChest(chest, 'TreasureChestLarge');
-  Object.assign(back.store(chest), { inventory: JSON.parse(JSON.stringify(r2.store(chest).inventory)), thornswoodShownLoot: r2.store(chest).thornswoodShownLoot });
-  yes('#10249 after a restart a take from a chest nobody has pressed again is refused', back.take(chest, 1, GOLD, 1) === false &&
+  back.advance(31 * 60000);
+  yes('#10249 after a restart a press shows what the ledger says is left', JSON.stringify(back.press(1, chest).rows) === JSON.stringify(roll2.rows));
+  back.box.__thornswoodPackWindow.closed(chest, 1);
+  yes('#10249 a take from a window the block no longer answers for is refused', back.take(chest, 1, GOLD, 1) === false &&
     /Open it again/.test(back.said.pop() || ''));
   // A built dungeon's run (#9179) is made at its door; a take inside it adds
   // the chest to that run and never starts a second one.
@@ -1195,14 +1200,14 @@ if (block) {
   b.onDeath(0x20);
   const win = b.idOf(b.ledger().entries['20:Skyrim.esm'].window);
   yes('#10249 a window stands beside a body from its death on, with nothing in it until it is pressed',
-    win >= 0xff000000 && b.store(win).displayName === 'Body' && b.rowsIn(win).length === 0);
+    win >= 0xff000000 && b.store(win).displayName === 'Body' && b.rowsIn(win, 1).length === 0);
   const body = b.pressBody(1, 0x20);
   yes('#10249 a search of a body opens it and says nothing', body.line === '' && body.opened === win && body.rows.length > 1 && b.given.length === 0);
   const last = body.rows[body.rows.length - 1];
   yes('#8989 a take off a body is one thing', b.take(win, 1, last.desc, last.count) && b.given.length === 1);
-  yes('#10249 nothing can be left on a body', b.box.__thornswoodPackWindow.onPut(win, 1, last.desc, 1, {}) === false && /Nothing can be left on a body/.test(b.said.pop()));
+  yes('#10249 nothing can be left on a body', b.box.__thornswoodPackWindow.onPut(win, 1, { baseId: b.idOf(last.desc), count: 1 }, 1) === false && /Nothing can be left on a body/.test(b.said.pop()));
   b.shut(win, 1);
-  yes('#10249 shut, the window holds nothing for anybody to see', b.rowsIn(win).length === 0);
+  yes('#10249 shut, the window shows nobody anything', b.rowsIn(win, 1).length === 0);
   yes('#8989 what is left on the body is there for the next person', b.pressBody(2, 0x20).rows.length === body.rows.length - 1);
   b.shut(win, 2);
   b.onBody(2, 0x20);
@@ -1231,11 +1236,11 @@ if (block) {
     u.press(1, 0x5000).rows.filter(function (row) { return row.desc === WUUTHRAD && row.count === 1; }).length === 1);
   yes('#8114 #8989 the one who takes it holds it, and is told what it is',
     u.take(0x5000, 1, WUUTHRAD, 1) && u.uniqueHolder(WUUTHRAD).actor === 1 && /only one Wuuthrad in the world/.test(u.said.join(' ')));
-  // The press the block holds stays shut; every other goes on, and the chest is filled last.
+  // The press the block holds stays shut; every other goes on.
   const sp = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'spoils.ts'), 'utf8');
   const sa = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'scripted-activators.ts'), 'utf8');
   yes('#10249 the spoils press answers false when the block holds the press', /dungeonLoot\.onChest\(actorId, refrId\)\) \{ return false; \}/.test(sp));
-  yes('#10249 and onActivate refuses that press, and fills the chest after it', /listed = spoils\.activate\(casterRefrId, refrId, baseDesc\);[\s\S]{0,200}if \(listed === false\) \{ return false; \}[\s\S]*chestLoot\.fill\(casterRefrId, refrId\)/.test(sa));
+  yes('#10249 and onActivate refuses that press', /listed = spoils\.activate\(casterRefrId, refrId, baseDesc\);[\s\S]{0,200}if \(listed === false\) \{ return false; \}/.test(sa));
   // The ledger checks what is left as it loads.
   const bad = rig(function () { return 0; }, { version: 1, entries: { [ref]: { at: 1, actor: 1, tier: 1, gold: 2, items: [], left: { gold: -1, items: [] }, takers: [] } } });
   bad.putActor(1, '371de:Skyrim.esm');

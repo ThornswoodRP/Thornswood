@@ -240,8 +240,9 @@ cooldown with everyone who opens it.
 A container opens in Skyrim's own window, like any storage (Patrick, 24
 December 2026, #10249), and you take what you want out of it. What one
 person leaves stays in it for the next person until the place has rested.
-One person can look in it at a time; anybody else who presses it is told
-so. The pile is rolled the first time the container is opened after its
+Several people can have it open at once. When two of them go for the same
+thing, the first to take it has it and the other is told that what is in
+it has changed. The pile is rolled the first time the container is opened after its
 rest. What people put in a chest is theirs and stays apart from the pile:
 it is never counted as loot, and it is still there when the pile is gone.
 Once the place
@@ -744,14 +745,13 @@ named does not pay a chest. A camp does not pay a chest.
 
 This reward service runs on both servers, Main and Dev. A living human must be within 400
 units. A chest's pile is saved in the private ledger, with what is left
-of it, before anybody can take from it. A press puts what is left into
+of it, before anybody can take from it. A press shows what is left in
 the chest itself and Skyrim opens it; a body's opens in a window the
 server stands beside it (`game/gamemode/pack-window.ts`). Each take is
 saved in the ledger before the engine moves it. The pile
 belongs to that container, shared by everyone, and survives reload.
 The ledger is the only record of when a chest paid and what it still
-holds; what the last person left in the chest comes out of it at the next
-press and goes in again from the ledger. A body return is the same ledger, marked
+holds: the pile is never in the container, only shown in it. A body return is the same ledger, marked
 as a body, with coin from 0 to 15. It is cleared when that actor stands
 up. Missing or damaged private state refuses rewards. A failed save
 mints nothing.

@@ -621,7 +621,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
   // Into a drop box or onto a body, whose record is the server's (#10249).
   var windowPut = globalThis.__thornswoodPackWindow;
-  if (windowPut && windowPut.onPut(containerRefrId, actorId, baseId, count, entry) === false) { return false; }
+  if (windowPut && windowPut.onPut(containerRefrId, actorId, entry, count) === false) { return false; }
   // Gold into the gold and trade log (#6270), which keeps it by account.
   var ledgerPut = globalThis.__thornswoodLedger;
   if (ledgerPut && typeof ledgerPut.gold === 'function') {
@@ -994,7 +994,7 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry) {
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry, shown) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -1031,7 +1031,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
   // Out of a dungeon chest, a body or a drop box, whose record is the server's
   // (#10249, pack-window.ts). Asked last: a yes writes the take in that record.
   var windowTake = globalThis.__thornswoodPackWindow;
-  if (windowTake && windowTake.onTake(sourceRefrId, actorId, baseId, count, entry) === false) { return false; }
+  if (windowTake && windowTake.onTake(sourceRefrId, actorId, entry, count, shown) === false) { return false; }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.

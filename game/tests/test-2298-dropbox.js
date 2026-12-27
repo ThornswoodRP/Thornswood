@@ -123,7 +123,7 @@ const shown = {};
 let heard = [];
 const engine = packWindow.engine(refs, function () { return 0; }, String);
 function makeMp() {
-  return standInEngine({
+  return engine.around(standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -139,7 +139,7 @@ function makeMp() {
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  });
+  }));
 }
 const logged = [];
 let failBoxSave=false;
@@ -167,10 +167,9 @@ function makeBlock() {
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + packWindow.block(gm) + '\n' + propBlock, box, { filename: 'gamemode.js property' }); });
-  windows = box.__thornswoodPackWindow;
+  engine.windows = box.__thornswoodPackWindow;
   return box.__thornswoodProperty;
 }
-let windows = null;
 let W = makeBlock();
 yes('the property block runs, with the drop box in it', !!W && typeof W.dropboxCmd === 'function' &&
     typeof W.payFare === 'function');
@@ -190,29 +189,29 @@ function open(p, hold) {
   const id = BOX[hold || 'whiterun'];
   let answer = '';
   said(p);
-  inDir(function () { answer = W.boardActivated(id, p.a); });
-  if (answer === 'box') { refs[id].occupant = p.a; }
-  return { opened: answer === 'box', said: said(p), rows: JSON.parse(JSON.stringify(refs[id].inventory.entries)) };
+  inDir(function () { engine.press(id, p.a); answer = W.boardActivated(id, p.a); });
+  return { opened: answer === 'box', said: said(p), rows: sees(p, hold) };
 }
+/* What somebody sees in a hold's box. */
+function sees(p, hold) { return engine.sees(BOX[hold || 'whiterun'], p.a); }
 /* One stack out of the open window, by the name on it; gold has none. */
 function take(p, name, count, hold) {
   const id = BOX[hold || 'whiterun'];
-  const row = refs[id].inventory.entries.find(function (e) { return name === 'gold' ? e.baseId === GOLD : e.name === name; });
+  const row = sees(p, hold).find(function (e) { return name === 'gold' ? e.baseId === GOLD : e.name === name; });
   if (!row) { return { moved: false, there: false, said: '' }; }
   let moved = false;
-  inDir(function () { moved = engine.take(windows, id, p.a, row.baseId, count || row.count, row.name); W.settlePacks(); });
+  inDir(function () { moved = engine.take(id, p.a, row.baseId, count || row.count, row.name); W.settlePacks(); });
   return { moved: moved, there: true, said: said(p) };
 }
 function put(p, baseId, count) {
   let moved = false;
-  inDir(function () { moved = engine.put(windows, BOX.whiterun, p.a, baseId, count); });
+  inDir(function () { moved = engine.put(BOX.whiterun, p.a, baseId, count); });
   return { moved: moved, said: said(p) };
 }
 /* The window shut, and the server's next tick. */
 function shut(p, hold) {
   const id = BOX[hold || 'whiterun'];
-  inDir(function () { windows.closed(id, p.a); W.settlePacks(); });
-  refs[id].occupant = 0;
+  inDir(function () { engine.shut(id, p.a); W.settlePacks(); });
   return { said: said(p), sheet: shown[p.a] };
 }
 /* What the sheet's buttons send. */
@@ -240,9 +239,10 @@ function inBox(pred) { return W.dropbox().whiterun.items.filter(pred)[0]; }
 let r = open(ALICE);
 yes('E on the box opens the box itself, with nothing of hers in it yet', r.opened && r.rows.length === 0);
 yes('  and she is told what she owes, which gold put in pays', /You owe 15 gold of rent\. Gold you put in the box pays it\./.test(r.said));
-yes('  Bob, pressing it meanwhile, is told somebody is at it, and nothing opens', (function () {
+yes('  Bob, pressing it meanwhile, opens it too', (function () {
   const b = open(BOB);
-  return !b.opened && b.said === 'Somebody else is at the drop box.' && refs[BOX.whiterun].occupant === ALICE.a;
+  shut(BOB);
+  return b.opened && b.rows.length === 0;
 })());
 
 // ----------------------------------------------------------------- gold in, with rent
@@ -252,14 +252,14 @@ yes('D1 Alice puts in 25 gold: the engine moves nothing, and she is told it goes
 put(ALICE, GOLD, 25);
 r = take(ALICE, 'gold', 10);
 yes('  what she put in by mistake comes back out, and she is not told of a take', !r.moved && r.said === '' &&
-    names(refs[BOX.whiterun].inventory.entries) === '40 gold');
+    names(sees(ALICE)) === '40 gold');
 r = put(ALICE, GOLD, 90);
 yes('  and more than she carries is refused', !r.moved && r.said === 'You do not have 130 gold in one purse.' &&
-    names(refs[BOX.whiterun].inventory.entries) === '40 gold');
+    names(sees(ALICE)) === '40 gold');
 r = shut(ALICE);
 yes('  shut, the 40 leaves her pack and pays her 15 of rent first', gold(ALICE) === 60 && rentOwed() === 0 &&
     /You put 40 gold in the box\. 15 of it pays your rent\./.test(r.said) && !r.sheet);
-yes('  and the box is empty for whoever comes near it next', refs[BOX.whiterun].inventory.entries.length === 0);
+yes('  and nothing ever lay in the box itself for somebody else to see', refs[BOX.whiterun].inventory.entries.length === 0 && sees(BOB).length === 0);
 r = open(ALICE);
 yes('  opened again, her own 40 is there', names(r.rows) === '40 gold' && r.said === '');
 shut(ALICE);
@@ -299,7 +299,7 @@ r = take(ALICE, 'gold', 25);
 yes('D5 Alice takes 25 of her own back, paid into her pack by the server and not moved by the engine',
     !r.moved && gold(ALICE) === 65 && /^You took 25 gold out of the box\./.test(r.said));
 yes('  and the 15 of rent it paid is owed again', rentOwed() === 15 && /15 gold of rent is owed again/.test(r.said));
-yes('  and the window holds the 15 left', names(refs[BOX.whiterun].inventory.entries) === '15 gold');
+yes('  and the window holds the 15 left', names(sees(ALICE)) === '15 gold');
 shut(ALICE);
 yes('D6 Whiterun\'s guard finds nothing of Alice\'s own', finds(GUARD_W) === '');
 open(STEWARD);
@@ -312,7 +312,7 @@ yes('  after which Alice finds nothing of hers left', finds(ALICE) === '');
 open(CAROL);
 r = put(CAROL, SWORD, 1);
 yes('D7 Carol puts one of her two swords in: it is in the window, and still in her pack until it has a name on it',
-    !r.moved && swords(CAROL) === 2 && refs[BOX.whiterun].inventory.entries.length === 1 &&
+    !r.moved && swords(CAROL) === 2 && sees(CAROL).length === 1 &&
     r.said === 'Iron Sword leaves your pack when you close the box and say who it is for.');
 r = shut(CAROL);
 yes('  shut, the sheet asks who it is for, and nothing has left her pack', r.sheet.open === true && r.sheet.fee === 20 && r.sheet.where === 'Whiterun' &&
@@ -339,7 +339,7 @@ at(CAROL, 'whiterun');
 open(ALICE);
 r = put(ALICE, SWORD, 1);
 yes('  a sword somebody wears is refused', !r.moved && r.said === 'Take it off before you leave it for somebody.' &&
-    refs[BOX.whiterun].inventory.entries.length === 0);
+    sees(ALICE).length === 0);
 shut(ALICE);
 open(STEWARD);
 r = take(STEWARD, 'Iron Sword, from Carol, for Dagny');
@@ -446,7 +446,7 @@ failBoxSave = true;
 r = take(BOB, 'Iron Sword, from A cargo ship');
 failBoxSave = false;
 yes('a failed durable collection retains the parcel, in the window too, and does not grant it', /could not be saved/.test(r.said) && swords(BOB) === 0 &&
-    !!inBox(function (x) { return x.n === bound; }) && refs[BOX.whiterun].inventory.entries.length === 1);
+    !!inBox(function (x) { return x.n === bound; }) && sees(BOB).length === 1);
 take(BOB, 'Iron Sword, from A cargo ship');
 shut(BOB);
 yes('recipient collects the registered parcel', swords(BOB) === 1 && !inBox(function (x) { return x.n === bound; }));

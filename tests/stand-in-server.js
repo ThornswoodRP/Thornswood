@@ -29,13 +29,15 @@
               and is a fault here.
     activate  cpp/server_guest_lib/MpObjectReference.cpp Activate: onActivate
               first; blocked means nothing opens. Allowed, a container opens
-              for the actor (ProcessActivateNormal: occupant, isOpen) unless
-              somebody else holds it within 512 units in the same cell, and a
-              bench (FURN) within 256. A second activation of what you hold
-              open closes it and fires no onActivate (ProcessActivateSecond);
-              the container then hears Papyrus SkympOnActivateClose with
-              who closed it (Activate). occupant is who has one open and is
-              still beside it (OccupantBinding).
+              for the actor (ProcessActivateNormal: AddOpener, isOpen),
+              however many have it open, and a bench (FURN) unless somebody
+              else holds it within 256 units in the same cell. A second
+              activation of what you have open closes it and fires no
+              onActivate (ProcessActivateSecond); the container then hears
+              Papyrus SkympOnActivateClose with who closed it (Activate).
+              goodsShown is what a container shows one person besides what it
+              holds (GoodsShownBinding, SetGoodsShownTo): a new press, closing
+              it and leaving the game each clear theirs.
               A press on a locked reference is never sent by an honest
               client (activationService.ts), and the engine refuses one that
               arrives anyway before onActivate (#9062): the lock is the
@@ -51,7 +53,9 @@
     put/take  MpObjectReference PutItem/TakeItem: the engine refuses (throws,
               no event) unless the actor holds the container open; then
               onPutItem/onTakeItem, and only when allowed do the items move
-              (PutItemEvent/TakeItemEvent OnFireSuccess).
+              (PutItemEvent/TakeItemEvent OnFireSuccess). A take comes off
+              what the actor alone is shown first, asked by itself with shown
+              true, and the rest out of the container.
     craft     CraftService: onCraftWork first, which may set craftWork.ms only
               inside its own event (CraftWorkBinding); blocked means nothing
               starts. After the work time, onCraft with the entries it would
@@ -156,11 +160,11 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   // over a restart. A latch takes only on a door that teleports.
   'isLocked', 'lockLatch',
   // #9080: OwnerBinding, a character's id, 0 for nobody's or null as the load
-  // order has it, saved with the reference. #10249: OccupantBinding, read-only.
-  'owner', 'occupant'];
+  // order has it, saved with the reference. #10249: GoodsShownBinding.
+  'owner', 'goodsShown'];
 const PRIVATE = 'private.';
 
-const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
+const BENCH_REACH = 256, WORK_REACH = 512;
 /* A person's half when the scenario names only the profession. */
 const FIRST_HALF = { smith: 'platewright', cook: 'hearthcook', tailor: 'liverywright', alchemist: 'physicker',
   woodworker: 'woodwright', enchanter: 'wardweaver', warrior: 'bulwark' };
@@ -632,8 +636,11 @@ function world(opts) {
   /* What kind of record each reference's base is: DOOR, CONT, FURN, ACTI, NPC_, BOOK ... */
   const records = new Map();
   records.set(0xf, { type: 'MISC', editorId: 'Gold001' });   // the gold every pack carries, Skyrim.esm's own record
-  /* Who holds each container or bench open (not saved: the engine keeps it in memory). */
+  /* Who holds each bench, and who has each container open (not saved: the engine keeps both in memory). */
   let occupant = new Map();
+  let openers = new Map();
+  /* What a container shows one person besides what it holds: by container, then by person. */
+  let shown = new Map();
   let made = new Set();          // custom properties made with makeProperty, this process
   let propertyDefinitions = new Map(); // the engine's registered owner/neighbor scripts
   let madeVisible = new Set();   // those of them the owner or the neighbours see
@@ -747,10 +754,20 @@ function world(opts) {
   w.online = function () { return online.slice(); };
   w.now = function () { return clock; };
 
-  /* Who has this open and is still beside it (MpObjectReference::GetOccupantHere), or 0. */
-  function holder(ref, reach) {
-    const held = occupant.get(ref);
-    return held && store.has(held) && online.indexOf(held) >= 0 && near(held, ref, reach) ? held : 0;
+  /* Whether this person has this open (MpObjectReference::HasOpen). */
+  function hasOpen(ref, actorId) { return occupant.get(ref) === actorId || !!(openers.get(ref) && openers.get(ref).has(actorId)); }
+  function shownTo(ref, actorId) { return (shown.get(ref) && shown.get(ref).get(actorId)) || []; }
+  function showTo(ref, actorId, entries) {
+    if (!shown.has(ref)) { shown.set(ref, new Map()); }
+    if (entries.length) { shown.get(ref).set(actorId, entries); } else { shown.get(ref).delete(actorId); }
+  }
+  /* MpObjectReference::ForgetOpener. Answers whether they had it open. */
+  function forgetOpener(ref, actorId) {
+    showTo(ref, actorId, []);
+    const who = openers.get(ref);
+    if (!who || !who.delete(actorId)) { return false; }
+    if (!who.size) { openers.delete(ref); store.get(ref).isOpen = false; }
+    return true;
   }
   function near(a, b, reach) {
     const ra = store.get(a), rb = store.get(b);
@@ -826,7 +843,7 @@ function world(opts) {
         // persisted custom flag. Reloading an actor cannot inherit the grant.
         case 'isGodMode': return row.godModeRuntime === runtimeIdentity(id) && row.isGodMode === true;
         case 'isOpen': return !!row.isOpen;
-        case 'occupant': return holder(id, CONTAINER_REACH);
+        case 'goodsShown': return Array.from(shown.get(id) || []).map(function (e) { return { entries: copy(e[1]), actor: e[0] }; });
         case 'owner': return row.owner === undefined ? null : row.owner;
         case 'isLocked': return !!row.isLocked;
         case 'lockLatch': return !!row.lockLatch && !!row.teleport;
@@ -935,8 +952,16 @@ function world(opts) {
           row.hitMods = out;
           return;
         }
-        case 'isOpen': case 'occupant': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
+        case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
+        case 'goodsShown': {
+          // GoodsShownBinding::Set, with Inventory::FromGamemodeJson's rules.
+          if (w.typeOf(id) !== 'CONT') { throw new Error('goodsShown: ' + id.toString(16) + ' is not a CONT'); }
+          if (!v || !store.has(v.actor >>> 0) || !Array.isArray(v.entries)) { throw new Error('goodsShown: not { actor, entries }'); }
+          v.entries.forEach(function (e) { if (!(e.baseId > 0) || !(e.count > 0)) { throw new Error('goodsShown: an entry must name an item and hold one or more of it'); } });
+          showTo(id, v.actor >>> 0, copy(v.entries).map(function (e) { delete e.owner; return e; }));
+          return;
+        }
         case 'percentages': {
           // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that
           // takes health to nothing asks onDying first (fork #101), and one it
@@ -1316,7 +1341,7 @@ function world(opts) {
         case 'SetDisplayName': row.displayName = String(args[0]); saw(id, 'set', 'displayName', String(args[0])); return undefined;
         case 'Disable': row.isDisabled = true; return undefined;
         case 'Enable': row.isDisabled = false; return undefined;
-        case 'Delete': store.delete(id); occupant.delete(id); return undefined;
+        case 'Delete': store.delete(id); occupant.delete(id); openers.delete(id); shown.delete(id); return undefined;
         // PapyrusObjectReference::Activate: the press itself, asked of the gamemode like any other.
         case 'Activate': w.activate(id, selfId(args[0])); return true;
         case 'GetPositionX': return row.pos[0];
@@ -1563,7 +1588,7 @@ function world(opts) {
     madeVisible = new Set();
     savedReceipts = new Map();      // a new WorldState remembers no saved receipt
     runtimeIds = new Map();         // and every actor it loads is a new runtime object
-    occupant = new Map();
+    occupant = new Map(); openers = new Map(); shown = new Map();
     reloads = 0;
     load();
     return proc;
@@ -1714,8 +1739,9 @@ function world(opts) {
     online = online.filter(function (a) { return a !== actorId; });
     observations.delete(actorId);
     for (const [ref, who] of occupant) {
-      if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
+      if (who === actorId) { occupant.delete(ref); }
     }
+    for (const ref of Array.from(openers.keys())) { forgetOpener(ref, actorId); }
   };
   /* A line from their game, through the voice service, then the poll's two seconds. */
   /*
@@ -1780,14 +1806,14 @@ function world(opts) {
     const row = store.get(ref);
     if (!row) { throw new Error('no such reference ' + ref.toString(16)); }
     const type = w.typeOf(ref);
-    if ((type === 'CONT' || type === 'FURN') && occupant.get(ref) === actorId) {
+    if (hasOpen(ref, actorId)) {
       // The second activation: closes, and no event (ProcessActivateSecond).
-      occupant.delete(ref);
-      if (type === 'CONT') { row.isOpen = false; }
+      if (type === 'CONT') { forgetOpener(ref, actorId); } else { occupant.delete(ref); }
       saw(actorId, 'closed', ref, null);
       fire('onPapyrusEvent:SkympOnActivateClose', [ref, { type: 'form', desc: w.descOf(actorId) }]);
       return { allowed: true, opened: false, closed: true };
     }
+    if (type === 'CONT') { showTo(ref, actorId, []); }
     // The engine's lock first (#9062, LockLetsPress): refused unless a
     // latched way out, before onActivate hears of the press.
     if (row.isLocked && !(type === 'DOOR' && row.lockLatch && row.teleport)) {
@@ -1797,12 +1823,16 @@ function world(opts) {
     const allowed = fire('onActivate', [ref, actorId]);
     let opened = false;
     if (allowed && !row.isDisabled) {
-      if (type === 'CONT' || type === 'FURN') {
-        const reach = type === 'CONT' ? CONTAINER_REACH : BENCH_REACH;
-        const held = holder(ref, reach);
-        if (!held || held === actorId) {
+      if (type === 'CONT') {
+        if (!openers.has(ref)) { openers.set(ref, new Set()); }
+        openers.get(ref).add(actorId);
+        row.isOpen = true;
+        opened = true;
+      } else if (type === 'FURN') {
+        const held = occupant.get(ref);
+        const free = !held || !store.has(held) || online.indexOf(held) < 0 || !near(held, ref, BENCH_REACH);
+        if (free) {
           occupant.set(ref, actorId);
-          if (type === 'CONT') { row.isOpen = true; }
           opened = true;
         }
       } else if (type === 'DOOR') {
@@ -1844,7 +1874,11 @@ function world(opts) {
     fire('onLockOpened', [ref, actorId, 'lockpick']);
     return true;
   };
-  w.holds = function (ref) { return occupant.get(ref >>> 0) || 0; };
+  /* Who holds this bench, or the one who has this container open; 0 for nobody. w.hasOpen asks about one person. */
+  w.holds = function (ref) { return occupant.get(ref >>> 0) || Array.from(openers.get(ref >>> 0) || [])[0] || 0; };
+  w.hasOpen = function (ref, actorId) { return hasOpen(ref >>> 0, actorId >>> 0); };
+  /* What this person sees in this container: what it holds, and what it shows them. */
+  w.sees = function (ref, actorId) { return copy((store.get(ref >>> 0).inventory || {}).entries || []).concat(copy(shownTo(ref >>> 0, actorId >>> 0))); };
   /*
     The creation cellar and its nine hold doors, as game/data/chargen.json
     places them in Thornswood-Content.esp (Patrick, 20 Dec 2026). Declares
@@ -1878,8 +1912,8 @@ function world(opts) {
     since Inventory::Entry carries the name and EqualExceptCount compares it.
   */
   function sameStack(e, baseId, name) { return e.baseId === baseId && (e.name || '') === (name || ''); }
-  function moveItems(from, to, baseId, count, name) {
-    const ea = store.get(from).inventory.entries;
+  function moveItems(from, to, baseId, count, name, shownIn) {
+    const ea = shownIn ? shownTo(shownIn, to) : store.get(from).inventory.entries;
     const have = ea.filter(function (e) { return sameStack(e, baseId, name); }).reduce(function (n, e) { return n + e.count; }, 0);
     if (have < count) { return false; }
     let left = count;
@@ -1889,6 +1923,7 @@ function world(opts) {
       ea[i].count -= n; left -= n;
       if (ea[i].count <= 0) { ea.splice(i, 1); i--; }
     }
+    if (shownIn) { showTo(shownIn, to, ea); }
     if (to) { w.give(to, baseId, count, name ? { name: name } : null); }
     return true;
   }
@@ -1899,7 +1934,20 @@ function world(opts) {
   */
   function putOrTake(name, ref, actorId, baseId, count, stackName) {
     ref = ref >>> 0; actorId = actorId >>> 0;
-    if (occupant.get(ref) !== actorId) {
+    if (name === 'onTakeItem' && hasOpen(ref, actorId)) {
+      // MpObjectReference::TakeItem: what they alone are shown first, asked by itself.
+      const theirs = shownTo(ref, actorId).filter(function (e) { return sameStack(e, baseId, stackName); });
+      const n = Math.min(count, theirs.reduce(function (sum, e) { return sum + e.count; }, 0));
+      if (n) {
+        const allowed = fire('onTakeItem', [ref, actorId, baseId, n, 0, Object.assign({}, theirs[0], { count: n }), true]);
+        if (!allowed) { return { sent: true, allowed: false, moved: false }; }
+        if (!moveItems(ref, actorId, baseId, n, stackName, ref)) { fault('onTakeItem allowed ' + n + ' of ' + baseId.toString(16) + ' that was not shown'); }
+        fire('onLootTaken', [actorId, ref, baseId, n]);
+        if (n === count) { return { sent: true, allowed: true, moved: true }; }
+        count -= n;
+      }
+    }
+    if (!hasOpen(ref, actorId)) {
       // The engine throws before any event: the client is out of step with it.
       saw(actorId, name, ref, 'refused: does not occupy');
       return { sent: false, allowed: false, moved: false };
@@ -1907,7 +1955,7 @@ function world(opts) {
     const stack = (store.get(name === 'onPutItem' ? actorId : ref).inventory.entries || []).find(function (e) { return sameStack(e, baseId, stackName); });
     const entry = Object.assign({}, stack || { baseId: baseId }, { count: count });
     delete entry.worn; delete entry.wornLeft;
-    const allowed = fire(name, [ref, actorId, baseId, count].concat(name === 'onPutItem' ? [entry] : [0, entry]));
+    const allowed = fire(name, [ref, actorId, baseId, count].concat(name === 'onPutItem' ? [entry] : [0, entry, false]));
     let moved = false;
     if (allowed) {
       moved = name === 'onPutItem' ? moveItems(actorId, ref, baseId, count, stackName) : moveItems(ref, actorId, baseId, count, stackName);
@@ -1925,9 +1973,9 @@ function world(opts) {
   */
   w.loot = function (ref, actorId) {
     w.activate(ref, actorId);
-    const held = Array.from(occupant).filter(function (o) { return o[1] === actorId >>> 0 && w.typeOf(o[0]) === 'CONT'; }).map(function (o) { return o[0]; })[0];
+    const held = Array.from(openers.keys()).filter(function (id) { return hasOpen(id, actorId >>> 0); })[0];
     if (!held) { return { opened: 0, took: [] }; }
-    const took = copy(store.get(held).inventory.entries || []).map(function (e) {
+    const took = w.sees(held, actorId).map(function (e) {
       return Object.assign(e, { moved: w.take(held, actorId, e.baseId, e.count, e.name).moved });
     });
     w.activate(held, actorId);

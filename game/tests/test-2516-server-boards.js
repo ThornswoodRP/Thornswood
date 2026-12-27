@@ -181,7 +181,7 @@ function makeBlock() {
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
-    __thornswoodPackWindow: { fill: function (ref, actorId) { windows.push({ ref: ref, actor: actorId }); return true; } },
+    __thornswoodPackWindow: { show: function (ref, actorId) { windows.push({ ref: ref, actor: actorId }); } },
     // Proventus holds the Steward of Whiterun role (#2551), and nobody else holds an office.
     __thornswoodOffices: function (pid) {
       return { jarl: [], court: [], guard: [], steward: pid === STEWARD.pid ? ['whiterun'] : [] };
