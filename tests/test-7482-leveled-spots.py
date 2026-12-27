@@ -290,7 +290,13 @@ said = stops(bl.spot_head_ids, {one}, {first[one]}, kept)
 row = re.search(r'"([^" ]+>[^" ]+)": "([0-9a-f]+)"', said)
 yes('5 a name that works out to a taken id stops the build with the row to add, and the row is what it takes',
     bool(row) and bl.spot_head_ids({one}, {first[one]}, dict(kept, **{row[1]: row[2]}))[0] == {one: int(row[2], 16)})
-data = lambda name: json.load(open(os.path.join(ROOT, 'game', 'data', name), encoding='utf-8'))
+
+
+def data(name):
+    with open(os.path.join(ROOT, 'game', 'data', name), encoding='utf-8') as f:
+        return json.load(f)
+
+
 table = [int(i, 16) for i in data('leveled-spot-ids.json')['ids'].values()]
 seams, wreck = data('new-seams.json'), data('dwemer-wreckage.json')
 others = [r['id'] for r in seams['seams']] + [r['id'] for r in wreck['wreckage']]
