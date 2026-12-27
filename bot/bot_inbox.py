@@ -7,6 +7,7 @@ import asyncio
 import datetime
 import json
 import traceback
+import urllib.error
 import urllib.request
 
 import discord
@@ -99,6 +100,7 @@ class Issues:
 
     def __init__(self):
         self.open = {}
+        self.missing = set()
         self.since = None
 
     def read(self, numbers, now):
@@ -112,10 +114,23 @@ class Issues:
             for number, row in github_changed_since(back.strftime('%Y-%m-%dT%H:%M:%SZ')).items():
                 if number in self.open:
                     self.open[number] = row.get('state') != 'closed'
-        for number in numbers:
-            if number not in self.open:
+        for number in dict.fromkeys(numbers):
+            if number in self.open:
+                continue
+            try:
                 row = _github_get('%s/repos/%s/issues/%d' % (GITHUB_API, KNOWN_REPO, number))
-                self.open[number] = row.get('state') != 'closed'
+            except urllib.error.HTTPError as e:
+                if e.code not in (404, 410):
+                    raise
+                # A missing issue says nothing about its last state. Retry
+                # it on the next pass without holding up other rows (#10446).
+                if number not in self.missing:
+                    log('inbox: cannot read issue %d (HTTP %d). Keeping its row as it was.'
+                        % (number, e.code))
+                    self.missing.add(number)
+                continue
+            self.missing.discard(number)
+            self.open[number] = row.get('state') != 'closed'
         self.since = now
 
 

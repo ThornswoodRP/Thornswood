@@ -25,6 +25,7 @@ import asyncio
 import datetime
 import io
 import json
+import urllib.error
 import urllib.request
 from types import SimpleNamespace as NS
 
@@ -159,6 +160,47 @@ yes('a close and a reopen come from what changed, with no issue asked for twice'
     len(gets) == 2 and sinces == ['2026-12-23T11:50:00Z']
     and bot.problem_changes(known, filed, issues)
     == [{'id': 'x', 'issue': 11, 'open': False}, {'id': 'y', 'issue': 12, 'open': True}])
+
+# An issue that GitHub no longer serves must not block other reports (#10446).
+missing = {13: 404, 14: 410, 15: 503}
+checked = []
+warnings = []
+
+
+def sometimes_missing(url):
+    number = int(url.rsplit('/', 1)[1])
+    checked.append(number)
+    if number in missing:
+        raise urllib.error.HTTPError(url, missing[number], 'private reply', {}, None)
+    return get(url)
+
+
+bot.log = warnings.append
+bot._github_get = sometimes_missing
+fresh = bot.Issues()
+fresh.read([13, 11, 14, 12, 13], NOON)
+yes('an absent or deleted issue leaves its report alone and does not stop the others',
+    bot.problem_changes(problems, filed, fresh) ==
+    [{'id': 'x', 'issue': 11, 'open': False}, {'id': 'y', 'issue': 12, 'open': True}]
+    and fresh.since == NOON)
+fresh.read([13, 11, 14, 12], NOON + 5 * MINUTE)
+yes('one warning per missing issue without the response text, and only missing issues retried',
+    len(warnings) == 2 and all('private reply' not in line for line in warnings)
+    and checked == [13, 11, 14, 12, 13, 14])
+del missing[13]
+state[13] = 'closed'
+fresh.read([13, 11, 14, 12], NOON + 10 * MINUTE)
+yes('a recovered issue is picked up on the next pass and remembered as closed',
+    bot.problem_changes([{'id': 'missing', 'kind': 'problem'}], {'missing': 13}, fresh)
+    == [{'id': 'missing', 'issue': 13, 'open': False}])
+try:
+    fresh.read([15], NOON + 15 * MINUTE)
+    yes('other errors still reach the watcher', False)
+except urllib.error.HTTPError as e:
+    yes('other errors still reach the watcher and do not advance its clock',
+        e.code == 503 and fresh.since == NOON + 10 * MINUTE)
+bot.log = lambda *a: None
+bot._github_get = get
 
 print('\nS. what goes to the site:')
 seen.clear()
