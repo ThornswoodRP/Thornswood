@@ -92,26 +92,29 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.asks) }}
     steps:
-      # Main's own copy of the script that runs them, put outside the
-      # checkout, since the commit measured can be older than it.
-      - name: Check out the script that measures
+      # Main first, with every commit and tree, as a share of the gate checks
+      # out (build.yml); then the commit asked for, which this proves is one
+      # main has had before any of its code runs.
+      - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          persist-credentials: false
-          sparse-checkout: scripts/dev/Measure-Main.ps1
-          sparse-checkout-cone-mode: false
-      - name: Keep it outside the checkout
-        shell: pwsh
-        run: Copy-Item -LiteralPath ./scripts/dev/Measure-Main.ps1 -Destination $env:RUNNER_TEMP
-      # Every commit and tree, as a share of the gate checks out (build.yml).
-      - name: Check out the commit of main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ matrix.commit }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # Main's own copy of the script that runs the harnesses goes outside the
+      # checkout, since the commit measured can be older than it.
+      - name: Go to the commit of main asked for
+        shell: pwsh
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          Copy-Item -LiteralPath ./scripts/dev/Measure-Main.ps1 -Destination $env:RUNNER_TEMP
+          if ($env:COMMIT -cnotmatch '^[0-9a-f]{40}$') { Write-Host '::error::what to measure is not a commit'; exit 1 }
+          git merge-base --is-ancestor $env:COMMIT HEAD
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::$env:COMMIT is no commit of main, so nothing of it is run"; exit 1 }
+          git checkout --quiet --detach $env:COMMIT
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::$env:COMMIT could not be checked out"; exit 1 }
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
         with:

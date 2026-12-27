@@ -154,8 +154,40 @@ yes('7 it runs when a build of the merge queue ends, on every push to main and b
   /workflow_run\.event == 'merge_group' && github\.event\.workflow_run\.conclusion == 'failure'/.test(wf));
 yes('7 one at a time, and none is stopped part way', /\nconcurrency:\n  group: main-failures\n  cancel-in-progress: false\n/.test(wf));
 const refs = wf.match(/\n          ref: .*/g) || [];
-yes('7 every checkout is of main or the commit of main asked for, with no credential kept (' + refs.length + ')',
-  refs.length === (wf.match(/actions\/checkout@/g) || []).length && refs.every((x) => /ref: (main|\$\{\{ matrix\.commit \}\})$/.test(x)) && (wf.match(/persist-credentials: false/g) || []).length === refs.length);
+yes('7 every checkout is of main, with no credential kept (' + refs.length + ')',
+  refs.length === (wf.match(/actions\/checkout@/g) || []).length && refs.every((x) => /ref: main$/.test(x)) && (wf.match(/persist-credentials: false/g) || []).length === refs.length);
+yes('7 the commit goes into no step but the one that proves it is main\'s, and that one is before any of its code',
+  (wf.match(/matrix\.commit/g) || []).length === 3 && /\n          COMMIT: \$\{\{ matrix\.commit \}\}\n/.test(wf) &&
+  wf.indexOf('COMMIT: ${{ matrix.commit }}') < wf.indexOf('./.github/actions/lay-content'));
+// The step itself, as the workflow writes it, in a repository of its own whose
+// main has two commits, beside one that main never had.
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw10376-'));
+  try {
+    const at = path.join(tmp, 'repo'), kept = path.join(tmp, 'kept');
+    fs.mkdirSync(path.join(at, 'scripts', 'dev'), { recursive: true }); fs.mkdirSync(kept);
+    const g = (...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', '-c', 'core.hooksPath=' + path.join(tmp, 'none'), ...a], { cwd: at, encoding: 'utf8' }); if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim(); };
+    const put = (words) => { fs.writeFileSync(path.join(at, 'scripts', 'dev', 'Measure-Main.ps1'), words); g('add', '-A'); g('commit', '-qm', words); return g('rev-parse', 'HEAD'); };
+    g('init', '-q', '-b', 'main');
+    const older = put('older'), newest = put('newest');
+    g('checkout', '-q', '-b', 'other', older); const other = put('other');
+    const step = (wf.split('- name: Go to the commit of main asked for\n')[1] || '').split('\n        run: |\n')[1].split(/\n {6}- name: /)[0].replace(/^ {10}/gm, '');
+    fs.writeFileSync(path.join(tmp, 'step.ps1'), step);
+    const go = (commit) => {
+      g('checkout', '-q', 'main');
+      const r = spawnSync('pwsh', ['-NoProfile', '-File', path.join(tmp, 'step.ps1')], { cwd: at, encoding: 'utf8', env: Object.assign({}, process.env, { COMMIT: commit, RUNNER_TEMP: kept }) });
+      return { code: r.status, said: r.stdout + r.stderr, head: g('rev-parse', 'HEAD') };
+    };
+    let r = go(older);
+    yes('7 an older commit of main is gone to, with main\'s own script kept outside', r.head === older && !/::error::/.test(r.said) && fs.readFileSync(path.join(kept, 'Measure-Main.ps1'), 'utf8') === 'newest');
+    r = go(newest);
+    yes('  and so is the newest', r.head === newest && !/::error::/.test(r.said));
+    r = go(other);
+    yes('7 a commit main never had is refused, and nothing of it is checked out', r.code === 1 && r.head === newest && /is no commit of main/.test(r.said));
+    r = go('other');
+    yes('  and so is anything that is not a whole commit', r.code === 1 && r.head === newest && /is not a commit/.test(r.said));
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
 yes('7 its token writes nothing, and it reads no secret', !/: write/.test(wf) && !/secrets\./.test(wf));
 yes('7 the names reach the script through the environment', /\n          MEASURE: \$\{\{ matrix\.groups \}\}\n/.test(wf) && !/run:[^\n]*matrix\.|\n          [^\n]*Measure-Main[^\n]*\$\{\{/.test(wf));
 yes('7 the systems are the ones the gate\'s shares run on', new RegExp('\\n    runs-on: ' + M.SYSTEMS.windows + '\\n').test(fs.readFileSync(path.join(REPO, '.github/workflows/build-pr.yml'), 'utf8').split('\r\n').join('\n')));
