@@ -258,6 +258,7 @@ async function allowed(table, over) {
     sameSecret: function (a, b) { return a === b; },
     standingCached: standingFrom(over),
     standingsForDoor: forDoor(standingFrom(over)),
+    staffRoleCatalog: function () { return []; },
     jsonFile: function (f, fallback) { return f === 'linked.json' ? clone(table) : fallback; },
     LINKED: 'linked.json',
     // Staff bans kept on the site (#412); none here. test-staff-bans.js runs them.
@@ -266,6 +267,10 @@ async function allowed(table, over) {
     // The hold offices (#2551); none here. test-2551-hold-offices.js runs them.
     officesForDoor: async function () { return []; },
     chars: require('../site/lib/characters'),
+    // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
+    slotsFor: function () { return 2; },
+    // Logo pictures (#9838); site/tests/test-group-logos.js runs them.
+    logosForDoor: function () { return []; },
     sendJson: null
   });
 }

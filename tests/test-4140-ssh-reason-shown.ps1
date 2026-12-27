@@ -31,8 +31,10 @@
        one function, and that function adds -OutputFormat Text;
     E  the check sees the old state: with -OutputFormat Text taken out, A
        gives the XML error and not ssh's line;
-    F  no script under scripts\ops or scripts\vps writes its own far pwsh
-       line: each builds it with Get-ThornswoodFarCommand (#7674).
+    F  no script under scripts\ (its tests aside) writes its own far pwsh
+       line: each builds it with Get-ThornswoodFarCommand (#7674), the
+       release and one-off scripts (Go.ps1, Publish-Server.ps1,
+       Fix-Voice.ps1) as well as scripts\ops and scripts\vps.
 
   Nothing leaves this machine. Writes only under its own temp folder.
 #>
@@ -180,8 +182,9 @@ exit $p.ExitCode
     # ---- F ------------------------------------------------------------------
     # #7674: scripts that sent their own pwsh line over ssh, without
     # Get-ThornswoodFarCommand, lost ssh's reason the same way. No script under
-    # scripts\ops or scripts\vps writes a far pwsh line of its own now; the
-    # scan is shown the old shapes first, so it is known to catch them.
+    # scripts\ writes a far pwsh line of its own now (scripts\tests holds the
+    # fakes the harnesses stand in for the box with); the scan is shown the
+    # old shapes first, so it is known to catch them.
     $own = {
         param([string]$Text)
         $a = $L::ParseInput($Text, [ref]$null, [ref]$null)
@@ -195,11 +198,15 @@ exit $p.ExitCode
     }
     $shapes = @(
         '$out = Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1',
-        '$line = $pre + $pwshExe + '' -NoProfile -EncodedCommand '' + $b64')
-    Yes ('F  the scan finds the two shapes these scripts used (' + @($shapes | Where-Object { @(& $own $_).Count -eq 1 }).Count + ' of 2)') (@($shapes | Where-Object { @(& $own $_).Count -eq 1 }).Count -eq 2)
-    $files = @(Get-ChildItem -LiteralPath (Join-Path $repo 'scripts\ops'), (Join-Path $repo 'scripts\vps') -Filter '*.ps1' -File -Recurse)
-    $left = @(foreach ($f in $files) { foreach ($s in @(& $own ([IO.File]::ReadAllText($f.FullName)))) { $f.Name + ':' + $s.Extent.StartLineNumber } })
-    Yes ('   and no script under scripts\ops or scripts\vps builds a far pwsh line but Send-Script.ps1 (' + $files.Count + ' read; ' + ($left -join ', ') + ')') ($files.Count -gt 50 -and $left.Count -eq 0)
+        '$line = $pre + $pwshExe + '' -NoProfile -EncodedCommand '' + $b64',
+        '    $out = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $enc" } | ForEach-Object { "$_".Trim() })')
+    Yes ('F  the scan finds the three shapes these scripts used (' + @($shapes | Where-Object { @(& $own $_).Count -eq 1 }).Count + ' of 3)') (@($shapes | Where-Object { @(& $own $_).Count -eq 1 }).Count -eq 3)
+    $scripts = Join-Path $repo 'scripts'
+    $tests = Join-Path $scripts 'tests'
+    $files = @(Get-ChildItem -LiteralPath $scripts -Filter '*.ps1' -File -Recurse | Where-Object { -not $_.FullName.StartsWith($tests + [IO.Path]::DirectorySeparatorChar) })
+    $left = @(foreach ($f in $files) { foreach ($s in @(& $own ([IO.File]::ReadAllText($f.FullName)))) { $f.FullName.Substring($scripts.Length + 1) + ':' + $s.Extent.StartLineNumber } })
+    $read = @('release\Go.ps1', 'release\Publish-Server.ps1', 'oneoff\Fix-Voice.ps1', 'ops\Chargen-Log.ps1', 'vps\Get-Logs.ps1' | Where-Object { Test-Path -LiteralPath (Join-Path $scripts $_) })
+    Yes ('   and no script under scripts\ builds a far pwsh line but Send-Script.ps1 (' + $files.Count + ' read; ' + ($left -join ', ') + ')') ($files.Count -gt 300 -and $read.Count -eq 5 -and $left.Count -eq 0)
 } finally {
     $env:PATH = $saved.PATH; $env:TS4140_CUT = $saved.CUT; $env:TS4140_PWSH = $saved.PWSH; $env:TS4140_DISK = $saved.DISK
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue

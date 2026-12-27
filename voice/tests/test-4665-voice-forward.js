@@ -14,7 +14,7 @@
        forward, and a binary frame goes to nobody, as before.
     2. On: the roster says forward: true, and a packet goes, byte for byte
        and marked with the speaker's peer id, to exactly the people in the
-       same cell within the speaker's mode reach (7, 30 or 85 metres). Not
+       same cell below the launcher's silent edge (1.7, 6 or 30 metres). Not
        back to the speaker, not through a wall into another cell, not past
        the reach.
     3. A personal voice mute (/voicemute) stops that speaker's packets to
@@ -161,10 +161,10 @@ async function join(svc, profileId, name, voice) {
       ws.send(JSON.stringify(msg));
     };
     ws.onmessage = (ev) => {
-      if (typeof ev.data !== 'string') { c.got.push(Buffer.from(ev.data)); return; }
+      if (typeof ev.data !== 'string') { c.got.push(Buffer.from(ev.data)); c.lastAt = Date.now(); return; }
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); done(c); }
       if (m.t === 'peers') { c.roster = m; }
       if (m.t === 'pos' || m.t === 'moved') {
         const ownRow = m.who && m.who[c.profileId];
@@ -173,7 +173,7 @@ async function join(svc, profileId, name, voice) {
     };
     ws.onclose = () => { c.closed = true; };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 const send = (c, m) => c.ws.send(JSON.stringify(m));
@@ -185,17 +185,17 @@ async function post(svc, route, doc) {
   return r.status;
 }
 
-/* The road near Whiterun, as test-2475 has it. A unit is a seventieth of a
-   metre: Dagny is at Aela's elbow (6 m), Brand 21 m off, Cass 71 m up the
-   road, Fenrig 100 m, and Eorlund 1.4 m away through the wall of the inn,
+/* The road near Whiterun. A unit is a seventieth of a metre: Dagny is at
+   Aela's elbow (1 m), Brand 5 m off, Cass 21 m up the road,
+   Fenrig 100 m, and Eorlund 1.4 m away through the wall of the inn,
    its own cell. */
 const ROAD = 'Tamriel';
 const INN = 'WhiterunBanneredMare';
 const ALL = {
   Aela:    { profileId: 101, pos: [0, 0, 0], cell: ROAD, actor: 0xff000101 },
-  Brand:   { profileId: 102, pos: [1500, 0, 0], cell: ROAD, actor: 0xff000102 },
-  Cass:    { profileId: 103, pos: [5000, 0, 0], cell: ROAD, actor: 0xff000103 },
-  Dagny:   { profileId: 104, pos: [400, 0, 0], cell: ROAD, actor: 0xff000104 },
+  Brand:   { profileId: 102, pos: [350, 0, 0], cell: ROAD, actor: 0xff000102 },
+  Cass:    { profileId: 103, pos: [1500, 0, 0], cell: ROAD, actor: 0xff000103 },
+  Dagny:   { profileId: 104, pos: [70, 0, 0], cell: ROAD, actor: 0xff000104 },
   Eorlund: { profileId: 105, pos: [100, 0, 0], cell: INN, actor: 0xff000105 },
   Fenrig:  { profileId: 106, pos: [7000, 0, 0], cell: ROAD, actor: 0xff000106 }
 };
@@ -235,6 +235,7 @@ const OPUS = Buffer.from([0x78, 0x0b, 0xe4, 0x51, 0x9a, 0x00, 0xff, 0x3c, 0x81, 
 async function speak(svc, c, frames, expect) {
   await placeBeforeSpeaking(svc, c);
   for (const s of svc.socks) { s.got.length = 0; }
+  svc.sentAt = Date.now();
   for (const f of frames) { c.ws.send(f); }
   const want = svc.socks.filter((s) => (expect || []).indexOf(s.name) >= 0);
   const until = Date.now() + 3000;
@@ -291,8 +292,31 @@ async function on() {
     yes('ON a packet before the join goes to nobody', svc.socks.every((s) => s.got.length === 0));
     stray.close();
 
+    // #10143: read the launcher's actual distances. One unit inside,
+    // exactly at silence, and one unit outside, along three different axes.
+    const host = fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', 'VoiceSession.cs'), 'utf8');
+    const units = Number(/const double UNITS_PER_METRE = ([\d.]+)/.exec(host)[1]);
+    const ranges = [...host.matchAll(/\{ "(\w+)",\s+new Range \{[^}]*Quiet = ([\d.]+)/g)];
+    yes('the launcher names all three modes and their silent distances',
+        same(ranges.map((m) => m[1]).sort(), ['local', 'whisper', 'yell']) && units > 0);
+    const saved = [ALL.Dagny.pos, ALL.Brand.pos, ALL.Cass.pos];
+    for (const [, mode, metres] of ranges) {
+      const edge = Math.round(Number(metres) * units);
+      ALL.Dagny.pos = [edge - 1, 0, 0];
+      ALL.Brand.pos = [0, edge, 0];
+      ALL.Cass.pos = [0, 0, edge + 1];
+      send(c.Aela, { t: 'vmode', mode });
+      await sleep(150);
+      yes(mode + ' forwards only inside the launcher cutoff at ' + metres + ' m',
+          heardBy(await speak(svc, c.Aela, [packet(6, OPUS)], ['Dagny']), ['Dagny']));
+      await sleep(1100);
+    }
+    [ALL.Dagny.pos, ALL.Brand.pos, ALL.Cass.pos] = saved;
+    send(c.Aela, { t: 'vmode', mode: 'local' });
+    await sleep(1100);
+
     const local = await speak(svc, c.Aela, [packet(7, OPUS)], ['Brand', 'Dagny']);
-    yes('ON talking, Aela is heard by Brand (21 m) and Dagny (6 m) only: not herself, not Eorlund through the wall, not Cass (71 m) or Fenrig (100 m)',
+    yes('ON talking, Aela is heard by Brand (5 m) and Dagny (1 m) only: not herself, not Eorlund through the wall, not Cass (21 m) or Fenrig (100 m)',
         heardBy(local, ['Brand', 'Dagny']));
     const f = c.Dagny.got[0];
     const want = Buffer.concat([Buffer.from([0x01]), Buffer.alloc(4), Buffer.from([0x00, 0x07]), OPUS]);
@@ -302,11 +326,11 @@ async function on() {
 
     send(c.Aela, { t: 'vmode', mode: 'whisper' });
     await sleep(150);
-    yes('ON whispering (7 m), only Dagny', heardBy(await speak(svc, c.Aela, [packet(8, OPUS)], ['Dagny']), ['Dagny']));
+    yes('ON whispering (1.7 m), only Dagny', heardBy(await speak(svc, c.Aela, [packet(8, OPUS)], ['Dagny']), ['Dagny']));
     await sleep(1100);
     send(c.Aela, { t: 'vmode', mode: 'yell' });
     await sleep(150);
-    yes('ON yelling (85 m), Brand, Cass and Dagny, still not through the wall or to Fenrig',
+    yes('ON yelling (30 m), Brand, Cass and Dagny, still not through the wall or to Fenrig',
         heardBy(await speak(svc, c.Aela, [packet(9, OPUS)], ['Brand', 'Cass', 'Dagny']), ['Brand', 'Cass', 'Dagny']));
     await sleep(1100);
     send(c.Aela, { t: 'vmode', mode: 'local' });
@@ -339,8 +363,15 @@ async function on() {
     const burst = [];
     for (let i = 0; i < 40; i++) burst.push(packet(100 + i, OPUS));
     await speak(svc, c.Aela, burst, ['Dagny']);
-    yes('ON forty at once: at most the ten of a burst get through (' + c.Dagny.got.length + ')',
-        c.Dagny.got.length >= 10 && c.Dagny.got.length <= 12);
+    // The service lets ten through, then one more for each 18 ms of its own
+    // clock (#9148). It took the forty after svc.sentAt and passed the last
+    // one on before Dagny's lastAt, so over that time at most ten and one
+    // each 18 ms can get through, however long a busy machine took.
+    const through = c.Dagny.got.length;
+    const span = c.Dagny.lastAt - svc.sentAt;
+    const most = 10 + Math.ceil(span / 18);
+    yes('ON forty at once: the ten of a burst, then one each 18 ms (' + through + ' in ' + span + ' ms, at most ' + most + ')',
+        through >= 10 && through <= most && through < 40);
 
     await sleep(300);
     const bad = [Buffer.from([0x01, 0x00]), Buffer.concat([Buffer.from([0x02, 0x00, 0x01]), OPUS]),
@@ -354,7 +385,7 @@ async function on() {
     const h = await svc.health();
     const v = h.voiceForward || {};
     yes('ON /health says it is on and counts where they went (' + JSON.stringify(v) + ')',
-        v.on === true && v.out > 0 && v.silenced === 1 && v.tooFast >= 28 && v.bad >= 4 && v.in >= v.out / 3);
+        v.on === true && v.out > 0 && v.silenced === 1 && v.tooFast >= 40 - through && v.bad >= 4 && v.in >= v.out / 3);
   } finally { await svc.stop(); }
 }
 

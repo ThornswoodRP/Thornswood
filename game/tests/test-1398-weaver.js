@@ -13,23 +13,23 @@
 //      the same measured path as the Wall: one garment, two, a warm one, an
 //      enchanted one, one at 85%, one in the pack, somebody who is not a
 //      person, a Wall on top, and a blow that kills
-//   C  the K panel's profession card in a stand-in document: Warmth and
+//   C  the menu's Class and profession page: Warmth and Hidden
 //      Armour, the lit one, the press that sends, the answer and a refusal
 //   D  the page, the numbers and the words: the tailor page against the
 //      code, and nobody told to type the line
 //
 // Read only. Drives the real blocks out of gamemode.js and the real page out
-// of game/ui/thornswood-skills.js.
+// of game/ui.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read(...bits) { return fs.readFileSync(path.join(REPO, ...bits), 'utf8').split(CR).join(''); }
 const gm = require('../../tests/gamemode-tables.js').joined(read('game', 'gamemode.js'));
-const ui = read('game', 'ui', 'thornswood-skills.js');
 const page = read('docs', 'systems', 'professions', 'tailor.md');
 
 let pass = 0, fail = 0;
@@ -62,14 +62,14 @@ if (!(RULES && CHARACTER && MANEUVERS && NEEDS_WOVEN)) { done(); } else {
 // ------------------------------------------------------------ A. the pick --
 const store = {};
 const said = [];
-const mpA = {
+const mpA = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     const p = store[id] || {};
     return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
   },
   set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-};
+});
 const ctxA = {
   mp: mpA, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt,
@@ -187,7 +187,7 @@ function acbs(offset) { const b = Buffer.alloc(24); b.writeInt16LE(offset, 6); r
 const RECORDS = {};
 RECORDS[NORD] = { type: 'RACE', fields: [{ type: 'DATA', data: raceData(50) }] };
 RECORDS[PERSON_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(50) }] };
-const mpB = {
+const mpB = standInEngine({
   getNpcAIState: function(id) {
     const a=world.actors.get(id);
     return a ? {isHuman:a.pid>0,profileId:a.pid,lifeGeneration:a.life || 0,runtimeLifeIdentity:String(1+(a.body || 0))} : null;
@@ -234,7 +234,7 @@ const mpB = {
     }
     return null;
   }
-};
+});
 const states = new Map();
 const party = { leader: 1, members: [] };
 const boxB = {
@@ -317,7 +317,12 @@ attempt('B: the 10%', function () {
   heal(A1);
   wear(A1, [{ name: LINED + 'Fine Clothes', enchantmentId: 7 }]);
   strike(WOLF, A1, 0.5);
-  yes('B5: a piece named that at the enchanting table is not woven', health(A1) === 0.5);
+  yes('B5: an enchanted garment with its original lined name keeps the bonus', health(A1) === 0.55);
+  heal(A1);
+  // Equipment reports the authoritative pack name, without a name typed at the table.
+  wear(A1, [{ name: 'Fine Clothes', enchantmentId: 7 }]);
+  strike(WOLF, A1, 0.5);
+  yes('B5: an enchanted garment with a plain pack name has no bonus', health(A1) === 0.5);
   heal(A1);
   wear(A1, [{ name: LINED + 'Fine Clothes (85%)' }]);
   strike(WOLF, A1, 0.5);
@@ -373,106 +378,44 @@ attempt('B: the 10%', function () {
   heal(BUL);
 });
 
-// --------------------------------------------- C. the K panel's card --
-attempt('C: the card', function () {
-  const sentPage = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
-  };
-  const timers = [];
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function (to, m) { sentPage.push(m); } },
-                thornswoodNet: { say: function () { } } };
-  let now = Date.now();
-  const FakeDate = function () { return new Date(now); };
-  FakeDate.now = function () { return now; };
-  const box = { window: win, document: docu, setTimeout: function (fn, ms) { timers.push({ fn: fn, at: now + ms }); },
-                Date: FakeDate, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  yes('C0: the K panel runs in a stand-in document', ran && !!api);
-  if (!api) { return; }
-  const root = docu.body.children[0];
-  const body = root._q['.body'], status = root._q['.status'];
-  const all = function (n, out) { out = out || []; out.push(n); n.children.forEach(function (c) { all(c, out); }); return out; };
-  const choice = function (name) {
-    return all(body).filter(function (n) { return /\bhalf\b/.test(n.className) && n.children.length && n.children[0].textContent === name; })[0];
-  };
-  const picks = function () { return sentPage.filter(function (m) { return /^skills:pick /.test(m); }); };
-
+// ----------------------------------------- C. the Class and profession page --
+attempt('C: the page of the menu', function () {
+  const m = require('../../tests/fixtures/esc-pages')();
+  const picks = function () { return m.lines.filter(function (l) { return /^\/pick weave/.test(l); }); };
+  const lit = function () { return ['Warmth', 'Hidden armour'].filter(function (n) { const b = m.button(n); return b && b.classList.contains('on'); }).join(); };
   send(WEAVER, '/pick weave warmth');
-  api.open();
-  sentPage.length = 0;
-  api.setData(null, { panel: view(TAILOR) });
-  yes('C1: an expert tailor\'s card has no Warmth or Armour', !choice('Warmth') && !choice('Armour'));
-  api.setData(null, { panel: view(WEAVER) });
-  const warmth = choice('Warmth'), armour = choice('Armour');
-  yes('C2: a Master Weaver\'s own card has Warmth and Armour, and says what each does (' + (armour ? armour.textContent : '') + ')',
-      !!warmth && !!armour && /4 degrees/.test(warmth.textContent) && /10% of each hit/.test(armour.textContent));
-  yes('C2: Warmth is lit, because that is what the server holds', /\bmine\b/.test(warmth.className) && !/\bmine\b/.test(armour.className));
-  warmth.onclick({ stopPropagation: function () { } });
+  m.show('skill-class', view(TAILOR));
+  yes('C1: an expert tailor\'s page has no Warmth or Hidden armour', !m.button('Warmth') && !m.button('Hidden armour'));
+  m.show('skill-class', view(WEAVER));
+  yes('C2: a Master Weaver\'s own page has both, and Warmth is lit, because that is what the server holds',
+      !!m.button('Warmth') && !!m.button('Hidden armour') && lit() === 'Warmth');
+  m.press('Warmth');
   yes('C3: a press on the lit one sends nothing', picks().length === 0);
-  armour.onclick({ stopPropagation: function () { } });
-  yes('C3: a press on Armour sends the pick, once (' + picks().join(' | ') + ')', picks().length === 1 && picks()[0] === 'skills:pick weave armour');
-  choice('Armour').onclick({ stopPropagation: function () { } });
-  yes('C3: a second press while it is in flight sends nothing more', picks().length === 1);
+  m.press('Hidden armour');
+  yes('C3: a press on Hidden armour sends the pick, once (' + picks().join(' | ') + ')', picks().join() === '/pick weave armour');
   // Through the server, the way the front plugin turns it into /pick.
-  send(WEAVER, '/' + picks()[0].slice('skills:'.length));
-  api.setData(null, { panel: view(WEAVER) });
-  yes('C4: the answer lights Armour and says so (' + status.textContent + ')',
-      /\bmine\b/.test(choice('Armour').className) && !/\bmine\b/.test(choice('Warmth').className) &&
-      /carry hidden armour/.test(status.textContent));
-  sentPage.length = 0;
-  choice('Warmth').onclick({ stopPropagation: function () { } });
-  yes('C5: and Warmth can be pressed again straight away', picks().length === 1 && picks()[0] === 'skills:pick weave warmth');
-  // A refusal clears the pick it is about.
-  const refusedView = Object.assign(view(WEAVER), { note: { text: 'a garment carries warmth or armour', at: now + 1, about: 'weave' } });
-  api.setData(null, { panel: refusedView });
-  yes('C6: a refusal about weave is shown (' + status.textContent + ')', /No: a garment carries warmth or armour/.test(status.textContent));
-  sentPage.length = 0;
-  choice('Warmth').onclick({ stopPropagation: function () { } });
-  yes('C6: and clears the pick, so Warmth can be sent again', picks().length === 1);
-  api.close();
+  send(WEAVER, picks()[0]);
+  m.show('skill-class', view(WEAVER));
+  yes('C4: the answer lights Hidden armour', lit() === 'Hidden armour');
+  m.press('Warmth');
+  yes('C5: and Warmth can be pressed again straight away', picks().length === 2 && picks()[1] === '/pick weave warmth');
+  m.show('skill-class', Object.assign(view(WEAVER), { note: { text: 'a garment carries warmth or armour', at: Date.now() + 1, about: 'weave' } }));
+  yes('C6: a refusal about weave is shown (' + m.status() + ')', /a garment carries warmth or armour/i.test(m.status()));
+  m.press('Warmth');
+  yes('C6: and Warmth can be sent again', picks().length === 3);
 });
 
 // ----------------------------------------------------- D. the page and words --
 attempt('D: the page', function () {
   const mw = between(page, '## Master Weaver', '## What you are handed') || '';
   yes('D1: the tailor page says the tailor picks one per garment, warmth or armour', /picks one per garment, warmth or armour, never both/.test(mw));
-  yes('D1: and that the pick is on K, with nothing typed', /The pick is on K/.test(mw) && /Nothing is typed/.test(mw) && !/\/pick/.test(page));
+  yes('D1: and that the pick is in the Esc menu, with nothing typed', /The pick is in the Esc menu/.test(mw) && /Nothing is typed/.test(mw) && !/\/pick/.test(page));
   yes('D2: the page\'s 10% is the code\'s share, and its 4 degrees the weather\'s', /gives back 10% of each hit/.test(mw) &&
       Math.round(WOVEN.less * 100) === 10 && /4 degrees of exposure ignored/.test(mw) && NEEDS_WOVEN[1] === '4');
   yes('D2: the page names both marks as the code writes them', mw.indexOf('named ' + WOVEN.mark.trim()) !== -1 &&
       mw.indexOf('named ' + NEEDS_WOVEN[2].trim()) !== -1);
   yes('D3: the page says one is enough for each half', /Two do not ignore 8/.test(mw) && /two give back 10%, not\s+20%/.test(mw));
   yes('D4: the page says a drop loses the mark until #1719', /#1719/.test(mw));
-  yes('D5: the card\'s words carry the server\'s numbers', /'One worn ignores 4 degrees of the weather\.'/.test(ui) &&
-      /one worn gives back 10% of each hit\./.test(ui));
   // Nobody is told to type it: the list named to everybody and the help never name it.
   const help = between(gm, '// ==== thornswood chat commands ====', '// ==== end thornswood chat commands ====') || '';
   yes('D6: no help text in the chat commands block names weave', help.length > 1000 && !/weave/i.test(help));

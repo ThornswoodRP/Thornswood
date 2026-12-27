@@ -36,6 +36,14 @@
     <Compile Include="..\app\Signature.cs" Link="Signature.cs" />
     <!-- How every .cmd file the launcher writes begins, the same file (#6324). -->
     <Compile Include="..\app\CmdFile.cs" Link="CmdFile.cs" />
+    <!--
+      The launcher's own plain words for a failure (#4633), the same file, so
+      the message box never shows Windows' sentence (#8399). Swallow.cs here
+      is where it writes the whole exception. HttpRequestException, which it
+      names, is in System.Net.Http, part of every .NET Framework 4.8.
+    -->
+    <Compile Include="..\app\Failure.cs" Link="Failure.cs" />
+    <Reference Include="System.Net.Http" />
   </ItemGroup>
   <!--
     The name on Thornswood's signing certificate is written once, as

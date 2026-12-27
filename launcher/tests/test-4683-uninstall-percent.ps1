@@ -13,7 +13,9 @@
   the build's compiler (tests\Launcher-Csc.ps1):
     1. every path Script writes into the .cmd file has each % doubled, which
        cmd reads back as one: the targets, _quarantine, the install folder,
-       the root record, Velopack's Update.exe and the farewell note
+       the root record, Velopack's Update.exe and the farewell note; off
+       Windows too, where the fence once ended Root with a typed backslash
+       and dropped every target (#8392)
     2. a value Script is given empty (the farewell note, Update.exe, the
        root record) writes no line, as a null one writes none: an empty
        note gave del /f /q "", the folder cmd runs in (#6382)
@@ -80,6 +82,9 @@ $quotedExprs = @([regex]::Matches($scriptSrc, '\\"" \+ (.+?) \+ "\\"') | ForEach
 $raw = @($quotedExprs | Where-Object { -not $_.StartsWith('CmdFile.Literal(') })
 Yes ("Script writes values between quotes ($($quotedExprs.Count))") ($quotedExprs.Count -ge 6)
 Yes ('each goes through CmdFile.Literal' + $(if ($raw.Count) { ' (not: ' + ($raw -join ', ') + ')' } else { '' })) ($quotedExprs.Count -gt 0 -and $raw.Count -eq 0)
+# The fence ends Root with the separator GetFullPath writes, not a typed
+# backslash, which off Windows fenced out every target (#8392).
+Yes 'Script fences Root with the platform''s separator' ($scriptSrc.Contains('TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar') -and -not $scriptSrc.Contains("TrimEnd('\\')"))
 
 # The file Script takes its head and its path helper from, built beside it.
 $cmdFile = Join-Path (Join-Path (Join-Path $Root 'launcher') 'app') 'CmdFile.cs'

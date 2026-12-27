@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode.js'), 'utf8').replace(/\r\n/g, '\n');
 
 let pass = 0, fail = 0;
@@ -36,7 +37,8 @@ function yes(what, cond) {
 
 // The seven tokens, where the load order puts Thornswood-Content.esp.
 const CONTENT = 0x05000000;
-const TOKENS = Array.from({ length: 7 }, function (_, i) { return CONTENT + 0x17000 + i; });
+const TOKENS = Array.from({ length: 7 }, function (_, i) { return CONTENT + 0x17000 + i; })
+  .concat(0xab7bb); // The Ivory Dragon Claw claimed in Folgunthur.
 const POTION = 0xff000801;   // a bottle the brewing client made
 const POISON = 0xff000802;   // a poison mixed at the lab
 const SKYRIM = 0x0003eb42;   // an ordinary Skyrim item
@@ -59,9 +61,9 @@ vm.runInContext(policySrc[0] + '\nthis.make = createQuestItemPolicy;', holder);
 
 function world(pack) {
   const w = { reads: 0, writes: 0, asked: [] };
-  w.mp = { getDescFromId: descOf,
+  w.mp = standInEngine({ getDescFromId: descOf,
     get: function () { w.reads++; return { entries: pack.map(function (id) { return { baseId: id, count: 1 }; }) }; },
-    set: function () { w.writes++; } };
+    set: function () { w.writes++; } });
   const policy = holder.make(w.mp);
   w.ctx = { mp: w.mp, Buffer: Buffer, guard: function (name, fn) { return fn; },
     questItemBlocked: function (id) { const r = policy.blocked(id); w.asked.push([id, r]); return r; },
@@ -74,6 +76,7 @@ function world(pack) {
     pieceName: function () { return 'a thing'; }, categoryOf: function () { return ''; }, g: {},
     // The market stalls read and write the pack through these.
     entriesOf: function () { return w.mp.get().entries; }, writePack: function () { w.writes++; } };
+  w.ctx.stackMark = require('./fixtures/stack-mark');
   vm.createContext(w.ctx);
   return w;
 }

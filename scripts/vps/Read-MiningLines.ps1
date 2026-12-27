@@ -29,7 +29,14 @@
   WHAT IT PRINTS. For each set written in the window that holds any of these
   lines: the set's day and the launcher version its log names, then the
   front log's "mining:", "after mining" and "hands at" lines in the order the
-  log has them, at most 200 a set. Then how many of the sets were read and
+  log has them, at most 200 a set. With them, every "jump:" and "sprint:"
+  line, and every "activate:" line for furniture (a forge is furniture, type
+  40), written in the two minutes after a spell ended: the front log writes
+  one for each jump or sprint press (played, refused, or never sent, with the
+  graph's state) and for each thing activated, so these are what say whether
+  a press after mining was turned down, and by what, which no mining line can
+  (#4549, 7 Dec 2026). Furniture only, because an activate line names what
+  was activated, and another person's character is not furniture. Then how many of the sets were read and
   how many held mining lines. No account, name, session key or address is
   printed. The lines it takes hold only times, animation event and graph
   variable names and values, and the names of the items in the hands.
@@ -56,7 +63,18 @@ Set-StrictMode -Version Latest
 # hook and handsLine). Every line of that log is "[front] <clock> <text>".
 # Change them together.
 $MiningLine = '^\[front\] \S+ (?:mining: |after mining[,:] |hands at )'
+# The jump and sprint probe (its say(p.kind + ': ' + verdict ...)) and the
+# activate watch (say('activate: ' ... ' type ' + type + ' blocked ' ...)),
+# taken only after a spell has ended.
+$PressLine = '^\[front\] (\d\d):(\d\d):(\d\d)\.(\d{3}) (?:jump: |sprint: |activate: .* type 40 blocked )'
+$SpellEnd = '^\[front\] (\d\d):(\d\d):(\d\d)\.(\d{3}) mining: swing ended on '
+$AfterMs = 120000
 $Most = 200
+
+# Milliseconds since midnight of a front log clock, from a match of the above.
+function ClockMs($m) {
+    return ((([int]$m.Groups[1].Value * 60) + [int]$m.Groups[2].Value) * 60 + [int]$m.Groups[3].Value) * 1000 + [int]$m.Groups[4].Value
+}
 
 if (-not (Test-Path -LiteralPath $Folder)) {
     Write-Host "STOP. There is no $Folder, so there are no session logs to read here."
@@ -74,13 +92,24 @@ foreach ($f in @(Get-ChildItem -LiteralPath $Folder -Filter '*.json' -File | Whe
     $read++
     $lines = New-Object System.Collections.Generic.List[string]
     $mining = $false
+    $endedAt = -1
     $front = $set.logs.PSObject.Properties['thornswood-front.log']
     if ($front -and $front.Value) {
         foreach ($line in ([string]$front.Value -split "`r?`n")) {
             if ($line -match $MiningLine) {
                 $lines.Add($line.Trim())
                 if ($line -notmatch '\] \S+ hands at ') { $mining = $true }
+                $end = [regex]::Match($line, $SpellEnd)
+                if ($end.Success) { $endedAt = ClockMs $end }
+                continue
             }
+            if ($endedAt -lt 0) { continue }
+            $press = [regex]::Match($line, $PressLine)
+            if (-not $press.Success) { continue }
+            # A clock past midnight reads as before the end: one day on.
+            $gap = (ClockMs $press) - $endedAt
+            if ($gap -lt 0) { $gap += 86400000 }
+            if ($gap -le $AfterMs) { $lines.Add($line.Trim()) }
         }
     }
     # A set with only draws and attacks in it says nothing about mining.

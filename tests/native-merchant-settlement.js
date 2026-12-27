@@ -28,6 +28,8 @@ vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),sour
   const human=mp.createActor(0,mp.get(merchantId,'pos'),0,mp.getIdFromDesc(mp.get(merchantId,'worldOrCellDesc')),7);
   const iron=0x5ace4;
   mp.set(human,'inventory',{entries:[{baseId:15,count:40},{baseId:iron,count:3,name:'Kept name',health:0.7,chargePercent:0.4}]});
+  const registerActivity=()=>mp.makeProperty('thornswoodCommittedActivity',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  registerActivity();
   const transfer=createNativeMerchantTransfer(mp);
   let settle=createSettlement({purses,transfer,world:purses.namespace});
   const expected=mp.get(human,'inventory'),out=takeEntries(expected,iron,1);
@@ -36,7 +38,8 @@ vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),sour
     next:{purse:247,stock:[{baseId:iron,count:1,name:'Iron Ingot',entry:out.entries[0]}],supply:{}}};
   assert.equal(settle.begin(offer).accepted,true);
   assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===15).count,40,'real native debit cannot release incoming gold before acknowledgement');
-  settle.shutdown();purses.shutdown();mp.clear();
+  assert.equal(mp.get(human,'thornswoodCommittedActivity'),null,'merchant debit alone cannot count a sale');
+  settle.shutdown();purses.shutdown();mp.clear();registerActivity();
   // Recreate the actual controller and canonical private file while the native
   // save worker is active. No fake receipt or persistence acknowledgement.
   purses=ctx.createNpcMerchantPurses(purseApi,data,storage);
@@ -47,12 +50,14 @@ vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),sour
   assert.equal(purses.read(merchantId).pending,null,'both exact native receipts must be saved');
   assert.equal(purses.read(merchantId).purse,247);
   assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===15).count,43);
+  assert.deepEqual(mp.get(human,'thornswoodCommittedActivity'),{saleGold:3,sold:1});
   assert.equal(purses.read(merchantId).stock[0].entry.name,'Kept name');
   assert.equal(purses.read(merchantId).stock[0].entry.health,out.entries[0].health);
   const receipt=mp.getInventoryReceipt(human);
   assert.equal(mp.getSavedInventoryReceipt(human),receipt);
   for(let i=0;i<10;i++){mp.tick();settle.tick();}
   assert.equal(mp.getInventoryReceipt(human),receipt,'completion cannot replay the credit');
+  assert.deepEqual(mp.get(human,'thornswoodCommittedActivity'),{saleGold:3,sold:1},'completed recovery cannot count a second sale');
   assert.throws(()=>mp.compareAndSetInventory(human,mp.get(human,'inventory'),receipt,mp.get(human,'inventory'),3,9),/profile/);
   assert.throws(()=>mp.writePrivateEconomyLedger('../served','bad'),/Unknown/);
   // Canonical native float JSON uses more bytes than JSON.stringify at the

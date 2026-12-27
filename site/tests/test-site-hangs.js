@@ -282,9 +282,9 @@ function pageChecks() {
       /galWho = w[^;]*;\s*if \(galData\) drawGallery\(\)/.test(gal));
   yes('  and says it is checking until the site says who it is',
       /if \(waiting\)[\s\S]{0,120}Checking who you are\./.test(gal));
-  const said = (gal.match(/Thornswood could not ask Discord about your '\s*\+\s*'account[^']*'/) || [''])[0];
+  const said = (gal.match(/who\.asked === false\) \{\s*out \+= '<div class="card"><span>([^<']*)<\/span>/) || ['', ''])[1];
   yes('  and a signed in visitor Discord could not be asked about is told that, not to sign in',
-      /who\.signed && who\.asked === false/.test(gal) && !!said && fair(said.replace(/'\s*\+\s*'/g, '')));
+      /who\.signed && who\.asked === false/.test(gal) && /^Discord did not answer/.test(said) && !/sign in/i.test(said) && fair(said));
 
   const ra = HOME.indexOf("} else if (here === '/report') {");
   const rb = ra < 0 ? -1 : HOME.indexOf('\n}\n', ra);
@@ -296,7 +296,7 @@ function pageChecks() {
       /needsSignIn = d\.personWhy === 'sign in'/.test(rep) &&
       /sign\.hidden = !on \|\| letIn !== false \|\| !needsSignIn/.test(rep));
   yes('  and otherwise the site\'s own sentence shows, in a line of its own',
-      /<p id="rNo" class="hint" hidden><\/p>/.test(rep) && /no\.textContent = personSays/.test(rep) &&
+      /<span id="rNo" class="faint" hidden><\/span>/.test(rep) && /no\.textContent = personSays/.test(rep) &&
       /no\.hidden = !on \|\| letIn !== false \|\| needsSignIn/.test(rep));
   yes('  and Send it about a person waits until the site has said they may',
       /form\.querySelector\('button'\)\.disabled = on && !letIn/.test(rep));

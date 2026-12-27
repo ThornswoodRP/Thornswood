@@ -110,7 +110,8 @@ Yes 'the key is never in a line it says or logs' ($jp -notmatch 'say\([^)]*key' 
 $chars = Read-Text (Join-Path $app 'ShellChars.cs')
 $poll = Lift $chars 'static void PollChoice()'
 Yes 'PollChoice renews the pass on every tick, before it looks for a new choice' (
-    $poll -match 'JoinPass\.Tick\(PresenceLog\);[\s\S]*if \(id <= 0 \|\| id == chosenId\) return;')
+    $poll -match 'JoinPass\.Tick\(PresenceLog\);[\s\S]*Chars\.ReadChoice\(out pickedAt\)' -and
+    $poll -match 'if \(id <= 0\) return;[\s\S]*if \(id == chosenId\)\s*\{[^}]*return;\s*\}')
 Yes 'and fetches one at once for a character just picked' ($poll -match 'chosenId = id;\s*JoinPass\.For\(id, PresenceLog\);')
 $start = Lift $chars 'static async Task StartPlayAsync()'
 Yes 'Play forgets the last session''s pass before the game starts' ($start -match 'JoinPass\.Forget\(\);[\s\S]*await PlayAsync\(\);\s*\}$')

@@ -19,12 +19,8 @@
   this frees (#4256):
 
     <install>\Launcher\Thornswood.exe.old
-    <install>-DevBuild\Launcher\Thornswood.exe.old
-        The launcher from before Velopack keeps its old exe under this name
-        when its swap script puts an update in place, and launcher\move
-        clears it when it starts. One is left when that never ran. The
-        install is Where.ps1 Install, and -DevBuild beside it is where the
-        main launcher's Settings page installs the dev build.
+        The launcher from before Velopack kept its old exe under this name.
+        The only install this script looks in is what Where.ps1 Install names.
 
   Measured on main 12 November: no other Thornswood tool that runs on a
   person's machine leaves a file ending .bak, .old, .tmp, .temp, .orig,
@@ -33,7 +29,7 @@
   .tmp is written whole and swapped in, in Steam's own folder. Enable-MCM.ps1,
   which kept SkyUI_SE.esp.bak in Data, is retired and refuses to run (#1179).
 
-  WHAT IT ONLY LISTS. <install>\Game\Data and the dev build's: Vortex deploys
+  WHAT IT ONLY LISTS. <install>\Game\Data: Vortex deploys
   the collection there, so a .bak in it may be a collection file Vortex put
   there, and deleting it would leave Vortex's deployment wrong. Each one is
   listed, so you can decide, and nothing there is ever removed.
@@ -69,7 +65,7 @@ function Done([int]$code) {
 }
 
 $where = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Where.ps1'
-$installs = @((& $where Install), (& $where InstallDev))
+$installs = @(& $where Install)
 
 # Thornswood's own leftovers, by name, in the folders Thornswood owns
 # (Leftovers.ps1).

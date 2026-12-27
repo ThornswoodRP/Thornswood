@@ -47,14 +47,14 @@ function Put([string]$p, [string]$t) { [void][IO.Directory]::CreateDirectory((Sp
 function P([string[]]$parts) { $p = $T; foreach ($x in $parts) { $p = Join-Path $p $x }; return $p }
 
 $logBad   = P 'site', 'data', 'session-logs', 's1.json'
-$formBad  = P 'live', 'world', 'changeForms', 'ff000a02.json'
+$formBad  = P 'live', 'world', 'changeForms', 'a02.json'
 $dataBad  = P 'live', 'private', 'property.json'
-$setAside = P 'live', 'world-before-20261101-000000', 'changeForms', 'ff000a06.json'
+$setAside = P 'live', 'world-before-20261101-000000', 'changeForms', 'a06.json'
 function Build([bool]$broken) {
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }
     Put (P 'site', 'data', 'linked.json') ('{"' + $ME + '":{"profiles":[' + $P1 + ']}}')
     Put $logBad $(if ($broken) { '{"session":"s1","who":"' + $ME } else { '{"session":"s1","who":"' + $ME + '"}' })
-    Put (P 'live', 'world', 'changeForms', 'ff000a01.json') ('{"formDesc":"a01","profileId":' + $P1 + '}')
+    Put (P 'live', 'world', 'changeForms', 'a01.json') ('{"formDesc":"a01","profileId":' + $P1 + '}')
     Put $formBad $(if ($broken) { '{"formDesc":"a02","profi' } else { '{"formDesc":"a02","profileId":6001}' })
     Put $setAside ('{"formDesc":"a06","profileId":' + $P1 + '}')
     [void][IO.Directory]::CreateDirectory((P 'live', 'private'))

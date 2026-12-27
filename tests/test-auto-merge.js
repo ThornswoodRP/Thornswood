@@ -141,6 +141,13 @@ yes('5 a Claude session\'s, authored as Patrick, that changes a workflow, the ga
   !on5(claude(['.github/workflows/build-pr.yml'])) && !on5(claude(['scripts/vps/gate/verbs.json'])) && !on5(claude(['scripts/ops/Reset-Npcs.ps1'])) && !on5(claude(['scripts/vps/box-keys/x.json'])));
 yes('  and says it merges on Patrick\'s Main card, which Bramble opens', /a Claude session's branch that changes what runs on the live box \(\.github\/workflows\/build-pr\.yml\); it merges on Patrick's Main card, which Bramble opens/.test(judge5(claude(['.github/workflows/build-pr.yml']))[1]));
 yes('  a Claude session\'s that changes nothing the box runs goes on', on5(claude(['game/gamemode/a.ts', 'tests/test-auto-merge.js'])));
+// 7 Dec 2026 (Patrick's A on q-8078-codex-box-prs): Codex's #8078
+// (codex/7468-windhelm-throne-camera) changed Build-LastPlugin.py and was
+// taken as Patrick's own; ChatGPT's Codex lane opens with his sign-in too.
+const codex = (paths) => pr(40, { headRefName: 'codex/7468-windhelm-throne-camera', paths });
+yes('5 a Codex session\'s, authored as Patrick, that changes a verb\'s file stays off and says it is Codex\'s',
+  !on5(codex(['scripts/ops/Reset-Npcs.ps1'])) && /^a Codex session's branch that changes what runs on the live box \(scripts\/ops\/Reset-Npcs\.ps1\); it merges on Patrick's Main card, which Bramble opens$/.test(judge5(codex(['scripts/ops/Reset-Npcs.ps1']))[1]));
+yes('  a Codex session\'s that changes nothing the box runs goes on', on5(codex(['game/gamemode/a.ts'])));
 yes('  a branch whose name only starts like claude counts as Patrick\'s', on5(pr(39, { headRefName: 'claudette/x', paths: ['.github/workflows/build-pr.yml'] })));
 yes('5 one changing only what the box does not run goes on, whoever\'s it is', on5(pr(33, Object.assign({}, worker, { paths: ['scripts/ops/Auto-Merge.js', 'tests/test-auto-merge.js'] }))));
 const bot = (more) => pr(34, Object.assign({ author: { login: 'thornswood-workers' }, headRefName: 'magpie/5327-dependabot-rebase', headRefOid: 'h34' }, more || {}));
@@ -198,6 +205,9 @@ function fake(pages, refuse) {
   // ---- 4. the wiring
   const wf = read('.github/workflows/auto-merge.yml');
   const code_ = wf.replace(/^\s*#.*$/gm, '');
+  // The sweep job alone: the parked job beside it runs builds again with the
+  // run's own token, which may do that (#7242, test-7242-parked-builds.js).
+  const sweepJob = (code_.split(/\n  sweep:\n/)[1] || '').split(/\n  [a-z-]+:\n/)[0];
   yes('4 the workflow is there', !!wf);
   yes('4 it runs after every pull request build, on every push to main and by hand, nothing else',
     /\non:\n  workflow_run:\n    workflows: \["Build check \(pull requests\)"\]\n    types: \[completed\]\n  push:\n    branches: \[main\]\n  workflow_dispatch:\npermissions: \{\}\n/.test(wf));
@@ -210,7 +220,7 @@ function fake(pages, refuse) {
     /\n      - name: The pin robot's token\n        id: app\n        uses: actions\/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n          permission-issues: write\n/.test(wf) &&
     (code_.match(/secrets\.\w+/g) || []).every(x => x === 'secrets.PIN_APP_KEY'));
   yes('4 it runs the script with the App\'s token, never the run\'s own (whose queue entries start no checks)',
-    /\n        env:\n          GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}\n          REPO: \$\{\{ github\.repository \}\}\n        run: node scripts\/ops\/Auto-Merge\.js\n/.test(wf) && !/github\.token/.test(code_));
+    /\n        env:\n          GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}\n          REPO: \$\{\{ github\.repository \}\}\n        run: node scripts\/ops\/Auto-Merge\.js\n/.test(wf) && !/github\.token/.test(sweepJob));
   yes('4 one at a time, the newest wins', /\nconcurrency:\n  group: auto-merge\n  cancel-in-progress: true\n/.test(wf));
   // ---- 5. the sweep reads every file
   const many = pr(40, { author: { login: 'thornswood-workers' }, files: { nodes: [{ path: 'README.md' }], pageInfo: { hasNextPage: true, endCursor: 'c1' } } });

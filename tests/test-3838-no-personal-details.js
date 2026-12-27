@@ -76,13 +76,13 @@ const WAITING = [];
 // Four-part numbers that are not anybody's address, with what each one is.
 // A value here is passed over only in the files named beside it.
 const NOT_ADDRESSES = [
-  [[20, 2, 0, 7].join('.'), 'the Gamebryo nif format version Skyrim SE uses', /^(?:launcher\/app\/(?:CoveredBodies|FromGame)\.cs|scripts\/dev\/Build-Backdrop\.py|scripts\/mods\/Build-NoticeBoard\.py|tests\/fixtures\/2827\/from-game-fixture\.py|tests\/test-build-generated\.ps1|launcher\/tests\/test-covered-bodies\.ps1|tests\/test-menu-backdrop\.js)$/],
+  [[20, 2, 0, 7].join('.'), 'the Gamebryo nif format version Skyrim SE uses', /^(?:launcher\/app\/(?:CoveredBodies|FromGame)\.cs|scripts\/dev\/Build-Backdrop\.py|scripts\/mods\/Build-NoticeBoard\.py|tests\/fixtures\/2827\/from-game-fixture\.py|tests\/test-build-generated\.ps1|launcher\/tests\/test-covered-bodies\.ps1|launcher\/tests\/test-5696-generated-here\.ps1|tests\/test-menu-backdrop\.js)$/],
   [[192, 135, 119, 166].join('.'), "the old product's server, which the docs check refuses", /^tests\/test-repo-docs\.js$/],
   [[128, 0, 0, 1].join('.'), 'a made-up caller next to loopback, for the sign-in address check', /^site\/tests\/test-2187-signin-addr\.js$/],
   [[104, 28, 0, 1].join('.'), 'the first address past a Cloudflare range, for the range check', /^scripts\/tests\/test-2995-cloudflare-front\.ps1$/],
-  [[13, 0, 0, 4].join('.'), 'a made-up block list entry for the runner firewall check', /^scripts\/tests\/test-runner-offbox\.ps1$/],
-  [[13, 0, 0, 5].join('.'), 'a made-up block list entry for the runner firewall check', /^scripts\/tests\/test-runner-offbox\.ps1$/],
-  [[13, 0, 0, 6].join('.'), 'a made-up block list entry for the runner firewall check', /^scripts\/tests\/test-runner-offbox\.ps1$/],
+  [[13, 0, 0, 4].join('.'), 'a made-up block list entry for the runner firewall check', /^scripts\/tests\/test-runner-dry-run\.ps1$/],
+  [[13, 0, 0, 5].join('.'), 'a made-up block list entry for the runner firewall check', /^scripts\/tests\/test-runner-dry-run\.ps1$/],
+  [[13, 0, 0, 6].join('.'), 'a made-up block list entry for the runner firewall check', /^scripts\/tests\/test-runner-dry-run\.ps1$/],
 ];
 const LEFT_ALONE = [/^records\/client-licences\//, /^records\/front-licences\//, /^installer\/licences\/(?!README\.txt$)/, /^tests\/fixtures\/ui-front-build\.js$/];
 

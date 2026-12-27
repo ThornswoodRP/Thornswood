@@ -20,7 +20,11 @@
        it, leaves out a set written before the window, a set with none of
        them and a set with only hands lines, counts a set that will not read
        and goes on, prints no account or session key, says so when there are
-       no lines, and stops when the folder is not there.
+       no lines, and stops when the folder is not there;
+    3. the presses after a spell: the "jump:", "sprint:" and furniture
+       "activate:" lines of the two minutes after a spell ended come with the
+       mining lines, and none from before the first end, after the two
+       minutes, or an activate of anything that is not furniture.
 
   Nothing connects anywhere. Everything it writes is in its own temp folder.
 #>
@@ -59,6 +63,9 @@ Yes 'the state after a spell is "after mining, <when>: "' ($front.Contains("say(
 Yes 'the events after it are "after mining: <event> sent"' ($front.Contains("say('after mining: ' + name + ' sent '"))
 Yes 'the events before the idle are "after mining: before <idle>: "' ($front.Contains("say('after mining: before ' + name + ': '"))
 Yes 'the hands line is "hands at <event>: "' ($front.Contains("say('hands at ' + eventName + ': ' + ["))
+Yes 'the jump and sprint probe writes "<kind>: <verdict>. "' ($front.Contains("say(p.kind + ': ' + verdict + '. ' + p.state"))
+Yes 'the activate watch writes "activate: <name> ... type <n> blocked "' ($front.Contains("say('activate: ' + (name || 'something') +") -and
+    $front.Contains("' type ' + type +") -and $front.Contains("' blocked ' + blocked);"))
 Yes 'the reader names where its words come from' ($readerText.Contains('thornswood-front.js''s words (watchTheSwing, afterLine'))
 
 # ---- 2. the reader --------------------------------------------------------------------
@@ -105,6 +112,23 @@ try {
     Remove-Item -LiteralPath (Join-Path $tmp 'key-one-secret.json')
     $none = (& pwsh -NoProfile -File $reader -Folder $tmp -Days 7 2>&1 | Out-String)
     Yes 'it says so when there are no mining lines' ($LASTEXITCODE -eq 0 -and $none.Contains('No mining lines in the window'))
+
+    # ---- 3. the presses after a spell --------------------------------------------------
+    $early = '[front] 20:10:30.000 jump: played JumpStandingStart. weapon out no'
+    $jump = '[front] 20:11:14.000 jump: no event, the game never sent the jump animation. weapon out yes, controls on'
+    $sprint = '[front] 20:11:20.500 sprint: refused, SprintStart went through and the animation graph turned it down. bSprintOK no'
+    $forge = '[front] 20:11:40.000 activate: Blacksmith Forge target 1a2b3 base bad37 type 40 blocked no'
+    $npc = '[front] 20:11:41.000 activate: Someone Secret target ff000801 base 7 type 62 blocked no'
+    $late = '[front] 20:14:00.000 jump: played JumpStandingStart. weapon out no'
+    Set-Logs 'key-presses' 'Press Person' @{
+        'thornswood-front.log' = ($early + "`n" + $started + "`n" + $ended + "`n" + $jump + "`n" + $sprint + "`n" + $forge + "`n" + $npc + "`n" + $late)
+    } 1
+    $p = (& pwsh -NoProfile -File $reader -Folder $tmp -Days 7 2>&1 | Out-String)
+    Yes 'it prints the jump, sprint and forge lines of the two minutes after the end' ($LASTEXITCODE -eq 0 -and $p.Contains($jump) -and $p.Contains($sprint) -and $p.Contains($forge))
+    Yes '  after the end line' ($p.IndexOf($ended) -lt $p.IndexOf($jump) -and $p.IndexOf($jump) -lt $p.IndexOf($sprint) -and $p.IndexOf($sprint) -lt $p.IndexOf($forge))
+    Yes '  and none from before the first end, past the two minutes, or an activate that is not furniture' (
+        -not $p.Contains($early) -and -not $p.Contains($late) -and -not $p.Contains('Someone Secret') -and -not $p.Contains('type 62'))
+    Remove-Item -LiteralPath (Join-Path $tmp 'key-presses.json')
 
     $missing = (& pwsh -NoProfile -File $reader -Folder (Join-Path $tmp 'not-there') 2>&1 | Out-String)
     Yes 'it stops when the folder is not there' ($LASTEXITCODE -eq 1 -and $missing.Contains('STOP.'))

@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const src=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const ctx={Map,Set,Number,JSON,require};vm.createContext(ctx);
 vm.runInContext(src.slice(src.indexOf('// NPC MERCHANT PURSES BEGIN'),src.indexOf('// NPC MERCHANT PURSES END')),ctx);
@@ -11,8 +12,8 @@ try {
   require('../../tests/fixtures/merchant-ledger')(fs,path,settings.privDir,['1:Skyrim.esm']);
   assert.equal(storage.namespace.split(':').slice(1).join(':'),path.sep==='\\'?file.toLowerCase():file,'world identity follows filesystem case semantics');
   const props=new Map();
-  const api={makeProperty(){},getIdFromDesc:()=>1,getNpcAIState:()=>({isHuman:false}),
-    get:(id,p)=>p==='baseDesc'?'a:Skyrim.esm':props.get(id),set:(id,p,v)=>props.set(id,JSON.parse(JSON.stringify(v)))};
+  const api=standInEngine({makeProperty(){},getIdFromDesc:()=>1,getNpcAIState:()=>({isHuman:false}),
+    get:(id,p)=>p==='baseDesc'?'a:Skyrim.esm':props.get(id),set:(id,p,v)=>props.set(id,JSON.parse(JSON.stringify(v)))});
   const data={keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']]};
   const first=ctx.createNpcMerchantPurses(api,data,storage);
   assert.equal(first.prepare(1).purse,250);

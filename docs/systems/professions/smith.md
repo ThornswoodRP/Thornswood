@@ -6,7 +6,8 @@ Armour and weapons. The largest craft in the book.
 - [Edgewright](smith/edgewright.md) makes weapons. See the [Edgewright recipe list](../lists/smith-edgewright.md).
 
 The forge opens for a Smith from novice, either half, and for nobody
-else: no Tailor or Woodwright row is made there. The
+else but a master making a crafting station of their own trade, with you
+there ([Property](../property.md)). The
 recipe's owner and rank refuse you what is not yours. The skyforge opens
 for a Platewright at advanced. Its Edgewright and Woodwright rows were
 cut, so an Edgewright and a novice smith cannot use it. The aetherium forge is shut for everybody.
@@ -66,8 +67,8 @@ at Master, to 120% (Patrick, 26 October, #3442). See
 
 ## What you are handed
 
-1 in Might (+0.05 melee) and 1 in Burden (+15 carry weight). The
-half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Where this is
 

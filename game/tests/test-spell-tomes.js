@@ -30,6 +30,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -107,16 +108,16 @@ tome('t-fireball:Skyrim.esm', '1c789:Skyrim.esm');     // Fireball, Advanced Des
 tome('t-familiar:Skyrim.esm', '640b6:Skyrim.esm');     // Conjure Familiar, Novice Conjuration
 // A magic mod's spells, which the rulebook does not list.
 perk('p-adept:Skyrim.esm', 'DestructionAdept50');
-spell('s-firehand:Odin.esp', 'Firehand', 'p-adept:Skyrim.esm', []);
-tome('t-firehand:Odin.esp', 's-firehand:Odin.esp');
-perk('p-odd:Odin.esp', 'OdinSomethingElse');
-effect('e-conj75:Odin.esp', 19, 75);
-effect('e-heal0:Odin.esp', 22, 0);
-spell('s-houndmaster:Odin.esp', 'Conjure Houndmaster', 'p-odd:Odin.esp', ['e-heal0:Odin.esp', 'e-conj75:Odin.esp']);
-tome('t-houndmaster:Odin.esp', 's-houndmaster:Odin.esp');
-effect('e-nothing:Odin.esp', 25, 0);  // Block, no school
-spell('s-strange:Odin.esp', 'Strange Light', null, ['e-nothing:Odin.esp']);
-tome('t-strange:Odin.esp', 's-strange:Odin.esp');
+spell('s-firehand:Elsewhere.esp', 'Cinder Palm', 'p-adept:Skyrim.esm', []);
+tome('t-firehand:Elsewhere.esp', 's-firehand:Elsewhere.esp');
+perk('p-odd:Elsewhere.esp', 'ElsewhereSomethingElse');
+effect('e-conj75:Elsewhere.esp', 19, 75);
+effect('e-heal0:Elsewhere.esp', 22, 0);
+spell('s-houndmaster:Elsewhere.esp', 'Conjure Hearthhound', 'p-odd:Elsewhere.esp', ['e-heal0:Elsewhere.esp', 'e-conj75:Elsewhere.esp']);
+tome('t-houndmaster:Elsewhere.esp', 's-houndmaster:Elsewhere.esp');
+effect('e-nothing:Elsewhere.esp', 25, 0);  // Block, no school
+spell('s-strange:Elsewhere.esp', 'Strange Light', null, ['e-nothing:Elsewhere.esp']);
+tome('t-strange:Elsewhere.esp', 's-strange:Elsewhere.esp');
 // A book that teaches nothing.
 record('lore:Skyrim.esm', 'BOOK', 'SomeLore', [{ type: 'DATA', data: [0, 0, 0, 0].concat(u32(0), u32(10), [0, 0, 128, 63]) }]);
 
@@ -125,7 +126,7 @@ record('lore:Skyrim.esm', 'BOOK', 'SomeLore', [{ type: 'DATA', data: [0, 0, 0, 0
 function server(store) {
   const said = [];
   const logs = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (key === 'profileId') { return 1000 + (id & 0xff); }
@@ -139,7 +140,7 @@ function server(store) {
       if (!r) { return {}; }
       return { record: r, fileIndex: 0, toGlobalRecordId: function (local) { return local; } };
     }
-  };
+  });
   const ctx = {
     mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math,
     console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); }, error: function () { } },
@@ -312,29 +313,29 @@ function points(actor) { const s = srv.C.stateOf(actor); return (s.spells && s.s
   mage(M, ['destruction', 'conjuration'], function (x) {
     x.ranks.destruction = 'advanced'; x.spells.points = 3; x.spells.known = ['Flames'];
   });
-  const fh = srv.T.tomeSpell(idFor('t-firehand:Odin.esp'));
+  const fh = srv.T.tomeSpell(idFor('t-firehand:Elsewhere.esp'));
   yes('E a mod spell takes its school and rank from its half cost perk (DestructionAdept50 is Advanced Destruction)',
-      fh && fh.name === 'Firehand' && fh.school === 'destruction' && fh.rank === 'advanced');
-  const T1 = srv.read(M, 't-firehand:Odin.esp');
+      fh && fh.name === 'Cinder Palm' && fh.school === 'destruction' && fh.rank === 'advanced');
+  const T1 = srv.read(M, 't-firehand:Elsewhere.esp');
   const line = (srv.chat(M)[0] || {}).text || '';
   const st = srv.C.stateOf(M);
   yes('E  and it is refused all the same: only the book is granted (#1387), the tome is kept and nothing is spent (' + line + ')',
-      T1 === false && /You cannot learn Firehand from this tome: it is not in the College's book/.test(line) &&
-      /You keep the tome/.test(line) && book(M).indexOf('Firehand') === -1 && points(M) === 3 && !st.spells.tomes && clean(line));
+      T1 === false && /You cannot learn Cinder Palm from this tome: it is not in the College's book/.test(line) &&
+      /You keep the tome/.test(line) && book(M).indexOf('Cinder Palm') === -1 && points(M) === 3 && !st.spells.tomes && clean(line));
   srv.logs.length = 0;
   srv.C.grantKnown(M);
   yes('E  and putting known spells back at a spawn puts back the book and nothing else',
       srv.logs.some(function (l) { return /Flames/.test(l); }) &&
-      !srv.logs.some(function (l) { return /Firehand/.test(l); }));
+      !srv.logs.some(function (l) { return /Cinder Palm/.test(l); }));
 
-  const hm = srv.T.tomeSpell(idFor('t-houndmaster:Odin.esp'));
-  const b2 = srv.read(M, 't-houndmaster:Odin.esp');
+  const hm = srv.T.tomeSpell(idFor('t-houndmaster:Elsewhere.esp'));
+  const b2 = srv.read(M, 't-houndmaster:Elsewhere.esp');
   const l2 = (srv.chat(M)[0] || {}).text || '';
   yes('E a perk that names no school falls back to the effects: the highest level of a school decides (Expert Conjuration), and it is refused as off the book (' + l2 + ')',
       hm && hm.school === 'conjuration' && hm.rank === 'expert' &&
-      b2 === false && /You cannot learn Conjure Houndmaster from this tome: it is not in the College's book/.test(l2));
+      b2 === false && /You cannot learn Conjure Hearthhound from this tome: it is not in the College's book/.test(l2));
 
-  const b3 = srv.read(M, 't-strange:Odin.esp');
+  const b3 = srv.read(M, 't-strange:Elsewhere.esp');
   const l3 = (srv.chat(M)[0] || {}).text || '';
   yes('E a spell with no school that can be read is not the book\'s: refused as off the book, kept, and nobody is sent to staff (#1127) (' + l3 + ')',
       b3 === false && /You cannot learn Strange Light from this tome: it is not in the College's book/.test(l3) &&

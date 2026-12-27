@@ -94,7 +94,10 @@ function createQuestSources(mp,input,contract) {
  for(const row of byId.values()) {
   if(!source(row))fail();
  }
- return Object.freeze({contains:desc=>byDesc.has(desc),verify(actor,ref) {
+ return Object.freeze({contains:desc=>byDesc.has(desc),locations() {
+  return Array.from(byId.values()).filter(row=>{try{return source(row);}catch(error){return false;}})
+   .map(row=>({reference:row.reference,cell:row.world,position:row.position.slice()}));
+ },verify(actor,ref) {
   try {
    const row=byId.get(ref);if(!row||!source(row))return false;
    const actorLoc=call('get',actor,'locationalData'),loc=call('get',ref,'locationalData');

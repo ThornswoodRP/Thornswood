@@ -10,6 +10,8 @@ namespace Thornswood
     /// board's and drop box's meshes, and the collection's item menus and HUD
     /// with no gold values (#3113). FromGame.cs says why they are made here
     /// and not shipped, and makes them; this decides when, and writes them.
+    /// And Skyrim's one-handed weapons' models with a belt loop for the left
+    /// hip (#9742, FromGameLoops.cs), the same way.
     ///
     /// Before every Play (ShellPlay, beside Thornswood.ini) and from Fix
     /// (Upkeep), only for a file that is missing or not the bytes Thornswood
@@ -46,6 +48,7 @@ namespace Thornswood
         {
             var l = new List<string>();
             foreach (string rel in FromGame.Files) if (!FromGame.IsCurrent(Paths.Game, rel)) l.Add(rel);
+            foreach (string rel in HandLoopList.Files) if (!HandLoops.IsCurrent(Paths.Game, rel)) l.Add(rel);
             if (LastPlugin.HasRecipe(Paths.Game) && !LastPlugin.IsCurrent(Paths.Game)) l.Add(LastPlugin.File);
             return l;
         }
@@ -53,11 +56,14 @@ namespace Thornswood
         /// <summary>
         /// Makes them from this machine's game, without writing anything.
         /// Thornswood-Last.esp only when <paramref name="rels"/> names it: it
-        /// reads every plugin of the load order, which takes seconds.
+        /// reads every plugin of the load order, which takes seconds. The
+        /// weapons' models only those it names, too.
         /// </summary>
         public static List<FromGameFile> Make(List<string> rels)
         {
-            List<FromGameFile> l = FromGame.Build(Path.Combine(Paths.Skyrim, "Data"));
+            string data = Path.Combine(Paths.Skyrim, "Data");
+            List<FromGameFile> l = FromGame.Build(data);
+            l.AddRange(HandLoops.Build(data, rels));
             if (rels.Contains(LastPlugin.File)) l.Add(MakeLast());
             return l;
         }
@@ -66,9 +72,9 @@ namespace Thornswood
         {
             var f = new FromGameFile { Rel = LastPlugin.File, Expected = LastPlugin.Expected(Paths.Game) };
             try { f.Bytes = LastPlugin.Make(Paths.Game); f.Sha256 = f.Expected; }
-            catch (LastPlugin.CannotMake ex) { f.Problem = Failure.Why("MadeFromGame, the last plugin", ex); f.NotEnglish = ex.NotEnglish; }
-            catch (IOException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; }
-            catch (UnauthorizedAccessException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; }
+            catch (LastPlugin.CannotMake ex) { f.Problem = Failure.Why("MadeFromGame, the last plugin", ex); f.Stopped = ex; }
+            catch (IOException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; f.Stopped = ex; }
+            catch (UnauthorizedAccessException ex) { f.Problem = "a plugin could not be read (" + Failure.Why("MadeFromGame, reading a plugin", ex) + ")"; f.Stopped = ex; }
             return f;
         }
 
@@ -83,19 +89,33 @@ namespace Thornswood
             if (off.Count == 0) return null;
             var wrote = new List<string>();
             var not = new List<string>();
+            // The weapons' models are many, so the line says how many, and for
+            // the ones not made the first one's reason.
+            int loops = 0, noLoops = 0;
+            string noLoop = null;
             foreach (FromGameFile f in Make(off))
             {
                 if (!off.Contains(f.Rel)) continue;
-                if (f.Problem != null) { not.Add(Path.GetFileName(f.Rel) + ": " + Said(f)); continue; }
+                bool loop = HandLoopList.Has(f.Rel);
+                if (f.Problem != null)
+                {
+                    if (!loop) not.Add(Path.GetFileName(f.Rel) + ": " + Said(f));
+                    else if (noLoops++ == 0) noLoop = Said(f);
+                    continue;
+                }
                 Write(Path.Combine(Paths.Game, f.Rel), f.Bytes);
-                wrote.Add(Path.GetFileName(f.Rel));
+                if (loop) loops++; else wrote.Add(Path.GetFileName(f.Rel));
             }
+            if (loops > 0) wrote.Add(Loops(loops));
+            if (noLoops > 0) not.Add(Loops(noLoops) + ": " + noLoop);
             var said = new List<string>();
             if (wrote.Count > 0) said.Add("Made " + string.Join(", ", wrote.ToArray()) + " from your game's own files.");
             if (not.Count > 0)
                 said.Add("Could not make " + string.Join("; ", not.ToArray()) + ". Until that is put right " + Shows(off) + ".");
             return string.Join(" ", said.ToArray());
         }
+
+        static string Loops(int n) { return "the left-hand belt loop of " + n + (n == 1 ? " weapon" : " weapons"); }
 
         /// <summary>
         /// Why a file was not made, as a clause: FromGame's own words, and
@@ -120,11 +140,12 @@ namespace Thornswood
         /// <summary>What the game shows while these files are not made, as a clause.</summary>
         public static string Shows(List<string> rels)
         {
-            bool menu = false, board = false, mods = false, last = false;
+            bool menu = false, board = false, mods = false, loops = false, last = false;
             foreach (string rel in rels)
             {
                 if (rel.Equals(FromGame.MenuFile, StringComparison.OrdinalIgnoreCase)) menu = true;
                 else if (rel.Equals(LastPlugin.File, StringComparison.OrdinalIgnoreCase)) last = true;
+                else if (HandLoopList.Has(rel)) loops = true;
                 else if (FromMod(rel)) mods = true;
                 else board = true;
             }
@@ -132,6 +153,7 @@ namespace Thornswood
             if (menu) l.Add("the game shows its own main menu");
             if (board) l.Add("the notice boards have no mesh");
             if (mods) l.Add("the item menus and the line under an item you look at still show gold values");
+            if (loops) l.Add("a weapon held in the left hand leaves its belt loop hanging beside the hip");
             if (last) l.Add("the game's plugins are not the server's, because " + LastPlugin.Name + " is not the one this release makes");
             if (l.Count == 1) return l[0];
             return string.Join(", ", l.GetRange(0, l.Count - 1).ToArray()) + " and " + l[l.Count - 1];

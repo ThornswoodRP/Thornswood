@@ -44,10 +44,14 @@ yes('A  merge-release.yml has a release job', job.length > 0);
 yes('A  it runs on a GitHub runner', /^    runs-on: (windows|ubuntu)-[\w.-]+$/m.test(job));
 yes('A  in the release environment with id-token: write',
   /^    environment: release$/m.test(job) && /^      id-token: write$/m.test(job));
-yes('A  and signs with Sign-OnRunner.ps1', /scripts\/release\/Sign-OnRunner\.ps1/.test(job));
+// The steps that sign are the ones a hotfix is built by too (#9810).
+const build = read('.github/actions/build-release/action.yml');
+yes('A  and signs with Sign-OnRunner.ps1, in .github/actions/build-release',
+  /^        uses: \.\/\.github\/actions\/build-release$/m.test(job) &&
+  /scripts\/release\/Sign-OnRunner\.ps1/.test(build));
 const box = /runs-on:.*(self-hosted|thornswood-vps|thornswood-build)/;
 yes('A  neither merge-release.yml nor promote-main.yml asks for a box runner',
-  !box.test(merge) && !box.test(promote));
+  !box.test(merge) && !box.test(build) && !box.test(promote));
 
 // B: the page's section 1.
 const page = read('docs/SIGNED-RELEASES.md');

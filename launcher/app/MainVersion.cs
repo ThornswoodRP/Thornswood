@@ -18,7 +18,8 @@ namespace Thornswood
     /// ran 2026.x and then 1.3.x. A launcher goes out on main only as the
     /// package of a main Release (promote-main.yml), so main's number is the
     /// version of that package, and it is read where an update reads it: the
-    /// newest Release that carries releases.main.json, through the same
+    /// newest Release that carries releases.main.json at or below the one
+    /// main's Deployment names (#6210), through the same
     /// ChannelSource and ChannelRelease the update check uses (VeloUpdate.cs),
     /// from GitHub's API (GitHub.cs, #5608): the Release list the update
     /// check shares, and that Release's feed, kept on disk once read.

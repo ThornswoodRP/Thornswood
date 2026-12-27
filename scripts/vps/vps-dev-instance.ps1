@@ -436,6 +436,20 @@ function Set-ThornswoodTaskOwner {
     return $said
 }
 # ---- end ServiceAccount.ps1 ----
+# How long -Start waits for dev to answer: the shared ceiling, the same one the
+# deploys wait on (#1938). A copy of the end of scripts\deploy\ServerReadyWait.ps1,
+# held to it by tests\test-4219-dev-instance-checks.ps1.
+# ---- ServerReadyWait.ps1 (copy) ----
+# Seconds from start until both ports answered, as measured on the VPS.
+$ThornswoodServerReadyLiveSeconds = 66
+$ThornswoodServerReadyDevSeconds  = 113
+$ThornswoodServerReadyWaitSeconds = [int][Math]::Ceiling(
+    [Math]::Max($ThornswoodServerReadyLiveSeconds, $ThornswoodServerReadyDevSeconds) * 1.5)
+
+function Get-ThornswoodServerReadyWait {
+    return [int]$ThornswoodServerReadyWaitSeconds
+}
+# ---- end ServerReadyWait.ps1 ----
 
 # Registers a dev task as LOCAL SERVICE, Limited, with its own task SID and
 # the grants on its root; back on SYSTEM when either cannot be done. A task an
@@ -513,7 +527,11 @@ Say "  $dev is SYSTEM's and Administrators' only"
 # folder, not the logs. The rolled ones too, server.log.1 and the rest, or dev
 # starts with live's.
 & robocopy $live $dev /E /XD data world private "world-before-*" /XF *.log *.log.* /NFL /NDL /NJH /NJS /NP | Out-Null
-Say ("  server files copied (robocopy code {0})" -f $LASTEXITCODE)
+# robocopy's code 8 and up means a file or folder was not copied (#4219), and
+# dev would run the old or missing files with nothing red.
+$copied = $LASTEXITCODE
+if ($copied -ge 8) { Say ("FAILED copying the server files from $live to $dev (robocopy code {0}): nothing after the copy was done" -f $copied); exit 1 }
+Say ("  server files copied (robocopy code {0})" -f $copied)
 
 # Data: the manifest and the scripts and api folders come across, and nothing
 # else of live's: no door and no allowed list, which are private and live's.
@@ -572,7 +590,9 @@ if (Test-Path $liveVoice) {
     # Nothing else in live's folder is dev's to have, the page live may still
     # keep in public included: the service serves none since #1822.
     & robocopy $liveVoice $devVoice voice-server.js headlines.js server-log.js /XF *.log *.log.* /NFL /NDL /NJH /NJS /NP | Out-Null
-    Say ("  voice program copied (robocopy code {0})" -f $LASTEXITCODE)
+    $copied = $LASTEXITCODE
+    if ($copied -ge 8) { Say ("FAILED copying the voice program from $liveVoice to $devVoice (robocopy code {0}): its run file and task were not made" -f $copied); exit 1 }
+    Say ("  voice program copied (robocopy code {0})" -f $copied)
     # The settings come from the environment. A run file sets them, so the
     # task command stays free of cmd's quoting rules. Auth on and loopback,
     # as live runs; Install-Voice.ps1 -Root C:\Thornswood-Voice-Dev keeps both.
@@ -659,11 +679,28 @@ if ((Test-Path $watch) -and ((Get-Content $watch -Raw) -match 'Thornswood Dev Se
 
 if ($Start) {
     Start-ScheduledTask -TaskName 'Thornswood Dev Server'
-    if (Get-ScheduledTask -TaskName 'Thornswood Dev Voice' -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName 'Thornswood Dev Voice' }
-    Start-Sleep -Seconds 20
-    Get-NetUDPEndpoint | Where-Object { $_.LocalPort -eq $devPort } | ForEach-Object { Say ("  dev game server listening on UDP {0}" -f $_.LocalPort) }
-    Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -in ($devPort + 1), $devVoicePort } | ForEach-Object { Say ("  listening on TCP {0} ({1})" -f $_.LocalPort, $_.LocalAddress) }
+    $voiceTask = [bool](Get-ScheduledTask -TaskName 'Thornswood Dev Voice' -ErrorAction SilentlyContinue)
+    if ($voiceTask) { Start-ScheduledTask -TaskName 'Thornswood Dev Voice' }
+    # Dev is started when every port it serves answers, not after a set time
+    # (#4219: a fixed 20 s look printed what it found and then 'done' when
+    # nothing listened). The game port on UDP, the resources port, which
+    # opens only once the server was built without throwing, and dev voice's
+    # port when it has a task. Looked at until all answer or the shared
+    # ceiling passes; dev has taken 113 s (ServerReadyWait.ps1, #1938).
+    $ports = @(('UDP', $devPort), ('TCP', ($devPort + 1)))
+    if ($voiceTask) { $ports += , @('TCP', $devVoicePort) }
+    $wait = Get-ThornswoodServerReadyWait
+    $until = (Get-Date).AddSeconds($wait)
+    while ($true) {
+        $udp = @(Get-NetUDPEndpoint -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.LocalPort })
+        $tcp = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.LocalPort })
+        $missing = @($ports | Where-Object { -not $(if ($_[0] -eq 'UDP') { $udp -contains $_[1] } else { $tcp -contains $_[1] }) } | ForEach-Object { $_[0] + ' ' + $_[1] })
+        if (-not $missing.Count -or (Get-Date) -ge $until) { break }
+        Start-Sleep -Seconds 2
+    }
+    foreach ($p in $ports) { if (($p[0] + ' ' + $p[1]) -notin $missing) { Say ("  listening on {0} {1}" -f $p[0], $p[1]) } }
     Get-Content (Join-Path $dev 'server.log') -Tail 8 -ErrorAction SilentlyContinue
-    Get-Content (Join-Path $devVoice 'voice.log') -Tail 3 -ErrorAction SilentlyContinue
+    if ($voiceTask) { Get-Content (Join-Path $devVoice 'voice.log') -Tail 3 -ErrorAction SilentlyContinue }
+    if ($missing.Count) { Say ("NOT LISTENING after {0} s: {1}. The log lines above say why; dev is not up." -f $wait, ($missing -join ', ')); exit 1 }
 }
 Say 'done'

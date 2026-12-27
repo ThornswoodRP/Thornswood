@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const vm = require('node:vm');
 const source = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname, '../../game/gamemode.js'), 'utf8')).replace(/\r\n/g, '\n');
+const standInEngine = require('../../tests/stand-in-engine');
 const start = source.indexOf('// MERCHANT TRADING BUNDLE BEGIN');
 const end = source.indexOf('// MERCHANT TRADING BUNDLE END');
 assert.ok(start >= 0 && end > start, 'Native hot reload must receive the merchant module and catalogues inside gamemode.js');
@@ -17,13 +18,13 @@ try {
   assert.equal(service.GUILD_SITES.length, 10);
   const props = [];
   const trade = service.installMerchantTrading({
-    mp: { getIdFromDesc() { return 20; }, makeProperty() {}, set(id, key, value) { props.push({ id, key, value }); } },
+    mp: standInEngine({ getIdFromDesc() { return 20; }, makeProperty() {}, set(id, key, value) { props.push({ id, key, value }); } }),
     catalog:{byRef:{}},g: {}, purses: { prepare() { return null; } }, log() {}
   });
   trade.push(10, { open: true });
   assert.equal(props[0].value.open, true);
   const broken = service.installMerchantTrading({
-    mp: {getIdFromDesc(){return 20;},makeProperty(){},set(){throw Error('publication unavailable');}},
+    mp: standInEngine({getIdFromDesc(){return 20;},makeProperty(){},set(){throw Error('publication unavailable');}}),
     catalog:{byRef:{}},g:{},purses:{prepare(){return null;}},log(){}
   });
   assert.throws(()=>broken.push(10,{open:true}),/publication unavailable/);
