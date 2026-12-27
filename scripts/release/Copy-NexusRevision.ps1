@@ -21,11 +21,14 @@
   when the build that carries it is promoted to main.
 
   WHAT A COPY IS. The archive of the source revision, downloaded from Nexus
-  with the key, with every entry, patch, rule and file as it is. Only the
-  page's text, the name and the summary are those of the collection it goes
-  to, from records\collection-page.json (its "dev" name and summary for the
-  Dev collection, the one records\collection.json's "dev" names), written by nexus-collection.js --copy, which stops on any
-  other change. The new archive is held to the same files and folders as the
+  with the key, with every entry, patch, rule and file as it is, and with
+  the description and install steps it was published with. Only the name
+  and the summary are those of the collection it goes to, from
+  records\collection-page.json (its "dev" name and summary for the Dev
+  collection, the one records\collection.json's "dev" names), written by
+  nexus-collection.js --copy, which stops on any other change. The page's
+  description is the next revision's, which an older one may not install:
+  on 24 Dec 2026 it stopped main's 1.3.287 after Patrick's approval. The new archive is held to the same files and folders as the
   source's before it goes up, and every mod in it to what its page allows
   (collection-permissions.js), as a publish of New-NexusRevision.ps1 is.
 
@@ -253,7 +256,7 @@ $r = Invoke-Tool $node.Source @((Join-Path $Here 'nexus-collection.js'), '--copy
 if ($r.Code -ne 0) { Die ($r.Err.Trim() + ' Nothing was built.') }
 $name = (($r.Out -split "`r?`n") | Where-Object { $_.StartsWith("copy`tname`t") } | Select-Object -First 1)
 if ($name) { $name = $name.Substring(10) }
-Say ('  named "' + $name + '", with the page''s text for the ' + $channel + ' collection')
+Say ('  named "' + $name + '", with the ' + $channel + ' collection''s summary and the text revision ' + $Revision + ' was published with')
 
 $pr = Invoke-Tool $node.Source @((Join-Path $Here 'collection-permissions.js'), 'check', '--record', $Permissions, (Join-Path $build 'collection.json'))
 if ($pr.Code -ne 0) { Die ('A mod in revision ' + $Revision + ' may not go out by ' + (Split-Path -Leaf $Permissions) + ': ' + ($pr.Out + $pr.Err).Trim()) }
