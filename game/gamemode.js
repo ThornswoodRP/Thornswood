@@ -33966,6 +33966,19 @@ module.exports = {
     return { as: 'staff' };
   }
 
+  /*
+    NEVER YOUR OWN RENT (#4866). A rent press changes what somebody pays, so
+    the one pressing is never the one who pays: not the same character, and
+    not another character of the same Discord account. Rent paid on your own
+    row would clear a debt with no gold handed to anybody, and No rent or Set
+    rent on a place you hold would let you decide your own. The hold's other
+    officer (its Steward or its Jarl) or staff does it, so two people are
+    named, as the staff crafting card refuses a change on yourself.
+  */
+  function ownRent(profileId, payer) {
+    return !!payer && officeAccountOf(profileId) === officeAccountOf(payer);
+  }
+
   /* The building and its hold, as the staff log and the staff member read them. */
   function settleWhere(building) {
     var hold = holdOfBuilding(building);
@@ -37744,7 +37757,7 @@ module.exports = {
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building,settled) {
+  function rentOwing(building,settled,viewer) {
     if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
@@ -37757,6 +37770,7 @@ module.exports = {
       if (mineToo) { mineToo.owed += list[i].owed; continue; }
       out.push({ pid: list[i].by, name: list[i].name, owed: list[i].owed, holds: !!held && held.by === list[i].by });
     }
+    if (viewer) out.forEach(function (row) { row.mine = ownRent(viewer, row.pid); });
     return out;
   }
 
@@ -37784,6 +37798,11 @@ module.exports = {
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0];
     if (!row) {
       toProfile(profileId, 'Nobody by that name owes rent on ' + nameOf(building) + '.');
+      return true;
+    }
+    if (ownRent(profileId, pid)) {
+      toProfile(profileId, 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, ' +
+                'or staff. Nothing changed.');
       return true;
     }
     if (n > row.owed) {
@@ -37888,6 +37907,11 @@ module.exports = {
     }
     if (!held) {
       toProfile(profileId, 'Nobody holds ' + nameOf(building) + ', so there is nobody to pay.');
+      return true;
+    }
+    if (ownRent(profileId, held.by)) {
+      toProfile(profileId, 'You hold ' + nameOf(building) + ', so somebody else sets its rent: the hold\'s Steward ' +
+                'or Jarl, or staff. Nothing changed.');
       return true;
     }
     if (arg === '-') {
@@ -44170,18 +44194,19 @@ module.exports = {
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
-  function staffRents() {
+  function staffRents(viewer) {
     rentDue();
     var ids = Object.keys(claims).concat(Object.keys(arrears)).filter(function (b, i, all) { return all.indexOf(b) === i; });
     return ids.map(function (b) {
-      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true);
+      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true, viewer);
       if (!c && !owing.length) { return null; }
       var r = c && c.rent;
-      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0,
+      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0, mine: !!c && ownRent(viewer, c.by),
                rent: r ? r.amount : 0, due: r ? r.since + (r.everyDays || 7) * 86400000 : 0, owing: owing };
     }).filter(Boolean).sort(function (a, b) { return a.name.localeCompare(b.name) || a.id.localeCompare(b.id); });
   }
-  function staffForgive(building, pid) {
+  function staffForgive(building, pid, viewer) {
+    if (ownRent(viewer, pid)) return { ok: false, said: 'Somebody else must forgive your rent.' };
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0], held = holderOf(building);
     if (!row) { return { ok: false, said: 'They owe nothing there now.' }; }
     var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null, owed = held && held.rent ? held.rent.owed : 0;
@@ -44305,7 +44330,7 @@ module.exports = {
       return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
     } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
   }
-  function officeBuildings(actorId,holds) {
+  function officeBuildings(actorId,holds,viewer) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
     Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
@@ -44317,7 +44342,7 @@ module.exports = {
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
-        owing:rentOwing(id,true),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
     });
     // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
     var market=g.__thornswoodStalls;
@@ -44379,7 +44404,7 @@ module.exports = {
                  // The people pages under Staff this person may open (staff-people.ts).
                  pages: anyStaff && g.__thornswoodStaffPeople ? g.__thornswoodStaffPeople.pagesFor(pid) : [],
                  steward: keeps.length > 0, staff: anyStaff, door: null, boards: [],
-                 buildings: keeps.length?officeBuildings(actorId,keeps):[],
+                 buildings: keeps.length?officeBuildings(actorId,keeps,pid):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: permitted('world') && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
@@ -44430,8 +44455,9 @@ module.exports = {
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
-                    // each with Rent paid beside them (#3895).
-                    owing: (ours || staff) ? rentOwing(building) : [] };
+                    // Only officers see debts. Another account handles their own rent (#4866).
+                    owing: (ours || staff) ? rentOwing(building, false, pid) : [],
+                    mine: !!(ours || staff) && !!held && ownRent(pid, held.by) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
       if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
@@ -108920,7 +108946,7 @@ function questItemBlocked(baseId) {
     },
     rents: function (sub) {
       var w = (g.__thornswoodProperty || {}).staff, stalls = g.__thornswoodStalls;
-      return w ? { rows: w.rents(), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
+      return w ? { rows: w.rents(sub.pid), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
     },
     progression: progression,
     contracts: function () {
@@ -109037,7 +109063,7 @@ function questItemBlocked(baseId) {
     evict: { needs: 'claims', did: 'evict', why: true, run: function (a) { return W().unclaim('property', text(a.id, 100), a.why); } },
     ripen: { needs: 'claims', did: 'ripen plot', run: function (a) { var r = F().ripen(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
     clear: { needs: 'claims', did: 'clear plot', run: function (a) { var r = F().clear(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
-    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a) { return W().forgive(text(a.id, 100), Number(a.pid)); } },
+    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a, me) { return W().forgive(text(a.id, 100), Number(a.pid), me.pid); } },
     message: { needs: 'reports', did: 'message', run: function (a, me) {
       var to = Number(a.pid), them = actorOf(to), words = text(a.text);
       if (!them) { return { ok: false, said: 'They are not in the world now.' }; }
