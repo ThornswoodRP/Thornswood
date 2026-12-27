@@ -554,7 +554,20 @@ function writtenFiles(writes, files) {
   return [...new Set(out)];
 }
 function contentChecks(map, gate, files, writes) {
-  return select({ map: map, gate: gate, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files });
+  const paths = new Set(writtenFiles(writes, files));
+  // Git has no list of books in a generated folder. Include the ones a
+  // trace read even when it never opened the folder itself (#10068).
+  const folders = writes.filter(w => !path.extname(w));
+  if (folders.length) {
+    for (const n of gate) {
+      const h = entryOf(map, n);
+      if (!h || h.always) { continue; }
+      for (const p of h.reads.concat(h.lists || [])) {
+        if (under(p, folders)) { paths.add(p); }
+      }
+    }
+  }
+  return select({ map: map, gate: gate, changes: [...paths].map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files });
 }
 function harnessFile(name) { return name.indexOf('/') >= 0 ? path.join(REPO, name) : path.join(REPO, 'tests', name); }
 // The code files of this repository a file names: by a relative require, and
@@ -648,14 +661,23 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   const had = named(builtWrites), has = named(writes);
   const moved = builtWrites ? has.filter(w => !among(had, w)).map(w => [w, 'adds'])
     .concat(had.filter(w => !among(has, w)).map(w => [w, 'no longer writes'])) : [];
+  // A step that writes a whole folder does not name its individual files.
+  // A new recipe can add a book there without changing the chain. A page
+  // can link it, and the old trace saw only the old books (#10068).
   // In a folder that is all build (game/gamemode-tables) a read of any
   // table is a read of the set; in one git holds files in (game/data) only
   // the folder's listing, or the file itself, is.
   const allBuild = (d) => !files.some(f => lower(f).startsWith(lower(d) + '/'));
+  const whole = writes.filter(w => !path.extname(w) && allBuild(w));
   const beside = (h) => {
+    const reads = h.reads.concat(h.lists || []);
+    for (const d of whole) {
+      const read = reads.find(p => under(p, [d]));
+      if (read) { return 'reads ' + read + ', and the build writes all of ' + d; }
+    }
     for (const [w, how] of moved) {
       const d = w.split('/').slice(0, -1).join('/');
-      const r = allBuild(d) ? (h.reads || []).concat(h.lists || []).find(x => under(x, [d]))
+      const r = allBuild(d) ? reads.find(x => under(x, [d]))
         : (h.lists || []).concat(h.reads || []).find(x => lower(x) === lower(d) && (h.lists || []).indexOf(x) >= 0) ||
           (h.reads || []).find(x => lower(x) === lower(w));
       if (r) { return 'reads ' + r + ', and this change ' + how + ' ' + w + ' beside it, which the build ' + (how === 'adds' ? 'has not got' : 'still holds'); }

@@ -41,7 +41,7 @@
         "All": "switch",
         "Dev": "switch",
         "Days": "^[0-9]{1,3}$",
-        "Match": "^[A-Za-z0-9][A-Za-z0-9 .,:_()#=-]{0,159}$",
+        "Match": "^[A-Za-z0-9\\[][A-Za-z0-9 .,:_()#=\\[\\]-]{0,159}$",
         "Deployment": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
       }
     },
@@ -521,6 +521,18 @@
       "out": "-Out",
       "params": {
         "Issue": "^[0-9]{1,6}$"
+      }
+    },
+    "Read-LogRules": {
+      "script": "scripts/vps/Read-LogRules.ps1",
+      "reads": [
+        "scripts/deploy/ServiceAccount.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Server": "^(live|dev)$"
       }
     },
     "Read-CheckInFails": {
@@ -1105,6 +1117,35 @@
       "fixed": ["-Survey", "-NoPause"],
       "params": {"Server": "^(dev|main)$"}
     },
+    "Undo-Wipe-Dev": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-Server", "dev", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
+    "Undo-Wipe-Main": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "build": true,
+      "fixed": ["-Server", "main", "-Yes", "-NoPause", "-UndoOnly"],
+      "params": {"Undo": "^[0-9]{8}-[0-9]{6}$"}
+    },
     "Reset-Npcs-Dev": {
       "script": "scripts/ops/Reset-Npcs.ps1",
       "reads": [
@@ -1171,6 +1212,7 @@
         "records/collection.json",
         "scripts/deploy/World.ps1",
         "scripts/ops/CountWorldByPlugin.js",
+        "scripts/release/Get-ScratchDir.ps1",
         "scripts/vps/world.js"
       ],
       "timeoutMinutes": 10,
@@ -1222,6 +1264,7 @@
         "scripts/dev/Build-NpcPopulation.py",
         "scripts/dev/Build-StationSites.py",
         "scripts/dev/Build-WoodworkingBenches.py",
+        "scripts/dev/List-ModelNodes.py",
         "scripts/dev/MerchantRoster.py",
         "scripts/dev/OwnPlugins.ps1",
         "scripts/dev/bsa.py",
@@ -1231,6 +1274,7 @@
         "scripts/dev/gamemode-source.js",
         "scripts/dev/gamemode_source.py",
         "scripts/dev/gamemode_tables.py",
+        "scripts/dev/model_shapes.py",
         "scripts/dev/own_plugins.py",
         "scripts/dev/riftweald.py",
         "scripts/mods/Add-ContentRecords.py",
@@ -1423,6 +1467,7 @@
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/dev/Read-ClientPlatform.js",
         "scripts/release/Build-Front.ps1",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/Check-ShipReady.ps1",
@@ -1555,6 +1600,7 @@
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/dev/Read-ClientPlatform.js",
         "scripts/release/Build-Front.ps1",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/Check-ShipReady.ps1",
@@ -1719,11 +1765,19 @@
     "Apply-Discord": {
       "script": "scripts/deploy/Apply-Discord.ps1",
       "reads": [
+        "bot/Apply-Discord.py",
+        "bot/content.py",
+        "bot/factions.json",
+        "bot/staff-channel.txt",
+        "bot/trust.py",
+        "lore/factions.md",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/vps/Remote.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Send-Secret.ps1",
-        "scripts/vps/Vps.ps1"
+        "scripts/vps/Vps.ps1",
+        "site/data/site/join.md",
+        "site/data/site/rules.md"
       ],
       "timeoutMinutes": 20,
       "fixed": ["-OnBox"],
@@ -1805,6 +1859,7 @@
       "reads": [
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/deploy/World.ps1",
+        "scripts/release/Get-ScratchDir.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1",
         "scripts/vps/vps-nightly-backup.ps1",

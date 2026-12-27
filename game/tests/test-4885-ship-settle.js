@@ -163,10 +163,7 @@ try {
   yes('W10 the register still adds up, and the ship can sail again (' + sailed + ')', sailed === 'yes');
 
   // ================================================================== V
-  const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-ship.js'), 'utf8');
-  yes('V1 the panel has They have it and Put it back aboard, each sending /ship settle with its piece',
-      /button\('They have it', '', 'data-act="settle" data-how="have"/.test(ui) && /button\('Put it back aboard', '', 'data-act="settle" data-how="back"/.test(ui) &&
-      /'settle ' \+ h \+ ' ' \+ el\.getAttribute\('data-out'\)/.test(ui));
+  // V1, They have it and Put it back aboard on staff's page, are pressed in test-esc-staff-look-browser.js.
   const cmds = fs.readFileSync(path.join(REPO, 'docs', 'guide', 'staff-commands.md'), 'utf8');
   const list = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'commands.md'), 'utf8');
   yes('V2 the staff commands page and the commands table name it',

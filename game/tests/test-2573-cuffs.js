@@ -507,7 +507,7 @@ if (C && typeof C.used === 'function') {
     return {
       pc: pc,
       sp: {
-        storage: {},
+        storage: require('../../tests/fixtures/engine-storage')(),
         printConsole: function (line) { log.push('console ' + line); },
         Game: {
           fighting: true,
@@ -663,19 +663,21 @@ if (controlsBlock && pulseControlsSrc) {
   const flags = { fighting: true };
   const Game = {
     enablePlayerControls: function () { calls.push([].slice.call(arguments)); },
-    getPlayer: function () { return null; }
+    getPlayer: function () { return { getParentCell: () => null, isWeaponDrawn: () => false }; },
+    disablePlayerControls: function (move, fight) { if (fight) flags.fighting = false; }
   };
   [['movement', 'isMovementControlsEnabled'], ['fighting', 'isFightingControlsEnabled'], ['camera', 'isCamSwitchControlsEnabled'],
    ['looking', 'isLookingControlsEnabled'], ['sneaking', 'isSneakingControlsEnabled'], ['menus', 'isMenuControlsEnabled'],
    ['activate', 'isActivateControlsEnabled'], ['journal', 'isJournalControlsEnabled']].forEach(function (p) {
     Game[p[1]] = function () { return flags[p[0]] !== false; };
   });
-  const fsp = { storage: {}, Game: Game };
+  const fsp = { storage: require('../../tests/fixtures/engine-storage')(), Game: Game };
   const H = new Function('sp', 'Date', 'var seatedInFurniture = false;\n' + controlsBlock.replace('  function pulseControls() {', '') + pulseControlsSrc +
     '\nreturn { heldOff: heldOff, line: pulseControls };')(fsp, { now: function () { return 1000; } });
   yes('nothing held: nothing named', H.heldOff().length === 0 && H.line() === ', controls on');
-  fsp.storage.thornswoodControlsHeld = { fighting: 'cuffed' };
-  flags.fighting = false;
+  fsp.Debug = { sendAnimationEvent() {} };
+  if (C) new Function('ctx', C.ownerScript())({ sp: fsp, state: {}, value: { bound: true, at: 1 } });
+  yes('first cuffs write an object that the talking idle can read', typeof fsp.storage.thornswoodControlsHeld === 'object');
   yes('cuffed: fighting is named', H.heldOff().join() === 'fighting');
   yes('...and the input line names it as held, not as off (' + H.line() + ')', H.line() === ', controls on, held [fighting]');
   flags.camera = false;
