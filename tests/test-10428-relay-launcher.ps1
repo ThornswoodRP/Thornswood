@@ -1,4 +1,5 @@
-# #10428: an installed relay's task moves to the current service launcher.
+# #10428: an installed relay's task moves to the current service launcher, and
+# its own scripts become the checkout's (#10467).
 # The functions and the step's own lines run as written, over a scheduler,
 # firewall and launcher that are stand-ins. No real task, service, key, port or
 # box is touched, and the files are inert ones in a scratch folder.
@@ -38,7 +39,7 @@ try{
  $launchers=Join-Path $env:ProgramFiles 'Thornswood'
  $root=Join-Path $scratch 'relay'
  $ThornswoodHoldRoot=Join-Path $scratch 'watch'
- foreach($d in $launchers,(Join-Path $root 'private'),(Join-Path $root 'runtime'),(Join-Path $ThornswoodHoldRoot 'holds')){[void][IO.Directory]::CreateDirectory($d)}
+ foreach($d in $launchers,(Join-Path $root 'private'),(Join-Path $root 'runtime'),(Join-Path $root 'ops'),(Join-Path $ThornswoodHoldRoot 'holds')){[void][IO.Directory]::CreateDirectory($d)}
  $Role='dev';$RelayIPv4='192.0.2.1';$ruleName='fixture rule'
  $SourceCommit='a'*40;$PackageHash='b'*64
  $r=[pscustomobject]@{taskName='Thornswood Dev TURN';udpPort=3478}
@@ -48,7 +49,17 @@ try{
  [IO.File]::WriteAllText((Join-Path $root 'private/relay-config.json'),'inert configuration')
  [IO.File]::WriteAllText((Join-Path $root 'runtime/thornswood-turn.exe'),'inert package')
  @{schema=1;role=$Role;relayIPv4=$RelayIPv4;taskSid=$sid;operationsCommit=$SourceCommit;packageHash=$PackageHash;lastActivationVerifiedUtc='then'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'relay.json')
- function Files {(Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName | ForEach-Object {$_.FullName+' '+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join "`n"}
+ # Everything the relay keeps but its scripts, which have their own checks.
+ function Files {(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {(Split-Path -Leaf $_.DirectoryName) -cne 'ops'} | Sort-Object FullName | ForEach-Object {$_.FullName+' '+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join "`n"}
+
+ $ops=[ordered]@{'PionHost.ps1'='scripts/turn/PionHost.ps1';'PionPolicy.ps1'='scripts/turn/PionPolicy.ps1';'PionPackage.ps1'='scripts/turn/PionPackage.ps1'
+  'Run-Pion.ps1'='scripts/turn/Run-Pion.ps1';'Run-Pion.js'='scripts/turn/Run-Pion.js';'server-log.js'='scripts/vps/Server-Log.js'}
+ function Scripts {(Get-ChildItem -LiteralPath (Join-Path $root 'ops') -File | Sort-Object Name | ForEach-Object {$_.Name+' '+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join "`n"}
+ $current=(($ops.Keys | Sort-Object) | ForEach-Object {$_+' '+(Get-FileHash -LiteralPath (Join-Path $repo $ops[$_])).Hash}) -join "`n"
+ $null=Copy-PionOperations $repo $root
+ Yes 'an empty ops folder gets the six scripts the relay runs, each the checkout''s' ((Scripts) -ceq $current)
+ $stage=@($lines | Where-Object {$_.Extent.Text.StartsWith('if($Step -eq ''Stage'')')})[0].Extent.Text
+ Yes 'and Stage fills it the same way' ($stage.Contains('Copy-PionOperations $repo $root') -and -not $stage.Contains('Run-Pion.ps1'))
 
  $old=Join-Path $launchers 'thornswood-owner-0123456789ab.exe'
  $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((Get-ThornswoodOwnerLaunchSource).Replace("`r`n","`n")))).ToLowerInvariant()
@@ -77,6 +88,9 @@ try{
  function Disable-ScheduledTask {$script:kept.Settings.Enabled=$false;$script:kept.State='Disabled'}
  function Fresh {
   $script:built=0;$script:writes=0;$script:places=@();$script:buildFails=$false;$script:writeFails=$false;$script:packageBad=$false;$script:ingress=$false;$script:listener=$false
+  foreach($name in $ops.Keys){Copy-Item -LiteralPath (Join-Path $repo $ops[$name]) -Destination (Join-Path $root ('ops/'+$name)) -Force}
+  [IO.File]::WriteAllText((Join-Path $root 'ops/Run-Pion.ps1'),'an older relay script')
+  Remove-Item -LiteralPath (Join-Path $root 'ops/PionPolicy.ps1')
   $argument='"'+(Join-Path $root 'ops/server-log.js')+'" --log "'+(Join-Path $root 'logs/turn.log')+'" --days 90 --stamp "'+(Join-Path $root 'ops/Run-Pion.js')+'"'
   $script:kept=[pscustomobject]@{TaskName=$r.taskName;State='Disabled';Triggers='at startup'
    Principal=[pscustomobject]@{UserId='S-1-5-19';RunLevel='Limited';ProcessTokenSidType='Unrestricted';RequiredPrivilege=@('SeChangeNotifyPrivilege')}
@@ -98,19 +112,25 @@ try{
  Yes 'its arguments and folder are as they were' ($script:kept.Actions[0].Arguments -ceq $arguments -and $script:kept.Actions[0].WorkingDirectory -ceq $root)
  Yes 'its principal, trigger and settings are as they were, and it is still disabled' ($script:kept.Principal.UserId -ceq 'S-1-5-19' -and $script:kept.Triggers -ceq 'at startup' -and $script:kept.Settings.RestartCount -eq 3 -and -not $script:kept.Settings.Enabled)
  Yes 'the key, package, configuration and record are the same bytes' ((Files) -ceq $before)
+ Yes 'its scripts are the checkout''s, and it names the two it replaced' ((Scripts) -ceq $current -and (@($say.scripts) -join ' ') -ceq 'PionPolicy.ps1 Run-Pion.ps1')
  $wantsPlaces=(Get-Item function:Set-ThornswoodTaskOwner).ScriptBlock.ToString().Contains('New-ThornswoodServicePlaces')
  Yes 'the relay gets its own folder when the launcher needs one' ($script:places.Count -eq [int]$wantsPlaces -and (-not $wantsPlaces -or $script:places[0] -ceq ($new+' '+$sid)))
  $Step='Verify';$said=Why {$script:got=. $run}
  Yes ('Verify then accepts the relay '+$said) ($said -ceq '' -and ($script:got | ConvertFrom-Json).verifiedDisabled)
  $script:writes=0;$Step='MoveLauncher';$script:got=. $run
- Yes 'a second MoveLauncher changes nothing and says so' ($script:writes -eq 0 -and -not ($script:got | ConvertFrom-Json).moved)
+ Yes 'a second MoveLauncher changes nothing and says so' ($script:writes -eq 0 -and -not ($script:got | ConvertFrom-Json).moved -and @(($script:got | ConvertFrom-Json).scripts).Count -eq 0)
+ [IO.File]::WriteAllText((Join-Path $root 'ops/Run-Pion.ps1'),'an older relay script')
+ $Step='Verify';$said=Why {. $run}
+ Yes ('Verify refuses a relay on the current launcher with an older script: '+$said) ($said -match 'Run-Pion\.ps1' -and $said -match '-Step MoveLauncher')
+ $Step='MoveLauncher';$script:got=. $run;$say=$script:got | ConvertFrom-Json
+ Yes 'MoveLauncher then replaces that script and leaves the task alone' ((Scripts) -ceq $current -and -not $say.moved -and $script:writes -eq 0 -and (@($say.scripts) -join ' ') -ceq 'Run-Pion.ps1')
 
  # What it refuses, with the task as it was.
  function Kept($n,[string]$match,[scriptblock]$spoil){
   Fresh;& $spoil
-  $was=$script:kept | ConvertTo-Json -Depth 5
+  $was=$script:kept | ConvertTo-Json -Depth 5;$scriptsWas=Scripts
   $why=Why {. $run}
-  Yes ($n+': '+$why) ($why -match $match -and $script:writes -eq 0 -and ($script:kept | ConvertTo-Json -Depth 5) -ceq $was)
+  Yes ($n+': '+$why) ($why -match $match -and $script:writes -eq 0 -and (Scripts) -ceq $scriptsWas -and ($script:kept | ConvertTo-Json -Depth 5) -ceq $was)
  }
  Kept 'an enabled relay' 'not stopped' {$script:kept.Settings.Enabled=$true;$script:kept.State='Ready'}
  Kept 'a running relay' 'not stopped' {$script:kept.State='Running'}
