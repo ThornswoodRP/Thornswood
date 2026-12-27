@@ -53,7 +53,7 @@
     - indoors, or on any other map (Blackreach, Sovngarde, the Soul Cairn):
       from the newest trail point on one of those two maps, which is where
       they went in; failing that, the capital of the hold the cell is in
-      (DATA.cellToHold and DATA.capitals, the same tables the death respawn
+      (holdOfCell and DATA.capitals, the same answer the death respawn
       reads); failing that, Whiterun's, the death respawn's own fallback.
 
   Nothing here is kept on disk. A restart forgets the trail and the 5 minutes,
@@ -320,8 +320,7 @@
       var tf = frameOf(c.trail[i].desc);
       if (tf) { return { frame: tf, x: c.trail[i].pos[0], y: c.trail[i].pos[1] }; }
     }
-    var hold = null;
-    try { hold = DATA.cellToHold[here.desc] || null; } catch (e) { hold = null; }
+    var hold = holdOfCell(here.desc);
     if (hold === 'DLC2SolstheimLocation') {
       var rr = templeByKey('ravenrock');
       return { frame: 'solstheim', x: rr.door[0], y: rr.door[1] };

@@ -83,6 +83,7 @@ const COMMANDS = slice('const WORDS = [', '// ==== end thornswood chat commands 
 const STUCK = slice('// ==== thornswood stuck ====', '// ==== end thornswood stuck ====');
 const STAFF = slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====');
 const PLACE_ACTORS = slice('\nfunction placeActors(', '\n  return { made: made, why: why };\n}');
+const HOLD_OF_CELL = slice('\nfunction holdOfCell(', '\n}');
 const DATA = constLine('DATA');
 const BUILDING_NAME = constLine('BUILDING_NAME');
 yes('the chat command block is in gamemode.js', !!COMMANDS);
@@ -195,7 +196,8 @@ function load() {
     HALL: { desc: 'Hall:0', pos: [0, 0, 0], rot: [0, 0, 0] },
     PASSAGES: {},
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {},
-    DATA: DATA
+    DATA: DATA,
+    PLACES: require('./gamemode-tables').table('PLACES')
   };
   vm.createContext(box);
   box.__thornswoodIsDev = function (p) { return p === AELA; };
@@ -213,7 +215,7 @@ function load() {
       return { actorId: 0, why: 'Nobody here by that name.' };
     }
   };
-  vm.runInContext(PLACE_ACTORS + '\n' +
+  vm.runInContext(PLACE_ACTORS + '\n' + HOLD_OF_CELL + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
 '\n' + STUCK + '\n' + require('./fixtures/character-number-source')(src) + '\n' + STAFF, box, { filename: 'gamemode.js (commands, stuck and staff)' });
   w.box = box;
@@ -426,7 +428,7 @@ console.log('\nthe temple instead:');
   t = s.nearestTemple(s.mapSpot(TW, { desc: 'abcde:Somewhere.esp', pos: [0, 0, 0] }));
   yes('indoors, from the trail point where they went in: Solitude\'s', t.key === 'solitude');
   delete s.state.chars[(TW >>> 0).toString(16)];
-  // An interior the hold table knows, and no trail.
+  // An interior the hold table knows, and no trail (holdOfCell, sliced out in load()).
   const riftCell = Object.keys(DATA.cellToHold).filter(function (k) { return DATA.cellToHold[k] === 'RiftHoldLocation'; })[0];
   t = s.nearestTemple(s.mapSpot(TW, { desc: riftCell, pos: [0, 0, 0] }));
   yes('indoors with no trail, from the capital of the cell\'s hold: Riften\'s (' + riftCell + ')', t.key === 'riften');

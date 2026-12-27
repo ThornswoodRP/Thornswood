@@ -116,11 +116,11 @@ yes('resolveArrival and the helpers it calls are sliced out of gamemode.js', !!a
 if (!arrivalSrc) { done(); } else {
 // The functions of the slice, with mp and log stood in for where a test needs them.
 function sliceParts(mp) {
-  return new Function('DATA', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
+  return new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
     arrivalSrc + '\nreturn { resolveArrival: resolveArrival,' +
     ' nextCameIn: typeof nextCameIn === "function" ? nextCameIn : null,' +
     ' noteCameIn: typeof noteCameIn === "function" ? noteCameIn : null };')(
-    DATA, new Set(DATA.worldspaces), 'temple', 'whiterun', mp || null, function () { });
+    DATA, require('../../tests/gamemode-tables').table('PLACES'), new Set(DATA.worldspaces), 'temple', 'whiterun', mp || null, function () { });
 }
 const parts = sliceParts(null);
 const resolve = parts.resolveArrival;
@@ -269,10 +269,15 @@ yes('the property is made, and both death paths hand the record to resolveArriva
 
 // Tamriel's coordinates, as before.
 a = resolve({ desc: '3c:Skyrim.esm', pos: [22000, -4000, 0] });
-yes('a death outside Whiterun wakes in Whiterun\'s temple, by the nearest capital (' + a.destination + ', ' + a.via + ')',
-  a.destination === 'whiterun' && a.slot === 'temple' && a.via === 'nearest-capital');
+yes('a death outside Whiterun wakes in Whiterun\'s temple, by whose ground it is (' + a.destination + ', ' + a.via + ')',
+  a.destination === 'whiterun' && a.slot === 'temple' && a.via === 'location');
+// Where the game's own ground is another hold's than the nearest capital's (#10246).
+for (const [town, x, y, hold, temple] of [['Rorikstead', -20, 1, 'WhiterunHoldLocation', 'whiterun'], ['Ivarstead', 18, -17, 'RiftHoldLocation', 'riften']]) {
+  a = resolve({ desc: '3c:Skyrim.esm', pos: [x * 4096 + 2048, y * 4096 + 2048, 0] });
+  yes('a death in ' + town + ' wakes in its own hold\'s temple (' + a.hold + ', ' + a.destination + ')', a.hold === hold && a.destination === temple && a.via === 'location');
+}
 a = resolve({ desc: '16bb4:Skyrim.esm', pos: [176000, -97000, 11000] });
-yes('a death inside Riften\'s walls wakes in the Temple of Mara (' + a.destination + ')', a.destination === 'riften' && a.via === 'nearest-capital');
+yes('a death inside Riften\'s walls wakes in the Temple of Mara (' + a.destination + ')', a.destination === 'riften' && a.via === 'location');
 a = resolve({ desc: '1cdd3:Skyrim.esm', pos: [-12404, 44258, 1711] });
 yes('a death in LabyrinthianWorld, laid out in Tamriel\'s coordinates, is still the hold it stands in (' + a.hold + ', ' + a.reason + ')',
   a.hold === 'HjaalmarchHoldLocation' && a.reason === 'borrowed');

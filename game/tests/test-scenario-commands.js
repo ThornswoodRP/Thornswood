@@ -171,7 +171,7 @@ const samN = w.heard(SAM).length, tessN = w.heard(TESS).length;
 const asked = said(LYDIA, '/helpme the cart is stuck in the gate');
 const samHeard = w.heardSince(SAM, samN).join(' | ');
 yes('F2 /helpme reaches Sam, who is staff, with where she is (' + samHeard + ')',
-    samHeard.indexOf('[Help] Lydia: the cart is stuck in the gate (' + lydiaCell + ')') !== -1);
+    samHeard.indexOf('[Help] Lydia: the cart is stuck in the gate (Whiterun, Whiterun Hold)') !== -1);
 yes('F2 and not Tess, who is not', w.heardSince(TESS, tessN).join(' ').indexOf('[Help]') === -1);
 yes('F2 Lydia is told it went (' + asked + ')', /staff/i.test(asked));
 const samM = w.heard(SAM).length;
