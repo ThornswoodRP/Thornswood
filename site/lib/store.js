@@ -128,8 +128,8 @@ function writeDoc(n, text) {
 }
 
 // The hub's boards, their file and their save (#2188) went in #4359: the
-// known issues and the roadmap are written from the issue board (#3140), and
-// nothing on the hub edits a board.
+// known issues are written from the issue board (#3140), and nothing on the
+// hub edits a board.
 // The bot's lists (#3140), or null when there is no file yet or it will not
 // read (jsonFile says which).
 const readLists = () => jsonFile(LISTS, null);

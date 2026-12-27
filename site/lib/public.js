@@ -17,7 +17,7 @@ const fs     = require('fs');
 const path   = require('path');
 const crypto = require('crypto');
 const { PUBLIC } = require('./base');
-const { BLURB, escAttr, pageHtml, roadmapBoard } = require('./pages');
+const { BLURB, escAttr, pageHtml } = require('./pages');
 const { knownBody, roadmapBody, writtenBody } = require('./written');
 const { DEPLOYED_BUILD, feedFile, readJsonQuiet } = require('./feed');
 const newsPictures = require('../public/news-pictures');
@@ -51,9 +51,11 @@ function singlePageHeading(body, title) {
 }
 /* A written page's body as it is shown, from its markdown: what its address
    sends and what /api/page hands out are this one body. Known issues is laid
-   out from the bot's list itself, the same one its markdown is written from. */
+   out from the bot's list itself, the same one its markdown is written from, and
+   the roadmap out of the team's list the same way. */
 function pageBodyHtml(route, md) {
   if (route === '/known') return knownBody(readLists());
+  if (route === '/roadmap') return roadmapBody(readRoadmap(md));
   return writtenBody(route, singlePageHeading(pageHtml(md), BLURB[route][0]));
 }
 function publicPageBody(route) {
@@ -73,9 +75,6 @@ function publicPageBody(route) {
     }
     if (!news.length) body += '<p>No release notes are available yet.</p>';
     body += '</div>';
-  } else if (route === '/roadmap') {
-    // Same roadmap as /api/roadmap, built from the issue board (#3140).
-    body = roadmapBody(roadmapBoard(readLists()));
   } else if (route === '/gallery') {
     const shots = publicJson(GALLERY, []);
     const approved = (Array.isArray(shots) ? shots : []).slice(0, 24);
@@ -232,6 +231,7 @@ const PAGES = {
   '/inbox':       'inbox',
   '/economy':     'economy',
   '/ledger':      'ledger',
+  '/hub/roadmap': 'roadmap',
   '/live':        'live'
 };
 
@@ -240,6 +240,7 @@ Object.assign(module.exports, { PAGES, PUBLIC_ORIGIN });
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
 const { readLists } = require('./store');
+const { readRoadmap } = require('./roadmap');
 const { NEWS } = require('./news');
 const { publicJson } = require('./limits');
 const { GALLERY } = require('./uploads');
