@@ -252,6 +252,8 @@ if (reg) {
   // Patrick, 20 Dec 2026 (#9481): art made for Thornswood with image
   // generation is Thornswood's own and goes out under CC BY-NC-SA 4.0.
   const boards = ['job', 'ledger', 'notice', 'vellum', 'wanted', 'wood'].map((n) => (reg.assets || []).find((a) => a.path === 'game/ui/thornswood-board-' + n + '.webp'));
+  yes('each notice board picture names its lasting evidence record (#9481)',
+    boards.every(a => a && a.evidence.includes('Team evidence record 9481') && !/scratch/i.test(a.evidence)));
   yes('the six generated notice board pictures are ours under CC BY-NC-SA 4.0 (#9481)',
     boards.every((a) => a && a.status === 'ours' && /CC BY-NC-SA 4\.0/.test(a.licence) && /#9481/.test(a.approved)));
 }
