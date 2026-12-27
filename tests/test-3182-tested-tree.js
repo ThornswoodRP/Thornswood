@@ -12,7 +12,8 @@
 //      not merged or from a fork, a question GitHub will not answer: main
 //      builds. Since #3399 the note is a line of the log, not an artifact,
 //      so this asks no artifact anything.
-//   1a. the merge queue (#5182): a passed merge_group run of build-pr.yml on
+//   1a. the merge queue (#5182): a passed merge_group run of build-pr.yml
+//      (or one still writing its report, every check it is read for passed) on
 //      a gh-readonly-queue/ branch, whose commit is HEAD or whose commit's
 //      tree is HEAD's, counts under the same rules, and is read before any
 //      pull request's own run; a run of another tree, of another workflow,
@@ -58,7 +59,7 @@ function github(o) {
   const get = async p => {
     asked.push(p);
     if (o.down) { throw new Error('GET answered 502'); }
-    let m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=merge_group&status=success&per_page=50$/.exec(p);
+    let m = /^repos\/[^/]+\/[^/]+\/actions\/workflows\/build-pr\.yml\/runs\?event=merge_group&per_page=50$/.exec(p);
     if (m) { return { workflow_runs: o.groups || [] }; }
     m = /^repos\/[^/]+\/[^/]+\/commits\/([0-9a-f]{40})\/pulls\?per_page=100$/.exec(p);
     if (m) { return m[1] === COMMIT ? (o.pulls || []) : []; }
@@ -228,6 +229,16 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   r = await T.find({ tree: TREE, commit: COMMIT, repo: REPO_NAME, get: gq, getText: gq });
   yes('a passed merge queue run of HEAD counts, with no pull request asked about: ' + r.why,
       r.run.endsWith('/31') && /merge queue/.test(r.why) && gq.asked.every(p => !/\/pulls\?/.test(p)));
+  // 13 Dec 2026: the queue lands a group on its Build check result, while
+  // the run's Gate report still waits for a runner, so the run is not done.
+  const going = queueWorld(31, { groups: [group(31, { status: 'in_progress', conclusion: null })] });
+  going.jobs[31] = going.jobs[31].concat([{ id: 3, name: 'Gate report', status: 'queued', conclusion: null, steps: [] }]);
+  r = await ask(going);
+  yes('  so does one still writing its report, once every check the queue reads passed: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  const goingRed = queueWorld(31, { groups: [group(31, { status: 'in_progress', conclusion: null })] });
+  goingRed.jobs[31] = goingRed.jobs[31].map(x => x.name === T.RESULT ? Object.assign({}, x, { status: 'in_progress', conclusion: null }) : x);
+  r = await ask(goingRed);
+  yes('  but not one whose Build check result has not passed yet: ' + r.why, r.run === '' && /Build check result job did not pass/.test(r.why));
   r = await ask(queueWorld(31, { groups: [group(31, { head_sha: 'f'.repeat(40) })] }));
   yes('  so does one of another commit with HEAD\'s tree, if the queue lands a new commit: ' + r.why, r.run.endsWith('/31'));
   r = await ask(queueWorld(31, { groups: [group(31, { head_sha: 'f'.repeat(40), head_commit: { id: 'f'.repeat(40), tree_id: OTHER } })] }));

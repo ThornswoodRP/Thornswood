@@ -98,6 +98,11 @@ function fill(root, fixture, now) {
   const sid = (n) => 'preview-session-' + n;
   const sessions = [
     { session: sid(1), who: PEOPLE[4][0], name: 'Ilse', start: now - 2 * DAY - 5 * MINUTE, end: now - 2 * DAY, minutes: 5, version: '2026.12.14', channel: 'dev' },
+    { session: sid(6), who: PEOPLE[2][0], name: 'Torvar', start: now - 4 * DAY, end: now - 4 * DAY + 130 * MINUTE, minutes: 130, profile: 1101, profiles: [1101], version: '2026.12.13', channel: 'main' },
+    { session: sid(7), who: PEOPLE[2][0], name: 'Torvar', start: now - 3 * DAY, end: now - 3 * DAY + 45 * MINUTE, minutes: 45, profile: 1101, profiles: [1101], version: '2026.12.13', channel: 'main' },
+    { session: sid(8), who: PEOPLE[2][0], name: 'Torvar', start: now - 2 * DAY, end: now - 2 * DAY + 8 * MINUTE, minutes: 8, version: '2026.12.14', channel: 'dev',
+      issues: [{ blocking: true, text: 'An update did not install', plugin: '' }] },
+    { session: sid(9), who: PEOPLE[1][0], name: 'Sigrun', start: now - 30 * HOUR, end: now - 30 * HOUR + 61 * MINUTE, minutes: 61, profile: 1077, profiles: [1077], version: '2026.12.15', channel: 'main' },
     { session: sid(2), who: PEOPLE[3][0], name: 'Edda', start: now - DAY - 250 * MINUTE, end: now - DAY, minutes: 250, profile: 1130, profiles: [1130], version: '2026.12.16', channel: 'main', keep: true, keptBy: 'Halvard' },
     { session: sid(3), who: PEOPLE[2][0], name: 'Torvar', start: now - 6 * HOUR, end: now - 6 * HOUR + 22 * MINUTE, minutes: 22, profile: 1101, profiles: [1101], version: '2026.12.15', channel: 'dev',
       trouble: 'The game crashed', troubleAt: 'bad', troubleFile: 'crash.log', troubleLine: 'Unhandled exception "EXCEPTION_ACCESS_VIOLATION" at 0x7FF6A1B2C3D4',
@@ -134,8 +139,10 @@ function fill(root, fixture, now) {
       replies: [{ text: 'Guards can pin one from their office soon.', by: 'Halvard', at: now - 4 * HOUR, state: 'sent' }] },
     { id: 'previewa3', kind: 'report', title: 'Looting a downed body without asking', about: 'Olaf Crow', detail: 'Outside the Bannered Mare.', by: 'Edda', at: now - 20 * HOUR, state: 'new', discordId: PEOPLE[3][0],
       targetPlace: { cell: 'Whiterun', pos: [2280, -1010, 40] }, nearbyChat: [{ at: now - 20 * HOUR, name: 'Olaf Crow', profile: 1101, kind: 'say', text: 'Finders keepers.' }] },
-    { id: 'previewa4', kind: 'help', title: 'Stuck in a wall at Riverwood', detail: '', by: 'Brenna Iron-Hand', at: now - 22 * HOUR, state: 'new' },
-    { id: 'previewa5', kind: 'idea', title: 'Flying mounts', detail: '', by: 'Ilse', at: now - 9 * DAY, state: 'dismissed', discordId: PEOPLE[4][0] }
+    { id: 'previewa4', kind: 'help', title: 'Stuck in a wall at Riverwood', detail: '', by: 'Brenna Iron-Hand', at: now - 22 * HOUR, state: 'taken', claimedBy: 'Halvard' },
+    { id: 'previewa6', kind: 'ticket', ticket: 'playtest', title: 'Apply to be an alpha playtester: Ilse', detail: '', by: 'ilse', at: now - 3 * DAY, state: 'closed', closedAt: now - 2 * DAY, closedHow: 'its ticket closed in Discord', discordId: PEOPLE[4][0] },
+    { id: 'previewa7', kind: 'problem', title: 'The torch in my hand went out indoors', detail: '', by: 'Sigrun', at: now - 26 * HOUR, state: 'new', issue: 8546, discordId: PEOPLE[1][0] },
+    { id: 'previewa5', kind: 'idea', title: 'Flying mounts', detail: '', by: 'Ilse', at: now - 9 * DAY, state: 'closed', closedAt: now - 8 * DAY, closedBy: 'Halvard', discordId: PEOPLE[4][0] }
   ]);
 
   const holds = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'];

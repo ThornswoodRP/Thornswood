@@ -95,12 +95,15 @@
   }
   // Called once by each panel's closed-to-open boundary, after its real draw.
   // This declares a dialog, not a new modal or focus-trapping policy.
+  // `whole` puts the focus on the panel itself, for one whose first control is
+  // a box to type in: the keys pressed first are not words for it.
   window.thornswoodDialog = {
-    open: function (dialog, title) {
+    open: function (dialog, title, whole) {
       if (!dialog || !title) return;
       if (!title.id) title.id = (dialog.id || dialog.parentNode.id) + '-dialog-title';
       dialog.setAttribute('role', 'dialog');
       dialog.setAttribute('aria-labelledby', title.id);
+      if (whole) { focusDialog(dialog); return; }
       var controls = dialog.querySelectorAll(DIALOG_CONTROL);
       for (var i = 0; i < controls.length; i++) {
         var control = controls[i];
