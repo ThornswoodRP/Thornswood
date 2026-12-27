@@ -39,11 +39,15 @@ const roster = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-ro
 const roles = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-role-tables.json'), 'utf8'));
 const quests = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-quests.json'), 'utf8'));
 const activation = JSON.parse(fs.readFileSync(path.join(root, 'game/data/merchant-quest-activation.json'), 'utf8'));
+// Parcel changes never change the NPC population. Keep the two pin lists
+// separate so the runner can build fresh parcels from the same NPC records.
+const parcels=JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-commission-activation.json'),'utf8'));
+if(parcels.version!==1)throw Error('Invalid commission activation manifest');
 const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).validateRankedQuests(
   JSON.parse(fs.readFileSync(path.join(root,'game/data/merchant-ranked-quests.json'),'utf8')),
   {legacy:quests.quests,roster:roster.merchants,roles,gates,
    commissionQuestGates:require(path.join(root,'scripts/dev/CommissionQuestGates.json')),
-   published:Object.fromEntries((Array.isArray(activation.commissions)?activation.commissions:[]).map(pin=>[pin.id,pin.sha256])),
+   published:Object.fromEntries((Array.isArray(parcels.commissions)?parcels.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
 if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>11 ||
@@ -57,12 +61,12 @@ const expandedRows = activation.killScenes.map(pin=>{
   return Object.assign({},row,{sourceHash:pin.sha256});
 });
 const publishedCommissions=require(path.join(root,'game/merchant-commissions.js')).publication;
-if(!Array.isArray(activation.commissions)||activation.commissions.length!==Object.keys(publishedCommissions).length||
-    activation.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
-    new Set(activation.commissions.map(row=>row.id)).size!==activation.commissions.length)
+if(!Array.isArray(parcels.commissions)||parcels.commissions.length!==Object.keys(publishedCommissions).length||
+    parcels.commissions.some(pin=>!pin||publishedCommissions[pin.id]!==pin.sha256)||
+    new Set(parcels.commissions.map(row=>row.id)).size!==parcels.commissions.length)
   throw new Error('Invalid commission activation manifest');
 const commissionSources=quests.quests.concat(ranked);
-const commissionRows=activation.commissions.map(pin=>{
+const commissionRows=parcels.commissions.map(pin=>{
   const matches=commissionSources.filter(row=>row.id===pin.id);
   if(matches.length!==1||matches[0].kind!=='commission')
     throw new Error('An activated commission changed. Preserve published definitions and use a new ID.');

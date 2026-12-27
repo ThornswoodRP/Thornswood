@@ -1667,7 +1667,7 @@
     },
     {
       "id": "q-whiterun-tailor-outfit-trade",
-      "name": "Fur Cloak (White) and Fur Cloak (Brown)",
+      "name": "White Fur Cloak and Brown Fur Cloak",
       "text": "The Tailor needs two white fur cloaks and two brown fur cloaks for an outfitting parcel.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -8979,7 +8979,7 @@
     },
     {
       "id": "q-markarth-tailor-expert-pack-trade",
-      "name": "Fur Cloak (Snowy Sabre) and Red Cowl",
+      "name": "Snowy Sabre Fur Cloak and Red Cowl",
       "text": "The Tailor in the Reach needs two snowy sabre fur cloaks and two Red Cowls for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -9085,7 +9085,7 @@
     },
     {
       "id": "q-markarth-tailor-master-pack-trade",
-      "name": "Shaman Unarmored Cap and Fur Cloak (Snowy Sabre)",
+      "name": "Shaman Unarmored Cap and Snowy Sabre Fur Cloak",
       "text": "The Tailor in the Reach needs three Shaman Unarmored Caps and three snowy sabre fur cloaks for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -9467,7 +9467,7 @@
     },
     {
       "id": "q-markarth-enchanter-expert-pack-trade",
-      "name": "Fur Cloak (Snowy Sabre) and Steel Plate Helmet",
+      "name": "Snowy Sabre Fur Cloak and Steel Plate Helmet",
       "text": "The Enchanter in the Reach needs two snowy sabre fur cloaks and two Steel Plate Helmets for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -11975,7 +11975,7 @@
     },
     {
       "id": "q-windhelm-tailor-expert-pack-trade",
-      "name": "Fur Cloak (Brown) and Clothes",
+      "name": "Brown Fur Cloak and Clothes",
       "text": "The Tailor in Eastmarch needs two brown fur cloaks and two sets of Clothes for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -15015,7 +15015,7 @@
     },
     {
       "id": "q-morthal-tailor-expert-goods-trade",
-      "name": "Fur Cloak (Snowy Sabre) and Clothes",
+      "name": "Snowy Sabre Fur Cloak and Clothes",
       "text": "The Tailor in Hjaalmarch needs two snowy sabre fur cloaks and two sets of Clothes for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -18022,7 +18022,7 @@
     },
     {
       "id": "q-dawnstar-tailor-expert-pack-trade",
-      "name": "Fur Cloak (Vale Sabre) and Clothes",
+      "name": "Vale Sabre Fur Cloak and Clothes",
       "text": "The Tailor in the Pale needs two vale sabre fur cloaks and two sets of Clothes for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -21090,7 +21090,7 @@
     },
     {
       "id": "q-winterhold-tailor-expert-pack-trade",
-      "name": "Fur Cloak (Snowy Sabre) and Red Robes",
+      "name": "Snowy Sabre Fur Cloak and Red Robes",
       "text": "The Tailor in Winterhold needs two snowy sabre fur cloaks and two sets of Red Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -23871,7 +23871,7 @@
     },
     {
       "id": "q-falkreath-tailor-expert-goods-trade",
-      "name": "Fur Cloak (Black) and Clothes",
+      "name": "Black Fur Cloak and Clothes",
       "text": "The Tailor in Falkreath needs two black fur cloaks and two sets of Clothes for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -27015,7 +27015,7 @@
     },
     {
       "id": "q-ravenrock-tailor-expert-pack-trade",
-      "name": "Fur Cloak (Black) and Red Robes",
+      "name": "Black Fur Cloak and Red Robes",
       "text": "The Tailor in Solstheim needs two black fur cloaks and two sets of Red Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
@@ -27121,7 +27121,7 @@
     },
     {
       "id": "q-ravenrock-tailor-master-pack-trade",
-      "name": "Fur Cloak (White) and Fur Cloak (Vale Sabre)",
+      "name": "White Fur Cloak and Vale Sabre Fur Cloak",
       "text": "The Tailor in Solstheim needs three white fur cloaks and three vale sabre fur cloaks for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,

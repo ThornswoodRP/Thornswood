@@ -383,7 +383,9 @@ follow only after their source prerequisites are complete.
 ## Runtime admission and recovery
 
 The eleven published scene IDs and their full authored hashes are pinned in
-`merchant-quest-activation.json`. Published definitions are immutable; new
+`merchant-quest-activation.json`. Parcel IDs and hashes live in
+`merchant-commission-activation.json` so a new parcel never invalidates
+the NPC population used to place hunt targets. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
 for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
 the 242 delivery commissions have their separate permanent publication contract above.

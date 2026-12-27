@@ -10,8 +10,11 @@ const catalogue = JSON.parse(read('game/data/merchant-quests.json'));
 const roster = JSON.parse(read('game/data/merchant-roster.json'));
 const population = JSON.parse(read('game/data/npc-population.json'));
 const gm = require('../../tests/gamemode-tables.js').joined(read('game/gamemode.js'));
+const parcelPins=JSON.parse(read('game/data/merchant-commission-activation.json'));
 const activation=JSON.parse(read('game/data/merchant-quest-activation.json'));
-assert.deepEqual(Object.keys(activation).sort(),['commissions','killScenes','version']);
+assert.deepEqual(Object.keys(activation).sort(),['killScenes','version']);
+assert.equal(parcelPins.version,1);
+assert.deepEqual(Object.keys(parcelPins).sort(),['commissions','version']);
 assert.equal(activation.version,1);assert.equal(activation.killScenes.length,11);
 const fieldWork=activation.killScenes.map(pin=>catalogue.quests.find(row=>row.id===pin.id))
   .filter(row=>row.tier==='novice' && (row.gate.half || row.gate.school));
@@ -20,8 +23,8 @@ assert.deepEqual(fieldWork.map(row=>row.gate.half || row.gate.school).sort(),
 assert.ok(fieldWork.every(row=>row.targets.every(target=>target.hold===row.merchant.hold &&
   population.npcs.find(n=>n.ref===target.ref).tier===1)),
   'Every dedicated Novice field objective uses a low-tier target in the offering hold');
-const pins=activation.killScenes.concat(activation.commissions),enabled=new Set(pins.map(row=>row.id));
-assert.equal(enabled.size,pins.length);assert.equal(activation.commissions.length,242);
+const pins=activation.killScenes.concat(parcelPins.commissions),enabled=new Set(pins.map(row=>row.id));
+assert.equal(enabled.size,pins.length);assert.equal(parcelPins.commissions.length,242);
 const begin = gm.indexOf('// ==== thornswood progression ====');
 const end = gm.indexOf('// ==== end thornswood progression ====');
 assert.ok(begin >= 0 && end > begin);
