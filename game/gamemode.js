@@ -3042,6 +3042,18 @@ const STAFF_DATA = {
           "base": "2025c:Skyrim.esm"
         }
       }
+    },
+    {
+      "name": "White River Watch",
+      "hold": "Whiterun",
+      "location": "192c5:Skyrim.esm",
+      "tiers": [
+        1
+      ],
+      "cells": [
+        "151f9:Skyrim.esm"
+      ],
+      "copies": {}
     }
   ]
 },
