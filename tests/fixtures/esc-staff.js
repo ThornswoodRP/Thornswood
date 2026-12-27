@@ -29,13 +29,14 @@ module.exports = function (now) {
   }
   function building(id, name, kind, by, rent, due, owed, current) {
     return {id: id, name: name, hold: 'whiterun', where: 'Whiterun', current: !!current, by: by, profile: 1, rent: rent ? {amount: rent, every: 7, owed: owed || 0, due: now + due} : null,
-      owing: owed ? [{pid: 5, name: by, owed: owed, holds: true}] : [], free: !by, kind: kind};
+      owing: owed ? [{pid: 5, name: by, owed: owed, holds: true}] : [], free: !by, kind: kind,
+      give: kind !== 'stall' || !by, take: kind !== 'stall' && !!by, near: false, own: false, stewards: false};
   }
   return {
     // What the Jarl of Whiterun's Office pages have: officeView's, with the hold's buildings, board, jail and drop box.
     steward: {jarls: [{hold: 'whiterun', where: 'Whiterun', seat: 'Jarl'}],clash:[],courtOf:[],stewardOf:[],guardOf:[],toHold:[],pages:[],steward:true,staff:false,
       door:{id:'a:S',openedAt:now - 21000,openedAge:21000,name:'Breezehome',by:'Lydia Stone-Hand',where:'Whiterun',hold:'whiterun',seat:'Jarl',ours:true,staff:false,owing:[]},
-      buildings:[building('a:S','Breezehome','building','Lydia Stone-Hand',50,2*DAY+5*3600000,50,true),building('b:S','The Drunken Huntsman','building','Imani Saadia',120,5*DAY,0),building('c:S',"Arcadia's Cauldron",'building','Selene Varo',90,3*DAY+7200000,0),building('d:S',"Severio Pelagia's house",'building',null,0,0,0),building('st1','Stall 1, Plains District','stall',"Kesh Ri'Dar",15,DAY+3600000,15),building('st2','Stall 2, Plains District','stall',null,15,0,0),building('st3','Stall 3, Plains District','stall',null,15,0,0)],
+      buildings:[building('a:S','Breezehome','building','Lydia Stone-Hand',50,2*DAY+5*3600000,50,true),building('b:S','The Drunken Huntsman','building','Imani Saadia',120,5*DAY,0),building('c:S',"Arcadia's Cauldron",'building','Selene Varo',90,3*DAY+7200000,0),building('d:S',"Severio Pelagia's house",'building',null,0,0,0),Object.assign(building('e:S','Hall of the Dead','hall',null,0,0,0),{take:true,stewards:true}),building('st1','Stall 1, Plains District','stall',"Kesh Ri'Dar",15,DAY+3600000,15),building('st2','Stall 2, Plains District','stall',null,15,0,0),building('st3','Stall 3, Plains District','stall',null,15,0,0)],
       grant:[{pid:7,name:'Imani Saadia'},{pid:8,name:"Kesh Ri'Dar"},{pid:9,name:'Corvus Aldaine'}],stand:{near:'Wind District, under the Gildergreen',facing:90},
       boards:[{hold:'whiterun',where:'whiterun',near:'Plains District',facing:0,moved:now - 9*DAY,movedBy:'Proventus',fees:[['notice',20],['job',30],['letter',20],['parcel',25],['haul',30]].map(x=> ({kind:x[0],amount:x[1]}))}],
       jails:[{hold:'whiterun',where:'Whiterun jail',canLock:true,people:[],cells:[['Dragonsreach, east cell',1,'Vex Morrow','Hrothmar Coal-Hand',2400,6],['Dragonsreach, west cell',1,"Kesh Ri'Dar",'Alva Frost',89400,9],['Dragonsreach, deep cell',0,'','',0,22],['Whiterun barracks, cell',0,'','',0,240]].map((c,i)=> ({id:'c'+i,name:c[0],locked:!!c[1],lockedAt:now - c[4]*1000,by:c[3],in:c[2]?[c[2]]:[],metres:c[5],canLock:c[5]<=15}))}],

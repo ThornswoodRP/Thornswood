@@ -5,7 +5,7 @@
 
   Office, what an office lets this character do (#1638, #2551):
 
-    Steward       Door and Notice board (-doors.js, -boards.js), for a hold's Steward and its Jarl
+    Steward       Places and Notice Board (-doors.js, -boards.js), for a hold's Steward and its Jarl
     Guard         Jail cells (-jail.js), for its Guards and its Jarl
     Court member  Drop box, here, for anybody of its court: what is in it, taken at the board only
     Your office   here, while an office this account has is held by another of its
@@ -34,10 +34,10 @@
     return K.line.apply(null, [head, null].concat(Array.prototype.slice.call(arguments, 3)));
   }
   function officeTabs(o, add) {
-    if (list(o.toHold).length || list(o.clash).length) add('office', 'Your office', 'Your office');
-    if (o.steward) { add('office-door', 'Door', 'Steward'); add('office-board', 'Notice board', 'Steward'); }
-    if (Array.isArray(o.jails)) add('office-jail', 'Jail cells', 'Guard');
-    if (Array.isArray(o.courtBoxes)) add('office-box', 'Drop box', 'Court member');
+    if (list(o.toHold).length || list(o.clash).length) add('office', 'Your Office', 'Your Office');
+    if (o.steward) { add('office-door', 'Places', 'Steward'); add('office-board', 'Notice Board', 'Steward'); }
+    if (Array.isArray(o.jails)) add('office-jail', 'Jail Cells', 'Guard');
+    if (Array.isArray(o.courtBoxes)) add('office-box', 'Drop Box', 'Court Member');
   }
 
   /* An office is one character's (Patrick, 16 Oct): take it here. A role two accounts hold acts for neither (15 Oct). */
