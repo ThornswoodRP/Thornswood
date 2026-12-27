@@ -93,7 +93,20 @@ namespace Thornswood.Tests
                     Capture("stopped");
                     windowType.GetField("results", Any).SetValue(w, new[] { ("Game 1.6.1170", true), ("Script Extender", false), ("Multiplayer", true), ("Address library", false), ("Load order", false), ("Launcher", true) }
                         .Select(c => new KeyValuePair<string, bool>(c.Item1, c.Item2)).ToArray());
-                    ((TextBox)Field("txtLog")).Text = "Installed.\n\nNext, in Thornswood:\n  1. Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows.\n  2. Press Connect Discord at the bottom of the left sidebar.\n  3. Press Play.\n\nNothing was written into your Steam copy of Skyrim.\n";
+                    ((TextBox)Field("txtLog")).Text = string.Join("\n", new[] {
+                        "Checking", "--------",
+                        "  Skyrim is on build 1.6.1170, the one the server runs.",
+                        "  The script extender, which lets Skyrim load Thornswood, is not here yet. The mod collection brings it.",
+                        "  Thornswood's online client is in place.",
+                        "  The address library, which the script extender needs, is not here yet. The mod collection brings it.",
+                        "  Skyrim's list of mods to load is not here yet. Vortex writes it when it installs the mod collection.",
+                        "  The launcher is in place.",
+                        "", "Installed.", "", "Next, in Thornswood:",
+                        "  1. Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows.",
+                        "  2. Press Connect Discord at the bottom of the left sidebar.",
+                        "  3. Press Play.", "",
+                        "Nothing was written into your Steam copy of Skyrim.",
+                    });
                     Call("ShowInstalled", @"C:\Thornswood");
                     Capture("installed");
                 }

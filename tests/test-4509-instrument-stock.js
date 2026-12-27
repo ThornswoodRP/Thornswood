@@ -33,6 +33,7 @@ function yes(what, cond) {
 
 const WEAPON = /^(d62|1d9b|287f):PlayFluteLuteDrum\.esp$/i;
 const { recipes } = require('../game/data/last-plugin-policy.json').recipesHidden;
+const instrumentRecipes = recipes.filter(row => row.recipe.endsWith(':PlayFluteLuteDrum.esp'));
 const OWN = [
   { name: 'Flute', out: 'daba7:Skyrim.esm' },
   { name: 'Lute', out: 'dabab:Skyrim.esm' },
@@ -64,7 +65,9 @@ if (book) {
   yes('R1 no profession\'s recipe makes a weapon form of the flute, lute or drum' +
       (makesWeapon.length ? ' (' + makesWeapon.join(', ') + ')' : ''), makesWeapon.length === 0);
   yes('R2 the server refuses each hidden weapon recipe',
-      recipes.every(({ recipe }) => WEAPON.test(book[recipe]?.out || '') && Boolean(book[recipe]?.nobody)));
+      ['1838', '2de4', '2de5'].every(id =>
+        instrumentRecipes.some(row => row.recipe === id + ':PlayFluteLuteDrum.esp')) &&
+      instrumentRecipes.every(({ recipe }) => WEAPON.test(book[recipe]?.out || '') && Boolean(book[recipe]?.nobody)));
   OWN.forEach(function (x) {
     const recipe = Object.values(book).find(row => row.out === x.out && !row.nobody);
     yes('R3 a Woodwright recipe makes the plain ' + x.name, recipe?.half === 'Woodwright');

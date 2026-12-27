@@ -73,7 +73,7 @@ yes('F1: it says the launcher\'s Downgrade button fixes this', /Say\(CheckWords\
     /case "Game 1\.6\.1170":[\s\S]*?The launcher's Downgrade button fixes this\./.test(SETUP));
 // The MISS branch that adds to Bad is the one after it, so the two do not
 // collapse into one: a real miss still fails the install.
-yes('F1: a real miss still counts against the install', /\n\s*else\s*\{\s*Say\(CheckWords\(c\.Key, Check\.Missing\)\);\s*missing\.Add\(c\.Key\);\s*Bad\+\+;/.test(SETUP));
+yes('F1: a real miss still counts against the install', /\n\s*else\s*\{\s*Say\(CheckWords\(c\.Key, Check\.Missing\)\);\s*Bad\+\+;\s*Missed\.Add\(c\.Key\);/.test(SETUP));
 
 // The notice above the check points at the launcher's Downgrade button, not at
 // Steam's Betas list, which is where it used to send people.

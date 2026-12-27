@@ -222,9 +222,7 @@ try {
       vs[1].id === 'ship-2' && vs[1].to === 'Dawnstar quay');
   yes('V2 the word is the panel\'s, never typed', JSON.stringify(D.parse(['/ship', 'move', 'ship-1', 'dawnstar'])) === '{"verb":"move","hold":"ship-1","to":"dawnstar"}' &&
       !!D.parse(['/ship', 'move', 'ship-1']).why);
-  const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-ship.js'), 'utf8');
-  yes('V3 the staff panel has a Move button per ship that sends /ship move with the port chosen',
-      /data-act="move"/.test(ui) && /'move ' \+ h \+ ' ' \+/.test(ui));
+  // V3, Move it on staff's Ports and routes page, is pressed in test-esc-staff-look-browser.js.
   const cmds = fs.readFileSync(path.join(REPO, 'docs', 'guide', 'staff-commands.md'), 'utf8');
   yes('V4 the staff commands page names it', /`\/ship move <ship> <port>`/.test(cmds));
 } catch (e) {

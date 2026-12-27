@@ -424,7 +424,7 @@ tester confused by a list that no longer matches.
 | 20 | `Thornswood installs anyway. Open Thornswood and press Downgrade:` | `launcher\app\InstallSteps.cs` |
 | 20 | `Your Steam copy stays on the build it is on.` | `launcher\app\InstallSteps.cs` |
 | 21 | `is not here yet. The mod collection brings it.` | `launcher\app\InstallSteps.cs` |
-| 22 | `Thornswood is installed but not ready to play: ` | `launcher\app\InstallSteps.cs` |
+| 22 | `missing. Send staff a screenshot of this window in` | `launcher\app\InstallSteps.cs` |
 | 22 | `Opening Thornswood now.` | `launcher\app\InstallSteps.cs` |
 | 22 | `Next, in Thornswood:` | `launcher\app\InstallSteps.cs` |
 | 22 | `. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.` | `launcher\app\InstallSteps.cs` |

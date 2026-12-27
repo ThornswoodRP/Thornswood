@@ -407,17 +407,21 @@
   function treeRuleFields() {
     var P=prog(); if(!P||!P.TABLE||!P.TUNING)return [];
     var rows=[], tuning=P.TUNING;
-    function field(key,label,group,unit,value,min,max,step,set) {
+    function field(key,label,group,unit,value,min,max,step,set,skill) {
       if(!Number.isFinite(value))return;
-      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,def:value,set:set});
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:step,integer:step===1,def:value,set:set,skill:skill});
     }
-    Object.keys(P.TABLE.tree||{}).forEach(function(branch){
-      var group=P.TABLE.tree[branch];
-      Object.keys(group.skills).forEach(function(skill){
-        var effects=tuning.perPoint[skill]||{};
-        Object.keys(effects).forEach(function(key){
-          var original=effects[key],max=key==='attackDamageMult'?1:100;
-          field('effect.'+skill+'.'+key,group.skills[skill].name+' · '+key.replace(/([a-z])([A-Z])/g,'$1 $2'),'Skills','per point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;});
+    // The tree's own words say what a point gives. A skill that gives two things has a word for each here.
+    var EACH={poisonResist:'poison resistance',diseaseResist:'disease resistance'};
+    (P.treeBranches?P.treeBranches():[]).forEach(function(branch){
+      branch.groups.forEach(function(group){
+        group.skills.forEach(function(skill){
+          var effects=tuning.perPoint[skill.key]||{};
+          Object.keys(effects).forEach(function(key){
+            var original=effects[key],max=key==='attackDamageMult'?1:100,gives=EACH[key]||skill.perPoint.replace(/^[+-]?[\d.]+/,'').trim();
+            field('effect.'+skill.key+'.'+key,skill.name+', '+gives,'Skills','a point',original,original<0?-max:0,original<0?0:max,.01,function(v){effects[key]=v;},
+              {tree:branch.name,branch:group.name,name:skill.name,gives:gives,perk:skill.perk.name,needs:skill.needs&&skill.needs.name||''});
+          });
         });
       });
     });
@@ -599,7 +603,7 @@
       lead: LEADS[scope],
       fields: (FIELDS[scope] || []).map(function (f) {
         return { key: f.key, label: f.label, group: f.group, unit: f.unit, min: f.min, max: f.max, step: f.step,
-                 integer: f.integer, def: f.def, value: v[f.key], live:true };
+                 integer: f.integer, def: f.def, value: v[f.key], live:true, skill: f.skill };
       })
     };
   }

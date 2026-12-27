@@ -638,7 +638,7 @@ else:
         r = run('install', root, pkg, steam, game, '0', '')
         check('a missing online client fails it, and the last line names it',
               r['bad'] == 1 and CLIENT_MISS in r['lines']
-              and 'STOP. ' + CLIENT_FAILED in r['lines'], r['lines'])
+              and CLIENT_FAILED in r['lines'], r['lines'])
 
         # -- the agreements
         a = run('agree')

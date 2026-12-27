@@ -28,7 +28,7 @@ function rig(){
     return cell;
   }};let target=null;
   T.js=line=>chat.push(line);
-  const sp={storage:{},on:(event,fn)=>(handlers[event]||(handlers[event]=[])).push(fn),once:(event,fn)=>{if(event==='update')first.push(fn);},
+  const sp={storage: require('../../tests/fixtures/engine-storage')(),on:(event,fn)=>(handlers[event]||(handlers[event]=[])).push(fn),once:(event,fn)=>{if(event==='update')first.push(fn);},
     Game:{getFormFromFile:(id,file)=>id===0xc2d3f&&file==='Skyrim.esm'?base:null,getFormEx:id=>refs.find(r=>r.getFormID()===id&&!r.removed)||null,getPlayer:()=>pc,getCurrentCrosshairRef:()=>target},
     ObjectReference:{from:x=>x},Debug:{notification:text=>notes.push(text)},Utility:{wait:()=>({then(){}})}};
   const source=(ga>=0&&gb>ga?front.slice(ga,gb):'')+front.slice(a,b+7);

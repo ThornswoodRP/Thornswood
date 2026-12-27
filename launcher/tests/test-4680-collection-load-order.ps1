@@ -21,7 +21,8 @@
     2. The own folder chosen, not made yet: the same.
     3. The own folder already made (Root\Game with Profile\OwnGame\files.txt):
        Vortex has deployed for that folder to exist, so a missing list is
-       still a failed check.
+       still a failed check, and (#5274) the install ends on a STOP line
+       that names it, the line the window shows.
     4. Off Windows, the made folder with the list there: the check passes.
 
   HOW. InstallSteps.cs, the three install files it uses and Failure.cs are
@@ -94,6 +95,7 @@ static class CollectionLoadOrderDriver
             catch (InstallStop e) { w.WriteString("stop", e.Message); }
             w.WriteNumber("bad", s.Bad);
             w.WriteNumber("later", s.Later);
+            w.WriteString("failed", s.FailedLine());
             w.WriteStartArray("lines");
             foreach (string l in lines) w.WriteStringValue(l);
             w.WriteEndArray();
@@ -193,6 +195,8 @@ Yes '3. the install ran to its checks' ($null -eq $r.stop) ([string]$r.stop)
 if ($pcHasList) { Skip '3. a missing plugin list is a failed check' ('this PC has its own at ' + $pcList) }
 else {
     Yes '3. a missing plugin list is still a failed check' ($r.bad -eq 1 -and (Line $r '  Skyrim''s list of mods to load is missing.').Count -eq 1) (((Line $r '  Skyrim''s list') -join '; ') + ' bad=' + $r.bad)
+    $last = @($r.lines | Where-Object { $_.Trim().Length -gt 0 })[-1]
+    Yes '3. the log and window both name the failed check (#5274)' ($last -eq $r.failed -and $last.StartsWith("Thornswood is installed but not ready to play: Skyrim's list of mods to load is missing.")) $last
 }
 
 Write-Host ''

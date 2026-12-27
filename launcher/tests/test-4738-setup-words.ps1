@@ -21,18 +21,18 @@
          copy took, linked names replaced) goes through Note, the log only.
       3. The install window gives the steps its log as that note.
       4. A failed check stops the window with the steps' own sentence, which
-         names what is missing, and the Installed page is drawn from the
-         steps' results, never out of the lines they say.
+         names what is missing.
       5. The last lines say what the mod collection is, and that Vortex is a
          separate program and where to get it.
+      5b. The window's Installed page is drawn from the checks' results and
+         not out of the lines, which carry no codes to find them by.
     Built and run (the .NET SDK the launcher builds with), the real
     InstallSteps against a pretend Steam copy and package, with the window's
     lines and the log's kept apart:
       6. Every check, in every state, is a plain sentence with no code.
       7. An install into the Steam copy: no line for the window holds a code
          or bookkeeping, and the log has the bookkeeping.
-      8. The online client missing: the last line is a STOP line that names it
-         and says what to do (#5274).
+      8. The online client missing: the last line names it and says what to do.
 #>
 [CmdletBinding()]
 param([string]$Repo, [string]$Scratch)
@@ -76,11 +76,19 @@ foreach ($line in @(
 Yes '2. Note goes to the constructor''s note, which is say only for a caller with one place for lines' (
     $steps.Contains('void Note(string s) { note(s); }') -and $steps.Contains('this.note = note ?? say;'))
 Yes '3. the install window gives the steps its log as the note' ($window.Contains('() => stopAsked, OnStep, Log);'))
-Yes '4. a failed check stops the window with the steps'' own sentence' ($window.Contains('why = steps.Failed;') -and $steps.Contains('Failed = FailedWords(Missed);'))
-Yes '4. the Installed page reads the steps'' results, not their lines' ($window.Contains('results = steps.Results;') -and $window -notmatch $code)
+Yes '4. a failed check stops the window with the steps'' own sentence' ($window.Contains('why = steps.FailedLine();') -and $steps.Contains('return FailedWords(Missed);'))
 Yes '5. the last lines say what the mod collection is' ($steps.Contains('Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows.'))
 Yes '5. and that Vortex is a separate program, and where to get it' (
     $steps.Contains('It installs with Vortex, a free mod manager from Nexus Mods and a separate program: if you do not have it yet, download it from nexusmods.com/site/mods/1 first.'))
+
+# When the lines lost their codes the page still looked for them, so its list
+# of checks was empty after every install.
+Yes '5b. the Installed page is drawn from the checks'' results' (
+    $steps.Contains('Results.AddRange(checks);') -and $window.Contains('results = steps.Results;') -and
+    $window.Contains('foreach (KeyValuePair<string, bool> check in results) Checked(ok, check.Value, check.Key);') -and
+    -not ((($window -split "`n") | Where-Object { $_.TrimStart() -notmatch '^//' }) -join "`n" -match $code))
+$first = [regex]::Match($window, 'said\.StartsWith\("(Install [^"]*)"').Groups[1].Value
+Yes '5b. and knows the collection step by the words the steps say' ($first.Length -gt 0 -and $steps.Contains('". ' + $first)) $first
 
 # ---- 6 to 8, built and run ------------------------------------------------------
 if (-not (Test-Path -LiteralPath $LauncherDotnet)) {
@@ -121,7 +129,10 @@ static class SetupWordsDriver
                 try { s.Run(); w.WriteNull("stop"); }
                 catch (InstallStop e) { w.WriteString("stop", e.Message); }
                 w.WriteNumber("bad", s.Bad);
-                w.WriteString("failed", s.Failed);
+                w.WriteString("failed", s.FailedLine());
+                w.WriteStartArray("results");
+                foreach (KeyValuePair<string, bool> r in s.Results) w.WriteStringValue(r.Key + "=" + r.Value);
+                w.WriteEndArray();
                 w.WriteStartArray("shown");
                 foreach (string l in shown) w.WriteStringValue(l);
                 w.WriteEndArray();
@@ -159,7 +170,7 @@ if (-not $dll) { Done }
 
 function Json([object[]]$out) {
     $text = ($out -join "`n")
-    try { return $text | ConvertFrom-Json } catch { return [pscustomobject]@{ stop = ('the driver said: ' + $text); bad = -1; shown = @(); logged = @(); failed = ''; words = @() } }
+    try { return $text | ConvertFrom-Json } catch { return [pscustomobject]@{ stop = ('the driver said: ' + $text); bad = -1; shown = @(); results = @(); logged = @(); failed = ''; words = @() } }
 }
 
 # 6. every check in every state
@@ -207,12 +218,15 @@ try {
     Yes '7. the window says the collection brings the script extender' (
         @($r.shown | Where-Object { $_ -eq '  The script extender, which lets Skyrim load Thornswood, is not here yet. The mod collection brings it.' }).Count -eq 1)
 
+    Yes '7. the results name every check, for the Installed page' (
+        ($r.results -join ',') -match '^Game 1\.6\.1170=False,Script Extender=False,Multiplayer=True,Address library=False,Load order=(True|False),Launcher=True$') ($r.results -join ',')
+
     # 8. the online client missing
     $r = Install (Fixture 'no-client' $false)
     Yes '8. a missing online client fails the install' ($r.bad -eq 1) ('bad=' + $r.bad)
-    Yes '8. its last line is a STOP line that names it and says what to do (#5274)' (
+    Yes '8. its last line names it and says what to do' (
         $r.failed.StartsWith("Thornswood is installed but not ready to play: Thornswood's online client is missing. Send staff a screenshot of this window in ") -and
-        @($r.shown)[-1] -eq ('STOP. ' + $r.failed)) $r.failed
+        @($r.shown)[-1] -eq $r.failed) $r.failed
 }
 finally {
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }

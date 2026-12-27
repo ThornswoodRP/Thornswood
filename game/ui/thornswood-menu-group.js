@@ -96,16 +96,16 @@
   // ------------------------------------------------------- the controls --
   // Every rule is inside the menu's own root.
   K.css([
-    '.g-head{display:flex;align-items:center;gap:14px;margin:0 0 14px;flex-wrap:wrap}',
+    '.g-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}',
     '.g-head .t{font:max(12px,calc(var(--size) + 5px)) var(--head);color:var(--bright)}',
     '.g-head .s{font-size:max(12px,calc(var(--size) - 1px));color:var(--dim)}',
     '.g-sp{flex:1}',
     '.g-logo{width:64px;height:64px;flex:none;border-radius:var(--round);display:grid;place-items:center;font:26px var(--head);overflow:hidden}',
     '.g-logo svg{width:62%;height:62%}',
     '.g-logo img{width:100%;height:100%;object-fit:cover}',
-    '.g-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 13px;border-radius:max(2px,calc(var(--round) - 3px));border:1px solid var(--line);background:var(--panel2);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);white-space:nowrap;cursor:pointer}',
+    '.g-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 13px;border-radius:max(2px,calc(var(--round) - 2px));border:1px solid var(--line);background:var(--panel2);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);white-space:nowrap;cursor:pointer}',
     '.g-btn.main{background:linear-gradient(180deg,var(--acc),var(--acc2));border-color:var(--acc2);color:var(--acc-ink);font-weight:600}',
-    '.g-btn.bad{color:var(--bad);border-color:var(--bad);background:transparent}',
+    '.g-btn.bad{color:var(--bad);border-color:var(--badline);background:transparent}',
     '.g-btn.small{min-height:25px;padding:0 9px;font-size:max(12px,calc(var(--size) - 1px))}',
     '.g-btn:disabled{opacity:.45;cursor:default}',
     '.g-btn:focus-visible,.g-in:focus-visible,.g-chip:focus-visible,.g-toggle:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
@@ -116,44 +116,43 @@
     '.g-toggle.on{background:var(--acc2)}',
     '.g-toggle.on::after{left:17px;background:#fff5e0}',
     '.g-toggle:disabled{opacity:.4;cursor:default}',
-    '.g-in{box-sizing:border-box;min-height:30px;padding:0 9px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:var(--field);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font)}',
-    // The picker's own mark is drawn for one colour of page.
+        // The picker's own mark is drawn for one colour of page.
     '.g-in::-webkit-calendar-picker-indicator{background:var(--dim);clip-path:polygon(20% 35%,80% 35%,50% 72%);cursor:pointer}',
     '.g-in.g-lines{height:90px;width:100%;padding:8px;resize:vertical}',
     '.g-cols{display:flex;gap:20px;align-items:flex-start}',
     '.g-cols>*{flex:1;min-width:0}',
+    '.g-cols>*{display:flex;flex-direction:column;gap:12px}',
     '.g-cols>.wide{flex:1.6}',
-    'h4.g-h{margin:0 0 10px;padding:0 0 7px;font:max(12px,calc(var(--size) + 1px)) var(--head);color:var(--acc);border-bottom:1px solid var(--line2)}',
+    'h4.g-h{margin:0;padding:0 0 7px;font:max(12px,calc(var(--size) + 1px)) var(--head);color:var(--acc);border-bottom:1px solid var(--line2)}',
     '.g-t{color:var(--text);margin:0}',
-    '.g-t+.g-h{margin-top:20px}',
-    '.g-kv,.g-bar,.g-tile,.g-page,p.g-dim{font-size:var(--size)}',
-    '.g-t th{font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;color:var(--dim);padding:0 8px 7px}',
-    '.g-t td{font-size:var(--size);padding:6px 8px;border-bottom:1px solid var(--line2)}',
-    '.g-t td.r,.g-t th.r{text-align:right;white-space:nowrap}',
+    '.g-kv,.g-bar,.g-tile,.g-page,p.g-dim{font-size:var(--size);margin:0}',
     '.g-t td.c,.g-t th.c{text-align:center;padding-left:4px;padding-right:4px}',
     '.g-t td .g-btn+.g-btn{margin-left:6px}',
     '.g-ok{color:var(--ok)}',
     '.g-bad{color:var(--bad)}',
     '.g-dim{color:var(--dim)}',
-    '.g-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}',
-    '.g-tile{border:1px solid var(--line2);background:var(--panel);border-radius:var(--round);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:42px}',
-    '.g-tile b{font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}',
+    '.g-faint{color:var(--faint)}',
+    '.g-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}',
+    '.g-tile{border:1px solid var(--line2);background:var(--panel);border-radius:var(--round);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:62px;box-sizing:border-box}',
+    '.g-tile b{font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}',
     '.g-tile .big{font:max(12px,calc(var(--size) + 9px)) var(--head);color:var(--bright)}',
-    '.g-kv{display:grid;grid-template-columns:110px 1fr;gap:9px 12px;align-items:center}',
+    '.g-kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:7px 12px;align-items:center}',
     '.g-kv>b{font-weight:400;color:var(--dim)}',
     '.g-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:12px 6px}',
-    '.g-pin{position:relative;align-self:start;padding:20px 16px 12px;color:#2b2010;background:linear-gradient(175deg,#efe3c3,#e2d2a8 70%,#d8c595);border-radius:2px;box-shadow:0 8px 18px rgba(0,0,0,.5),inset 0 0 30px rgba(110,80,35,.18);font:var(--size)/1.45 var(--head);overflow-wrap:anywhere;white-space:pre-line}',
+    '.g-pin{position:relative;align-self:start;padding:18px 16px 14px;color:#2b2010;background:linear-gradient(175deg,#efe3c3,#e2d2a8 70%,#d8c595);border-radius:2px;box-shadow:0 8px 18px rgba(0,0,0,.5),inset 0 0 30px rgba(110,80,35,.18);font:var(--size)/1.45 var(--head);overflow-wrap:anywhere;white-space:pre-line;clip-path:polygon(0 2%,6% 0,40% 1.5%,72% 0,100% 1%,99% 40%,100% 97%,70% 100%,30% 98.5%,0 100%,1% 60%)}',
+    // The planks a hold's board is nailed together from, under what is pinned there.
+    '.g-wood{gap:22px;padding:14px;border-radius:var(--round);background:linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 120px),linear-gradient(180deg,#4a3826,#3a2c1e);background-size:120px 100%,100% 100%;box-shadow:inset 0 0 40px rgba(0,0,0,.5)}',
+    '.g-wood .g-pin b{font-size:max(12px,calc(var(--size) + 2px));font-weight:400;letter-spacing:.02em}',
     '.g-pin::before{content:"";position:absolute;top:7px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#8a8378,#3b3631 60%,#1d1a17);box-shadow:0 1px 2px rgba(0,0,0,.6)}',
     '.g-pin small{display:block;font:max(12px,calc(var(--size) - 1px)) var(--font);color:#6d5a3a;margin-top:8px}',
     '.g-pin .g-btn{margin-top:8px;color:#7a2a14;border-color:rgba(122,42,20,.55);background:rgba(255,255,255,.2)}',
-    '.g-page{border:1px solid var(--line2);background:var(--panel);border-radius:var(--round);padding:14px 18px;line-height:1.9;overflow:auto;overflow-wrap:anywhere}',
+    '.g-page{border:1px solid var(--line2);background:var(--panel);border-radius:var(--round);padding:16px 18px;line-height:1.9;overflow:auto;overflow-wrap:anywhere}',
     '.g-chat{display:flex;flex-direction:column;height:calc(100% - 60px);min-height:220px}',
     '.g-chat .g-page{flex:1;min-height:0}',
-    '.g-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}',
-    '.g-form{border:1px solid var(--line);background:var(--panel);border-radius:var(--round);padding:12px 14px;margin:0 0 16px}',
-    '.g-form .g-bar:last-child{margin-bottom:0}',
-    '.g-form .g-bar:first-child{margin-top:0}',
-    '.g-swatch{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}'
+    '.g-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+    '.g-form{border:1px solid var(--line);background:var(--panel);border-radius:var(--round);padding:12px 14px;display:flex;flex-direction:column;gap:10px}',
+    '.g-swatch{box-sizing:border-box;width:22px;height:22px;padding:0;border:1px solid rgba(127,127,127,.5);border-radius:6px;cursor:pointer}',
+    '.g-swatch.on{outline:2px solid var(--acc);outline-offset:1px}'
   ].map(function (rule) {
     var open = rule.indexOf('{');
     return rule.slice(0, open).split(',').map(function (one) { return '#' + K.ID + ' ' + one; }).join(',') + rule.slice(open);
@@ -184,12 +183,12 @@
   }
   function add(host) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) host.appendChild(arguments[i]); } return host; }
   function bar() { return add.apply(null, [el('div', 'g-bar')].concat(Array.prototype.slice.call(arguments))); }
-  /* heads: [text, 'r' or 'c'], or a text. Each line: its cells, texts or elements. */
+  /* heads: [text, 'c'], or a text. Each line: its cells, texts or elements. */
   function table(heads, lines) {
     var t = el('table', 'g-t'), tr = el('tr');
     heads = heads.map(function (h) { return Array.isArray(h) ? h : [h, '']; });
     heads.forEach(function (h) { tr.appendChild(el('th', h[1], h[0])); });
-    t.appendChild(tr);
+    if (heads.some(function (h) { return h[0]; })) t.appendChild(tr);
     lines.forEach(function (cells) {
       var line = el('tr');
       cells.forEach(function (cell, i) {
@@ -318,7 +317,7 @@
       S.elBody.appendChild(tiles);
     }
     function history(list) {
-      return list.length ? table(['When', 'What', 'Who', ['Gold', 'r']], list.map(function (h) { return [when(h.at), h.what, h.who, amount(h.gold)]; }))
+      return list.length ? table(['When', 'What', 'Who', 'Gold'], list.map(function (h) { return [when(h.at), h.what, h.who, amount(h.gold)]; }))
         : none('Nothing has gone in or out.');
     }
     if (!c) {
@@ -358,15 +357,16 @@
   }
 
   // ---------------------------------------------------------------- Board --
-  /* above draws what a kind of group has over its notes: a court's proclamations. */
-  function drawBoard(row, above) {
+  /* above draws what a kind of group has over its notes: a court's proclamations. says is under the name instead of what the group is. */
+  function drawBoard(row, above, says) {
     var f = form(row, 'pin');
     var board = row.hallBoard || {};
-    head(row, board.up ? button('Take the hall board down', '', function () {
+    var top = head(row, board.up ? button('Take the hall board down', '', function () {
       K.confirmChoice('Take the hall board down', row.hall, function () { send('unhang', row); });
     }) : null,
     row.pinner && row.hall ? button(board.up ? 'Move the hall board here' : 'Put the hall board here', '', function () { send('hang', row); }, !board.here) : null,
     row.pinner ? button('Pin a note', f.open ? '' : 'main', function () { f.open = !f.open; redraw(); }) : null);
+    if (says) top.querySelector('.s').textContent = says;
     if (row.pinner && f.open) {
       var card = el('div', 'g-form'), hall = f.hall !== false;
       var go = function () {
@@ -397,7 +397,7 @@
   }
 
   // --------------------------------------------------------------- Events --
-  var STATES = { paying: ['taking the gold', 'g-dim'], open: ['approved', 'g-ok'], pending: ['waiting', 'g-dim'], done: ['over', 'g-dim'], cancelled: ['cancelled', 'g-bad'] };
+  var STATES = { paying: ['taking the gold', 'g-faint'], open: ['approved', 'g-ok'], pending: ['waiting', 'g-faint'], done: ['over', 'g-faint'], cancelled: ['cancelled', 'g-bad'] };
   function eventsOf(row) {
     return ((S.events && S.events.rows) || []).filter(function (e) { return e.group === row.key; }).sort(function (a, b) { return b.when - a.when; });
   }
@@ -424,7 +424,7 @@
       S.elBody.appendChild(card);
     }
     if (!list.length) { S.elBody.appendChild(none('No events.')); return; }
-    S.elBody.appendChild(table(['Event', 'When', 'Where', 'Staff', ['Going', 'c'], ['', 'r']], list.map(function (e) {
+    S.elBody.appendChild(table(['Event', 'When', 'Where', 'Staff', 'Going', ''], list.map(function (e) {
       var state = STATES[e.state] || STATES.pending, tools = [];
       function tool(text, cls, verb) { tools.push(button(text, 'small' + cls, function () { eventLine([verb, e.id, e.revision]); })); }
       if (e.state === 'open' && e.until > Date.now()) {

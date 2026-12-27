@@ -179,7 +179,7 @@ __SKYRIMFOR__
             File.WriteAllText(Path.Combine(choice.Root, "Profile", "Payload", "Thornswood-Content.esp"), "OURS");
             if (Throw != null) throw new InstallStop(Throw);
             Bad = BadNext;
-            for (int i = 0; i < BadNext; i++) Missed.Add(i == 0 ? "Thornswood's online client" : "Skyrim's list of mods to load");
+            for (int i = 0; i < BadNext; i++) Missed.Add(i == 0 ? "Multiplayer" : "Load order");
         }
     }
 '@
@@ -292,7 +292,7 @@ $driver = @'
             try { InstallMove.Run(cfg, to2, null); } catch (Exception ex) { threw = ex.Message; }
             InstallSteps.BadNext = 0;
             Yes("4. checks at the end that fail: said with how many and which (#5274), the new folder taken away, the record stays",
-                threw != null && threw.StartsWith("2 checks") && threw.EndsWith(" failed: Thornswood's online client, Skyrim's list of mods to load.") && !Directory.Exists(to2) && InstallPlace.Recorded == old2);
+                threw != null && threw.StartsWith("2 checks") && threw.EndsWith(" failed: Multiplayer, Load order.") && !Directory.Exists(to2) && InstallPlace.Recorded == old2);
 
             // 5. refusals.
             Put(Path.Combine(to2, "x.txt"), "THEIRS");

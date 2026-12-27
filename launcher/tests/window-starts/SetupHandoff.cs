@@ -111,7 +111,7 @@ namespace Thornswood.Tests
                         {
                             var page = (StackPanel)Field("followUp");
                             string shown = string.Join("\n", page.GetVisualDescendants().OfType<TextBlock>().Select(b => b.Text));
-                            Require(page.IsVisible && shown.Contains("1. ") && shown.Contains("Play") && shown.Contains("Unchanged") && shown.Contains("Made after Vortex deploys") && shown.Contains("Address library") && shown.Contains("Collection") && shown.Contains("Multiplayer") && !((TextBox)Field("txtLog")).IsVisible, "the next steps are not shown: " + shown);
+                            Require(page.IsVisible && shown.Contains("1. ") && shown.Contains("Play") && shown.Contains("Unchanged") && shown.Contains("Made after Vortex deploys") && shown.Contains("Address library") && shown.Contains("Collection") && shown.Contains("Multiplayer") && shown.Contains("Install the collection in Vortex") && !((TextBox)Field("txtLog")).IsVisible, "the checks or the next steps are not shown: " + shown);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
                             Require(!File.Exists(Path.Combine(root, "Profile/applied.txt")), "setup still lays down applied.txt, which nothing reads (#7234)");
@@ -124,7 +124,7 @@ namespace Thornswood.Tests
                         {
                             string why = ((TextBlock)Field("txtWhy")).Text;
                             Require(why.StartsWith("Thornswood is installed but not ready to play: Thornswood's online client is missing. Send staff a screenshot", StringComparison.Ordinal)
-                                    && log.Contains("STOP. " + why, StringComparison.Ordinal), "the failed check is not explained: " + why);
+                                    && log.Contains("  Thornswood's online client is missing.", StringComparison.Ordinal), "the failed check is not explained: " + why);
                             Require(!File.Exists(record), "a refused install wrote the root record");
                         }
                         Bytes(game, "Data/Skyrim.esm", "original Steam bytes");

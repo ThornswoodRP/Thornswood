@@ -173,6 +173,27 @@ namespace Thornswood
         public int Bad, Later;
 
         /// <summary>
+        /// Every check at the end by its name in Checks, and whether what it
+        /// looks for is in place. The window's Installed page is drawn from
+        /// these, never out of the lines the steps say.
+        /// </summary>
+        public readonly List<KeyValuePair<string, bool>> Results = new List<KeyValuePair<string, bool>>();
+
+        /// <summary>The checks at the end that failed, by their names in Checks (#5274).</summary>
+        public readonly List<string> Missed = new List<string>();
+
+        /// <summary>
+        /// What an install whose checks at the end failed stops on, naming
+        /// each one (#5274), or null when none did. The log ends with this line, and the window shows it. Until #5274 both said only how
+        /// many failed, and which was left to the lines above.
+        /// </summary>
+        public string FailedLine()
+        {
+            if (Missed.Count == 0) return null;
+            return FailedWords(Missed);
+        }
+
+        /// <summary>
         /// Thornswood's own game files, in the launcher's package: the folder
         /// merge-release.yml packs beside Thornswood.exe as Game. The script's
         /// payload folder, under the name the package gives it.
@@ -1089,24 +1110,8 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- checks
 
-        /// <summary>
-        /// Every check at the end by its name in Checks, and whether what it
-        /// looks for is in place. The window's Installed page is drawn from
-        /// these, never out of the lines the steps say.
-        /// </summary>
-        public readonly List<KeyValuePair<string, bool>> Results = new List<KeyValuePair<string, bool>>();
-
-        /// <summary>The checks at the end that failed, by what a person calls them (#5274).</summary>
-        public readonly List<string> Missed = new List<string>();
-
         /// <summary>How a check at the end came out.</summary>
         internal enum Check { Found, Later, Missing }
-
-        /// <summary>
-        /// The sentence a failed check ends the install with, naming what is
-        /// missing; "" when none failed. The window shows it as the reason.
-        /// </summary>
-        public string Failed = "";
 
         /// <summary>
         /// What a check at the end says, for <paramref name="key"/> (its name
@@ -1166,13 +1171,13 @@ namespace Thornswood
         /// name, and what to do. It said "1 check failed" and named nothing,
         /// so the screenshot staff asked for showed no check (#4738).
         /// </summary>
-        internal static string FailedWords(List<string> names)
+        internal static string FailedWords(List<string> missing)
         {
+            List<string> names = missing.ConvertAll(CheckName);
             string list = names.Count == 1 ? names[0] : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
             return "Thornswood is installed but not ready to play: " + list + (names.Count == 1 ? " is" : " are") +
                    " missing. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
         }
-
         void Checks(long targetExe)
         {
             Head("Checking");
@@ -1218,8 +1223,8 @@ namespace Thornswood
             if (!madeOwn) fromCollection.Add("Load order");
             Bad = 0;
             Later = 0;
-            Results.Clear();
             Missed.Clear();
+            Results.Clear();
             Results.AddRange(checks);
             foreach (KeyValuePair<string, bool> c in checks)
             {
@@ -1240,16 +1245,15 @@ namespace Thornswood
                 else
                 {
                     Say(CheckWords(c.Key, Check.Missing));
-                    Missed.Add(CheckName(c.Key));
                     Bad++;
+                    Missed.Add(c.Key);
                 }
             }
 
             Say("");
             if (Bad > 0)
             {
-                Failed = FailedWords(Missed);
-                Say("STOP. " + Failed);
+                Say(FailedLine());
                 return;
             }
             Say("Installed.");

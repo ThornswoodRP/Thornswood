@@ -59,8 +59,7 @@ namespace Thornswood
     /// InstallSteps as they run, on a thread of their own, with the bar on the
     /// bytes copied, or why it stopped; and Installed, what was checked and
     /// what comes next. Every line the steps say is behind Show the log and in
-    /// Profile\setup-log.txt, and their bookkeeping is in that file only
-    /// (#4738). Its colours are in Themes.cs (SetupColours), so
+    /// Profile\setup-log.txt. Its colours are in Themes.cs (SetupColours), so
     /// it holds none of its own.
     /// </summary>
     sealed class InstallWindow : Window
@@ -1903,10 +1902,10 @@ namespace Thornswood
                 steps.OnFiles = (n, of) => { filesOf = of; filesDone = n; };
                 steps.Run();
                 results = steps.Results;
-                // The checks that failed, by name, as the log's last line
-                // says them (#5274).
+                // The checks at the end that failed, by name, as the log's
+                // last line says (#5274).
                 if (steps.Bad > 0)
-                    why = steps.Failed;
+                    why = steps.FailedLine();
                 else
                     InstallPlace.Record(choice.Root, recordFile ?? InstallPlace.RecordFile);
             }
