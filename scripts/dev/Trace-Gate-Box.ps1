@@ -56,8 +56,15 @@
   Defender's or the indexer's, which read files without acting on them)
   opening something in the checkout while a harness runs: whatever it read
   may have been on that harness's behalf, so every harness running then is
-  marked. And a short (8.3) name in the checkout that no longer resolves:
-  a segment shaped like one (RUNNER~1, UD3F2A~1.XBQ), not any name with a ~
+  marked. Two programs look at a file only because somebody just used it:
+  Windows' csrss.exe reads a DLL or program as a process loads it, and
+  GitHub's own provjobd.exe reads a program as it starts. Their look at a
+  file a harness's process opened in the minute before is that harness's,
+  which has the file in its reads already. Taken for strays, they marked 32
+  harnesses that ran beside a window or a .NET test, 1,620 s of the 5,166 s
+  the merge queue's build of #7621 was to run on 27 Dec 2026. And a short
+  (8.3) name in the checkout that no longer resolves: a segment shaped like
+  one (RUNNER~1, UD3F2A~1.XBQ), not any name with a ~
   in it, which a build's own temp files can have (#5959).
 #>
 
@@ -290,6 +297,20 @@ public static class ThornswoodTrace {
 
     static readonly string[] Readers = { "msmpeng.exe", "mpdefendercoreservice.exe", "nissrv.exe", "searchindexer.exe", "searchprotocolhost.exe", "searchfilterhost.exe", "mssense.exe", "system", "registry", "memory compression" };
 
+    // Programs that look at a file because a process just loaded or started
+    // it. GitHub's comes with a number after its name (provjobd.exe453903264).
+    static readonly Regex Lookers = new Regex("^(csrss\\.exe|provjobd\\.exe\\d*)$", RegexOptions.IgnoreCase);
+    public class Use { public string Harness; public DateTime At; }
+    // The harness whose use of the file this look is, or null: null for any
+    // other program, for a file no harness opened, and for one opened more
+    // than a minute before or after the look.
+    public static string LookOf(string image, string path, DateTime t, Dictionary<string, Use> used) {
+        Use u;
+        if (image == null || !Lookers.IsMatch(Leaf(image)) || !used.TryGetValue(path, out u)) return null;
+        double since = (t - u.At).TotalSeconds;
+        return since >= 0 && since < 60 ? u.Harness : null;
+    }
+
     static string Leaf(string image) {
         if (string.IsNullOrEmpty(image)) return "";
         int i = image.LastIndexOf('\\');
@@ -344,6 +365,8 @@ public static class ThornswoodTrace {
         // The newest process started from each image, by its full path, for
         // csrss's look at <image>.Config or .Manifest as that image starts.
         Dictionary<string, Inst> started = new Dictionary<string, Inst>(StringComparer.OrdinalIgnoreCase);
+        // The newest harness to open each path in the checkout, and when.
+        Dictionary<string, Use> used = new Dictionary<string, Use>(StringComparer.OrdinalIgnoreCase);
         long events = 0, opens = 0, kept = 0, enums = 0, listed = 0;
         using (EventLogReader reader = new EventLogReader(new EventLogQuery(etl, PathType.FilePath))) {
             EventRecord r;
@@ -432,8 +455,11 @@ public static class ThornswoodTrace {
                         }
                         if (!h.Paths.ContainsKey(rel)) h.Paths[rel] = "read";
                         kept++;
+                        Use u = new Use(); u.Harness = who.Harness; u.At = t;
+                        used[p] = u;
                         continue;
                     }
+                    if (who != null && LookOf(who.Image, p, t, used) != null) continue;
                     Stray(who, ppid, t, first, last, rel, "opened", roots, strays);
                 }
             }
