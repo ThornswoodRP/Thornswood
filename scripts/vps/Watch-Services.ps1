@@ -160,9 +160,10 @@
   ten. Until then a setting made by hand asked for full dumps, which hold
   every address, sign-in and line of chat the server had in memory. Windows
   matches the setting by program name, node.exe, which the site and voice are
-  too, and only the game servers can leave one: node turns Windows' crash
-  report off as it starts, and only the engine's addon turns it back on (the
-  fork's CrashReporting.h, whose test crashes a process both ways).
+  too, but it is the game servers that leave one: node turns Windows' crash
+  report off as it starts, and the engine's addon, which only they load, turns
+  it back on (the fork's CrashReporting.h, whose test crashes a process both
+  ways).
 
   The game's own traffic is UDP on 7777 and there is nothing to connect to, so
   3000 stands in for it. They are the same process, so if one is gone both are.
