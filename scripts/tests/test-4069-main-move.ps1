@@ -8,9 +8,10 @@
     1. ServerSettings.ps1's $settingsStoreBlock, run here against a stand-in
        root: without $OrderWire it copies the running server's settings as
        they are; with it the load order becomes the recorded one at the
-       server's own plugin paths, the start point moves to Skyrim
-       Unbound.esp's full index in the new order, every other key is the
-       server's, and CARRIED names the file's sha256. A plugin whose light
+       server's own plugin paths, the start point is the creation cellar
+       at Thornswood-Content.esp's full index in the new order, every other
+       key is the server's, and CARRIED names the file's sha256. An order
+       without Thornswood-Content.esp refuses the carry. A plugin whose light
        flag cannot be read, with an engine that loads light plugins, refuses
        the carry and clears the stage.
     2. Deploy-Server.ps1: -FromRecord goes with -FromStore alone; the order
@@ -45,8 +46,8 @@ try {
         port = 7777
         thornswoodRequirePass = $true
         name = 'Thornswood'
-        loadOrder = @('Skyrim.esm', 'Atlas Map Markers.esp', 'Old.esp', 'Skyrim Unbound.esp', 'Thornswood-Last.esp' | ForEach-Object { $far + $_ })
-        startPoints = @([ordered]@{ pos = @(1, 2, 3); worldOrCell = '0x0319BAD4'; angleZ = 90 })
+        loadOrder = @('Skyrim.esm', 'Atlas Map Markers.esp', 'Old.esp', 'Thornswood-Content.esp', 'Thornswood-Last.esp' | ForEach-Object { $far + $_ })
+        startPoints = @([ordered]@{ pos = @(1568, -224, 0); worldOrCell = '0x0302A000'; angleZ = 180 })
         npcSettings = [ordered]@{ a = 1 }
     }
     function New-Root([string]$name) {
@@ -67,20 +68,20 @@ try {
     Yes '  and CARRIED names their sha256' (@($out | Where-Object { $_ -eq ('CARRIED ' + (Get-FileHash $sp0 -Algorithm SHA256).Hash.ToLowerInvariant()) }).Count -eq 1)
 
     $r1 = New-Root 'move'
-    $names = @('Skyrim.esm', 'cheddars_mashups.esl', 'Old.esp', 'Skyrim Unbound.esp', 'Thornswood-Last.esp')
+    $names = @('Skyrim.esm', 'cheddars_mashups.esl', 'Old.esp', 'Thornswood-Content.esp', 'Thornswood-Last.esp')
     $wire = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($names -join "`n"))
     $out = Run-Block $r1 ("`$OrderWire = '$wire'`r`n`$LoadsLight = `$false`r`n")
     $sp1 = Join-Path $r1 '.stage-1/server-settings.json'
     $got = [IO.File]::ReadAllText($sp1) | ConvertFrom-Json
     Yes 'with the recorded order, the stage''s load order is it, at the server''s own plugin paths' ((@($got.loadOrder) -join '|') -eq (@($names | ForEach-Object { ($r1 -replace '\\', '/') + '/plugins/' + $_ }) -join '|'))
-    Yes '  the start point stays when Skyrim Unbound.esp keeps its index (an engine with no light plugins)' ($got.startPoints[0].worldOrCell -eq '0x0319BAD4' -and ($out -join ' ') -match 'stays 0x0319BAD4')
-    Yes '  every other key is the server''s' ($got.port -eq 7777 -and $got.thornswoodRequirePass -eq $true -and $got.name -eq 'Thornswood' -and $got.npcSettings.a -eq 1 -and $got.startPoints[0].angleZ -eq 90)
+    Yes '  the start point stays when Thornswood-Content.esp keeps its index (an engine with no light plugins)' ($got.startPoints[0].worldOrCell -eq '0x0302A000' -and ($out -join ' ') -match 'stays 0x0302A000')
+    Yes '  every other key is the server''s' ($got.port -eq 7777 -and $got.thornswoodRequirePass -eq $true -and $got.name -eq 'Thornswood' -and $got.npcSettings.a -eq 1 -and $got.startPoints[0].angleZ -eq 180)
     Yes '  and CARRIED names the file written' (@($out | Where-Object { $_ -eq ('CARRIED ' + (Get-FileHash $sp1 -Algorithm SHA256).Hash.ToLowerInvariant()) }).Count -eq 1)
 
     # An engine that loads light plugins: the .esl takes no full index, so
-    # Skyrim Unbound.esp goes from 3 to 2 once Atlas is gone.
+    # Thornswood-Content.esp goes from 3 to 2 once Atlas is gone.
     $r2 = New-Root 'light'
-    foreach ($n in 'Skyrim.esm', 'Old.esp', 'Skyrim Unbound.esp') {
+    foreach ($n in 'Skyrim.esm', 'Old.esp', 'Thornswood-Content.esp') {
         $b = New-Object byte[] 24; [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($b, 0)
         [IO.File]::WriteAllBytes((Join-Path $r2 ('plugins/' + $n)), $b)
     }
@@ -88,8 +89,20 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $r2 '.stage-1/plugins/Thornswood-Last.esp'), $b)
     $out = Run-Block $r2 ("`$OrderWire = '$wire'`r`n`$LoadsLight = `$true`r`n")
     $got = [IO.File]::ReadAllText((Join-Path $r2 '.stage-1/server-settings.json')) | ConvertFrom-Json
-    Yes 'the start point moves to Skyrim Unbound.esp''s full index in the new order' ($got.startPoints[0].worldOrCell -eq '0x0219BAD4' -and ($out -join ' ') -match 'moves from 0x0319BAD4 to 0x0219BAD4')
-    Yes '  keeping the rest of the start point' ($got.startPoints[0].angleZ -eq 90 -and (@($got.startPoints[0].pos) -join ',') -eq '1,2,3')
+    Yes 'the start point is the creation cellar at Thornswood-Content.esp''s full index in the new order' ($got.startPoints[0].worldOrCell -eq '0x0202A000' -and ($out -join ' ') -match 'creation cellar, 0x0202A000')
+    Yes '  on the cellar''s own spot' ($got.startPoints[0].angleZ -eq 180 -and (@($got.startPoints[0].pos) -join ',') -eq '1568,-224,0')
+
+    # The old start point, Skyrim Unbound's room, is written over whole.
+    $live.startPoints = @([ordered]@{ pos = @(3755.7, -495.7, -207.7); worldOrCell = '0x0319BAD4'; angleZ = 180 })
+    $r4 = New-Root 'unbound'
+    $out = Run-Block $r4 ("`$OrderWire = '$wire'`r`n`$LoadsLight = `$false`r`n")
+    $got = [IO.File]::ReadAllText((Join-Path $r4 '.stage-1/server-settings.json')) | ConvertFrom-Json
+    Yes 'a start point elsewhere becomes the creation cellar' ($got.startPoints[0].worldOrCell -eq '0x0302A000' -and (@($got.startPoints[0].pos) -join ',') -eq '1568,-224,0')
+
+    $noCellar = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((@('Skyrim.esm', 'Old.esp', 'Thornswood-Last.esp')) -join "`n"))
+    $r5 = New-Root 'nocellar'
+    $out = Run-Block $r5 ("`$OrderWire = '$noCellar'`r`n`$LoadsLight = `$false`r`n")
+    Yes 'an order without Thornswood-Content.esp refuses the carry' (($out -contains 'CARRY REFUSED') -and ($out -join ' ') -match 'no creation cellar')
 
     $r3 = New-Root 'unread'
     $out = Run-Block $r3 ("`$OrderWire = '$wire'`r`n`$LoadsLight = `$true`r`n")

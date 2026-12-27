@@ -29,6 +29,124 @@ class WelcomeRetention(unittest.TestCase):
             root = Path(folder)
             self.run_scenario(root)
 
+    def test_legacy_card_requires_one_exact_match(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            target, ambiguous, absent = (str(100000000000000000 + n) for n in range(1, 4))
+            request = root / 'deletion-requests.json'
+            request.write_text(json.dumps({'people': [{'discordId': i} for i in (target, ambiguous, absent)]}))
+
+            def post(mid, who, *, author=42, text=None, filename='welcome.png'):
+                return SimpleNamespace(id=mid, author=SimpleNamespace(id=author),
+                                       content=text or f'<@{who}> came up the road.',
+                                       attachments=[SimpleNamespace(filename=filename)], delete=AsyncMock())
+
+            exact = post(21, target)
+            others = [post(22, ambiguous), post(23, ambiguous), post(24, target, author=43),
+                      post(25, target, text=f'Quote: <@{target}> came up the road.'),
+                      post(26, target, filename='other.png'), post(27, target),
+                      post(28, str(int(target) + 10))]
+            cards = root / 'welcome-posts.json'
+            cards.write_text(json.dumps({'27': {'member': target}}))
+
+            async def history(**kwargs):
+                for message in [exact, *others]:
+                    yield message
+
+            perms = SimpleNamespace(view_channel=True, read_message_history=False)
+            room = SimpleNamespace(name='general', history=history, permissions_for=lambda _: perms)
+            guild = SimpleNamespace(text_channels=[room], me=SimpleNamespace(id=42))
+            def new_client():
+                return SimpleNamespace(user=SimpleNamespace(id=42), guilds=[guild])
+
+            pending = root / 'legacy-welcome-deletions.json'
+            with patch.object(bot_joins, 'JOINS', str(root / 'joins.json')), \
+                    patch.object(bot_joins, 'LEGACY_WELCOME_DELETIONS', str(pending)), \
+                    patch.object(bot_joins, 'WELCOME_POSTS', str(cards)), \
+                    patch.object(bot_deletion, 'DELETION_REQUESTS', str(request)), \
+                    patch.object(bot_tickets, 'OPEN_TICKETS', str(root / 'tickets.json')):
+                bot_deletion.apply_deletion_requests()
+                self.assertFalse(request.exists())
+                queued = json.loads(pending.read_text())
+                self.assertEqual(set(queued), {target, ambiguous, absent})
+                # An unavailable first scan cannot consume the account reference.
+                with patch.object(bot_joins, 'client', new_client()):
+                    asyncio.run(bot_joins.forget_legacy_welcomes())
+                exact.delete.assert_not_called()
+                self.assertEqual(json.loads(pending.read_text()), queued)
+
+                # Restart with a fresh client and no original request to replay.
+                self.assertIsNone(bot_deletion.apply_deletion_requests())
+                perms.read_message_history = True
+                others.append(post(queued[target] + 1, target))
+                with patch.object(bot_joins, 'client', new_client()):
+                    asyncio.run(bot_joins.forget_legacy_welcomes())
+                exact.delete.assert_awaited_once()
+                for message in others:
+                    message.delete.assert_not_called()
+                self.assertEqual(json.loads(pending.read_text()), {ambiguous: queued[ambiguous]})
+
+    def test_indexed_cleanup_does_not_wait_for_legacy_history(self):
+        async def scenario(root):
+            started = asyncio.Event()
+            release = asyncio.Event()
+            deleted = asyncio.Event()
+            legacy_deleted = asyncio.Event()
+            legacy_member = '100000000000000001'
+            indexed_member = '100000000000000002'
+            pending = root / 'legacy-welcome-deletions.json'
+            pending.write_text(json.dumps({legacy_member: 100}))
+            cards = root / 'welcome-posts.json'
+            cards.write_text(json.dumps({'22': {'guild': '1', 'member': indexed_member,
+                                                'number': 2, 'channel': 12}}))
+
+            async def delete_indexed():
+                await started.wait()
+                deleted.set()
+
+            async def delete_legacy():
+                legacy_deleted.set()
+
+            async def history(**kwargs):
+                started.set()
+                await release.wait()
+                yield SimpleNamespace(id=21, author=SimpleNamespace(id=42),
+                                      content=f'<@{legacy_member}> came up the road.',
+                                      attachments=[SimpleNamespace(filename='welcome.png')],
+                                      delete=delete_legacy)
+
+            perms = SimpleNamespace(view_channel=True, read_message_history=True)
+            room = SimpleNamespace(name='general', history=history, permissions_for=lambda _: perms,
+                                   get_partial_message=lambda _: SimpleNamespace(delete=delete_indexed))
+            guild = SimpleNamespace(id=1, chunked=True, members=[], text_channels=[room], me=None)
+            client = SimpleNamespace(user=SimpleNamespace(id=42), guilds=[guild],
+                                     wait_until_ready=AsyncMock(), is_closed=lambda: False,
+                                     get_channel=lambda _: room)
+            with patch.object(bot_joins, 'client', client), \
+                    patch.object(bot_joins, 'LEGACY_WELCOME_DELETIONS', str(pending)), \
+                    patch.object(bot_joins, 'WELCOME_POSTS', str(cards)), \
+                    patch.object(bot_joins, '_joins_read', return_value={'1': {'members': {}}}), \
+                    patch.object(bot_joins, 'DATA_DIR', str(root)):
+                watcher = asyncio.create_task(bot_joins.watch_join_numbers())
+                try:
+                    await asyncio.wait_for(started.wait(), timeout=2)
+                    try:
+                        await asyncio.wait_for(deleted.wait(), timeout=2)
+                    except TimeoutError:
+                        self.fail('indexed cleanup did not finish while legacy history was held open')
+                    self.assertEqual(json.loads(cards.read_text()), {})
+                    self.assertFalse(legacy_deleted.is_set())
+                    release.set()
+                    await asyncio.wait_for(legacy_deleted.wait(), timeout=2)
+                    self.assertEqual(json.loads(pending.read_text()), {})
+                finally:
+                    watcher.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await watcher
+
+        with tempfile.TemporaryDirectory() as folder:
+            asyncio.run(scenario(Path(folder)))
+
     def run_scenario(self, root):
         joins = root / 'joins.json'
         request = root / 'deletion-requests.json'
@@ -55,7 +173,7 @@ class WelcomeRetention(unittest.TestCase):
 
         room.send = send
         room.get_partial_message = partial
-        guild = SimpleNamespace(id=1, name='Fixture', member_count=50, chunked=True)
+        guild = SimpleNamespace(id=1, name='Fixture', member_count=50, chunked=True, text_channels=[])
         avatar = SimpleNamespace(read=AsyncMock(return_value=b'image'))
         avatar.replace = lambda **kw: avatar
         first, second, third = [SimpleNamespace(id=n, guild=guild, display_name='Fixture',
@@ -74,10 +192,11 @@ class WelcomeRetention(unittest.TestCase):
 
         def sweep():
             with self.assertRaises(Done):
-                asyncio.run(bot_joins.watch_join_numbers())
+                asyncio.run(bot_joins._watch_indexed_welcomes())
 
         with patch.object(bot_joins, 'JOINS', str(joins)), \
                 patch.object(bot_joins, 'WELCOME_POSTS', str(cards), create=True), \
+                patch.object(bot_joins, 'LEGACY_WELCOME_DELETIONS', str(root / 'legacy-welcome-deletions.json')), \
                 patch.object(bot_joins, 'DATA_DIR', str(root)), \
                 patch.object(bot_joins, 'client', client), \
                 patch.object(bot_joins, 'by_name', return_value=room), \

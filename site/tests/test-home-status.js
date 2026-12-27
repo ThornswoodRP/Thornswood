@@ -1,25 +1,26 @@
 // test-home-status.js
 //
-// The line beside the green dot on the home page says what the dot means.
+// The chips under the painting on the home page say what they mean.
 //
-// WHY. Issue #884. With the server up and nobody on, the line read 'The world
-// is open', and Djinn read it on 28 September as the game being open to the
-// public. It is alpha and application based everywhere else on the site; the
-// dot only says the server is up. Patrick: "The green light shows the server
-// is up also", and then the line itself: "The world is open, apply to be an
-// alpha playtester in the discord!" So it keeps saying open, and says how in.
+// WHY. Issue #884. With the server up and nobody on, the line beside the
+// green dot read 'The world is open', and Djinn read it on 28 September as
+// the game being open to the public. It is alpha and application based
+// everywhere else on the site; the dot only says the server is up. Patrick:
+// "The green light shows the server is up also". Since #9206 the dot's chip
+// names the server and its state, the count is a chip of its own (his answer
+// on 19 Dec: show it), and the band under them says how to get in, by the one
+// switch.
 //
-// This cuts the status branch out of the home page's script and runs it with a
-// stand-in document for nobody on, one on, three on, and the server down. The
-// script moved out of home.html into home.js in #1479 (no inline script under
-// the site's content security policy), so that is the file it reads.
+// This lifts paintStatus and statusUnknown out of home.js and runs them with
+// a stand-in document, and reads the band out of home.html.
 //
 // Read only.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const SRC = path.join(__dirname, '..', '..', 'site', 'public', 'home.js');
-const src = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
+const PUB = path.join(__dirname, '..', '..', 'site', 'public');
+const read = (f) => fs.readFileSync(path.join(PUB, f), 'utf8').split(String.fromCharCode(13)).join('');
+const src = read('home.js'), html = read('home.html');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -27,86 +28,55 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-// paintStatus in home.js, which the first load and a page brought back from
-// the back and forward cache both call (#3218).
-const START = "  var dot = document.getElementById('dot'), t = document.getElementById('livetext');";
-const END = "      if (gone) gone.hidden = true;\n    }\n  }\n";
-const a = src.indexOf(START);
-const b = a < 0 ? -1 : src.indexOf(END, a);
-const block = (a >= 0 && b >= 0) ? src.slice(a, b + END.length) : null;
-yes('home.js still has its status line', block !== null);
-if (!block) { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; return; }
+// paintStatus in home.js, which the first load, each ask after it and a page
+// brought back from the back and forward cache all call (#3218).
+const lift = (name) => (new RegExp('\\nfunction ' + name + '\\([a-z]*\\) \\{\\n[\\s\\S]*?\\n\\}\\n').exec(src) || [''])[0];
+const code = lift('paintStatus') + lift('statusUnknown');
+yes('home.js has its status chips', /function paintStatus/.test(code) && /function statusUnknown/.test(code));
 
-// A node that keeps its text and its children, enough to read back what a
-// person sees and where the link goes.
-function node(tag) {
-  const n = { tag: tag, children: [], href: '', className: '', hidden: false, _text: '' };
-  Object.defineProperty(n, 'textContent', {
-    get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-    set: function (v) { n._text = String(v); n.children = []; }
-  });
-  n.appendChild = function (c) { n.children.push(c); return c; };
-  return n;
+const els = {};
+['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull', 'figEmpty'].forEach((id) => { els[id] = { textContent: '', className: '', hidden: true, appendChild(n) { this.link = n; this.textContent += n.textContent; } }; });
+const box = { document: { getElementById: (id) => els[id] || null, createElement: (tag) => ({ tag }) }, String: String };
+vm.runInNewContext(code + '\nthis.paint = paintStatus; this.unknown = statusUnknown;', box);
+// What somebody reads: the server's chip, then each chip that shows.
+function read1() {
+  return [els.livetext.textContent, els.figOnlineWrap.hidden ? '' : els.figOnline.textContent + ' in the world now',
+    els.figFull.hidden ? '' : els.figFull.textContent, els.figEmpty.hidden ? '' : els.figEmpty.textContent].filter(Boolean).join(' | ');
 }
+function run(status, open) { box.paint({ status: status, open: open }); return read1(); }
+const all = [];
+function says(what, got, want) { all.push(got); yes(what + ": '" + want + "' (got '" + got + "')", got === want); }
 
-function run(status, before) {
-  const els = {
-    dot: node('span'), livetext: node('span'),
-    figOnline: node('span'), figOnlineWrap: node('div')
-  };
-  els.dot.className = before && before.lit ? 'dot on' : 'dot';
-  els.figOnlineWrap.hidden = !(before && before.lit);
-  const document = {
-    getElementById: function (id) { return els[id] || null; },
-    createElement: function (tag) { return node(tag); }
-  };
-  vm.runInNewContext('(function(d){' + block + '})(d);', { document: document, d: { status: status }, String: String });
-  return els;
-}
+// The empty world's line, and what it links, are Patrick's (12 Oct, #884):
+// back on 23 Dec 2026 with the seats (#10181).
+says('nobody on', run({ up: true, online: 0, max: 30 }, false), 'Main online | The world is open, apply to be an alpha playtester in the Discord!');
+yes('  with the dot lit', els.dot.className === 'dot on');
+yes('  and its link is to How to join', els.figEmpty.link.tag === 'a' && els.figEmpty.link.href === '/join');
+says('nobody on, once anybody may come', run({ up: true, online: 0, max: 30 }, true), 'Main online | The world is open, come into the Discord and play!');
+says('one on', run({ up: true, online: 1 }), 'Main online | 1 in the world now');
+says('three on', run({ up: true, online: 3, max: 25 }), 'Main online | 3 of 25 in the world now');
+says('full', run({ up: true, online: 25, max: 25 }), 'Main online | 25 of 25 in the world now | Full');
+// Out of the server's own number when it says one (#481): 25 of 30 is full
+// for people, the rest are staff seats.
+says('full for people at 25 of 30, one waiting', run({ up: true, online: 25, max: 30, line: 1, full: true }), 'Main online | 25 of 30 in the world now | Full, 5 seats kept for staff, 1 waiting');
+says('one staff seat left', run({ up: true, online: 29, max: 30, full: true }), 'Main online | 29 of 30 in the world now | Full, 1 seat kept for staff');
+says('staff over the number, never 27 of 25', run({ up: true, online: 27, max: 25, full: true }), 'Main online | 27 in the world now | Full');
+// Painted again over a page that showed people on, as Back to the page does
+// (#3218): the dot goes out and the count goes with it.
+says('down after that', run({ up: false }), 'Main offline');
+yes('  with the dot out', els.dot.className === 'dot');
+run({ up: true, online: 3 });
+box.unknown();
+says('no answer from the site after three on', read1(), 'Main: no answer');
+yes('  with the dot out', els.dot.className === 'dot');
 
-let e = run({ up: true, online: 0 });
-yes('nobody on: the dot is lit', e.dot.className === 'dot on');
-yes("nobody on: Patrick's line, word for word (got '" + e.livetext.textContent + "')",
-    e.livetext.textContent === 'The world is open, apply to be an alpha playtester in the Discord!');
-yes('nobody on: it says it is an alpha and that getting in is an application',
-    /alpha/i.test(e.livetext.textContent) && /apply/i.test(e.livetext.textContent));
-const link = e.livetext.children[0];
-yes('nobody on: the apply half is one link to /join', e.livetext.children.length === 1 &&
-    link.tag === 'a' && link.href === '/join' &&
-    link.textContent === 'apply to be an alpha playtester in the Discord!');
-yes("nobody on: 'The world is open, ' stays plain text", e.livetext._text === 'The world is open, ');
-yes('nobody on: no head count tile', e.figOnlineWrap.hidden === true);
+const chip = html.slice(html.indexOf('id="live"'), html.indexOf('</div>', html.indexOf('id="live"')));
+yes('the empty world\'s chip is on the page, and hidden until it is known', /id="figEmpty" hidden><\/span>/.test(chip));
+yes('the count\'s chip says in the world now', /id="figOnlineWrap" hidden><b id="figOnline">0<\/b> in the world now</.test(chip));
+yes('the band says it is an alpha and that getting in is an application, with the way to apply',
+    /<!-- alpha -->\s*<span class="grow">Alpha, [^<]*apply in the Discord\.<\/span>\s*<a href="DISCORD_URL"[^>]*>Apply/.test(html));
 
-e = run({ up: true, online: 1 });
-yes('one on: unchanged, and no link', e.livetext.textContent === '1 person in the world' &&
-    e.livetext.children.length === 0);
-e = run({ up: true, online: 3 });
-yes('three on: unchanged, with the tile', e.livetext.textContent === '3 people in the world' &&
-    e.figOnlineWrap.hidden === false && e.figOnline.textContent === '3');
-e = run({ up: false });
-yes('down: unchanged', e.livetext.textContent === 'Server offline' && e.dot.className === 'dot');
-// Painted again over a page that showed three on, as Back to the page does
-// (#3218): the dot goes out and the head count tile goes with it.
-e = run({ up: false }, { lit: true });
-yes('down after three on: the dot goes out and the tile is hidden',
-    e.livetext.textContent === 'Server offline' && e.dot.className === 'dot' && e.figOnlineWrap.hidden === true);
-e = run({ up: true, online: 0 }, { lit: true });
-yes('nobody on after three on: the tile is hidden', e.figOnlineWrap.hidden === true);
-
-// Out of the server's own number when it says one (#481).
-e = run({ up: true, online: 3, max: 25 });
-yes("three of 25: '3 of 25 people in the world' (got '" + e.livetext.textContent + "')",
-    e.livetext.textContent === '3 of 25 people in the world');
-yes('three of 25: the tile says 3 of 25', e.figOnline.textContent === '3 of 25' && e.figOnlineWrap.hidden === false);
-e = run({ up: true, online: 1, max: 25 });
-yes('one of 25: 1 of 25 people in the world', e.livetext.textContent === '1 of 25 people in the world');
-e = run({ up: true, online: 25, max: 25 });
-yes("full: 'The world is full, 25 of 25 people are in it' (got '" + e.livetext.textContent + "')",
-    e.livetext.textContent === 'The world is full, 25 of 25 people are in it');
-e = run({ up: true, online: 0, max: 25 });
-yes("nobody on with a number: still Patrick's line", /^The world is open, /.test(e.livetext.textContent));
-
-const said = e.livetext.textContent + run({ up: true, online: 0 }).livetext.textContent;
+const said = all.join(' ');
 yes('no em dash in what it says', said.indexOf(String.fromCharCode(0x2014)) < 0);
 yes('never the word the house rules forbid', !new RegExp('pla' + 'yer', 'i').test(said));
 

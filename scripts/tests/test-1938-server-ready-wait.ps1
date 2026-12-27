@@ -316,7 +316,18 @@ if (mode === 'watch') {
     listen();
     log('listening on ' + s.port + ' and ' + res);
   }
-  const watch = setInterval(function () { if (!fs.existsSync(root)) { end(0); } }, 1000);
+  // Asked to stop the way skymp5-server is (#9056): stop.json in its data
+  // folder names this pid; it takes the file away and ends with 0, every save
+  // written, before the task is ended.
+  function askedToStop() {
+    const f = path.join(root, s.dataDir || 'data', 'stop.json');
+    try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+    fs.rmSync(f, { force: true });
+    return true;
+  }
+  const watch = setInterval(function () {
+    if (!fs.existsSync(root)) { end(0); } else if (askedToStop()) { why = 'stop.json asked'; end(0); }
+  }, 250);
   const life = setTimeout(function () { why = 'its 600 s were up'; end(0); }, 600000);
 }
 '@

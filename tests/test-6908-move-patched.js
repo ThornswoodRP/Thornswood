@@ -126,6 +126,56 @@ try {
   fs.rmSync(temp, { recursive: true, force: true });
 }
 
+// The record a move reads its new file's answers from is the one that follows
+// the revision the draft starts from. The record keeps 7essxf's numbers, so on
+// the Dev collection (#7193) it follows Dev's revision plus dev.offset: Dev's
+// revision 5 is the record's 17. New-NexusRevision compared the record's 17
+// with Dev's 5, found no record, and stopped every move of a listed entry on
+// the Dev collection (Crash Logger's, 21 Dec, #8723).
+{
+  const src = fs.readFileSync(path.join(__dirname, '../scripts/release/New-NexusRevision.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf('$moveRecord = $null\n');
+  const to = src.indexOf('\n}\n', from);
+  const block = from > 0 && to > from ? src.slice(from, to + 3) : '';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-6908-dev-'));
+  try {
+    const runner = path.join(dir, 'moverecord.ps1');
+    fs.writeFileSync(runner, 'param([string]$CollectionRecord, [string]$Slug, [int]$start, [string]$startStatus)\n' +
+      '$Mod = @(\'59818:857043\')\nfunction Step([scriptblock]$b) { & $b }\nfunction ConvertFrom-ThornswoodJson([string]$t, [string]$n) { $t | ConvertFrom-Json }\n' +
+      block + '\nif ($null -eq $moveRecord) { \'none\' } else { \'record \' + $moveRecord.revision }\n');
+    const write = (rev, dev) => {
+      const f = path.join(dir, 'rec-' + rev + (dev ? '-dev' : '') + '.json');
+      const r = { collection: '7essxf', revision: rev, mods: [] };
+      if (dev) r.dev = { collection: 'tyfwjk', offset: 12 };
+      fs.writeFileSync(f, JSON.stringify(r));
+      return f;
+    };
+    const run = (rec, slug, start, status) => {
+      const r = spawnSync('pwsh', ['-NoProfile', '-File', runner, '-CollectionRecord', rec, '-Slug', slug, '-start', String(start), '-startStatus', status || 'published'], { encoding: 'utf8', timeout: 60000 });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.trim();
+    };
+    check('the block that finds the record a move reads is in New-NexusRevision', () => {
+      assert.ok(block.includes('$moveRecord = $mr'), 'no $moveRecord block found');
+    });
+    check('on the Dev collection, the record of revision 17 follows Dev\'s revision 5 (offset 12)', () => {
+      assert.equal(run(write(17, true), 'tyfwjk', 5), 'record 17');
+    });
+    check('on the Dev collection, a record one revision behind is not taken', () => {
+      assert.equal(run(write(16, true), 'tyfwjk', 5), 'none');
+    });
+    check('on the main collection, the record of revision 17 follows revision 17', () => {
+      assert.equal(run(write(17, true), '7essxf', 17), 'record 17');
+      assert.equal(run(write(17, false), '7essxf', 17), 'record 17');
+    });
+    check('a draft that does not start from a published revision takes no record', () => {
+      assert.equal(run(write(17, true), 'tyfwjk', 5, 'draft'), 'none');
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // New-NexusRevision -Mod lists the new archive's files for an entry that lists
 // its files, by the installer run with the record's answers for the new file,
 // and Publish-CollectionRecord hands it the record it publishes.

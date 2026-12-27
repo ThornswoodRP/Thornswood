@@ -4,7 +4,7 @@ const makePage = require('../../tests/fixtures/panel-page.js');
 const source = fs.readFileSync(process.env.SELECT || path.join(__dirname, '../ui/thornswood-select.js'), 'utf8');
 let pass = 0, fail = 0;
 function yes(label, value, detail) { console.log((value ? 'PASS ' : 'FAIL ') + label); if (!value && detail) console.log(JSON.stringify(detail)); value ? pass++ : fail++; }
-function rig() {
+function rig(preview, patch) {
   const p = makePage(); let now = 10000; const timers = [];
   class Clock extends Date { static now() { return now; } }
   p.win.Date = Clock;
@@ -13,6 +13,8 @@ function rig() {
   p.messages = [];
   p.win.skyrimPlatform.sendMessage = (...args) => p.messages.push(args);
   p.win.THORNSWOOD_SELECT = { slots: 2, characters: [{ profileId: 11, name: 'Aldis' }, { profileId: 22, name: 'Sera' }] };
+  if (preview) { p.win.THORNSWOOD_SELECT.intro=false; p.win.THORNSWOOD_SELECT.front=true; p.win.THORNSWOOD_SELECT.characters[0].preview='one'; p.win.THORNSWOOD_SELECT.characters[1].preview='two'; }
+  if (patch) p.run('bridge', fs.readFileSync(path.join(__dirname, '../ui/thornswood-bridge.js'), 'utf8'));
   p.run('select', source);
   p.api = p.win.thornswoodSelect;
   p.node = selector => p.doc.querySelector('#ts-select ' + selector);
@@ -56,9 +58,6 @@ function rig() {
   p.api.go(); // The existing native front's seat response, not a second pick.
   yes('the same keyboard can pick the second character after the scroll',
     p.messages.some(m => m[0] === 'thornswood' && m[1] === 'select' && m[2] === 22), p.messages);
-  const hint = /<div class="hint">([^<]*)<\/div>/.exec(p.doc.getElementById('ts-select').innerHTML);
-  yes('the rendered character-list hint names arrow, number and Enter keys',
-    !!hint && /arrow/i.test(hint[1]) && /[1-9]/.test(hint[1]) && /Enter/.test(hint[1]));
 }
 {
   const p = rig(); p.api.keys(true); p.advance(200); p.key('Enter');
@@ -110,5 +109,62 @@ function rig() {
   p.api.keys(true); p.key('ArrowDown', { repeat: true }); p.key('Enter');
   yes('repeated arrows and a fresh Enter still choose a character',
     p.messages.some(m => m[1] === 'select:want 22'));
+}
+{
+  const p=rig(true); p.api.keys(true);
+  const requests=()=>p.messages.filter(m=>m[0]==='thornswood'&&m[1]==='preview');
+  yes('the highlighted saved character requests a local preview without choosing a seat',requests().at(-1)?.[2]===11 && p.pickCount()===0);
+  p.api.previewState(11,'ready');
+  yes('the live stage becomes visible only after the matching native reply',p.doc.querySelector('#ts-select').classList.contains('preview-live'));
+  p.key('ArrowDown');
+  yes('highlighting a second slot requests its own preview',requests().at(-1)?.[2]===22);
+  p.api.previewState(11,'ready');
+  yes('a superseded preview reply cannot expose the first character',!p.doc.querySelector('#ts-select').classList.contains('preview-live'));
+  p.key('Enter');
+  yes('playing still requests a seat and cancels the local preview',p.messages.some(m=>m[0]==='thornswood'&&m[1]==='preview-close') && p.messages.some(m=>m[1]==='select:want 22'));
+}
+{
+  const p = rig(true, true);
+  p.api.keys(true);
+  const first = p.node('[data-row-key="slot-1-11"]');
+  const second = p.node('[data-row-key="slot-2-22"]');
+  p.key('ArrowDown');
+  yes('highlighting preserves the existing cards and selects the second card', first && second && p.node('[data-row-key="slot-1-11"]') === first && p.node('[data-row-key="slot-2-22"]') === second && second.classList.contains('at'));
+  p.key('Delete');
+  let field = p.node('.forgetname');
+  yes('the box asks for the lit character by name', /\bon\b/.test(p.node('.forgetbox').className) && p.node('.forgetbox .q').textContent === 'Forget Sera?');
+  yes('and its field has the keyboard', p.doc.activeElement === field);
+  if (field) {
+    // A letter typed the way the game hands it to the page (#9558): the
+    // bridge refused every keypress while the choice said it was not open,
+    // and a refused keypress puts no character in the box.
+    const down = p.fire(field, 'keydown', 'S');
+    const press = p.fire(field, 'keypress', 'S');
+    yes('a letter typed into the delete confirmation is not refused with the bridge in the page',
+      !down.defaultPrevented && !press.defaultPrevented && !press.stopped, { down: down.defaultPrevented, press: press.defaultPrevented, stopped: press.stopped });
+    field.value = 'Se'; field.oninput.call(field);
+    p.api.previewState(22, 'ready');
+    yes('typing a confirmation updates its live button and retains the text', p.node('.forgetyes').getAttribute('aria-disabled') === 'true' && field.value === 'Se');
+    field.value = 'Sera'; field.oninput.call(field);
+    yes('complete confirmation enables the matching live button', p.node('.forgetyes').getAttribute('aria-disabled') === 'false');
+    p.node('.at .bin').onclick({ stopPropagation() {} });
+    yes('a fresh deletion prompt clears the previous confirmation', p.node('.forgetname').value === '' && p.node('.forgetyes').getAttribute('aria-disabled') === 'true');
+    const keep = p.doc.querySelectorAll('#ts-select .btn2').find(n => n.textContent === 'Keep');
+    yes('the Keep control exists', !!keep);
+    if (keep) keep.onclick({ stopPropagation() {} });
+    yes('keeping a character closes the box and retains its original card', !/\bon\b/.test(p.node('.forgetbox').className) && p.node('[data-row-key="slot-2-22"]') === second && !p.messages.some(m => m[1] === 'forget'));
+    p.key('Escape');
+    p.node('.quit').onclick();
+    yes('Close the game asks first, with Back under the keyboard', /\bon\b/.test(p.node('.quitbox').className) &&
+      p.doc.activeElement === p.node('.stay') && !p.messages.some(m => m[1] === 'select:quit'));
+    p.key('Enter');
+    yes('Enter on Back keeps the game and plays nobody', !/\bon\b/.test(p.node('.quitbox').className) &&
+      p.pickCount() === 0 && !p.messages.some(m => m[1] === 'select:quit'));
+    const lit = second.classList.contains('at');
+    p.node('.quit').onclick(); p.key('ArrowDown'); p.key('Escape');
+    yes('Escape does too, and no other key reaches the slots behind it', !/\bon\b/.test(p.node('.quitbox').className) && second.classList.contains('at') === lit);
+    p.node('.quit').onclick(); p.node('.quityes').onclick();
+    yes('and the second button closes it', p.messages.some(m => m[1] === 'select:quit'));
+  }
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

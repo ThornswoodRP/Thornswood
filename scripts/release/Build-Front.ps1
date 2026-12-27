@@ -130,12 +130,18 @@ try {
     Say ("  build.js holds {0} npm packages: {1}" -f $packages.Count, (@($packages.Values | ForEach-Object { $_.package + ' ' + $_.version }) -join ', '))
 
     if ($Record) {
+        # #7202. The PR checkout has no engine. Give its gamemode check
+        # the public calls at the same full commit as the browser build.
+        $readApi = Join-Path $PSScriptRoot "../dev/Read-ClientPlatform.js"
+        $calls = & node $readApi $Fork $full
+        if ($LASTEXITCODE -ne 0) { throw "Cannot read the pinned Skyrim Platform declarations" }
         $rec = [ordered]@{
             forkCommit = $full
             builtUtc   = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
             builtWith  = ('node ' + "$(& node --version)".Trim() + ', ' + $yarn)
             files      = $files
             packages   = [ordered]@{}
+            platformCalls = $calls | ConvertFrom-Json -AsHashtable
         }
         $texts = [IO.Path]::GetFullPath($ThornswoodFrontLicencesDir)
         if (Test-Path -LiteralPath $texts) { Remove-Item -LiteralPath $texts -Recurse -Force }

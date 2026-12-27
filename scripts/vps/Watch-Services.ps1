@@ -322,7 +322,11 @@ function CertProblem($url, $days) {
 function BotPythons() {
   $svc = Get-CimInstance Win32_Service -Filter "Name = 'ThornswoodBot'" -EA SilentlyContinue
   if (-not $svc -or -not $svc.ProcessId) { return @() }
-  return @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue)
+  # Started after the service's program: a parent id outlives its process (#8384).
+  $prog = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue
+  if (-not $prog) { return @() }
+  return @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue |
+           Where-Object { $_.CreationDate -ge $prog.CreationDate })
 }
 
 function BotAlive() {
@@ -443,6 +447,9 @@ function BotSilent($path) {
 # cannot. One message when a thing goes down, one when it is back.
 $outages  = Join-Path $root 'outages.txt'
 $alerts   = Join-Path $root 'alerts.jsonl'
+# Availability uses only state changes, never the staff message text. Bring
+# across the outbox still present at installation before its two-day trim.
+$historyFile = Join-Path $root 'availability.jsonl'
 $sentBot  = Join-Path $root 'alerts-sent-bot.txt'
 $sentHook = Join-Path $root 'alerts-sent-webhook.txt'
 $hookFile = Join-Path $root 'alerts-webhook.txt'
@@ -934,6 +941,41 @@ function Deliver() {
 # The outbox keeps two days, and the two lists of what was posted keep far
 # more than two days' worth, so nothing still in the outbox loses its mark.
 function TrimAlerts() {
+  # This also picks up the wrapper's lines. Save new transitions before
+  # removing anything from the outbox. A retry sees the same alert ids.
+  try {
+    $until = (UnixTime $now) - 120 * 86400
+    $seen = @{}
+    $saved = New-Object System.Collections.Generic.List[string]
+    $trim = $false
+    if (Test-Path -LiteralPath $historyFile) {
+      foreach ($line in [IO.File]::ReadAllLines($historyFile)) {
+        $entry = ConvertFrom-Json $line -EA Stop
+        if ([long]$entry.at -lt $until) { $trim = $true; continue }
+        $saved.Add($line)
+        $seen[$entry.id] = $true
+      }
+    }
+    $before = $saved.Count
+    if (Test-Path -LiteralPath $alerts) {
+      foreach ($line in [IO.File]::ReadAllLines($alerts)) {
+        try { $a = ConvertFrom-Json $line -EA Stop } catch { continue }
+        if ($a.kind -notin @('down', 'back') -or -not $a.id -or -not $a.service -or
+            [long]$a.at -lt $until -or $seen.ContainsKey($a.id)) { continue }
+        $saved.Add((ConvertTo-Json @{ id = $a.id; at = $a.at; service = $a.service; kind = $a.kind } -Compress))
+        $seen[$a.id] = $true
+      }
+    }
+    if ($trim -or $saved.Count -ne $before -or -not (Test-Path -LiteralPath $historyFile)) {
+      $next = $historyFile + '.next'
+      [IO.File]::WriteAllLines($next, $saved.ToArray(), (New-Object Text.UTF8Encoding($false)))
+      if (Test-Path -LiteralPath $historyFile) { [IO.File]::Replace($next, $historyFile, [NullString]::Value) }
+      else { [IO.File]::Move($next, $historyFile) }
+    }
+  } catch {
+    Note ('availability history could not be saved; keeping the outbox: ' + $_.Exception.Message)
+    return
+  }
   if (Test-Path -LiteralPath $alerts) {
     $all = @(Get-Content -LiteralPath $alerts -Encoding UTF8 -EA SilentlyContinue)
     $keep = @()
@@ -1505,7 +1547,9 @@ function SiteAnswers(`$url) {
 `$bot = `$false
 `$botSvc = Get-CimInstance Win32_Service -Filter "Name = 'ThornswoodBot'" -EA SilentlyContinue
 if (`$botSvc -and `$botSvc.ProcessId) {
-  `$bot = @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue).Count -gt 0
+  `$botProg = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue
+  `$bot = `$botProg -and @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue |
+                         Where-Object { `$_.CreationDate -ge `$botProg.CreationDate }).Count -gt 0
 }
 'caddy     ' + `$(if (SiteAnswers 'https://thornswood.net/') { 'up' } else { 'DOWN' })
 'website   ' + `$(if (Answers 3001) { 'up' } else { 'DOWN' })

@@ -9,7 +9,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { boundDiscord, discordGet, discordQuietMs, discordWrite,
-  post, readDiscordBody, roleNames };
+  post, readDiscordBody, roleNames, sendInboxReply };
 
 const https  = require('https');
 const path   = require('path');
@@ -251,6 +251,39 @@ function discordWrite(method, path, reason) {
   });
 }
 
+// Send with the bot identity, and suppress all mentions in the report reply.
+async function sendInboxReply(recipient, content, nonce) {
+  if (!cfg.discord.botToken || !/^\d{15,25}$/.test(recipient)) throw new Error('Discord delivery unavailable');
+  async function jsonPost(path, value) {
+    if (discordQuietMs() > 0) throw new Error('Discord is rate limiting');
+    const data = JSON.stringify(value);
+    return boundDiscord((h) => {
+      const req = https.request({ hostname: 'discord.com', path: '/api/v10' + path, method: 'POST',
+        headers: { Authorization: 'Bot ' + cfg.discord.botToken, 'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(data) } }, (res) => {
+        const read = Object.assign({}, h, { done: (body) => {
+          if (res.statusCode === 429) {
+            const wait = discordWaitMs(res.headers, JSON.stringify(body));
+            discordQuietUntil = Math.max(discordQuietUntil, Date.now() + Math.max(1000, wait));
+          }
+          if (res.statusCode < 200 || res.statusCode >= 300) return h.fail(new Error('Discord answered ' + res.statusCode));
+          h.done(body);
+        } });
+        readDiscordBody(res, read);
+      });
+      req.end(data);
+      return req;
+    });
+  }
+  const dm = await jsonPost('/users/@me/channels', { recipient_id: recipient });
+  if (!dm || !/^\d{15,25}$/.test(String(dm.id))) throw new Error('Discord gave no DM channel');
+  const message = await jsonPost('/channels/' + dm.id + '/messages', {
+    content, nonce, enforce_nonce: true, allowed_mentions: { parse: [] }
+  });
+  if (!message || !/^\d{15,25}$/.test(String(message.id))) throw new Error('Discord gave no delivery receipt');
+  return String(message.id);
+}
+
 /* Role ids mean nothing on their own, so they are turned back into names once
    every five minutes and matched by name. */
 let roleCache = { at: 0, byId: {} };
@@ -259,10 +292,12 @@ async function roleNames() {
     return roleCache.byId;
   }
   const got = await discordGet('/guilds/' + cfg.discord.guildId + '/roles');
-  if (!got.ok || !Array.isArray(got.body)) return roleCache.byId;
+  if (!got.ok || !Array.isArray(got.body)) return Object.assign({}, roleCache.byId);
   const byId = {};
   got.body.forEach((r) => { byId[r.id] = r.name; });
-  roleCache = { at: Date.now(), byId };
+  const checkedAt = Date.now();
+  Object.defineProperty(byId, 'checkedAt', { value: checkedAt });
+  roleCache = { at: checkedAt, byId };
   return byId;
 }
 

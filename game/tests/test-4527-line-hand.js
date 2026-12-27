@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -49,7 +50,7 @@ function rig() {
     setTimeout: function () { return 1; },
     setInterval: function (fn) { r.interval = fn; return 1; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return SEATS; },
       getUserByActor: function () { return -1; },
       get: function (id, what) {
@@ -58,7 +59,7 @@ function rig() {
         throw new Error('no such actor');
       },
       kick: function () { }
-    },
+    }),
     __thornswoodToProfile: function () { },
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) }); },
     __thornswoodHoldsStaffRole: function (p) { return !!r.staff[p]; },

@@ -1,13 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {createQuestTransactions,actorIdentity,targetIdentity}=require('../../game/quest-transactions');
+const standInEngine = require('../../tests/stand-in-engine');
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fixture(options={}) {
   let inventory={entries:[{baseId:15,count:40},{baseId:100,count:4,name:'Keepsake',health:0.75}]};
   let record={v:1,open:{wolf:{kills:1}},cool:{}},receipt='null',saved='null',profile=7,pending=false;
   let calls=0,mode='',busy=false,runtime='10';
-  const human=()=>({desc:'ff000010:Skyrim.esm',profileId:profile});
-  const mp={
+  const human=()=>({desc:'10',profileId:profile});
+  const mp=standInEngine({
     getActorRuntimeIdentity:()=>runtime,
     getNpcAIState:()=>({isHuman:true,profileId:profile,lifeGeneration:0}),
     getDescFromId:()=>human().desc,getIdFromDesc:d=>d==='f:Skyrim.esm'?15:d==='ore:Skyrim.esm'?100:0,
@@ -35,7 +36,7 @@ function fixture(options={}) {
       if(mode==='after')throw new Error('notification failed');
       return true;
     }
-  };
+  });
   const transfer=createQuestTransactions({mp,log:options.log,withInventoryMutation:(id,fn)=>{
     if(busy || pending || receipt!==saved)return {ok:false,why:'waiting'};
     busy=true;try{return fn(human(),()=>true);}finally{busy=false;}
@@ -121,9 +122,9 @@ f.transfer.shutdown();assert.equal(f.transfer.commit(10,f.record(),next,[]).ok,f
 }
 {
   let runtime='10';
-  const mp={getActorRuntimeIdentity:()=>runtime,getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),getDescFromId:()=> 'ff000010:Skyrim.esm'};
+  const mp=standInEngine({getActorRuntimeIdentity:()=>runtime,getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),getDescFromId:()=> '10'});
   const token=actorIdentity(mp,10);
-  assert.deepEqual(JSON.parse(token),{desc:'ff000010:Skyrim.esm',profileId:7,life:0,runtime:'10'});
+  assert.deepEqual(JSON.parse(token),{desc:'10',profileId:7,life:0,runtime:'10'});
   runtime='11';
   assert.notEqual(actorIdentity(mp,10),token,'same human life/ownership changes cannot retain the token');
   for(const invalid of [undefined,null,0,1,'','0','01','-1','1.5',' 1','1\n','18446744073709551616']) {
@@ -133,7 +134,7 @@ f.transfer.shutdown();assert.equal(f.transfer.commit(10,f.record(),next,[]).ok,f
   runtime='18446744073709551615';
   assert.notEqual(actorIdentity(mp,10),null,'uint64 revisions are not truncated by JS numbers');
   runtime='10';
-  mp.getDescFromId=()=> 'ff000011:Skyrim.esm';
+  mp.getDescFromId=()=> '11';
   assert.notEqual(actorIdentity(mp,10),token,'descriptor replacement cannot retain ownership');
   for(const ai of [null,{isHuman:false,profileId:7,lifeGeneration:0},
     {isHuman:true,profileId:0,lifeGeneration:0},{isHuman:true,profileId:7,lifeGeneration:-1},
@@ -233,7 +234,7 @@ console.log('PASS partial-abandon cooldown is atomic, tied to held work, validat
 {
   let body='100',dead=false;
   const ai={isHuman:false,profileId:-1,lifeGeneration:0};
-  const mp={getNpcAIState:()=>({...ai,isDead:dead,runtimeLifeIdentity:body}),getDescFromId:()=> '86a88:Skyrim.esm'};
+  const mp=standInEngine({getNpcAIState:()=>({...ai,isDead:dead,runtimeLifeIdentity:body}),getDescFromId:()=> '86a88:Skyrim.esm'});
   const alive=targetIdentity(mp,10);assert.notEqual(alive,null);
   dead=true;assert.equal(targetIdentity(mp,10),alive,'a real killing blow still belongs to the same body');
   body='101';assert.notEqual(targetIdentity(mp,10),alive,'ownership or revival revokes an old body');

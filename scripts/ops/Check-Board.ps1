@@ -51,12 +51,12 @@
     no card       an open issue of the repository, made before the board was
                   read, with no card, when the open issues are read too
                   (-Issues, or gh; -NoIssues skips).
-    waiting gone  a row of scripts\dev\Check-Makers.waiting.json whose issue
+    waiting gone  a file of scripts\dev\makers-waiting whose issue
                   is not one of the repository's open issues, when the open
                   issues are read too (#6022). Check-Makers.js fails the build
-                  on an item nobody makes unless a row there names the open
+                  on an item nobody makes unless a file there names the open
                   issue that will give it a maker, but the build cannot read
-                  the board, so it only checks that the row has a #N. When the
+                  the board, so it only checks that the file has a #N. When the
                   board was re-filed on 30 Oct, the issues 110 rows named were
                   deleted and the build stayed green.
   An archived card is left out of every check but "no card".
@@ -78,8 +78,8 @@ param(
     # Skip "no card" and "waiting gone", and with them the read of the open
     # issues.
     [switch]$NoIssues,
-    # The list of items nobody makes yet, each with the issue that will give
-    # it a maker. Left out, the repository's own.
+    # The folder of items nobody makes yet, a file for each with the issue that
+    # will give it a maker. Left out, the repository's own.
     [string]$Waiting,
     [string]$GitHubRepo = 'ThornswoodRP/Thornswood',
     # Define the functions and stop, which is how the harness loads them.
@@ -110,7 +110,7 @@ function Get-CardName($c) {
 # board is board.json as an object; open is the numbers of the repository's
 # open issues made before the board was read, or $null when they were not
 # read. allOpen is every open issue's number, made before the read or after,
-# and waiting is the rows of Check-Makers.waiting.json; "waiting gone" is
+# and waiting is what the files of makers-waiting say; "waiting gone" is
 # checked only when both are given.
 function Find-BoardDrift($board, [string]$repo, $open, $allOpen = $null, $waiting = $null) {
     $out = [ordered]@{}
@@ -158,7 +158,7 @@ function Find-BoardDrift($board, [string]$repo, $open, $allOpen = $null, $waitin
             $names = @($g.Group | ForEach-Object { [string](Get-Prop $_ 'name') } | Sort-Object -Unique)
             $shown = @($names | Select-Object -First 3) -join ', '
             if ($names.Count -gt 3) { $shown += (' and {0} more' -f ($names.Count - 3)) }
-            $out['waiting gone'].Add(('#{0} is not open, and {1} {2} on it: {3}' -f $g.Name, $g.Count, $(if ($g.Count -eq 1) { 'row waits' } else { 'rows wait' }), $shown))
+            $out['waiting gone'].Add(('#{0} is not open, and {1} {2} on it: {3}' -f $g.Name, $g.Count, $(if ($g.Count -eq 1) { 'item waits' } else { 'items wait' }), $shown))
         }
     }
     return $out
@@ -198,11 +198,12 @@ $open = $null
 $allOpen = $null
 $waitingRows = $null
 if (-not $NoIssues) {
-    if (-not $Waiting) { $Waiting = Join-Path (Split-Path -Parent $PSScriptRoot) (Join-Path 'dev' 'Check-Makers.waiting.json') }
-    if (-not (Test-Path -LiteralPath $Waiting)) { Die "there is no $Waiting, so the issues its rows wait on cannot be checked; pass -Waiting, or -NoIssues to skip it." }
-    try { $w = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Waiting).Path) | ConvertFrom-Json } catch { Die "$Waiting is not JSON: $($_.Exception.Message)" }
-    if ($null -eq $w -or -not $w.PSObject.Properties['items']) { Die "$Waiting has no items, so it is not Check-Makers.waiting.json." }
-    $waitingRows = @(Get-Prop $w 'items')
+    if (-not $Waiting) { $Waiting = Join-Path (Split-Path -Parent $PSScriptRoot) (Join-Path 'dev' 'makers-waiting') }
+    if (-not (Test-Path -LiteralPath $Waiting -PathType Container)) { Die "there is no folder $Waiting, so the issues its files wait on cannot be checked; pass -Waiting, or -NoIssues to skip it." }
+    $waitingRows = @(foreach ($f in @(Get-ChildItem -LiteralPath $Waiting -Filter '*.json' | Sort-Object Name)) {
+        try { [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json } catch { Die "$($f.FullName) is not JSON: $($_.Exception.Message)" }
+    }) | Where-Object { Get-Prop $_ 'issue' }
+    $waitingRows = @($waitingRows)
     if ($Issues) {
         if (-not (Test-Path -LiteralPath $Issues)) { Die "there is no $Issues." }
         $lines = [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Issues).Path)
@@ -235,7 +236,7 @@ $drift = Find-BoardDrift $b $GitHubRepo $open $allOpen $waitingRows
 $cards = @(Get-Prop $b 'items')
 $openCards = @($cards | Where-Object { (Get-Prop $_ 'state') -eq 'OPEN' -and -not [bool](Get-Prop $_ 'archived') })
 Write-Host ('{0} cards read at {1}, {2} of them open and not archived' -f $cards.Count, (Get-Prop $b 'read_at'), $openCards.Count)
-if ($null -ne $open) { Write-Host ('{0} open issues on {1}; {2} rows of {3} wait on one' -f $allOpen.Count, $GitHubRepo, $waitingRows.Count, $Waiting) } else { Write-Host '"no card" and "waiting gone" skipped: the open issues were not read' }
+if ($null -ne $open) { Write-Host ('{0} open issues on {1}; {2} files of {3} wait on one' -f $allOpen.Count, $GitHubRepo, $waitingRows.Count, $Waiting) } else { Write-Host '"no card" and "waiting gone" skipped: the open issues were not read' }
 $unread = Get-Prop $b 'workflows_unread'
 if ($unread) { Write-Host ('"workflows" not checked: the board''s workflows were not read ({0}). Auto-close issue must be off; a person checks it on the board''s Workflows page.' -f $unread) -ForegroundColor DarkYellow }
 

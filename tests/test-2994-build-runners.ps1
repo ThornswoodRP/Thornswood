@@ -54,7 +54,7 @@ foreach ($l in @('thornswood-build', $pr.label, 'thornswood-vps')) {
 $ir = [IO.File]::ReadAllText((Under @('scripts', 'deploy', 'Install-Runner.ps1')))
 Yes 'Install-Runner.ps1 reads no build record and names no build label' ($ir -notmatch '(?<!pr-)build-runners\.json' -and $ir -notmatch 'thornswood-build')
 Yes '  and registers with the labels it worked out' ($ir -match [regex]::Escape("--labels '`$registerLabels'"))
-Yes '  and reads the pull request record, for a box runner by number and an off-box one by name' ($ir -match [regex]::Escape('records\pr-build-runners.json') -and $ir -match [regex]::Escape("@(`$prRecord.offBox) -contains `$RunnerName") -and $ir -match [regex]::Escape("@(`$prRecord.runners | ForEach-Object { [int]`$_ }) -contains `$Number"))
+Yes '  and reads the pull request record, for a box runner by number, and no off-box name (#9098)' ($ir -match [regex]::Escape('records\pr-build-runners.json') -and $ir -notmatch [regex]::Escape('$prRecord.offBox') -and $ir -match [regex]::Escape("@(`$prRecord.runners | ForEach-Object { [int]`$_ }) -contains `$Number"))
 
 # ---- 4. who puts it on GitHub ------------------------------------------------------
 # Set-BuildRunners.ps1 calls no runner API itself: it starts github-admin.yml,

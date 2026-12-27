@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'stuck.ts'), 'utf8');
 const ACTOR = 0xff000001, OTHER = 0xff000002, PROFILE = 101;
 const key = ACTOR.toString(16);
@@ -23,7 +24,7 @@ function world() {
       if (name === 'path') return path;
       throw new Error('Unexpected module: ' + name);
     },
-    mp: {
+    mp: standInEngine({
       get(id, name) {
         if (name === 'onlinePlayers') return [ACTOR, OTHER];
         if (name === 'profileId') return id === ACTOR ? PROFILE : 202;
@@ -37,7 +38,7 @@ function world() {
       },
       set(id, name, value) { w.moves.push({ id, name, value }); },
       getServerSettings: () => ({ thornswoodServer: 'dev', forBotDir: 'for-bot' })
-    }
+    })
   };
   vm.runInNewContext(source, box, { filename: 'stuck.ts' });
   w.stuck = box.__thornswoodStuck;

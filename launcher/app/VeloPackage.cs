@@ -16,7 +16,7 @@ namespace Thornswood
     ///     list names must be in the package. A file that does not match is
     ///     refused, as the feed's record sync refuses one (Sync.cs).
     ///   - a file beside Game that the install reads on the first start
-    ///     (config.json, profile\, applied.txt, the source note and the
+    ///     (config.json, profile\, the source note and the
     ///     licence texts, scripts/release/Build-SetupFiles.ps1) must be in the
     ///     signed release's setup-files.&lt;channel&gt;.json the same way, and every file it
     ///     names must be there.
@@ -118,7 +118,7 @@ namespace Thornswood
                         try
                         {
                             e.ExtractToFile(tmp, true);
-                            string why = Signature.Refusal(tmp, expectedSigner, out signerSaid);
+                            string why = SignatureSaid.Refusal(tmp, expectedSigner, name, out signerSaid);
                             if (why.Length > 0) return "carries the program " + name + ", which " + why;
                         }
                         finally

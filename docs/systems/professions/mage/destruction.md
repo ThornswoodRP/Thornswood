@@ -1,9 +1,6 @@
 # Destruction
 
-Fire, frost, and shock. The school places 1 in Potency when you take
-it: +5 spell power, spread across the schools you actually hold. With
-no school, Potency buys nothing. See [Skill tree](../../skill-tree.md)
-and [Magic and the College](../../magic.md).
+Fire, frost, and shock. See [Magic and the College](../../magic.md).
 
 Your rank in Destruction is what caps the list. A point and a spell
 one rank down are the other two gates. Apprentice and Adept both sit

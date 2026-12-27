@@ -82,7 +82,7 @@ function Gb($b) { return [math]::Round($b / 1GB, 2) }
 
 # The repository's local\backups since 5 October, where Backup-Server.ps1
 # puts its zips (Patrick: Thornswood work on One lives only in the
-# repository and the vault).
+# repository).
 if (-not $BackupDir) {
   $BackupDir = [string](& (Join-Path $Here '..\release\Where.ps1') Backups)
 }

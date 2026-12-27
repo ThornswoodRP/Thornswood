@@ -90,11 +90,13 @@ bot/tests/test-5199-pr-tasks.py fails when the two stop matching.
                                         from GitHub; with neither, the body in
                                         PR_BODY
     python bot/pr_tasks.py --file x.md  the body in a file
+    python bot/pr_tasks.py --file x.md --fork
+                                        an engine fork pull request's body: its
+                                        Thornswood blocks, as the pin carries them
 
-A pull_request run checks the body its own event carries (#5900): the
-workflow's concurrency group cancels it when a newer event on the pull
-request arrives, so that is the body as it is now, and reading it back from
-GitHub only added a read that could fail. When GitHub answered that read
+A pull_request run checks the body its own event carries (#5900). Edits
+start independent checks (#10239). Reading the body back from GitHub on
+every first attempt added a read that could fail. When GitHub answered that read
 with a 503, the check failed the pull request, and as the newest run on the
 head it stood over an earlier run that had passed. A re-run, the merge queue
 and a run started by hand read the body from GitHub, since their event
@@ -110,6 +112,7 @@ import json
 import os
 import re
 import sys
+import time
 import types
 import urllib.error
 import urllib.parse
@@ -532,13 +535,20 @@ def _get(token, path):
         headers={'Authorization': 'Bearer ' + token,
                  'Accept': 'application/vnd.github+json',
                  'X-GitHub-Api-Version': '2022-11-28'})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.loads(r.read().decode('utf-8'))
-    except urllib.error.HTTPError as e:
-        if e.code in (404, 410):
-            return None
-        raise
+    # #10014: GitHub may be briefly unavailable while reading a named
+    # issue. Retry only the interrupted GET. A final error still fails the
+    # check and a missing issue still has its usual meaning.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            e.close()
+            if e.code in (404, 410):
+                return None
+            if e.code != 503 or attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
 
 
 def github_reader(repo, token):
@@ -619,9 +629,8 @@ def _event_pr_head(repo, number, body):
 def from_event():
     """Whether this run checks the body its pull_request event carries
        (PR_EVENT_BODY) rather than reading it from GitHub (#5900). Only a
-       pull_request run's first attempt: the workflow's concurrency group
-       cancels it when a newer event on the pull request arrives, so its
-       event's body is the body as it is now. A re-run keeps its first
+       pull_request run's first attempt uses that event's snapshot. Each
+       edit starts its own run (#10239). A re-run keeps its first
        attempt's event, which an edit since may have left behind, and the
        merge queue and a run by hand carry no body; each of those reads it
        from GitHub, and fails closed when it cannot."""
@@ -630,6 +639,42 @@ def from_event():
     if 'PR_EVENT_BODY' not in os.environ:
         return False
     return (os.environ.get('GITHUB_RUN_ATTEMPT', '').strip() or '1') == '1'
+
+
+# A fork pull request's blocks (#9018). The engine fork names its issues here
+# as "Thornswood #N" or "ThornswoodRP/Thornswood#N", and the engine pin turns
+# each "Test task for Thornswood #N:" and "Known issue for Thornswood #N:"
+# block into this repository's shape (Get-EnginePinNotes in
+# scripts/release/EnginePin.ps1: a block ends at the next block, a heading,
+# a "---" line or an emoji line). The fork's own body check runs this with
+# --fork, so a block that breaks a rule is refused in the fork pull request
+# while its author is there, not first at the pin, where one bad block holds
+# every fix the pin carries. FORK_BLOCK is EnginePin.ps1's $EnginePinBlockName.
+FORK_BLOCK = r'(?:[\w.-]+/)?Thornswood\s*#(\d+)'
+
+
+def fork_blocks(body):
+    """The Test task and Known issue blocks of a fork pull request's body,
+       in the shape the engine pin gives them here, joined by a blank line."""
+    head = re.compile(r'^\s*(Test task|Known issue) for ' + FORK_BLOCK + r'\s*:\s*(.+?)\s*$')
+    end = re.compile(r'^\s*(?:#{1,6}\s|---\s*$|[\U00010000-\U0010ffff])')
+    blocks, cur = [], None
+    for line in body.replace('\r\n', '\n').split('\n'):
+        m = head.match(line)
+        if m:
+            if cur:
+                blocks.append('\n'.join(cur).rstrip())
+            cur = ['%s for #%s: %s' % (m.group(1), m.group(2), m.group(3))]
+            continue
+        if cur and end.match(line):
+            blocks.append('\n'.join(cur).rstrip())
+            cur = None
+            continue
+        if cur is not None:
+            cur.append(line)
+    if cur:
+        blocks.append('\n'.join(cur).rstrip())
+    return '\n\n'.join(blocks)
 
 
 def main(argv):
@@ -666,6 +711,12 @@ def main(argv):
         pr_number = m.group(1) if m else ''
     else:
         body = os.environ.get('PR_BODY', '')
+    if '--fork' in argv:
+        # A fork pull request (#9018): its blocks as the pin carries them,
+        # held to the rules the pin's check holds them to, filters included.
+        code = _report(fork_blocks(body), github_reader(repo, token) if token and repo else None,
+                       '', require_filters=True)
+        return 1 if code else 0
     if from_event() and '--file' not in argv:
         # The title the event carries, and no read of GitHub (#5900); the
         # commits are read in the merge queue, which reads it all.
