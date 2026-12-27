@@ -24,13 +24,13 @@
     return K.sheet(r.name, r.where, [
       K.pairs([['Held by', nobody(r.by)], ['Rent', r.rent ? K.number(r.rent) + ' gold every 7 days' : el('span', 'faint', 'none')], r.rent && r.due ? ['Next due in', K.left(r.due, 'due now')] : null]),
       r.stall ? K.line(K.staffHas('claims') ? K.press('End it on Claims, Stalls', function () { K.staffOpen('claims', {kind: 'stalls', id: r.id.slice(6)}, {find: '', hold: ''}); }) : null) : null,
-      r.by && !r.stall ? K.line(me.field('rent', 'Gold', 80), el('span', 'dim', 'gold every 7 days'), K.press('Set rent', function () {
+      r.mine ? el('span', 'dim', 'Another officer sets your rent.') : r.by && !r.stall ? K.line(me.field('rent', 'Gold', 80), el('span', 'dim', 'gold every 7 days'), K.press('Set rent', function () {
         var n = Number(me.typed.rent);
         if (!me.typed.rent || !Number.isSafeInteger(n) || n < 1) { me.no('Rent is a whole number of gold.'); return; }
         rent(n, 'Change the rent on ' + r.name + ' to ' + K.number(n) + ' gold');
       }, 'primary'), r.rent ? K.press('No rent', function () { rent(0, 'Take the rent off ' + r.name); }) : null) : null,
       r.stall ? null : [el('div', 'lbl', 'Owed here'), r.owing.length ? K.table(['Who', 'Owed', {end: true, words: ''}], r.owing.map(function (x) {
-        return [x.name, K.number(x.owed) + ' gold', [
+        return [x.name, K.number(x.owed) + ' gold', x.mine ? el('span', 'dim', 'Another officer handles your debt.') : [
           K.press('Rent paid', function () { K.officeSay('/rent building ' + r.id + ' paid ' + x.pid + ' ' + x.owed); }),
           K.press('Forgive the debt', function () { me.why('Forgive ' + x.name + ' ' + K.number(x.owed) + ' gold on ' + r.name, 'forgive', {id: r.id, pid: x.pid}); }, 'bad')
         ]];

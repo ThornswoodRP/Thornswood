@@ -701,6 +701,13 @@ def cap_bucket(row):
 
 
 def assign_caps(rows, quest_targets=()):
+    # Bronze Water Cave (#9580). Both adjacent placements in the copy
+    # carry the boss flag. Keep just one so only one kill unlocks the chest.
+    for row in rows:
+        if row['ref'] == '2a405e:Thornswood-Content.esp':
+            if row['cell'] != '2a4000:Thornswood-Content.esp' or row['base'] != '23abb:Skyrim.esm':
+                raise ValueError('Bronze Water Cave tier 2 second troll placement changed')
+            row.update(keep=False, reason='Bronze Water Cave tier 2 has one frost troll')
     counts = collections.Counter()
     def quest(row):
         return row['ref'] in quest_targets

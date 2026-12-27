@@ -93,7 +93,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                // Who owes rent at the door, and Rent paid (#3893, #3895).
                'rentOwing', 'rentPaid', 'arrearsRow', 'arrearsAdd', 'arrearsPay', 'boxLog', 'dropboxOf',
                // A claim ending keeps what was owed (#3950).
-               'countRent', 'keepOwed',
+               'countRent', 'keepOwed', 'ownRent',
                // Where each board and the one looking stands, and what a post costs, on the Notice boards page.
                'storagePlace', 'boardFacing', 'standsNow', 'boardFeeNow', 'boardFee', 'settledByName'];
 const lifted = {};
