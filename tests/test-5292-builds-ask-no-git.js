@@ -1,0 +1,160 @@
+'use strict';
+/*
+  test-5292-builds-ask-no-git.js
+
+      node tests/test-5292-builds-ask-no-git.js
+
+  Issue #5292. A pull request that changed only the bot, PR #9415, started
+  four Windows gate shares (run 50581959795): 66 harnesses, every one of them
+  "always" in the gate map, none reached by the change. Most said "asks git
+  about the tree (.git/info/exclude)": they build launcher code through
+  tests/Launcher-Csc.ps1, tests/launcher-csc.js or tests/voice-launcher.js,
+  each a dotnet build of a project inside the checkout, and the .NET SDK's
+  Source Link asks git about that checkout (the commit, and its ignore rules
+  for EmbedUntrackedSources). Nothing a harness checks rests on that answer,
+  but the gate map cannot clear a harness that asks git, so each of them ran
+  on Windows for every change, a docs-only one too.
+
+  This holds every harness build in those three helpers to no question to
+  git (EnableSourceControlManagerQueries false):
+
+    1. tests/launcher-csc.js build() writes it into the project it builds,
+       and buildProject() passes it to dotnet;
+    2. tests/Launcher-Csc.ps1 Build-LauncherCode does the same in the
+       project it builds, run in pwsh with a stand-in dotnet first on PATH,
+       and Build-LauncherProject passes it;
+    3. tests/voice-launcher.js passes it to its dotnet build.
+
+  The stand-in dotnet refuses every build, so nothing is built and nothing
+  in out/ is touched; a build each run is told apart by a source of its own,
+  so no cached build can stand in for the one asked. Writes only under its
+  own temp folder. Never connects to anything.
+*/
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cp = require('child_process');
+const crypto = require('crypto');
+
+const REPO = path.join(__dirname, '..');
+const OFF = '<EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>';
+const FLAG = '-p:EnableSourceControlManagerQueries=false';
+const onWindows = process.platform === 'win32';
+
+let pass = 0, fail = 0;
+function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
+
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-5292-'));
+const bin = path.join(work, 'bin');
+fs.mkdirSync(bin);
+const calls = path.join(work, 'calls.jsonl');
+
+// The stand-in dotnet: keeps each call's arguments and, for a build of a
+// project, that project's text; answers --info with a RID; refuses the rest.
+const capture = path.join(bin, 'capture.js');
+fs.writeFileSync(capture, [
+  "const fs = require('fs');",
+  'const a = process.argv.slice(2);',
+  "const proj = a[0] === 'build' && /\\.csproj$/i.test(a[1] || '') && fs.existsSync(a[1]) ? fs.readFileSync(a[1], 'utf8') : null;",
+  "fs.appendFileSync(process.env.TS5292_CALLS, JSON.stringify({ args: a, proj: proj }) + '\\n');",
+  "if (a[0] === '--info') { console.log(' RID:         ' + (process.platform === 'win32' ? 'win-x64' : 'linux-x64')); process.exitCode = 0; }",
+  "else { console.log('stand-in dotnet: no build here'); process.exitCode = 1; }",
+].join('\n') + '\n');
+if (onWindows) {
+  fs.writeFileSync(path.join(bin, 'dotnet.cmd'), '@"' + process.execPath + '" "' + capture + '" %*\r\n');
+} else {
+  fs.writeFileSync(path.join(bin, 'dotnet'), '#!/bin/sh\nexec "' + process.execPath + '" "' + capture + '" "$@"\n', { mode: 0o755 });
+}
+function taken() {
+  if (!fs.existsSync(calls)) { return []; }
+  return fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+function builds() { return taken().filter((c) => c.args[0] === 'build'); }
+function fresh() { fs.rmSync(calls, { force: true }); }
+const env = Object.assign({}, process.env, { TS5292_CALLS: calls, PATH: bin + path.delimiter + (process.env.PATH || '') });
+
+try {
+  // ---- 1. launcher-csc.js ---------------------------------------------------
+  // Its own spawnSync is the one this process has, so the stand-in is run
+  // through it with the stand-in's environment.
+  const real = cp.spawnSync;
+  cp.spawnSync = (exe, args, opts) => real(process.execPath, [capture].concat(args || []), Object.assign({}, opts || {}, { env: env, encoding: 'utf8' }));
+  const pathWas = process.env.PATH;
+  // findDotnet looks for the file by name on PATH: dotnet beside it here,
+  // dotnet.exe on Windows, made for this part alone (pwsh below would take
+  // an empty dotnet.exe before dotnet.cmd).
+  const exeName = path.join(bin, 'dotnet.exe');
+  if (onWindows) { fs.writeFileSync(exeName, ''); }
+  process.env.PATH = bin + path.delimiter + (pathWas || '');
+  process.env.TS5292_CALLS = calls;
+  let lc = null;
+  try { lc = require('./launcher-csc'); } catch (e) { console.log('      ' + e.message); }
+  yes('launcher-csc.js loads and finds the stand-in dotnet', !!lc && !!lc.dotnet);
+  if (lc && lc.dotnet) {
+    fresh();
+    const tag = crypto.randomBytes(8).toString('hex');
+    let said = '';
+    try { lc.build({ sources: ['// ts-5292 ' + tag + '\nnamespace Thornswood { public static class Ts5292 { } }\n'] }); } catch (e) { said = e.message; }
+    const b = builds();
+    yes('1. build() ran dotnet build on a project of its own, which the stand-in refused', b.length === 1 && !!b[0].proj && /refused it/.test(said));
+    yes('1. and that project asks git nothing: ' + OFF, b.length === 1 && !!b[0].proj && b[0].proj.indexOf(OFF) >= 0);
+    fresh();
+    const projectDll = (() => { try { return lc.buildProject(); } catch (e) { return null; } })();
+    const p = builds();
+    if (projectDll) {
+      // A build of this state of launcher/app was kept in out/harness by an
+      // earlier harness, so buildProject ran no dotnet: its command is read
+      // from its text instead.
+      const text = fs.readFileSync(path.join(__dirname, 'launcher-csc.js'), 'utf8');
+      const fn = text.slice(text.indexOf('function buildProject('), text.indexOf('function run('));
+      yes('1. buildProject() passes ' + FLAG + ' to dotnet (read from its text: a kept build answered)', fn.indexOf("'" + FLAG + "'") >= 0);
+    } else {
+      yes('1. buildProject() passes ' + FLAG + ' to dotnet build', p.length === 1 && p[0].args.indexOf(FLAG) >= 0);
+    }
+  }
+  cp.spawnSync = real;
+  process.env.PATH = pathWas;
+  fs.rmSync(exeName, { force: true });
+
+  // ---- 2. Launcher-Csc.ps1 --------------------------------------------------
+  const ps = path.join(work, 'drive.ps1');
+  const tag = crypto.randomBytes(8).toString('hex');
+  fs.writeFileSync(ps, [
+    "$ErrorActionPreference = 'Stop'",
+    ". '" + path.join(__dirname, 'Launcher-Csc.ps1').replace(/'/g, "''") + "'",
+    "Write-Host ('DOTNET ' + $LauncherDotnet)",
+    "try { $null = Build-LauncherCode -Source '// ts-5292 " + tag + "' } catch { Write-Host ('REFUSED ' + ($_.Exception.Message -split \"`n\")[0]) }",
+  ].join('\n') + '\n');
+  fresh();
+  let pw = null;
+  for (const exe of ['pwsh', 'pwsh.exe']) {
+    const r = cp.spawnSync(exe, ['-NoProfile', '-NonInteractive', '-File', ps], { encoding: 'utf8', env: env, maxBuffer: 1 << 24 });
+    if (!r.error) { pw = r; break; }
+  }
+  yes('pwsh runs Build-LauncherCode with the stand-in dotnet', !!pw && /^DOTNET .*dotnet/m.test(pw.stdout || '') && /^REFUSED Build-LauncherCode: the \.NET SDK refused it/m.test(pw.stdout || ''));
+  if (pw && pw.status !== 0) { console.log(((pw.stdout || '') + (pw.stderr || '')).trim()); }
+  const c = builds();
+  yes('2. Build-LauncherCode ran dotnet build on a project of its own', c.length === 1 && !!c[0].proj);
+  yes('2. and that project asks git nothing: ' + OFF, c.length === 1 && !!c[0].proj && c[0].proj.indexOf(OFF) >= 0);
+  // Build-LauncherProject is kept by the state of launcher/app, which an
+  // earlier harness may already have built, so its command is read.
+  const pst = fs.readFileSync(path.join(__dirname, 'Launcher-Csc.ps1'), 'utf8');
+  const lp = pst.slice(pst.indexOf('function Build-LauncherProject'), pst.indexOf('function Invoke-LauncherExe'));
+  const line = lp.split('\n').find((l) => /& \$LauncherDotnet build /.test(l)) || '';
+  yes("2. Build-LauncherProject's dotnet build passes " + FLAG, line.indexOf("'" + FLAG + "'") >= 0);
+
+  // ---- 3. voice-launcher.js -------------------------------------------------
+  // Its build is kept in the temp folder by the hash of its sources, so its
+  // command is read from its text, the one dotnet build in it.
+  const vt = fs.readFileSync(path.join(__dirname, 'voice-launcher.js'), 'utf8');
+  const vb = vt.slice(vt.indexOf("cp.spawnSync(dotnet, ['build'"));
+  const va = vb.slice(0, vb.indexOf(']'));
+  yes('3. voice-launcher.js has one dotnet build', (vt.match(/cp\.spawnSync\(dotnet, \['build'/g) || []).length === 1);
+  yes("3. and it passes " + FLAG, va.indexOf("'" + FLAG + "'") >= 0);
+} finally {
+  fs.rmSync(work, { recursive: true, force: true });
+}
+
+console.log('');
+console.log(pass + ' passed, ' + fail + ' failed');
+process.exitCode = fail ? 1 : 0;

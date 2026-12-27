@@ -93,7 +93,7 @@ function recorded(before, did, subject, actor) {
     fs.writeFileSync(path.join(dir, 'refuse.txt'), '');
     const inbox = 'data/for-bot/inbox.json', id = 'opaque-report-fixture';
     write(inbox, [{ id, at: Date.now(), state: 'new', text: 'Private report body' }, { id: 'unrelated', at: Date.now(), state: 'new' }]);
-    for (const [actName, state] of [['dismiss', 'not doing this'], ['reopen', 'new'], ['delete', null]]) {
+    for (const [actName, state] of [['done', 'closed'], ['reopen', 'new'], ['delete', null]]) {
       before = audit().length; result = await act('PUT', '/api/inbox', { id, act: actName, by: 'Forged actor', byId: first, title: 'Forged subject' }, second);
       const saved = read(inbox), row = saved.find(item => item.id === id);
       yes('inbox ' + actName + ' commits only requested row', result.status === 200 && (state === null ? !row : row && row.state === state) && saved.some(item => item.id === 'unrelated'));
@@ -102,7 +102,7 @@ function recorded(before, did, subject, actor) {
       yes('inbox ' + actName + ' repeat adds no success audit', audit().length === before && result.status === (actName === 'delete' ? 404 : 200));
     }
     write(inbox, [{ id, at: Date.now(), state: 'new' }]); before = audit().length;
-    fs.writeFileSync(path.join(dir, 'refuse.txt'), 'inbox.json'); result = await act('PUT', '/api/inbox', { id, act: 'dismiss' });
+    fs.writeFileSync(path.join(dir, 'refuse.txt'), 'inbox.json'); result = await act('PUT', '/api/inbox', { id, act: 'done' });
     yes('refused inbox save keeps old state without audit', result.status === 500 && audit().length === before && read(inbox)[0].state === 'new');
     fs.writeFileSync(path.join(dir, 'refuse.txt'), '');
     const name = '20261125-' + 'a'.repeat(40) + '.log', file = path.join(dir, 'uploads', name);

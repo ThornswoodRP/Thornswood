@@ -43,7 +43,9 @@
        office, ends it: the stall is free, the salt is in Whiterun's drop box
        for her, and the staff log has nothing. She claims it again and Sam
        ends it as staff: one line in the staff log, an eviction, naming the
-       stall. She claims it again and lets it go.
+       stall. She claims it again and lets it go. From the Steward's Door page
+       Hroki sets a stall's rent, gives it and ends its claim by name, standing
+       nowhere near it, and Bob can do none of it.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -279,6 +281,23 @@ yes('H2 Hroki ends it: the stall is free (' + v.said + ')', v.free === true && !
 yes('H2 the salt left on it is in Whiterun\'s drop box for her, and the staff log has nothing',
     boxItems().length === boxWas + 1 && boxItems().slice(-1)[0].baseId === SALT && boxItems().slice(-1)[0].by === 1000 &&
     staffLines().length === 0);
+// The Steward's Door page in the Esc menu names the stall, and Hroki is nowhere near it.
+w.moveTo(HROKI, CITY, AWAY);
+w.say(BOB, '/stall rentby ' + HERS + ' 12');
+yes('H5 Bob cannot set a stall\'s rent by naming it (' + last(BOB) + ')', last(BOB) === 'Only the Steward of its hold can do that.' && !book().rents[HERS]);
+w.say(HROKI, '/stall rentby ' + HERS + ' 12');
+yes('H5 its Steward can, from anywhere (' + last(HROKI) + ')', / pays 12 gold a week\.$/.test(last(HROKI)) && book().rents[HERS] === 12);
+w.say(HROKI, '/stall rentby ' + HERS + ' 1.5');
+yes('H5 a part of a coin is refused (' + last(HROKI) + ')', last(HROKI) === 'Say a whole amount of gold.' && book().rents[HERS] === 12);
+w.say(HROKI, '/stall rentby ' + HERS + ' 0');
+yes('H5 and 0 takes the rent off (' + last(HROKI) + ')', / pays no rent\.$/.test(last(HROKI)) && !book().rents[HERS]);
+w.say(HROKI, '/stall giveby ' + HERS + ' 1001');
+yes('H6 Hroki gives the free stall to Bob (' + last(HROKI) + ')', / is Bob's now\.$/.test(last(HROKI)) && !!book().stalls[HERS]);
+w.say(BOB, '/stall endby ' + HERS);
+yes('H6 Bob cannot end a claim by naming the stall (' + last(BOB) + ')', !!book().stalls[HERS]);
+w.say(HROKI, '/stall endby ' + HERS);
+yes('H6 and Hroki ends it the same way, not as staff (' + last(HROKI) + ')', !book().stalls[HERS] && staffLines().length === 0);
+w.moveTo(HROKI, CITY, at(-40));
 stall(ALICE, 'open ' + HERS);
 giveAlice();
 stall(SAM, 'open ' + HERS);
