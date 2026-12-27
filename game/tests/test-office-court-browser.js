@@ -113,17 +113,17 @@ const expression = C.readText + ';(' + (function (sources) {
 
   // ---- Taxes
   view([court()]); menu.openTab('group-' + KEY + '-taxes');
-  yes('each tax says what staff allow', /0 to 20%/.test(line('Stall sales').textContent) && /0 to 50 gold/.test(line('A farm plot').textContent));
+  yes('the limits staff set are beside the taxes', /Limits staff set/.test(words()) && /Stall sales0 to 20%/.test(words()) && /Buildings, plots0 to 50 gold/.test(words()));
   type('Stall sales', '21'); before = lines.length; press('Save');
   yes('more than staff allow is refused before it is sent', lines.length === before && /Stall sales: 0 to 20\./.test(root.textContent));
   type('Stall sales', '12'); type('A claimed building, a week', '25');
   view([court({ chat: [{ at: now, name: 'x', text: 'y' }] })]);
   yes('a view that arrives leaves what is typed', field('Stall sales').value === '12');
   press('Save');
-  yes('Save sends all four', last() === sent('taxes', { stalls: 12, guild: 5, building: 25, farm: 0 }));
-  yes('the fares say the staff default beside them', /22 gold/.test(line('Carriage, another hold').textContent));
-  type('Ferry', '14'); all('button').filter(function (b) { return b.textContent === 'Save'; })[1].click();
-  yes('and are saved by themselves', last() === sent('fares', [10, 20, 14]));
+  yes('Save sends all four, and no fares when none is changed', last() === sent('taxes', { stalls: 12, guild: 5, building: 25, farm: 0 }) && lines.length === before + 1);
+  yes('the fares say the staff default beside them', /staff default 22/.test(line('Carriage, another hold').textContent));
+  type('Ferry', '14'); before = lines.length; press('Save');
+  yes('and the same Save sends them by themselves', last() === sent('fares', [10, 20, 14]) && lines.length === before + 1);
   yes('who owes is listed', /Nazeem1,250/.test(words()));
   var steward = court(); steward.taxes.set = false; view([steward]);
   yes('a Steward reads the taxes and sets the fares', !all('[aria-label="Stall sales"]').length && !!field('Ferry') && all('button').filter(function (b) { return b.textContent === 'Save'; }).length === 1);
@@ -171,7 +171,7 @@ const expression = C.readText + ';(' + (function (sources) {
   var LIMITS = { stalls: [0, 20], guild: [0, 10], building: [0, 50] };
   menu.setData({ at: 1, tabs: [{ key: 'fee-rules', label: 'Fares and fees', ready: true, via: 'fees' }], feeRules: { fares: [], boards: [], taxes: LIMITS } });
   menu.openTab('fee-rules');
-  type('Stall sales, % most', '15'); all('button').filter(function (b) { return b.textContent === 'Save'; }).pop().click();
+  type('Stall sales, most', '15'); press('Save');
   yes('staff set what a Jarl may tax, with what they saw it was', last() === '/menustaff fees ' + encodeURIComponent(JSON.stringify(['taxes', LIMITS, { stalls: [0, 15], guild: [0, 10], building: [0, 50] }])));
   return results;
 }).toString() + ')(' + JSON.stringify(scripts) + ')';
