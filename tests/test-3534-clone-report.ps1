@@ -36,7 +36,9 @@
        quiet three days, and a finished branch with no worktree goes; one
        with changes nobody committed, one on a branch GitHub still has, a
        branch with no pull request, a detached worktree and the clone stay;
-       an origin that cannot be read stops it; the morning send fetches
+       a worktree git cannot read (#10393) stays, named by the run and by
+       the rules, and the rest goes on; an origin that cannot be read stops
+       it; the morning send fetches
        with --prune and removes before it reports, in the engine fork too,
        and -OutFile removes nothing.
 
@@ -238,6 +240,25 @@ try {
     Yes 'a branch still on GitHub is kept, its pull request closed or not' (@($wtNow | Where-Object { $_ -match 'claude-live' }).Count -eq 1 -and @(G $clone branch --list claude/live).Count -eq 1)
     Yes 'a branch with no pull request is kept' (@(G $clone branch --list claude/local).Count -eq 1)
     Yes 'the detached worktree and the clone itself are kept' (@($wtNow | Where-Object { $_ -match 'scratch' }).Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $clone 'a.txt')))
+    # #10393: finished, and its .git leads nowhere, so git status fails in it.
+    # One finished after it still goes, and the report is still made.
+    foreach ($b in 'claude/broken', 'claude/late') {
+        G $clone branch $b origin/main | Out-Null; G $clone push -q -u origin $b | Out-Null; G $origin branch -D $b | Out-Null
+        G $clone worktree add -q (Join-Path $clone ('worktrees/' + $b.Replace('/', '-'))) $b | Out-Null
+    }
+    G $clone fetch -q --prune origin | Out-Null
+    $brokenGit = Join-Path $clone 'worktrees/claude-broken/.git'
+    $wasGit = [IO.File]::ReadAllText($brokenGit)
+    [IO.File]::WriteAllText($brokenGit, 'gitdir: ../nowhere')
+    $threw = $null
+    try { $res = Remove-FinishedWork $clone @{ 'claude/broken' = $true; 'claude/late' = $true } (Get-LiveHeads $clone) (Get-Date).AddDays(4) } catch { $threw = $_.Exception.Message }
+    Yes 'a finished worktree git cannot read does not stop the run' ($null -eq $threw)
+    Yes '  it is kept, named with what git said' ((Test-Path -LiteralPath $brokenGit) -and @(G $clone branch --list claude/broken).Count -eq 1 -and @($res.Refused | Where-Object { $_ -match 'claude-broken: git could not read it, kept: .*status' }).Count -eq 1)
+    Yes '  and the finished one after it goes' (@($res.Removed | Where-Object { $_ -match 'claude-late on claude/late' }).Count -eq 1)
+    $named = Find-CloneDrift (New-CloneReport $clone | ConvertTo-Json -Depth 8 | ConvertFrom-Json) (Get-Date)
+    Yes '  and the report is made and names it' (@($named['not readable'] | Where-Object { $_ -match 'claude-broken' }).Count -eq 1)
+    [IO.File]::WriteAllText($brokenGit, $wasGit)
+
     $refusedLive = $null
     try { Get-LiveHeads (Join-Path $tmp 'not-a-clone') | Out-Null } catch { $refusedLive = $_.Exception.Message }
     Yes 'origin that cannot be read stops it, never reads as every branch gone' ($null -ne $refusedLive)
