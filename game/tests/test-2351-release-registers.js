@@ -492,6 +492,7 @@ const MERCHANT_START = '(function () {' +
   "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
   "  var api = standInEngine({ getIdFromDesc: function (d) { return parseInt(d, 16); }," +
   "    getNpcAIState: function () { return { isHuman: false }; }," +
+  "    hasForm: function (id) { return id !== 7 && id !== 6; }," +
   "    get: function (id, k) {" +
   "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
   "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +

@@ -168,6 +168,8 @@ function open(dir, opt) {
   const api = standInEngine({
     makeProperty: function () { }, getIdFromDesc: function (d) { return { '9:Skyrim.esm': 9, '8:Skyrim.esm': 8, '7:Skyrim.esm': 7, '6:Skyrim.esm': 6 }[d] || 0; },
     getNpcAIState: function () { return { isHuman: false }; },
+    // Every trader here is in the world, the retired 6 as well.
+    hasForm: function () { return true; },
     get: function (id, k) { return k === 'baseDesc' ? BASE : mirror.get(id); },
     set: function (id, k, v) {
       if (opt.failSet === id) { throw new Error('the copy could not be written'); }

@@ -478,19 +478,17 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   // A trader's own copy, asked of the world. The guild's history names every
   // trader it ever had, and one it no longer places is switched off in the
-  // plugins, so the engine never makes them and says so in its own words
-  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
-  // have no copy to let go: only prepareState and commitState write one, onto
-  // an active trader in the world, and a trader who comes back is given the
-  // ledger's by prepareState before anybody trades with them (#9884). Any
-  // other refusal is thrown on, and stops the part.
+  // plugins, so the engine never makes them. They have no copy to let go:
+  // only prepareState and commitState write one, onto an active trader in
+  // the world, and a trader who comes back is given the ledger's by
+  // prepareState before anybody trades with them (#9884). hasForm asks the
+  // world whether it holds the trader, loading the form as get does, without
+  // the error a get of a missing form writes to the server log: a deleted
+  // character's release asked that of every retired trader, 197 on Dev
+  // (#10195). Any refusal of the get is thrown on, and stops the part.
   function worldCopy(id) {
-    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
-    try {return {inWorld:true,copy:api.get(id,property)};}
-    catch(error) {
-      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
-      throw error;
-    }
+    if(!api.hasForm(id)) return {inWorld:false,copy:undefined};
+    return {inWorld:true,copy:api.get(id,property)};
   }
   function release(who) {
     return mutate(()=>{
