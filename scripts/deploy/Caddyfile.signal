@@ -1,0 +1,89 @@
+# The voice and chat signaling proxy on 44789 (#10224), beside the site's own
+# Caddy (scripts\deploy\Caddyfile) and apart from it: it is reached straight at
+# the box and not through Cloudflare, so a drop there does not cut voice.
+#
+# This is the copy scripts\deploy\Install-SignalProxy.ps1 sends to
+# C:\Thornswood-DevSignal\runtime\Caddyfile, and Check-ProdParity holds the box
+# to it, comments aside. Change it here, never on the box.
+#
+# It passes on one thing for each name, the WebSocket the launcher and the
+# in-game chat open, to the voice service on loopback. Anything else is a 404.
+# The certificates are files, because Caddy cannot ask for them itself from
+# here: nothing reaches this box on 80 or 443. #6574 renews them.
+# The log leaves out headers and the address asked for, which carry the join
+# ticket.
+{
+    admin off
+    persist_config off
+    auto_https disable_redirects
+    storage file_system "C:/Thornswood-DevSignal/runtime/storage"
+    log {
+        output discard
+    }
+    servers {
+        protocols h1
+        max_header_size 16KB
+    }
+}
+https://dev-signal.thornswood.net:44789 {
+    bind 0.0.0.0
+    tls "C:/Thornswood-DevSignal/runtime/tls.crt" "C:/Thornswood-DevSignal/runtime/tls.key"
+    @socket {
+        path /voice-dev/
+        method GET
+        header Upgrade websocket
+    }
+    handle @socket {
+        rewrite * /
+        reverse_proxy 127.0.0.1:7789 {
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+    respond 404
+    log {
+        output file "C:/Thornswood-DevSignal/runtime/logs/access.log" {
+            roll_size 5MiB
+            roll_keep 4
+        }
+        format filter {
+            wrap json
+            fields {
+                request>headers delete
+                request>uri delete
+                resp_headers delete
+            }
+        }
+    }
+}
+https://main-signal.thornswood.net:44789 {
+    bind 0.0.0.0
+    tls "C:/Thornswood-DevSignal/runtime/main-tls.crt" "C:/Thornswood-DevSignal/runtime/main-tls.key"
+    @socket {
+        path /voice/
+        method GET
+        header Upgrade websocket
+    }
+    handle @socket {
+        rewrite * /
+        reverse_proxy 127.0.0.1:7778 {
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+    respond 404
+    log {
+        output file "C:/Thornswood-DevSignal/runtime/logs/main-access.log" {
+            roll_size 5MiB
+            roll_keep 4
+        }
+        format filter {
+            wrap json
+            fields {
+                request>headers delete
+                request>uri delete
+                resp_headers delete
+            }
+        }
+    }
+}

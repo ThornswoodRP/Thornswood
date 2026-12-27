@@ -17,6 +17,13 @@
     },
     {
       "proto": "tcp",
+      "port": 44789,
+      "bind": "public",
+      "process": "caddy",
+      "why": "scripts/deploy/Install-SignalProxy.ps1, the voice and chat signaling proxy, a Caddy of its own that Main and Dev clients connect to straight at the box (#6552, #6565, #10224)"
+    },
+    {
+      "proto": "tcp",
       "port": 22,
       "bind": "public",
       "process": "sshd",
@@ -192,6 +199,14 @@
       "why": "scripts/deploy/Install-Mongo.ps1, MongoDB on 127.0.0.1, which holds the game worlds, from boot as LOCAL SERVICE, Limited, with a SID of its own (#6259, #2578)"
     },
     {
+      "name": "Thornswood Dev Signal",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-SignalProxy.ps1, the signaling proxy on 44789 for Main and Dev voice and chat, from boot as LOCAL SERVICE, Limited, with a SID of its own (#10224, #2578)"
+    },
+    {
       "name": "Thornswood Limited Build",
       "user": "LOCAL SERVICE",
       "comesAndGoes": true,
@@ -330,6 +345,12 @@
       "why": "compared without comment and blank lines: the repository copy carries a comment header the live copy does not need"
     },
     {
+      "live": "C:\\Thornswood-DevSignal\\runtime\\Caddyfile",
+      "repo": "scripts/deploy/Caddyfile.signal",
+      "compare": "config",
+      "why": "the signaling proxy's own Caddyfile (Install-SignalProxy.ps1, #10224), compared without comment and blank lines, as the site's is"
+    },
+    {
       "live": "C:\\Thornswood-Docs\\server.js",
       "repo": "site/server.js",
       "at": "deployed",
@@ -397,6 +418,11 @@
       "rule": "Thornswood Dev resources (TCP)",
       "required": true,
       "why": "dev resources, TCP 7788 (vps-dev-instance.ps1)"
+    },
+    {
+      "rule": "Thornswood Dev Signal TCP 44789",
+      "required": true,
+      "why": "voice and chat signaling for Main and Dev, TCP 44789, for the proxy's own caddy.exe only (Install-SignalProxy.ps1, #10224): clients connect straight to the box"
     },
     {
       "rule": "Thornswood Web 80",

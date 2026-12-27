@@ -1849,6 +1849,37 @@
         "Status": "switch"
       }
     },
+    "Check-SignalProxy": {
+      "script": "scripts/deploy/Install-SignalProxy.ps1",
+      "reads": [
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "fixed": ["-Check", "-NoPause"],
+      "params": {}
+    },
+    "Install-SignalProxy": {
+      "script": "scripts/deploy/Install-SignalProxy.ps1",
+      "reads": [
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 20,
+      "build": true,
+      "fixed": ["-NoPause"],
+      "params": {}
+    },
     "Install-Backup": {
       "script": "scripts/deploy/Install-Backup.ps1",
       "reads": [

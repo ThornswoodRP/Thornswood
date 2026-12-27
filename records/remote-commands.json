@@ -1130,6 +1130,24 @@
                       "reason":  "sends lockAll"
                   },
                   {
+                      "script":  "scripts/deploy/Install-SignalProxy.ps1",
+                      "scope":  "Remote",
+                      "via":  "Invoke-ThornswoodRemote",
+                      "anchor":  "return Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script",
+                      "does":  "sends a script or file for its caller",
+                      "class":  "transport",
+                      "reason":  "carries what its caller hands it; each caller is mapped"
+                  },
+                  {
+                      "script":  "scripts/deploy/Install-SignalProxy.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "$out = @(Remote ($asked",
+                      "does":  "compares the signaling proxy with the repository and, without -Check, installs it: caddy.exe, its Caddyfile, certificates, task and firewall rule",
+                      "class":  "admin",
+                      "reason":  "registers a task and changes the firewall; the gate runs it as Install-SignalProxy, a live verb, and read only as Check-SignalProxy"
+                  },
+                  {
                       "script":  "scripts/deploy/Install-Tunnel.ps1",
                       "scope":  "Remote",
                       "via":  "Invoke-ThornswoodRemote",
