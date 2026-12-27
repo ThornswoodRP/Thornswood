@@ -14,7 +14,9 @@
   Invoke-ThornswoodRemote, which in the real one sends the far side over ssh.
   The stand-in runs the far side's script with this PowerShell, behind
   stand-ins for Get-ScheduledTask and Unregister-ScheduledTask that act out
-  the box a case names and change nothing. For each of the four:
+  the box a case names and change nothing. Refresh-RunnerFirewall.ps1
+  (#4141) takes its task off the same way and is held here with them. For
+  each:
 
     A  a task that is there and comes off: "the task is gone", exit 0, and
        only that task in the root folder was asked to come off;
@@ -110,6 +112,7 @@ function Invoke-ThornswoodRemote {
         'Watch-Services.ps1'   = 'Thornswood Watch'
         'Watch-Load.ps1'       = 'Thornswood Load'
         'Forecast-Storage.ps1' = 'Thornswood Disk History'
+        'Refresh-RunnerFirewall.ps1' = 'Thornswood Runner Firewall'
     }
     foreach ($file in $scripts.Keys) {
         $task = $scripts[$file]

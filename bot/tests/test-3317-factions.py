@@ -9,8 +9,7 @@ Leader giving the member role (q-3317-faction-member-give, A), and every
 faction's 4E 252 entry in lore/factions.md, which he approved the same day.
 Later that day: "Factions are supposed to have their own invidual categories
 like the holds", with "their own announcements, vcs, faction leaderships
-channels", and its own seats channel with the Leader's buttons
-(q-3317-faction-category, C: "One Officer role, not Court and Steward", in a
+channels" (q-3317-faction-category, C: "One Officer role, not Court and Steward", in a
 channel "called leadership since it's not a court"). This proves:
 
   F1 factions.json is the sixteen, and each has a member role (its short
@@ -20,14 +19,13 @@ channel "called leadership since it's not a court"). This proves:
      everybody holding it keeps it; Business Owner is in the plan
   F3 a category per faction, named after it, in the order of factions.json,
      after the Kingdom of Skyrim and before the holds: announcements, chat,
-     leadership, seats, voice; the chat and voice moved from Factions by name; Factions
-     and #seats retired
+     leadership, voice; the chat and voice moved from Factions by name; Factions
+     and every seats channel retired
   F4 a faction's chat and voice: its members, Leader and Officers
      talk; another faction's people, a Playtester, a Moderator and a Jarl get
      nothing; FACTION_STAFF talks; @everyone sees none
   F5 announcements: members read, the Leader, Officers and council post;
-     leadership: the Leader and Officers talk, members do not; seats: the
-     Leader and FACTION_STAFF read, members and Officers see nothing
+     leadership: the Leader and Officers talk, members do not
   F6 lore/factions.md has an entry for every faction, by its short name
 
 Apply-Discord.py is imported for real, under another name, so its __main__
@@ -162,12 +160,14 @@ for f in SIXTEEN:
     want = [('text', slug + '-announcements', 'factionread', f, None),
             ('text', slug, 'faction', f, (('Factions', slug),)),
             ('text', slug + '-leadership', 'factionlead', f, None),
-            ('text', slug + '-seats', 'factionseats', f, None),
             ('voice', f, 'faction', f, (('Factions', f),))]
     if got != want:
         bad.append(f)
-yes('F3 each: announcements, chat, leadership, seats, voice; the chat and voice moved from Factions by name'
+yes('F3 each: announcements, chat, leadership, voice; the chat and voice moved from Factions by name'
     + (': not ' + ', '.join(bad) if bad else ''), not bad)
+yes('F3 the seats channels the Leaders\' buttons were in are retired, and planned nowhere',
+    all(B.faction_slug(f) + '-seats' in B.RETIRED for f in SIXTEEN)
+    and not any(s['name'].endswith('-seats') for _, specs in B.PLAN for s in specs))
 yes('F3 the channel names are plain: #companions, #free-skyrim-trading-company',
     B.faction_slug('The Companions') == 'companions'
     and B.faction_slug('Free Skyrim Trading Company') == 'free-skyrim-trading-company')
@@ -209,14 +209,6 @@ lead = places['companions-leadership']
 yes('F5 #companions-leadership: the Leader and Officers talk, the members see nothing',
     all(can(lead, n) == 'talk' for n in ('Companions Leader', 'Companions Officer'))
     and can(lead, 'Companions') is None and can(lead, 'Thalmor Officer') is None)
-seats = places['companions-seats']
-yes('F5 #companions-seats: the Leader and FACTION_STAFF see the panel',
-    all(can(seats, n) is not None for n in ('Companions Leader',) + B.FACTION_STAFF))
-yes('F5 #companions-seats: the members, Officers and other Leaders see nothing',
-    all(can(seats, n) is None for n in ('Companions', 'Companions Officer',
-                                         'Thalmor Leader')))
-yes('F5 #companions-seats: the Leader reads and does not talk; the buttons need no more',
-    can(seats, 'Companions Leader') == 'read')
 
 # ------------------------------------------------------------------ F6 --
 missing = [m for m in B.FACTION_MEMBERS if m not in lore]

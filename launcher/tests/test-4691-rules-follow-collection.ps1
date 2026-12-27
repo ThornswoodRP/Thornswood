@@ -73,7 +73,7 @@ Yes ('records\collection.json lists the collection''s mods ({0})' -f $modIds.Cou
 $p = Problems $enforce
 Yes 'every rule names a mod in the collection, or is for a file the client build ships' ($p.Count -eq 0)
 foreach ($x in $p) { Write-Host ('      ' + $x) -ForegroundColor DarkGray }
-Yes '  Open Animation Replacer''s rules name it, 92109' (([regex]::Matches($enforce, 'P\("OpenAnimationReplacer\.ini"\)[^\r\n]*\{ Mod = 92109 \}')).Count -eq 2)
+Yes '  Open Animation Replacer left the collection (#9569), and no rule writes OpenAnimationReplacer.ini' (-not $modIds.ContainsKey(92109) -and $enforce -notmatch 'OpenAnimationReplacer\.ini')
 
 # ---- 3. Skyrim Souls ---------------------------------------------------------------
 Write-Host ''; Write-Host 'Skyrim Souls RE, which revision 2 removed'

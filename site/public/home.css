@@ -9,8 +9,7 @@
   THE FACES ARE IN THIS SHEET, NOT ONE OF THEIR OWN (#4334). They were in
   fonts.css, which every page linked beside this one, and a browser draws
   nothing until every stylesheet in the head is in, so each first paint
-  waited on two sheets for six short rules. The font files themselves are
-  preloaded by home.html. hub.css carries the same six rules for the hub,
+  waited on two sheets for six short rules. hub.css carries the same six rules for the hub,
   word for word, and site\tests\test-4334-one-stylesheet.js holds them equal.
 
   The two faces the site is set in, served from this site.
@@ -40,6 +39,7 @@
   family's copyright is served beside them, as cinzel-OFL.txt and
   spectral-OFL.txt (#421).
 */
+/* shared: this block is in home.css and in hub.css, word for word (#4334). */
 @font-face {
   font-family: 'Cinzel';
   font-style: normal;
@@ -82,31 +82,54 @@
   font-display: swap;
   src: url(/spectral-400-italic.woff2) format('woff2');
 }
+/*
+  THE LOOK (round seven, #9206). Deep pine and gilt, an editorial page: the
+  headings in Palatino, the words in the system's own sans, one column 80rem
+  wide. The hub wears the same colours (hub.css); the launcher and the
+  installer do not, on purpose.
+
+  Spectral stands in for Palatino where a machine has none (Android, most
+  Linux), which is why its faces are still here.
+*/
 :root{
-  --night:#0B0E0A;      /* the ground, colder and darker than the app */
-  --stone:#14180F;
-  --iron:#1D2318;
-  --edge:#2B3323;
-  --edge2:#3D4733;
-  --page:#E4E7DA;       /* not white. nothing here is white */
-  --quiet:#96A084;
-  --faint:#7A8568;
-  --gold:#C9A24B;
-  --gold-hot:#E4BE66;
-  --ember:#B4512C;
-  --serif:Spectral,Georgia,"Times New Roman",serif;
-  --carve:Cinzel,Spectral,Georgia,serif;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  color-scheme:dark;
+  --pine:#0c140f;--pine2:#111c15;--pine3:#17261c;
+  --gold:#c9a24b;--gold-hot:#e4be66;--acc:#d9b765;
+  --text:#dde3d5;--bright:#f3f1e6;
+  --muted:rgba(221,227,213,.78);--dim:rgba(221,227,213,.7);--faint:rgba(221,227,213,.62);
+  --line:rgba(201,162,75,.24);--line2:rgba(221,227,213,.09);--edge:rgba(221,227,213,.34);
+  --accline:rgba(201,162,75,.5);--accsoft:rgba(201,162,75,.12);
+  --card:rgba(255,255,255,.025);--ok:#9fcf92;--bad:#e9a27a;
+  --carve:"Palatino Linotype",Palatino,"Book Antiqua",Spectral,Georgia,serif;
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  --t-note:.9375rem;--t-small:1rem;--t-ui:1.0625rem;--t-body:1.125rem;--t-name:1.1875rem;--t-lead:1.25rem;
+  --t-item:1.3125rem;--t-h3:1.5rem;--t-h2:2rem;--t-step:2.25rem;--t-hub:2.375rem;--t-h1n:2.375rem;--t-h1:3.25rem;
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;min-width:0}
+/* EVERY SIZE IS IN REM (#10139), so the site follows the text size somebody
+   set in their browser: --t-* above is the one scale the text is written in,
+   and the spacing and the columns grow with it. Lines, corners and shadows
+   stay in pixels. The page widths a layout changes at are in em, which is the
+   browser's own size too, so big text gets the narrow layout and is not cut.
+   A wide window is a bigger page and not wider margins: the whole scale
+   steps up there, still off the browser's own size. */
+@media(min-width:108em){html{font-size:112.5%}}
+@media(min-width:140em){html{font-size:125%}}
 /* Smooth in-page scrolling only for a visitor who has not asked for less
    motion (#4127); the hero and the slideshow already keep to that. */
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-body{margin:0;background:var(--night);color:var(--page);
-  font:400 17px/1.7 var(--serif);overflow-x:hidden;
-  -webkit-font-smoothing:antialiased}
+/* The footer sits at the foot of the window on a short page. */
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;
+  background:var(--pine);color:var(--text);font:400 var(--t-body)/1.65 var(--sans);
+  overflow-x:hidden;-webkit-font-smoothing:antialiased}
+main{flex:1;display:block;outline:none}
 img{max-width:100%;height:auto;display:block}
+h1,h2,h3,h4{font-family:var(--carve);font-weight:400;color:var(--bright);margin:0;text-wrap:balance}
+h2{font-size:var(--t-h2);line-height:1.25}
+h3{font-size:var(--t-h3);line-height:1.3}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
 /* A link is underlined (#2768, Patrick's answer on 22 Oct 2026). Gold on the
    grey of running text is told apart by colour alone, which is not enough for
    somebody who cannot see the difference (WCAG 1.4.1, Lighthouse
@@ -114,522 +137,425 @@ img{max-width:100%;height:auto;display:block}
    into any sentence anywhere on the site has one without anybody remembering
    to add it. Menus and buttons are links that do not sit in a sentence, and
    they opt out in the one list below. */
-a{color:var(--gold);text-decoration-line:underline;text-decoration-thickness:1px;
-  text-decoration-color:rgba(201,162,75,.45);text-underline-offset:3px}
-a:hover{color:var(--gold-hot);text-decoration-color:currentColor}
+a{color:var(--gold-hot);text-decoration-line:underline;text-decoration-thickness:1px;
+  text-decoration-color:rgba(228,190,102,.5);text-underline-offset:3px}
+a:hover{color:var(--bright);text-decoration-color:currentColor}
 nav.top a,footer .cols a,.mark,.mobile-cta,.btn,.skip{text-decoration-line:none}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 /* Skip link: first focusable, off-screen until Tab. Gold on night ground. */
-.skip{position:absolute;left:12px;top:12px;z-index:100;padding:10px 14px;
-  background:var(--gold);color:var(--night);font:600 14px/1 var(--sans);
+.skip{position:absolute;left:.875rem;top:.875rem;z-index:100;padding:.875rem 1.125rem;
+  background:var(--gold);color:var(--pine);font:600 var(--t-ui)/1 var(--sans);
   letter-spacing:.04em;
   clip:rect(0 0 0 0);clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
   white-space:nowrap}
 .skip:focus,.skip:focus-visible{clip:auto;clip-path:none;width:auto;height:auto;overflow:visible;
   outline:2px solid var(--gold-hot);outline-offset:3px}
-
-.wrap{width:min(1480px,100% - 48px);margin-inline:auto}
-@media(max-width:560px){ .wrap{width:min(1480px,100% - 32px)} }
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dim{color:var(--dim)}
+.faint{color:var(--faint)}
+.row{display:flex;gap:.875rem;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+/* Words beside a button go on a line of their own before they are squeezed to
+   a word a line. */
+.row > .grow:not(:empty){flex-basis:11rem}
 
 /* ------------------------------------------------------------------ nav -- */
 header{position:sticky;top:0;z-index:40;
   padding-top:env(safe-area-inset-top,0px);
-  background:rgba(11,14,10,.82);backdrop-filter:blur(14px);
-  border-bottom:1px solid var(--edge)}
-header .bar{display:flex;align-items:center;gap:26px;height:64px}
-.mark{display:flex;align-items:center;gap:11px;font:600 19px/1 var(--carve);
-  letter-spacing:.11em;text-transform:uppercase;color:var(--page);white-space:nowrap;
+  background:rgba(12,20,15,.93);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+header .bar{display:flex;align-items:center;gap:clamp(.875rem,1.4vw,1.75rem);height:5.125rem;padding:0 clamp(1.125rem,2.2vw,2.625rem)}
+.mark{display:flex;align-items:center;gap:.875rem;font:400 var(--t-item)/1 var(--carve);
+  letter-spacing:.2em;text-transform:uppercase;color:var(--gold);white-space:nowrap;
   flex-shrink:0}
-.mark img{width:28px;height:28px;border-radius:6px}
-nav.top{display:flex;gap:24px;margin-left:auto;align-items:center}
-nav.top a{font:400 14px/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;
-  color:var(--quiet)}
-nav.top a:hover{color:var(--page)}
-.enter{padding:9px 17px;border:1px solid var(--gold);border-radius:2px;
-  color:var(--gold);font:600 13px/1 var(--sans);letter-spacing:.11em;
-  text-transform:uppercase}
-.enter:hover{background:var(--gold);color:var(--night)}
-.burger{display:none;margin-left:auto;background:none;border:1px solid var(--edge2);
-  color:var(--page);width:44px;height:44px;border-radius:2px;font-size:17px;cursor:pointer}
+.mark:hover{color:var(--gold-hot)}
+.mark img{width:2.75rem;height:2.75rem;border-radius:50%}
+/* The page links in the middle, Download and who is signed in on the right. */
+nav.top{display:flex;flex:1;gap:2px;align-items:center}
+nav.top > a:first-child{margin-left:auto}
+nav.top a{padding:.625rem clamp(.5rem,.6vw,.875rem);font:400 var(--t-note)/1.35 var(--sans);
+  letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;flex-shrink:0;
+  color:var(--muted);border-bottom:1px solid transparent}
+nav.top a:hover{color:var(--bright)}
+nav.top a[aria-current="page"]{color:var(--gold-hot);border-bottom-color:var(--gold)}
+nav.top a[hidden]{display:none}
+nav.top a.enter{margin-left:auto;padding:.75rem 1rem;border:1px solid var(--gold);border-radius:2px;
+  background:linear-gradient(180deg,var(--gold-hot),var(--gold));color:#14100a;
+  font:700 var(--t-note)/1.35 var(--sans);letter-spacing:.1em}
+nav.top a.enter:hover{filter:brightness(1.08);color:#14100a}
+nav.top a.enter[aria-current="page"]{box-shadow:0 0 0 2px rgba(228,190,102,.35)}
+.nav-account{display:flex;align-items:center;gap:.625rem;margin-left:.75rem;white-space:nowrap;
+  font-size:var(--t-small);color:var(--muted)}
+nav.top .nav-account a{padding:.625rem 1.125rem;border:1px solid var(--accline);border-radius:2px;
+  font-size:var(--t-note);letter-spacing:0;text-transform:none;color:var(--text)}
+nav.top .nav-account a:hover{border-color:var(--gold);color:var(--bright)}
+.nav-face{width:2.125rem;height:2.125rem;border-radius:50%;border:1px solid var(--line);flex-shrink:0;
+  display:grid;place-items:center;font:400 var(--t-ui)/1 var(--carve);color:var(--bright);
+  background:linear-gradient(135deg,#6a7a4a,#1d2a1a)}
+.nav-name{max-width:14ch;overflow:hidden;text-overflow:ellipsis}
+/* Just above the fold the ten links, Download, the face and Sign out need the
+   room the names take (#10181): the account's name is only read out there, and
+   below 95em the word beside the badge is too. */
+@media(max-width:108em) and (min-width:85.01em){
+  nav.top > a:not(.enter){letter-spacing:.01em}
+  .nav-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+@media(max-width:95em) and (min-width:85.01em){
+  .mark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+.nav-sign-out{background:none;border:0;padding:.5rem 0;color:var(--gold-hot);cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px}
+.nav-sign-out:hover{color:var(--bright)}
+.burger{display:none;margin-left:0;flex-shrink:0;background:none;border:1px solid var(--accline);
+  color:var(--bright);width:2.75rem;height:2.75rem;border-radius:2px;font-size:var(--t-item);cursor:pointer}
 .mobile-cta{display:none}
-.hero-motion{margin-top:14px;min-height:44px;background:var(--night);color:var(--gold);
-  border:1px solid var(--gold);padding:8px 12px;cursor:pointer;font:13px/1.4 var(--sans)}
-/* The motion button keeps its box from the first paint (#4333). It goes out
-   with the hidden attribute, which the browser's own stylesheet makes
-   display:none, so it took no room until home.js cleared it after load, and
-   on a phone the hero then grew by the button's height and pushed the page
-   down. Hidden, it is now only unseen: the same box, no paint, no focus and
-   nothing for a screen reader, and clearing hidden changes nothing but that. */
-.hero-motion[hidden]{display:inline-block;visibility:hidden}
-.breadcrumbs{padding-top:24px;font:14px/1.6 var(--sans);color:var(--quiet)}
-.breadcrumbs ol{display:flex;flex-wrap:wrap;gap:12px;list-style:none;margin:0;padding:0}
-.breadcrumbs li+li::before{content:'/';margin-right:12px}
-/* The menu folds into the burger at 1080 and under, not 900: the name (210
-   wide, never squeezed) and the eight links need about 1050 across, and below
-   that the bar shrank the name into RULES and pushed Discord and Download off
-   the right edge (#3293). home.js narrow() asks the same width. */
-@media(max-width:900px){
-  .mark{font-size:15px;letter-spacing:.04em;gap:7px}
-}
-@media(max-width:1080px){
-  header .bar{gap:12px}
-  .mobile-cta{display:flex;align-items:center;min-height:44px;margin-left:auto;
-    padding:0 10px;border:1px solid var(--gold);font:600 13px/1 var(--sans);color:var(--gold)}
-  .burger{margin-left:0;flex-shrink:0}
-}
-/* Keep anchor destinations visible below the sticky header. */
-[id]{scroll-margin-top:100px}
-@media(max-width:1080px){
-  nav.top{position:fixed;inset:calc(64px + env(safe-area-inset-top,0px)) 0 auto 0;
-    flex-direction:column;align-items:stretch;gap:0;background:var(--stone);
-    border-bottom:1px solid var(--edge);margin:0;padding:6px 0 14px}
-  nav.top[hidden]{display:none}
-  nav.top a{padding:14px 24px;font-size:15px}
-  nav.top .enter{margin:10px 24px 0;text-align:center}
+/* The menu folds into the burger at 85em and under: the name (never
+   squeezed), the eight links, Download and Sign out need about 1350 pixels
+   across at the usual text size, and below that the bar shrank the name into RULES
+   and pushed Download off the right edge (#3293). home.js narrow() asks the
+   same width. */
+@media(max-width:85em){
+  .mobile-cta{display:flex;flex-shrink:0;align-items:center;min-height:2.75rem;margin-left:auto;
+    padding:0 1.125rem;border:1px solid var(--gold);border-radius:2px;color:#14100a;
+    background:linear-gradient(180deg,var(--gold-hot),var(--gold));
+    font:700 var(--t-note)/1 var(--sans);letter-spacing:.12em;text-transform:uppercase}
+  .mobile-cta:hover{color:#14100a}
   .burger{display:block}
+  nav.top{position:fixed;inset:calc(5.125rem + env(safe-area-inset-top,0px)) 0 auto 0;
+    flex-direction:column;align-items:stretch;gap:0;background:var(--pine2);
+    border-bottom:1px solid var(--line);margin:0;padding:.5rem 0 1.125rem;
+    max-height:calc(100dvh - 5.125rem);overflow-y:auto}
+  nav.top[hidden]{display:none}
+  nav.top > a:first-child{margin-left:0}
+  nav.top a{padding:1.125rem 1.5rem;font-size:var(--t-ui);letter-spacing:.12em;border-bottom:0}
+  nav.top a.enter{margin:.875rem 1.5rem 0;text-align:center}
+  .nav-account{margin:1rem 1.5rem 0}
+  nav.top .nav-account a{flex:1;text-align:center;padding:.875rem 1.125rem}
+  .nav-sign-out{margin-left:auto;min-height:2.75rem}
 }
+@media(max-width:42em){
+  header .bar{gap:.625rem;padding:0 1.125rem}
+  .mark{font-size:var(--t-small);letter-spacing:.02em;gap:.5rem}
+  .mark img{width:2rem;height:2rem}
+  .mobile-cta{padding:0 .625rem;letter-spacing:.02em}
+}
+/* On the narrowest phones, and with very large text, Download is in the menu
+   and not cut in half beside the name. */
+@media(max-width:23.5em){ .mobile-cta{display:none} .burger{margin-left:auto} }
+@media(max-width:17em){ .mark{font-size:5.2vw} .mark img{width:9vw;height:9vw} }
+/* Keep anchor destinations visible below the sticky header. */
+[id]{scroll-margin-top:6.75rem}
 
-/* --------------------------------------------------------------- notice -- */
-/* Above the fold and above the hero, because "you cannot just join" is the
-   single most useful thing to know before reading any of the rest. */
-.notice{background:linear-gradient(90deg,rgba(180,81,44,.20),rgba(180,81,44,.09));
-  border-bottom:1px solid rgba(201,162,75,.30);font:400 14.5px/1.55 var(--sans);
-  color:var(--page)}
-.notice .wrap{padding:13px 0}
-.notice b{color:var(--gold-hot);font-weight:600}
-.notice a{margin-left:8px;white-space:nowrap}
-@media(max-width:560px){ .notice{font-size:13.5px} }
+/* ----------------------------------------------------- buttons, boxes --- */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.375rem 1.75rem;text-align:center;
+  border:1px solid var(--accline);border-radius:2px;background:rgba(12,20,15,.5);color:var(--bright);
+  font:400 var(--t-note)/1.3 var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.btn:hover{border-color:var(--gold);color:var(--bright)}
+.btn.first{background:linear-gradient(180deg,var(--gold-hot),var(--gold));border-color:var(--gold);
+  color:#14100a;font-weight:700}
+.btn.first:hover{filter:brightness(1.08);color:#14100a}
+.btn:disabled{opacity:.5;cursor:default;filter:none}
+.btn[hidden]{display:none}
+/* Discord's own blue on its own button, as on every site that has one. */
+.btn.dsc{background:#5865f2;border-color:#5865f2;color:#fff;border-radius:4px;font-weight:600;
+  font-size:var(--t-ui);letter-spacing:0;text-transform:none}
+.btn.dsc:hover{background:#4752c4;border-color:#4752c4;color:#fff}
+/* A button that reads as a link, in a row or a card. */
+.lnk{background:none;border:0;padding:.25rem 0;color:var(--gold-hot);cursor:pointer;text-align:left;
+  text-decoration:underline;text-underline-offset:3px}
+.lnk:hover{color:var(--bright)}
+.in{min-height:2.625rem;border:1px solid var(--edge);border-radius:3px;background:rgba(0,0,0,.35);
+  color:var(--bright);padding:.375rem .875rem;font-size:var(--t-ui)}
+.in::placeholder{color:var(--dim);opacity:1}
+.in:focus{outline:2px solid var(--gold);outline-offset:1px}
+@media(min-width:46em){ .find{width:22.5rem;align-self:flex-start} }
+textarea.in{min-height:8.25rem;padding:.625rem .875rem;resize:vertical;line-height:1.5}
+select.in{padding-right:.5rem;background:#0a110d}
+.lbl{font-size:var(--t-note);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tag{display:inline-block;font-size:var(--t-note);line-height:1.6;padding:1px .75rem;border-radius:999px;
+  background:var(--accsoft);color:var(--text)}
+.said{color:var(--ok)}
+.said.bad{color:var(--bad)}
+
+/* A popup, a dialog element, so Escape, the focus and the page under it are
+   the browser's to keep. */
+dialog.sheet{width:min(48rem,100% - 2.375rem);max-height:90vh;padding:1.5rem 1.625rem;overflow:auto;
+  border:1px solid var(--accline);border-radius:3px;background:var(--pine2);color:var(--text)}
+dialog.sheet[open]{display:flex;flex-direction:column;gap:1rem}
+dialog.sheet::backdrop{background:rgba(0,0,0,.65)}
+dialog.sheet h2{font-size:var(--t-h3)}
+dialog.sheet .full{width:100%;max-height:66vh;object-fit:contain;background:#080e0a}
+dialog.sheet.big{width:min(82.5rem,100% - 2.375rem)}
+
+/* -------------------------------------------------------------- footer --- */
+footer{border-top:1px solid var(--line);background:#080e0a;padding:2.75rem 2.25rem 2.75rem;
+  padding-bottom:calc(2.75rem + env(safe-area-inset-bottom,0px));font-size:var(--t-small)}
+footer .cols{width:min(75.5rem,100%);margin:0 auto;display:grid;
+  grid-template-columns:repeat(4,1fr);gap:1.75rem}
+@media(max-width:67em){ footer .cols{grid-template-columns:1fr 1fr} }
+@media(max-width:42em){ footer{padding-left:1.25rem;padding-right:1.25rem} }
+@media(max-width:17em){ footer .cols{grid-template-columns:1fr} }
+footer h2{font-size:var(--t-name);color:var(--gold);margin-bottom:.75rem;letter-spacing:.16em;text-transform:uppercase}
+footer .cols a{color:var(--muted);display:block;padding:.375rem 0}
+footer .cols a:hover{color:var(--bright)}
+footer .base{width:min(75.5rem,100%);margin:1.75rem auto 0;color:var(--faint);font-size:var(--t-note)}
+/* end of shared */
+
 /* What a Discord sign in that did not finish says, on the page it began on
    (#4406). The line is in the page from the start, empty, so a screen
    reader hears it when home.js fills it; empty, it takes no room. */
-.signin-said{margin-top:14px;padding:12px 16px;border-left:3px solid var(--gold);
-  background:rgba(201,162,75,.08);font:400 15px/1.5 var(--sans)}
+.signin-said{width:min(75.5rem,100% - 3rem);margin:1.375rem auto 0;padding:.875rem 1.125rem;
+  border-left:2px solid var(--gold);background:var(--accsoft)}
 .signin-said:empty{margin-top:0;padding:0;border:0}
 
 /* ----------------------------------------------------------------- hero -- */
 /*
-  The hero is a drawn landscape, not a photograph and not an empty field. Every
-  other server puts a screenshot here; we have none worth using yet and a fake
-  one would be worse than none.
-
-  It was midpoint-displacement ridgelines, an aurora and a hundred and fifty
-  stars, generated once and served as a fifteen kilobyte file. Replaced on 20
-  September with the painted banner, asked for by Patrick, because the same
-  picture now wants to be on the site, the game's main menu and its loading
-  screens, and a generated ridgeline cannot be any of the other two.
-
-  ridge.svg is still in this folder. Putting it back is one line here.
-
-  The loop ships at 1600 by 900, 24 frames a second, 3.1 MB, with its first
-  frame beside it as the still under it (banner-*.webp, #3218). Three times the launcher strip it replaced
-  and two hundred times the ridgeline, which is the price of the picture
-  moving at the size the hero actually is. It is worth not adding a second
-  one.
-*/
-/*
-  Tall enough to show the painting, wide or narrow. The height used to be
-  capped at 780px with the picture pinned to its bottom edge, which on a
-  1920 wide screen showed most of it and on a 3440 wide one scaled the
-  painting to 1935 rows and showed the bottom 780: the lake, and none of the
-  title or the sky. Patrick's ultrawide, 20 September. Now the hero is as
-  tall as the picture's own shape allows (16:9 of the width) up to 84vh, and
-  the crop keeps the top, where the title is painted in.
-
-  The painting carries its own title and emblem, so the crest and the big
-  Thornswood over it went the same day: two titles on one picture. The
-  words sit at the bottom over a dark scrim instead, where they read.
-
-  THE SCRIM RIDES WITH THE WORDS, AND NARROW SCREENS PUT THE WORDS UNDER THE
-  PAINTING (#2767). The scrim was the bottom 64% of the hero, so how dark it
-  was behind the words depended on how tall the hero was next to them: at
-  1366 by 768 the era line sat where it was barely half dark, over the
-  sunset, at 1.9:1. It now hangs from the words themselves (.wrap::before),
-  clear for the 96 pixels above the era line and dark enough under every
-  line of them at any size. On a phone no scrim was enough, because the
-  crop put the painted title behind the pitch (1.0:1 at worst), so below
-  900 pixels the painting is a band of its own, whole, and the words follow
-  it on the page. Patrick's answer on the board, 22 October: below the
-  painting, and readable on desktop too. Measured at 412, 768, 1024, 1366,
-  1920 and 3440 wide with the words hidden: 4.5:1 or better at the worst
-  pixel behind every line.
+  The hero is the painted banner, the same picture the game's main menu and
+  its loading screens use: a 24 second loop at 1600 by 900 with its first
+  frame under it as the still (banner-*.webp, #3218).
 
   THE WORDS ARE UNDER THE PAINTING AT EVERY WIDTH (Patrick, 26 Oct: "the text
-  be covering the logo some"). On a wide screen the words still sat over the
-  painting's foot, and at 1920 by 950 the era line and the pitch covered the
-  bottom of the painted title, its thorns and the purple crest: the words
-  are about 430 pixels tall, and no hero height under the 84vh cap left that
-  much room below the title once the picture was cropped. So the band below
-  900 pixels is the layout everywhere now. The painting is a band of its
-  own, the whole picture (16:9 of the width) when that fits, kept to the top
-  (the title is in its top 42%), no taller than 52vh so the Download button
-  is still on a 1366 by 768 screen, and never under 27vw so the whole title
-  fits in it even on an ultrawide and with the slow drift. Measured at 412,
-  768, 1024, 1366, 1920, 2560 and 3440 wide: the era line starts under the
-  painting every time, and the title's foot is inside it.
+  be covering the logo some"). The painting carries its own title and emblem,
+  so there is no second Thornswood over it and nothing sits on it: the title
+  is in its top 42%, and at 1920 by 950 the era line and the pitch used to
+  cover its thorns. The painting is a band of its own, the whole picture
+  (16:9 of the width) when that fits, kept to the top, never under 27vw so
+  the whole title fits in it even on an ultrawide and with the slow drift,
+  and otherwise no taller than 45vh so the buttons are still on a 1366 by 768
+  screen.
 */
-.hero{position:relative;padding:0 0 56px;text-align:center;overflow:hidden;isolation:isolate}
-.hero > .paint{position:relative;z-index:-2;overflow:hidden;height:min(56.25vw,max(52vh,27vw))}
+.hero{position:relative;overflow:hidden;isolation:isolate}
+.hero > .paint{position:relative;overflow:hidden;height:min(56.25vw,max(45vh,27vw))}
 .hero .art{position:absolute;inset:0;width:100%;height:100%;
   object-fit:cover;object-position:50% 0}
 /* the foot of the painting fades into the page the words are on */
-.hero > .paint::after{content:"";position:absolute;left:0;right:0;bottom:0;height:28%;
-  background:linear-gradient(180deg,rgba(11,14,10,0),var(--night))}
-.hero .wrap{padding-top:22px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* Grain over the whole thing, because a flat gradient reads as a web page and
-   a grained one reads as a place. */
-.hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.42;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='.06'/></svg>")}
-.hero > *{position:relative;z-index:1}
+.hero > .paint::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30%;
+  background:linear-gradient(180deg,rgba(12,20,15,0),var(--pine));pointer-events:none}
+.hero .words{width:min(80rem,100%);margin:0 auto;padding:.5rem 2.25rem 0;
+  display:flex;flex-direction:column;gap:1.125rem}
 /* A video ignores prefers-reduced-motion on its own, so it is stopped in
-   script below and the still under it is what stays on screen. This only covers the
+   script and the still under it is what stays on screen. This only covers the
    slow drift on top of it. */
 @media(prefers-reduced-motion:no-preference){
   .hero .art{animation:drift 60s ease-in-out infinite alternate}
   @keyframes drift{ from{transform:scale(1.04) translateY(0)} to{transform:scale(1.09) translateY(-14px)} }
 }
-h1{font:700 clamp(46px,9vw,92px)/0.97 var(--carve);letter-spacing:.055em;
-  text-transform:uppercase;margin:0;text-wrap:balance;
-  background:linear-gradient(180deg,#F0E6CE 12%,var(--gold) 92%);
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-/* Lighter than the page's own faint, and a solid colour: a see-through one
-   is only as readable as whatever is behind it (#2767). */
-.era{margin:0 auto;font:400 13px/1 var(--sans);letter-spacing:.34em;
-  text-transform:uppercase;color:#DCD2B9;text-shadow:0 1px 10px rgba(0,0,0,.8)}
-.pitch{max-width:30ch;margin:18px auto 0;font:300 clamp(19px,2.3vw,25px)/1.5 var(--serif);
-  color:#F5EEDD;text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.75)}
-.pitch em{font-style:italic;color:var(--gold)}
-.acts{display:flex;gap:13px;justify-content:center;flex-wrap:wrap;margin-top:38px}
-.btn{display:inline-block;padding:15px 34px;border-radius:2px;
-  font:600 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
-  border:1px solid transparent;cursor:pointer}
-.btn.first{background:var(--gold);color:#120F07;
-  box-shadow:0 14px 36px -14px rgba(201,162,75,.6)}
-.btn.first:hover{background:var(--gold-hot);color:#120F07}
-.btn.ghost{background:transparent;border-color:var(--edge2);color:var(--page)}
-.btn.ghost:hover{border-color:var(--gold);color:var(--gold)}
-.live{margin-top:30px;font:400 13px/1 var(--sans);letter-spacing:.1em;
-  text-transform:uppercase;color:rgba(240,230,206,.7);display:flex;gap:9px;
-  align-items:center;justify-content:center;text-shadow:0 1px 8px rgba(0,0,0,.8)}
-.live a{color:inherit;text-decoration-color:currentColor}
-.live a:hover{color:var(--gold)}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--faint)}
-.dot.on{background:#79B05F;box-shadow:0 0 0 4px rgba(121,176,95,.16)}
+.pitch{font:italic 400 var(--t-h3)/1.45 var(--carve);color:var(--text)}
+.chips{display:flex;gap:.625rem;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;font-size:var(--t-note);line-height:1.6;padding:3px 1rem;border-radius:2px;
+  border:1px solid var(--line);background:rgba(12,20,15,.55);color:var(--text)}
+.chip[hidden]{display:none}
+.chip b{color:var(--gold-hot);font-weight:600;margin-right:.35em}
+.dot{width:.625rem;height:.625rem;border-radius:50%;background:var(--faint);margin-right:.625rem}
+.dot.on{background:#8fd07a;box-shadow:0 0 8px #8fd07a}
+/* The motion button keeps its box from the first paint (#4333). It goes out
+   with the hidden attribute, which the browser's own stylesheet makes
+   display:none, so it took no room until home.js cleared it after load, and
+   on a phone the hero then grew by the button's height and pushed the page
+   down. Hidden, it is now only unseen: the same box, no paint, no focus and
+   nothing for a screen reader, and clearing hidden changes nothing but that.
+   It is a small button in the painting's bottom corner, clear of its title. */
+.hero-motion{position:absolute;right:1.125rem;bottom:1.125rem;z-index:2;width:2.75rem;min-height:2.75rem;padding:0;
+  display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;
+  background:rgba(12,20,15,.6);color:var(--bright);cursor:pointer;font:var(--t-note)/1 var(--sans)}
+.hero-motion:hover{border-color:var(--gold)}
+.hero-motion[hidden]{display:grid;visibility:hidden}
 
-/* -------------------------------------------------------------- figures -- */
-.figures{border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);
-  background:var(--stone)}
-.figures .wrap{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
-.figures .fig{padding:30px 22px;text-align:center;border-left:1px solid var(--edge)}
-.figures .fig:first-child{border-left:0}
-.figures b{display:block;font:600 27px/1.1 var(--carve);letter-spacing:.04em;color:var(--gold)}
-.figures span{display:block;margin-top:7px;font:400 12px/1.4 var(--sans);
-  letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
-@media(max-width:640px){
-  .figures .wrap{grid-template-columns:1fr}
-  .figures .fig{border-left:0;border-top:1px solid var(--edge);padding:22px}
-  .figures .fig:first-child{border-top:0}
-  .figures b{font-size:22px}
-}
+/* ------------------------------------------------------------- the page -- */
+/* The front page's column and every other page's. */
+.pgw{width:min(80rem,100%);margin:0 auto;padding:2.75rem 2.25rem 4.875rem;
+  display:flex;flex-direction:column;gap:1.625rem}
+#landing > .pgw{padding-top:2.5rem}
+@media(max-width:42em){ .pgw,#landing > .pgw{padding:2.125rem 1.25rem 2.75rem} .hero .words{padding:.5rem 1.25rem 0} }
+.pgw > h1{font-size:var(--t-h1);letter-spacing:.02em;line-height:1.1;padding-bottom:1.125rem;
+  border-bottom:1px solid var(--line);position:relative}
+.pgw > h1::after{content:"";position:absolute;left:0;bottom:-.3125rem;width:.5rem;height:.5rem;
+  transform:rotate(45deg);background:var(--gold)}
+@media(max-width:42em){ .pgw > h1{font-size:var(--t-h1n)} }
+.pgw > h2{margin-top:1.5rem}
+.pgw > * + .kick,.pgw > * + .shown{margin-top:2rem}
+.pgw > .kick + h2{margin-top:-1rem}
+.kick,h2.kick{font:400 var(--t-note)/1.4 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
 
-/* ---------------------------------------------------------------- bands -- */
-section{padding:86px 0;border-top:1px solid var(--edge)}
-.eyebrow{font:400 12px/1 var(--sans);letter-spacing:.28em;text-transform:uppercase;
-  color:var(--gold);margin-bottom:18px}
-h2{font:600 clamp(28px,4.2vw,42px)/1.15 var(--carve);letter-spacing:.035em;
-  margin:0 0 18px;text-wrap:balance}
-h3{font:600 20px/1.3 var(--carve);letter-spacing:.03em;margin:0 0 9px;color:var(--page)}
-.lede{max-width:62ch;color:var(--quiet);font-size:18px}
-.lede strong{color:var(--page);font-weight:400}
+.band{border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  background:linear-gradient(90deg,transparent,var(--accsoft),transparent);
+  padding:1rem 1.375rem;display:flex;gap:.5rem 1.125rem;align-items:center;justify-content:center;
+  flex-wrap:wrap;text-align:center}
+.band a{white-space:nowrap}
+.band.last{padding:1.5rem;gap:1.125rem 1.5rem}
+.band.last h2{font-size:var(--t-h3)}
 
-.three{display:grid;gap:40px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
-  margin-top:52px}
-.three .num{font:400 12px/1 var(--mono);letter-spacing:.2em;color:var(--faint);
-  margin-bottom:14px}
-.three p{margin:0;color:var(--quiet);font-size:16px}
+.card{border:1px solid var(--line2);border-radius:3px;background:var(--card);
+  padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.625rem}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem}
+.six{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(21rem,100%),1fr));gap:1.375rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start}
+@media(max-width:57em){ .tri,.two{grid-template-columns:1fr} .six{grid-template-columns:1fr} }
+.num{font:400 var(--t-h2)/1.2 var(--carve);color:var(--gold)}
 
-.split{display:grid;gap:60px;grid-template-columns:1fr 1fr;align-items:start}
-@media(max-width:860px){ .split{grid-template-columns:1fr;gap:40px} }
+/* the lore line under The World, picked from lines.md */
+blockquote.chron{margin:1.125rem 0 0;padding:.5rem 0 .5rem 1.375rem;border-left:2px solid var(--gold);
+  font:italic 400 var(--t-lead)/1.5 var(--carve);color:var(--muted)}
+blockquote.chron cite{display:block;margin-top:.5rem;font:400 var(--t-note)/1.4 var(--sans);color:var(--faint)}
+.lately{margin-top:.875rem}
 
-blockquote.chron{margin:0;padding:26px 30px;border-left:2px solid var(--gold);
-  background:linear-gradient(90deg,rgba(201,162,75,.07),transparent 80%);
-  font:300 italic 19px/1.65 var(--serif);color:var(--page)}
-blockquote.chron cite{display:block;margin-top:14px;font:400 12px/1 var(--sans);
-  letter-spacing:.2em;text-transform:uppercase;color:var(--faint);font-style:normal}
+/* A release: its day beside its name, on the front page and on News. */
+.rel{display:grid;grid-template-columns:8.25rem minmax(0,1fr);gap:.375rem 1.5rem;padding:1.125rem 0;
+  border-bottom:1px solid var(--line2)}
+.rel .when{color:var(--gold);font-size:var(--t-note);letter-spacing:.12em;text-transform:uppercase;padding-top:.375rem}
+.rel .what,.rel h2{font:400 var(--t-h3)/1.35 var(--carve);color:var(--bright)}
+.rel ul{margin:.5rem 0 0;padding-left:1.5rem;color:var(--muted)}
+.rel p{color:var(--muted);margin-top:.375rem}
+@media(max-width:42em){ .rel{grid-template-columns:1fr} .rel .when{padding:0} }
+.news-pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18.75rem),1fr));gap:1rem;margin-top:1rem}
+.news-picture{margin:0;max-width:100%;min-width:0}
+.news-picture-image{display:block;width:100%;height:auto}
+.news-picture figcaption{overflow-wrap:anywhere;font-size:var(--t-small);color:var(--dim);padding-top:.5rem}
 
-.feats{display:grid;gap:1px;background:var(--edge);border:1px solid var(--edge);
-  grid-template-columns:repeat(auto-fit,minmax(288px,1fr));margin-top:52px}
-.feat{background:var(--stone);padding:30px 28px 28px;transition:background .16s}
-.feat:hover{background:var(--iron)}
-.feat .glyph{width:26px;height:26px;margin-bottom:16px;color:var(--gold)}
-.feat p{margin:0;color:var(--quiet);font-size:15.5px;line-height:1.65}
+/* ----------------------------------------------------- the written pages -- */
+/* A section folded under its own heading (site/lib/written.js). */
+.folds{display:block}
+details.q{border-bottom:1px solid var(--line2);padding:.875rem 0}
+details.q > summary{cursor:pointer;color:var(--bright);margin-left:1.5rem;list-style-position:outside}
+details.q > summary h2,details.q > summary h3{display:inline;font:400 var(--t-item)/1.5 var(--carve)}
+details.q > summary:hover h2,details.q > summary:hover h3{color:var(--gold-hot)}
+details.q > summary::marker{color:var(--gold)}
+.prose{color:var(--muted);padding:.5rem 0 .375rem 1.5rem;overflow-wrap:break-word}
+.prose > * + *{margin-top:.875rem}
+.prose h3,.prose h4,.prose h5{font-size:var(--t-lead);color:var(--gold-hot);margin-top:1.5rem}
+.prose strong{color:var(--bright);font-weight:600}
+.prose ul,.prose ol{margin-bottom:0;padding-left:1.75rem}
+.prose li + li{margin-top:.375rem}
+.prose blockquote{margin:.875rem 0 0;padding-left:1.125rem;border-left:2px solid var(--gold);font-style:italic}
+.prose hr{border:0;border-top:1px solid var(--line2)}
+.pgw code{font:var(--t-small)/1.5 var(--mono);background:rgba(0,0,0,.35);padding:1px .375rem;border-radius:3px;
+  color:var(--acc);overflow-wrap:anywhere}
+.pgw pre{margin:.875rem 0 0;background:rgba(0,0,0,.4);border:1px solid var(--line2);padding:1rem 1.125rem;
+  overflow-x:auto;border-radius:3px}
+.pgw pre code{background:none;padding:0;color:var(--text);overflow-wrap:normal}
+.tw{overflow-x:auto;max-width:100%}
+.pgw table{width:100%;border-collapse:collapse}
+.pgw th{font-size:var(--t-note);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);
+  text-align:left;padding:0 1.5rem .625rem 0;border-bottom:1px solid var(--line)}
+.pgw td{padding:.75rem 1.5rem .75rem 0;border-bottom:1px solid var(--line2);vertical-align:top;color:var(--muted)}
+.pgw td strong,.pgw td b{color:var(--bright);font-weight:600}
+.pgw td:first-child{white-space:nowrap;color:var(--bright)}
+.prose td:first-child{white-space:normal}
+@media(max-width:42em){ .pgw td:first-child{white-space:normal} }
+/* The two lists of rules: the rule, and what it means when it is opened. */
+.rules{margin:0;padding:0;list-style:none;counter-reset:rule}
+.rules > li{counter-increment:rule;display:grid;grid-template-columns:1.5rem minmax(0,1fr)}
+.rules > li::before{content:counter(rule) ".";color:var(--gold);padding:.5rem 0}
+.rules details > summary{cursor:pointer;padding:.5rem 0;color:var(--text);list-style:none}
+.rules details > summary::-webkit-details-marker{display:none}
+.rules details > summary h3{display:inline;font:inherit;color:inherit}
+.rules details > summary:hover{color:var(--gold-hot)}
+.rules details[open] > summary{color:var(--gold-hot)}
+.rules .prose{padding:2px 0 .875rem}
+.card > .prose{padding:0}
+.pre-wrap{white-space:pre-wrap}
+.nowrap{white-space:nowrap}
+.wrap-anywhere{overflow-wrap:anywhere}
 
-.being-built{margin-top:40px;padding-top:28px;border-top:1px solid var(--edge)}
-.being-built .built-lead{margin:0;max-width:62ch;color:var(--quiet);font-size:15.5px;line-height:1.65}
+/* known issues */
+.issue{border-bottom:1px solid var(--line2)}
+.issue > details > summary,.issue > .line{display:flex;gap:.875rem;align-items:center;padding:1rem 0}
+.issue > details > summary{cursor:pointer;list-style:none}
+.issue > details > summary::-webkit-details-marker{display:none}
+.issue > details > summary::before{content:"";flex:none;border:5px solid transparent;border-left:7px solid var(--gold);
+  border-right:0}
+.issue > details[open] > summary::before{transform:rotate(90deg)}
+.issue h2{flex:1;font:600 var(--t-body)/1.5 var(--sans);color:var(--bright)}
+.issue > details > summary:hover h2{color:var(--gold-hot)}
+.issue .prose{padding:0 0 1.125rem}
 
-.steps{counter-reset:s;margin-top:48px;border-top:1px solid var(--edge)}
-/* 34px of top margin was right when this sat on its own above the steps.
-   Inside one it only has to clear the paragraph it follows. */
-.grab{margin:18px 0 2px}
-.grab .btn{margin:0}
-.grab .also{margin:16px 0 0;max-width:56ch;font:400 15px/1.65 var(--serif,var(--carve));
-  color:var(--page)}
-.grab .faintly{margin-top:6px;font-size:13px;color:var(--faint)}
-.step{counter-increment:s;display:grid;grid-template-columns:70px 1fr;gap:26px;
-  padding:30px 0;border-bottom:1px solid var(--edge);align-items:start}
-.step::before{content:counter(s,decimal-leading-zero);
-  font:400 26px/1 var(--carve);color:var(--gold);letter-spacing:.04em}
-.step p{margin:7px 0 0;color:var(--quiet);font-size:16px}
-@media(max-width:560px){ .step{grid-template-columns:44px 1fr;gap:16px} }
+/* roadmap */
+.lane{display:flex;flex-direction:column;gap:.875rem}
+.lane .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(18rem,100%),1fr));gap:.875rem}
+.lane .r{border-left:2px solid var(--gold);background:var(--card);padding:.875rem 1.125rem}
+.lane .r b{display:block;color:var(--bright);font-weight:600}
+.lane .r span{display:block;color:var(--dim);font-size:var(--t-note);line-height:1.5}
 
-/* -------------------------------------------------------------- report -- */
-.form{display:grid;gap:18px;max-width:640px;margin-top:26px}
-.form label{display:block;font:600 13px/1.5 var(--sans);letter-spacing:.04em;
-  text-transform:uppercase;color:var(--quiet)}
-.form .hint{display:block;font:400 13.5px/1.6 var(--serif);text-transform:none;
-  letter-spacing:0;color:var(--faint);margin:3px 0 8px}
-.form input[type=text],.form textarea{width:100%;box-sizing:border-box;
-  padding:12px 14px;background:var(--stone);color:var(--page);
-  border:1px solid var(--faint);border-radius:2px;
-  font:15px/1.6 var(--serif);transition:border-color .12s,background .12s}
-.form input[type=text]:hover,.form textarea:hover{border-color:var(--faint)}
-.form input[type=text]:focus,.form textarea:focus{outline:none;
-  border-color:var(--gold);background:var(--iron)}
-.form textarea{min-height:160px;resize:vertical}
-.form .check{display:flex;gap:10px;align-items:center;text-transform:none;
-  letter-spacing:0;font:400 15px/1.6 var(--serif);color:var(--page)}
-.form .check input{width:16px;height:16px;accent-color:var(--gold)}
-.said{font:400 15px/1.6 var(--serif);color:var(--gold)}
-/* The result line is on the page, empty, before anything is said (#4389),
-   so it is in the accessibility tree when its words arrive. Empty, it takes
-   no room; it is never display:none, which would take it out again. */
-.said:empty{margin:0}
+/* the steps on Download */
+.step{display:grid;grid-template-columns:3.75rem minmax(0,1fr);gap:.375rem 1.125rem;padding:1.125rem 0;
+  border-bottom:1px solid var(--line2)}
+.step .n{font:400 var(--t-step)/1 var(--carve);color:var(--gold)}
+.step h3{font:600 var(--t-body)/1.6 var(--sans)}
+.step .row{margin:.625rem 0 .375rem}
+@media(max-width:42em){ .step{grid-template-columns:2.25rem minmax(0,1fr);column-gap:.75rem} .step .btn{padding-left:1.125rem;padding-right:1.125rem} }
+.step .dim,.step .faint{font-size:var(--t-small)}
+.step .sum{margin-top:.5rem;font-size:var(--t-note);color:var(--faint);overflow-wrap:anywhere}
 
-.gallery{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
-  margin-top:44px;width:100%;justify-items:stretch}
-.shot{aspect-ratio:16/10;background:var(--iron);border:1px solid var(--edge);
-  display:grid;place-items:center;color:var(--faint);
-  font:400 12px/1.5 var(--sans);letter-spacing:.14em;text-transform:uppercase;
-  text-align:center;padding:16px}
-.shot img,.shot video{width:100%;height:100%;object-fit:cover}
-.shot-card{display:flex;flex-direction:column;gap:8px}
-.shot-card .shot-actions{display:flex;flex-wrap:wrap;gap:8px}
-.shot-card .shot-actions .said{flex:1 1 100%;margin:0}
-/* Gallery submit box: same dark gold panel language as the rest of the site,
-   not a separate olive slab. Staff queue lives on the hub only. */
-.gal-box{margin-top:28px;padding:26px 28px;border:1px solid var(--edge);
-  background:var(--stone);border-radius:2px;
-  box-shadow:inset 0 1px 0 rgba(201,162,75,.08)}
-.gal-box h2{font:600 clamp(20px,2.4vw,26px)/1.22 var(--carve);letter-spacing:.03em;
-  margin:0 0 10px;color:var(--gold)}
-.gal-box .hint{color:var(--quiet);margin:0 0 16px;font:400 15.5px/1.55 var(--serif)}
-.gal-box .form{gap:22px}
-.gal-box .form .gal-field{display:flex;flex-direction:column;gap:8px;min-width:0}
-.gal-box .form .gal-label{display:block;font:600 13px/1.5 var(--sans);letter-spacing:.04em;
-  text-transform:uppercase;color:var(--page);margin:0}
-.gal-box .form .gal-label .gal-opt{font:400 12px/1.5 var(--serif);letter-spacing:0;
-  text-transform:none;color:var(--faint);margin-left:6px}
-.gal-box .form label{color:var(--page)}
-/* Native file control stays white on Windows; hide it and paint our own. */
-.gal-box .form input[type=file]{position:absolute;width:1px;height:1px;padding:0;
+/* the eighteen-and-over gate on Download and How to join */
+.age-gate{width:min(36rem,100%);margin:4.125rem auto;padding:2.5rem;border:1px solid var(--accline);
+  background:linear-gradient(180deg,var(--pine3),var(--pine2));box-shadow:0 20px 60px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;gap:1.125rem;align-items:center;text-align:center}
+.age-gate h1{font-size:var(--t-h2);line-height:1.25}
+.age-gate .row{justify-content:center}
+
+/* -------------------------------------------------------------- forms ---- */
+.form{display:grid;grid-template-columns:12.75rem minmax(0,1fr);gap:1rem 1.375rem;align-items:center}
+.form .in{width:100%}
+.form > .wide{grid-column:2}
+.form .check{display:flex;gap:.625rem;align-items:center;cursor:pointer}
+.form .check input{width:1.375rem;height:1.375rem;margin:0;accent-color:var(--gold)}
+.form [hidden]{display:none}
+.form .top-label{align-self:start;padding-top:.625rem}
+@media(max-width:48em){ .form{grid-template-columns:1fr;gap:.5rem} .form > .wide{grid-column:1;margin-top:.375rem}
+  .form .top-label{padding-top:0} }
+.hp-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+/* Turnstile's widget on the report form (#3216): its own height held, so the
+   button under it does not jump when Cloudflare draws it. */
+.ts-check{min-height:4.875rem}
+
+/* ------------------------------------------------------------- gallery --- */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17.25rem,100%),1fr));gap:1.5rem}
+.shot{border:1px solid var(--line2);background:var(--card);overflow:hidden;display:flex;flex-direction:column;margin:0}
+.shot .pic{aspect-ratio:16/10;overflow:hidden;background:#080e0a;display:block;width:100%;padding:0;border:0}
+.shot button.pic{cursor:pointer}
+.shot .pic img,.shot .pic video{width:100%;height:100%;object-fit:cover;display:block}
+.shot button.pic:focus-visible{outline-offset:-3px}
+.shot .cap{display:flex;align-items:center;gap:.625rem;padding:.75rem 1rem;font-size:var(--t-small);color:var(--dim)}
+.shot .cap .grow b{display:block;font:400 var(--t-name)/1.4 var(--carve);color:var(--bright)}
+.shot .said{padding:0 1rem .75rem;font-size:var(--t-small)}
+.shot .said:empty{padding:0}
+.gal-box input[type=file]{position:absolute;width:1px;height:1px;padding:0;
   margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;opacity:0}
-.gal-box .form .gal-drop{position:relative;padding:26px 22px;text-align:center;
-  border:1.5px dashed var(--edge2);border-radius:2px;background:rgba(11,14,10,.55);
-  transition:border-color .12s,background .12s,box-shadow .12s}
-.gal-box .form .gal-drop-lead{margin:0 0 16px;font:400 15.5px/1.45 var(--serif);
-  color:var(--quiet);text-transform:none;letter-spacing:0}
-.gal-box .form .file-pick{display:flex;flex-wrap:wrap;align-items:center;
-  justify-content:center;gap:12px}
-.gal-box .form .btn.gal-pick{padding:12px 22px;background:var(--iron);
-  border-color:var(--gold);color:var(--gold)}
-.gal-box .form .btn.gal-pick:hover{background:var(--gold);color:#120F07}
-.gal-box .form .file-name{font:400 14px/1.4 var(--serif);color:var(--quiet);
-  text-transform:none;letter-spacing:0}
-.gal-box .form .gal-chosen{list-style:none;margin:16px 0 0;padding:0;
-  display:flex;flex-direction:column;gap:8px;text-align:left}
-.gal-box .form .gal-chosen-item{display:flex;align-items:center;gap:12px;
-  padding:8px 10px;background:var(--iron);border:1px solid var(--edge);
-  border-radius:2px}
-.gal-box .form .gal-chosen-thumb{flex:0 0 56px;width:56px;height:56px;
-  border:1px solid var(--edge2);border-radius:2px;overflow:hidden;
-  background:var(--night)}
-.gal-box .form .gal-chosen-thumb img{display:block;width:100%;height:100%;
-  object-fit:cover}
-.gal-box .form .gal-chosen-meta{flex:1 1 auto;min-width:0}
-.gal-box .form .gal-chosen-name{font:500 14px/1.35 var(--sans);color:var(--page);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  text-transform:none;letter-spacing:0}
-.gal-box .form .gal-chosen-size{font:400 12px/1.4 var(--serif);color:var(--quiet);
-  text-transform:none;letter-spacing:0;margin-top:2px}
-.gal-box .form .btn.gal-chosen-x{flex:0 0 auto;padding:6px 12px;font-size:12px;
-  border-color:var(--edge2);color:var(--gold)}
-.gal-box .form .btn.gal-chosen-x:hover{border-color:var(--gold);
-  background:rgba(201,162,75,.12);color:var(--gold)}
-.gal-box .form input[type=text]{width:100%;box-sizing:border-box;padding:12px 14px;
-  background:var(--iron);color:var(--page);border:1px solid var(--faint);
-  border-radius:2px;font:15px/1.6 var(--serif);
-  -webkit-appearance:none;appearance:none;color-scheme:dark;
-  transition:border-color .12s,background .12s,box-shadow .12s}
-/* --quiet, not --faint (#4389): the field is --iron, and --faint on it is
-   4.12 to 1, under the 4.5 small text needs. --quiet is 5.86 to 1 there
-   and more on the --night it turns on hover and focus. */
-.gal-box .form input[type=text]::placeholder{color:var(--quiet);opacity:1}
-.gal-box .form input[type=text]:hover{border-color:var(--edge2);background:var(--night)}
-.gal-box .form input[type=text]:focus{outline:none;border-color:var(--gold);
-  background:var(--night);box-shadow:0 0 0 1px rgba(201,162,75,.28)}
-.gal-box .form .gal-drop.drag{border-color:var(--gold);background:rgba(201,162,75,.1);
-  box-shadow:inset 0 0 0 1px rgba(201,162,75,.28)}
-
-/* Eighteen-and-over door for /downloads and /join only. Statement, not a check. */
-.age-gate{max-width:34rem;margin:48px auto;padding:32px 34px;border:1px solid var(--edge);
-  background:var(--stone);border-radius:2px;
-  box-shadow:inset 0 1px 0 rgba(201,162,75,.08)}
-.age-gate h1{font:600 clamp(26px,3vw,34px)/1.2 var(--carve);letter-spacing:.03em;
-  margin:0 0 14px;color:var(--gold)}
-.age-gate p{font:400 16.5px/1.55 var(--serif);color:var(--page);margin:0 0 12px}
-.age-gate .quiet{color:var(--quiet)}
-.age-gate .acts{justify-content:flex-start;margin-top:26px}
+.gal-box.drag{border-color:var(--gold);background:var(--accsoft)}
+/* One row a chosen picture: its thumbnail, its description and Remove. */
+.gal-chosen{grid-column:1 / -1;list-style:none;margin:0;padding:0;display:grid;gap:.625rem}
+.gal-chosen li{display:grid;grid-template-columns:12.75rem minmax(0,1fr) auto;gap:.5rem 1.375rem;align-items:center}
+.gal-chosen .thumb{display:flex;align-items:center;gap:.875rem;font-size:var(--t-note);color:var(--dim)}
+.gal-chosen .thumb img{width:4.25rem;height:2.75rem;object-fit:cover;border:1px solid var(--line2);flex-shrink:0}
+.gal-chosen .thumb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gal-chosen .thumb small{margin-left:auto;font-size:inherit;color:var(--faint);white-space:nowrap}
+@media(max-width:48em){ .gal-chosen li{grid-template-columns:minmax(0,1fr) auto} .gal-chosen .thumb{grid-column:1 / -1} }
 
 /* Home gallery slideshow of approved public shots. */
-.gal-show{position:relative;margin-top:34px;border:1px solid var(--edge);
-  background:var(--stone);border-radius:2px;overflow:hidden;width:100%;margin-inline:auto}
-.gal-frames{position:relative;aspect-ratio:16/9;width:100%;background:var(--night)}
+.gal-show{position:relative;border:1px solid var(--line2);background:var(--card);overflow:hidden}
+.gal-frames{position:relative;aspect-ratio:16/9;width:100%;background:#080e0a}
+/* The whole picture, never cut to the frame (#9166). */
 .gal-show img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
   opacity:0;transition:opacity .7s ease}
 .gal-show img.on{opacity:1}
-.gal-show .gal-cap{padding:12px 22px;color:var(--page);font:400 15px/1.4 var(--serif)}
-.gal-show .gal-nav{position:absolute;top:50%;transform:translateY(-50%);
-  z-index:3;width:44px;height:44px;padding:0;border-radius:2px;
-  border:1px solid var(--gold);background:rgba(11,14,10,.82);
-  color:var(--gold);cursor:pointer;font:600 22px/1 var(--carve);
-  display:grid;place-items:center;line-height:1}
-.gal-show .gal-nav:hover,.gal-show .gal-nav:focus-visible{
-  background:var(--gold);color:var(--night)}
-.gal-show .gal-prev{left:14px}
-.gal-show .gal-next{right:14px}
-/* The pause button (#4127), top right, the arrows' look and size. */
-.gal-show .gal-pause{position:absolute;top:14px;right:14px;z-index:3;
-  width:44px;height:44px;padding:0;border-radius:2px;
-  border:1px solid var(--gold);background:rgba(11,14,10,.82);
-  color:var(--gold);cursor:pointer;font:600 14px/1 var(--carve);
-  display:grid;place-items:center}
-.gal-show .gal-pause:hover,.gal-show .gal-pause:focus-visible{
-  background:var(--gold);color:var(--night)}
-@media(max-width:560px){
-  .gal-show .gal-nav{width:38px;height:38px;font-size:18px}
-  .gal-show .gal-prev{left:8px}
-  .gal-show .gal-next{right:8px}
-  .gal-show .gal-pause{width:38px;height:38px;top:8px;right:8px}
-}
+.gal-show .gal-cap{padding:.75rem 1.125rem;font-size:var(--t-small);color:var(--dim)}
+.gal-show .gal-nav,.gal-show .gal-pause{position:absolute;z-index:3;width:2.75rem;height:2.75rem;padding:0;
+  border:1px solid var(--line);border-radius:50%;background:rgba(12,20,15,.7);
+  color:var(--bright);cursor:pointer;display:grid;place-items:center;font:var(--t-h3)/1 var(--carve)}
+.gal-show .gal-nav{top:50%;transform:translateY(-50%)}
+.gal-show .gal-pause{top:.875rem;right:.875rem;font-size:var(--t-note)}
+.gal-show .gal-nav:hover,.gal-show .gal-pause:hover{border-color:var(--gold)}
+.gal-show .gal-prev{left:.875rem}
+.gal-show .gal-next{right:.875rem}
 /* Each dot is a 24 pixel button with the 9 pixel dot drawn in the middle of
    it (#3218). The buttons were the 9 pixel dots themselves, 8 apart, under
    the 24 by 24 a finger or a shaky hand needs (WCAG 2.5.8). */
-.gal-dots{display:flex;gap:2px;justify-content:center;margin-top:12px}
-.gal-dots button{width:24px;height:24px;padding:0;border:0;background:transparent;
+.gal-dots{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
+.gal-dots[hidden]{display:none}
+.gal-dots button{width:1.5rem;height:1.5rem;padding:0;border:0;background:transparent;
   cursor:pointer;display:grid;place-items:center}
-.gal-dots button::before{content:"";width:9px;height:9px;border-radius:50%;
-  border:1px solid var(--edge2)}
+.gal-dots button::before{content:"";width:.75rem;height:.75rem;border-radius:50%;
+  border:1px solid var(--accline)}
 .gal-dots button.on::before{background:var(--gold);border-color:var(--gold)}
-.gal-more{margin-top:22px}
-
-.release{display:flex;gap:22px;align-items:baseline;flex-wrap:wrap;
-  padding:22px 0;border-bottom:1px solid var(--edge)}
-.release .when{font:400 12px/1 var(--mono);letter-spacing:.1em;color:var(--faint);
-  flex:0 0 108px}
-.release .what{flex:1;min-width:230px}
-
-.call{text-align:center;padding:104px 0;border-top:1px solid var(--edge);
-  background:radial-gradient(60% 100% at 50% 100%, rgba(201,162,75,.09), transparent 70%)}
-.call h2{margin-bottom:14px}
-.call .lede{margin:0 auto 34px}
-
-/* ----------------------------------------------------------- read page -- */
-.page{padding:64px 0 96px}
-.page .wrap{width:min(1120px,100% - 48px)}
-.page h1{font:600 clamp(34px,5vw,52px)/1.12 var(--carve);letter-spacing:.035em;
-  margin:0 0 30px;text-wrap:balance;
-  background:linear-gradient(180deg,#F0E6CE 18%,var(--gold) 96%);
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-.page h2{font:600 clamp(23px,3vw,31px)/1.22 var(--carve);letter-spacing:.03em;
-  margin:58px 0 16px;padding-bottom:12px;border-bottom:1px solid var(--edge)}
-.page h3{font:600 18px/1.35 var(--carve);letter-spacing:.03em;margin:34px 0 10px;
-  color:var(--gold)}
-.page p,.page li{color:#CFD6C3;font-size:17.5px}
-.page strong{color:var(--page);font-weight:600}
-.page em{color:var(--gold)}
-.page ul,.page ol{padding-left:24px}
-.page li{margin:7px 0}
-.page hr{border:0;border-top:1px solid var(--edge);margin:56px 0}
-.page blockquote{margin:26px 0;padding:4px 0 4px 26px;border-left:2px solid var(--gold);
-  color:var(--quiet);font-style:italic}
-.page code{font:14px var(--mono);background:var(--iron);padding:2px 6px;border-radius:3px;
-  color:var(--gold)}
-.page pre{background:#070A06;border:1px solid var(--edge);padding:18px 20px;
-  overflow-x:auto;border-radius:3px}
-.page pre code{background:none;padding:0;color:#CFE0BE;font-size:13.5px;line-height:1.7}
-.page table{width:100%;border-collapse:collapse;margin:22px 0;display:block;overflow-x:auto}
-.page th{text-align:left;padding:11px 14px;background:var(--iron);color:var(--gold);
-  font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;
-  border-bottom:1px solid var(--edge);white-space:nowrap}
-.page td{padding:11px 14px;border-bottom:1px solid var(--edge);vertical-align:top;
-  color:#CFD6C3;font-size:16px}
-
-/* roadmap and releases */
-.lane{margin:44px 0}
-.lane h2{margin-top:0}
-.card-row{display:grid;gap:1px;background:var(--edge);border:1px solid var(--edge)}
-.card-row .r{background:var(--stone);padding:20px 22px;display:grid;gap:5px}
-.card-row .r b{font:600 17px/1.35 var(--serif);color:var(--page);font-weight:600}
-.card-row .r span{color:var(--quiet);font-size:15.5px}
-.rel{border-bottom:1px solid var(--edge);padding:26px 0}
-.rel .when{font:400 12px/1 var(--mono);letter-spacing:.1em;color:var(--faint)}
-.rel h2,.rel h3{margin:9px 0 8px;font-size:21px;color:var(--page)}
-.rel ul{margin:8px 0 0;color:var(--quiet);font-size:15px}
-.news-picture{margin:16px 0;max-width:960px;min-width:0}
-.news-picture-image{display:block;width:100%;height:auto}
-.news-picture figcaption{overflow-wrap:anywhere}
-
-footer{border-top:1px solid var(--edge);padding:52px 0 64px;
-  padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));color:var(--faint);
-  font:400 14px/1.9 var(--sans)}
-footer .cols{display:grid;gap:36px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
-footer h2{font:600 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;
-  color:var(--quiet);margin:0 0 14px}
-footer a{color:var(--faint);display:block}
-footer a:hover{color:var(--gold)}
-footer .base{margin-top:44px;padding-top:24px;border-top:1px solid var(--edge);
-  font-size:12.5px;line-height:1.8}
-
-/* #1474: former inline style= attributes */
-.mt-28 { margin-top: 28px; }
-.mt-26 { margin-top: 26px; }
-.mt-34 { margin-top: 34px; }
-.play-box {
-  margin-top: 26px;
-  padding: 24px 26px;
-  border: 1px solid var(--edge);
-  background: var(--stone);
-}
-.play-box h3 { font-size: 17px; }
-.play-box > p {
-  color: var(--quiet);
-  font-size: 15.5px;
-  margin: 0;
-}
-.faint { color: var(--faint); }
-.faint-mt-28 { color: var(--faint); margin-top: 28px; }
-.pre-wrap { white-space: pre-wrap; }
-.nowrap { white-space: nowrap; }
-.wrap-anywhere { overflow-wrap: anywhere; }
-.lede-mt-34.lede { margin-top: 34px; }
-.acts-start.acts { justify-content: flex-start; margin-top: 26px; }
-.hp-trap {
-  position: absolute;
-  left: -10000px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-/* Turnstile's widget on the report form (#3216): its own height held, so the
-   button under it does not jump when Cloudflare draws it. */
-.ts-check { min-height: 65px; }
+.shown{display:flex;flex-direction:column;gap:1rem}
+.shown[hidden]{display:none}

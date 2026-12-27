@@ -103,7 +103,7 @@ How to use it:
   Progress while a pull request that names it (`Closes`, `Fixes`,
   `Resolves`, `Refs` or `Part of #N`, or its test task) is open, or while it
   carries a `claimed:` label; Merged once a merged pull request carries its
-  test task; Todo otherwise. Done is never put on an open issue: while the
+  test task or says it needs none (`No test task for #N:`); Todo otherwise. Done is never put on an open issue: while the
   board's issue status sync is on, GitHub keeps an issue's own status and a
   board Status of the same name together, so an open issue put in Done is
   closed a second later, as the board App, which sent testers to look for
@@ -116,8 +116,8 @@ How to use it:
   given without its old id is a new one, and every card's Status on it is
   cleared. Merged went in that way on 26 Nov 2026 with each old option's
   id, name, colour and description given back, and every card kept its
-  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185 and
-  are gone. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
+  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185;
+  nothing reads one any more, so never put one on an issue. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
   `.github\workflows\board-read.yml`, which reads every card's Status and
   Order and changes nothing, and writes them to board.json (#3192).
 - A pull request that finishes an issue says one of two things, and which
@@ -133,9 +133,10 @@ How to use it:
   task as `Test task for #N: <a title of at most 45 characters>`, then
   numbered steps in plain English and what should happen, with no issue
   numbers, links or code. At the merge its card goes to Merged by itself, and
-  `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main Ship that
-  carries the merge closes it (#3279): after it tags the release,
-  `scripts\release\Close-ShippedIssues.ps1` reads the board and closes every
+  `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main release that
+  carries the merge closes it (#3279; this page also calls it the main Ship):
+  once its Deployment to Main succeeds, `.github\workflows\close-shipped.yml` runs
+  `scripts\release\Close-ShippedIssues.ps1`, which reads the board and closes every
   open issue in Merged whose done-on-merge comment names a merge the release was
   built from, with a comment whose first line is `Test task: <title>` and the
   steps under it, and names the ones that stay open. Nobody closes these by
@@ -149,7 +150,9 @@ How to use it:
   Dev test task never keeps the issue open. Whoever finishes an issue
   by hand (a fix spread over several pull requests, a pin, a change on the
   box) writes on it a comment whose first line is `Fixed by <merge commit,
-  12 characters> (pull request #N).`, naming the last merge the fix needs,
+  12 characters> (pull request #N).`, naming the last merge the fix needs
+  (a pull request that says `No test task for #N:` has done-on-merge write
+  it, with the no-task line under it, #8144),
   as main has it: `git log origin/main --grep "(#N)"` finds it. A pull
   request merged before main's history was rewritten (#3684) still names
   its old merge on GitHub, which no release carries, and the Ship stops on
@@ -157,6 +160,8 @@ How to use it:
   `No test task: nobody would notice this fix.` The Ship reads that line as
   it reads done-on-merge's comment, from anybody, the newer of the two
   winning, and closes the issue when the release carries that merge (#3411).
+  A no-task line done-on-merge wrote for a later pull request leaves the
+  test task of an earlier one standing: the issue closes with that.
   It finds the line by searching the open issues' comments, so the issue
   closes whether or not the board had put its card in Merged. A line with neither a test task nor the no-task line keeps the issue open,
   and the Ship names it as trouble. To see what a main Ship
@@ -270,6 +275,10 @@ plain never needs that.
   in the finder's own private notes and moves there with the rest.
 - A claim is the `claimed:` label and the card in In Progress, with no
   comment. A comment saying where the work stands is fine, written plain.
+  It comes off by itself when a merge finishes the issue
+  (`.github\workflows\done-on-merge.yml`), when the issue closes, and after
+  three days with nothing from whoever claimed it. A pull request keeps a
+  claim only when it names the issue as its work, never by mentioning it.
 - `scripts\dev\Nightly-PlainIssues.ps1`, run by the nightly, names every
   issue and comment of the last day that breaks this, and the night goes
   red until it is rewritten (#3692).
@@ -293,7 +302,9 @@ the fix commit is in the newest main Release (`main-build-...`, or an older
 `release/main/` tag), and no staff or dev command. The fix commit is a merged
 pull request or commit that mentions the issue, or the merge that
 done-on-merge's comment or a team member's "Fixed by" line names, as
-Close-ShippedIssues reads them (#8223). Known issues: open, no merged pull request names it, no test task.
+Close-ShippedIssues reads them (#8223). When nothing names a fix at all,
+the refusal says so and asks for that "Fixed by" line, since no Release can
+carry a fix nobody named. Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
 A Main test task refused because no main Release carries its fix yet, or
 because another issue's post holds its title, is read again by itself once
@@ -315,7 +326,26 @@ issue, and a test task in another shape (a `## Test task` heading or a
 `Main test task` line with no `Test task for #N:` line), which done-on-merge
 never copies, so its issue would never close. Main's ruleset requires it
 beside `Build check result`. A body with no test task passes, and so does
-one that says none (`No test task: nobody would notice this fix.`). When it is red, edit the body; the edit runs it again.
+one that says none (`No test task: nobody would notice this fix.`), unless
+it names an open issue with Refs and says nothing more of it (#8144): Refs
+alone never moved an issue, so it stayed open for good. Each open issue the
+body names with Refs, and does not close, says one of three things: a
+`Test task for #N:` block when people would notice the fix;
+`No test task for #N: nobody would notice this fix.` when they would not,
+and then the merge writes the `Fixed by` line on the issue that the main
+Ship closes it with; or `More to come on #N: <what is left>` when the issue
+needs more work after this, and it stays open. A finished fix nobody would
+notice can still say `Closes #N` instead. Lines inside an HTML comment or a
+fenced block say nothing, and the engine pin's pull request is not asked:
+the fork's own check asks each fork pull request instead, with the same
+three lines written `Thornswood #N` (#8339), and the pin copies them over.
+When it is red, edit the body; the edit runs it again.
+
+Put the test filters on the next line after the server. Use one area from
+Launcher, Installer, Discord, Website or In-Game. Use Any when a character or
+location requirement is unrestricted. Use commas for alternatives within one field.
+
+    Test filters: area=In-Game | race=Any | profession=Woodworker | half=Any | class=Any | hold=Any
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
 
@@ -394,7 +424,11 @@ fix gets a fresh test task.
   issue-specific fix and the issue has a valid Main test task. The deployment
   workflow records that handoff. The bot archives the known-issue thread
   with its discussion and waits for Main to ship before posting the test
-  task. Diagnostic and partial fixes leave the known issue visible. Every known issue is
+  task. An issue closed as completed has its thread deleted on the bot's
+  next pass, receipt or none, an archived one too. One closed any other
+  way, its label taken off, moved or deleted has its thread archived;
+  reopened, the same thread comes back. Diagnostic and partial
+  fixes leave the known issue visible. Every known issue is
   in the threads' work queue, so one is fixed in its turn and none waits
   for somebody to remember it (Patrick, 26 Oct). The site's Known Issues
   page is the same list. Its words come from the last `Known

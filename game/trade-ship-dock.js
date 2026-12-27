@@ -157,7 +157,7 @@ function charterOf(tc, who) {
   { why } for anything it does not know.
 
     /ship close
-    /ship load <hold> <base hex> <nth> <count> <for actor hex>
+    /ship load <hold> <base hex> <mark> <count> <for actor hex>
     /ship sail <hold> <port>
     /ship collect <hold> <line> <count>
     /ship return <hold> <line> <count>
@@ -166,6 +166,11 @@ function charterOf(tc, who) {
     /ship draft <edit ...>           see editDraft
     /ship confirm <base>
     /ship add <port>                 a new hold (ship) at a port, staff only
+    /ship move <hold> <port>         staff only: a docked ship stands at that
+                                     port; one at sea is bound there (#4686)
+    /ship settle <hold> <out> have   staff only: a piece left being handed
+    /ship settle <hold> <out> back   out is finished (they have it) or goes
+                                     back aboard (they do not) (#4885)
 */
 function parse(parts) {
   var p = Array.isArray(parts) ? parts.map(function (x) { return String(x); }) : [];
@@ -175,8 +180,8 @@ function parse(parts) {
   var key = function (s) { return typeof s === 'string' && KEY_RE.test(s) ? s : ''; };
   if (verb === 'close' || verb === 'staff') { return { verb: verb }; }
   if (verb === 'load') {
-    var l = { verb: 'load', hold: key(p[2]), base: h(p[3]), nth: n(p[4]), count: n(p[5]), forActor: h(p[6]) };
-    if (!l.hold || !whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
+    var l = { verb: 'load', hold: key(p[2]), base: h(p[3]), mark: String(p[4]), count: n(p[5]), forActor: h(p[6]) };
+    if (!l.hold || !whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
     return l;
   }
   if (verb === 'sail') {
@@ -188,10 +193,19 @@ function parse(parts) {
     return c.hold && whole(c.line) && whole(c.count) ? c : { why: 'That cannot be read.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
+  }
+  if (verb === 'move') {
+    var m = { verb: 'move', hold: key(p[2]), to: key(p[3]) };
+    return m.hold && m.to ? m : { why: 'Say which ship and which port.' };
+  }
+  if (verb === 'settle') {
+    var t = { verb: 'settle', hold: key(p[2]), out: n(p[3]), how: String(p[4] || '').toLowerCase() };
+    return t.hold && whole(t.out) && (t.how === 'have' || t.how === 'back') ? t
+      : { why: 'Say which ship, which piece, and whether they have it.' };
   }
   return { why: 'The ship does not know that.' };
 }
@@ -287,6 +301,29 @@ function takenOf(reg, names) {
 }
 
 /*
+  WHAT IS STILL BEING HANDED OUT, oldest first, for staff to settle (#4885).
+  A piece is marked as being handed out before it goes into a pack and
+  finished after; a stop or a failed write between the two leaves it
+  waiting, and a ship with one waiting cannot sail or move. Staff look in
+  the person's pack, then finish it or put it back aboard. names as takenOf.
+*/
+function waitingOf(reg, names) {
+  var nameOf = (names && names.nameOf) || function () { return ''; };
+  var itemName = (names && names.itemName) || function () { return 'Goods'; };
+  var all = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var h = reg.state.holds[id];
+    h.outs.forEach(function (o) {
+      if (o.receipt !== null) { return; }
+      var l = h.lines[String(o.line)];
+      all.push({ hold: id, out: o.seq, item: l ? itemName(l.entry) : 'Goods', count: o.count, how: o.how,
+                 to: o.who ? (nameOf(o.who) || 'someone') : 'nobody now', at: o.at });
+    });
+  });
+  return all.sort(function (a, b) { return a.out - b.out; });
+}
+
+/*
   WHAT STAFF SEE: the list in force, the draft, the server's proposal of
   what confirming the draft would do, and what was taken lately, by
   character name (Patrick's A: staff see it).
@@ -295,10 +332,14 @@ function staffView(cargo, reg, draft, crate, names) {
   var d = draft || reg.routes;
   var p = cargo.proposeRoutes(reg.routes, d, reg.state);
   var c = cargo.countsOf(reg);
-  var holdsAt = {};
+  var holdsAt = {}, ships = [];
+  function placeName(k) { var x = portOf(reg.routes, k); return x ? x.name : k; }
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     (holdsAt[h.port] = holdsAt[h.port] || []).push({ id: id, sailing: !!h.sailing });
+    // Every ship, where it stands or where it is bound, for staff to move (#4686).
+    ships.push(Object.assign({ used: reg.ships.used(reg.state, id), max: reg.ships.MAX_LINES }, h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
+                         : { id: id, at: placeName(h.port), port: h.port }));
   });
   return {
     open: true, mode: 'staff',
@@ -309,9 +350,11 @@ function staffView(cargo, reg, draft, crate, names) {
                routes: reg.routes.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
                days: reg.routes.uncollectedDays },
     draft: { ports: d.ports.map(function (x) { return { key: x.key, name: x.name, hold: x.hold, crate: !!x.crate }; }),
-             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
+             routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length, crewRefs: r.crew.slice() }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
+    waiting: waitingOf(reg, names),
+    ships: ships,
     changes: p.changes.slice(), strands: p.strands.slice(),
     canConfirm: p.changes.length > 0 && p.strands.length === 0,
     crate: crate ? { here: true, dockOf: portOfCrate(d, crate.desc) || null } : null
@@ -324,13 +367,13 @@ function staffView(cargo, reg, draft, crate, names) {
     port      the port key of the crate pressed
     viewer    { actor, profile }, the character at the crate
     charter   charterOf()'s answer for them
-    pack      [{ baseId, nth, count, name }], what they carry, coin left out by the caller
+    pack      [{ baseId, mark, count, name }], what they carry, coin left out by the caller
     people    [{ actor, profile, name }], who a load can be for, the viewer first
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
     now       the time
   Everything aboard a docked hold is shown to whoever opened it, because
-  anyone there can take it (Patrick's A). Who a line is for is shown only to
+  anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
   (input.staff). Anybody else reads someone else.
 */
@@ -340,14 +383,20 @@ function dockView(input) {
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
   var itemName = input.itemName || function () { return 'Goods'; };
-  var holds = [], incoming = [];
+  var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     if (h.sailing) {
+      if (h.sailing.from === port.key) {
+        var destination = portOf(reg.routes, h.sailing.to);
+        outbound.push({ id:id, to:destination ? destination.name : h.sailing.to,
+          dueMs:Math.max(0,h.sailing.arriveAt-now), voyageMs:h.sailing.arriveAt-h.sailing.at });
+      }
       if (h.sailing.to === port.key) {
         var from = portOf(reg.routes, h.sailing.from);
         incoming.push({ id: id, from: from ? from.name : h.sailing.from,
-                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)) });
+                        dueIn: Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE)),
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), voyageMs: h.sailing.arriveAt-h.sailing.at });
       }
       return;
     }
@@ -360,9 +409,11 @@ function dockView(input) {
       return {
         line: l.line, item: itemName(l.entry), count: l.entry.count,
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
+        byName: !l.by ? 'nobody now' : (loaded ? 'you' : (concerns ? (nameOf(l.by) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
-        canTake: !canCollect && !canReturn
+        canTake: !canCollect && !canReturn,
+        expiresMs: Number.isInteger(h.landed) && line.from!==h.port ? Math.max(0,h.landed+waitOf(reg.routes)-now) : null
       };
     });
     var used = reg.ships.used(reg.state, id);
@@ -372,17 +423,17 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
       }) : []
     });
   });
   return {
     open: true, mode: 'dock',
     port: { key: port.key, name: port.name },
-    holds: holds, incoming: incoming,
+    holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
-      return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
+      return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],
     people: input.charter.may ? (input.people || []).map(function (p) {
       return { actor: hex(p.actor), name: same(p, me) ? 'Yourself' : p.name };

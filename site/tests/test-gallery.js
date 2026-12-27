@@ -125,7 +125,7 @@ function ask(method, where, headers, body) {
           const text = raw.toString('utf8');
           let json = null;
           try { json = JSON.parse(text); } catch (e) { json = null; }
-          done({ status: res.statusCode, type: String(res.headers['content-type'] || ''), body: text, raw: raw, json: json });
+          done({ status: res.statusCode, type: String(res.headers['content-type'] || ''), headers: res.headers, body: text, raw: raw, json: json });
         });
       });
     req.on('error', (e) => done({ status: 0, body: String(e), json: null }));
@@ -274,6 +274,20 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     shot = await ask('GET', '/shot/' + webName, { accept: '*/*' });
     yes('and /shot serves the exact bytes that were sent in',
         shot.status === 200 && shot.raw.equals(PNG));
+    // A picture anybody can open, from a name staff approved: the browser is
+    // told not to guess another type for it (#4879).
+    yes('and tells the browser not to guess its type',
+        shot.headers && shot.headers['x-content-type-options'] === 'nosniff');
+    // A gallery.json name that points outside uploads is never served (#4879),
+    // even with a real picture at the place it names.
+    fs.writeFileSync(path.join(dir, 'escape.png'), PNG);
+    const galFile = path.join(dir, 'data', 'gallery.json');
+    const galKept = fs.readFileSync(galFile, 'utf8');
+    fs.writeFileSync(galFile, JSON.stringify(JSON.parse(galKept).concat([{ name: '../escape.png', url: '/shot/escape.png' }])));
+    const out = await ask('GET', '/shot/..%2fescape.png', { accept: '*/*' });
+    fs.writeFileSync(galFile, galKept);
+    yes('a gallery.json name outside uploads is not served (' + out.status + ')',
+        out.status === 404 && !out.raw.equals(PNG));
 
     // Idempotent, and a "by" override.
     r = await ask('POST', '/api/gallery/approve', { cookie: adminCookie(), 'content-type': 'application/json' },
@@ -462,9 +476,16 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
       const range = { range: 'bytes=2-5' };
       const publicPath = '/shot/' + encodeURIComponent(video || '');
       const waitingPath = '/up/' + encodeURIComponent(video || '');
-      r = await ask('GET', waitingPath + playT, range);
-      yes(extension + ' pending video is unavailable to a play ticket', r.status === 403);
+      // A waiting video opens with a code for that one file, asked for with
+      // the ticket in the header, and never with the ticket itself (#9903).
+      const codeAs = (id, who) => ask('POST', '/api/gallery/video-code',
+        Object.assign({ authorization: 'Ticket ' + ticket(id, who) }, asJson), JSON.stringify({ name: video }));
+      r = await codeAs(MEMBER_ID, 'Ataxayk');
+      yes(extension + ' pending video is unavailable to a play ticket', r.status === 403 && !(r.json && r.json.code));
       r = await ask('GET', waitingPath + staffT, range);
+      yes(extension + ' pending video refuses the ticket in its address, staff or not', r.status === 400);
+      r = await codeAs(ADMIN_ID, 'Admin');
+      r = await ask('GET', waitingPath + '?code=' + encodeURIComponent((r.json && r.json.code) || ''), range);
       yes(extension + ' pending video lets staff seek',
         r.status === 206 && r.type === type && r.raw.equals(bytes.subarray(2, 6)));
       r = await ask('GET', publicPath, range);
@@ -475,6 +496,51 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
       yes(extension + ' approved video lets anybody seek',
         r.status === 206 && r.type === type && r.raw.equals(bytes.subarray(2, 6)));
     }
+
+    // Private diagnostic receipt: the actual route, signed ticket, public
+    // response boundaries, credential scrubbing, retry and both limits.
+    const support = '/api/support/launcher';
+    const supportBody = (subject, details, consent = true) => JSON.stringify({subject, details, consent});
+    const supportId = '777777777777777777';
+    const hdr = {'content-type':'application/json', 'x-forwarded-for':'203.0.113.77', authorization:'Ticket ' + ticket(supportId, 'Support tester')};
+    const text = 'Could not open the installer\nAuthorization: Ticket hiddenvalue\nPassword=hiddensecret\n' +
+                 'C:\\Users\\tester\\Documents\\log.txt\n' + ticket(MEMBER_ID,'Ataxayk');
+    let ticketReply = await ask('POST', support, {'content-type':'application/json'}, supportBody('Installer problem', text));
+    yes('unsigned launcher support is refused', ticketReply.status === 401);
+    ticketReply = await ask('POST', support, hdr, supportBody('Installer problem', text, false));
+    yes('private support requires explicit consent', ticketReply.status === 400);
+    ticketReply = await ask('POST', support + '?ticket=' + encodeURIComponent(ticket(MEMBER_ID,'Ataxayk')), {'content-type':'application/json'}, supportBody('Installer problem', text));
+    yes('new support route does not accept a ticket in the URL', ticketReply.status === 400);
+    ticketReply = await ask('POST', support, hdr, supportBody('Installer problem', text));
+    const receipt = ticketReply.json && ticketReply.json.id;
+    const inbox = () => readJson(path.join('for-bot','inbox.json')) || [];
+    const row = inbox().find(r => r.id === receipt);
+    yes('private support returns an actually persisted ticket receipt', ticketReply.status === 200 && !!receipt &&
+        row && row.kind === 'ticket' && row.ticket === 'launcher-support' && row.discordId === supportId);
+    yes('saved diagnostic is readable with credentials and local user folder removed', row && row.detail.includes('Could not open') &&
+        !row.detail.includes('hiddenvalue') && !row.detail.includes('hiddensecret') && !row.detail.includes('tester') &&
+        !row.detail.includes('tk1.'));
+    const retry = await ask('POST', support, hdr, supportBody('Installer problem', text));
+    yes('lost receipt can be requested again without a duplicate ticket', retry.status === 200 && retry.json.id === receipt &&
+       inbox().filter(r=>r.id === receipt).length === 1);
+    let adminReply = await ask('GET', '/api/all', {cookie:adminCookie()});
+    let playReply = await ask('GET', '/api/all', {cookie:playCookie()});
+    const publicReply = await ask('GET', '/api/public');
+    yes('only the admin inbox returns diagnostics and the receipt', adminReply.json && adminReply.json.inbox.some(r=>r.id === receipt) &&
+        !playReply.body.includes(receipt) && !publicReply.body.includes(receipt));
+    const denied = await ask('POST', support, {'content-type':'application/json',authorization:'Ticket '+ticket(BANNED_ID,'Banned')}, supportBody('Installer problem','details'));
+    yes('a banned account cannot submit support through the authenticated route', denied.status === 403);
+    for(let i=0;i<4;i++) {
+      ticketReply = await ask('POST',support,hdr,supportBody('Support ' + i,'details'));
+      yes('support quota accepts entry ' + (i+2), ticketReply.status === 200);
+    }
+    ticketReply = await ask('POST',support,hdr,supportBody('Sixth support','details'));
+    yes('support route enforces the existing five-per-hour quota', ticketReply.status === 429 && Number(ticketReply.headers['retry-after']) > 0);
+    const lastRetry = await ask('POST', support, hdr, supportBody('Support 3', 'details'));
+    yes('the last stored receipt is recoverable even when the quota is now full', lastRetry.status === 200 && !!lastRetry.json.id);
+    const browser = await ask('POST', support, {'content-type':'application/json', cookie:adminCookie(), 'x-forwarded-for':'203.0.113.78'}, supportBody('Web support','reviewed details'));
+    yes('a signed Discord web member can open a private ticket too', browser.status === 200 && inbox().some(r => r.id === browser.json.id && r.discordId === ADMIN_ID));
+
 
   } catch (e) {
     fail++;

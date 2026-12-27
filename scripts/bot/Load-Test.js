@@ -512,7 +512,8 @@ async function run(o) {
   } finally {
     for (const w of workers) { try { w.send({ stop: true }); } catch (e) { log('a bot process had ended already: ' + e.message); } }
     if (proxy) { try { proxy.send({ stop: true }); } catch (e) { log('the proxy had ended already: ' + e.message); } }
-    await server.stop(60000);
+    const stopped = await server.stop(60000);
+    if (stopped) { log('the server did not stop cleanly: ' + stopped); }
     if (voice) { voice.kill(); }
     if (site) { site.server.close(); }
     doc.tail = server.tail.slice(-30);

@@ -6,6 +6,26 @@ and every pull request ran the whole gate. Now `.github/workflows/gate-map.yml`
 traces the whole gate every night on GitHub's hosted Windows runner (its job
 runs as an administrator, so the same ETW session starts there, through
 `scripts/dev/Trace-Gate-Here.ps1`) and keeps the map as a workflow artifact.
+Since #8060 (7 Dec 2026) it traces the gate in four shares, a runner and a
+trace each, and builds the one map from all their traces
+(`Affected-Harnesses.js join`): on one runner the whole gate, by then about
+1,760 harnesses, no longer fit the job's 2,700 seconds, and every run left
+103 to 585 of them out of the map.
+Since #5961 (7 Dec 2026) the merge queue's passed build keeps a map of its
+tree too. A pull request's pick measures its change from the commit its map
+was traced on, so with only the nightly map every pull request counted hours
+of other people's merges as its own change (PR 8292 changed two site files
+and ran 1,533 of 1,785 harnesses). The queue's pick measures the group's
+change from the newest map, and the harnesses that change reaches, and those
+that always run, run on its Windows shares under the trace; every other
+harness read nothing that changed, so it keeps its entry from that map
+(`Affected-Harnesses.js compose`). A change that reaches the whole gate
+keeps no map in the queue: gate-map.yml traces again after it.
+`Gate-Map.ps1 -Fetch` reads the newer of the two. Given a map, the queue's
+run then runs only what its change reaches, all on Windows under the trace,
+and `Tested-Tree.js` counts that as main's whole gate for the queue's run
+alone: every other harness passed on the map's tree and reads nothing the
+change touched.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs
@@ -231,15 +251,20 @@ less says ", what the change reaches" in its name), and "Tree checks" and
 except the content checks the newest content build cannot check, which main
 would leave out too and the merge release runs over the merge's own build;
 its shares then say ", content checks at release", and Tested-Tree counts
-that for a merge queue run only. So after a queued merge main finds that run
-and builds nothing again; after a pull request whose gate ran less, main
-builds in full.
+that for a merge queue run only. Since #5961 a queue run given a map runs
+only what its change from that map reaches; its shares say ", what the
+change from the map reaches", and Tested-Tree counts that for a merge queue
+run only too. So after a queued merge main finds that run and builds nothing
+again; after a pull request whose gate ran less, main builds in full.
 
 ## 4. Forcing rules: a change to any of these runs the whole gate
 
-Only a `pull_request` run is narrowed at all. On main, in the merge queue
-and on a run by hand, `Run-Gate.ps1 -Pick` runs the whole gate every time,
-and the map only times it. On a pull request the rules below, from `FORCE`
+A `pull_request` run is narrowed, and since #5961 a merge queue run that
+finds a map. On main and on a run by hand `Run-Gate.ps1 -Pick` runs the
+whole gate every time, and the map only times it; in the queue and by hand
+it says which harnesses run under the trace for the run's own map (#5961).
+A change that forces the whole gate on a pull request forces it in the
+queue too. On a pull request the rules below, from `FORCE`
 in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 
 | Path | Why |
@@ -248,7 +273,6 @@ in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 | `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js` | They list, choose, run and trace the harnesses. |
 | `tests/gate-excluded.txt` | It is the gate list. |
 | A code helper in `tests/` or in a product's own `tests/` folder (`*.ps1`, `*.psm1`, `*.js`, `*.cjs`, `*.mjs`, `*.py`, `*.c` not named `test-*`) | Belt and braces: a helper is already in the map of every harness that reads it. The rule catches a helper that only Windows loads. Over the 40 merges it cost 1.2 points of time share and two whole gates (#3061 `fork-git.js`, #3053 `bot-python.js`). `tests/README.md` is not code. |
-| `records/*-runners.json` | On One the gate step counts the off-box runners they name for its share of the cores (#4293). |
 | `.gitattributes` | It changes the bytes of every file a Windows checkout writes, without any blob changing. |
 | `.gitmodules` | It sets the submodules a checkout has. |
 | Any `git diff` status other than A, M or D (a type change, copy or unmerged path) | Symlinks and submodule swaps are not modeled. Renames are counted as a delete plus an add. |
@@ -431,8 +455,8 @@ of 570 gate harnesses. Replayed over the last 40 merges, a fresh map ran
    `Affected-Harnesses.js pick` builds the map from the newest traces and
    measures the change from the traced tree's listing to the pull request's
    merge commit. Nothing is fetched. It prints why each chosen harness runs.
-   A gate with no map of its own, on One's runners or GitHub's hosted
-   runner, uses the map main's build handed on (item 7). It runs the whole
+   A gate with no map of its own, on GitHub's hosted runner (and on One's
+   runners until #9098 took them away), uses the map main's build handed on (item 7). It runs the whole
    gate when it has neither, when the map does not read, or when the change
    touches a forcing rule (section 4, now with `Run-Gate.ps1` and
    `Gate-Map.ps1`).

@@ -20,10 +20,9 @@
 // W: THE WIRING. /contract reaches the block, is in WORDS and not in
 //    PLAYER_WORDS, K's view carries pageFor, the near list carries ct, and
 //    order.json lists the part.
-// K: THE K PANEL AND THE LOOK PROMPT. A Contracts section whose buttons send
-//    the /contract lines, a terms box K does not read as its own key, the
-//    look prompt's K opening it on a person, and nothing a person reads
-//    telling them to type a command.
+// K: THE PAGE AND THE LOOK PROMPT. A Contracts page whose buttons send the
+//    /contract lines, the look prompt's key opening it on a person, and
+//    nothing a person reads telling them to type a command.
 //
 // Nothing outside the temporary folder is written.
 'use strict';
@@ -31,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -81,7 +81,7 @@ function boot(dir) {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: function (m) { return m === 'fs' ? shimFs : require(m); },
     Date: Date, JSON: JSON, Math: Math, Number: Number, String: String, Array: Array, Object: Object,
-    mp: {
+    mp: standInEngine({
       get: function (id, key) {
         const p = PEOPLE[id];
         if (!p) { throw new Error('no such actor'); }
@@ -90,7 +90,7 @@ function boot(dir) {
         if (key === 'profileId') { return p.pid; }
         return null;
       }
-    },
+    }),
     __thornswoodSocial: {
       // As the real one: the look prompt hands over the form id in hex.
       findPerson: function (want) {
@@ -144,7 +144,7 @@ try {
       bv.waiting.length === 1 && bv.waiting[0].from === 'Ana' && bv.waiting[0].to === 'Bjorn' &&
       bv.waiting[0].terms === 'Ana guards Bjorn\'s cart to Riften.\nBjorn pays 50 gold at the gate.');
   yes('C2 and Ana sees it waiting for him', w.view(A).sent.length === 1 && w.view(A).waiting.length === 0);
-  yes('C2 Bjorn is told, on K', w.told.some(function (t) { return t.pid === 102 && /Ana has written you a contract/.test(t.m) && /on K/.test(t.m); }));
+  yes('C2 Bjorn is told, and where it is', w.told.some(function (t) { return t.pid === 102 && /Ana has written you a contract/.test(t.m) && /Contracts in the Esc menu/.test(t.m); }));
   yes('C2 K is drawn again for both of them', w.drawn.indexOf(A) >= 0 && w.drawn.indexOf(B) >= 0);
   yes('C2 the near list can tell Bjorn that Ana wrote him one, and not the other way',
       w.api.waitingFrom(102, 101) === true && w.api.waitingFrom(101, 102) === false && w.api.waitingFrom(103, 101) === false);
@@ -201,7 +201,7 @@ try {
   // C9: at most OFFERS_EACH waiting from one writer.
   for (let i = 0; i < w.api.OFFERS_EACH; i++) { w.say(A, '/contract offer ' + B + ' :: Deal ' + i + '.'); }
   r = w.say(A, '/contract offer ' + B + ' :: One too many.');
-  yes('C9 one writer has at most ' + w.api.OFFERS_EACH + ' waiting', /Take one back on K/.test(r) &&
+  yes('C9 one writer has at most ' + w.api.OFFERS_EACH + ' waiting', /Take one back on Contracts in the Esc menu/.test(r) &&
       w.file().offers.length === w.api.OFFERS_EACH);
 
   // C10: a restart reads it all back.
@@ -243,27 +243,34 @@ try {
   yes('W5 order.json lists contracts.ts', order.indexOf('contracts.ts') >= 0);
 }
 
-// ---------------------------------------------- the K panel and the prompt --
+// ---------------------------------------------- the page and the prompt ----
 {
-  const K = read('game/ui/thornswood-skills.js');
   const F = read('game/plugins/thornswood-front.js');
-  yes('K1 K has a Contracts section, drawn from mine.contracts or a person from the prompt',
-      /sections\.push\('contracts'\)/.test(K) && /else if \(section === 'contracts'\) drawContracts\(\);/.test(K) &&
-      /var got = mine && mine\.contracts;/.test(K));
+  const m = require('./fixtures/esc-pages')(), TAB = 'skill-contracts';
+  const sent = function () { return m.lines.splice(0).join(' | '); };
+  m.show(TAB); sent();
+  yes('K1 You has a Contracts page, with nothing to write on while nobody is in front of you', /^All, 3To sign, 1Sent, 1Signed, 1/.test(m.text()) && m.all('textarea').length === 0);
+  m.press('Sign');
+  yes('K3 Sign asks first', m.box().indexOf('Sign no. 4 with Torvald Grey-Mane?') === 0 && sent() === '');
+  m.answer();
+  yes('K3 and sends its line', sent() === '/contract sign 9');
+  m.press('Refuse'); m.answer();
+  yes('K3 so does Refuse', sent() === '/contract refuse 9');
+  m.press(/^Sent/); m.press('Take it back'); m.answer();
+  yes('K3 and Take it back', sent() === '/contract withdraw 8');
+  m.menu.inFront({ id: 'ff000050', name: 'Imani' }, TAB);
+  const terms = m.all('textarea')[0];
+  yes('K2 with somebody in front there are terms to write, and no empty ones go', !!terms && m.button('Sign and give to Imani').disabled);
+  terms.value = 'Two Snowberries a day.\nTen gold a week.'; terms.oninput(); sent();
+  m.press('Sign and give to Imani');
   yes('K2 Sign and give sends /contract offer to that person, the terms on one line',
-      /dyePress\('\/contract offer ' \+ who\.id \+ ' :: ' \+ raw\.split\('\\n'\)\.join\('\\\\n'\)/.test(K));
-  yes('K3 Sign, Refuse and Take it back send their lines',
-      /'\/contract sign ' \+ Number\(c\.n\)/.test(K) && /'\/contract refuse ' \+ Number\(c\.n\)/.test(K) &&
-      /'\/contract withdraw ' \+ Number\(c\.n\)/.test(K));
-  yes('K4 the staff list is drawn only when the server sent it', /Array\.isArray\(contractsView\(\)\.all\)/.test(K));
-  yes('K5 a K typed into the terms is the box\'s, not the panel\'s',
-      /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA'\) && e\.key !== 'Escape'\) return;/.test(K));
-  yes('K6 the look prompt offers Write a contract on K, or Read their contract with ct',
-      /keyRow\(CONTRACT_NAME, row\.ct \? 'Read their contract' : 'Write a contract', !!row\.ct\)/.test(F) &&
-      /let CONTRACT_KEY = SKILLS_KEY;/.test(F) && /CONTRACT_KEY = SKILLS_KEY;/.test(F));
-  yes('K7 K on a person opens K\'s Contracts on them, after Take on and Dye their hair',
-      /if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\s*\/\/[^\n]*\n\s*if \(e\.code === CONTRACT_KEY && contractPress\(\)\) \{ return; \}/.test(F) &&
-      /window\.thornswoodSkills\.contractWith\(/.test(F) && /contractWith: function \(who\)/.test(K));
+      sent() === '/contract offer ff000050 :: Two Snowberries a day.\\nTen gold a week.');
+  yes('K6 the look prompt offers Write a contract on a key of its own, or Read their contract with ct',
+      /keyRow\('Contract', row\.ct \? 'Read their contract' : LOOK_LABELS\.Contract, !!row\.ct\)/.test(F) &&
+      /const LOOK_ACTIONS = \{[^}]*\bContract:2085\b/.test(F) && /Contract: 'Write a contract'/.test(F));
+  yes('K7 the contract key on a person opens Contracts on them',
+      /lookMatches\('Contract',e\) && contractPress\(\)/.test(F) &&
+      /function contractPress\(\) \{[\s\S]*?openOn\(who, 'skill-contracts'\);/.test(F));
   const page = read('docs/systems/contracts.md');
   const said = (BLOCK.match(/'[^'\n]*'/g) || []).filter(function (s) { return s !== "'/contract'"; }).join(' ');
   // The command word itself, not a path such as game/gamemode/contracts.ts.

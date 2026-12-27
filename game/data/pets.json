@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "about": [
+    "Pets (#8109, docs/systems/pets.md). Staff data, naming nobody. Patrick, 6 Dec 2026: no NPC followers, but pets, found and tamed in a few tier 4 and tier 5 dungeons under set conditions.",
+    "kinds: what can be tamed. base is the creature record it is made from (Special Edition records only, never a uniquely named one). eats is how many pieces of its food taming takes, any mix of the food listed; each food is an item and the name the panel says.",
+    "dens: where a stray waits. place is a place in dungeon-tiers.json, tier the tier of it that offers the den (4 or 5), room the room as Skyrim has it (one of the place's cells), pos and rot the spot in that room. A tier the place has as it stands is that room; a higher tier is its copy of the room.",
+    "restMinutes: how long a den stays empty after its stray is tamed or dies. backMinutes: how long a pet that died takes to come back to its owner.",
+    "After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js, commit both and deploy the gamemode. It takes effect at the next start or gamemode reload."
+  ],
+  "restMinutes": 360,
+  "backMinutes": 30,
+  "kinds": {
+    "dog": {
+      "name": "Dog",
+      "base": "23a92:Skyrim.esm",
+      "eats": 3,
+      "food": [
+        ["65c99:Skyrim.esm", "Raw Beef"],
+        ["669a2:Skyrim.esm", "Venison"],
+        ["65c9c:Skyrim.esm", "Horse Meat"],
+        ["65c9e:Skyrim.esm", "Raw Rabbit Leg"],
+        ["f2011:Skyrim.esm", "Chicken Breast"],
+        ["65c9d:Skyrim.esm", "Pheasant Breast"]
+      ]
+    },
+    "husky": {
+      "name": "Husky",
+      "base": "cef3:Dawnguard.esm",
+      "eats": 3,
+      "food": [
+        ["65c99:Skyrim.esm", "Raw Beef"],
+        ["669a2:Skyrim.esm", "Venison"],
+        ["65c9c:Skyrim.esm", "Horse Meat"],
+        ["65c9b:Skyrim.esm", "Horker Meat"],
+        ["669a4:Skyrim.esm", "Mammoth Snout"]
+      ]
+    },
+    "wolf": {
+      "name": "Wolf",
+      "base": "23abe:Skyrim.esm",
+      "eats": 5,
+      "food": [
+        ["65c99:Skyrim.esm", "Raw Beef"],
+        ["669a2:Skyrim.esm", "Venison"],
+        ["65c9c:Skyrim.esm", "Horse Meat"],
+        ["65c9e:Skyrim.esm", "Raw Rabbit Leg"],
+        ["669a4:Skyrim.esm", "Mammoth Snout"]
+      ]
+    }
+  },
+  "dens": [
+    {
+      "key": "bleak-falls-dog",
+      "place": "Bleak Falls Barrow",
+      "tier": 4,
+      "room": "371de:Skyrim.esm",
+      "from": "the spot of the kept Draugr 1d219:Skyrim.esm, deepest in the sanctum",
+      "pos": [1208.54, -10974.39, -2660.88],
+      "rot": [0, 0, 107.14],
+      "kind": "dog"
+    },
+    {
+      "key": "labyrinthian-husky",
+      "place": "Labyrinthian",
+      "tier": 5,
+      "room": "91872:Skyrim.esm",
+      "from": "the spot of the switched-off Fire Spirit f82bd:Skyrim.esm",
+      "pos": [1141.16, 5352.99, 117.23],
+      "rot": [0, 0, 258.54],
+      "kind": "husky"
+    },
+    {
+      "key": "ysgramors-tomb-wolf",
+      "place": "Ysgramor's Tomb",
+      "tier": 5,
+      "room": "15254:Skyrim.esm",
+      "from": "the spot of the switched-off Wolf Spirit f608d:Skyrim.esm, by Ysgramor's own chamber",
+      "pos": [973.57, -1070.99, -1600.61],
+      "rot": [0, 0, 182.38],
+      "kind": "wolf"
+    }
+  ]
+}

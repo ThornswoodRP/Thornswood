@@ -21,13 +21,57 @@ allows that rank to touch.
 
 ## The body
 
-An animal in the hunt table lies for 5 minutes. That is long enough
-to dress it. Then it stands back up, which is the engine. A bandit,
+An animal in the hunt table lies for 15 minutes. That is long enough
+to work it. Then it stands back up, which is the engine. A bandit,
 a guard, a draugr and a dragon stand back up after 25 seconds, and
 no hunter has a verb for them.
 
 A 0-0 yield on your rank means you may not dress that body. You are
 told the rank. The parts stay on the corpse for someone who has it.
+
+## The carcass panel
+
+Press E on an animal body and a panel opens with four steps, the way
+Hunterborn works a body (Patrick, 20 Dec 2026, #9215):
+
+| Step | What it takes |
+| --- | --- |
+| Field dress | Nothing. It opens the body, and it comes first. |
+| Skin | The hide or the pelt |
+| Harvest | The other parts: claws, teeth, tusks, chitin, venom, fat |
+| Butcher | The meat |
+
+Each step is a few seconds of work: 2 seconds and 1 more for each size
+of the animal, from 1 for a rabbit to 7 for a mammoth, the sizes
+Hunterborn gives them. Your rank takes some of that off: advanced
+works at 85 percent of a novice's time, expert at 70 and master at 55.
+A rabbit takes a novice 3 seconds a step; a mammoth takes a master
+about 5.
+
+Stay within reach while the bar fills. Walk away, close the panel or
+let the body stand back up, and that step ends with nothing taken. The
+part stays on the body.
+
+Each step is taken once a life, by whoever finishes it first. Two
+hunters can work one body, one step at a time; the panel says when
+someone else is at it. A step with nothing on that animal says so and
+cannot be pressed: a rabbit has only meat, a spider only what is
+harvested.
+
+Some parts are not on every animal, the way Skyrim gives them: antlers
+on about half of the deer and elk, eggs on some chaurus, and the meat
+and tusks of a Solstheim boar on only a few. The panel marks those parts (sometimes). When a step comes
+up with none of them, it says so, and that step is done for that body.
+
+Some parts ask more of you than the body does (Patrick, 22 December
+2026, issue 9760). A troll is advanced work, and its skull comes off
+only for an expert hunter. Below that rank the panel shows the part
+with the rank it takes, and you take the rest of the body without it.
+A chicken also gives hawk feathers, at a chicken's rank.
+
+A ghost's remains are a hunter's too, at expert: the panel works them
+like a body, and they give ectoplasm (Patrick, 22 December 2026, issue
+9760). A ghost nothing can strike never lies as remains.
 
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
@@ -49,6 +93,12 @@ and it is a different yield and a different wait from dressing a body.
 | Rabbit, gives Raw Rabbit Leg | 2 (`38b0e`, `38b0f`, both Skyrim.esm) | Novice |
 | Charred skeever, gives Cooked Skeever | 1 advanced (`775fe:Skyrim.esm`), 2 expert (`52185`, `52189`, both Skyrim.esm) | The record's own rank |
 | Dead horker in the Skaal village, gives what its record's list holds | 1 (`38a83:Dragonborn.esm`) | Advanced, the rank of a horker body |
+| Spider egg sac in a spider lair, gives Spider Egg | 1 (`3fa7d:Skyrim.esm`) | Novice |
+| Web sac with a meal in it, gives Spider Egg | 1 (`2066a:Skyrim.esm`) | Novice |
+
+The egg sacs and web sacs in spiders' lairs are where Skyrim keeps its
+spider eggs, and no spider carries any (Patrick, 22 December 2026). They
+work like a rack: press E on one.
 
 The wait is the rack's rank, not yours. It is kept on the rack, not
 on you: once a rack is picked, it is picked for every hunter until the
@@ -68,19 +118,19 @@ press is one piece of work, whatever the count.
 
 A restart does not clear the wait, because return times and shared
 stock survive a restart ([People who are not people](../npcs.md)). The
-carcass clock of 5 minutes does not apply to a rack, and the rack's
+carcass clock of 15 minutes does not apply to a rack, and the rack's
 wait does not apply to a wolf on the ground.
 
-One successful dressing is one piece of work. 100 to advanced, then
+One field dressing is one piece of work. 100 to advanced, then
 the count starts again at 250, then at 600. Rest costs 1.5, 1.2,
 0.9, 0.6 by your rank. A party member in the same cell banks 15%
 toward an extra piece, paid on the seventh.
 
 ## What you are handed
 
-1 in Precision (+2 critical chance). The game may ignore it. You do
-not get a profession's points from this class. If you are also a
-smith, those are the smith page.
+1 in Precision (+2 critical chance). You do not get a profession's
+points from this class. If you are also a smith, those are the smith
+page.
 
 ## What you cannot do
 
@@ -94,8 +144,8 @@ they carried is the property rule, not this class.
 
 ## Where this is
 
-The verb, the 5 minutes, the rank on the row, and the yields are in the
-server. The list is that table. A rack's wait is kept on the rack,
+The verb, the carcass panel and its steps, the 15 minutes, the rank on
+the row, and the yields are in the server. The list is that table. A rack's wait is kept on the rack,
 shared by every hunter and kept through a restart (#1413), and a
 picked-clean rack says how long is left in minutes and hours (#1826).
 Until 5 October this page said the wait was your own and cleared by a

@@ -27,6 +27,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 // Beside this file, not a path off one machine. The harness this was modelled
 // on shipped pointing at /mnt/user-data/outputs, a sandbox that exists nowhere,
 // and would not run for anybody who checked it out.
@@ -81,14 +82,14 @@ function tick(opts) {
   const firstSeen = new Map([[actorId, opts.state.seenAt || 1]]);
   const appearance = opts.appearance || null;
   const state = opts.state;
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (key === 'pos') { return opts.pos || [0, 0, 0]; }
       if (key === 'angle') { return opts.angle || [0, 0, 0]; }
       return null;
     },
     setRaceMenuOpen() { out.asks++; }
-  };
+  });
   const log = (...a) => out.log.push(a.join(' '));
   const setChargen = (id, s) => { out.state = s; };
   const faceMark = (ap) => (ap && ap.mark) ? String(ap.mark) : '';
@@ -346,6 +347,35 @@ function inRaceMenu(t0, opened, lastSeen) {
       gone.chose !== null);
 }
 
+// S10b: past the cap the stage runs on every tick and has nothing to go on
+//       with, so it says so once for each opening of the menu (#8955: 1912
+//       times for one character on Main on 13 Dec, twice a second). A new
+//       opening of the menu says it again.
+{
+  const t0 = 10500000;
+  const at = t0 + FACE_CAP_MS + 60000;
+  const st = inRaceMenu(t0, t0 + 5000, at - 10000);
+  const said = (o) => o.log.filter((l) => l.indexOf('race menu has been up for') !== -1).length;
+  let o = tick({ state: st, now: at });
+  let lines = said(o);
+  for (let k = 1; k <= 60; k++) {
+    o = tick({ state: o.state, now: at + k * 500 });
+    lines += said(o);
+  }
+  yes('S10b past the cap, 61 ticks over half a minute say it once (said ' + lines + ')', lines === 1);
+  yes('S10b and they stay unpublished on every tick', o.chose === null && o.asks === 0);
+
+  o.state.faceOpenAt = at + 40000;
+  o.state.faceSeenAt = at + 40000;
+  let again = 0;
+  const later = at + 40000 + FACE_CAP_MS + 60000;
+  for (let k = 0; k < 10; k++) {
+    o = tick({ state: o.state, now: later + k * 500 });
+    again += said(o);
+  }
+  yes('S10b a new opening past its own cap says it once more (said ' + again + ')', again === 1);
+}
+
 // S11: a race menu that was never reported is the case the five minutes were
 //      written for, and S1 still covers it. This is the same clock with a
 //      report that arrived before the give up: before five minutes, nothing
@@ -402,10 +432,10 @@ function tickAs(state, now, cameOn) {
   const out = { chose: null, asks: 0, said: [], log: [], state: state };
   const actorId = 0xff000056;
   const firstSeen = new Map([[actorId, cameOn]]);
-  const mp = {
+  const mp = standInEngine({
     get(id, key) { return key === 'pos' || key === 'angle' ? [0, 0, 0] : null; },
     setRaceMenuOpen() { out.asks++; }
-  };
+  });
   const fn = new Function(
     'actorId', 'now', 'firstSeen', 'appearance', 'state', 'mp', 'log',
     'setChargen', 'faceMark', 'beginChoosing', 'hasStoredAppearance', 'tellOnce',

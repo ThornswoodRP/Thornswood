@@ -21,6 +21,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -63,10 +64,10 @@ function rig(value, has) {
     require: require, Buffer: Buffer,
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return r.settings; },
       get: function () { return []; }, getUserByActor: function () { return -1; }, kick: function () { }
-    }
+    })
   };
   vm.createContext(box);
   vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });
@@ -172,7 +173,7 @@ heldCase('false', false, true, false);
     const box = {
       console: { log: function () { } }, Date: Date, Math: Math, Number: Number, String: String, Object: Object, Array: Array,
       setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { },
-      mp: { getServerSettings: function () { return settings; }, get: function () { return []; }, getUserByActor: function () { return -1; }, kick: function () { } }
+      mp: standInEngine({ getServerSettings: function () { return settings; }, get: function () { return []; }, getUserByActor: function () { return -1; }, kick: function () { } })
     };
     if (jp !== undefined) { box.__thornswoodJoinPass = jp; }
     vm.createContext(box);

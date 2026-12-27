@@ -12,8 +12,8 @@
   stand-in: Invoke-ThornswoodRemote, which in the real one sends the box half
   over ssh. The stand-in runs the far side's script with this PowerShell, its
   config.json taken to one made here, and node's https.get answered from a
-  plan made here, so Discord is never asked. The outside half asks a closed
-  port on this machine and its count is the same in every run, so the box's
+  plan made here, so Discord is never asked. The outside half gets a port
+  beyond the valid range. Its count is the same in every run, so the box's
   own count is what each case reads.
 
     A  every setting right, the server and every role there: nothing wrong
@@ -26,7 +26,11 @@
     F  ssh that cannot reach the box (exit 255): counted, and says so;
     G  a script copy that never arrived: counted, and says it was not sent;
     H  each run that found a problem on the box ends 1, and the outside count
-       is the same in each, so the box count is what moved.
+       is the same in each, so the box count is what moved;
+    I  the site's GitHub token that GitHub refuses the Deployments (403):
+       counted, and says the Downloads page offers no setup program (#8474);
+    J  no site GitHub token on the box: counted;
+    K  the token is never printed, only GitHub's answer codes.
 
   Nothing leaves this machine. Writes only under its own temp folder.
 #>
@@ -110,8 +114,20 @@ function Invoke-ThornswoodRemote {
         }
         [IO.File]::WriteAllText($config, ($c | ConvertTo-Json -Depth 5))
     }
+    # The site's GitHub token, where the admin service writes it under -AdminRoot.
+    New-Item -ItemType Directory -Force -Path (Join-Path $T 'for-site') | Out-Null
+    $siteToken = Join-Path $T 'for-site/github-token.json'
+    $ghToken = 'ghs_' + ('t' * 40)
+    function SiteToken([bool]$there) {
+        if ($there) { [IO.File]::WriteAllText($siteToken, (@{ token = $ghToken; expires_at = [DateTime]::UtcNow.AddMinutes(50).ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json)) }
+        else { Remove-Item -LiteralPath $siteToken -Force -ErrorAction SilentlyContinue }
+    }
+    SiteToken $true
+    $script:deployAnswer = 200
     function Plan([int]$guild, [string[]]$roles) {
         $p = @{
+            '/repos/ThornswoodRP/Thornswood/releases?per_page=1' = @{ c = 200; b = @() }
+            '/repos/ThornswoodRP/Thornswood/deployments?environment=Dev&per_page=1' = @{ c = $script:deployAnswer; b = @() }
             '/guilds/222222222222222222' = @{ c = $guild; b = @{ name = 'Thornswood' } }
             '/guilds/222222222222222222/roles' = @{ c = 200; b = @($roles | ForEach-Object { @{ id = $_; name = $_ } }) }
         }
@@ -121,7 +137,10 @@ function Invoke-ThornswoodRemote {
     function Run([string]$mode, [string[]]$more = @()) {
         $env:TS4859_MODE = $mode
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        try { $o = @(& $pwshExe -NoProfile -NonInteractive -File $check -Site 'http://127.0.0.1:9' -Vps 'box.invalid' -User 'nobody' -NoPause @more 2>&1 | ForEach-Object { [string]$_ }) }
+        # #6088. Windows retries each refused connection on a closed port.
+        # A port outside the valid range gives the real Probe its error
+        # before connecting. Keep the outside count nonzero and identical.
+        try { $o = @(& $pwshExe -NoProfile -NonInteractive -File $check -Site 'http://127.0.0.1:65536' -Vps 'box.invalid' -User 'nobody' -AdminRoot $T -NoPause @more 2>&1 | ForEach-Object { [string]$_ }) }
         finally { $ErrorActionPreference = $eap }
         $text = $o -join "`n"
         $outside = [regex]::Match($text, '(\d+) problems? from the outside')
@@ -138,7 +157,7 @@ function Invoke-ThornswoodRemote {
     # ---- A ------------------------------------------------------------------
     Config $secret; Plan 200 @('Citizen', 'Staff')
     $a = Run ''
-    $ok = $a.Box -eq 0 -and $a.Text -match 'every role the config names exists'
+    $ok = $a.Box -eq 0 -and $a.Text -match 'every role the config names exists' -and $a.Text -match 'Deployments\s+GitHub answered 200'
     Yes 'A  every setting right and every role there: nothing wrong on the box' $ok
     if (-not $ok) { Show $a }
 
@@ -182,11 +201,30 @@ function Invoke-ThornswoodRemote {
     Yes 'G  a script copy that never arrived: counted, and says it was not sent' $ok
     if (-not $ok) { Show $g }
 
+    # ---- I ------------------------------------------------------------------
+    Config $secret; $script:deployAnswer = 403; Plan 200 @('Citizen', 'Staff')
+    $i = Run ''
+    $ok = $i.Box -eq 1 -and $i.Code -eq 1 -and $i.Text -match 'Deployments\s+GitHub answered 403, so the token lacks Deployments read' -and $i.Text -match 'every role the config names exists'
+    Yes 'I  a site token GitHub refuses the Deployments: counted, and the Discord half still ran' $ok
+    if (-not $ok) { Show $i }
+    $script:deployAnswer = 200; Plan 200 @('Citizen', 'Staff')
+
+    # ---- J ------------------------------------------------------------------
+    SiteToken $false
+    $j = Run ''
+    $ok = $j.Box -eq 1 -and $j.Text -match 'site GitHub token\s+\S*github-token\.json did not read'
+    Yes 'J  no site GitHub token on the box: counted' $ok
+    if (-not $ok) { Show $j }
+    SiteToken $true
+
+    # ---- K ------------------------------------------------------------------
+    Yes 'K  the token is never printed' (@($a, $i, $j | Where-Object { $_.Text.Contains($ghToken) }).Count -eq 0)
+
     # ---- H ------------------------------------------------------------------
-    $runs = @($a, $b, $c, $d, $e, $f, $g)
+    $runs = @($a, $b, $c, $d, $e, $f, $g, $i, $j)
     $same = @($runs | ForEach-Object { $_.Outside } | Sort-Object -Unique)
-    Yes ('H  the outside count is the same in every run (' + ($same -join ', ') + ')') ($same.Count -eq 1 -and $same[0] -ge 0)
-    Yes 'H  and every run with a problem on the box ends 1' (@($b, $c, $d, $f, $g | Where-Object { $_.Code -ne 1 }).Count -eq 0)
+    Yes ('H  the outside count is the same in every run (' + ($same -join ', ') + ')') ($same.Count -eq 1 -and $same[0] -gt 0)
+    Yes 'H  and every run with a problem on the box ends 1' (@($b, $c, $d, $f, $g, $i, $j | Where-Object { $_.Code -ne 1 }).Count -eq 0)
 } finally {
     $env:TEMP = $saved.TEMP; $env:TS4859_PLAN = $saved.PLAN; $env:TS4859_MODE = $saved.MODE
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue

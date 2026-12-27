@@ -30,13 +30,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(SRC));
 const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
-const skills = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -250,7 +250,7 @@ const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
-  const fake = {
+  const fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
@@ -258,15 +258,16 @@ function needsRig() {
       return store[id];
     },
     set: function (id, key, v) { store[id] = v; }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): Tamriel, the tundra.
   return fn(g, fake, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS);
+            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS, new Set([TUNDRA]));
 }
 
 function boot(needs) {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -280,10 +281,10 @@ function boot(needs) {
     },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function (id) { return RECORDS[id] || null; }
-  };
+  });
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf,
     notify: function () { },
     say: function (id, text) { told.push({ id: id, text: text }); },
@@ -767,10 +768,10 @@ function up(p) { return rest(p, 'up'); }
 // ------------------------------------------------------- the client --
 
 {
-  yes('X1 the sleep key is the mold\'s key, armed only on a person', /(?:const|let) SLEEP_KEY {3}= MOLD_KEY;/.test(front) &&
-      /if \(e\.code === MOLD_KEY && moldPress\(\)\) \{ return; \}\n(\s*\/\/[^\n]*\n)*\s*if \(e\.code === SLEEP_KEY && sleepPress\(\)\) \{ return; \}/.test(front));
+  yes('X1 the sleep key is Shift and the mold\'s key, armed only on a person', /Mold:22, Sleep:1046\b/.test(front) &&
+      /lookMatches\('Sleep',e\) && sleepPress\(\)/.test(front));
   yes('X1 the prompt draws Let sleep here or Stop letting sleep here from the server\'s mark',
-      /\(row\.s \? keyRow\(SLEEP_NAME, row\.s === 2 \? 'Stop letting sleep here' : 'Let sleep here',/.test(front) &&
+      /\(row\.s \? keyRow\('Sleep', row\.s === 2 \? 'Stop letting sleep here' : LOOK_LABELS\.Sleep,/.test(front) &&
       /row\.y \+ '\|' \+ \(row\.s \|\| 0\)/.test(front));
   const sp = liftFrom(front, 'function sleepPress() {', '  ');
   yes('X2 the key\'s press is in the plugin', !!sp);
@@ -803,32 +804,21 @@ function up(p) { return rest(p, 'up'); }
       /tellServer\(bed \? '\/rest bed' : '\/rest sit'\)/.test(front) && /tellServer\('\/rest up'\)/.test(front));
 }
 
-// ------------------------------------------------------- the K panel --
+// ------------------------------------------- Claims on the Esc menu --
 
 {
-  const dg = liftFrom(skills, 'function drawGuests(card, r) {', '  ');
-  yes('Y1 the property page draws tonight\'s guests', !!dg && /if \(r\.mine\) drawGuests\(card, r\);/.test(skills));
-  if (dg) {
-    function Node(tag, cls, text) { this.tag = tag; this.className = cls || ''; this.textContent = text || ''; this.kids = []; }
-    Node.prototype.appendChild = function (c) { this.kids.push(c); return c; };
-    const el = function (tag, cls, text) { return new Node(tag, cls, text); };
-    const said = [];
-    const win = { thornswoodNet: { say: function (l) { said.push(l); return true; } } };
-    const draw = new Function('el', 'window', dg + '\nreturn drawGuests;')(el, win);
-    const card = new Node('div', 'card');
-    draw(card, { name: 'The Bannered Mare', mine: true, b: INN, sleep: [{ pid: 303, name: 'Bob' }] });
-    const rows = card.kids.filter(function (k) { return k.className === 'guest'; });
-    yes('Y1 one row a guest, with the name and a Stop', rows.length === 1 && rows[0].kids[0].textContent === 'Bob' &&
-        rows[0].kids[1].textContent === 'Stop');
-    rows[0].kids[1].onclick({ stopPropagation: function () { } });
-    yes('Y1 Stop sends /sleephere stop with the profile and the building',
-        said.join('|') === '/sleephere stop 303 ' + INN);
-    const empty = new Node('div', 'card');
-    draw(empty, { name: 'Honeyside', mine: true, b: HOME, sleep: [] });
-    yes('Y2 with nobody tonight it says how to let somebody, and sends nothing',
-        empty.kids.length === 1 && /press the key the prompt shows/.test(empty.kids[0].textContent) && said.length === 1);
-    every.push(card.kids[0].textContent, empty.kids[0].textContent);
-  }
+  const m = require('../../tests/fixtures/esc-pages')();
+  const claims = function (rows) {
+    m.feed(Object.assign(require('../../tests/fixtures/esc-character')(Date.now()), { property: rows }));
+    m.open('skill-property');
+    return m.text();
+  };
+  const night = claims([{ name: 'The Bannered Mare', mine: true, b: INN, sleep: [{ pid: 303, name: 'Bob' }] }]);
+  m.press('Stop');
+  yes('Y1 Claims names tonight\'s guest, and Stop sends /sleephere stop with the profile and the building',
+      /May sleep hereBobStop/.test(night) && m.lines[m.lines.length - 1] === '/sleephere stop 303 ' + INN);
+  const empty = claims([{ name: 'Honeyside', mine: true, b: HOME, sleep: [] }]);
+  yes('Y2 with nobody tonight it says so, with no Stop', /May sleep herenobody else/.test(empty) && !m.button('Stop'));
   const pv = liftFrom(charBlock, 'function propertyView(actorId, profileId) {', '  ');
   yes('Y3 the character block\'s property page is in the gamemode', !!pv);
   if (pv) {

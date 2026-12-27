@@ -22,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -46,10 +47,10 @@ function sandbox(settings, failWith) {
   const box = {
     console: console, JSON: JSON, Object: Object, Number: Number, String: String, Error: Error,
     log: function (s) { logs.push(String(s)); },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return settings; },
       prepareNpcLoad: function () { if (failWith) { throw new Error(failWith); } }
-    }
+    })
   };
   box.globalThis = box;
   vm.createContext(box);
@@ -80,7 +81,7 @@ function closingWorld(failed) {
     setTimeout: function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; },
     setInterval: function (fn, ms) { const h = { fn: fn, ms: ms, on: true }; intervals.push(h); return h; },
     clearInterval: function (h) { if (h) { h.on = false; } },
-    mp: {
+    mp: standInEngine({
       get: function (id, what) {
         if (id === 0 && what === 'onlinePlayers') { return Object.keys(people).map(Number); }
         if (what === 'profileId' && people[id]) { return people[id].pid; }
@@ -88,7 +89,7 @@ function closingWorld(failed) {
       },
       getUserByActor: function (id) { return people[id] ? people[id].user : -1; },
       kick: function (u) { kicked.push(u); for (const k of Object.keys(people)) { if (people[k].user === u) { delete people[k]; } } }
-    },
+    }),
     __thornswoodToProfile: function (pid, text) { said.push({ pid: pid, text: text }); },
     __thornswoodSayLine: function (pid, what) { lines.push({ pid: pid, what: what }); },
     __thornswoodNpcStartFailed: failed

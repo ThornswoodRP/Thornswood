@@ -83,13 +83,13 @@ try {
     $r = Run @('-NoPause')
     Yes 'without -Go it exits 0' ($r.Code -eq 0)
     Yes '  and removes nothing' ((Test-Path -LiteralPath $locked) -and (Test-Path -LiteralPath $dev) -and (Test-Path -LiteralPath $deployed) -and (Test-Path -LiteralPath $foreign) -and (Test-Path -LiteralPath $clone) -and (Test-Path -LiteralPath $engine))
-    Yes '  and lists the launcher''s Thornswood.exe.old in both installs' ($r.Out.Contains($locked) -and $r.Out.Contains($dev))
+    Yes '  and lists the old launcher only in the resolved install' ($r.Out.Contains($locked) -and -not $r.Out.Contains($dev))
 
     # 2. -Go, with one of Thornswood's own leftovers that cannot be deleted.
     if ($OnWindows) { $hold = [IO.File]::Open($locked, 'Open', 'Read', 'None') }
     else { [IO.File]::SetUnixFileMode($lockedDir, [IO.UnixFileMode]'UserRead,UserExecute') }
     $r = Run @('-Go', '-NoPause')
-    Yes '-Go removes Thornswood''s own leftover in the dev build''s install' (-not (Test-Path -LiteralPath $dev))
+    Yes '-Go leaves the retired DevBuild sibling alone' (Test-Path -LiteralPath $dev)
     Yes '-Go leaves a file Vortex deployed into Game\Data' (Test-Path -LiteralPath $deployed)
     Yes '-Go leaves another program''s file in Downloads' (Test-Path -LiteralPath $foreign)
     Yes '-Go leaves a file in another clone in Downloads' (Test-Path -LiteralPath $clone)
