@@ -147,7 +147,7 @@ async function main() {
   const escSrc = (/\nconst escAttr = \(s\) => [\s\S]*?;\n/.exec(server) || [''])[0];
   yes('the downloads builder and escAttr are both in the site', !!dbSrc && !!escSrc);
   yes('and the page\'s script builds no second copy of it',
-      page.indexOf('Download the installer') < 0 && page.indexOf('function sum(') < 0);
+      page.indexOf('Take the installer') < 0 && page.indexOf('function sum(') < 0);
   const body = dbSrc;
   if (dbSrc && escSrc) {
     const downloadsBody = new Function(escSrc + dbSrc + '\nreturn downloadsBody;')();
@@ -161,9 +161,11 @@ async function main() {
     const zip = (hidden) => ({ name: 'Extra.zip', size: 385154603,
       at: 1, hidden: hidden, label: 'extra', version: '', note: '', sha256: '' });
     const SIZE = /\d (KB|MB|GB)\b/;
+    // The step that hands the installer over: its button, what is beside it
+    // and the line under it.
     const small = (html) => {
-      const m = html.match(/<p class="also faintly">[\s\S]*?<\/p>/g) || [];
-      return m.filter((p) => SIZE.test(p))[0] || '';
+      const at = html.indexOf('<h3>Take the installer</h3>');
+      return at < 0 ? '' : html.slice(at, html.indexOf('<div class="step">', at));
     };
 
     const cases = [
@@ -179,7 +181,7 @@ async function main() {
       yes(c[0] + ': beside the size and the date',
           SIZE.test(p) && p.indexOf('9-24-2026 1:00 AM') >= 0 && p.indexOf(H) > p.indexOf('9-24-2026'));
       yes(c[0] + ': it says it is published by the signer Windows shows',
-          p.indexOf('Published by Someone &amp; Signing<br>') >= 0);
+          p.indexOf('Published by Someone &amp; Signing &middot; ') >= 0);
       yes(c[0] + ': and never by Thornswood', !/Published by Thornswood/.test(html));
       yes(c[0] + ': with no VirusTotal report line',
           !/virustotal/i.test(html) && !/VirusTotal report/.test(html));
@@ -187,11 +189,11 @@ async function main() {
           !/SmartScreen/i.test(html) && !/Why this happens/.test(html) &&
           !/signed as /.test(html) && !/Unknown publisher/i.test(html));
       yes(c[0] + ': one button, and no payload to take beside it (#4824)',
-          (html.match(/Download the installer/g) || []).length === 1 && !/its payload/.test(html) &&
+          (html.match(/href="\/file\//g) || []).length === 1 && !/its payload/.test(html) &&
           !/Do not unzip/.test(html));
     }
     const GH = 'https://github.com/ThornswoodRP/Thornswood/releases/download/main-build-20261108.2/Thornswood-Setup.exe';
-    const href = (html) => (/<a class="btn first" href="([^"]*)">Download the installer<\/a>/.exec(html) || [])[1];
+    const href = (html) => (/<a class="btn first" href="([^"]*)"[^>]*>Thornswood-Setup\.exe<\/a>/.exec(html) || [])[1];
     yes('the button goes to /file/, which sends the installer on from where GitHub keeps it (#5608)',
         href(await render({ files: [exe(400000, H)] })) === '/file/Thornswood-Setup.exe');
     yes('  and never to github.com\'s download address, which GitHub stopped answering anonymously on 9 Nov, or anywhere else an entry names',
@@ -199,7 +201,7 @@ async function main() {
         href(await render({ files: [exe(400000, H, { url: 'https://example.com/Thornswood-Setup.exe' })] })) === '/file/Thornswood-Setup.exe');
     const missing = await render({ files: [zip(false)] });
     yes('with no installer published yet, the page says so and offers no button',
-        /The installer is not published yet\./.test(missing) && !/Download the installer/.test(missing));
+        /The installer is not published yet\./.test(missing) && !/href="\/file\//.test(missing));
 
     const none = await render({ files: [exe(560000000, '')] });
     yes('no hash on the site: the size and date still show', / MB/.test(small(none)));

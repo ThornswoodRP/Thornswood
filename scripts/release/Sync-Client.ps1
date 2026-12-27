@@ -86,7 +86,7 @@ if ($recBad.Count) { Stop-Here ("$Record is not a client-build record this check
 $files = @($rec.files.PSObject.Properties.Name)
 if (-not $files.Count) { Stop-Here 'the record names no files' }
 
-Say ("client build {0} on {1}, recorded {2}" -f $rec.forkCommit, $rec.forkBranch, $rec.recordedUtc) 'Cyan'
+Say ("client build {0} on {1}, built {2}" -f $rec.forkCommit, $rec.forkBranch, $rec.builtUtc) 'Cyan'
 
 # The game folder first. When it already holds every recorded file, byte for
 # byte, there is nothing to copy and the build is not needed at all: what a

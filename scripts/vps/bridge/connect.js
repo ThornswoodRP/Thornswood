@@ -87,7 +87,53 @@
   any caller's ConnectTimeout (8 s is the shortest in scripts/) can cut it
   off. A normal opening never gets there and says nothing: 40 in a row from
   a cloud thread on 22 Oct 2026 each had sshd's banner in 0.3 to 0.6 s.
+
+  THE PROCESS SSH ENDS IS NOT THE ONE THAT CARRIES IT (#7109). Windows' ssh
+  (OpenSSH_for_Windows 9.5p2) ends its ProxyCommand outright the moment it
+  has written its last packet: no end of standard input, no signal, no exit
+  event, and its "disconnected by user" was still in the pipe, unread.
+  Measured 30 Nov 2026 on GitHub's Windows runner, Windows' ssh through this
+  and bridge.js to Windows' sshd: of 19 sessions, sshd got the disconnect in
+  2, and bridge.js, seeing the WebSocket go with no close frame, held the
+  other 17 for RESUME_MS. That is what filled the box's 8 slots with One's
+  finished reads on 26 Nov. So the process ssh starts only starts this
+  file again as a second process, on ssh's own standard input, output and
+  error, and waits for it. ssh's end reaches the first and never the
+  second, which reads ssh's last bytes out of the pipe, sends them, sees
+  standard input end and closes the WebSocket with a close frame, so the
+  bridge ends the session at once. SIGHUP and SIGTERM to the first go on to
+  the second, which says what it said before, and the first ends with the
+  second's exit code. They go on as a message over the channel between the
+  two, not as the signal (#9150): ssh's SIGHUP can reach the second only
+  after its session ended, and a signal then, with nothing left to take it,
+  ended the second by the signal, so a session that ended cleanly said 1.
+  A message then is not read and changes nothing. Measured the same way, 14 sessions of 14 ended at the
+  bridge within 30 ms of ssh, and each ssh took 80 to 110 ms longer, the
+  second process's start.
 */
+// The process ssh starts, and ends (see THE PROCESS SSH ENDS above). It
+// loads nothing else, so the second starts as soon as it can.
+const CARRIER = '--carrier';
+if (!process.argv.includes(CARRIER)) {
+  // On Windows a non-detached child can be killed along with the wrapper's
+  // process group before reading bytes already written into inherited stdin.
+  // Keep the carrier outside that group while still retaining all inherited
+  // pipes, the IPC channel, and the wrapper's normal wait for the child.
+  const carrier = require('child_process').spawn(process.execPath, [__filename, CARRIER], {
+    stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true,
+    detached: process.platform === 'win32',
+  });
+  // Once the second has ended its channel is gone and there is nothing to
+  // pass on to. The listeners stay, so a SIGHUP that comes then is taken
+  // here and does nothing; a listener keeps nothing running.
+  const pass = (sig) => { if (carrier.connected) carrier.send({ signal: sig }, () => { /* it has ended */ }); };
+  process.on('SIGHUP', () => pass('SIGHUP'));
+  process.on('SIGTERM', () => pass('SIGTERM'));
+  carrier.on('error', (e) => { process.stderr.write('box bridge: could not start ' + __filename + ' again to carry the session: ' + e.message + '\n'); process.exitCode = 1; });
+  carrier.on('exit', (code) => { process.exitCode = code === null ? 1 : code; });
+  return;
+}
+
 const net = require('net');
 const tls = require('tls');
 const fs = require('fs');
@@ -95,6 +141,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { OP, accept, encode, Reader, Carry } = require('./ws.js');
+
 
 // Everything that could keep node running: the sockets this opened and its
 // timers. done lets go of all of it and of standard input and sets the code,
@@ -266,6 +313,12 @@ timers.add(slowTimer);
 function endedEarly(sig) { die('ssh ended this (' + sig + ') before the WebSocket to ' + where.href + ' opened, ' + stage()); }
 process.on('SIGHUP', endedEarly);
 process.on('SIGTERM', endedEarly);
+// SIGHUP and SIGTERM from ssh come from the first process as a message
+// (see THE PROCESS SSH ENDS), and go to whatever listens for the signal now,
+// which after done is nothing.
+process.on('message', (m) => {
+  if (m && (m.signal === 'SIGHUP' || m.signal === 'SIGTERM')) process.emit(m.signal, m.signal);
+});
 
 // How long a session may hear nothing from the bridge before its WebSocket
 // is taken for gone: the bridge pings at least every 50 s while nothing
@@ -275,8 +328,19 @@ const HOLD_MAX = 8 * 1024 * 1024;
 const ACK_BYTES = 128 * 1024;
 const ACK_MS = 1000;
 
+// The first process ending is ssh ending this. Once the session is open,
+// that is ssh's end, and standard input ends in turn. While the WebSocket is
+// still opening, nothing is carried yet and ssh wants nothing more, so this
+// ends with it, saying nothing, as it did when it was the process ssh ended.
+let opening = true;
+if (process.channel) {
+  process.channel.unref();
+  process.on('disconnect', () => { if (opening) done(1); });
+}
+
 open('new').then((first) => {
   if (over) { first.sock.destroy(); return; }
+  opening = false;
   clearTimeout(timer);
   clearTimeout(slowTimer);
   process.off('SIGHUP', endedEarly);

@@ -36,6 +36,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
@@ -68,13 +69,13 @@ function start(name, list, held, odd) {
   fs.writeFileSync(file, JSON.stringify(list));
   const before = fs.readFileSync(file, 'utf8');
   const lines = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (odd && odd[id]) { throw new Error(odd[id]); }
       if (held.indexOf(id) < 0) { throw new Error('Form with id 0x' + (id >>> 0).toString(16) + " doesn't exist"); }
       return key === 'profileId' ? 7001 : undefined;
     }
-  };
+  });
   const box = { mp: mp, log: function (l) { lines.push(String(l)); }, require: require, console: console };
   box.globalThis = box;
   vm.createContext(box);

@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const population=require('../../game/data/npc-population.json');
 const {createKillContracts}=require('../../game/kill-contracts');
+const standInEngine = require('../../tests/stand-in-engine');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const compact = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 
@@ -11,9 +12,9 @@ function world() {
     ids.set(r.ref,i+100);states.set(i+100,{ref:r.ref,base:r.base,world:r.world||r.cell,
       pos:r.pos.slice(),race:r.species==='sabre-cat'?'SabreCatRace':r.species+'Race',profileId:-1,isHuman:false,isDead:false,isServerControlled:true,lifeGeneration:0,runtimeLifeIdentity:'100'});
   });
-  const mp={getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>states.get(id).ref,
+  const mp=standInEngine({getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>states.get(id).ref,
     getNpcAIState:id=>clone(states.get(id)),get:(id,key)=>key==='baseDesc'?states.get(id).base:
-      key==='worldOrCellDesc'?states.get(id).world:undefined};
+      key==='worldOrCellDesc'?states.get(id).world:undefined});
   const svc=createKillContracts({mp,population:compact,raceOf:id=>states.get(id).race,identity:id=>id===1?'human-session':null});
   return {svc,states,ids,mp};
 }

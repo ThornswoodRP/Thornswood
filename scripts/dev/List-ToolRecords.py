@@ -157,27 +157,28 @@ def mesh_facts(data):
         tr = list(struct.unpack_from('<3f', data, q + 4))
         rot = struct.unpack_from('<9f', data, q + 16)
         sc = struct.unpack_from('<f', data, q + 52)[0]
-        rot_t = [[rot[j * 3 + i] for j in range(3)] for i in range(3)]
-        return flags, tr, rot_t, sc, q + 60
+        # The turn's rows one after the other, as List-ModelNodes.py's
+        # av_object reads it (#9933).
+        return flags, tr, [rot[0:3], rot[3:6], rot[6:9]], sc, q + 60
 
     def place(i, m, t, s, depth):
         if depth > 64:
             return
         k, at = kinds[i], starts[i]
         if k.endswith('Node'):
-            flags, tr, rot_t, sc, q = av(at)
+            flags, tr, turn, sc, q = av(at)
             if flags & 1:
                 return
-            m2 = _mul(m, rot_t)
+            m2 = _mul(m, turn)
             t2 = [t[j] + s * _apply(m, tr)[j] for j in range(3)]
             for c in struct.unpack_from('<%di' % struct.unpack_from('<I', data, q)[0], data, q + 4):
                 if 0 <= c < count:
                     place(c, m2, t2, s * sc, depth + 1)
         elif k == 'BSTriShape':
-            flags, tr, rot_t, sc, q = av(at)
+            flags, tr, turn, sc, q = av(at)
             if flags & 1:
                 return
-            m2 = _mul(m, rot_t)
+            m2 = _mul(m, turn)
             t2 = [t[j] + s * _apply(m, tr)[j] for j in range(3)]
             q += 16 + 12
             desc = struct.unpack_from('<Q', data, q)[0]

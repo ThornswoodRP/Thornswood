@@ -72,7 +72,7 @@ $outer = Body $src 'public static void Ensure(Config cfg)'
 Yes '1. Ensure(cfg) works through the seam, with this account''s hive, the Uninstall key, Root and the temp folder' (
     $outer -match 'Ensure\(Registry\.CurrentUser, Root, cfg, Paths\.Root, exe, Path\.GetTempPath\(\)\);')
 $inner = Body $src 'public static string Ensure(RegistryKey hive, string under, Config cfg, string root, string exe, string temp)'
-$pruneAt = $inner.IndexOf('Prune(hive, under, mine, Directory.Exists)')
+$pruneAt = $inner.IndexOf('Prune(hive, under, mine, FolderMayExist)')
 $throwAt = $inner.IndexOf('if (Throwaway(root, temp)) return null;')
 $writeAt = $inner.IndexOf('hive.CreateSubKey(under')
 Yes '1. the seam takes out dead entries, then writes nothing for a throwaway root, then writes' (
@@ -103,6 +103,7 @@ namespace Thornswood9103
 
     public static class Api
     {
+        public static string Key(string path) { return Register.KeyName(path); }
         public static bool Throwaway(string root, string temp) { return Register.Throwaway(root, temp); }
 
         public static bool Gone(string at, string[] there)
@@ -191,13 +192,20 @@ try {
     $tempExe = Join-Path $tempRoot 'Thornswood.exe'
     [IO.File]::WriteAllBytes($tempExe, [byte[]]@(77, 90))
 
+    $deadKey = $api::Key($dead)
+    $nextDeadKey = $api::Key($dead + '2')
+    $liveKey = $api::Key($live)
     $entries = [ordered]@{
-        'Thornswood-dead0001'      = $dead
-        'Thornswood-live0001'      = $live
+        'Thornswood-dead0001' = $dead + 'unrelated'
+        $deadKey = $dead
+        $liveKey = $live
         'Thornswood-noloc001'      = $null
         'OtherApp'                 = $dead
     }
-    if ($unplugged) { $entries['Thornswood-unplug01'] = $unplugged + 'Thornswood' }
+    if ($unplugged) {
+        $unpluggedKey = $api::Key($unplugged + 'Thornswood')
+        $entries[$unpluggedKey] = $unplugged + 'Thornswood'
+    }
     foreach ($k in $entries.Keys) {
         $key = $hk.CreateSubKey($under + '\' + $k)
         try {
@@ -206,6 +214,10 @@ try {
         } finally { $key.Dispose() }
     }
 
+    $fileKey = $api::Key($exe)
+    $key = $hk.CreateSubKey($under + '\' + $fileKey)
+    try { $key.SetValue('InstallLocation', $exe) } finally { $key.Dispose() }
+
     # 4. a throwaway root: dead entries still go, and nothing is written for it
     $before = $api::Keys($under)
     $wrote = $api::Ensure($under, $tempRoot, $tempExe, $temp)
@@ -213,20 +225,22 @@ try {
     Yes '4. Ensure from a root under temp writes no entry' ($wrote -ceq '(none)') $wrote
     $added = @($after.Split('|') | Where-Object { $before.Split('|') -notcontains $_ })
     Yes '4. and no key appears for it' ($added.Count -eq 0) ($added -join ', ')
-    Yes '4. and it still takes out the entry whose folder is gone' ($after.Split('|') -notcontains 'Thornswood-dead0001') $after
+    Yes '4. and it still takes out the entry whose folder is gone' ($after.Split('|') -notcontains $deadKey) $after
 
     # 5. a real root
-    $key = $hk.CreateSubKey($under + '\Thornswood-dead0002')
+    $key = $hk.CreateSubKey($under + '\' + $nextDeadKey)
     try { $key.SetValue('InstallLocation', $dead + '2') } finally { $key.Dispose() }
     $wrote = $api::Ensure($under, $root, $exe, $temp)
     $after = $api::Keys($under).Split('|')
     Yes '5. Ensure from a real root writes its own entry' ($wrote -match '^Thornswood-[0-9a-f]{8}$' -and $after -contains $wrote) $wrote
     Yes '5. naming its root' ($api::Location($under, $wrote) -ceq $root) ([string]$api::Location($under, $wrote))
-    Yes '5. the Thornswood entry whose folder is gone is taken out' ($after -notcontains 'Thornswood-dead0002') ($after -join '|')
-    Yes '5. the one whose folder is there stays' ($after -contains 'Thornswood-live0001')
+    Yes '5. the Thornswood entry whose folder is gone is taken out' ($after -notcontains $nextDeadKey) ($after -join '|')
+    Yes '5. the one whose folder is there stays' ($after -contains $liveKey)
     Yes '5. the one that names no folder stays' ($after -contains 'Thornswood-noloc001')
+    Yes '5. a different entry sharing the prefix stays' ($after -contains 'Thornswood-dead0001')
+    Yes '5. an existing file is not a confirmed missing path' ($after -contains $fileKey)
     Yes '5. another app''s entry stays, gone folder and all' ($after -contains 'OtherApp')
-    if ($unplugged) { Yes "5. the one on a drive that is not there ($unplugged) stays" ($after -contains 'Thornswood-unplug01') }
+    if ($unplugged) { Yes "5. the one on a drive that is not there ($unplugged) stays" ($after -contains $unpluggedKey) }
     else { Write-Host 'SKIP  5. the one on a drive that is not there: every letter from D to Z is in use here' }
     $again = $api::Ensure($under, $root, $exe, $temp)
     Yes '5. a second start keeps its own entry' ($again -ceq $wrote -and $api::Keys($under).Split('|') -contains $wrote) $again

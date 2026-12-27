@@ -59,7 +59,7 @@ foreach ($f in $Nightly, $Fetch, $Watch) {
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 if (-not $OnWindows) {
-    Write-Host 'SKIP  the runs: a copy that will not go is one held open, which only Windows'' share modes keep, and the nightly backup stages under Windows'' TEMP with \ between folders'
+    Write-Host 'SKIP  the runs: a copy that will not go is one held open, which only Windows'' share modes keep, and the nightly backup stages under a folder Windows'' rules lock, with \ between folders'
     Done
 }
 $boxPs = Get-BoxPowerShell

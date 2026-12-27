@@ -115,7 +115,7 @@ const ASK = [
   'spec = importlib.util.spec_from_file_location("acr", sys.argv[1])',
   'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
   'own = len(m.PLUGIN_MASTERS)',
-  'made = m.thornswood_records(m.clam01(), []) + m.seasonal_records()',
+  'made = m.thornswood_records(m.clam01(), []) + m.seasonal_records() + m.topic_records()',
   'menu = m.own_record(b"MESG", 0x5E80050, [(b"EDID", m.zstr("ThornswoodTradeMenu1")), (b"DESC", m.zstr("What do you do for a living?"))])',
   'other = m.own_record(b"MESG", 0x5E80052, [(b"EDID", m.zstr("SomethingElse")), (b"DESC", m.zstr("Not a creation menu"))])',
   'for name, recs in (("made", made), ("menu", made + [menu]), ("other", made + [other])):',

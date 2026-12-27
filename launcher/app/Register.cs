@@ -46,7 +46,7 @@ namespace Thornswood
             return KeyName(root);
         }
 
-        static string KeyName(string root)
+        internal static string KeyName(string root)
         {
             if (string.IsNullOrEmpty(root)) return "Thornswood";
 
@@ -110,7 +110,7 @@ namespace Thornswood
         public static string Ensure(RegistryKey hive, string under, Config cfg, string root, string exe, string temp)
         {
             string mine = KeyName(root);
-            try { Prune(hive, under, mine, Directory.Exists); }
+            try { Prune(hive, under, mine, FolderMayExist); }
             catch (Exception ex) { Swallow.Note("Register.Ensure, taking out entries whose folder is gone", ex); }
 
             if (Throwaway(root, temp)) return null;
@@ -182,6 +182,17 @@ namespace Thornswood
             return r.Length == t.Length || r[t.Length] == '\\' || r[t.Length] == '/';
         }
 
+        // Directory.Exists also returns false for a denied or unavailable
+        // path. Only a confirmed missing path justifies removing the entry.
+        static bool FolderMayExist(string path)
+        {
+            try { File.GetAttributes(path); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+            catch (UnauthorizedAccessException) { return true; }
+            catch (IOException) { return true; }
+        }
+
         /// <summary>
         /// True when the folder at <paramref name="at"/> is gone: its drive is
         /// there and the folder is not. A folder on a drive that is not there,
@@ -215,6 +226,7 @@ namespace Thornswood
                     string at;
                     using (RegistryKey k = u.OpenSubKey(name))
                         at = k == null ? null : k.GetValue("InstallLocation") as string;
+                    if (string.IsNullOrEmpty(at) || !string.Equals(name, KeyName(at), StringComparison.OrdinalIgnoreCase)) continue;
                     if (!Gone(at, folderExists)) continue;
                     u.DeleteSubKeyTree(name, false);
                     gone.Add(name);
@@ -294,11 +306,20 @@ namespace Thornswood
             }
         }
 
-        /// <summary>Takes the entry out. Called on the way through an uninstall.</summary>
-        public static void Forget()
+        /// <summary>Takes the entry out. Called on the way through an uninstall. True when there was one and it went, for the uninstall's last message (#5271).</summary>
+        public static bool Forget()
         {
-            try { Registry.CurrentUser.DeleteSubKeyTree(Root + "\\" + KeyName(), false); }
-            catch (Exception ex) { Swallow.Note("Register.Forget", ex); }
+            try
+            {
+                string key = Root + "\\" + KeyName();
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(key))
+                {
+                    if (k == null) return false;
+                }
+                Registry.CurrentUser.DeleteSubKeyTree(key, false);
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("Register.Forget", ex); return false; }
         }
 
         /// <summary>

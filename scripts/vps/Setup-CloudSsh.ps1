@@ -42,10 +42,11 @@
                                       scripts/vps/vps.json pins
                                       (Add-ThornswoodKnownHostThroughBridge)
 
-  THE BOX'S OWN KEY. ssh-keyscan cannot run a ProxyCommand, so it asks
-  through bridge/listen.js, a port on this container's loopback that carries
-  each connection to the box the same way, and what it is shown goes through
-  the same pin as every other key. Nothing that is not pinned reaches
+  THE BOX'S OWN KEY. It comes from scripts/vps/vps.json, with no connection
+  (#9789). A box whose keys are not there yet is asked: ssh-keyscan cannot
+  run a ProxyCommand, so it asks through bridge/listen.js, a port on this
+  container's loopback that carries each connection to the box the same way,
+  and what it is shown goes through the same pin as every other key. Nothing that is not pinned reaches
   known_hosts, and ssh itself never adds a key: it runs with
   StrictHostKeyChecking yes from the first connection.
 

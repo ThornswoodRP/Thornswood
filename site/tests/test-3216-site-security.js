@@ -31,7 +31,6 @@ const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('../../tests/site-files');
@@ -94,12 +93,6 @@ function scratch(cfgExtra) {
     "};"
   ].join('\n'));
   return dir;
-}
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
 }
 /* Starts this run's site on port 0 and waits for the port it says it got
    (#6136), so nothing is asked of a port before this run's site holds it. */
@@ -236,7 +229,10 @@ function sourceChecks() {
         r.status === 200 && kept(on, 'ts trap') === 0 && asked.length === trapAsked);
 
     // ---------------------------------------- Turnstile, Cloudflare gone --
-    const dead = await freePort();
+    // Port 1, which nothing here listens on, as the site's GitHub address
+    // is: a port taken and let go could be taken again before it is asked
+    // (#1703, #9106).
+    const dead = 1;
     const C = await start(down, dead); sites.push(C.srv);
     r = await ask(C.port, 'POST', '/api/report', { title: 'ts unasked', kind: 'bug', turnstile: 'good' });
     yes('Cloudflare not answering is said as that, 503, and nothing is kept',

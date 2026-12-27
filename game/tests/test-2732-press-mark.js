@@ -5,7 +5,7 @@
       node .\game\tests\test-2732-press-mark.js
 
   A line a key or a panel button sends reaches the voice service marked as a
-  press, and still says "Not connected yet" when it has to wait (#2732).
+  press, and still says "Chat is not connected" when it has to wait (#2732).
 
   WHY THIS EXISTS. The chat log writes a line with via: press (shown as "key
   press" on the hub) only when the chat page sent it with press: true (#2251).
@@ -52,13 +52,14 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const QUEUED = 'Not connected yet, that is queued.';
+const QUEUED = 'Thornswood Chat is not connected. That is queued.';
 
 /* The real chat page over a fake socket, as game\tests\test-creation-quiet.js builds it. */
 function chatPage() {
   const notes = [];
   const sockets = [];
   const timers = [];
+  const waited = {};
   function Sock(url) { this.url = url; this.readyState = 0; this.sent = []; sockets.push(this); }
   Sock.prototype.send = function (m) { this.sent.push(JSON.parse(m)); };
   Sock.prototype.close = function () {
@@ -69,7 +70,11 @@ function chatPage() {
   let minted = 0;
   const win = {
     THORNSWOOD: { host: 'voice.test', port: 7778, profileId: 7, name: 'Traveller', token: 't', base: 'https://voice.test/voice' },
-    thornswoodChat: { add: function (parts) { notes.push(parts.map(function (r) { return r.text; }).join('')); } },
+    thornswoodChat: {
+      add: function (parts) { notes.push(parts.map(function (r) { return r.text; }).join('')); },
+      // A typed line is told by being shown waiting in the box, itself.
+      waiting: function (rows) { rows.forEach(function (parts) { waited[parts.map(function (r) { return r.text; }).join('')] = true; }); }
+    },
     skyrimPlatform: { sendMessage: function (to, what) {
       if (to !== 'thornswood-front' || String(what).indexOf('token? ') !== 0) { return; }
       timers.push(function () { win.thornswoodNet.setToken('front-' + (++minted)); });
@@ -90,7 +95,7 @@ function chatPage() {
       const s = sockets[sockets.length - 1];
       s.readyState = 1; s.onopen(); s.onmessage({ data: JSON.stringify({ t: 'welcome', peer: 3 }) });
     },
-    told: function () { return notes.filter(function (n) { return n === QUEUED; }).length; },
+    told: function () { return notes.filter(function (n) { return n === QUEUED; }).length + Object.keys(waited).length; },
     notices: function () { return notes.slice(); },
     chat: function () {
       const s = sockets[sockets.length - 1];
@@ -137,7 +142,7 @@ const fold = (s) => s.replace(/\s+/g, ' ').trim();
     c.net.say('/place indoors - 0 1 0 -', { quiet: true });
     yes('A2 say(line, { quiet: true }) offline is queued without a word', c.told() === 1);
     c.net.typed('hello, is anybody here');
-    yes('A3 typed(line) offline is told it is queued', c.told() === 2);
+    yes('A3 typed(line) offline is shown waiting in the box', c.told() === 2);
     c.up();
     const out = c.chat().map(function (m) { return JSON.stringify(m); });
     yes('A4 on connect all three go out, in order, the two said with press and the typed one with none: ' + out.join(' '),
@@ -174,23 +179,28 @@ const PANELS = {
   'thornswood-furniture.js': { say: 1 },
   'thornswood-box.js': { say: 1 },
   'thornswood-bridge.js': { typed: 2 },
+  'thornswood-carcass.js': { say: 1 },
+  'thornswood-fishing.js': { say: 1 },
   'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
+  'thornswood-menu-kit.js': { say: 2 },
   'thornswood-merchant.js': { say: 1 },
   'thornswood-party.js': { say: 1 },
   'thornswood-preserve.js': { say: 1 },
   'thornswood-repair.js': { say: 1 },
   'thornswood-ride.js': { say: 1 },
   'thornswood-dungeon.js': { say: 1 },
+  'thornswood-loot.js': { say: 1 },
+  'thornswood-dungeons.js': { say: 1 },
+  'thornswood-pet.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },
-  'thornswood-skills.js': { say: 5 },
   'thornswood-stall.js': { say: 1 },
   'thornswood-trade.js': { say: 1 },
   'thornswood-treat.js': { say: 1 }
 };
 /* What the free names in a call stand for when it is run. */
 const SAMPLE = {
-  line: '/party leave', text: '/me waves',
+  line: '/party leave', text: '/me waves', key: 'shove',
   r: { key: 'shove', b: 'b1' }, gst: { pid: 5 },
   h: { text: '/me waves', at: Date.now() },
   target: { line: '/board-unpin-v1 ["windhelm",1,1000]' }
@@ -228,8 +238,8 @@ for (const s of sites) {
   const c = chatPage();
   const run = function () {
     const held = ['/me waves'];
-    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
-      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h);
+    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'key', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
+      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h, SAMPLE.key);
   };
   let threw = '';
   try { run(); } catch (e) { threw = String(e && e.message); }

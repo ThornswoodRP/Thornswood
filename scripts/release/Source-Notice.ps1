@@ -272,14 +272,19 @@ function Get-ClientLicenceLines($Licences) {
 # and apart from them, since the two builds can take one library at two
 # versions. The GPL text is the same GPL-3.0.txt the SkyMP files bring.
 $TrueHudNoticeFile = 'Data\SKSE\Plugins\TrueHUD.dll'
+# The patches the build applied, which the note describes one line each from
+# each patch's own Subject (#9483): the record names them by name and sha256.
+$TrueHudPatchDir = Join-Path $PSScriptRoot '../../game/truehud'
 
 <#
   What a download that carries $Carried says about TrueHUD.dll, as
   @{ Lines (the note's paragraph); Entries (licences/TrueHUD/<name>) }, or
   $null when it does not carry the file. Throws a sentence when $Record is
-  missing, names no build or no notices, or a notice is missing or not the
-  text it names: the directions and the notices are owed with the file, so
-  the release stops.
+  missing, names no build, no notices or no patches, a notice is missing or
+  not the text it names, or a patch in $TrueHudPatchDir is missing, is not
+  the patch the record names or has no Subject: the directions, the notices
+  and the notice of every change are owed with the file (GPL-3.0 section
+  5(a), #9483), so the release stops.
 #>
 function Get-TrueHudNotice([string]$Record, [string[]]$Carried) {
     $has = $false
@@ -289,7 +294,7 @@ function Get-TrueHudNotice([string]$Record, [string[]]$Carried) {
     $raw = "$(Get-Content -LiteralPath $Record -Raw)"
     if (-not $raw.Trim([char]0xFEFF, ' ', [char]9, [char]13, [char]10)) { throw "$Record is empty" }
     $r = $raw.TrimStart([char]0xFEFF) | ConvertFrom-Json
-    foreach ($need in 'repository', 'commit', 'release', 'upstream', 'commonlib', 'vcpkg', 'licences') {
+    foreach ($need in 'repository', 'commit', 'release', 'upstream', 'commonlib', 'vcpkg', 'licences', 'patches') {
         if (-not $r.PSObject.Properties[$need] -or -not $r.$need) { throw "$Record names no $need, so the note cannot say where TrueHUD.dll's source is (#4555)." }
     }
     $repo = ([string]$r.repository).TrimEnd('/')
@@ -306,14 +311,32 @@ function Get-TrueHudNotice([string]$Record, [string[]]$Carried) {
         $entries += @{ Name = ('licences/TrueHUD/' + $n); Bytes = $bytes }
         $names += ('  ' + $n)
     }
+    $changes = @()
+    foreach ($p in @($r.patches)) {
+        $pn = [string]$p.name
+        if ($pn -notmatch '^[A-Za-z0-9._+-]+\.patch$') { throw "$Record names a patch called '$pn'." }
+        $file = Join-Path $TrueHudPatchDir $pn
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "$file is missing. The note has to say what each change in TrueHUD.dll is (#9483)." }
+        # As git stores it (LF), the way the build and the record read it.
+        $text = ([IO.File]::ReadAllText($file)).Replace("`r`n", "`n")
+        $sha = ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))).Replace('-', '').ToLowerInvariant()
+        if ($sha -ne ([string]$p.sha256).ToLowerInvariant()) { throw "$file is not the patch $Record names for $pn, so the note would describe a change the build does not carry (#9483)." }
+        # The Subject, with its folded lines joined and git's [PATCH] taken off.
+        $m = [regex]::Match($text, '(?m)^Subject: (.*(?:\n[ \t].*)*)')
+        $subject = if ($m.Success) { (($m.Groups[1].Value -replace '\n[ \t]+', ' ') -replace '^\[PATCH[^\]]*\]\s*', '').Trim() } else { '' }
+        if (-not $subject) { throw "$file has no Subject, so the note cannot say what it changes (#9483)." }
+        $changes += ('  - ' + $subject)
+    }
+    if (-not $changes.Count) { throw "$Record names no patch, so the note cannot say what Thornswood changed (#9483)." }
     $lines = @(
         'TrueHUD.dll is TrueHUD - HUD Additions by Ersh, built by Thornswood from',
-        'Ersh''s source with one change of its own, to the popup that shows what',
-        'went into your pack. TrueHUD is free software under the GNU GPL version 3',
-        'or later (GPL-3.0.txt beside this note), with a modding exception and a',
-        'linking exception (licences\TrueHUD\TrueHUD-EXCEPTIONS.txt). Its source:',
+        ('Ersh''s source with ' + $(if ($changes.Count -le 9) { @('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine')[$changes.Count - 1] } else { [string]$changes.Count }) + ' change' + $(if ($changes.Count -gt 1) { 's' } else { '' }) + ' of its own:')
+    ) + $changes + @(
+        'TrueHUD is free software under the GNU GPL version 3 or later',
+        '(GPL-3.0.txt beside this note), with a modding exception and a linking',
+        'exception (licences\TrueHUD\TrueHUD-EXCEPTIONS.txt). Its source:',
         ('  TrueHUD          ' + ([string]$r.upstream.repository).TrimEnd('/') + '/tree/' + $r.upstream.commit),
-        ('  the change       ' + $repo + '/tree/' + $r.commit + '/game/truehud'),
+        ('  the changes      ' + $repo + '/tree/' + $r.commit + '/game/truehud'),
         ('  CommonLibSSE-NG  ' + ([string]$r.commonlib.repository).TrimEnd('/') + '/tree/' + $r.commonlib.commit),
         ('  vcpkg            ' + ([string]$r.vcpkg.repository).TrimEnd('/') + '/tree/' + $r.vcpkg.commit),
         ('  the build        ' + $repo + '/releases/tag/' + $r.release.tag),

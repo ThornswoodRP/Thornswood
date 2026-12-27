@@ -20,6 +20,7 @@ const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in test
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const GM = process.env.GAMEMODE || path.join(REPO_DIR, 'game', 'gamemode.js');
 const FRONT = path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js');
@@ -158,7 +159,7 @@ function rig(settings, mods) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn) { r.interval = fn; return 1; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return settings; },
       getUserByActor: function (actorId) { return actorId === 0xff000a01 ? 7 : -1; },
       get: function (id, what) {
@@ -167,7 +168,7 @@ function rig(settings, mods) {
         throw new Error('no such actor');
       },
       kick: function (userId) { r.kicked.push(userId); }
-    }
+    })
   };
   r.online = [];
   r.box = box;

@@ -55,7 +55,8 @@ yes('B  station-sites.json places none of the six', !Object.values(stations.site
 
 // C: the page.
 const page = flat(read('docs/systems/classes/fisher.md'));
-yes('C  the page says 21 water records', /The server has 21 water records\./.test(page));
+yes('C  the page leaves the count of water records to the list, which is built (#9902)',
+  !/\d+ water records/.test(page) && /\[fisher's list\]\(\.\.\/lists\/fisher\.md\)/.test(page));
 yes('C  it says six of them are the new water and only the longfin stands, at eight spots',
   /Six of the records are the new water\. Of those, only the Abecean longfin stands in the world, at eight spots on Haafingar's northern coast\./.test(page));
 yes('C  and names the five with no spot', /Histcarp, river betty, slaughterfish scales, silverside perch and Cyrodilic spadetail have their records and no spot yet\./.test(page));

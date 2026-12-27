@@ -7,17 +7,26 @@
   a push. It runs the gate harnesses the branch's change can reach, picked
   from main's nightly map the way the pull request's pick job does. This
   runs it for real in a scratch repository, with Gate-Harnesses.ps1,
-  Gate-Map.ps1 and Nightly-Harnesses.ps1 replaced by stand-ins that list
-  three harnesses, hand over a map or none, and write down what they were
-  asked to run and which tokens they could see, and checks that:
+  Gate-Map.ps1, Nightly-Harnesses.ps1, Get-ContentBuild.ps1 and
+  Rebuild-RunnerTables.ps1 replaced by stand-ins that list three harnesses,
+  hand over a map or none, lay a content build or fail to, and write down
+  what they were asked to do and which tokens they could see, and checks
+  that:
 
     1. a tracked file with changes not committed stops it (exit 2) before
        anything runs;
-    2. with no token anywhere it runs the whole gate and says why;
+    2. with no token anywhere it stops (exit 2) before any harness, since
+       the content build the shares lay cannot be fetched (#9745);
     3. with a token and a map it runs what the change reaches and what
-       always runs, and the token reached Gate-Map.ps1 only, through
-       GATE_MAP_TOKEN, never a harness, and GITHUB_TOKEN is back as it was
-       afterwards;
+       always runs, and the token reached Gate-Map.ps1 through
+       GATE_MAP_TOKEN and Get-ContentBuild.ps1 through GH_TOKEN, never a
+       harness, and GITHUB_TOKEN is back as it was afterwards; the content
+       build is laid with -Newest and the tables that need no game rebuilt
+       over it before the first harness, as the shares do (#9745), and a
+       file git keeps that the lay wrote over is put back to HEAD's
+       afterwards, while the ignored built file stays;
+    7. a lay or a rebuild that fails stops it (exit 2), running no harness,
+       and says which;
     4. with a token and no map it runs the whole gate and says why;
     5. -List says what would run and runs nothing;
     6. a harness that fails makes it exit 1, and -Body with no file there,
@@ -46,7 +55,7 @@ function Gzip([string]$text) {
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('check-change-test-' + [Guid]::NewGuid().ToString('N'))
 $keepEnv = @{}
-foreach ($n in 'GITHUB_TOKEN', 'GH_TOKEN', 'GATE_MAP_TOKEN', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'PATH') { $keepEnv[$n] = [Environment]::GetEnvironmentVariable($n) }
+foreach ($n in 'GITHUB_TOKEN', 'GH_TOKEN', 'GATE_MAP_TOKEN', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'STUB_LAY', 'STUB_LAY_CODE', 'STUB_REBUILD_CODE', 'PATH') { $keepEnv[$n] = [Environment]::GetEnvironmentVariable($n) }
 $here = Get-Location
 try {
     $sr = Join-Path $scratch 'repo'
@@ -64,7 +73,7 @@ try {
     Set-Content -LiteralPath (Join-Path $dev 'Gate-Harnesses.ps1') -Value "'test-a.js'`n'test-b.js'`n'test-c.js'`nexit 0"
     Set-Content -LiteralPath (Join-Path $dev 'Nightly-Harnesses.ps1') -Value @'
 param([string]$Only = '', [int]$Throttle = 0)
-[IO.File]::WriteAllText($env:STUB_RECORD, (@{ Only = $Only; Throttle = $Throttle; Tokens = ([string]$env:GITHUB_TOKEN + [string]$env:GH_TOKEN + [string]$env:GATE_MAP_TOKEN) } | ConvertTo-Json -Compress))
+[IO.File]::WriteAllText($env:STUB_RECORD, (@{ Only = $Only; Throttle = $Throttle; Tokens = ([string]$env:GITHUB_TOKEN + [string]$env:GH_TOKEN + [string]$env:GATE_MAP_TOKEN); Built = (Test-Path -LiteralPath 'built.json'); Cut = ([IO.File]::ReadAllText('cut.json').Trim()) } | ConvertTo-Json -Compress))
 exit [int]$env:STUB_CODE
 '@
     # Gate-Map.ps1 -Fetch, standing in: writes down the token it was given
@@ -77,6 +86,26 @@ $null = New-Item -ItemType Directory -Force -Path $Fetch
 Copy-Item -Path (Join-Path $env:STUB_MAP '*') -Destination $Fetch
 exit 0
 '@
+    # Get-ContentBuild.ps1 -Newest, standing in: writes down what it was
+    # asked and the tokens it saw, then lays a build as the real one does:
+    # an ignored built table, a file git keeps (as the cut decisions are),
+    # and temp/content-laid.json naming both.
+    Set-Content -LiteralPath (Join-Path $rel 'Get-ContentBuild.ps1') -Value @'
+param([switch]$Newest)
+[IO.File]::AppendAllText($env:STUB_LAY, ('lay newest=' + $Newest + ' gh=' + [string]$env:GH_TOKEN + ' github=' + [string]$env:GITHUB_TOKEN + "`n"))
+if ($env:STUB_LAY_CODE -ne '0') { Write-Host 'no build, standing in'; exit [int]$env:STUB_LAY_CODE }
+Set-Content -LiteralPath 'built.json' -Value 'built'
+Set-Content -LiteralPath 'cut.json' -Value 'the build''s decisions'
+$null = New-Item -ItemType Directory -Force -Path 'temp'
+Set-Content -LiteralPath 'temp/content-laid.json' -Value '{"files":{"built.json":"x","cut.json":"y"}}'
+exit 0
+'@
+    Set-Content -LiteralPath (Join-Path $rel 'Rebuild-RunnerTables.ps1') -Value @'
+[IO.File]::AppendAllText($env:STUB_LAY, ('rebuild built=' + (Test-Path -LiteralPath 'built.json') + "`n"))
+exit [int]$env:STUB_REBUILD_CODE
+'@
+    Set-Content -LiteralPath (Join-Path $sr '.gitignore') -Value "built.json`ntemp/"
+    Set-Content -LiteralPath (Join-Path $sr 'cut.json') -Value 'the decisions in git'
     foreach ($f in 'a.txt', 'b.txt', 'd.txt') { Set-Content -LiteralPath (Join-Path $sr $f) -Value $f }
     $null = GitOk init -q $sr
     $null = GitOk -C $sr config user.name 'Check change test'
@@ -113,9 +142,12 @@ exit 0
 
     $record = Join-Path $scratch 'nightly.json'
     $tokenFile = Join-Path $scratch 'token.txt'
-    function Invoke-Check([string[]]$extra = @(), [string]$token = '', [int]$code = 0) {
-        Remove-Item -LiteralPath $record, $tokenFile -Force -ErrorAction SilentlyContinue
+    $layFile = Join-Path $scratch 'lay.txt'
+    function Invoke-Check([string[]]$extra = @(), [string]$token = '', [int]$code = 0, [int]$lay = 0, [int]$rebuild = 0) {
+        Remove-Item -LiteralPath $record, $tokenFile, $layFile, (Join-Path $sr 'built.json') -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path $sr 'temp') -Recurse -Force -ErrorAction SilentlyContinue
         $env:STUB_RECORD = $record; $env:STUB_TOKEN = $tokenFile; $env:STUB_CODE = [string]$code
+        $env:STUB_LAY = $layFile; $env:STUB_LAY_CODE = [string]$lay; $env:STUB_REBUILD_CODE = [string]$rebuild
         Remove-Item -LiteralPath Env:GH_TOKEN, Env:GATE_MAP_TOKEN -ErrorAction SilentlyContinue
         if ($token) { $env:GITHUB_TOKEN = $token } else { Remove-Item -LiteralPath Env:GITHUB_TOKEN -ErrorAction SilentlyContinue }
         $out = @(& pwsh -NoProfile -File (Join-Path $dev 'Check-Change.ps1') @extra 2>&1 | ForEach-Object { "$_" })
@@ -123,7 +155,8 @@ exit 0
         $asked = $null
         if (Test-Path -LiteralPath $record) { $asked = [IO.File]::ReadAllText($record) | ConvertFrom-Json }
         $given = $(if (Test-Path -LiteralPath $tokenFile) { [IO.File]::ReadAllText($tokenFile) } else { $null })
-        [pscustomobject]@{ Code = $rc; Text = ($out -join "`n"); Asked = $asked; Given = $given }
+        $laid = $(if (Test-Path -LiteralPath $layFile) { [IO.File]::ReadAllText($layFile) } else { '' })
+        [pscustomobject]@{ Code = $rc; Text = ($out -join "`n"); Asked = $asked; Given = $given; Laid = $laid }
     }
 
     # ---- 1. changes not committed
@@ -135,7 +168,7 @@ exit 0
     # ---- 2. no token anywhere
     $env:STUB_MAP = $map
     $r = Invoke-Check
-    Yes ('with no token it runs the whole gate and says why (' + $(if ($r.Asked) { $r.Asked.Only } else { 'nothing' }) + ')') ($r.Code -eq 0 -and $r.Asked -and $r.Asked.Only -eq 'test-a.js test-b.js test-c.js' -and $r.Text -match 'no token' -and $null -eq $r.Given)
+    Yes 'with no token it stops before any harness, since the content build cannot be fetched' ($r.Code -eq 2 -and -not $r.Asked -and -not $r.Laid -and $r.Text -match 'no token to fetch the content build the shares lay' -and $null -eq $r.Given)
 
     # ---- 3. a token and a map
     $r = Invoke-Check -token 't0ken'
@@ -144,6 +177,9 @@ exit 0
     Yes '  and no harness saw a token' ($r.Asked -and -not $r.Asked.Tokens)
     Yes '  with a throttle of the cores, six at most' ($r.Asked -and $r.Asked.Throttle -ge 1 -and $r.Asked.Throttle -le 6)
     Yes '  and says push it when everything passed' ($r.Text -match 'Push it\.')
+    Yes ('  the content build was laid with -Newest, the token through GH_TOKEN only, then the tables rebuilt over it (' + ($r.Laid -replace "`n", '; ') + ')') ($r.Laid -eq "lay newest=True gh=t0ken github=`nrebuild built=True`n")
+    Yes '  before the first harness, which read the laid build' ($r.Asked -and $r.Asked.Built -eq $true -and $r.Asked.Cut -eq 'the build''s decisions')
+    Yes '  and the file git keeps is back to HEAD''s afterwards, while the built file stays' (([IO.File]::ReadAllText((Join-Path $sr 'cut.json')).Trim() -eq 'the decisions in git') -and (Test-Path -LiteralPath (Join-Path $sr 'built.json')) -and $r.Text -match 'Put back to HEAD''s.*cut\.json')
 
     # ---- 4. a token and no map
     $env:STUB_MAP = ''
@@ -153,7 +189,14 @@ exit 0
 
     # ---- 5. -List
     $r = Invoke-Check -extra @('-List') -token 't0ken'
-    Yes '-List says what would run and runs nothing' ($r.Code -eq 0 -and -not $r.Asked -and $r.Text -match '(?m)^  test-a\.js$' -and $r.Text -match '(?m)^  test-c\.js$' -and $r.Text -notmatch '(?m)^  test-b\.js$')
+    Yes '-List says what would run and runs nothing, nor lays a build' ($r.Code -eq 0 -and -not $r.Asked -and -not $r.Laid -and $r.Text -match '(?m)^  test-a\.js$' -and $r.Text -match '(?m)^  test-c\.js$' -and $r.Text -notmatch '(?m)^  test-b\.js$')
+
+    # ---- 7. a lay or a rebuild that fails
+    $r = Invoke-Check -token 't0ken' -lay 1
+    Yes 'a lay that fails stops it, running no harness, and says so' ($r.Code -eq 2 -and -not $r.Asked -and $r.Text -match 'Get-ContentBuild\.ps1 -Newest ended 1')
+    $r = Invoke-Check -token 't0ken' -rebuild 1
+    Yes 'a rebuild that fails stops it, running no harness, and says so' ($r.Code -eq 2 -and -not $r.Asked -and $r.Text -match 'Rebuild-RunnerTables\.ps1 ended 1')
+    Yes '  and the file git keeps is still put back' ([IO.File]::ReadAllText((Join-Path $sr 'cut.json')).Trim() -eq 'the decisions in git')
 
     # ---- 6. failures
     $r = Invoke-Check -token 't0ken' -code 1

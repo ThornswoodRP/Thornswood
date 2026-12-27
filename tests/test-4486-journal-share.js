@@ -5,14 +5,13 @@
       node tests/test-4486-journal-share.js
 
   #4486. The Journals and Friends pages said a share hands over one page and
-  never the journal. The J panel has a Whole journal button too, which hands
-  a friend every page in the journal, pages written later included, because
-  what is shared is read off the owner each time.
+  never the journal. Share hands over either: the whole journal, pages
+  written later included, because what is shared is read off the owner each
+  time, or the open page alone.
 
-    A  the panel and the server: Share this page and Whole journal share,
-       Stop sharing it and Stop sharing take back, each for every friend; the
-       journal's stop leaves a page's own share; a whole share reads every
-       page there is now;
+    A  the page and the server: the two are apart in the Share box, each
+       person's is taken away beside their name, and the journal's leaves a
+       page's own share; a whole share reads every page there is now;
     B  the Journals, Friends and People pages say so, and no page under docs
        says a share is only ever one page.
 
@@ -29,33 +28,36 @@ function yes(what, ok) {
   if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
 }
 
-// A: the panel and the server.
-const ui = read('game/ui/thornswood-journal.js');
-yes('A  the panel has Whole journal and Stop sharing on the journal',
-  /<button data-do="sharebook">Whole journal<\/button>/.test(ui) && /<button data-do="unsharebook">Stop sharing<\/button>/.test(ui));
-yes('A  and Share this page and Stop sharing it on a page',
-  /<button data-do="sharepage">Share this page<\/button>/.test(ui) && /<button data-do="unsharepage">Stop sharing it<\/button>/.test(ui));
-yes('A  both shares need a friend picked', (ui.match(/if \(!who\) \{ sayNeedFriend\(\); return; \}/g) || []).length >= 2);
+// A: the page and the server.
+{
+  const p = require('./fixtures/journal-editor')({ view: () => ({ journals: [{ id: 'b1', title: 'Road', shared: { 7: 'read' }, pages: [
+    { id: 'p1', title: 'Day', text: '', shared: { 7: 'edit' } }] }], shared: [], friends: [{ name: 'Sera', p: 7 }] }) });
+  const last = () => p.sent[p.sent.length - 1];
+  p.press('Share'); p.press('Take away');
+  yes('A  taking the journal away from somebody names the journal and them', last() === '/journal unshare b1 - 7');
+  p.press('This page'); p.press('Take away');
+  yes('A  and a page shared on its own is taken away on its own', last() === '/journal unshare b1 p1 7');
+}
 const tp = read('game/gamemode/teleport.ts');
 yes('A  the journal\'s stop clears its whole share for everybody, and a page\'s stop clears that page for everybody',
   /if \(pid2 === '-'\) \{ book\.shared = \{\}; \}/.test(tp) && /if \(book\.pages\[p\]\.id === pid2\) \{ book\.pages\[p\]\.shared = \{\}; \}/.test(tp));
 const so = read('game/gamemode/social.ts');
 yes('A  a whole share is a flag on the journal, a page share a flag on the page',
-  /if \(!pageId\) \{\s*j\.shared\[pid\] = true;/.test(so) && /found\.shared\[pid\] = true;/.test(so));
+  /if \(!pageId\) \{\s*j\.shared\[pid\] = access;/.test(so) && /found\.shared\[pid\] = access;/.test(so));
 yes('A  what is shared is read off the owner each time, every page of a shared journal, so later pages are in it',
-  /var whole = !!\(book\.shared && book\.shared\[mine\]\);/.test(so) && /if \(whole \|\| \(page\.shared && page\.shared\[mine\]\)\)/.test(so));
+  /var whole = accessFrom\(book.shared,mine,offices\);/.test(so) && /var access=journalSharedAccess\(book,page,mine,offices\);/.test(so));
 
 // B: the pages.
 const j = flat(read('docs/systems/journal.md'));
 yes('B  the Journals page names both shares',
-  /\*\*Share this page:\*\* they read that page and no other\./.test(j) &&
-  /\*\*Whole journal:\*\* they read every page in the journal, and every page you add to it later, as long as it stays shared\./.test(j));
-yes('B  and how to take either back, for every friend',
-  /To take a share back, press \*\*Stop sharing it\*\* on the page, or \*\*Stop sharing\*\* on the journal\. Each stops it for every friend you shared it with, not just one\./.test(j));
-yes('B  and that the journal\'s stop leaves a page shared on its own',
-  /Stop sharing on the journal takes back the whole-journal share only: a page you also shared on its own stays shared until you press Stop sharing it on that page\./.test(j));
+  /\*\*Whole journal:\*\* every page in the journal, and every page added to it later, as long as it stays shared\./.test(j) &&
+  /\*\*This page:\*\* that page and no other\./.test(j));
+yes('B  and how to take either back, one person at a time',
+  /\*\*Take away\*\* ends it for that one person/.test(j));
+yes('B  and that a page shared on its own stays shared',
+  /A page also shared on its own stays shared until it is taken away there\./.test(j));
 yes('B  the Friends page says a whole journal can be shared, later pages too',
-  /You can share a journal page, or a whole journal, with a friend, and with nobody else\. A whole journal covers the pages you add to it later too\./.test(flat(read('docs/systems/friends.md'))));
+  /You can share a journal page, or a whole journal, with a friend\. A whole journal covers the pages you add to it later too\./.test(flat(read('docs/systems/friends.md'))));
 yes('B  the People page says a page or the whole journal',
   /A journal is yours until you share a page or the whole journal with a friend/.test(flat(read('docs/systems/people.md'))));
 const old = [];
