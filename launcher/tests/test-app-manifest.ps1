@@ -43,9 +43,11 @@
   Usage:
     pwsh -File launcher\tests\test-app-manifest.ps1 -Exe <Thornswood.exe> [-Version <a.b.c>]
     pwsh -File launcher\tests\test-app-manifest.ps1 -Root <scratch folder>    builds there first
-  -Version is the number the exe was built with; without it, the number this
-  checkout's history gives (scripts\release\LauncherVersion.ps1), which is the
-  one Build-Launcher.ps1 takes when it is given none.
+  -Version is the number the exe was built with; without it, an exe it is
+  given is held to the number this checkout's history gives
+  (scripts\release\LauncherVersion.ps1), which is the one Build-Launcher.ps1
+  takes when it is given none. An exe it builds itself gets a number of its
+  own, so that needs no history, which the gate's checkouts do not have.
   With neither -Exe nor -Root, on the build runner it reads the exe the build
   step made ($env:RUNNER_TEMP\Thornswood\Launcher\Thornswood.exe), and
   otherwise it builds one of its own in the temp folder.
@@ -205,6 +207,7 @@ if (-not $Exe -and -not $Root) {
         $Root = $ownRoot
     }
 }
+if (-not $Exe -and -not $Version) { $Version = '7.6.5' }   # its own build, so its own number
 $want = Get-WantVersion
 $ver4 = $want[1]
 # Without the number there is nothing to build with or to hold the exe to,

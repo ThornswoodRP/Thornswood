@@ -95,27 +95,117 @@ Yes '  rules built before it, taking nothing from above' ($creates.Count -eq 1 -
 $late = @($commands | Where-Object { @('New-Item', 'Set-Acl', 'icacls', 'icacls.exe') -contains $_.GetCommandName() -and $_.Extent.Text -match '\$ownedStage\b' })
 Yes ('  and no New-Item, Set-Acl or icacls makes or locks it afterwards' + $(if ($late.Count) { ': line ' + (($late | ForEach-Object { $_.Extent.StartLineNumber }) -join ', ') })) ($late.Count -eq 0)
 
-# What the script relies on, on the machine that has it.
+# The only code the fixture may execute. Match whole production AST
+# statements, including nested bodies, before running this literal.
+$expectedSetup = {
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true, $false)
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $currentSid = $me.User
+    if ($currentSid.Value -eq 'S-1-5-19') {
+        $taskSid = @($me.Groups | Where-Object { $_.Value -like 'S-1-5-87-*' }) | Select-Object -First 1
+        if (-not $taskSid) { throw 'Running as LOCAL SERVICE without a SID of its own, so the stage would be open to every LOCAL SERVICE task. Run Install-Backup.ps1 again.' }
+        $currentSid = [Security.Principal.SecurityIdentifier]::new($taskSid.Value)
+    }
+    foreach ($sid in @($currentSid, [Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) {
+        $rule = [Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')
+        [void]$acl.AddAccessRule($rule)
+    }
+    if ([IO.Directory]::Exists($ownedStage)) { throw "Backup stage $ownedStage is already there." }
+    [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($ownedStage), $acl)
+}
+function SetupTokens([string]$text) {
+    $parts = $null; $problems = $null
+    $null = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$parts, [ref]$problems)
+    if ($problems.Count) { throw 'Invalid backup ACL setup.' }
+    $parts | Where-Object { $_.Kind -notin 'Comment', 'NewLine', 'EndOfInput' } |
+        ForEach-Object { '{0}:{1}:{2}' -f $_.Kind, $_.Text.Length, $_.Text }
+}
+function Get-ApprovedSetup([string]$candidate) {
+    $want = @(SetupTokens $expectedSetup.ToString())
+    $got = @(SetupTokens $candidate)
+    if ($got.Count -ne $want.Count) { throw 'Unexpected backup ACL setup.' }
+    for ($i = 0; $i -lt $want.Count; $i++) {
+        if ($got[$i] -cne $want[$i]) { throw 'Unexpected backup ACL setup.' }
+    }
+    return $expectedSetup
+}
+
+$aclStart = @(Assigned 'acl')
+if ($aclStart.Count -ne 1 -or $creates.Count -ne 1 -or $aclStart[0].Parent -isnot [Management.Automation.Language.StatementBlockAst]) {
+    throw 'Could not identify the backup ACL setup.'
+}
+$block = $aclStart[0].Parent
+$createStatement = $creates[0]
+while ($createStatement -and $createStatement.Parent -ne $block) { $createStatement = $createStatement.Parent }
+if (-not $createStatement -or $createStatement.Extent.StartOffset -le $aclStart[0].Extent.StartOffset) {
+    throw 'Stage creation is not in the expected ACL setup block.'
+}
+$first = $aclStart[0].Extent.StartOffset
+$candidate = $ast.Extent.Text.Substring($first - $ast.Extent.StartOffset, $createStatement.Extent.EndOffset - $first)
+$approved = Get-ApprovedSetup $candidate
+Yes 'the production ACL setup matches the fixture allowlist' ($approved -eq $expectedSetup)
+foreach ($mutation in @(
+    $candidate.Replace('$me =', "throw 'inert extra statement'`n" + '$me =')
+    $candidate.Replace('[void]$acl.AddAccessRule($rule)', "throw 'inert nested statement'`n" + '[void]$acl.AddAccessRule($rule)')
+)) {
+    $rejected = $false
+    try { $null = Get-ApprovedSetup $mutation }
+    catch { if ($_.Exception.Message -ne 'Unexpected backup ACL setup.') { throw }; $rejected = $true }
+    Yes 'unexpected ACL setup statements are rejected before execution' $rejected
+}
+
+function Test-StageTrustees([string]$accountSid, [string[]]$groupSids, [string[]]$trustees) {
+    $ownerSid = $accountSid
+    if ($accountSid -eq 'S-1-5-19') {
+        if ($trustees -contains $accountSid) { return $false }
+        $ownerSid = $groupSids | Where-Object { $_ -like 'S-1-5-87-*' } | Select-Object -First 1
+        if (-not $ownerSid) { return $false }
+    }
+    $expected = @($ownerSid, 'S-1-5-18', 'S-1-5-32-544') | Sort-Object -Unique
+    return (($trustees | Sort-Object -Unique) -join ',') -eq ($expected -join ',')
+}
+
+# Exercise the expectation even when CI runs as an ordinary account.
+$sharedSid = 'S-1-5-19'
+$fixtureTaskSid = 'S-1-5-87-101-102-103-104-105'
+$fixtureGroups = @('S-1-5-11', $fixtureTaskSid)
+$fixtureTrustees = @($fixtureTaskSid, 'S-1-5-18', 'S-1-5-32-544')
+Yes 'LOCAL SERVICE expects the task SID rather than the account SID' (Test-StageTrustees $sharedSid $fixtureGroups $fixtureTrustees)
+Yes 'LOCAL SERVICE rejects an ACL that also grants the shared account' (-not (Test-StageTrustees $sharedSid $fixtureGroups ($fixtureTrustees + $sharedSid)))
+Yes 'LOCAL SERVICE rejects an ACL missing the task SID' (-not (Test-StageTrustees $sharedSid $fixtureGroups @('S-1-5-18', 'S-1-5-32-544')))
+Yes 'LOCAL SERVICE cannot use the shared account when no task SID is present' (-not (Test-StageTrustees $sharedSid @('S-1-5-11') $fixtureTrustees))
+
 if ($OnWindows) {
     $root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ts-4309-' + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($root)
     try {
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        $acl = [Security.AccessControl.DirectorySecurity]::new()
-        $acl.SetAccessRuleProtection($true, $false)
-        foreach ($sid in @($me, [Security.Principal.SecurityIdentifier]::new('S-1-5-18'))) {
-            [void]$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+        $ownedStage = [IO.Path]::Combine($root, 'stage')
+        & $approved
+
+        $got = [IO.FileSystemAclExtensions]::GetAccessControl([IO.DirectoryInfo]::new($ownedStage))
+        $rules = @($got.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+        $who = @($rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        try {
+            $accountSid = $identity.User.Value
+            $groupSids = @($identity.Groups | ForEach-Object { $_.Value })
+        } finally {
+            $identity.Dispose()
         }
-        $dir = [IO.DirectoryInfo]::new([IO.Path]::Combine($root, 'stage'))
-        [IO.FileSystemAclExtensions]::Create($dir, $acl)
-        $got = [IO.FileSystemAclExtensions]::GetAccessControl($dir)
-        $who = @($got.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
-        Yes 'a folder made by [IO.FileSystemAclExtensions]::Create takes nothing from above and has only the rules it was given' (
-            $got.AreAccessRulesProtected -and (($who -join ',') -eq ((@($me.Value, 'S-1-5-18') | Sort-Object -Unique) -join ',')))
+        if ($accountSid -eq 'S-1-5-19') {
+            Yes 'the Windows stage grants no rule to the shared LOCAL SERVICE SID' ($who -notcontains $accountSid)
+        }
+        $wrong = @($rules | Where-Object {
+            $_.IsInherited -or $_.AccessControlType -ne 'Allow' -or $_.FileSystemRights -ne 'FullControl' -or
+            $_.InheritanceFlags -ne 'ContainerInherit, ObjectInherit' -or $_.PropagationFlags -ne 'None'
+        })
+        Yes 'the actual backup stage starts with only the expected explicit inheritable rules' (
+            $got.AreAccessRulesProtected -and $wrong.Count -eq 0 -and (Test-StageTrustees $accountSid $groupSids $who))
     } finally {
         Remove-Item -LiteralPath $root -Recurse -Force
     }
-} else {
+} elseif (-not $OnWindows) {
     Write-Host 'SKIP  the folder''s rules as made: they are NTFS rules, which only Windows has'
 }
 

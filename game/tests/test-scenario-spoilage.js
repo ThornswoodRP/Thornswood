@@ -57,6 +57,12 @@ const yes = t.yes;
 
 const DATA = require('../../game/gamemode-tables/DATA.json');
 const w = standIn.world({ name: 'spoilage', tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+// Both days run every timer on Main settings. Keep all the traders the
+// merchant ledger needs. Neither player interacts with the other placed NPCs.
+const catalogue = standIn.npcCatalogue();
+const population = catalogue.population;
+const traders = Object.assign({}, population, { keep: population.keep.filter(function (r) { return r[6] === 'trader'; }) });
+w.cast({ population: traders, types: catalogue.types });
 // The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
 // far from everybody, and fireAt walks somebody to it, that far from it, or
 // back home with null, and says the client's /place as they arrive.

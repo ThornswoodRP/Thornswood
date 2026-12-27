@@ -568,10 +568,8 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
-  const skills = require('./fixtures/esc-menu').source();
-  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /carts: function \(wrap, o\) \{ wrap\.appendChild\(rideCard\(\)\); if \(o\.carts\) wrap\.appendChild\(officeCarts\(\)\); \}/.test(skills) &&
-      /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
-      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
+  // Staff's Cart stops and roads, and their buttons: test-esc-staff-look-browser.js.
+  yes('R4 the server tells staff\'s menu whether the carts are on', /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
   yes('R5 Raid cart beside somebody driving one, under Near you on P', /nr\.cart \? '<button data-do="raid"/.test(party) &&
       /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cart: drivers\[\(parseInt\(hex, 16\) >>> 0\) \+ ':' \+ np\] === true/.test(gm) &&

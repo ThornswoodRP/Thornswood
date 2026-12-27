@@ -176,14 +176,15 @@ foreach ($want in 'build.yml', 'nightly.yml', 'merge-release.yml', 'drop-claims.
 # out and only prints the report it is given, held by
 # tests\test-3534-clone-report.ps1, and pr-events.yml (#5185) only prints
 # which pull request changed, with no token, held by
-# tests\test-5185-board-sync.js. board-read.yml runs one action since #5185,
+# tests\test-5185-board-sync.js, as pr-dropped.yml (#10168) is by
+# tests\test-10168-drop-branch.js. board-read.yml runs one action since #5185,
 # the board App's token. promote-main.yml (#5181) runs one since #4825, the
 # checkout, for MergeRelease.ps1, which finds main's launcher package.
 # engine-pin-forward.yml (#7100) checks out nothing either: it asks GitHub's
 # compare API about the two pins with the job's read token.
 # promote-on-dev.yml (#7548) checks nothing out and starts promote-main.yml
 # with gh and the job's token, held by tests\test-7548-promote-on-dev.ps1.
-$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'engine-pin-aside.yml', 'engine-pin-forward.yml', 'promote-on-dev.yml')
+$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'pr-dropped.yml', 'engine-pin-aside.yml', 'engine-pin-forward.yml', 'promote-on-dev.yml')
 
 $all = @()
 foreach ($f in $files) {

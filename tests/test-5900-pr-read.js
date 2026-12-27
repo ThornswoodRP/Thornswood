@@ -31,6 +31,7 @@
 */
 const path = require('path');
 const { spawnSync } = require('child_process');
+const fs = require('fs');
 const CASES = path.join(__dirname, 'pr-read-cases.py');
 
 let pass = 0, fail = 0;
@@ -42,6 +43,19 @@ function python(args) {
     if (!p.error) { return p; }
   }
   return null;
+}
+
+// #10239: a push, an edit and Ready can start runs in the same second.
+// A shared group can cancel the newest check even with cancel-in-progress
+// off, because GitHub can replace a pending run. Keep both jobs independent.
+for (const [file, job] of [['pr-body.yml', 'Release note'], ['test-tasks.yml', 'Test tasks in the pull request']]) {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows', file), 'utf8').replace(/\r\n/g, '\n');
+  yes(file + ' keeps the required job on pushes, edits and the merge queue',
+    workflow.includes('    name: ' + job + '\n') &&
+    /^  pull_request:\s*\n    types: \[[^\]]*\bedited\b[^\]]*\bsynchronize\b/m.test(workflow) &&
+    /^  merge_group:\s*\n    types: \[checks_requested\]/m.test(workflow));
+  yes(file + ' lets every run finish, including jobs waiting for a runner',
+    !/^\s*concurrency\s*:/m.test(workflow));
 }
 
 const run = python([CASES]);
