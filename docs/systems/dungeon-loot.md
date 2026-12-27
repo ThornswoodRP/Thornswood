@@ -689,6 +689,8 @@ Skyrim's runs here. Those stand open for good (#9953): the door behind the
 boss in Geirmund's Hall and in Reachwater Rock, the door into Valthume, the
 pole gates into Potema's Catacombs, the door past the dig in Saarthal, and
 the three gates in Ustengrav that ask for a shout.
+In Kilkreath the door to the last chamber no longer shuts and locks itself
+behind whoever walks through first (#8628).
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
 gate behind it open (#8589). Skyrim's own script for the plate runs on the

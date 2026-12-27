@@ -75,7 +75,7 @@ class QuestGateTests(unittest.TestCase):
     def test_every_gate_is_switched_off(self):
         chosen = entries()
         self.assertEqual([row.fid & 0xffffff for row in chosen], [fid for _, fid in K.refs(POLICY)])
-        self.assertEqual(len(chosen), 14)
+        self.assertEqual(len(chosen), 15)
         self.assertTrue(all(K.flags(row) & OFF for row in chosen))
         self.assertIn('a5e6a:Skyrim.esm', K.receipt(POLICY)['disabled'])
 

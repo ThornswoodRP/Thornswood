@@ -20,6 +20,13 @@ and invisible wall that a quest names and nothing that stands beside it opens:
   Ustengrav           three gates that shut before anybody without the shout
                       Whirlwind Sprint, which nobody here can learn
 
+And one box that shuts a way behind people, which only its quest opened again:
+
+  Kilkreath           walking up to the last chamber shuts and locks the door
+                      behind, and Meridia's quest let you out once Malkoran
+                      was dead. Here it shut the rest of the group out and
+                      everybody inside in (#8628)
+
 So the last plugin carries the winning copy of each with only its initially
 disabled flag set, which leaves the way open for good. kolbjorn_dig.py does
 the same to the gates of its dig (SPENT). The build stops when a gate is no
@@ -31,6 +38,7 @@ import struct
 DISABLED, DELETED, COMPRESSED = 0x800, 0x20, 0x40000
 OWNER = 'skyrim.esm'
 SMALL_DOOR, COLLEGE_DOOR, POLES, SHOUT_GATE, PLANE = 0x24207, 0xb7464, 0x587d4, 0x3b2e1, 0xf13c4
+SHUTTING_BOX = 0xcb3ab
 # The place, its room, the quest that opened the way, and each reference with
 # what it is placed from. All of them are Skyrim.esm's.
 PLACES = (
@@ -41,6 +49,7 @@ PLACES = (
      ((0x96d83, POLES), (0x96d80, POLES), (0x96d86, POLES), (0x96d7c, POLES), (0x96d89, POLES))),
     ('Saarthal', 0x15220, 0x1f252, ((0xb7465, COLLEGE_DOOR),)),
     ('Ustengrav', 0x152aa, 0x2125b, ((0x2656b, SHOUT_GATE), (0x3b2e5, SHOUT_GATE), (0x3b2e7, SHOUT_GATE))),
+    ('Kilkreath', 0x27d1c, 0x4e4e1, ((0xcb3ac, SHUTTING_BOX),)),
 )
 
 
