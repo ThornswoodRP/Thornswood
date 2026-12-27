@@ -903,9 +903,9 @@ foreach ($scan in @(1,23,36)) {
   {
     const guard = RUNNER.indexOf('$container = Get-AppContainerStore');
     const launch = RUNNER.indexOf('$launcher = Start-Process -FilePath $launcherExe');
-    const asks = RUNNER.indexOf('$dep = Get-RealClientDeployment');
+    const reads = RUNNER.indexOf('$dep = Get-RealClientDeployment');
     yes('the run looks for an app container before it reads or starts anything, and stops with where runs go instead',
-        guard > 0 && guard < asks && guard < launch &&
+        guard > 0 && guard < reads && guard < launch &&
         /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
         /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
         /Watch-RealClient\.ps1 -Now -Root <Dev install> \[-Steps <file>\] asks it/.test(RUNNER));
