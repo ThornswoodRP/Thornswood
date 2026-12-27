@@ -98,7 +98,7 @@ too, so a restart keeps them:
 A journal or a page you share can be read only by the friends you shared
 it with while you are both in the world. Their game receives a copy for
 that session. It never goes into their own journals. Removing a friend
-ends your shares with them. Other players who add or mute you also have
+ends your shares with them. People who add or mute you also have
 your profile number and your name on their lists. People you trade with
 see your character's name on their receipts.
 
