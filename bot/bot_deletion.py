@@ -9,7 +9,7 @@ import re
 
 from bot_base import DATA_DIR
 from bot_core import log
-from bot_joins import _joins_read, _joins_write
+from bot_joins import _joins_read, _joins_write, queue_legacy_welcomes
 from bot_tickets import _open_tickets, _open_tickets_write
 
 
@@ -78,7 +78,8 @@ def apply_deletion_requests():
             _joins_write(joins)
         if gone:
             _open_tickets_write(tickets)
-    except OSError as e:
+        queue_legacy_welcomes(ids)
+    except (OSError, ValueError) as e:
         return said('a record could not be written (%s), so the request waits for the next start' % type(e).__name__)
     what = '%d person(s): join numbers %d, open tickets %d' % (len(ids), numbers, len(gone))
     try:

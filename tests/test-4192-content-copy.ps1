@@ -122,7 +122,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $Repo 'scripts\deploy\Install-ThornswoodContent.ps1') -Destination $content
     Copy-Item -LiteralPath (Join-Path $Repo 'scripts\dev\Install-Thornswood.ps1') -Destination $install
     Put (Join-Path $fake 'scripts\vps\Vps.ps1') "function Get-ThornswoodVpsAddress { '192.0.2.1' }`n"
-    Put (Join-Path $fake 'scripts\dev\Close-Launcher.ps1') "function Test-GameRunning { param([string]`$Root) return `$false }`n"
+    Put (Join-Path $fake 'scripts\dev\Close-Launcher.ps1') "function Test-GameRunning { param([string]`$Root) return `$false }`nfunction Get-LauncherProcesses { param([string]`$Root) return [pscustomobject]@{ Mine = @(); Unknown = 0; Exe = '' } }`n"
     Put (Join-Path $fake 'scripts\release\Where.ps1') "param([string]`$What)`nif (`$What -eq 'Install') { `$env:TS_4192_ROOT } else { Join-Path `$env:TS_4192_ROOT ('none-' + `$What) }`n"
     Put (Join-Path $fake 'scripts\release\Get-ScratchDir.ps1') "param([string]`$Name)`nJoin-Path `$env:TS_4192_ROOT ('scratch-' + `$Name)`n"
     $esp = Join-Path $fake 'game\content\Thornswood-Content.esp'

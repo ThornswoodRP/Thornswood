@@ -14,7 +14,7 @@
   This runs the hub (tests/fixtures/hub-page.js) with the site's answers
   scripted, and presses the buttons as a keyboard does (focus, then press):
 
-    A. the inbox: every button names its report; Not doing this puts focus on
+    A. the inbox: every button names its report; Done puts focus on
        the row that took its place; Delete asks with the report's name and puts focus on the row
        that took its place; a save the site refuses, and one that never
        reaches it, leave the row as it was, with focus on it, and say so.
@@ -47,24 +47,24 @@ const attrs = (n) => n.tagName + ' ' + JSON.stringify(n.attrs);
   const rows = () => [
     { id: 'i1', kind: 'bug', title: 'a door in Whiterun will not open', state: 'new', at: now - 1000 },
     { id: 'i2', kind: 'bug', title: 'the cart to Riften is late', state: 'new', at: now - 2000 },
-    { id: 'i3', kind: 'idea', title: 'more lanterns in Falkreath', state: 'not doing this', at: now - 3000 }
+    { id: 'i3', kind: 'idea', title: 'more lanterns in Falkreath', state: 'closed', at: now - 3000 }
   ];
   const moved = (id, state) => rows().map((r) => (r.id === id ? Object.assign(r, { state }) : r));
   let hub = await hubPage({ path: '/inbox', data: { inbox: rows() } }).ready();
   const region = hub.id('hubsaid');
   yes('the live region is outside what is drawn again', region.getAttribute('aria-live') === 'polite' && !hub.id('page').contains(region));
-  const d1 = hub.one('[data-dismiss="i1"]');
-  yes('the inbox draws Not doing this for the first report', !!d1);
+  const d1 = hub.one('[data-done="i1"]');
+  yes('the inbox draws Done for the first report', !!d1);
   yes('  and that button says which report it is for', /a door in Whiterun will not open/.test(d1.getAttribute('aria-label') || ''));
 
-  hub.answer = (p) => (p === '/api/inbox' ? ok({ ok: true, inbox: moved('i1', 'not doing this') }) : undefined);
+  hub.answer = (p) => (p === '/api/inbox' ? ok({ ok: true, inbox: moved('i1', 'closed') }) : undefined);
   hub.press(d1);
   await hub.settle();
-  yes('after Not doing this, focus is on the report that took its place (' + attrs(hub.focused()) + ')',
-      hub.focused().getAttribute('data-dismiss') === 'i2' && !hub.one('[data-dismiss="i1"]'));
+  yes('after Done, focus is on the report that took its place (' + attrs(hub.focused()) + ')',
+      hub.focused().getAttribute('data-done') === 'i2' && !hub.one('[data-done="i1"]'));
   yes('  and what was done, and to which report, is said (' + hub.spoken() + ')', /a door in Whiterun will not open/.test(hub.spoken()));
 
-  hub.press('[data-inboxtab="closed"]');
+  hub.press('[data-inboxtab="done"]');
   const f3 = hub.one('[data-forget="i3"]');
   yes('Delete on a report already dealt with names it too', !!f3 && /more lanterns in Falkreath/.test(f3.getAttribute('aria-label') || ''));
   hub.answer = (p) => (p === '/api/inbox' ? ok({ ok: true, inbox: rows().slice(1) }) : undefined);
@@ -79,10 +79,10 @@ const attrs = (n) => n.tagName + ' ' + JSON.stringify(n.attrs);
   hub.press('[data-inboxtab="new"]');
   for (const [what, a] of [['the site refuses', { status: 500, body: { error: 'could not save' } }], ['never reaches the site', 'down']]) {
     hub.answer = (p) => (p === '/api/inbox' ? a : undefined);
-    hub.press('[data-dismiss="i2"]');
+    hub.press('[data-done="i2"]');
     await hub.settle();
-    yes('a save that ' + what + ' leaves the report as it was', hub.win.S.inbox[0].state === 'new' && !!hub.one('[data-dismiss="i2"]'));
-    yes('  with focus on it', hub.focused().getAttribute('data-dismiss') === 'i2');
+    yes('a save that ' + what + ' leaves the report as it was', hub.win.S.inbox[0].state === 'new' && !!hub.one('[data-done="i2"]'));
+    yes('  with focus on it', hub.focused().getAttribute('data-done') === 'i2');
     yes('  and says it was not saved (' + hub.spoken() + ')', /not saved/i.test(hub.spoken()) && /the cart to Riften is late/.test(hub.spoken()));
   }
 

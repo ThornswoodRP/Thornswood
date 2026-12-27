@@ -1,7 +1,16 @@
 <#
-  test-2932-ssh-proxy-speed.ps1
+.SYNOPSIS
+  Times copies by Windows' own scp straight to a throwaway sshd, through a bare ProxyCommand pipe, and through the box bridge's connect.js and bridge.js, all on loopback, to say where a slow copy to the box loses its speed (#2932).
 
-      pwsh -NoProfile -File .\scripts\tests\test-2932-ssh-proxy-speed.ps1
+.DESCRIPTION
+      pwsh -NoProfile -File .\scripts\dev\Measure-SshProxySpeed.ps1
+
+  Run it by hand, on the Windows machine whose copies are slow. It is a
+  measurement, not a check: no harness runs it, the gate and the nightly
+  included. It was tests\test-2932-ssh-proxy-speed.ps1 until #4284, when the
+  nightly ran it every night as if it were a harness, for a question #2932
+  had settled. test-2932-bridge-throughput.js in scripts\tests, which holds
+  the bridge's own code to a floor, is still a harness.
 
   Issue #2932. On 21 Oct 2026 One copied 50 MB to the box by scp through the
   bridge at 1.76 MB/s, while One's own line carried the same 50 MB over HTTPS
@@ -22,9 +31,7 @@
   Then an 8 MB file the same ways across a link that holds every piece 20 ms
   each way (lag.js, written here), with scp's sftp and its old protocol
   (-O), since One reaches the box across the internet and not on loopback.
-  It prints each rate. Every copy must arrive whole. It is a measurement,
-  not a check, so it is off the gate (tests\gate-excluded.txt); run it by
-  name with harnesses.yml.
+  It prints each rate, and a FAIL line for a copy that does not arrive whole.
 
   No port it uses is taken from the system and let go first (#1703, #9106):
   the bridge and lag.js listen on port 0 and say the port they got, and
@@ -33,8 +40,9 @@
   asks the system for a port is handed one still bound), and is used only
   once it says it listens there.
 
-  Windows only: it says NOT RUN elsewhere. The scratch folder, the sshd and
-  every process it starts are gone when it ends.
+  Windows only: it says NOT RUN elsewhere. It puts the throwaway files
+  in the repository's temp folder. It removes its folder and stops sshd
+  and every other process it starts at the end.
 #>
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -61,7 +69,7 @@ function Wait-Said([string]$file, [string]$pattern) {
     }
     return $null
 }
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-2932-ssh-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$tmp = & (Join-Path $Repo 'scripts/release/Get-ScratchDir.ps1') ('ts-2932-ssh-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path $tmp
 $script:procs = @()
 $hold = $null
@@ -69,6 +77,10 @@ try {
     & $keygen -q -t ed25519 -N '' -f (Join-Path $tmp 'host') | Out-Null
     & $keygen -q -t ed25519 -N '' -f (Join-Path $tmp 'user') | Out-Null
     Copy-Item (Join-Path $tmp 'user.pub') (Join-Path $tmp 'authorized_keys')
+    # Use the host key generated here for all three routes, including the
+    # proxy runs whose target name and port differ from the direct run.
+    $hostKey = Get-Content -LiteralPath (Join-Path $tmp 'host.pub') -Raw
+    ('throwaway ' + $hostKey.Trim()) | Set-Content -LiteralPath (Join-Path $tmp 'known_hosts') -Encoding ascii
     # A port for sshd, held bound (not listening) to the end, so the system
     # hands it to nothing else; sshd binds it beside this with SO_REUSEADDR.
     # This socket sets SO_REUSEADDR too: Windows lets a second socket share a
@@ -140,7 +152,7 @@ for(const [x,y] of [[a,b],[b,a]]){x.on('data',(d)=>setTimeout(()=>y.write(d),ms)
     $s8 = New-Object byte[] (8MB); [Array]::Copy($b, $s8, $s8.Length); [IO.File]::WriteAllBytes($small, $s8)
     $wantSmall = (Get-FileHash -LiteralPath $small).Hash
     $common = @('-F', 'NUL', '-o', 'BatchMode=yes', '-o', "IdentityFile=$tmp\user", '-o', 'IdentitiesOnly=yes',
-                '-o', "UserKnownHostsFile=$tmp\known_hosts", '-o', 'StrictHostKeyChecking=accept-new', '-o', 'LogLevel=ERROR',
+                '-o', "UserKnownHostsFile=$tmp\known_hosts", '-o', 'StrictHostKeyChecking=yes', '-o', 'LogLevel=ERROR',
                 '-o', 'HostKeyAlias=throwaway')
     $connect = "$Repo\scripts\vps\bridge\connect.js"
     $ways = @(

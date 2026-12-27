@@ -100,7 +100,7 @@
       form.staff ? ['Item each', itemRow()] : held ? null : ['From your pack', K.box('', (function () { var s = el('span', '', K.number(form.gold * form.places) + ' gold'); s.setAttribute('data-total', ''); return s; })(), 'span')]
     ]), K.line(K.press(form.id ? 'Save' : form.staff ? 'Put it up' : 'Send to staff', submit, 'primary'), K.press('Cancel', function () { form = null; draw(true); }))]);
   }
-  function newEvent(staff) { return K.press('New event', function () { form = blank(staff); draw(true); }, staff ? '' : 'primary'); }
+  function newEvent(staff) { return K.button('New event', function () { form = blank(staff); draw(true); }, staff ? '' : 'primary'); }
 
   /* An event starts and ends with the page open, so it is drawn again at the next of those. */
   var turn = 0;
@@ -130,7 +130,7 @@
       at.mine && at.state === 'pending' ? K.press('Edit', function () { form = editing(at, false); draw(true); }) : null,
       at.mine && (at.state === 'pending' || at.state === 'open') ? K.twice('Cancel the event', 'Press again to cancel', function () { act('cancel', at); }) : null)])] : null;
     K.show(data.error ? K.none(data.error) : null, data.hosts.length ? K.line(null, newEvent(false)) : null, K.beside(
-      {wide: 1.2, parts: [K.heading('Coming'), coming.length ? K.table(['Event', 'By', 'When', {end: true}], coming.map(function (e) {
+      {wide: 1.2, parts: [K.heading('Coming'), coming.length ? K.table(['Event', 'By', 'When', ''], coming.map(function (e) {
         var can = e.state !== 'open' ? stateDot(e) : e.joined ? K.press('Going', function () { act('withdraw', e); }, 'primary') : K.press('Sign up', function () { act('signup', e); });
         if (e.state === 'open' && !e.joined && e.count >= e.places) can = K.none('full');
         return {cells: [e.title, e.host, whenWords(e.when), can], on: e === at, pick: pick(e)};
