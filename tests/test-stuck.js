@@ -299,9 +299,6 @@ console.log('\nfindable:');
   yes('and the site\'s help says the ' + again + ' minutes, the ' + wait + ' second wait and that it is logged',
       again > 0 && wait > 0 && site.indexOf('It works once every ' + again + ' minutes') !== -1 &&
       site.indexOf('in a fight it waits ' + wait + ' seconds first') !== -1 && /every use is logged for staff/.test(site));
-  const said = run(w, SERA, '/help');
-  yes('and /help typed out of habit says where the panel is, and names /stuck',
-      said.length === 1 && /^Help is in the Esc menu/.test(said[0]) && /\/stuck/.test(said[0]));
 }
 
 // ---------------------------------------------------------------- dead --

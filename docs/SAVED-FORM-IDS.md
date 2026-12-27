@@ -143,6 +143,7 @@ load order.
 | `thornswoodPerks` | skill-perks.ts | no form id | state |
 | `thornswoodNear` | social.ts | server-made ids (people near) | view, session |
 | `thornswoodSocial` | social.ts | no form id | state |
+| `thornswoodSocialCommands` | social.ts | no form id | view, session |
 | `thornswoodSocialJournals` | social.ts | no form id | view, session |
 | `thornswoodPartyAt` | social.ts | descriptors (cells), server-made ids (members) | view, session |
 | `thornswoodSocialView` | social.ts | descriptor (a journal's owner), descriptor words (the notice board's parcel pack, from property.ts), since #6245; server-made ids (people) | view, session |

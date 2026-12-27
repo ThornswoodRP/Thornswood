@@ -78,7 +78,7 @@ w.run(30000);
 
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function said(a, line) { const n = w.heard(a).length; w.say(a, line); return w.heardSince(a, n).join(' | '); }
-const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
+const STAY = ['/help', '/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/f', '/b', '/roll', '/needs', '/dungeons'];
 const GOLD = w.idOf('f:Skyrim.esm');
 const PICK = w.idOf('a:Skyrim.esm');
 const WOLF = '10fe05:Skyrim.esm';    // what /spawn wolf names
@@ -86,20 +86,19 @@ w.record(WOLF, 'NPC_', { race: '1320a:Skyrim.esm' });
 
 // ------------------------------------------------------------- A. /help --
 const help = said(LYDIA, '/help');
-yes('A1 /help says where Help is (' + help.slice(0, 90) + ')',
-    help.indexOf('Help is in the Esc menu: press Escape, then Help. ') === 0);
-yes('A1 and the commands that stay, exactly the list', help.indexOf('Typed in the chat: ' + STAY.join(', ') + '.') !== -1);
+yes('A1 /help is the commands that stay, exactly the list, and where the rest is (' + help.slice(0, 90) + ')',
+    help === 'Yours: ' + STAY.join(' ') + ' | /help <command> says how to use one. The rest is in Esc, Help.');
 yes('A1 and nothing a tester runs', !/\/tp|\/give|\/spawn|\/where/.test(help));
 yes('A2 /commands is the same line', said(LYDIA, '/commands') === help);
 const tessHelp = said(TESS, '/help');
 yes('A3 Tess is told hers as well (' + tessHelp.slice(-120) + ')',
-    tessHelp.indexOf(help) === 0 && /You are playtester: \/tp <place> moves you/.test(tessHelp) && /\/where/.test(tessHelp));
+    tessHelp.indexOf(help.split(' | ')[0] + ' | Testing: /give /spawn /tp ') === 0 && /\/where/.test(tessHelp));
 
 // --------------------------------------------------- B. a word nobody has --
 const others = [TESS, SAM].map(function (a) { return w.heard(a).length; });
 const unknown = said(LYDIA, '/dance');
-yes('B1 a word nobody has: "No command called /dance." and where the help is (' + unknown.slice(0, 60) + ')',
-    unknown === 'No command called /dance. ' + help);
+yes('B1 a word nobody has: "No command called /dance." and /help lists hers (' + unknown.slice(0, 60) + ')',
+    unknown === 'No command called /dance. /help lists yours.');
 yes('B1 and nobody else hears it', [TESS, SAM].every(function (a, i) { return w.heardSince(a, others[i]).length === 0; }));
 
 // --------------------------------------------------- C. refused to Lydia --
@@ -186,7 +185,7 @@ w.say(HULDA, '/needs');
 const waiting = w.heardSince(HULDA, h0).join(' | ');
 yes('G1 Hulda\'s /needs, before her character is in, waits (' + waiting + ')', /as soon as you arrive/.test(waiting) && !/Hunger/.test(waiting));
 const hh = said(HULDA, '/help');
-yes('G2 her /help is answered at once', hh.indexOf('Help is in the Esc menu') === 0);
+yes('G2 her /help is answered at once', hh.indexOf('Yours: /help ') === 0);
 const ht = said(HULDA, '/give gold');
 yes('G3 a gated word is refused at once, not held', ht === '/give is not yours to run. Ask Patrick to add profile 1003.');
 const h1 = w.heard(HULDA).length;
