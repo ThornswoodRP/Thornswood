@@ -38,23 +38,25 @@ already placed answers `placed`, and the shot and the trip are skipped.
 
 ## On your machine
 
-On a PC with an install whose Profile holds `dev-allowed.txt`, the launcher
+On a PC with a Dev install of its own whose Profile holds `dev-allowed.txt`, the launcher
 and the game closed, and the PC signed in and not on the lock screen (the
 game reads keys only while its window is in front, and behind the lock
 screen no window is, so a locked PC stops the run before the launcher
 starts), from the repository folder:
 
 ```
-pwsh scripts\dev\Run-RealClient.ps1
+pwsh scripts\dev\Run-RealClient.ps1 -Root <Dev install>
 ```
 
 It writes `temp\real-client\<run>\`: `summary.md`, `run.log`, the plugin's
 `results.jsonl`, the launcher's log for the run, a `.png` for each
 screenshot, and under `game\` the game's own logs that the run's game wrote
 (`skyrim-platform.log` with the plugins' Trace lines, and the Thornswood
-logs beside it), which the next game start writes over. `-Root` names another install (the default is
-the install `scripts\release\Where.ps1 Install` finds, with the launcher the
-setup put in `%LOCALAPPDATA%\Thornswood\current`), `-Steps` another list, and `-Publish` puts
+logs beside it), which the next game start writes over. `-Root` must name a
+Dev install of its own, outside Main's folder and outside the launcher's
+shared home, `%LOCALAPPDATA%\Thornswood`. It holds its own `Launcher` (with
+`install-root.txt` in it pointing back to that folder), `Game`, `Profile` and
+`Mods`. `-Steps` names another list, and `-Publish` puts
 the run on a draft Release of its own, `real-client-<run>`, named for the Dev
 build it ran and made at that build's commit. It writes nothing on the Dev
 Deployment, whose statuses only the box writes and every reader takes as the
@@ -79,13 +81,12 @@ plugin is not this checkout's, the run says so in `run.log` and its result,
 with the build in place: run from that build's commit, whose steps are the
 ones its plugin knows.
 
-An install on the main channel is put on dev for the run, as the Server
-card's switch does it: the launcher takes dev's package by itself when it
-starts, and Play is pressed only once the launcher in place is dev's. When the
-run ends the install goes back to the channel it was on, and the launcher
-takes that channel's package at its next start. With automatic updates off
-(Settings, Updates) the launcher never takes dev's package, and the run stops
-at the Play wait and says so.
+The run never changes an install's channel and never installs mods. It needs
+the Dev launcher and the mods the launcher's Mod Organizer 2 path put in,
+finished. The launcher's build, the collection revision and the modlist must
+be the ones of the Dev Deployment the run is for, before the launcher starts
+and again right before Play; otherwise the run stops and says which differs.
+It never uses Main's install or Vortex's mods instead (#9863).
 
 A Play the launcher could not start leaves it open with no game. The run
 reads launcher.log from where it began, stops at the launcher's own "Failed
@@ -100,7 +101,7 @@ the run, the run fails and names it.
 
 ## Only when asked
 
-On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Install`, run once from
+On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Install -Root <Dev install>`, run once from
 `C:\Thornswood-Repo` as the person signed in, makes a task that looks every
 five minutes. A look starts a run only when somebody asked for one with
 `-Now`, since the game starts on One only after Patrick's tick for that run

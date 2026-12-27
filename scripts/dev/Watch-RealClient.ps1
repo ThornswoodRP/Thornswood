@@ -1,8 +1,8 @@
 <#
   Watch-RealClient.ps1
 
-      pwsh scripts\dev\Watch-RealClient.ps1 -Now [-Steps <file>] [-Root <install>]
-      pwsh scripts\dev\Watch-RealClient.ps1 -Install
+      pwsh scripts\dev\Watch-RealClient.ps1 -Now [-Steps <file>] [-Root <Dev install>]
+      pwsh scripts\dev\Watch-RealClient.ps1 -Install -Root <Dev install>
       pwsh scripts\dev\Watch-RealClient.ps1 -Uninstall
 
   Starts the real game run (Run-RealClient.ps1, #5197) on One when somebody
@@ -197,7 +197,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Could not make a worktree at $($dep.sha)" }
     Note "Deployment $($dep.id) ($($dep.payload.release)): starting the run from $($dep.sha)."
     try {
-        $runArgs = @('-NoProfile', '-NonInteractive', '-File', (Join-Path $tree 'scripts\dev\Run-RealClient.ps1'), '-Publish', '-Deployment', [string]$dep.id, '-Out', (Join-Path $dir ((Get-Date).ToString('yyyyMMdd-HHmmss'))))
+        # The runner is today's, so its checks of the Dev install hold even
+        # for a build made before them (#9863). The steps and the plugin it
+        # compares with are the build's own, from its worktree.
+        $runArgs = @('-NoProfile', '-NonInteractive', '-File', (Join-Path $PSScriptRoot 'Run-RealClient.ps1'), '-Publish', '-Deployment', [string]$dep.id, '-BuildTree', $tree, '-Repo', $Repo, '-Out', (Join-Path $dir ((Get-Date).ToString('yyyyMMdd-HHmmss'))))
         if ($Root) { $runArgs += @('-Root', $Root) }
         if ($Steps) { $runArgs += @('-Steps', (Join-Path $tree $Steps)) }
         & (Get-Command pwsh).Source @runArgs
