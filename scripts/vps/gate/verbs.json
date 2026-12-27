@@ -454,6 +454,19 @@
         "Status": "switch"
       }
     },
+    "Harden-VPS": {
+      "script": "scripts/vps/Harden-VPS.ps1",
+      "reads": [
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/vps-harden.ps1"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-NoPause"],
+      "params": {
+        "WhatIf": "switch"
+      }
+    },
     "Refresh-RunnerFirewall": {
       "script": "scripts/vps/Refresh-RunnerFirewall.ps1",
       "reads": [
