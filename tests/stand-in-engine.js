@@ -113,6 +113,7 @@ const ENGINE = {
 
   // forms and records
   getAllForms: empty,
+  hasForm: yes,  // Allow the harness get() to decide unless it supplies a world list.
   getDescFromId: noText,
   getEspmLoadOrder: empty,
   getIdFromDesc: none,

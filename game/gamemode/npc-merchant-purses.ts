@@ -564,6 +564,10 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       // for the next start and finds the copy again.
       for(const [id,identity] of catalogue) {
         assertOwner();
+        // A failed get logs an engine error before worldCopy can catch it.
+        // hasForm also resolves deferred saves without throwing for a trader
+        // the world no longer places (#10195). Older engines use worldCopy.
+        if(typeof api.hasForm==='function' && !api.hasForm(id)) continue;
         const held=worldCopy(id);
         if(!held.inWorld || !names(held.copy)) continue;
         const state=ledger.entries[identity.reference];

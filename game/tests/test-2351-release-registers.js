@@ -492,7 +492,9 @@ const MERCHANT_START = '(function () {' +
   "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
   "  var api = standInEngine({ getIdFromDesc: function (d) { return parseInt(d, 16); }," +
   "    getNpcAIState: function () { return { isHuman: false }; }," +
+  "    hasForm: function (id) { return id === 8 || id === 9; }," +
   "    get: function (id, k) {" +
+  "      if (id === 7 || id === 6) { globalThis.__thornswoodAbsentRead = true; }" +
   "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
   "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
   "      return k === 'baseDesc' ? 'a:Skyrim.esm' : copies[id]; }," +
@@ -669,6 +671,8 @@ try {
   yes('M3c past the traders who are not in the world, the next trader\'s own copy is the ledger\'s, and one naming nobody is left',
       JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
       copies[7] === undefined && copies[6] === undefined);
+  yes('M3d absent traders cause no engine property reads during deletion (#10195)',
+      !run.box.__thornswoodAbsentRead);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
   yes('M5 the log says counts: ' + (L[14] || '').replace('release: merchants: ', ''), L[14] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
 
