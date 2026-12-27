@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-panel-that-comes-up-as-you-come-near-609cb688.webp",
+  "sha256": "609cb688b585871921d9477e8fb173da7dfb6653f5e44f0714b6f93bd3ec84f9",
+  "what": "The panel that comes up as you come near an outdoor camp, here Robber's Gorge",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}
