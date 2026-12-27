@@ -674,6 +674,12 @@ everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
 the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
 between the boss and the entrance, opens that wall, and it stays open.
 
+Some gates in Skyrim open only when a quest says so, and no quest of
+Skyrim's runs here. Those stand open for good (#9953): the door behind the
+boss in Geirmund's Hall and in Reachwater Rock, the door into Valthume, the
+pole gates into Potema's Catacombs, the door past the dig in Saarthal, and
+the three gates in Ustengrav that ask for a shout.
+
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
 gate behind it open (#8589). Skyrim's own script for the plate runs on the
 server: once a second it counts what stands on the plate, and while
