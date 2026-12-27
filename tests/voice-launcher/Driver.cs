@@ -133,6 +133,10 @@ namespace Thornswood
                     if (what == "quit")
                     {
                         session.Dispose();
+                        // The session only tells the words thread to end, and
+                        // that thread closes its engine. This process would
+                        // otherwise end first when the thread waits for a turn.
+                        WordsStandIn.WaitClosed(30000);
                         Emit(w => { w.WriteString("ev", "done"); w.WriteNumber("seq", seq); });
                         return 0;
                     }
@@ -559,9 +563,27 @@ namespace Thornswood
     sealed class WordsStandIn : IWordsEngine
     {
         int made;   // phrases this engine was handed; one engine per session
+        static readonly object ends = new object();
+        static int isOpen;   // engines opened and not closed yet
+
+        /// <summary>Until every engine that was opened is closed, or ms pass, and then its close event is missing.</summary>
+        public static void WaitClosed(int ms)
+        {
+            var spent = System.Diagnostics.Stopwatch.StartNew();
+            lock (ends)
+            {
+                while (isOpen > 0)
+                {
+                    int left = ms - (int)spent.ElapsedMilliseconds;
+                    if (left <= 0) return;
+                    Monitor.Wait(ends, left);
+                }
+            }
+        }
 
         public static IWordsEngine Open(Action<string> say)
         {
+            lock (ends) isOpen++;
             Driver.Emit(w => { w.WriteString("ev", "words"); w.WriteString("what", "open"); });
             return new WordsStandIn();
         }
@@ -606,6 +628,7 @@ namespace Thornswood
         public void Dispose()
         {
             Driver.Emit(w => { w.WriteString("ev", "words"); w.WriteString("what", "close"); });
+            lock (ends) { isOpen--; Monitor.PulseAll(ends); }
         }
     }
 }
