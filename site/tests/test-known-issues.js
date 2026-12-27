@@ -22,8 +22,7 @@
 // too (299 mod settings, 323 Papyrus events, 300 killmoves and stagger), so
 // the fix is to the promise over the table rather than to two of its rows.
 //
-// SINCE #3140 the rows and the roadmap are both on the issue board, so what
-// this checks is the part of the page the repository still writes, and that
+// SINCE #3140 the rows are on the issue board, so what this checks is the part of the page the repository still writes, and that
 // the other places keep saying the same.
 //
 // Read only.
@@ -75,10 +74,8 @@ function sections(md) {
 }
 
 // ---------------------------------------------------------- the known page
-/* Since #3140 both the Known Issues page and the roadmap are written from the
-   issue board (the bot's lists.json), so a row and a roadmap item are two
-   labels on the board, and whether one is the other is decided there. What
-   the repository still holds is the page around the rows, written by
+/* Since #3140 the Known Issues page is written from the issue board (the bot's
+   lists.json). What the repository still holds is the page around the rows, written by
    knownMarkdown in server.js: that is what is checked here, written from one
    made-up row. */
 const known = require('../../tests/fixtures/known-page').knownPage(null, {
@@ -125,9 +122,8 @@ yes('home.js keeps no second copy of it', blurb(path.join('public', 'home.js')) 
 // ------------------------------------------- the tester note and Help page
 /* Both used to be checked here against the roadmap's rows in board.json:
    anything on the roadmap that the tester note called never worth reporting,
-   or Help called deliberate, failed. The roadmap is on the issue board since
-   #3140 ("roadmap:" labels), which no file here holds, so the check went
-   with it. That the tester note's list is still there is checked. Help's
+   or Help called deliberate, failed. The rows left the repository with #3140,
+   and the check went with them. That the tester note's list is still there is checked. Help's
    list of what is deliberate (Things that are normal here) was removed whole
    by Patrick on 26 Oct, so the check is that it stays gone. */
 const tests = read(path.join('data', 'tests.md'));

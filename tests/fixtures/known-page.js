@@ -24,11 +24,11 @@ const REPO = path.join(__dirname, '..', '..');
 const MARK = /\/\/ ==== thornswood lists ====([\s\S]*?)\/\/ ==== end thornswood lists ====/;
 
 // The block between the markers in server.js, as { knownMarkdown,
-// roadmapBoard, listTime }, or null.
+// listTime }, or null.
 function listWriters(serverSource) {
   const cut = MARK.exec(String(serverSource || ''));
   if (!cut) return null;
-  return new Function(cut[1] + '\nreturn { knownMarkdown, roadmapBoard, listTime };')();
+  return new Function(cut[1] + '\nreturn { knownMarkdown, listTime };')();
 }
 
 // knownMarkdown out of server.js, or null.
