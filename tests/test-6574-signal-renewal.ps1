@@ -24,6 +24,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
     if ($cond) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" -ForegroundColor Red }
@@ -131,7 +132,7 @@ try {
     # The file as it is written, after a stand-in that keeps each call.
     $stand = "function Invoke-RestMethod { param(`$TimeoutSec, `$Headers, `$Method, `$Uri, `$ContentType, `$Body) [IO.File]::AppendAllText('" + (Join-Path $hook 'calls') + "', `$Method + ' ' + `$Uri + ' ' + `$Headers.Authorization + ' ' + `$Body + `"``n`"); if (`$env:TW_TEST_NO) { throw 'refused' }; [pscustomobject]@{ success = `$true; result = @([pscustomobject]@{ id = 'mine'; name = '_acme-challenge.$dev'; content = '`"-' + ('A' * 42) + '`"' }, [pscustomobject]@{ id = 'theirs'; name = '_acme-challenge.$dev'; content = '`"' + ('B' * 43) + '`"' }) } }`n"
     [IO.File]::WriteAllText((Join-Path $hook 'dns.ps1'), $stand + $World.Dns)
-    if ($IsWindows) { $prog = Join-Path $hook 'dns.cmd'; [IO.File]::WriteAllText($prog, $World.Cmd) }
+    if ($OnWindows) { $prog = Join-Path $hook 'dns.cmd'; [IO.File]::WriteAllText($prog, $World.Cmd) }
     else { $prog = Join-Path $hook 'dns.sh'; [IO.File]::WriteAllText($prog, "#!/bin/sh`nexport TW_DNS_DO=`"`$1`" TW_DNS_NAME=`"`$2`" TW_DNS_VALUE=`"`$3`"`nexec pwsh -NoProfile -NonInteractive -File `"`$(dirname `"`$0`")/dns.ps1`"`n"); & chmod +x $prog }
     Yes 'dns.cmd hands its three words on by environment, since a value may start with a dash, and ends as dns.ps1 did' ($World.Cmd -match '(?s)TW_DNS_DO=%~1.*TW_DNS_NAME=%~2.*TW_DNS_VALUE=%~3.*-File "%~dp0dns\.ps1"\r\n@exit /b %errorlevel%')
     $env:TW_CF_TOKEN = 'the-token'; $env:TW_CF_ZONE = $zone; $env:TW_CF_API = 'https://api.example'

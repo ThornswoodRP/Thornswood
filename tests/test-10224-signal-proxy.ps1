@@ -29,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
     if ($cond) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" -ForegroundColor Red }
@@ -145,7 +146,7 @@ function Run([switch]$Check, [switch]$Only) {
 # Every file under runtime but the logs, as one line, to see that nothing moved.
 function Files([string]$rt) { return (@(Get-ChildItem -LiteralPath $rt -Recurse -File -Force | Sort-Object FullName | ForEach-Object { $_.Name + (Get-FileHash -LiteralPath $_.FullName).Hash }) -join ',') }
 
-if ($IsWindows) { Write-Host 'SKIP  the box half with stand-ins: its caddy.exe here is a shell script' }
+if ($OnWindows) { Write-Host 'SKIP  the box half with stand-ins: its caddy.exe here is a shell script' }
 else {
   try {
     $config = $cf
