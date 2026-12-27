@@ -112,8 +112,10 @@ jobs:
           $start.FileName = $deskPowerShell
           $start.Arguments = '-NoProfile -NonInteractive -File "' + $script + '" -OnTheRunner'
           $start.UseShellExecute = $false
-          # Use the child's process handle, not the shell's native-command
-          # classification, to join it and read its actual exit code.
+          # Not "& $deskPowerShell": Windows PowerShell runs an .exe that way
+          # only while PATHEXT names .EXE. Without it, it opens the file
+          # through the shell and goes on, so the step ends 0 with the script
+          # still running (#4770). This waits on the process it started.
           $child = [Diagnostics.Process]::Start($start)
           try {
             $child.WaitForExit()

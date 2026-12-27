@@ -2,6 +2,7 @@
 # an inert stand-in. No Nexus script or workflow runs.
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+. (Join-Path (Join-Path $repo 'tests') 'Windows.ps1')
 $src = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Nexus-Run.ps1'))
 $workflow = [IO.File]::ReadAllText((Join-Path $repo '.github/workflows/nexus-run.yml'))
 $failed = 0
@@ -32,7 +33,7 @@ function Check-DeskLaunch {
     $shell = [regex]::Match($step, '(?m)^        shell: (\S+) ([^\r\n]+)').Groups
     $body = [regex]::Match($step, '(?ms)^        run: \|\r?\n(.*)\z').Groups[1].Value -replace '(?m)^          ', ''
     Check 'the desk shell uses -Command for the extensionless runner file' ($shell[2].Value -match ' -Command ' -and $shell[2].Value -match 'ReadAllText')
-    if (-not $IsWindows) { Write-Host 'SKIP  Windows desk launch (Windows only)'; return }
+    if (-not $OnWindows) { Write-Host 'SKIP  Windows desk launch (Windows only)'; return }
     if (-not $shell[1].Success -or -not $body) { throw 'Could not read the desk launcher from the workflow.' }
     # Match the Actions runner: no suffix or wrapper prologue, UTF-8 without BOM.
     $workspace = Join-Path $scratch 'inert workspace'
@@ -40,8 +41,10 @@ function Check-DeskLaunch {
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($stub))
     $temporaryScript = Join-Path $scratch 'extensionless step'
     [IO.File]::WriteAllText($temporaryScript, $body)
+    $childFile = Join-Path $workspace 'child.txt'
     foreach ($code in 0, 23) {
-        [IO.File]::WriteAllText($stub, ('param([switch]$OnTheRunner); if (-not $OnTheRunner -or $PSVersionTable.PSVersion.Major -ne 7 -or $env:THORNSWOOD_NEXUS_API_KEY) { exit 97 }; [Console]::WriteLine(''inert desk launched''); exit ' + $code))
+        [IO.File]::Delete($childFile)
+        [IO.File]::WriteAllText($stub, ('param([switch]$OnTheRunner); [IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE ''child.txt''), [string]$PID); if (-not $OnTheRunner -or $PSVersionTable.PSVersion.Major -ne 7 -or $env:THORNSWOOD_NEXUS_API_KEY) { exit 97 }; [Console]::WriteLine(''inert desk launched''); exit ' + $code))
         $psi = [Diagnostics.ProcessStartInfo]::new()
         $psi.FileName = $shell[1].Value
         $psi.Arguments = $shell[2].Value -f $temporaryScript
@@ -49,8 +52,12 @@ function Check-DeskLaunch {
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
+        # Next to no environment, PATHEXT included. Windows PowerShell then sets
+        # PATHEXT to .CPL alone, and its & hands an .exe to the shell and goes
+        # on: no output, exit 0 and the child still running. The step may not
+        # start its child in a way that depends on it.
         $psi.Environment.Clear()
-        $psi.Environment['SystemRoot'] = $env:SystemRoot
+        $psi.Environment['SystemRoot'] = [Environment]::GetFolderPath([Environment+SpecialFolder]::Windows)
         $psi.Environment['TEMP'] = $scratch
         $psi.Environment['TMP'] = $scratch
         $psi.Environment['GITHUB_WORKSPACE'] = $workspace
@@ -59,6 +66,11 @@ function Check-DeskLaunch {
             $out = $process.StandardOutput.ReadToEndAsync()
             $err = $process.StandardError.ReadToEndAsync()
             $process.WaitForExit()
+            # Asked the moment the step ends: a child it did not wait for is
+            # still starting, so it is running or has not written its number.
+            $childId = if ([IO.File]::Exists($childFile)) { [int][IO.File]::ReadAllText($childFile) } else { 0 }
+            $left = $childId -and (Get-Process -Id $childId -ErrorAction SilentlyContinue)
+            Check "the child had run and ended when the desk step returned $code" ($childId -and -not $left)
             $ok = $process.ExitCode -eq $code -and $out.Result.Trim() -ceq 'inert desk launched'
             Check "Windows desk launches its inert PowerShell 7 child and returns $code" $ok
             if (-not $ok) { Write-Host "    got exit $($process.ExitCode); stdout: $($out.Result.Trim()); stderr: $($err.Result.Trim())" }
