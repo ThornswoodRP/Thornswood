@@ -111,7 +111,7 @@ def ticket(rid, tid, **more):
 
 
 def pass_over(rows):
-    return asyncio.run(bot.ticket_changes(rows, [Guild()], fetch))
+    return asyncio.run(bot.ticket_changes(rows, [Guild()], fetch, set()))
 
 
 yes('a closed ticket, and one deleted, are said; an open and a quiet one are not',
@@ -123,6 +123,55 @@ yes('one the site knows is closed is not said or looked up again',
     pass_over([ticket('b', shut.id, followOpen=False)]) == [] and asked == [])
 yes('one opened again is said',
     pass_over([ticket('a', opened.id, followOpen=False)]) == [{'id': 'a', 'open': True}])
+
+# One staff-only archive must not stop unrelated tickets from reaching the site (#10421).
+blocked_id = 987654321
+access = False
+messages = []
+
+
+async def restricted(tid):
+    if tid == blocked_id:
+        if not access:
+            raise discord.Forbidden(NS(status=403, reason='Forbidden'), 'hidden ticket contents')
+        return shut
+    return await fetch(tid)
+
+
+def restricted_pass():
+    rows = [ticket('closed', shut.id), ticket('blocked', blocked_id),
+            ticket('reopened', opened.id, followOpen=False)]
+    return asyncio.run(bot.ticket_changes(rows, [Guild()], restricted, reported))
+
+
+reported = set()
+bot.log = messages.append
+yes('a forbidden ticket keeps its state while a close and a reopen reach the inbox',
+    restricted_pass() == [{'id': 'closed', 'open': False}, {'id': 'reopened', 'open': True}])
+restricted_pass()
+yes('one permission warning per outage, with no ticket contents',
+    len(messages) == 1 and '403' in messages[0] and 'hidden ticket contents' not in messages[0])
+access = True
+yes('the bot retries the missing ticket and learns it closed once access returns',
+    {'id': 'blocked', 'open': False} in restricted_pass() and not reported)
+access = False
+restricted_pass()
+yes('a later loss of access is reported again', len(messages) == 2)
+
+# Exercise the actual pass through to the site request with a blocked row first.
+original_client, original_rows = bot.client, bot.inbox_rows
+try:
+    bot.client = NS(guilds=[Guild()], fetch_channel=restricted)
+    bot.inbox_rows = lambda: [ticket('blocked', blocked_id), ticket('closed', shut.id),
+                              ticket('reopened', opened.id, followOpen=False)]
+    seen.clear()
+    asyncio.run(bot.tickets_once(reported))
+    yes('the site receives both other changes and no guess about the blocked row',
+        len(seen) == 1 and json.loads(seen[0].data)['changes'] ==
+        [{'id': 'closed', 'open': False}, {'id': 'reopened', 'open': True}])
+finally:
+    bot.client, bot.inbox_rows = original_client, original_rows
+bot.log = lambda *a: None
 
 print('\nP. problems and their issues:')
 state = {11: 'open', 12: 'closed'}
