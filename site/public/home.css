@@ -344,6 +344,8 @@ footer .base{width:min(75.5rem,100%);margin:1.75rem auto 0;color:var(--faint);fo
 .chips{display:flex;gap:.625rem;flex-wrap:wrap;align-items:center}
 .chip{display:inline-flex;align-items:center;font-size:var(--t-note);line-height:1.6;padding:3px 1rem;border-radius:2px;
   border:1px solid var(--line);background:rgba(12,20,15,.55);color:var(--text)}
+/* A sentence with a link in it: flex would take the space between the two. */
+.chip.line{display:inline-block}
 .chip[hidden]{display:none}
 .chip b{color:var(--gold-hot);font-weight:600;margin-right:.35em}
 .dot{width:.625rem;height:.625rem;border-radius:50%;background:var(--faint);margin-right:.625rem}
