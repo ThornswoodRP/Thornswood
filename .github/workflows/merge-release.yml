@@ -84,7 +84,20 @@
 # (the plan's security line: attestations on every release file), which
 # `gh attestation verify <file> -R ThornswoodRP/Thornswood` checks. Releases
 # here are immutable once published, so the files go on a draft that is
-# published only when whole.
+# published only when whole and tried.
+#
+# TRIED BEFORE IT IS OUT (#10109). A Release that changes a part dev runs is
+# put through the bot pass on a throwaway copy of dev while it is still that
+# draft: a Deployment to Trial names the draft, the box deploy agent reads it
+# with a token drafts are shown to, holds it to its signature and starts a
+# server with it, and only its success lets the tag be made and the Release be
+# published. Until 23 Dec 2026 the pass was the Deployment to Dev's, after the
+# Release was out: build-1.3.272 and build-1.3.273 were published and then
+# refused by it, and the site and the Discord bot had taken the second. A
+# trial that fails publishes nothing, tags nothing and says why on this run,
+# and its draft is deleted. The Deployment to Dev that follows a trial that
+# passed plays no second pass while dev is as the trial found it
+# (docs/DEPLOY-AGENT.md).
 #
 # MAIN'S PACKAGE. Velopack writes the channel into the package, so main's is
 # a package of its own, made by every merge that makes dev's and listed in
@@ -475,9 +488,10 @@ jobs:
       cancel-in-progress: false
     environment: release
     # The engine package (about 100 MB), dev's last release from the site and
-    # the Velopack package are the slow parts; the box taking it, at most 20
-    # more (The box ran it, below).
-    timeout-minutes: 80
+    # the Velopack package are the slow parts; the box trying it, at most 40
+    # more, and taking it, at most 20 (The box tried it and The box ran it,
+    # below).
+    timeout-minutes: 120
     permissions:
       contents: write
       deployments: write
@@ -626,13 +640,93 @@ jobs:
           azure_client_id: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
           azure_tenant_id: ${{ vars.AZURE_SIGNING_TENANT_ID }}
 
+      # Every file on a draft, which nobody who may only read this repository
+      # is shown and which holds no tag yet (header, TRIED BEFORE IT IS OUT).
+      # It keeps the number meanwhile: a hotfix counts drafts too
+      # (New-Hotfix.ps1).
+      - name: Put the Release on a draft
+        id: draft
+        if: ${{ steps.build.outputs.release == 'yes' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.names.outputs.tag }}
+          DIR: ${{ steps.build.outputs.dir }}
+          NOTES: ${{ steps.build.outputs.notes }}
+        run: |
+          $body = [ordered]@{
+            tag_name = $env:TAG
+            target_commitish = $env:RELEASE_SHA
+            name = "Release $($env:TAG)"
+            body = [IO.File]::ReadAllText($env:NOTES)
+            draft = $true
+            prerelease = $true
+            make_latest = 'false'
+          }
+          $file = Join-Path $env:RUNNER_TEMP 'draft.json'
+          [IO.File]::WriteAllText($file, ($body | ConvertTo-Json -Compress))
+          $id = gh api --method POST "repos/$($env:GITHUB_REPOSITORY)/releases" --input $file --jq .id
+          if ($LASTEXITCODE -ne 0 -or -not $id) { Write-Host "::error::the draft $($env:TAG) could not be made"; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("id=" + $id)
+          $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:DIR 'assets') -File | ForEach-Object { $_.FullName })
+          gh release upload $env:TAG @assets
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $($env:TAG)"; exit 1 }
+
+      # Nothing to try when no part dev runs changed (the site or the bot
+      # alone), as nothing is deployed to dev then.
+      - name: Ask the box to try it on a copy of dev (a Deployment to Trial)
+        id: trial
+        if: ${{ steps.draft.outputs.id != '' && steps.build.outputs.dev == 'yes' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.names.outputs.tag }}
+          DRAFT: ${{ steps.draft.outputs.id }}
+          PARTS: ${{ steps.build.outputs.parts }}
+        run: |
+          $body = [ordered]@{
+            ref = $env:RELEASE_SHA
+            task = 'deploy'
+            environment = 'Trial'
+            auto_merge = $false
+            required_contexts = @()
+            production_environment = $false
+            transient_environment = $false
+            payload = [ordered]@{ release = $env:TAG; draft = [long]$env:DRAFT }
+            description = "Release $($env:TAG) on a copy of dev, before it is published ($($env:PARTS))"
+          }
+          $file = Join-Path $env:RUNNER_TEMP 'trial.json'
+          [IO.File]::WriteAllText($file, ($body | ConvertTo-Json -Depth 4 -Compress))
+          $id = gh api --method POST "repos/$($env:GITHUB_REPOSITORY)/deployments" --input $file --jq .id
+          if ($LASTEXITCODE -ne 0 -or -not $id) { Write-Host '::error::GitHub made no Deployment'; exit 1 }
+          Write-Host "Deployment $id asks the box to try $($env:TAG) on a copy of dev"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("id=" + $id)
+
+      # A bot pass has at most 30 minutes (botPassSeconds), and the agent
+      # downloads the Release and makes the copy before it.
+      - name: The box tried it (the Deployment's status)
+        if: ${{ steps.trial.outputs.id != '' }}
+        timeout-minutes: 45
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.trial.outputs.id }}
+          TAG: ${{ steps.names.outputs.tag }}
+        run: |
+          & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 40 -Tried
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error title=Not published::$($env:TAG) did not pass on a copy of dev, so nothing of it was published"
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "**$($env:TAG)** did not pass on a copy of dev, so nothing of it was published. The step above has the box's own words."
+            exit 1
+          }
+
       # The number is this Release's once its tag is made: GitHub makes a tag
       # once, so of this run and a hotfix that both counted up to the same
       # number (hotfix.yml, THE NUMBER) one has it. The other must not publish:
       # its Release would go on that tag, another commit's.
       - name: Put the release's tag on this merge
         id: tagged
-        if: ${{ steps.build.outputs.release == 'yes' }}
+        if: ${{ steps.draft.outputs.id != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -647,22 +741,37 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "A hotfix took the number $($env:TAG) while this was built, so a run of main's newest merge was started to release these changes under the next one; nothing was released here."
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=no'
 
+      # By its id: the very draft the box tried.
       - name: Publish the Release
+        id: out
         if: ${{ steps.tagged.outputs.release == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.names.outputs.tag }}
-          DIR: ${{ steps.build.outputs.dir }}
-          NOTES: ${{ steps.build.outputs.notes }}
+          DRAFT: ${{ steps.draft.outputs.id }}
         run: |
-          $assets = Get-ChildItem -LiteralPath (Join-Path $env:DIR 'assets') -File | ForEach-Object { $_.FullName }
-          gh release create $env:TAG --draft --prerelease --verify-tag --title "Release $($env:TAG)" --notes-file $env:NOTES --latest=false
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:TAG) could not be made"; exit 1 }
-          gh release upload $env:TAG @assets
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $($env:TAG)"; exit 1 }
-          gh release edit $env:TAG --draft=false --prerelease --latest=false
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:TAG) could not be published"; exit 1 }
+          $said = gh api --method PATCH "repos/$($env:GITHUB_REPOSITORY)/releases/$($env:DRAFT)" -F draft=false -F prerelease=true -f make_latest=false --jq .tag_name
+          if ($LASTEXITCODE -ne 0 -or [string]$said -cne $env:TAG) { Write-Host "::error::the draft $($env:TAG) could not be published: $said"; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'published=yes'
+
+      # A draft that will never be published: its trial failed, a hotfix took
+      # its number, or a step on the way stopped. Left there it would hold its
+      # number and stand among the drafts as if it still waited.
+      - name: Take away the draft that was not published
+        if: ${{ always() && steps.draft.outputs.id != '' && steps.out.outputs.published != 'yes' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.names.outputs.tag }}
+          DRAFT: ${{ steps.draft.outputs.id }}
+        run: |
+          $still = gh api "repos/$($env:GITHUB_REPOSITORY)/releases/$($env:DRAFT)" --jq .draft
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub did not say whether $($env:TAG) (Release $($env:DRAFT)) is still a draft, so it was left"; exit 1 }
+          if ([string]$still -cne 'true') { Write-Host "::error::$($env:TAG) (Release $($env:DRAFT)) is out, though the step that publishes it did not say so; it was left"; exit 1 }
+          gh api --method DELETE "repos/$($env:GITHUB_REPOSITORY)/releases/$($env:DRAFT)" --silent
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:TAG) (Release $($env:DRAFT)) could not be deleted"; exit 1 }
+          Write-Host "the draft $($env:TAG) is gone; nothing of it was published"
 
       # Main's package is never published here (header, MAIN'S PACKAGE): it
       # is kept as a GitHub Package, under the build's tag, for
