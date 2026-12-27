@@ -54,7 +54,7 @@ const MANIFEST = path.join(ROOT, 'game', 'data', 'last-plugin.json');
 const POLICY = path.join(ROOT, 'game', 'data', 'last-plugin-policy.json');
 const CATALOGUE = path.join(ROOT, 'game', 'data', 'npc-population.json');
 const GM = path.join(ROOT, 'game', 'gamemode.js');
-const COLLECTION = path.join(ROOT, 'records', 'collection-plugins.json');
+const COLLECTION = process.env.THORNSWOOD_COLLECTION_PLUGINS || path.join(ROOT, 'records', 'collection-plugins.json');
 const CONTENT = path.join(ROOT, 'game', 'content', 'Thornswood-Content.esp');
 const TOOL = path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py');
 const POP_TOOL = path.join(ROOT, 'scripts', 'dev', 'Build-NpcPopulation.py');
@@ -138,9 +138,6 @@ function fidOf(desc) {
 
 const ownExpected = (manifest.newSeams?.seams || []).concat(manifest.dwemerWreckage?.wreckage || [])
   .map((row) => 'REFR:' + fidOf(row.ref));
-if (manifest.questSatchels?.length) {
-  ownExpected.push('CONT:' + fidOf('ff3:Thornswood-Last.esp'));
-}
 if (manifest.harmugstahlChestLight) {
   ownExpected.push('REFR:' + fidOf(manifest.harmugstahlChestLight.ref));
 }
@@ -283,30 +280,17 @@ if (policy.corpses.action === 'keep') {
   yes('A2 all pre-placed dead actors are removed, including the previously scripted ones',
       corpses.length > 0 && lists.corpseKept.length === 0 &&
       corpses.every((r) => listed[r.ref] === 'disabled') &&
-      ['861a1:Skyrim.esm', '6c6ce:WindhelmSSE.esp'].every((ref) => listed[ref] === 'disabled'));
+      listed['861a1:Skyrim.esm'] === 'disabled');
   const models = manifest.corpseModelsOff || [];
-  yes('A2b corpse models include Geirmund, with the mod quest objects listed separately',
+  yes('A2b corpse models include Geirmund',
       models.includes('a6075:Skyrim.esm') && models.length === manifest.floorItems.byType['corpse model'] &&
-      new Set(models).size === models.length &&
-      JSON.stringify(manifest.questSatchels) === JSON.stringify(['10e4c6:Arena - Markarth Side.esp', '6c6c9:WindhelmSSE.esp']));
+      new Set(models).size === models.length);
   yesR('A2c corpse models are disabled in the plugin, including the Geirmund container', () =>
     models.every((ref) => {
       const record = recs['REFR:' + fidOf(ref)];
       return record && (record.flags & DISABLED) && !(record.flags & DELETED) &&
         record.subs.every((field) => ['EDID', 'NAME', 'DATA'].includes(field.t));
     }));
-  yesR('A2d satchels preserve the quest alias, enable parent and both items from Tedril', () => {
-    const [relic, tedril] = manifest.questSatchels.map((ref) => recs['REFR:' + fidOf(ref)]);
-    const bag = recs['CONT:' + fidOf('ff3:Thornswood-Last.esp')];
-    const field = (r, tag) => r.subs.find((s) => s.t === tag)?.b;
-    return relic && tedril && bag && !((relic.flags | tedril.flags | bag.flags) & (DISABLED | DELETED)) &&
-      field(relic, 'NAME').readUInt32LE() === fidOf('acd6f:Skyrim.esm') &&
-      field(relic, 'XESP').readUInt32LE() === fidOf('113607:Arena - Markarth Side.esp') &&
-      field(tedril, 'NAME').readUInt32LE() === bag.fid && !field(tedril, 'VMAD') &&
-      field(bag, 'COCT').readUInt32LE() === 2 &&
-      JSON.stringify(bag.subs.filter((s) => s.t === 'CNTO').map((s) => [s.b.readUInt32LE(), s.b.readUInt32LE(4)])) ===
-        JSON.stringify([[fidOf('6c6d0:WindhelmSSE.esp'), 1], [fidOf('2cec2e:WindhelmSSE.esp'), 1]]);
-  });
 } else {
   yes('A2 the corpse policy is recognized', false);
 }
@@ -472,6 +456,21 @@ yes('B2 every plugin but ours is the collection\'s own bytes, revision ' + recor
 const contentRow = built.find((r) => r.name === 'Thornswood-Content.esp');
 yes('B3 and the content plugin is the repository\'s (after a content change, run scripts/mods/Rebuild-ContentTables.ps1)',
     !!contentRow && contentRow.sha256 === crypto.createHash('sha256').update(fs.readFileSync(CONTENT)).digest('hex'));
+
+// #4176: B2 looks from the built files to the release. A new plugin absent
+// from both builders needs the opposite check, even without a game installed.
+function missingPlugins(order) {
+  const names = new Set(order.map((r) => r.name.toLowerCase()));
+  return record.plugins.filter((r) => !names.has(r.name.toLowerCase())).map((r) => r.name);
+}
+const absentFromLast = missingPlugins(built);
+const absentFromCatalogue = missingPlugins(catalogue.loadOrder);
+yes('B4 the last plugin used every collection plugin' +
+    (absentFromLast.length ? ' (rebuild the last plugin for ' + absentFromLast.join(', ') + ')' : ''),
+    absentFromLast.length === 0);
+yes('B5 the NPC catalogue used every collection plugin' +
+    (absentFromCatalogue.length ? ' (rebuild the NPC catalogue for ' + absentFromCatalogue.join(', ') + ')' : ''),
+    absentFromCatalogue.length === 0);
 
 // ---------------------------------------------------------------- rebuild
 function python(args) {

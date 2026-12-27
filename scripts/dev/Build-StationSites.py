@@ -24,7 +24,7 @@ against its rule and stops on one that does not follow it.
 
   kiln     docs\\systems\\professions\\woodworker\\charburner.md: the kiln turns
            firewood, which a woodworker splits at a chopping block, into the
-           charcoal every forge burns. So one kiln for each of the nine towns
+           charcoal every forge burns. So one kiln for each of the towns
            with a woodworking bench, outside the town: beside the chopping
            block in the open world (Tamriel, not a walled city's own
            worldspace) nearest that town's forge, among those 1,000 units or
@@ -105,9 +105,14 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   walls run at any angle to its anchor.
 
   Nothing in the way. No furniture, container, door, activator, plant, item
-  or small static overlaps it (each one's bounds, turned and scaled as it is
-  placed) between 6 and 140 units above its floor, and the nearest is at
-  least 30 units away. Nor the place somebody stands at any other furniture,
+  or small static overlaps it between 6 and 140 units above its floor, and
+  the nearest is at least 30 units away. Each one is what its model draws:
+  every triangle of every shape it shows, placed as the reference is placed,
+  turned and scaled, and cut to those heights (scripts\\dev\\model_shapes.py,
+  #4673: a ceiling piece's bounds run from the floor to 400 units up, and
+  counted as that box it filled a room in the Blue Palace). A model that is
+  not read in --data counts as its bounds, which are never smaller; the run
+  says how many and why. Nor the place somebody stands at any other furniture,
   the way through a door, a woodworking bench the server stands (#516), a
   notice board and its drop box (#2516), or another of these stations. A
   cobweb is not in the way: nobody bumps into one. Larger
@@ -167,6 +172,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import gamemode_source  # noqa: E402
+import model_shapes  # noqa: E402
 import own_plugins  # noqa: E402
 
 sys.path.insert(1, os.path.join(HERE, '..', 'mods'))
@@ -307,14 +313,16 @@ KINDS = {
 }
 
 RULES = {
-    'kiln': ('One for each of the nine towns with a woodworking bench, outside the town: beside the chopping '
+    'kiln': ('One for each town with a woodworking bench, outside the town: beside the chopping '
              'block in the open world nearest that town\'s forge, among those 1,000 units or more from every bench '
              '(#2337), within 12,000 units of the forge, or 20,000 for Solitude and Markarth, whose nearest blocks '
              'are at Katla\'s Farm and Salvius Farm. It may stand among small plants, the way Skyrim\'s smelters do '
              '(Patrick, B on #2553). The kiln turns the firewood split at a chopping block into the charcoal every '
              'forge burns (charburner.md, smith.md).'),
     'salt': ('One on the shore of each hold capital on the Sea of Ghosts (Solitude, Windhelm, Dawnstar, '
-             'Winterhold), beside the boat drawn up nearest the town: its forge, or Winterhold\'s smithing anvil. '
+             'Winterhold), beside the boat drawn up nearest the town within 12,000 units of its forge, or in '
+             'Winterhold, which has no forge of Skyrim\'s own, within 15,000 units of the Jarl\'s Longhouse door, '
+             'since the town stands on a cliff above the sea. '
              'The quarry is an ore vein, so it is set into rock the way Skyrim\'s veins are: only the place the '
              'miner stands needs clear, dry, flat ground, and the vein lies on ground no lower than its underside '
              'or inside a rock or cliff (Patrick, B on #2553). Salt comes from the sea (miner.md, the salt quarry).'),
@@ -326,7 +334,7 @@ RULES = {
              'raise no activation, so the bucket is what somebody activates to draw water there (Patrick, 12 '
              'October 2026, approved on #1382). A well in a cell no master of the content plugin carries is left '
              'out, because the plugin can only place into its masters\' cells.'),
-    'river': ('One on the river nearest each of the nine towns with a forge (#1382), the nearest clear spot to '
+    'river': ('One on the river nearest each town with a forge (#1382), the nearest clear spot to '
               'the forge within 3,000 units whose cell\'s water is river water by game/data/waters.json, and one '
               'on Lake Honrich at Riften, whose water the records call deep. At the edge: ground no lower than '
               'that water and no more than 120 units above it, and navmesh under the water within 160 units, so '
@@ -352,9 +360,8 @@ RULES = {
              '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
              'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
              'to work there (cook.md). Measured 26 Nov 2026 over the 33 inn rooms: only the New Gnisis '
-             'Cornerclub in Windhelm and North Keep\'s inn have none. A room in a cell of a plugin that is not '
-             'a master of the content plugin cannot take a placement there, so the server stands that pot at '
-             'start, the way it stands the woodworking benches (#516).'),
+             'Cornerclub in Windhelm and North Keep\'s inn had none, and North Keep left the collection on 20 '
+             'Dec 2026 (#9569).'),
     'gem': ('One beside the court wizard\'s arcane enchanter in each of the nine hold capitals: the Jarl\'s '
             'own hall, Falion\'s house in Morthal, whose Jarl keeps no wizard at court, and the College\'s Hall of '
             'Countenance in Winterhold. Skyrim\'s arcane enchanter opens the enchanting menu, which lists no recipe, '
@@ -399,15 +406,23 @@ SITES = {
     # instead: three of the five firewood piles there, the largest first.
     'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506,
                       'anchors': ['d6810:Skyrim.esm', 'd6811:Skyrim.esm', 'd6814:Skyrim.esm']},
-    'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507,
-                     'widen': {'reach': 3000}},
+    # Morthal's kiln and water bucket stood by JK's Skyrim's anvil, which left
+    # the collection on 20 Dec 2026 (#9569). They come back beside the anvil
+    # and forge Thornswood places there (Patrick, 27 Dec 2026, A on
+    # q-9569-morthal-forge) once that spot is measured over the new order.
     'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508,
                        'widen': {'reach': 3000}},
     # Salt quarries: the boat nearest the town on the Sea of Ghosts.
     'salt-solitude': {'kind': 'salt', 'where': 'Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x15510},
     'salt-windhelm': {'kind': 'salt', 'where': 'Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': 0x15511},
     'salt-dawnstar': {'kind': 'salt', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15512},
-    'salt-winterhold': {'kind': 'salt', 'where': 'Winterhold', 'point': '89c2:JKs Skyrim.esp', 'ref': 0x15513},
+    # Winterhold has no forge of Skyrim's own, and JK's Skyrim, whose anvil
+    # was its point, left the collection on 20 Dec 2026 (#9569). The town's
+    # point is the Jarl's Longhouse door instead, and the nearest boat drawn
+    # up below its cliff, CFTO's at the old quarry, stands 14,591 units from
+    # it (read on the box over the collection's references, 27 Dec 2026).
+    'salt-winterhold': {'kind': 'salt', 'where': 'Winterhold', 'point': '177fd:Skyrim.esm', 'ref': 0x15513,
+                        'townReach': 15000.0},
     # Hives: the crop plot nearest each named farm's point.
     'hive-battleborn': {'kind': 'hive', 'where': 'Battle-Born Farm', 'farm': '18c8d:Skyrim.esm',
                         'point': '16332:Skyrim.esm', 'ref': 0x15520},
@@ -490,7 +505,6 @@ SITES = {
     'river-dawnstar': {'kind': 'river', 'where': 'the river at Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x18140},
     'river-falkreath': {'kind': 'river', 'where': 'the river at Falkreath', 'point': '99b8a:Skyrim.esm', 'ref': 0x18141},
     'river-markarth': {'kind': 'river', 'where': 'the river at Markarth', 'point': '514d8:Skyrim.esm', 'ref': 0x18142},
-    'river-morthal': {'kind': 'river', 'where': 'the river at Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x18143},
     'river-riften': {'kind': 'river', 'where': 'Lake Honrich at Riften', 'lake': True, 'point': '53481:Skyrim.esm', 'ref': 0x18144},
     'river-riverwood': {'kind': 'river', 'where': 'the river at Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x18145},
     'river-solitude': {'kind': 'river', 'where': 'the river at Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x18146},
@@ -498,9 +512,7 @@ SITES = {
     'river-windhelm': {'kind': 'river', 'where': 'the river at Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': 0x18148},
     # Well buckets (#1382): beside each placed well of game/data/wells.json, by its cell.
     'well-01': {'kind': 'well', 'where': 'DLC2SkaalVilFarmWell01 in 142ec:Dragonborn.esm', 'anchors': ['2b245:Dragonborn.esm'], 'ref': 0x18100},
-    'well-02': {'kind': 'well', 'where': 'FarmWell01 in 965b:Skyrim.esm', 'anchors': ['1f99b:ElysiumEstate.esp'], 'ref': 0x18101},
     'well-03': {'kind': 'well', 'where': 'ImpWell01 in 9722:Skyrim.esm', 'anchors': ['10aaa6:Skyrim.esm'], 'ref': 0x18102},
-    'well-04': {'kind': 'well', 'where': 'FarmWell01 in 9ad9:Skyrim.esm', 'anchors': ['2b2c:aaaGraniteHill.esp'], 'ref': 0x18103},
     'well-05': {'kind': 'well', 'where': 'ImpWell01 in BloatedMansRuins', 'anchors': ['95342:Skyrim.esm'], 'ref': 0x18104},
     'well-06': {'kind': 'well', 'where': 'FarmWell01 in DLC1RedwaterDen01', 'anchors': ['8c34:Dawnguard.esm'], 'ref': 0x18105},
     'well-07': {'kind': 'well', 'where': 'FarmBWellEnt01 in DLC2HrodulfsHouse', 'anchors': ['21093:Dragonborn.esm'], 'ref': 0x18106},
@@ -519,15 +531,9 @@ SITES = {
     'well-19': {'kind': 'well', 'where': 'ImpWell01 in FortSungardCourtyard', 'anchors': ['352a9:Skyrim.esm'], 'ref': 0x18112},
     'well-20': {'kind': 'well', 'where': 'ImpWell01 in FortSungardExterior01', 'anchors': ['798a0:Skyrim.esm'], 'ref': 0x18113},
     'well-21': {'kind': 'well', 'where': 'ImpExtIceWell01 in FrostflowLighthouseExterior01', 'anchors': ['cd4cc:Skyrim.esm'], 'ref': 0x18114},
-    'well-22': {'kind': 'well', 'where': 'ImpWell01 in POIPineForest08', 'anchors': ['2107b:North Keep.esp'], 'ref': 0x18115},
-    'well-23': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5448:OarsRest.esp'], 'ref': 0x18116},
-    'well-24': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5449:OarsRest.esp'], 'ref': 0x18117},
     'well-25': {'kind': 'well', 'where': 'RTPlazaWell01 in RiftenOrigin', 'anchors': ['f0ebc:Skyrim.esm'], 'ref': 0x18118,
                 'widen': {'roads': True}},
-    'well-26': {'kind': 'well', 'where': 'GenericWell01 in SSewersSolitude02', 'anchors': ['27172:SkyrimSewers.esp'], 'ref': 0x18119},
-    'well-27': {'kind': 'well', 'where': 'FarmBWell01 in SSewersWRBurrow', 'anchors': ['3907d:SkyrimSewers.esp'], 'ref': 0x1811A},
     'well-28': {'kind': 'well', 'where': 'ImpWell01 in TrevasWatchExterior01', 'anchors': ['69f82:Skyrim.esm'], 'ref': 0x1811B},
-    'well-29': {'kind': 'well', 'where': 'FarmBWell01 in WindhelmMarketplaceExterior', 'anchors': ['9283:JKs Skyrim.esp'], 'ref': 0x1811C},
     'well-30': {'kind': 'well', 'where': 'RTPlazaWell01 in bcd0:Skyrim.esm', 'anchors': ['10060d:Skyrim.esm'], 'ref': 0x1811D},
     # Soul gem benches (#4673): beside the court wizard's own arcane enchanter in
     # each capital, read out of Skyrim.esm on 7 Dec 2026 (every placed
@@ -563,8 +569,6 @@ SITES = {
                        'anchors': ['83b9b:Skyrim.esm', '78700:Skyrim.esm'], 'ref': 0x18158},
     'cook-newgnisis': {'kind': 'cook', 'where': 'the New Gnisis Cornerclub, Windhelm', 'room': '1677f:Skyrim.esm',
                        'anchors': ['10e3a7:Skyrim.esm'], 'ref': 0x18160},
-    'cook-northkeep': {'kind': 'cook', 'where': 'the inn at North Keep', 'room': '3a988:North Keep.esp',
-                       'anchors': ['72c69:North Keep.esp'], 'ref': None, 'stand': 'server'},
 }
 
 # What a study desk's anchor is: the halls' own reading tables and benches
@@ -741,18 +745,34 @@ def box_of(outline):
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False):
+def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False, shape=None):
     """Something near a site. plant: a small plant (a TREE or FLOR under
     PLANT units a side that is not a crop plot). rock: one of Skyrim's rocks
     or cliffs (a static whose mesh is under Landscape). into: a rock too large
-    to be an obstacle, kept only so a salt vein can be set into it."""
+    to be an obstacle, kept only so a salt vein can be set into it. shape:
+    what its model draws, placed (model_shapes.Placed), when it was read;
+    without it the thing is its outline from lo to hi."""
     return dict(ref=ref, edid=edid, outline=outline, box=box_of(outline), lo=lo, hi=hi, solid=solid,
-                plant=plant, rock=rock, into=into)
+                plant=plant, rock=rock, into=into, shape=shape)
 
 
 def turns_of(kind, indoors):
     """The turns a kind is tried in, from its anchor's own angle."""
     return WALL_TURNS if kind.get('wall') and indoors else TURNS
+
+
+def shape_of(world, k, r, model):
+    """Reference k's model placed where r stands (model_shapes.Placed), or
+    None when the world reads no models or this one is not read: it is then
+    counted by its bounds. world.shapes is the Data folder's models
+    (model_shapes.Models), each model read once; world.shaped says, by
+    reference, whether it was."""
+    shapes = getattr(world, 'shapes', None)
+    if shapes is None or not model:
+        return None
+    shape = shapes.get(model)
+    world.__dict__.setdefault('shaped', {})[k] = shape is not None
+    return None if shape is None else model_shapes.Placed(shape, r['pos'], wb.rot3(*r['rot']), r['scale'])
 
 
 def things_round(world, refs, space, cx, cy, radius, skip):
@@ -785,12 +805,20 @@ def things_round(world, refs, space, cx, cy, radius, skip):
                 out.append(thing(world.desc(k), b[1], wb.hull([(c[0], c[1]) for c in cs]), min(zs), max(zs),
                                  False, rock=True, into=True))
             continue
-        cs = wb.corners(r, ob)
-        zs = [c[2] for c in cs]
         name = world.desc(k)
         plant = b[0] in ('TREE', 'FLOR') and r['base'] not in CROPS and side <= PLANT
-        out.append(thing(name, b[1], wb.hull([(c[0], c[1]) for c in cs]), min(zs), max(zs), True,
-                         plant=plant, rock=rock))
+        placed = shape_of(world, k, r, b[5])
+        if placed is not None:
+            # What its model draws (#4673); a model that draws nothing is in
+            # nobody's way, though where its user stands still is.
+            if placed.tris:
+                out.append(thing(name, b[1], wb.hull(placed.points), placed.lo, placed.hi, True,
+                                 plant=plant, rock=rock, shape=placed))
+        else:
+            cs = wb.corners(r, ob)
+            zs = [c[2] for c in cs]
+            out.append(thing(name, b[1], wb.hull([(c[0], c[1]) for c in cs]), min(zs), max(zs), True,
+                             plant=plant, rock=rock))
         if b[0] == 'FURN':
             out.append(thing(name, b[1] + ', where its user stands',
                              wb.rect(r['pos'][0], r['pos'][1], r['rot'][2], wb.FURN_USER),
@@ -830,12 +858,17 @@ class Spot(object):
                     self.buckets.setdefault((bx, by), []).append(i)
 
     def near(self, boxes):
+        return [self.things[i] for i in self.ids(boxes)]
+
+    def ids(self, boxes):
+        """The places in things of every thing whose bounds may meet one of
+        the upright boxes (x0, y0, x1, y1), in order."""
         seen = set()
         for x0, y0, x1, y1 in boxes:
             for bx in range(int(math.floor(x0 / self.BUCKET)), int(math.floor(x1 / self.BUCKET)) + 1):
                 for by in range(int(math.floor(y0 / self.BUCKET)), int(math.floor(y1 / self.BUCKET)) + 1):
                     seen.update(self.buckets.get((bx, by), ()))
-        return [self.things[i] for i in sorted(seen)]
+        return sorted(seen)
 
     def boxes(self, ob):
         return [(ob[0], ob[1], ob[3], ob[4]), self.k['user']]
@@ -858,7 +891,9 @@ class Spot(object):
             if t['into'] or t['hi'] < zlo or t['lo'] > zhi:
                 continue
             for part, (m, mb) in enumerate(zip(mine, boxes)):
-                if not self.ignores(t, part) and overlaps(mb, t) and wb.overlap(m, t['outline']):
+                if self.ignores(t, part) or not overlaps(mb, t):
+                    continue
+                if (t['shape'].touches(m, mb, zlo, zhi) if t.get('shape') else wb.overlap(m, t['outline'])):
                     return 'touches %s (%s)' % (t['edid'], t['ref'])
         return None
 
@@ -949,11 +984,48 @@ class Spot(object):
         return True
 
     def nearest(self, x, y, a, z, ob):
-        best = (1e9, None)
+        """The nearest solid thing to a station at x, y turned a on floor z,
+        and how far: (distance, thing), or (1e9, None) with none. Looked
+        for within MARGIN first, which is all a refused spot needs and far
+        cheaper among models' triangles; the same answer as looking
+        everywhere, which only a spot with nothing that near needs (#4673)."""
+        got = self._nearest(x, y, a, z, ob, MARGIN)
+        return got if got[1] is not None else self._nearest(x, y, a, z, ob, 1e9)
+
+    def _nearest(self, x, y, a, z, ob, bound):
+        best, best_i = (bound, None), None
         x0, y0, x1, y1 = ob[0], ob[1], ob[3], ob[4]
         c, s = math.cos(a), math.sin(a)
-        for t in self.things:
+        # Nothing is nearer the station than it is to the station's upright
+        # box in the world, so the things are looked at nearest that box
+        # first, and none further off than the nearest found so far: a
+        # model's triangles cost far more to measure than an outline's
+        # corners (#4673). Of two as near, the one listed first is named, as
+        # when every thing was looked at in turn.
+        wx = [x + lx * c + ly * s for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        wy = [y - lx * s + ly * c for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        bx0, by0, bx1, by1 = min(wx), min(wy), max(wx), max(wy)
+        # Within a bound, only the things whose bounds come that near, by the
+        # spot's index of the floor.
+        ids = (self.ids([(bx0 - bound, by0 - bound, bx1 + bound, by1 + bound)]) if bound < 1e8
+               else range(len(self.things)))
+        order = []
+        for i in ids:
+            t = self.things[i]
             if not t['solid'] or self.ignores(t, 0) or t['hi'] < z + CLEAR_BELOW or t['lo'] > z + CLEAR_ABOVE:
+                continue
+            b = t['box']
+            order.append((math.hypot(max(b[0] - bx1, 0, bx0 - b[2]), max(b[1] - by1, 0, by0 - b[3])), i, t))
+        order.sort(key=lambda o: (o[0], o[1]))
+        for low, i, t in order:
+            if low > best[0]:
+                break
+            if t.get('shape'):
+                # The nearest of what its model draws at the heights the
+                # station is measured at (#4673).
+                d = t['shape'].distance(x, y, a, (x0, y0, x1, y1), z + CLEAR_BELOW, z + CLEAR_ABOVE, best[0] + 1e-9)
+                if d is not None and (d < best[0] or (d == best[0] and (best_i is None or i < best_i))):
+                    best, best_i = (d, t), i
                 continue
             for p in t['outline']:
                 dx, dy = p[0] - x, p[1] - y
@@ -961,8 +1033,8 @@ class Spot(object):
                 ex = max(x0 - lx, 0, lx - x1)
                 ey = max(y0 - ly, 0, ly - y1)
                 d = math.hypot(ex, ey)
-                if d < best[0]:
-                    best = (d, t)
+                if d < best[0] or (d == best[0] and (best_i is None or i < best_i)):
+                    best, best_i = (d, t), i
         return best
 
 
@@ -1225,21 +1297,15 @@ def main():
     door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
     # The Dawnstar Sanctuary's black door and the talking door in front of it (#9516).
     door_edits.update(ref for refs in (lo_doc.get('dawnstarSanctuary') or {}).values() for ref in refs)
-    # Elysium Estate's displays are switched off too since #8759.
-    floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
-                 + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
+    floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
     ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
         seam_ids = {row['id'] for row in json.load(f)['seams']}
-    # The scenery sacks given their container (#9500) stay the placement they
-    # were, so the world is measured with each sack where it stood. The Dwemer
-    # wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
+    # The Dwemer wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
     # ruin's room; no station is measured there, and one that is stops below.
-    sacks = {row['ref'] for row in (lo_doc.get('scenerySacks') or {}).get('opened', [])}
     # What Thornswood-Last.esp switches off, the floor items (#3077), the
-    # hold-only plants and ores outside their hold (#3150) and Elysium
-    # Estate's displays (#8759), is never in the game: the server's reader
+    # hold-only plants and ores outside their hold (#3150), is never in the game: the server's reader
     # never makes an initially disabled reference. So none of it is in a
     # station's way (#4673: a pair of shoes on Falion's floor in Morthal, the
     # bottles on the Jarl of Falkreath's shelf, counted as solid).
@@ -1252,10 +1318,9 @@ def main():
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
-        seen_sacks, seen_wreckage = set(), set()
-        other_live = set(lo_doc.get('questSatchels', []))
-        other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
-                          if lo_doc.get(key))
+        seen_wreckage = set()
+        other_live = set(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
+                         if lo_doc.get(key))
         seen_live = set()
         gate_off = lo_doc.get('ysgramorGateOff')
         seen_gate = False
@@ -1275,9 +1340,6 @@ def main():
                     continue
                 if i == len(pl.masters) and (fid & 0xFFFFFF) in seam_ids:
                     seen_seams.add(fid & 0xFFFFFF)
-                    continue
-                if desc in sacks:
-                    seen_sacks.add(desc)
                     continue
                 if identity in wreckage:
                     seen_wreckage.add(identity)
@@ -1301,8 +1363,8 @@ def main():
         if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
             print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
             return 1
-        if n == 'Thornswood-Last.esp' and (seen_sacks != sacks or seen_wreckage != set(wreckage)):
-            print('STOP. %s does not match the recorded scenery sacks and Dwemer wreckage; rebuild it first.' % n)
+        if n == 'Thornswood-Last.esp' and seen_wreckage != set(wreckage):
+            print('STOP. %s does not match the recorded Dwemer wreckage; rebuild it first.' % n)
             return 1
         if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
             print('STOP. %s is missing the disabled Ysgramor gate.' % n)
@@ -1318,6 +1380,9 @@ def main():
     print('The load order: %d plugins, game\\data\\last-plugin.json\'s; %s read from game\\content for its '
           'station records only' % (len(plugins), CONTENT))
     world = wb.World(plugins)
+    # Each thing near a station is what its model draws, read from the Data
+    # folder's archives and loose meshes (#4673, model_shapes.py).
+    world.shapes = model_shapes.Models(args.data, lo)
 
     bases = {}
     for kind, k in KINDS.items():
@@ -1562,6 +1627,16 @@ def main():
                  '' if row['clear'] else ('; nearest clear spot %s facing %s, %d away' % (nc['pos'], nc['facing'], nc['fromSpot'])
                                           if nc else '; no clear spot within %d' % BOARD['reach'])))
 
+    shaped = world.__dict__.get('shaped', {})
+    by_shape = sum(1 for v in shaped.values() if v)
+    print('')
+    print('%d thing(s) near the stations measured by what their models draw, %d by their bounds, from %d model(s) '
+          'not read here:' % (by_shape, len(shaped) - by_shape, len(world.shapes.unread)))
+    for model, why in sorted(world.shapes.unread.items())[:40]:
+        print('  by its bounds: %s: %s' % (model, why))
+    if len(world.shapes.unread) > 40:
+        print('  and %d more' % (len(world.shapes.unread) - 40))
+
     counts = {}
     for v in rows.values():
         counts[v['kind']] = counts.get(v['kind'], 0) + 1
@@ -1586,7 +1661,9 @@ def main():
                     'roads and streets), and touch no furniture, container, door, item, '
                     'plant or static under %d by %d, nor where anybody stands at other furniture, the way through a '
                     'door, a woodworking bench, a notice board, or another station, from %g to %g units above the '
-                    'floor, with %d units to the nearest solid thing. A kiln stands %d units or more from every '
+                    'floor, with %d units to the nearest solid thing. Each thing is what its model draws, its '
+                    'triangles as the reference places them, or its bounds where the model is not read in the Data '
+                    'folder (model_shapes.py). A kiln stands %d units or more from every '
                     'woodworking bench. A kiln may stand among small plants, and a salt vein is set into rock: '
                     'only its miner\'s place needs the ground (Patrick, B on #2553). The cell and worldspace '
                     'records the plugin carries are Bethesda\'s and '
@@ -1809,10 +1886,10 @@ def anchors_for(site, s, world, first, benches):
             if not xb or not BOAT.search(xb[1]) or not usable(x) or x['space'] != ('world', TAMRIEL):
                 continue
             d = math.hypot(x['pos'][0] - px, x['pos'][1] - py)
-            if d <= TOWN_REACH['salt']:
+            if d <= s.get('townReach', TOWN_REACH['salt']):
                 rows.append((d, world.desc(k), k, x))
         rows.sort()
-        return [(k, x) for d, n, k, x in rows[:MAX_ANCHORS]] or 'no boat stands in the open world within %d units of the town' % TOWN_REACH['salt']
+        return [(k, x) for d, n, k, x in rows[:MAX_ANCHORS]] or 'no boat stands in the open world within %d units of the town' % s.get('townReach', TOWN_REACH['salt'])
     if kind == 'hive':
         for k, x in first.pool.items():
             if x['base'] not in CROPS or not usable(x) or x['space'] != pt['space']:

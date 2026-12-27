@@ -662,6 +662,30 @@ class TheWorldspaceRoom(unittest.TestCase):
         rnam = dict(fields(wdata))[b'RNAM']
         self.assertEqual(struct.unpack_from('<I', rnam, 8)[0], 0x520000d)
 
+    def test_a_rune_trap_is_left_out_and_nothing_else_moves(self):
+        # #10157: a placed projectile (PGRE) in this plugin closes the game on
+        # everybody. It stands first of the Chasm's things, so its empty id
+        # shows that the others keep the ones they would have beside it.
+        here = (self.CHASM, self.OPEN_CELL, 9, None, None)
+        files = self.files()
+        files['Skyrim.esm'].append(Entry(b'PGRE', 0x5ff, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'DATA', b'\x00' * 24), here))
+        files['Skyrim.esm'].append(Entry(b'PHZD', 0x5fe, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'DATA', b'\x00' * 24), here))
+        with mock.patch.object(TheWorldspaceRoom, 'files', lambda _: files):
+            cells, _, _ = self.build()
+            placed = [(k[0], k[1]) for _, kids in cells for k in kids]
+            for x in self.worlds:
+                if x[0] == 'copy':
+                    placed += [(k[0], k[1]) for c in x[2] for k in c[2]]
+            self.assertEqual({t for _, t in placed} & set(DC.PROJECTILES), set())
+            got = dict(placed)
+            self.assertEqual(got[0x5200007], b'PHZD')     # 0x5fe
+            self.assertNotIn(0x5200008, got)              # 0x5ff, the rune's own id, empty
+            self.assertEqual(got[0x5200009], b'REFR')     # 0x600
+            files['Skyrim.esm'].append(Entry(b'REFR', 0x652, sub(b'NAME', struct.pack('<I', 0x44))
+                                             + sub(b'XESP', struct.pack('<II', 0x5ff, 0)), here))
+            with self.assertRaisesRegex(ValueError, 'names 5ff, a placed projectile'):
+                self.build()
+
     def test_its_doors_lead_within_the_tier(self):
         cells, _, _ = self.build()
         _, _, wcells = self.copy(0x5204002)
@@ -1547,6 +1571,24 @@ class TheCatalogue(unittest.TestCase):
         self.assertEqual(rooms['83559:skyrim.esm'], 1)             # Labyrinthian, as Skyrim has it
         self.assertEqual(rooms['2f8000:thornswood-content.esp'], 5)  # and its Legend copy
         self.assertIn(5, self.pop.TIERS)
+
+    def test_bronze_water_cave_has_one_troll_and_keeps_both_skeletons(self):
+        # Exercise the builder itself, including on a gate with pre-change tables.
+        rows = []
+        for tier, cell, refs, base, species in (
+                (1, '54226:Skyrim.esm', ('54615', '54616'), '2d1de:Skyrim.esm', 'skeleton'),
+                (2, '2a4000:Thornswood-Content.esp', ('2a405d', '2a405e'), '23abb:Skyrim.esm', 'troll')):
+            for ref in refs:
+                rows.append({'ref': ref + ':' + cell.split(':')[1], 'base': base, 'cell': cell,
+                             'keep': True, 'habitat': 'cave', 'role': 'animal' if tier == 2 else 'enemy',
+                             'location': '46bac:Skyrim.esm', 'boss': True, 'tier': tier,
+                             'dungeonTier': tier, 'species': species})
+        self.pop.assign_caps(rows)
+        self.assertEqual([r['ref'] for r in rows if r['keep']],
+                         ['54615:Skyrim.esm', '54616:Skyrim.esm', '2a405d:Thornswood-Content.esp'])
+        rows[-1]['base'] = '2d1de:Skyrim.esm'
+        with self.assertRaisesRegex(ValueError, 'second troll placement changed'):
+            self.pop.assign_caps(rows)
 
     def test_each_copy_has_an_encounter_cap_of_its_own(self):
         rows = []

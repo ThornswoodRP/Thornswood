@@ -148,6 +148,19 @@ it for the sealed door before it (taken out, as above), so nobody could get
 in. The door is switched on, its lock and its enable parent taken off.
 outside() gives it with the things taken out.
 
+A PLACED PROJECTILE IS LEFT OUT (#10157). Skyrim places its rune traps as
+projectiles that already lie there (PGRE), and this plugin's ran as soon as
+somebody came into the world, wherever they stood, before their cell was
+loaded: in the crash of 23 Dec 2026 (build-1.3.277) the runes were the only
+things of any copy that had a model. One in Labyrinthian's Chasm then asked its
+worldspace for the list of its rooms, which the game makes only once somebody
+is there, and the game wrote through nothing and closed. So no copy carries a
+placed projectile. Its id stays its own and empty, so no other thing of the
+copy moves, and a copied thing that names one stops the build. Placed hazards
+wait for their cell like everything else, so they are copied.
+Check-PluginClean.py, which every build of our plugins runs, refuses a plugin
+that places a projectile and is no master file.
+
 WHAT STOPS IT. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a copied placed thing that names a
 hold-only one left out, a placed thing with a subrecord this does not know, a known
@@ -170,6 +183,10 @@ COMPRESSED = 0x00040000
 DELETED = 0x00000020
 INTERIOR = 0x01
 INITIALLY_DISABLED = 0x00000800
+# The placed projectiles (A PLACED PROJECTILE IS LEFT OUT, above): what the
+# game gives each kind of projectile when it is placed, of which Skyrim's own
+# files hold only the first.
+PROJECTILES = (b'PGRE', b'PMIS', b'PARW', b'PBAR', b'PBEA', b'PCON', b'PFLA')
 NVNM_MAGIC = 0xA5E9A03C
 
 # The subrecords of a placed thing or actor that name another placed thing (or
@@ -1077,7 +1094,8 @@ def numbered(w, at, step, cellmap, own_index, what, off):
     each in form id order from at (land before navmeshes, as a worldspace
     cell's children list them), and the navmeshes
     and placed things it copies, leaving out the placed things in off
-    (kept_off). The copier and the copy map (ref_map) both number by this,
+    (kept_off). A placed projectile takes its id and is not copied (A PLACED
+    PROJECTILE IS LEFT OUT). The copier and the copy map (ref_map) both number by this,
     so the map names the records the plugin holds."""
     moved = dict(cellmap)
     nxt = at + len(cellmap)
@@ -1095,7 +1113,7 @@ def numbered(w, at, step, cellmap, own_index, what, off):
         nxt += 1
     if nxt - at > step:
         raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
-    return moved, navms, refs
+    return moved, navms, [f for f in refs if w.refs[f][1].tag not in PROJECTILES]
 
 
 def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
@@ -1226,6 +1244,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         for door, way in sorted((place.get('waysOut') or {}).items()):
             if way.get('tier') == tier:
                 backs[fid_of(door)] = (place, door, way, moved)
+        projectiles = {f for f in moved if f in w.refs and w.refs[f][1].tag in PROJECTILES}
         for f in refs:
             src, e, _, _ = w.refs[f]
             # A copy that names a floor item left out names the original,
@@ -1234,6 +1253,10 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             # soul gem pedestals and a script in Pinewatch). A hold-only plant
             # or ore left out of a copy may stand in the original, so a copy
             # naming one stops it.
+            named = names_left_out(w, src, e, projectiles, last)
+            if named:
+                raise ValueError('%s %x names %s, a placed projectile, which no copy carries'
+                                 % (what, f, ', '.join('%x' % x for x in named)))
             named = [x for x in names_left_out(w, src, e, off, last) if off[x][0] == 'hold']
             if named:
                 raise ValueError('%s %x names %s, which this leaves out of the copy (%s), so its copy would '

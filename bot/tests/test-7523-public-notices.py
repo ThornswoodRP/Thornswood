@@ -127,7 +127,7 @@ yes('"notice: announcements" goes to #announcements', w.sent[0][0] == 'announcem
 # ---- several messages and pictures -----------------------------------------
 state, w = {}, World()
 body = ('![A scroll titled "Hold Hierarchy"](%s)\n**HOLD HIERARCHY**\n- Jarl\n'
-        '<!-- next message -->\nPart two.\n\n<!--  Next Message -->\n![Only a picture](%s)' % (PIC, PIC))
+        '<!-- next message -->\nPart two.\n\n<!--  Next Message -->\n[Only a picture](%s)' % (PIC, PIC))
 said, _, _ = run(state, w, {9: issue(9, body)})
 pics = [m[1][0] for m in w.sent]
 yes('a body splits into messages in order', said == [9] and [m[1][1] for m in w.sent]
@@ -211,7 +211,7 @@ cases = [
     ('a message over 2,000 characters', issue(22, body='ok\n<!-- next message -->\n' + 'x' * 2001),
      'Message 2 is 2001 characters'),
     ('a bad picture line', issue(23, body='![a picture](https://example.com/news-x.png)\nWords'),
-     'not ![its description]'),
+     'not [its description]'),
     ('a picture line below the first', issue(24, body='Words\n![a picture](%s)' % PIC), 'below its first line'),
     ('a description over 1,024', issue(25, body='![%s](%s)' % ('d' * 1025, PIC)), '1025 characters'),
     ('two place labels', issue(26, labels=('notice: updates', 'notice: announcements')), 'one place'),

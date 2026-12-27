@@ -36,7 +36,7 @@ character on the account is ordinary.
 - The Jarl, or staff, name a character in the Esc menu, and the role is
   set on that character's account; that character holds the office.
 - A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
-  the Office tab of the Esc menu, and the one that presses Hold it here holds it.
+  Your office, under Office in the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -44,7 +44,9 @@ character on the account is ordinary.
   later is held again only when somebody chooses the character.
 
 - **The Jarl** of a hold holds its "Jarl of <Hold>" role, which staff
-  give. Nobody takes the office or picks a hold in the game. A hold has
+  give. Raven Rock is led by a councilor, so its role is "Councilor of
+  Raven Rock", and the game, the site and the Discord call it that. All
+  that is said here of a Jarl is true of the Councilor. Nobody takes the office or picks a hold in the game. A hold has
   one Jarl: if two accounts hold the same hold's Jarl role, neither acts
   as Jarl until staff take it from all but one, and staff are told which
   accounts, in the staff channel.
@@ -68,19 +70,25 @@ Discord.
 Every change is said in the staff channel with who changed what, and
 Discord's audit log keeps it with the reason. Staff hold no office by
 being staff. They do end claims and set rent at any building, in any
-hold or none, with the same buttons on the Office tab of the Esc menu, which says
-they act as staff there, and every press is in the staff log (Patrick,
+hold or none, with the same buttons on Doors and rent, under Staff in the Esc menu,
+and every press is in the staff log (Patrick,
 17 October, #2551; [Property](property.md)). All of it is buttons, and
 nothing is typed. See
 [Property](property.md) and [Notice boards](noticeboards.md).
 
 The roles are made for the nine holds of Skyrim and for Raven Rock
-(Patrick, 16 October): "Jarl of Raven Rock", "Raven Rock Court", "Steward
-of Raven Rock" and "Guard of Raven Rock". Raven Rock is a hold like the nine
+(Patrick, 16 October): "Councilor of Raven Rock" (The Infamous
+Storyteller, 23 December), "Raven Rock Court", "Steward of Raven Rock" and
+"Guard of Raven Rock". Raven Rock is a hold like the nine
 in Discord too (#3317): it has a "Citizen of Raven Rock" role and a category
 of its own, with its announcements, town, court and guard channels
 ([Discord](discord.md#raven-rock)). Its board, its drop box and its jail
 answer to them like any hold's.
+
+The roles are read by their exact names, so one renamed in Discord alone
+gives its office to nobody. The bot remembers each role by its id: it does
+not make a second one beside a renamed role, and it tells staff the name
+the game reads.
 
 The [Merchant's Guild](merchants-guild.md) is the merchant NPCs.
 It has no joinable roll or factor appointment for people.
@@ -252,16 +260,16 @@ people in the world to name. Titles, ranks, shifts and taxes are kept in
 property register. Naming another character of an
 account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
-not hold sees it with Hold it here, which asks twice, on the Office tab of
+not hold sees it with Hold it here, which asks first, on Your office, under Office in
 the Esc menu. A row shows the profile beside the name, so two
 characters with one name are told apart. Naming and Remove send the change
 to the site (`/api/office`), which checks the Jarl's role, or the staff
 role, again and sets the role in Discord with the bot's token; the game
-reads the roles back at once and writes the page again. On the Office tab a
-steward sees the door they
-opened in the last minute, who holds it and the rent owed there, with
+reads the roles back at once and writes the page again. On the Door page a
+steward sees their hold's buildings and stalls, the door they
+opened last on top, who holds each and the rent owed there, with
 Evict, Set rent and No rent, and Rent paid beside each person who owes
-there, the holder or somebody who held it before (#3893, #3895); and their own hold's board, moved to where
+there, the holder or somebody who held it before (#3893, #3895), but never on their own rent, which the hold's other officer or staff settles (#4866); and their own hold's board, moved to where
 the steward stands. A steward no longer marks a container as a hold's
 box: the drop box on the board is the only one (Patrick, 15 Oct, #2298). Evict and moving a
 board ask for a second press. Office confirmations last five seconds and

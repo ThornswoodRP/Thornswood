@@ -183,8 +183,10 @@
   function button(words, does, what, cls, more) {
     return '<button type="button" class="tsbtn small' + (cls ? ' ' + cls : '') + '" data-do="' + does + '" data-what="' + esc(what) + '"' + (more || '') + '>' + esc(words) + '</button>';
   }
-  function table(rows, head) {
-    return '<table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' : '') + rows.join('') + '</table>';
+  /* The same, as tall as a field, for the bar under a table. */
+  function large(words, does, what, cls) { return button(words, does, what, cls).replace('tsbtn small', 'tsbtn'); }
+  function table(rows, head, cls) {
+    return '<table' + (cls ? ' class="' + cls + '"' : '') + '>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' : '') + rows.join('') + '</table>';
   }
   function row(label, html) { return '<tr><td>' + esc(label) + '</td><td class="end">' + html + '</td></tr>'; }
   function flip(label, name, on) {
@@ -198,8 +200,9 @@
   function number(label, name, value, low, high) {
     return row(label, '<input type="number" class="num" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '">');
   }
+  function full(value, low, high) { return Math.round(100 * (value - low) / (high - low)) + '%'; }
   function slider(name, label, value, low, high, words) {
-    return '<input type="range" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '"><span class="much">' + esc(words) + '</span>';
+    return '<input type="range" style="--at:' + full(value, low, high) + '" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '"><span class="much">' + esc(words) + '</span>';
   }
   function pick(name, label, options, value) {
     return '<select data-set="' + name + '" aria-label="' + esc(label) + '">' + options.map(function (o) {
@@ -236,7 +239,7 @@
         KEYS.map(ourRow), heading('Look prompt, one key each'),
         LOOK_KEYS.map(function (r) { return keyRow(r[1], 'LookAction' + r[0], state.look.keys[r[0]] || [0, 0]); }),
         heading('Doors, furniture and your inventory'), THING_KEYS.map(ourRow), heading('Now and then'), OTHER_KEYS.map(ourRow)), KEY_HEAD) +
-      '<div class="bar">' + (surely ? button('Yes, put every key back', 'reset', 'keys', 'bad') + button('Keep them', 'unsure', '') : button('Put every key back', 'sure', '')) + '</div>' +
+      '<div class="bar">' + (surely ? large('Yes, put every key back', 'reset', 'keys', 'bad') + large('Keep them', 'unsure', '') : large('Put every key back', 'sure', '')) + '</div>' +
       (theirs.length ? '<h4>Set by the server</h4>' + table(theirs.map(function (m) { return row(m[1], esc(nameOf(state.mods[m[0]]))); }), ['Action', 'Key']) : '') +
       '</div>';
   }
@@ -269,7 +272,7 @@
     return out + '<tr><td colspan="2" class="mixer"><div class="chips">' + SWATCHES.map(function (s) {
       return '<button type="button" class="swatch" data-do="paint" data-what="' + name + ' ' + s[1] + '" aria-label="' + s[0] + '" style="background:' + theme.hex(s[1]) + '"></button>';
     }).join('') + '</div>' + [['Red', 16], ['Green', 8], ['Blue', 0]].map(function (c) {
-      return '<label>' + c[0] + ' <input type="range" data-mix="' + name + '" data-shift="' + c[1] + '" min="0" max="255" step="1" value="' + ((n >> c[1]) & 255) + '"></label>';
+      return '<label>' + c[0] + ' <input type="range" style="--at:' + full((n >> c[1]) & 255, 0, 255) + '" data-mix="' + name + '" data-shift="' + c[1] + '" min="0" max="255" step="1" value="' + ((n >> c[1]) & 255) + '"></label>';
     }).join('') + '</td></tr>';
   }
   function lookPage() {
@@ -294,13 +297,12 @@
       '<td>Corners</td><td>' + chips('MenuCorners', [[0, 'Square'], [8, 'Round']], look.corners) + '</td></tr>' +
       '<tr><td>Transparency</td><td>' + slider('MenuOpacity', 'Transparency', 100 - look.opacity, 0, 30, (100 - look.opacity) + '%') + '</td>' +
       '<td>Menu size</td><td>' + pick('MenuWidth', 'Menu size', sizes, look.width) + '</td></tr></table>' +
-      '<h4>Colours</h4>' + table(COLOURS.map(function (c) { return colourRow(c[0], c[1], colourOf(c)); })) + '</div>' +
-      '<div class="col"><h4>Opens at</h4>' + chips('MenuOpens', opens, at) +
-      '<div class="bar">' + pick('MenuOpens', 'Pick a tab', [['', 'Pick a tab']].concat(known.map(function (t) { return [t.key, t.group + ' \u203a ' + t.label]; })), other ? at : '') + '</div>' +
+      '<h4>Colours</h4>' + table(COLOURS.map(function (c) { return colourRow(c[0], c[1], colourOf(c)); }), null, 'near') + '</div>' +
+      '<div class="col"><h4>Opens at</h4>' + chips('MenuOpens', opens, at).replace(/<\/div>$/, pick('MenuOpens', 'Pick a tab', [['', 'Pick a tab']].concat(known.map(function (t) { return [t.key, t.group + ' \u203a ' + t.label]; })), other ? at : '') + '</div>') +
       '<h4>Uses this look</h4>' + table(theme.PANELS.map(function (p, i) {
         var on = !(look.off & (1 << i));
         return flip(p.name, 'MenuLookOff', on).replace(/data-what="[^"]*"/, 'data-what="MenuLookOff ' + (look.off ^ (1 << i)) + '"');
-      })) + '<div class="bar">' + button('Back to default', 'reset', 'look') + '</div></div>';
+      })) + '<div class="bar">' + large('Back to default', 'reset', 'look') + '</div></div>';
   }
 
   // -- Chat
@@ -316,9 +318,9 @@
     has('ooc', flip('Out-of-character lines', 'ChatOoc', c.ooc));
     has('groups', flip('Faction and business lines in the box', 'ChatGroups', c.groups));
     has('staff', flip('Staff help and report lines in the box', 'ChatStaff', c.staff));
-    return '<div class="col">' + table(rows) + (takes.indexOf('colours') < 0 ? '' : '<h4>Colours</h4>' + table(CHAT_COLOURS.map(function (r) {
+    return '<div class="col">' + table(rows, null, 'near') + (takes.indexOf('colours') < 0 ? '' : '<h4>Colours</h4>' + table(CHAT_COLOURS.map(function (r) {
       return colourRow('ChatColour' + r[0], r[1], c.colours[r[2]] || own[r[2]] || '#e4d8bd');
-    }))) + '</div>';
+    }), null, 'near')) + '</div>';
   }
 
   // -- Voice
@@ -339,7 +341,7 @@
       rows.push(choice('Other people\'s words', 'see', words.see));
     }
     rows.push(flip('Marks over the head of who is talking', 'VoiceMarks', v.marks));
-    return '<div class="col">' + table(rows) + '</div>';
+    return '<div class="col">' + table(rows, null, 'near') + '</div>';
   }
   /* One the server keeps with the character: names over people, and voice as words. */
   function choice(label, which, on) { return flip(label, '', on).replace(/data-do="set" data-what="[^"]*"/, 'data-do="choose" data-what="' + which + ' ' + (on ? 0 : 1) + '"'); }
@@ -403,27 +405,27 @@
     '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483110;background:rgba(0,0,0,.6)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
     ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(760px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
-    '.esc-embedded .panel{width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
+    '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;justify-content:space-between}',
     '.esc-embedded .top{display:none}',
     ' .top h2{margin:0;color:var(--bright);font:400 22px var(--head)}',
     ' .panel>.cols{flex:1;min-height:0;align-items:stretch}',
-    ' .page{flex:1;min-width:0;display:flex;gap:24px;align-items:flex-start;overflow:auto;padding:0 10px 40px 0}',
+    ' .page{flex:1;min-width:0;display:flex;gap:24px;align-items:flex-start;overflow:auto}',
     ' .col.wide{flex:1.3}',
-    ' td.part{height:auto;padding:14px 0 0;border:0}',
-    ' td.place{width:190px;white-space:nowrap}',
-    ' .key{min-width:104px}', ' .key.none{color:var(--dim)}', ' .fixed{display:inline-block;min-width:104px;text-align:center;color:var(--dim)}',
-    ' .num{width:74px}', ' .much{display:inline-block;min-width:42px;margin-left:8px;color:var(--dim)}',
-    ' input[type=range]{width:150px;vertical-align:middle}',
+    ' td.part{height:auto;padding:8px 10px 0}', ' td.part h4{margin:0;border:0}',
+    ' td.place{width:30%;white-space:nowrap}',
+    ' .key{min-width:96px}', ' .key.none{color:var(--dim)}', ' .fixed{display:inline-block;min-width:96px;text-align:center;color:var(--dim)}',
+    ' .num{width:74px}', ' .much{display:inline-block;min-width:34px;margin-left:8px}',
+    ' input[type=range]{width:150px;vertical-align:middle}', ' .near td.end{text-align:left}', ' .chips select{width:96px;min-height:25px;padding:0 24px 0 11px;border-radius:999px;background-color:transparent;background-position:right 13px top 10px,right 9px top 10px;color:var(--dim);font-size:12px}',
     ' td:first-child{white-space:nowrap}', ' td.end .chips{justify-content:flex-end}',
     ' .place .key + .tsbtn{margin-left:6px}',
-    ' .four td{white-space:nowrap}', ' .four td:nth-child(3){color:var(--dim)}', ' .four input[type=range]{width:80px}',
+    ' .four td{white-space:nowrap}', ' .four td:nth-child(3){color:var(--dim)}', ' .four input[type=range]{width:72px}', ' .four select{max-width:112px}',
     ' .themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}',
-    ' .theme{margin:0;padding:10px;color:var(--text);font:max(12px,calc(var(--size) - .5px)) var(--font);text-align:left;cursor:pointer}',
-    ' .theme.on{border-color:var(--acc);background:var(--accsoft);color:var(--bright)}',
+    ' .panel .theme{gap:8px;margin:0;padding:10px;color:var(--text);font:max(12px,calc(var(--size) - .5px)) var(--font);text-align:left;cursor:pointer}',
+    ' .panel .theme.on{border-color:var(--acc);color:var(--bright)}',
     ' .sample{display:flex;align-items:flex-end;gap:4px;box-sizing:border-box;height:44px;padding:6px;border:1px solid rgba(127,127,127,.3);border-radius:6px}',
-    ' .sample i{width:30px;height:6px;border-radius:3px}', ' .sample i + i{width:18px;opacity:.6}',
-    ' .swatch{width:24px;height:24px;padding:0;border:1px solid rgba(127,127,127,.5);border-radius:6px;vertical-align:middle;cursor:pointer}',
+    ' .sample i{width:30px;height:6px;border-radius:3px}', ' .sample i + i{width:18px;opacity:.5}',
+    ' .panel .swatch{box-sizing:border-box;width:22px;height:22px;margin:0 4px 0 0;padding:0;border:1px solid rgba(127,127,127,.5);border-radius:6px;vertical-align:middle;cursor:pointer}',
     ' .hex{width:88px}',
     ' td.mixer{height:auto;white-space:normal;padding:8px 10px 12px}', ' .mixer label{display:inline-flex;align-items:center;gap:8px;margin:10px 12px 0 0;color:var(--dim)}', ' .mixer input[type=range]{width:74px}',
     ' .said{position:absolute;left:50%;bottom:8px;z-index:3;transform:translateX(-50%);padding:8px 16px;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);color:var(--bright)}',
@@ -550,6 +552,7 @@
   function sliding(ev) {
     var t = ev.target;
     if (t.type !== 'range') { return; }
+    t.style.setProperty('--at', full(Number(t.value), Number(t.min), Number(t.max)));
     var name = t.getAttribute('data-set'), mix = t.getAttribute('data-mix');
     var much = t.nextElementSibling;
     if (name && much && much.className === 'much') { much.textContent = t.value + (name === 'Fov' ? '' : '%'); }
