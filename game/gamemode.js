@@ -50176,7 +50176,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   INACTIVE. Everything that fights in its rooms is switched off, dead or
   alive, with a private mark saying whether it was off already, and its
-  chests pay nothing (dungeon-loot.ts asks here first). Ore, plants and
+  chests pay nothing (dungeon-loot.ts asks here first). A place that was
+  inactive before a restart is looked over once as it is found: a release can
+  bring it things that fight that were not there when its rest began. Ore, plants and
   anything else of the world stand as they were. The door opens as any door
   does (dungeon-entry.ts asks here first).
 
@@ -50436,9 +50438,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       });
     });
   }
-  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
-  function rest(place, now, why, ms) {
-    var s = stateOf(place);
+  /*
+    Switches off everything that fights in a place, each with its mark. One
+    that has its mark is off here already, and keeps it.
+  */
+  function switchOff(place) {
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK)) return;
@@ -50446,6 +50450,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
+  }
+  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
+  function rest(place, now, why, ms) {
+    var s = stateOf(place);
+    switchOff(place);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0;
     forgetPaid(place);
     save(now);
@@ -50559,6 +50568,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var list = foundPlaces();
     list.forEach(function (place) {
       var s = stateOf(place), people = peopleIn(place.rooms, where);
+      if (!place.looked) { place.looked = true; if (!s.active) switchOff(place); }
       if (!s.active) return;
       if (people.length) {
         if (!s.visited || s.lastOut) changed = true;

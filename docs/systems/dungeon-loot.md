@@ -89,7 +89,8 @@ other door, with no panel.
 All of a place's rooms rest together, its tier copies too. A place that is
 tier 5 only is not one of the 30: ten Legends are open at a time, and one
 that was cleared stays as it was left. A place where nothing fights is a
-plain cave always. A dungeon an admin built and turned on keeps its own
+plain cave always. When the server starts, a resting place is looked over once, so what a
+release added to it rests with the others. A dungeon an admin built and turned on keeps its own
 cooldown. The numbers are staff settings, "rest" in
 game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
 Esc menu under Staff, Content, Dungeons.
