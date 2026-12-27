@@ -6674,7 +6674,19 @@
       arrived = dx * dx + dy * dy + dz * dz > LAND_JUMP * LAND_JUMP;
     }
     landWas = { key: key, x: x, y: y, z: z };
-    if (arrived) { landAt = now; landNext = 0; wheelSaid = 0; cameraSaid = 0; return; }
+    if (arrived) {
+      landAt = now;
+      landNext = 0;
+      wheelSaid = cameraSaid = 0;
+      firstZoomOut = null;
+      return;
+    }
+    if (firstZoomOut && !firstZoomOut.done && now - firstZoomOut.at >= 500) {
+      const elapsed = now - firstZoomOut.at;
+      firstZoomOut.done = true;
+      log('landing zoom: ' + elapsed + 'ms after the first wheel down, ' + sinceArrival(now) +
+          ', before: ' + firstZoomOut.before + ', now: ' + wheelNow());
+    }
     if (landNext < LAND_AFTER.length && now - landAt >= LAND_AFTER[landNext]) {
       log('landing: ' + LAND_AFTER[landNext] + 'ms after arriving in ' + key + ', ' + landingSaid(pc));
       landNext++;
@@ -6691,19 +6703,17 @@
     tester's wheel doing nothing at first. The input log has the wheel only
     for the first 40 reads after the game's data loads, at the main menu.
 
-    So for a minute after each arrival this writes every turn of the wheel
-    the game itself turned into an input event (buttonEvent comes from the
-    game's own input events, so a turn the game never got has no line), with
-    the user event the control map gave it, and every camera change. A turn
-    with no camera change after it, in first person with the camera switch
-    on and no menu up, is the game taking the wheel and not acting on it; no
-    line at all while the person says they turned it is the wheel never
-    reaching the game. Twelve lines of each at most per arrival. Reads only.
+    One turn comes as a press and a release. The saved 24 Dec log used
+    all twelve lines on six turns, all already in third person. Count only
+    presses. Read the camera again half a second after the first zoom out,
+    even if no camera event came. A new arrival cancels that read. This
+    observes the controls without changing them.
   */
   const WHEEL_FOR = 60000;
   const WHEEL_MOST = 12;
   let wheelSaid = 0;
   let cameraSaid = 0;
+  let firstZoomOut = null;
   function wheelNow() {
     const bits = [];
     let cam;
@@ -6728,12 +6738,17 @@
   }
   // device 1 is the mouse; codes 8 and 9 are its wheel up and down.
   sp.on('buttonEvent', guard('landing wheel', (e) => {
-    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9)) { return; }
+    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9) || !(e.value > 0)) { return; }
     const now = Date.now();
-    if (!wheelWindow(now) || wheelSaid >= WHEEL_MOST) { return; }
+    if (!wheelWindow(now)) { return; }
+    const firstDown = e.code === 9 && !firstZoomOut;
+    if (!firstDown && wheelSaid >= WHEEL_MOST) { return; }
+    const controls = wheelNow();
+    if (firstDown) { firstZoomOut = { at: now, before: controls, done: false }; }
+    if (wheelSaid >= WHEEL_MOST) { return; }
     wheelSaid++;
     log('landing wheel: ' + (e.code === 8 ? 'up' : 'down') + ', the game\'s user event "' +
-        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + wheelNow());
+        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + controls);
   }));
   sp.on('cameraStateChanged', guard('landing camera', (e) => {
     const now = Date.now();
