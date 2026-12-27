@@ -101,7 +101,7 @@ Yes 'the watcher lifted out of Watch-Services.ps1 parses' ($errs.Count -eq 0)
 
 # Faked as in test-watch-alerts.ps1. HealthProblem is the real one for the
 # stand-in site, so /api/public is truly asked, and '' for the rest.
-$fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'PostWebhook', 'DiskNow')
+$fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'OldDumpProblem', 'PostWebhook', 'DiskNow')
 $body = @()
 foreach ($s in $inner.EndBlock.Statements) {
     if ($s -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fake -contains $s.Name) {
@@ -143,6 +143,7 @@ function ServiceProblem($name) { return '' }
 function BackupProblem($task, $folder, $hours) { return '' }
 function OffBoxProblem($file, $hours) { return '' }
 function CertProblem($url, $days) { return '' }
+function OldDumpProblem($folder, $days) { return '' }
 function DiskNow() { return @{ Free = 40GB; Size = 80GB } }
 function PostWebhook($url, $text) { return '' }
 
