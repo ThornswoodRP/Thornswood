@@ -95,10 +95,16 @@ if (-not $compiled) {
     Yes '  Windows'' and the runner''s look at a file a harness just used is that harness''s' (
         (& $look $csrss $dll 1) -eq 'test-window.ps1' -and (& $look $csrss $dll.ToUpperInvariant() 0) -eq 'test-window.ps1' -and
         (& $look 'C:\x\provjobd.exe453903264' $dll 5) -eq 'test-window.ps1')
+    # Measured 27 Dec 2026, run 52174764235: after the DLL, csrss looks for the
+    # settings its manifest, number 2, may have.
+    Yes '  and so is Windows'' look for the settings beside that file' (
+        (& $look $csrss ($dll + '.2.Config') 1) -eq 'test-window.ps1' -and (& $look $csrss ($dll + '.Manifest') 1) -eq 'test-window.ps1' -and
+        -not (& $look $csrss ($dll + '.2.Config') 61) -and -not (& $look $csrss ($dll + '.2.txt') 1) -and -not (& $look $csrss 'D:\a\t\t\other.dll.2.Config' 1))
     Yes '  and no other program''s is, nor a look at a file no harness used, or long after' (
         -not (& $look 'C:\x\node.exe' $dll 1) -and -not (& $look 'C:\x\notcsrss.exe' $dll 1) -and -not (& $look 'C:\x\csrss.exe.exe' $dll 1) -and
         -not (& $look $csrss 'D:\a\t\t\game\gamemode.js' 1) -and -not (& $look $csrss $dll 61) -and -not (& $look $csrss $dll -1))
-    Yes '  the reader asks it before it counts a stray' ($cs -match '(?s)LookOf\(who\.Image, p, t, used\) != null\) continue;\s*Stray\(who, ppid, t, first, last, rel, "opened"')
+    Yes '  the reader puts such a look in that harness''s reads, and does not count the minute from it' (
+        $cs -match '(?s)owner = LookOf\(who\.Image, p, t, used\);\s*if \(owner != null\) \{\s*Harness h = byName\[owner\];.*?h\.Paths\[rel\] = "read";.*?if \(who\.Harness != null\) \{ Use u = .*?continue;\s*\}\s*Stray\(who, ppid, t, first, last, rel, "opened"')
 }
 Yes '  the trace folder is closed to all but administrators and the system' ($x -match [regex]::Escape("icacls.exe `$traceRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'"))
 Yes '  a trace that lost events is refused' ($x -match "(?s)'stop' \{\s*Stop-TraceSession \`$sessionName\s*if \(\`$script:lost\) \{ 'REFUSED: '.*?exit 1 \}")

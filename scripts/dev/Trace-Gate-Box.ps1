@@ -57,15 +57,17 @@
   opening something in the checkout while a harness runs: whatever it read
   may have been on that harness's behalf, so every harness running then is
   marked. Two programs look at a file only because somebody just used it:
-  Windows' csrss.exe reads a DLL or program as a process loads it, and
-  GitHub's own provjobd.exe reads a program as it starts. Their look at a
-  file a harness's process opened in the minute before is that harness's,
-  which has the file in its reads already. Taken for strays, they marked 32
-  harnesses that ran beside a window or a .NET test, 1,620 s of the 5,166 s
-  the merge queue's build of #7621 was to run on 27 Dec 2026. And a short
-  (8.3) name in the checkout that no longer resolves: a segment shaped like
-  one (RUNNER~1, UD3F2A~1.XBQ), not any name with a ~
-  in it, which a build's own temp files can have (#5959).
+  Windows' csrss.exe reads a DLL or program as a process loads it, then
+  looks for the settings beside it that its manifest may have (<file>.Config,
+  or <file>.2.Config after the manifest's number), and GitHub's own
+  provjobd.exe reads a program as it starts. Their look at a file a harness's
+  process opened in the minute before, or at its settings, is that harness's,
+  and goes in its reads. Taken for strays, they marked 32 harnesses
+  that ran beside a window or a .NET test, 1,620 s of the 5,166 s the merge
+  queue's build of #7621 was to run on 27 Dec 2026. And a short (8.3) name in
+  the checkout that no longer resolves: a segment shaped like one (RUNNER~1,
+  UD3F2A~1.XBQ), not any name with a ~ in it, which a build's own temp files
+  can have (#5959).
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -300,13 +302,17 @@ public static class ThornswoodTrace {
     // Programs that look at a file because a process just loaded or started
     // it. GitHub's comes with a number after its name (provjobd.exe453903264).
     static readonly Regex Lookers = new Regex("^(csrss\\.exe|provjobd\\.exe\\d*)$", RegexOptions.IgnoreCase);
+    // What csrss looks for beside a file it has just read: the settings and
+    // the manifest, with the number of the file's own manifest or without.
+    static readonly Regex Beside = new Regex("(\\.\\d+)?\\.(config|manifest|local)$", RegexOptions.IgnoreCase);
     public class Use { public string Harness; public DateTime At; }
-    // The harness whose use of the file this look is, or null: null for any
-    // other program, for a file no harness opened, and for one opened more
-    // than a minute before or after the look.
+    // The harness whose use of the file this look is, at the file or at what
+    // Beside names, or null: null for any other program, for a file no harness
+    // opened, and for one opened after the look or a minute or more before it.
     public static string LookOf(string image, string path, DateTime t, Dictionary<string, Use> used) {
         Use u;
-        if (image == null || !Lookers.IsMatch(Leaf(image)) || !used.TryGetValue(path, out u)) return null;
+        if (image == null || !Lookers.IsMatch(Leaf(image))) return null;
+        if (!used.TryGetValue(path, out u) && !used.TryGetValue(Beside.Replace(path, ""), out u)) return null;
         double since = (t - u.At).TotalSeconds;
         return since >= 0 && since < 60 ? u.Harness : null;
     }
@@ -446,8 +452,10 @@ public static class ThornswoodTrace {
                         string img = Regex.Replace(p, "\\.(config|manifest|local)$", "", RegexOptions.IgnoreCase);
                         if (img != p && started.TryGetValue(img, out st) && st.Harness != null && (t - st.Start).TotalSeconds < 60) who = st;
                     }
-                    if (who != null && who.Harness != null) {
-                        Harness h = byName[who.Harness];
+                    string owner = who == null ? null : who.Harness;
+                    if (owner == null && who != null) owner = LookOf(who.Image, p, t, used);
+                    if (owner != null) {
+                        Harness h = byName[owner];
                         if (HasShortName(rel)) {
                             sb.Length = 0;
                             if (GetLongPathNameW(p, sb, 1024) > 0 && sb.ToString().ToLowerInvariant().StartsWith(wsLow)) rel = sb.ToString().Substring(wsLow.Length).Replace('\\', '/');
@@ -455,11 +463,11 @@ public static class ThornswoodTrace {
                         }
                         if (!h.Paths.ContainsKey(rel)) h.Paths[rel] = "read";
                         kept++;
-                        Use u = new Use(); u.Harness = who.Harness; u.At = t;
-                        used[p] = u;
+                        // A look is no use of its own: it is counted from
+                        // the harness's own open.
+                        if (who.Harness != null) { Use u = new Use(); u.Harness = owner; u.At = t; used[p] = u; }
                         continue;
                     }
-                    if (who != null && LookOf(who.Image, p, t, used) != null) continue;
                     Stray(who, ppid, t, first, last, rel, "opened", roots, strays);
                 }
             }
