@@ -97,6 +97,14 @@ function Get-RealClientLauncher([string]$Root, [string]$MainRoot, [string]$Machi
     $cfg = Get-Content -LiteralPath (Get-RealClientItem (Join-Path $Root 'config.json')) -Raw | ConvertFrom-Json
     if ($cfg.Channel -cne 'dev' -or $cfg.UpdateBranch -cne 'dev' -or [string]$cfg.ServerPort -cne '7787' -or
         $cfg.MakeOwnGame -ne $true -or $cfg.VortexGame) { throw "$Root is not configured for Dev with its own game folder and no Vortex source." }
+    # Voice has a server for each channel too. The address is read as
+    # DevBuild.DevVoiceUrl reads it: empty gives the launcher Dev's own, and
+    # Dev's ends in -dev, whatever slashes follow. With Main's here the game
+    # joins the Dev server and talks on Main's voice service.
+    $voice = ([string]$cfg.VoiceUrl).Trim().TrimEnd('/')
+    if ([string]$cfg.VoicePort -cne '7789' -or ($voice -and -not $voice.EndsWith('-dev', [StringComparison]::OrdinalIgnoreCase))) {
+        throw "$Root is not set to Dev's voice service: VoicePort must be 7789 and VoiceUrl empty or Dev's own (found '$($cfg.VoicePort)' '$($cfg.VoiceUrl)')."
+    }
     # Not $home: PowerShell keeps that name for the account's own folder.
     $launcherHome = Join-Path $Root 'Launcher'
     $target = [IO.File]::ReadAllText((Get-RealClientItem (Join-Path $launcherHome 'install-root.txt'))).Trim()

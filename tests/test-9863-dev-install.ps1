@@ -44,7 +44,7 @@ $scratch = & (Join-Path $top 'scripts/release/Get-ScratchDir.ps1') ('dev-install
 $main = Join-Path $scratch 'Main'
 $dev = Join-Path $scratch 'Dev'
 $machine = Join-Path $scratch 'MachineData'
-$cfg = '{"Channel":"dev","UpdateBranch":"dev","ServerPort":"7787","MakeOwnGame":true}'
+$cfg = '{"Channel":"dev","UpdateBranch":"dev","ServerPort":"7787","VoicePort":"7789","VoiceUrl":"","MakeOwnGame":true}'
 function Put($root, $rel, $text) {
     $p = Join-Path $root $rel
     [IO.Directory]::CreateDirectory((Split-Path $p)) | Out-Null
@@ -121,6 +121,16 @@ try {
     Put $dev 'Launcher/install-root.txt' $dev
     Put $dev 'config.json' ($cfg.Replace('7787', '7777'))
     Refuses 'I8 an install that joins Main''s server: refused' { Get-RealClientLauncher $dev $main $machine $pin } 'not configured for Dev'
+    Put $dev 'config.json' ($cfg.Replace('7789', '7778'))
+    Refuses 'V1 Main''s voice port: refused' { Get-RealClientLauncher $dev $main $machine $pin } 'not set to Dev''s voice service'
+    Put $dev 'config.json' ($cfg.Replace('"VoicePort":"7789",', ''))
+    Refuses 'V2 no voice port, which the launcher reads as Main''s: refused' { Get-RealClientLauncher $dev $main $machine $pin } 'not set to Dev''s voice service'
+    Put $dev 'config.json' ($cfg.Replace('"VoiceUrl":""', '"VoiceUrl":"https://thornswood.net/voice/"'))
+    Refuses 'V3 Main''s voice address: refused' { Get-RealClientLauncher $dev $main $machine $pin } 'not set to Dev''s voice service'
+    Put $dev 'config.json' ($cfg.Replace('"VoiceUrl":""', '"VoiceUrl":" https://thornswood.net/voice-DEV// "'))
+    $said = ''
+    try { $said = Get-RealClientLauncher $dev $main $machine $pin } catch { $said = $_.Exception.Message }
+    Yes 'V4 Dev''s own voice address passes, read as DevBuild.DevVoiceUrl reads it' ($said -ceq (Join-Path $dev 'Launcher/current/Thornswood.exe')) $said
     Put $dev 'config.json' $cfg
     Put $dev 'Launcher/current/sq.version' ($sq.Replace('dev', 'main'))
     Refuses 'I9 Main''s launcher in it: refused' { Get-RealClientLauncher $dev $main $machine $pin } 'not the Dev launcher'

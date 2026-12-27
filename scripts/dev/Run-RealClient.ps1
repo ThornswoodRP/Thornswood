@@ -86,7 +86,7 @@ if (-not $IsWindows) { throw 'Run-RealClient.ps1 drives the real game, so it run
 $container = Get-AppContainerStore
 if ($container) {
     throw ("This run is inside the app container of $container, where Windows keeps a folder moved under AppData\Local in that app's own store, so the launcher could not point Skyrim's folders at the build. " +
-           "Runs go through the scheduled task 'Thornswood real game run': scripts\dev\Watch-RealClient.ps1 -Now [-Steps <file>] asks it for one from here.")
+           "Runs go through the scheduled task 'Thornswood real game run': scripts\dev\Watch-RealClient.ps1 -Now -Root <Dev install> [-Steps <file>] asks it for one from here.")
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -927,7 +927,7 @@ try {
         if ($launcher.HasExited) {
             # A followed Get-Process object can have no exit metadata. Count
             # from our own observation instead of treating a null ExitTime
-            # as an exit before the cutoff and restoring the channel mid-update.
+            # as an exit before the cutoff and ending the run mid-update.
             if ($null -eq $launcherGoneSince) { $launcherGoneSince = Get-Date }
             $next = Get-Process -Name Thornswood -ErrorAction SilentlyContinue | Where-Object {
                 $_.Id -ne $launcher.Id -and $_.Path -and [string]::Equals($_.Path, $launcherExe, [StringComparison]::OrdinalIgnoreCase)
