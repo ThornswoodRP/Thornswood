@@ -93,7 +93,7 @@
     '#ts-select .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
     '#ts-select .shade{position:absolute;inset:0;z-index:0;',
     'background:radial-gradient(ellipse at center,rgba(0,0,0,.10) 0%,rgba(0,0,0,.45) 100%)}',
-    // As D'ren drew it (25 Dec, #10377): green glass over our own painting,
+    // As D'ren's mock-up shows it (25 Dec, #10377): green glass over our own painting,
     // cream lines and letters, gold buttons, and the thorn border round it
     // (thornswood-thorns.js). One box, 860 wide, its parts 16 apart. --scale
     // is what thornswood-scale.js scales it by, so its height is always the window's.

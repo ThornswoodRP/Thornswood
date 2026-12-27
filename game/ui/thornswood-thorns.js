@@ -2,7 +2,7 @@
 /*
   The thorn border, drawn round a box (#10377).
 
-  D'ren drew it for the character choice: two vines with red thorns, a gem in
+  D'ren gave it for the character choice: two vines with red thorns, a gem in
   the middle of the top and the bottom, and a small star half way down each
   side. thornswood-thorns.webp is that one picture, and this file puts it
   round a box of any size:
