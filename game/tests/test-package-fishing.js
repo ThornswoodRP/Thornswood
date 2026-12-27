@@ -375,11 +375,11 @@ function rig(opts) {
   // The view's owner script holds the body, by name.
   {
     const calls = [], state = {}, storage = require('../../tests/fixtures/engine-storage')();
-    let dead = false, seen = 0;
+    let dead = false, seen = 0, closed = 0, pages = 0;
     const made = world().props.thornswoodFishingView;
-    const sp = { storage, browser: { executeJavaScript() {} }, Game: { getPlayer: () => ({ isDead: () => dead }),
+    const sp = { storage, browser: { executeJavaScript() { pages++; } }, Game: { getPlayer: () => ({ isDead: () => dead }),
       disablePlayerControls: (...a) => calls.push('off ' + a.map(Number).join('')), enablePlayerControls: (...a) => calls.push('on ' + a.map(Number).join('')) } };
-    const c = vm.createContext({ Thornswood: { fishingView() { seen++; } } });
+    const c = vm.createContext({ Thornswood: { fishingView(v) { seen++; if (!v.open) { closed++; } } } });
     const run = (value) => { c.ctx = { sp, state, value }; vm.runInContext(made.updateOwner, c); };
     run({ at: 1, open: true, stage: 'waiting' });
     yes('E13 casting first creates a record the plugins read', typeof storage.thornswoodControlsHeld === 'object' &&
@@ -393,6 +393,14 @@ function rig(opts) {
     yes('E15 the end gives back all but what the cuffs still hold (' + calls[1] + ')', calls[1] === 'on 101110100' && JSON.stringify(storage.thornswoodControlsHeld) === '{"fighting":"cuffed"}');
     run({ at: 4, open: true, stage: 'waiting' }); run(undefined);
     yes('E16 so does a view that is gone', calls.length === 4 && calls[3] === 'on 101110100');
+    run(undefined);
+    yes('E16a losing the view closes the rod and page once, even without a close packet',
+      seen === 5 && pages === 5 && closed === 2);
+    run({ at: 4, open: true, stage: 'waiting' });
+    yes('E16b a new session can reuse the old timestamp', seen === 6 && pages === 6);
+    run({ at: 5, open: true, stage: 'result' });
+    run(null);
+    yes('E16c a lost result closes even though the controls were already free', closed === 3 && pages === 8);
     yes('E17 the view is one session\'s and is never saved', made.isSession === true);
   }
 
