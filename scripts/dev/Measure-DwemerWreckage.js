@@ -89,10 +89,8 @@ const PER_CELL = 4;
 const WRECK_GAP = 800;
 const THING_GAP = 150;
 const INGOT = 'db8a2:skyrim.esm';
-const FIRST_ID = 0xE00;
-const LAST_ID = 0xEFF;
-const MORE_FIRST_ID = 0x200000;   // once those have all been used (#10186)
-const MORE_LAST_ID = 0x2FFFFF;
+const FIRST_ID = 0x200000;   // the first rows keep theirs, 0xE00 to 0xEFF (#10186)
+const LAST_ID = 0x2FFFFF;
 const RUIN_SET = 'locsetdwarvenruin';
 const ROOT = path.resolve(__dirname, '..', '..');
 const TABLE = path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json');
@@ -294,12 +292,12 @@ function measure(plugins, input) {
   let next = FIRST_ID;
   for (const r of rows) {
     if (r.id !== undefined) { continue; }
-    while (used.has(next)) { next = next === LAST_ID ? MORE_FIRST_ID : next + 1; }
+    while (used.has(next)) { next++; }
     used.add(next);
     r.id = next;
   }
-  if (rows.some(r => r.id > MORE_LAST_ID)) {
-    throw new Error('more wreckage than its ids hold (up to ' + MORE_LAST_ID + ')');
+  if (rows.some(r => r.id > LAST_ID)) {
+    throw new Error('more wreckage than its ids hold (up to ' + LAST_ID + ')');
   }
   const retired = [...used].filter(id => !rows.some(r => r.id === id)).sort((x, y) => x - y);
   rows.sort((x, y) => x.id - y.id);

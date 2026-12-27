@@ -399,17 +399,16 @@ WHY IT IS A FULL PLUGIN, NOT LIGHT (#10186)
 
   WHICH IDS ITS OWN RECORDS TAKE
 
-    0x800 to 0xDFF        the new seams (10c), kept in their table
-    0xE00 to 0xEFF        the Dwemer wreckage (10e), kept in its table
-    0xFF0 to 0xFF3        the fixed records
-    0xFFF down to 0x800   the creature copies, in the ids the rows above
-                          leave free
-    0x1000 to 0xFFFFF     the creature copies past those
-    0x100000 to 0x1FFFFF  the new seams past 0xDFF
-    0x200000 to 0x2FFFFF  the Dwemer wreckage past 0xEFF
+    0x800 to 0xFFF        the records it had while it was light: the seams
+                          (10c) and the Dwemer wreckage (10e) by their
+                          tables, the creature copies by
+                          game/data/leveled-spot-ids.json, the fixed ones
+    0x100000 to 0x1FFFFF  every seam measured since
+    0x200000 to 0x2FFFFF  every Dwemer wreckage measured since
+    0x300000 to 0xFFFFFF  every creature copy made since, by its name
 
-  The ids it had while light are the ones it still gives first, so what a
-  saved world names (an id and this plugin's name) stays what it was.
+  What a saved world names is an id and this plugin's name, so an id once
+  given stays with its record and nothing new moves it.
 
 WHAT IT READS
 
@@ -1567,11 +1566,12 @@ def kept_off(pairs):
 # first NPC down the chain that owns it.
 USE_TRAITS = 0x0001
 TEMPLATE_GROUPS = 0x1FFF
-# The copies take the ids they took while this plugin was light first, from
-# 0xFFF down past every id a table or a fixed record has, so the ids a saved
-# world names stay theirs, then go on from 0x1000 up (#10186).
-SPOT_HEAD_TOP = 0xFFF
-SPOT_HEAD_MORE = range(0x1000, 0x100000)
+# The copies' ids (#10186). A copy made by 27 December 2026 has the id it had
+# then, from the table. Every other works its id out from its name, so a spot
+# that comes or goes moves no other copy's id: until then they were counted
+# off in order, and the catalogue of 23 December gave 905 copies another's.
+SPOT_HEAD_TABLE = os.path.join(ROOT, 'game', 'data', 'leveled-spot-ids.json')
+SPOT_HEAD_IDS = (0x300000, 0xFFFFFF)
 
 
 def npc_template(src, e, what):
@@ -1643,17 +1643,48 @@ def spot_kept(plugins, layers):
     return kept if owned else []
 
 
-def spot_head_ids(keys, taken):
+def spot_head_name(key):
+    """What a copy is named by: the NPCs from the copied one down its chain,
+    then the creature the catalogue picked, each an id and its plugin."""
+    chain, pick = key
+    return '>'.join('%x:%s' % (obj, owner.lower()) for owner, obj in chain + (pick,))
+
+
+def spot_head_from_name(name):
+    """The object id a copy's name works out to."""
+    first, last = SPOT_HEAD_IDS
+    return first + int.from_bytes(hashlib.sha256(name.encode('utf-8')).digest()[:8], 'big') % (last - first + 1)
+
+
+def spot_head_ids(keys, taken, kept_ids):
     """({key: this plugin's own object id}, how many ids are left) for the
-    copies, in the keys' sorted order: from 0xFFF down past every id taken,
-    then from 0x1000 up."""
-    free = [i for i in range(SPOT_HEAD_TOP, 0x7FF, -1) if i not in taken]
-    free += [i for i in SPOT_HEAD_MORE if i not in taken]
-    keys = sorted(keys)
-    if len(keys) > len(free):
-        raise SystemExit('STOP. the leveled spots need %d NPC copies and there are %d ids left for them. '
-                         'Nothing was written.' % (len(keys), len(free)))
-    return dict(zip(keys, free)), len(free) - len(keys)
+    copies: the id the table keeps for its name, or the one its name works
+    out to. When a new name works out to an id another record has (with two
+    thousand of them, one chance in six thousand), the build stops and says
+    the row to add: moving on by itself would let a later copy move an
+    earlier one."""
+    kept_ids = {name: int(obj, 16) for name, obj in kept_ids.items()}
+    held = {obj: 'a new seam, the wreckage or a fixed record' for obj in taken}
+    for name, obj in kept_ids.items():
+        if obj in held:
+            raise SystemExit('STOP. leveled-spot-ids.json gives 0x%X to %s, and it is also the id of %s. '
+                             'Nothing was written.' % (obj, name, held[obj]))
+        held[obj] = name
+    out = {}
+    for name, key in sorted((spot_head_name(key), key) for key in keys):
+        if name in kept_ids:
+            out[key] = kept_ids[name]
+            continue
+        obj = spot_head_from_name(name)
+        if obj in held:
+            free = next(i for i in (spot_head_from_name('%s#%d' % (name, n)) for n in range(1, 1000)) if i not in held)
+            raise SystemExit('STOP. the copy %s works out to 0x%X, the id of %s. Add this row to "ids" in '
+                             'game/data/leveled-spot-ids.json: "%s": "%x". Nothing was written.'
+                             % (name, obj, held[obj], name, free))
+        held[obj] = name
+        out[key] = obj
+    first, last = SPOT_HEAD_IDS
+    return out, last - first + 1 - sum(1 for i in held if first <= i <= last)
 
 
 def id_in(obj, blocks):
@@ -3970,7 +4001,8 @@ def build(data_dir, tables_dir=None):
     taken |= {row['id'] for row in wreck_table.get('wreckage', [])}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
-    head_ids, head_ids_left = spot_head_ids(head_keys, taken)
+    with open(SPOT_HEAD_TABLE, encoding='utf-8') as f:
+        head_ids, head_ids_left = spot_head_ids(head_keys, taken, json.load(f)['ids'])
     own_key = PLUGIN.lower()
     spot_heads = []
     for (chain, pick), obj in sorted(head_ids.items(), key=lambda x: x[1]):

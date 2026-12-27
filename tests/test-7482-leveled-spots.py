@@ -29,7 +29,9 @@ Prints PASS or FAIL per check and exits 1 when any fails.
 """
 import collections
 import importlib.util
+import json
 import os
+import re
 import struct
 import sys
 
@@ -264,23 +266,40 @@ yes('5 a head that takes everything from its list keeps nothing, so the spot pla
 yes('5 an NPC that owns only what the head already owns is left out of the chain',
     [x.fid for x in bl.spot_kept(plugins, bl.spot_layers(plugins, win, sk(H2), sk(P)))] == [H2])
 yes('5 a pick the chain cannot reach is none', bl.spot_layers(plugins, win, sk(H), sk(0x12345)) is None)
-ids, left = bl.spot_head_ids({('b',), ('a',), ('c',)}, {0xFFF, 0xFFD})
-yes('5 the copies take the plugin\'s own ids from the top down, past the taken ones, in key order',
-    ids == {('a',): 0xFFE, ('b',): 0xFFC, ('c',): 0xFFB})
-# The plugin was light until #10186, and a light plugin has 2,048 ids.
-held = set(range(0x800, 0xB57)) | set(range(0xFF0, 0xFF4))
-few = bl.spot_head_ids(set(range(1000)), held)[0]
-many, many_left = bl.spot_head_ids(set(range(5000)), held)
-yes('5 past 0x800 they go on from 0x1000 up, each id once and none of them taken (#10186)',
-    len(set(many.values())) == 5000 and not held & set(many.values()) and
-    sorted(i for i in many.values() if i > 0xFFF) == list(range(0x1000, 0x1000 + 5000 - (2048 - len(held)))))
-yes('5 and the ones that fitted in a light plugin keep the ids they had there (#10186)',
-    all(many[k] == i for k, i in few.items()) and max(few.values()) == 0xFFF and min(few.values()) > 0xB56)
-yes('5 it says how many ids are left', many_left == 2048 - len(held) + 0xFF000 - 5000)
-yes('5 more copies than there are ids for stop the build',
-    'ids left' in stops(bl.spot_head_ids, set(range(0x100000)), set()))
-blocks = [(0xFF0, 0xFF3), (bl.SPOT_HEAD_MORE[0], bl.SPOT_HEAD_MORE[-1])] + list(bl.NEW_SEAM_IDS + bl.DWEMER_WRECKAGE_IDS)
-yes('5 no two kinds of its own records share an id: the fixed ones, the copies past 0xFFF, the seams, the wreckage',
+# A copy's id is its own (#10186): the table's, or the one its name works out
+# to, whatever other copies, seams or wreckage come and go.
+hk = lambda *objs: (tuple(sk(o) for o in objs[:-1]), sk(objs[-1]))
+kept = {'10:skyrim.esm>20:skyrim.esm': '844', '11:skyrim.esm>20:skyrim.esm': 'fff'}
+old = {hk(0x10, 0x20), hk(0x11, 0x20)}
+ids, left = bl.spot_head_ids(old, {0x800, 0xFF0}, kept)
+yes('5 a copy the table names keeps the id it has there (#10186)',
+    ids == {hk(0x10, 0x20): 0x844, hk(0x11, 0x20): 0xFFF})
+few = {hk(i, i + 1, 0x20) for i in range(0x1000, 0x1100)}
+first = bl.spot_head_ids(old | few, {0x800}, kept)[0]
+more, more_left = bl.spot_head_ids(old | few | {hk(i, 0x21) for i in range(0x100, 0x900)}, {0x800, 0x801, 0x100000}, kept)
+yes('5 2,048 more copies and two more seams move none of them (#10186)',
+    len(more) == len(first) + 2048 and len(set(more.values())) == len(more) and all(more[k] == i for k, i in first.items()))
+yes('5 and nor does one that goes: its row keeps its id from being given again (#10186)',
+    bl.spot_head_ids(few, {0x800}, kept)[0] == {k: first[k] for k in few} and
+    'also the id of' in stops(bl.spot_head_ids, few, {0x844}, kept))
+lo, hi = bl.SPOT_HEAD_IDS
+yes('5 a new copy\'s id is past the seams\' and the wreckage\'s, and it says how many are left',
+    all(lo <= first[k] <= hi for k in few) and more_left == hi - lo + 1 - len(few) - 2048)
+one = hk(0x1000, 0x1001, 0x20)
+said = stops(bl.spot_head_ids, {one}, {first[one]}, kept)
+row = re.search(r'"([^" ]+>[^" ]+)": "([0-9a-f]+)"', said)
+yes('5 a name that works out to a taken id stops the build with the row to add, and the row is what it takes',
+    bool(row) and bl.spot_head_ids({one}, {first[one]}, dict(kept, **{row[1]: row[2]}))[0] == {one: int(row[2], 16)})
+data = lambda name: json.load(open(os.path.join(ROOT, 'game', 'data', name), encoding='utf-8'))
+table = [int(i, 16) for i in data('leveled-spot-ids.json')['ids'].values()]
+seams, wreck = data('new-seams.json'), data('dwemer-wreckage.json')
+others = [r['id'] for r in seams['seams']] + [r['id'] for r in wreck['wreckage']]
+others += [bl.HARMUGSTAHL_CHEST_LIGHT_ID, bl.IVORY_CLAW_SOURCE_BASE, bl.IVORY_CLAW_SOURCE_REF, bl.TEDRIL_SATCHEL]
+yes('5 the committed tables and the fixed records give no id twice (%d copies, %d others)' % (len(table), len(others)),
+    len(table) == 1353 and len(set(table + others)) == len(table + others) and
+    all(0x800 <= i <= 0xFFF for i in table))
+blocks = [(0xFF0, 0xFF3), bl.SPOT_HEAD_IDS] + list(bl.NEW_SEAM_IDS + bl.DWEMER_WRECKAGE_IDS)
+yes('5 no two kinds of its own records share the ids new ones take',
     all(a[1] < b[0] for a, b in zip(sorted(blocks), sorted(blocks)[1:])) and max(b[1] for b in blocks) <= 0xFFFFFF)
 empty = bl.Renumber()
 empty.masters = ['skyrim.esm']

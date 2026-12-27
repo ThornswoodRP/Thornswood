@@ -200,9 +200,8 @@ function hand(race, gives) {
   const first = /const FIRST_ID = (0x[0-9A-F]+);/i.exec(measure);
   const lastId = /const LAST_ID = (0x[0-9A-F]+);/i.exec(measure);
   const ids = /DWEMER_WRECKAGE_IDS = \(\((0x[0-9A-F]+), (0x[0-9A-F]+)\), \((0x[0-9A-F]+), (0x[0-9A-F]+)\)\)/i.exec(last);
-  const more = /const MORE_FIRST_ID = (0x[0-9A-F]+);[^\n]*\nconst MORE_LAST_ID = (0x[0-9A-F]+);/i.exec(measure);
-  yes('A5 the measure and the builder give the wreckage the same ids, 0xE00 to 0xEFF and then the same ones past those (#10186)',
-    !!first && !!lastId && !!ids && !!more && ids[3] === more[1] && ids[4] === more[2] && Number(first[1]) === 0xE00 && Number(lastId[1]) === 0xEFF &&
+  yes('A5 the measure gives new wreckage the ids the builder takes past the first ones, 0xE00 to 0xEFF (#10186)',
+    !!first && !!lastId && !!ids && ids[3] === first[1] && ids[4] === lastId[1] &&
     Number(ids[1]) === 0xE00 && Number(ids[2]) === 0xEFF);
 
   const table = JSON.parse(read('game/data/dwemer-wreckage.json'));
@@ -232,7 +231,7 @@ function hand(race, gives) {
     /Below expert it gives nothing/.test(part));
   yes('A10 the leveled spots\' own NPCs never take an id the wreckage table names',
     !!last && /taken \|= \{row\['id'\] for row in wreck_table\.get\('wreckage', \[\]\)\}/.test(last) &&
-    last.indexOf("taken |= {row['id'] for row in wreck_table") < last.indexOf('head_ids_left = spot_head_ids(head_keys, taken)'));
+    last.indexOf("taken |= {row['id'] for row in wreck_table") < last.indexOf('head_ids_left = spot_head_ids(head_keys, taken, '));
   yes('A11 the miner page\'s rank table has the plate at expert, with the table\'s ' + rows.length + ' heaps',
     page.indexOf('| Large Dwemer plate | Expert | ' + rows.length + ' | 1, and a chance of one more |') >= 0 &&
     !!part && part.indexOf('There are ' + rows.length + ' heaps') >= 0);

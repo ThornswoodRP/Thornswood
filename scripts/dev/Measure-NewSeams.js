@@ -57,7 +57,7 @@
   WHAT THE TABLE HOLDS
 
   One row per new seam: its own object id in Thornswood-Last.esp
-  (0x800 to 0xDFF, then 0x100000 up), its cell, its host (the reference and where it stood when
+  (from 0x100000 up; the first ones have 0x800 to 0xDFF), its cell, its host (the reference and where it stood when
   measured), the seam it was copied from (template), the vein's shape (the
   editor id's end after MineOre<ore>), and its place, turn and scale. The
   ore is not in it: Build-LastPlugin.py gives each new seam an ordinary ore
@@ -117,13 +117,11 @@ const NAV_MAX = 300;
 const SEAM_GAP = 400;
 const THING_GAP = 200;
 const PAD = 16;
-// The new seams' ids: 0x800 to 0xDFF, then 0x100000 to 0x1FFFFF once those
-// have all been used (#10186). Build-LastPlugin.py says whose the ids between
-// are, and takes the same two blocks (NEW_SEAM_IDS).
-const FIRST_ID = 0x800;
-const LAST_ID = 0xDFF;
-const MORE_FIRST_ID = 0x100000;
-const MORE_LAST_ID = 0x1FFFFF;
+// A new seam's id. The rows with one from 0x800 to 0xDFF keep it, and the
+// other ids there are the creature copies' (#10186, Build-LastPlugin.py,
+// WHICH IDS ITS OWN RECORDS TAKE).
+const FIRST_ID = 0x100000;
+const LAST_ID = 0x1FFFFF;
 const LAST_PLUGIN = 'Thornswood-Last.esp';
 const OWN = /^Thornswood-/i;
 
@@ -574,7 +572,7 @@ function measure(plugins, input) {
   // stood; every other row takes the next id never used.
   let next = FIRST_ID;
   const nextId = () => {
-    while (used.has(next)) { next = next === LAST_ID ? MORE_FIRST_ID : next + 1; }
+    while (used.has(next)) { next++; }
     used.add(next);
     return next;
   };
@@ -584,8 +582,8 @@ function measure(plugins, input) {
     if (was && JSON.stringify(was.hostAt) === JSON.stringify(s.hostAt)) { s.id = was.id; kept_ids.add(was.id); }
   }
   for (const s of seams) { if (s.id === undefined) { s.id = nextId(); } }
-  if (seams.some(s => s.id > MORE_LAST_ID)) {
-    throw new Error('more new seams than their ids hold (up to ' + MORE_LAST_ID + ')');
+  if (seams.some(s => s.id > LAST_ID)) {
+    throw new Error('more new seams than their ids hold (up to ' + LAST_ID + ')');
   }
   const retired = [...used].filter(id => !seams.some(s => s.id === id)).sort((a, b) => a - b);
   seams.sort((a, b) => a.id - b.id);

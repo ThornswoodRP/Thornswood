@@ -224,24 +224,25 @@ try {
   check(t.seams.every(s => s.host && s.hostBase === '300:Test.esm' && s.from && s.hostAt.length === 7),
     'S  each names its host, where the host stood, and the seam it was copied from');
   const ids = t.seams.map(s => s.id);
-  check(ids.length && ids[0] === 0x800 && new Set(ids).size === ids.length, 'I  ids start at 0x800, none twice');
-  // Measured again with the table beside it: every id stays.
-  // With every id to 0xDFF used, a new seam goes on past them (#10186).
-  const used = table + '.used';
-  const all = [];
-  for (let i = 0x800; i <= 0xDFF; i++) { all.push(i); }
-  fs.writeFileSync(used, JSON.stringify({ seams: [], retired: all }));
+  check(ids.length && ids[0] === 0x100000 && new Set(ids).size === ids.length, 'I  a new seam\'s id is from 0x100000 up, none twice (#10186)');
+  // A row with one of the first ids keeps it, and the ids after it stay the
+  // creature copies' (#10186).
   const own = table + '.first';
   fs.copyFileSync(table, own);
-  try { run(used); } catch (e) { void e; }
+  const low = JSON.parse(fs.readFileSync(table, 'utf8'));
+  low.seams[0].id = 0x800;
+  low.seams.length = 1;
+  fs.writeFileSync(table + '.low', JSON.stringify(low));
+  try { run(table + '.low'); } catch (e) { void e; }
   const past = JSON.parse(fs.readFileSync(table, 'utf8')).seams.map(s => s.id);
-  check(past.length === ids.length && past.every((id, i) => id === 0x100000 + i),
-    'I  with every id to 0xDFF used, the next are 0x100000 and up');
+  check(past.length === ids.length && past.every((id, i) => id === (i ? 0x100000 + i - 1 : 0x800)),
+    'I  a seam measured before keeps 0x800, and the new ones are 0x100000 and up');
   fs.copyFileSync(own, table);
   const blocks = /NEW_SEAM_IDS = \(\((\w+), (\w+)\), \((\w+), (\w+)\)\)/.exec(
     fs.readFileSync(path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py'), 'utf8'));
   check(!!blocks && blocks.slice(1).map(Number).join() === [0x800, 0xDFF, 0x100000, 0x1FFFFF].join(),
     'I  and the builder takes the same ids');
+  // Measured again with the table beside it: every id stays.
   fs.copyFileSync(table, table + '.before');
   const before = JSON.parse(fs.readFileSync(table + '.before', 'utf8'));
   try { run(table + '.before'); } catch (e) { void e; }
