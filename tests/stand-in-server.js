@@ -1511,7 +1511,11 @@ function world(opts) {
     }
     function clear(t) { timers.delete(t); }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
-    const box = {
+    // Give the gamemode its own ordinary global object. Over the two
+    // days of #7738 the same timers read globals millions of times. Going
+    // through the extra proxy on each read cost 52 seconds on Windows.
+    const box = vm.createContext(vm.constants.DONT_CONTEXTIFY);
+    Object.assign(box, {
       mp: makeMp(), require: fakeRequire, process: process, Buffer: Buffer,
       console: { log: line, error: line, warn: line, info: line },
       setInterval: function (fn, ms) {
@@ -1527,9 +1531,7 @@ function world(opts) {
       clearImmediate: clear,
       queueMicrotask: queueMicrotask,
       Date: FakeDate, URL: URL, URLSearchParams: URLSearchParams, TextEncoder: TextEncoder, TextDecoder: TextDecoder
-    };
-    box.globalThis = box;
-    vm.createContext(box);
+    });
     /*
       The dice (w.dice) go in before the gamemode loads, so a block that keeps
       Math.random itself (the durability block's api.random) rolls them too.
