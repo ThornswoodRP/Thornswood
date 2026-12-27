@@ -1320,6 +1320,26 @@ if (block) {
     yes('#9578 tier ' + t + ': a body holds ' + want[3] + ' things, ' + want[2].join(' to ') + ' gold one of them', bodies);
   });
   yes('#9578 a wolf there still carries what a beast does', !g.rollDrop('beast', 1, half, lists(own[1])).items.some(it => /studded/.test(it.name)));
+  // Bloated Man's Grotto (#9579): half of what a chest holds is hunting goods,
+  // a rare piece by its chance, and each kind of body its own.
+  const grotto = TIERS.places.find(p => p.name === "Bloated Man's Grotto");
+  const hunt = t => lists(t === 2 ? grotto.cells[0] : grotto.copies[t].cells[grotto.cells[0]]);
+  const all = (n, roll) => Array.from({ length: n }, roll);
+  const share = (rolls, test) => rolls.filter(r => r.items.some(test)).length / rolls.length;
+  const silver = it => /^silver (great)?sword$/.test(it.name);
+  const ends2 = all(4000, () => g.rollPile(2, 'end', Math.random, 'den', hunt(2)));
+  yes('#9579 tier 2: 5 in 100 end chests hold a silver weapon', Math.abs(share(ends2, silver) - 0.05) < 0.02);
+  const ends4 = all(2000, () => g.rollPile(4, 'end', Math.random, 'den', hunt(4)));
+  yes('#9579 tier 4: every end chest holds a silver weapon and 70 to 150 gold', share(ends4, silver) === 1 && ends4.every(r => within(r.gold, [70, 150])));
+  const tomes = share(ends4, it => !!it.rank);
+  yes('#9579 tier 4: a spell tome is a third of the 33 in 100 rare pieces', tomes > 0.07 && tomes < 0.15);
+  const common = new Set(hunt(3).common.map(it => it.desc));
+  yes('#9579 half of what a chest holds or more is hunting goods',
+      share(all(2000, () => ({ items: g.rollPile(3, 'chest', Math.random, 'den', hunt(3)).items })), it => common.has(it.desc)) > 0.85);
+  yes('#9579 an urn holds none of them', !all(500, () => g.rollPile(3, 'urn', Math.random, 'den', hunt(3))).some(r => r.items.some(it => /pelt|leather/.test(it.name))));
+  yes('#9579 a spriggan carries sap, and a werewolf hunting gear',
+      g.rollDrop('spriggan', 3, half, hunt(3)).items[0].name === 'spriggan sap' && hunt(4).bodies.beast.some(it => it.desc === g.rollDrop('beast', 4, half, hunt(4)).items[0].desc));
+  yes('#9579 no person\'s heart or flesh is among its loot (Patrick, 22 Dec 2026, #9760)', !/heart|flesh/i.test(JSON.stringify(grotto.loot)));
   yes('#9578 a place with no list pays its tier', !lists('371dd:Skyrim.esm') && g.rollPile(1, 'chest', () => 0.999, 'barrow').gold === 5);
 }
 

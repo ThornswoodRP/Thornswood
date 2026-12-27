@@ -487,6 +487,8 @@ function main() {
   dungeonPlaceGoods.forEach(function (x) {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon place goods' });
+    // A part of a body anybody may search is gathered by whoever brings it down (#9579).
+    if (x.off) { add(x.desc, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode/dungeon-loot.ts PLACE_GOODS, off ' + x.off + ' killed in a dungeon' }); }
   });
   // One of a kind (#8114): made once, by its place's end chest at its tier.
   dungeonUniques.forEach(function (x) {

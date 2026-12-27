@@ -20,6 +20,15 @@
       {"key": "bleak-falls-barrow-enemy-16", "room": "371de:Skyrim.esm", "pos": [895.1, -9143.1, -2688.2], "turn": 190.39, "tiers": [4], "stands": "melee1h"},
       {"key": "bleak-falls-barrow-enemy-17", "room": "371dd:Skyrim.esm", "pos": [7284.2, 2448.2, -643.7], "turn": 319.15, "tiers": [4], "stands": "melee2h"}
     ]},
+    "Bloated Man's Grotto": {"things": [
+      {"key": "bloated-man-s-grotto-boss-1", "room": "1fae2:Skyrim.esm", "pos": [-900.7, 4461.3, 2009.6], "turn": 158.35, "tiers": [2, 3, 4], "stands": "boss"},
+      {"key": "bloated-man-s-grotto-boss-2", "room": "1fae2:Skyrim.esm", "pos": [-2098.5, 4559.2, 2003.3], "turn": 150.83, "tiers": [4], "stands": "boss"},
+      {"key": "bloated-man-s-grotto-enemy-1", "room": "1fae2:Skyrim.esm", "pos": [1274.3, -2076.0, 1687.3], "turn": 304.98, "tiers": [2, 3, 4], "stands": "melee1h"},
+      {"key": "bloated-man-s-grotto-enemy-2", "room": "1fae2:Skyrim.esm", "pos": [-1348.5, 743.7, 1247.6], "turn": 92.73, "tiers": [2, 3, 4], "stands": "melee2h"},
+      {"key": "bloated-man-s-grotto-enemy-3", "room": "1fae2:Skyrim.esm", "pos": [1656.3, 1288.7, 1112.2], "turn": 185.78, "tiers": [2, 3], "stands": "missile"},
+      {"key": "bloated-man-s-grotto-enemy-4", "room": "1fae2:Skyrim.esm", "pos": [960.1, 3436.3, 1056.1], "turn": 172.04, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "bloated-man-s-grotto-enemy-5", "room": "1fae2:Skyrim.esm", "pos": [-3990.3, -362.9, 1033.1], "turn": 128.12, "tiers": [2, 3], "stands": "melee2h"}
+    ]},
     "Brittleshin Pass": {"things": [
       {"key": "brittleshin-pass-chest-1", "room": "81dec:Skyrim.esm", "pos": [-8702.4, 3198.1, -961.5], "turn": 16.62, "tiers": [1, 2, 3], "chest": "chest", "base": "5418e:Skyrim.esm"},
       {"key": "brittleshin-pass-chest-2", "room": "81dec:Skyrim.esm", "pos": [-9846.5, 7617.7, 189.6], "turn": 83.53, "tiers": [1, 2, 3], "chest": "chest", "base": "5418e:Skyrim.esm"},

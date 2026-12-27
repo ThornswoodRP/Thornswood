@@ -31,7 +31,7 @@
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
 "dungeon-people.json":{
-  "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own. loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
+  "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
   "outfits": {
     "ThornswoodOutfitNordicCarved": ["1cd97:Dragonborn.esm", "1cd96:Dragonborn.esm", "1cd98:Dragonborn.esm"]
   },
@@ -54,13 +54,16 @@ const STAFF_DATA = {
     "ThornswoodDeserterLeader": {"name": "Deserter Leader", "as": "3df16:Skyrim.esm", "outfit": "57a24:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
     "ThornswoodDeserterLieutenant": {"name": "Deserter Lieutenant", "as": "3df16:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["236a5:Skyrim.esm", 1]], "loot": ["deserters' ledger"]},
     "ThornswoodArmyLieutenant": {"name": "Army Lieutenant", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
-    "ThornswoodDeserterSergeant": {"name": "Deserter Sergeant", "as": "3df16:Skyrim.esm", "outfit": "28b43:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]}
+    "ThornswoodDeserterSergeant": {"name": "Deserter Sergeant", "as": "3df16:Skyrim.esm", "outfit": "28b43:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodAlphaWolf": {"name": "Alpha Wolf", "as": "23abe:Skyrim.esm", "dressedAs": "91b7b5:Thornswood-Content.esp"},
+    "ThornswoodHuntingWerewolf": {"name": "Hunting Werewolf", "as": "a1981:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodFeralWerewolf": {"name": "Feral Werewolf", "as": "1e791:Skyrim.esm", "loot": ["werewolf pelt"]}
   }
 },
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
     "activeMinutes": 60,
@@ -73,7 +76,7 @@ const STAFF_DATA = {
   },
   "enemies": {
     "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all. A base with no plugin after it is one of the server's own people, by its editor id in dungeon-people.json (#9578). with, on a boss row, names the bosses that stand beside the first; the end chest waits for them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer|Hare)$|^DA05|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
     "kinds": {
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
@@ -100,7 +103,10 @@ const STAFF_DATA = {
       "deserter-scaled": "^ThornswoodDeserterScaled",
       "deserter-steel": "^ThornswoodDeserterSteel",
       "deserter-leather": "^ThornswoodDeserterLeather",
-      "deserter-carved": "^ThornswoodDeserterCarved"
+      "deserter-carved": "^ThornswoodDeserterCarved",
+      "timber-wolf": "^EncWolf_Indoor$",
+      "spriggan": "spriggan",
+      "feral-werewolf": "^ThornswoodFeralWerewolf$"
     },
     "roles": {
       "missile": "missile|archer",
@@ -312,6 +318,27 @@ const STAFF_DATA = {
         "melee2h": "ThornswoodDeserterCarvedMelee2H",
         "missile": "ThornswoodDeserterCarvedMissile",
         "magic": "ThornswoodDeserterCarvedMelee1H"
+      },
+      "timber-wolf": {
+        "word": "wolves",
+        "melee1h": "10f2a2:Skyrim.esm",
+        "melee2h": "10f2a2:Skyrim.esm",
+        "missile": "10f2a2:Skyrim.esm",
+        "magic": "10f2a2:Skyrim.esm"
+      },
+      "spriggan": {
+        "word": "spriggans",
+        "melee1h": "23ab9:Skyrim.esm",
+        "melee2h": "23ab9:Skyrim.esm",
+        "missile": "23ab9:Skyrim.esm",
+        "magic": "23ab9:Skyrim.esm"
+      },
+      "feral-werewolf": {
+        "word": "feral werewolves",
+        "melee1h": "ThornswoodFeralWerewolf",
+        "melee2h": "ThornswoodFeralWerewolf",
+        "missile": "ThornswoodFeralWerewolf",
+        "magic": "ThornswoodFeralWerewolf"
       }
     },
     "endChestLock": {
@@ -3253,6 +3280,122 @@ const STAFF_DATA = {
       "endChestLock": {
         "1": 1
       }
+    },
+    {
+      "name": "Bloated Man's Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "18eef:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1fae2:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          6,
+          6
+        ],
+        "3": [
+          6,
+          6
+        ],
+        "4": [
+          3,
+          5
+        ]
+      },
+      "waysIn": {
+        "1bb3a:Skyrim.esm": {
+          "room": "1fae2:Skyrim.esm",
+          "pos": [
+            1912.2391357421875,
+            -2625.857666015625,
+            1774.46044921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7999942302703857
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "334000",
+          "cells": {
+            "1fae2:Skyrim.esm": "334000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "338000",
+          "cells": {
+            "1fae2:Skyrim.esm": "338000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "85535:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85536:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85538:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85539:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552d:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552f:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85529:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a4e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a52:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a53:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a55:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on"
+      },
+      "plainChests": {
+        "f99cc:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "a second boss chest of Skyrim's; the designer's list has one final chest, which is 9530b:Skyrim.esm"
+        }
+      },
+      "enemies": {
+        "2": [
+          "timber-wolf"
+        ],
+        "3": [
+          "timber-wolf",
+          "timber-wolf",
+          "spriggan",
+          "timber-wolf",
+          "timber-wolf"
+        ],
+        "4": [
+          "feral-werewolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an alpha wolf",
+          "base": "ThornswoodAlphaWolf"
+        },
+        "3": {
+          "word": "a hunting werewolf",
+          "base": "ThornswoodHuntingWerewolf"
+        },
+        "4": {
+          "word": "a feral werewolf and a spriggan",
+          "base": "ThornswoodFeralWerewolf",
+          "with": [
+            {
+              "base": "23ab9:Skyrim.esm"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "2": {"urn": [2, 4], "chest": [5, 10], "end": [11, 25], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel sword", "steel war axe", "steel dagger"]], "common": ["wolf pelt", "leather", "leather strip", "iron arrow", "iron ore", "iron ingot"], "chances": [[0.05, ["silver sword", "silver greatsword"]]]},
+        "3": {"urn": [4, 6], "chest": [5, 10], "end": [25, 50], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "silver sword", "silver greatsword"]], "common": ["wolf pelt", "werewolf pelt", "leather", "leather strip", "iron arrow", "steel arrow", "lockpick"], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}},
+        "4": {"urn": [10, 25], "chest": [30, 60], "end": [70, 150], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel armor", "steel helmet"], ["silver sword", "silver greatsword"]], "common": ["silver ingot", "wolf pelt", "werewolf pelt", "leather", "leather strip", "steel arrow", "lockpick"], "chances": [[0.33, ["spell tome", "silver ingot", "greater soul gem"]]], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}}
+      }
     }
   ]
 },
@@ -4835,7 +4978,7 @@ const STAFF_DATA = {
  "everySeconds": 30
 },
 "quest-givers.json":{
-  "about": "People who stand somewhere to give a quest and trade nothing (#9578, docs/systems/quests.md, The Army's lieutenant). Quest givers are the Merchant's Guild's traders; each row here is an exception Patrick allowed, and docs/DECIDED.md names it. A row's key is its editor id, which its form id is worked out from (scripts/mods/content_ids.py), so a key is never changed once it is on main. person is one of dungeon-people.json's, pos is on the ground of its cell and angle the way it faces, in degrees from north. scripts/mods/Add-ContentRecords.py places them, scripts/dev/Build-NpcPopulation.py keeps them, and game/merchant-trading.js opens their work.",
+  "about": "People who stand somewhere to give a quest and trade nothing (#9578, docs/systems/quests.md, The Army's lieutenant). Quest givers are the Merchant's Guild's traders, except the ones the designer wrote into a dungeon of their own, who stand where the designer put them and can't be killed (Patrick, 27 Dec 2026, docs/DECIDED.md). A row's key is its editor id, which its form id is worked out from (scripts/mods/content_ids.py), so a key is never changed once it is on main. person is one of dungeon-people.json's, pos is on the ground of its cell and angle the way it faces, in degrees from north. scripts/mods/Add-ContentRecords.py places them, scripts/dev/Build-NpcPopulation.py keeps them, and game/merchant-trading.js opens their work.",
   "givers": {
     "ThornswoodGiverWhiteRiver": {
       "ref": "9b6a02:Thornswood-Content.esp", "person": "ThornswoodArmyLieutenant", "base": "ace4a6:Thornswood-Content.esp",
@@ -14613,6 +14756,12 @@ function milk(actorId, refrId, baseDesc) {
            worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
+// An animal of our own (#9579, dressedAs in game/data/dungeon-people.json) is
+// dressed as the animal its record is made after. The table is read from the
+// game's plugins, before our own records are written.
+Object.values(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json'] ? STAFF_DATA['dungeon-people.json'].people : {}).forEach(function (row) {
+  if (row.dressedAs && HUNTS_BY_BASE[row.as]) HUNTS_BY_BASE[row.dressedAs] = Object.assign({}, HUNTS_BY_BASE[row.as], { name: row.name });
+});
 
 /*
   HOW LONG A BODY LIES THERE. THE RULEBOOK DOES NOT SET IT, AND IT IS THE
@@ -47203,7 +47352,10 @@ module.exports = {
     them, and the list the rest come from, each once). Names are those of
     GOODS, EXCLUSIVE and PLACE_GOODS. What it does not say is the tier's own
     pile. Such an end chest holds what its list says and no tome or burial
-    piece beside it.
+    piece beside it, unless its chances say so: each a chance and the things
+    one of which it gives then, 'spell tome' among them. common is what half of
+    the things in its chests are, and bodies what each kind of body there
+    carries, one of its list (#9579).
   */
   function dataDocs() {
     var fs = require('fs'), path = require('path');
@@ -48284,7 +48436,14 @@ module.exports = {
     { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor' },
     { desc: '1cd96:Dragonborn.esm', name: 'nordic carved boots', plural: 'nordic carved boots' },
     { desc: '1cd98:Dragonborn.esm', name: 'nordic carved gauntlets', plural: 'nordic carved gauntlets' },
-    { desc: 'c1aacf:Thornswood-Content.esp', name: 'deserters\' ledger', plural: 'deserters\' ledgers' }
+    { desc: 'c1aacf:Thornswood-Content.esp', name: 'deserters\' ledger', plural: 'deserters\' ledgers' },
+    { desc: '10aa19:Skyrim.esm', name: 'silver sword', plural: 'silver swords' },
+    { desc: '10c6fb:Skyrim.esm', name: 'silver greatsword', plural: 'silver greatswords' },
+    { desc: '3ad74:Skyrim.esm', name: 'wolf pelt', plural: 'wolf pelts' },
+    { desc: 'db5d2:Skyrim.esm', name: 'leather', plural: 'leather' },
+    // off names the body a part comes from, which is who gathers it (Build-ItemSources.js).
+    { desc: 'fe6a9:Skyrim.esm', name: 'werewolf pelt', plural: 'werewolf pelts', off: 'a werewolf' },
+    { desc: '63b5f:Skyrim.esm', name: 'spriggan sap', plural: 'spriggan sap', off: 'a spriggan' }
   ];
   function goodNamed(name) {
     var lists = [GOODS, PLACE_GOODS, EXCLUSIVE];
@@ -48301,6 +48460,11 @@ module.exports = {
       var own = place.loot[t];
       if (own.gear) own.gear = own.gear.map(function (list) { return list.map(goodNamed); });
       if (own.body) own.body.of = own.body.of.map(goodNamed);
+      if (own.common) own.common = own.common.map(goodNamed);
+      if (own.chances) own.chances = own.chances.map(function (row) {
+        return { chance: row[0], of: row[1].map(function (name) { return name === 'spell tome' ? { tome: true } : goodNamed(name); }) };
+      });
+      Object.keys(own.bodies || {}).forEach(function (kind) { own.bodies[kind] = own.bodies[kind].map(goodNamed); });
     });
   });
   function urnPile(tier) {
@@ -48319,6 +48483,7 @@ module.exports = {
     return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
   }
   function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
+  function oneOf(list, rng) { return copyOf(list[Math.floor(rng() * list.length)]); }
   function rollPile(tier, kind, rng, theme, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
@@ -48329,11 +48494,16 @@ module.exports = {
     var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
     var n = between(table.items, rng);
     for (var k = 0; k < n; k++) {
-      var good = pickWeighted(pool, rng);
+      var good = kind !== 'urn' && own && own.common && rng() < 0.5 ? oneOf(own.common, rng) : pickWeighted(pool, rng);
       if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
     if (kind === 'end' && own && own.gear) {
-      own.gear.forEach(function (list) { items.push(copyOf(list[Math.floor(rng() * list.length)])); });
+      own.gear.forEach(function (list) { items.push(oneOf(list, rng)); });
+      (own.chances || []).forEach(function (row) {
+        if (rng() >= row.chance) return;
+        var rare = oneOf(row.of, rng);
+        if (rare.tome) addTome(items, tier, rng); else items.push(rare);
+      });
     } else if (table.gear) {
       var gear = END_GEAR[table.gear];
       var piece = gear[Math.floor(rng() * gear.length)];
@@ -49187,7 +49357,9 @@ module.exports = {
       while (items.length < own.body.things - 1 && of.length) items.push(copyOf(of.splice(Math.floor(rng() * of.length), 1)[0]));
       return { gold: gold, items: items, camp: false };
     }
-    if (kind === 'skeleton') {
+    if (own && own.bodies && own.bodies[kind]) {
+      pushPick(items, oneOf(own.bodies[kind], rng));
+    } else if (kind === 'skeleton') {
       pushPick(items, draugrPile(1)[0]);
     } else if (kind === 'draugr') {
       pushPick(items, pickWeighted(draugrPile(tier), rng));
@@ -49725,9 +49897,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // (npc-population's row 8, read by setNpcDifficultyTier), measured on main
 // b3d8440: 799 of the 800 catalogued NPCs in a tiered cell carry its tier.
 //
-// A door does not ask when it is a way out (WAY_OUT), when it is a way back
-// into one tier's copy (a waysOut entry with a tier, #9541), or when the person
-// pressing it already stands in the same place: a place is every tiered cell
+// A door the tier table names as a way in asks. Any other does not when it is
+// a way out (WAY_OUT) or a way back into one tier's copy (a waysOut entry with
+// a tier, #9541). None asks when the person pressing it already stands in the
+// same place: a place is every tiered cell
 // joined to it by doors, so a door between two rooms of one dungeon never
 // asks and the door out of a dungeon into the next one does. Where a door
 // stands is read from the server (worldOrCellDesc), once per door, only for
@@ -49952,11 +50125,14 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return out;
   }
 
-  /* What people call the place: the building's name, read out of its cell. */
+  /* What people call the place: the building's name, read out of its cell, or
+     the tier table's where the door table has none (a worldspace). */
   function placeName(building) {
     var table = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
     var name = Object.prototype.hasOwnProperty.call(table, building) ? String(table[building] || '') : '';
-    return name || 'This place';
+    var l = loot();
+    var listedAs = name ? null : ((l && l.TIER_PLACES) || []).find(function (p) { return (p.cells || []).map(lower).indexOf(lower(building)) >= 0; });
+    return name || listedAs && listedAs.name || 'This place';
   }
 
   function listed(words) {
@@ -50252,12 +50428,16 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (entering && entering.actor === actorId && entering.door === refrId) return '';
     if (!doorDesc || profileOf(actorId) <= 0) return '';
     var table = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
-    if (!Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
-    var building = String(table[doorDesc]);
+    // The tier table's own word on a way in comes first. A dungeon that is a
+    // worldspace (Bloated Man's Grotto, #9579) is no building to the door
+    // table, which calls the door into it a gate and a way out.
+    var into = wayInOf(doorDesc);
+    if (!into && !Object.prototype.hasOwnProperty.call(table, doorDesc)) return '';
+    var building = String(into ? into.way.room : table[doorDesc]);
     var cell = lower(building);
     if (!tierOfCell(cell)) return '';
     var p = prop();
-    if (p && p.wayOut && p.wayOut(doorDesc)) return '';
+    if (!into && p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
@@ -54575,9 +54755,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
     (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
-    for (var door in doors) {
-      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
-      var id = 0, pos = null, where = '';
+    // Its ways in as the tier table names them, then every door the door table
+    // leads into it: a place that is a worldspace has none there (#9579).
+    var ways = Object.keys(place.waysIn || {}).concat(Object.keys(doors).filter(function (d) { return rooms[lower(doors[d])]; }));
+    for (var w = 0; w < ways.length; w++) {
+      var door = ways[w], id = 0, pos = null, where = '';
       try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
       if (!id) continue;
       try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }

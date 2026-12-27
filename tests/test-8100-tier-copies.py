@@ -633,12 +633,12 @@ class TheWorldspaceRoom(unittest.TestCase):
             out[(tag, f)] = (0, e.data, 'Skyrim.esm', ctx)
         return out
 
-    def build(self, t=None):
+    def build(self, t=None, added=None):
         TheWorldspaceRoom.FILES = self.files()
         self.Last.Plugin = self.Plugin
         self.worlds = []
         return DC.build(self.Last, 'masters', MASTERS, 5, fid_of, cell_records, t or self.table(), POLICY,
-                        world_records=self.world_records, worlds_out=self.worlds)
+                        world_records=self.world_records, worlds_out=self.worlds, added=added)
 
     def copy(self, at):
         return [x for x in self.worlds if x[0] == 'copy' and x[1][0] == at][0]
@@ -718,6 +718,30 @@ class TheWorldspaceRoom(unittest.TestCase):
         self.assertEqual([x[1:4] for x in overs], [(self.SHARED, self.SHARED_CELL, True)])
         (f, tag, _, data), = overs[0][4]
         self.assertEqual((f, struct.unpack_from('<I', dict(fields(data))[b'XTEL'])[0]), (0x700, 0x520400a))
+
+    def test_a_thing_added_to_a_worldspace_room_stands_in_the_cell_of_its_ground(self):
+        # #9579: in the copy's own cell in a higher tier, over Skyrim's in the lowest.
+        t = self.table()
+        t['enemies'] = cast_table()['enemies']
+        t['places'][0]['enemies'] = {str(n): ['bandit'] for n in t['places'][0]['tiers']}
+        row = {'key': 'test-1', 'room': '3d:Skyrim.esm', 'pos': [10.0, 20.0, 30.0], 'turn': 90.0,
+               'tiers': list(t['places'][0]['tiers']), 'stands': 'melee1h'}
+        added = {'places': {t['places'][0]['name']: {'things': [row]}}}
+        files = self.files()
+        files['Skyrim.esm'] += [Entry(b'NPC_', f, sub(b'EDID', name.encode() + b'\x00')) for f, name in NPCS_OF_CAST.items()]
+        patch = mock.patch.object(TheWorldspaceRoom, 'files', lambda _: files)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.build(t, added)
+        first, second = t['places'][0]['tiers'][:2]
+        mine = {n: DC.added_id(t['places'][0], row, n) for n in (first, second)}
+        _, _, wcells = self.copy(0x5200002)
+        self.assertIn((mine[second], b'ACHR'), [(k[0], k[1]) for c in wcells if c[0][0] == 0x5200003 for k in c[2]])
+        self.assertIn((self.CHASM, self.OPEN_CELL, False, mine[first]),
+                      [(x[1], x[2], x[3], k[0]) for x in self.worlds if x[0] == 'over' for k in x[4]])
+        row['pos'] = [9000.0, 20.0, 30.0]
+        with self.assertRaisesRegex(ValueError, 'nothing of the worldspace 3d lies at 9000, 20'):
+            self.build(t, added)
 
     def test_the_place_must_name_the_worldspace_its_doors_join(self):
         with self.assertRaises(ValueError):
@@ -1271,8 +1295,13 @@ class ThePeopleOfItsOwn(unittest.TestCase):
             had = dict(pairs)
             self.assertEqual((tag, had[b'EDID'], had[b'FULL']), (b'NPC_', edid.encode() + b'\0', row['name'].encode() + b'\0'))
             flags = struct.unpack_from('<H', had[b'ACBS'], 18)[0]
-            self.assertEqual((flags & 0x0080, flags & 0x0100, flags & 0x0004), (0, 0, 0x0004), edid)
+            # A creature takes what it carries from what it is made after (#9579).
+            creature = 'outfit' not in row
+            self.assertEqual((flags & 0x0080, flags & 0x0100, flags & 0x0004), (0, 0x0100 if creature else 0, 0x0004), edid)
             self.assertEqual(had[b'TPLT'], struct.pack('<I', int(row['as'].split(':')[0], 16)))
+            if creature:
+                self.assertFalse({b'COCT', b'CNTO', b'DOFT'} & set(had), edid)
+                continue
             self.assertEqual([struct.unpack('<Ii', b) for t, b in pairs if t == b'CNTO'],
                              [(int(d.split(':')[0], 16), n) for d, n in row['carries']])
             self.assertEqual(struct.unpack('<I', had[b'COCT'])[0], len(row['carries']))
@@ -1290,6 +1319,12 @@ class ThePeopleOfItsOwn(unittest.TestCase):
         with open(os.path.join(os.path.dirname(DC.PEOPLE), 'quest-givers.json'), encoding='utf-8') as f:
             named |= {g['person'] for g in json.load(f)['givers'].values()}
         self.assertEqual({n for n in named if n.startswith('Thornswood')}, set(self.doc['people']))
+
+    def test_an_animal_of_our_own_is_dressed_by_its_records_id(self):
+        # dressedAs is the base the server reads off its body (#9579).
+        dressed = {e: r['dressedAs'] for e, r in self.doc['people'].items() if 'dressedAs' in r}
+        self.assertEqual(dressed, {e: '%x:Thornswood-Content.esp' % (DC.content_ids.own_id(e) & 0xFFFFFF) for e in dressed})
+        self.assertEqual(list(dressed), ['ThornswoodAlphaWolf'])
 
     def test_two_bosses_stand_beside_the_end_chest_and_tier_1_opens_without_them(self):
         things = DC.load_added()['places']['White River Watch']['things']
@@ -1310,6 +1345,14 @@ class ThePeopleOfItsOwn(unittest.TestCase):
         cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
         pairs = [(b'NAME', struct.pack('<I', 0x999))]
         self.assertEqual(cast.adjust(b'ACHR', 0, pairs, 'it', fid=0x777), (pairs, 0))
+        # A second boss chest of Skyrim's is a plain chest in every tier (#9579).
+        t['places'][0]['plainChests'] = {'778:Skyrim.esm': {'base': '3ac21:Skyrim.esm', 'why': 'one end chest'}}
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        self.assertEqual(cast.adjust(b'REFR', 0, pairs, 'it', fid=0x778), ([(b'NAME', struct.pack('<I', 0x3ac21))], 0))
+        t['places'][0]['plainChests']['778:Skyrim.esm'].pop('why')
+        with self.assertRaisesRegex(ValueError, 'plain chest without'):
+            DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        del t['places'][0]['plainChests']
         t['places'][0]['stays'] = {'777:Skyrim.esm': ''}
         with self.assertRaisesRegex(ValueError, 'does not say why'):
             DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)

@@ -99,7 +99,9 @@ the base it takes and why: in every tier with a boss that chest takes the
 base (a boss chest of Skyrim's, whose name the loot reads as the end chest)
 and is marked as its room's boss chest, so it gets the tier's lock and waits
 for the boss as every end chest does. The tiers with no boss keep both as
-Skyrim has them.
+Skyrim has them. It may name plainChests, each with the base it takes and why: a
+chest Skyrim calls a boss chest that is not the place's end chest, which would
+pay as a second one, takes that base in every tier.
 
 THINGS OUTSIDE ITS ROOMS (#8854). A place names in takenOut the things of
 Skyrim's standing outside its rooms, in a worldspace, that its tiers take out
@@ -170,7 +172,8 @@ with the room, the spot and the tiers it stands in, measured on the room's
 navmesh by scripts/dev/Place-DungeonThings.py. In its lowest tier it stands in
 Skyrim's own room, in the others in that tier's copy, each time under a form
 id its key and the tier work out to (content_ids.py), so a row added, or taken
-out, moves nothing else. An enemy takes the tier's kinds in turn, as the base
+out, moves nothing else. In a worldspace room it stands in the cell its spot lies
+in. An enemy takes the tier's kinds in turn, as the base
 of its role, or in a tier that keeps everybody Skyrim placed (a Legend) the
 kinds the place names in joins; a boss is the tier's boss, marked as its room's; an end chest is
 marked as its room's boss chest and gets the tier's lock.
@@ -179,7 +182,8 @@ PEOPLE OF ITS OWN (#9578). Skyrim has no Skyrim Army deserter in studded
 armour with an iron sword, so game/data/dungeon-people.json names each kind of
 person a dungeon needs and Skyrim lacks: whom it is made after (their face,
 fighting and factions, through the game's own template), its name, its outfit
-and what it carries. The table names one by its editor id where it names a base
+and what it carries; a creature (the Alpha Wolf) has no outfit and carries nothing,
+and keeps what it is made after has. The table names one by its editor id where it names a base
 of Skyrim's. people_records() gives them to Add-ContentRecords.py. A tier with
 more than one boss names the others in its boss's with; each added boss row
 takes the next, and the end chest waits for them all. stays names the actors of
@@ -240,7 +244,7 @@ REF_FIELDS = {
 # nothing of the place. Their sizes are the ones measured.
 PLAIN = {
     b'EDID', b'NAME', b'DATA', b'XSCL', b'XRGD', b'XRGB', b'XLCM', b'XLCN', b'XLRT', b'XAPD',
-    b'XOWN', b'XRNK', b'XLOC', b'XLIB', b'XEMI', b'XLIG', b'XPRM', b'XRDS', b'XMBO', b'XRMR',
+    b'XOWN', b'XRNK', b'XLOC', b'XLIB', b'XOCP', b'XEMI', b'XLIG', b'XPRM', b'XRDS', b'XMBO', b'XRMR',
     b'LNAM', b'INAM', b'PDTO', b'XPPA', b'XPRD', b'ONAM', b'XACT', b'XALP', b'XCNT', b'XIS2',
     b'XTNM', b'XTRI', b'XWCN', b'XWCU',
     b'XMBP',  # an empty mark: the multibound is a primitive (Dimhollow Crypt, #9587)
@@ -289,18 +293,25 @@ def people_records(fid_of, people=None):
         out.append((b'OTFT', content_ids.own_id(edid), [
             (b'EDID', text(edid)), (b'INAM', b''.join(struct.pack('<I', fid_of(i)) for i in items))]))
     for edid, p in people['people'].items():
-        wears = content_ids.own_id(p['outfit']) if p['outfit'] in people['outfits'] else fid_of(p['outfit'])
-        carries = [(fid_of(item), n) for item, n in p['carries']]
+        # A creature wears and carries nothing of its own.
+        gear = 'outfit' in p
+        wears = gear and (content_ids.own_id(p['outfit']) if p['outfit'] in people['outfits'] else fid_of(p['outfit']))
+        carries = [(fid_of(item), n) for item, n in p.get('carries', [])]
+        if carries and not gear:
+            raise ValueError('%s carries things and wears no outfit' % edid)
+        made = MADE_AFTER if gear else MADE_AFTER | 0x0100
         pairs = [(b'EDID', text(edid)), (b'OBND', bytes(12)),
-                 (b'ACBS', struct.pack('<I10H', 0, 0, 0, 1, 0, 0, 100, 35, MADE_AFTER, 0, 0)),
-                 (b'TPLT', struct.pack('<I', fid_of(p['as']))), (b'RNAM', struct.pack('<I', 0x109C7C)),
-                 (b'COCT', struct.pack('<I', len(carries)))]
+                 (b'ACBS', struct.pack('<I10H', 0, 0, 0, 1, 0, 0, 100, 35, made, 0, 0)),
+                 (b'TPLT', struct.pack('<I', fid_of(p['as']))), (b'RNAM', struct.pack('<I', 0x109C7C))]
+        pairs += [(b'COCT', struct.pack('<I', len(carries)))] if carries else []
         pairs += [(b'CNTO', struct.pack('<Ii', *c)) for c in carries]
         pairs += [(b'AIDT', bytes.fromhex('0002320300000000000000000000000000000000')),
                   (b'CNAM', struct.pack('<I', 0x17008)), (b'FULL', text(p['name'])), (b'DATA', b''),
                   (b'DNAM', b'\5' * 18 + bytes(18) + bytes.fromhex('370025003100030000000000017e5400')),
                   (b'NAM5', b'\xff\0'), (b'NAM6', struct.pack('<f', 1)), (b'NAM7', struct.pack('<f', 50)),
-                  (b'NAM8', struct.pack('<I', 1)), (b'DOFT', struct.pack('<I', wears)), (b'QNAM', bytes(12))]
+                  (b'NAM8', struct.pack('<I', 1))]
+        pairs += [(b'DOFT', struct.pack('<I', wears))] if gear else []
+        pairs.append((b'QNAM', bytes(12)))
         out.append((b'NPC_', content_ids.own_id(edid), pairs))
     return out
 
@@ -361,8 +372,9 @@ def added_rows(table, added, fid_of):
     return out
 
 
-def added_things(place, rows, tier, cast, fid_of):
-    """One tier's added things: [(room, form id, tag, flags, data)]."""
+def added_things(place, rows, tier, cast, fid_of, cell_at=lambda room, pos: room):
+    """One tier's added things: [(the cell it stands in, form id, tag, flags,
+    data)]. cell_at(room, pos) is the cell of a worldspace room (Walked.cell_at)."""
     out, turn, bosses = [], -1, 0
     for r in rows:
         if 'stands' in r and r['stands'] != 'boss':
@@ -376,13 +388,13 @@ def added_things(place, rows, tier, cast, fid_of):
             if r['chest'] == 'end':
                 pairs = marked(pairs, BOSS_CHEST_TYPE)
             pairs, flags = cast.adjust(b'REFR', 0, pairs, what)
-            out.append((fid_of(r['room']), added_id(place, r, tier), b'REFR', flags, pack(pairs)))
+            out.append((cell_at(fid_of(r['room']), r['pos']), added_id(place, r, tier), b'REFR', flags, pack(pairs)))
             continue
         pairs = [(b'NAME', struct.pack('<I', cast.stands(r['stands'], bosses if r['stands'] == 'boss' else turn, what))), at]
         if r['stands'] == 'boss':
             bosses += 1
             pairs = marked(pairs, BOSS_TYPE)
-        out.append((fid_of(r['room']), added_id(place, r, tier), b'ACHR', 0, pack(pairs)))
+        out.append((cell_at(fid_of(r['room']), r['pos']), added_id(place, r, tier), b'ACHR', 0, pack(pairs)))
     return out
 
 
@@ -581,6 +593,7 @@ class Walked(object):
                     for t, b in pairs:
                         if t == b'NVMI':
                             self.nvmi[ours(struct.unpack_from('<I', b)[0])] = b
+        self.grid = grid
         # A world the table names that no master has is no worldspace room:
         # its cells and land are dropped (it is then an interior name, which
         # the rooms check reads as it always has).
@@ -618,6 +631,16 @@ class Walked(object):
     def cell_world(self):
         """{cell: its worldspace} for every cell of a worldspace room."""
         return dict((c, w) for w, cells in self.world_cells.items() for c in cells)
+
+    def cell_at(self, room, pos):
+        """The cell of a room a thing at pos stands in: a worldspace room's cell
+        of that square of ground, else the room."""
+        if room not in self.worlds:
+            return room
+        cell = self.grid.get((room, int(pos[0] // 4096), int(pos[1] // 4096)))
+        if cell is None:
+            raise ValueError('nothing of the worldspace %x lies at %d, %d' % (room, pos[0], pos[1]))
+        return cell
 
     def members(self, room):
         """The cells a room is: a worldspace room's cells, else the room."""
@@ -687,6 +710,12 @@ class Cast(object):
             raise ValueError('%s stands its boss up without naming it as bossRef and saying why' % place['name'])
         self.chest_ref = fid_of(chest['ref']) if chest else None
         self.chest_base = fid_of(chest['base']) if chest else None
+        # A chest Skyrim names a boss chest that is not the place's end chest.
+        self.plain = {}
+        for desc, row in sorted((place.get('plainChests') or {}).items()):
+            if not (row.get('base') and row.get('why')):
+                raise ValueError('%s makes %s a plain chest without its base and why' % (place['name'], desc))
+            self.plain[fid_of(desc)] = fid_of(row['base'])
         self.npcs, self.turn = npcs, 0
         self.shut = set()
         for desc, door in sorted((place.get('doorsFor') or {}).items()):
@@ -766,6 +795,8 @@ class Cast(object):
         fid: the masters' form id of the thing, which bossRef names."""
         if tag == b'REFR' and fid is not None and fid in self.shut:
             return shut(pairs), flags
+        if tag == b'REFR' and fid is not None and fid in self.plain:
+            return [(t, struct.pack('<I', self.plain[fid]) if t == b'NAME' else b) for t, b in pairs], flags
         if self.kinds_here is None and self.lock is None and not self.boss or fid is not None and fid in self.stays:
             return pairs, flags
         if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
@@ -1131,7 +1162,7 @@ def ways_in(w, rooms):
 
 def check_ways_in(place, w, fid_of):
     """The table's ways in and ways out are every door into the place, each
-    opening into the room it says; a way in also at the spot it says (#8101
+    opening into the room it says (a worldspace for any cell of it); a way in also at the spot it says (#8101
     enters a copy there). A way out offers no pick, so no spot is kept for it."""
     rooms = {m for c in place['cells'] for m in w.members(fid_of(c))}
     found = ways_in(w, rooms)
@@ -1145,7 +1176,9 @@ def check_ways_in(place, w, fid_of):
         raise ValueError('%s has the ways in %s, and the table names %s'
                          % (place['name'], ', '.join('%x' % f for f in sorted(found)),
                             ', '.join('%x' % f for f in sorted(named))))
-    for f, (room, at) in found.items():
+    world_of = w.cell_world()
+    for f, (cell, at) in found.items():
+        room = world_of.get(cell, cell)
         way = table.get(named[f]) or out_only[named[f]]
         if fid_of(way['room']) != room:
             raise ValueError('%s: door %s opens into %x, and the table says %s'
@@ -1179,6 +1212,10 @@ def originals(table, w, fid_of, cell_records, worlds_out=None, added=None):
             if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(place['bossChest']['ref']) in w.tels:
                 raise ValueError('%s names its boss chest as %s, which is no chest standing in its rooms'
                                  % (place['name'], place['bossChest']['ref']))
+        for desc in sorted(place.get('plainChests') or {}):
+            got = w.refs.get(fid_of(desc))
+            if got is None or got[1].tag != b'REFR' or got[2] not in {m for c in cells for m in w.members(c)} or fid_of(desc) in w.tels:
+                raise ValueError('%s makes %s a plain chest, which is no chest standing in its rooms' % (place['name'], desc))
         for desc in sorted(place.get('doorsFor') or {}):
             got = w.refs.get(fid_of(desc))
             if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(desc) not in w.tels:
@@ -1192,9 +1229,7 @@ def originals(table, w, fid_of, cell_records, worlds_out=None, added=None):
             got = override_ref(w, src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on, f)
             if got:
                 kids[cell].append((f, e.tag, got[0], got[1], child == 8))
-        for room, f, tag, flags, data in added_things(place, (added or {}).get(place['name'], ()), tier, cast, fid_of):
-            if room in w.worlds:
-                raise ValueError('%s is given a thing in a worldspace, which this does not stand' % place['name'])
+        for room, f, tag, flags, data in added_things(place, (added or {}).get(place['name'], ()), tier, cast, fid_of, w.cell_at):
             kids[room].append((f, tag, flags, data, False))
         rooms += [(c, kids[c]) for c in cells if c not in w.worlds and kids[c]]
         # A worldspace room's things its lowest tier changes are written over
@@ -1487,9 +1522,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         for f, tag, cell, child, flags, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
             kids[moved[cell]].append((moved[f], tag, flags, data, child == 8))
         cast = Cast(table, place, tier, w.npcs, fid_of)
-        for room, f, tag, flags, data in added_things(place, given.get(place['name'], ()), tier, cast, fid_of):
-            if room in w.worlds:
-                raise ValueError('%s is given a thing in a worldspace, which this does not stand' % place['name'])
+        for room, f, tag, flags, data in added_things(place, given.get(place['name'], ()), tier, cast, fid_of, w.cell_at):
             kids[moved[room]].append((f, tag, flags, data, False))
         for c, to in cellmap.items():
             if c in w.worlds:

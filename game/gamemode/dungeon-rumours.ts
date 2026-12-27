@@ -95,9 +95,11 @@
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
     (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
-    for (var door in doors) {
-      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
-      var id = 0, pos = null, where = '';
+    // Its ways in as the tier table names them, then every door the door table
+    // leads into it: a place that is a worldspace has none there (#9579).
+    var ways = Object.keys(place.waysIn || {}).concat(Object.keys(doors).filter(function (d) { return rooms[lower(doors[d])]; }));
+    for (var w = 0; w < ways.length; w++) {
+      var door = ways[w], id = 0, pos = null, where = '';
       try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
       if (!id) continue;
       try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }

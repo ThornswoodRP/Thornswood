@@ -95,6 +95,8 @@ also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
 tier 4 only (#9928). White River Watch offers tiers 1 to 3 inside the
 cave. The bandits outside belong to the camp and count separately (#9578).
+Bloated Man's Grotto offers tiers 2 to 4 (#9579). It lies under the open
+sky, so its rooms are a worldspace, and each tier has a copy of all of it.
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -179,6 +181,13 @@ and ancient nord weapons at tier 3. Two deserter leaders guard its end chest
 at tier 2, and a lieutenant and a sergeant at tier 3; both must fall before it opens.
 Its tier 1 end chest has a Novice lock and opens with nobody beaten. Who
 they are is in `game/data/dungeon-people.json`.
+
+Bloated Man's Grotto is a hunting ground of Hircine's (#9579), by the
+designer's list. Tier 2 has five wolves and an alpha wolf. Tier 3 has four
+wolves, a spriggan and a hunting werewolf. Tier 4 has feral werewolves, one
+of them guarding the end chest with a spriggan. Only silver leaves a wound
+on a werewolf that does not heal ([Werewolves](#werewolves)). A Hunter
+dresses the alpha wolf as they dress any wolf.
 
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
 Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
@@ -333,6 +342,18 @@ gives those and no tome or burial piece. White River Watch is the first:
 The things are a skull, an iron dagger, lockpicks and what that tier's
 deserters wear, no two alike on one body. The tier 3 lieutenant also
 carries the ledger [The broken oath](quests.md#dungeon-work) pays more for.
+
+Bloated Man's Grotto (#9579) pays like this, and half of what its chests
+hold is hunting goods: pelts, leather, arrows and, at tier 4, silver ingots:
+
+| Tier | Urn gold | Chest gold | End chest gold | End chest gear | A rare piece |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2 to 4 | 5 to 10 | 11 to 25 | leather or scaled armour, or a steel weapon | 5 in 100, a silver weapon |
+| 3 | 4 to 6 | 5 to 10 | 25 to 50 | leather or scaled armour, or a silver weapon | None |
+| 4 | 10 to 25 | 30 to 60 | 70 to 150 | light or steel armour, and a silver weapon | 33 in 100: a spell tome, a silver ingot or a greater soul gem |
+
+A werewolf there has its pelt and a piece of hunting gear on it, and a
+spriggan its sap.
 
 ### The end chest and its boss
 

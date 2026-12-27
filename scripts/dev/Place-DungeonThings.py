@@ -24,8 +24,9 @@ HOW MANY.
     many a place holds in a tier (holds in the table), the tier is filled to
     the middle of that instead, its bosses counted with them.
   - A place with no end chest gets one, in every tier, in the chamber
-    farthest from its way in (or beside its boss, where it has one), and a
-    boss beside it in the tiers whose row in the tier table has one.
+    farthest from its way in (or beside its boss, where it has one). A place
+    where Skyrim marks nobody as its boss gets one beside the end chest in the
+    tiers whose row in the tier table has one.
   - A place with fewer than CHESTS containers that pay gets ordinary chests
     until it has that many, in the chambers between the way in and the end.
 
@@ -130,7 +131,8 @@ class Mesh(object):
     def __init__(self, w, room):
         self.v, self.t, self.links, at = [], [], [], {}
         bodies = []
-        for f in sorted(f for f, c in w.navm_cell.items() if c == room):
+        mine = set(w.members(room))
+        for f in sorted(f for f, c in w.navm_cell.items() if c in mine):
             src, e = w.navms[f]
             nv = dict(DC.subrecords(src.data(e)))[b'NVNM']
             verts, tris, outs = self.read(nv)
@@ -229,7 +231,7 @@ class Room(object):
     def __init__(self, w, room, bases):
         self.room, self.mesh = room, Mesh(w, room)
         self.things, self.doors, self.solid = [], [], []
-        for f in w.by_cell[room]:
+        for f in (f for c in w.members(room) for f in w.by_cell[c]):
             if f not in w.refs:
                 continue
             src, e, _, _ = w.refs[f]
@@ -290,7 +292,8 @@ def chambers(spots):
 class Place(object):
     def __init__(self, w, table, place, bases, keep, added):
         self.w, self.place, self.bases = w, place, bases
-        self.cells = [c for c in (fid_of(c) for c in place['cells']) if c not in w.worlds]
+        self.cells = [fid_of(c) for c in place['cells']]
+        self.room_of = {m: c for c in self.cells for m in w.members(c)}
         self.rooms = {c: Room(w, c, bases) for c in self.cells}
         self.rooms = {c: r for c, r in self.rooms.items() if r.mesh.t}
         self.enemies, self.kept = [], collections.Counter()
@@ -301,12 +304,12 @@ class Place(object):
         mine = {DC.added_id(place, r, t) for r in added for t in r['tiers']}
         seen = {}
         stays = {d.lower() for d in place.get('stays') or {}}
-        listed = {(row.get('cell') or '').lower() for row in keep}
+        listed = {(row.get('world') or row.get('cell') or '').lower() for row in keep}
         young = [int(t) for t, c in (place.get('copies') or {}).items()
                  if not listed & {b.lower() for b in c['cells'].values()}]
         for row in keep:
-            cell = fid_of(row['cell']) if row.get('cell') and row['cell'].split(':')[1].lower() in (
-                [m.lower() for m in MASTERS + [CONTENT]]) else None
+            at = row.get('world') or row.get('cell')
+            cell = fid_of(at) if at and at.split(':')[1].lower() in [m.lower() for m in MASTERS + [CONTENT]] else None
             if cell in own:
                 tier, room = own[cell], cell
             elif cell in copy_of:
@@ -324,7 +327,7 @@ class Place(object):
         self.enemies = [seen[k] for k in sorted(seen)]
         self.pays, self.end = 0, None
         for c in self.cells:
-            for f in w.by_cell[c]:
+            for f in (f for m in w.members(c) for f in w.by_cell[m]):
                 if f not in w.refs or w.refs[f][1].tag not in (b'REFR', b'ACHR'):
                     continue
                 pairs = w.pairs(w.refs[f][0], w.refs[f][1])
@@ -334,9 +337,10 @@ class Place(object):
                 tag, edid, _ = bases.get(struct.unpack('<I', pairs[b'NAME'])[0], (b'', '', None))
                 if tag == b'CONT' and LOOT.search(edid.replace('Burnt', '')) and not NOT_LOOT.search(edid.replace('Knapsack', '')):
                     self.pays += 1
-                    if 'boss' in edid.lower():
+                    if 'boss' in edid.lower() and desc_of(f) not in (place.get('plainChests') or {}):
                         self.end = (c, pos)
-                if w.refs[f][1].tag == b'ACHR' and (DC.BOSS_TYPE in kinds or desc_of(f) == place.get('bossRef')):
+                if w.refs[f][1].tag == b'ACHR' and (DC.BOSS_TYPE in kinds or desc_of(f) == place.get('bossRef')) \
+                        and desc_of(f).lower() not in stays:
                     self.boss_at = (c, pos)
         if place.get('bossChest'):
             self.end = (self.cells[0], (0, 0, 0))
@@ -350,15 +354,16 @@ class Place(object):
         if not entry:
             # A place its lowest tier alone offers has no ways in on the table:
             # any door from outside into it will do.
-            for room, at in DC.ways_in(self.w, set(self.cells)).values():
-                entry[room].append((0.0, struct.unpack('<6f', at)[:3]))
+            for room, at in DC.ways_in(self.w, set(self.room_of)).values():
+                entry[self.room_of[room]].append((0.0, struct.unpack('<6f', at)[:3]))
         far, todo = {}, sorted((d, r, p) for r, ps in entry.items() for d, p in ps)
         doors = collections.defaultdict(list)
         for f, (to, tel, cell) in self.w.tels.items():
-            if cell in self.rooms and to in self.w.refs and self.w.refs[to][2] in self.rooms:
+            here, there = self.room_of.get(cell), self.room_of.get(self.w.refs[to][2]) if to in self.w.refs else None
+            if here in self.rooms and there in self.rooms:
                 src, e, _, _ = self.w.refs[f]
                 at = struct.unpack_from('<3f', dict(self.w.pairs(src, e))[b'DATA'])
-                doors[cell].append((at, self.w.refs[to][2], struct.unpack_from('<3f', tel, 4)))
+                doors[here].append((at, there, struct.unpack_from('<3f', tel, 4)))
         self.landings = collections.defaultdict(list)
         for r, ps in entry.items():
             self.landings[r] += [p for _, p in ps]
@@ -503,6 +508,7 @@ def place_things(p, table, theme, have):
 
     # The end chest and its boss.
     ended = any(r.get('chest') == 'end' for r in have)
+    beside = p.end if p.end and not place.get('bossChest') else None
     if not p.end and not ended:
         order = sorted(groups, key=lambda g: -g['far'])
         if p.boss_at and p.boss_at[0] in p.rooms:
@@ -511,20 +517,22 @@ def place_things(p, table, theme, have):
             got = spot_for_chest(p, g['room'], g['middle'], slug, taken, g['spread'], True)
             if got:
                 row('end', g['room'], got[0], got[1], tiers, chest='end', base='%s:Skyrim.esm' % end)
-                if bosses and not p.boss_at:
-                    # A boss row may name others that stand beside the first.
-                    side = {t: 1 + len(place['bosses'][str(t)].get('with', [])) for t in bosses}
-                    for n in range(max(side.values())):
-                        name = slug + ' boss' + (' %d' % n if n else '')
-                        at = spot_for_enemy(p, g['room'], got[0], name, taken, BOSS_CLEAR, 900) or \
-                            spot_for_enemy(p, g['room'], got[0], name, taken, ENEMY_CLEAR, 900)
-                        if not at:
-                            raise ValueError('%s has no room for its bosses beside its end chest' % place['name'])
-                        row('boss', g['room'], at, facing(at, p.landings[g['room']] or [got[0]]),
-                            [t for t in bosses if n < side[t]], stands='boss')
+                beside = (g['room'], got[0])
                 break
         else:
             raise ValueError('%s has no wall its end chest fits against' % place['name'])
+    if bosses and not p.boss_at and beside and not any(r.get('stands') == 'boss' for r in have):
+        # A boss row may name others that stand beside the first.
+        room, chest_at = beside
+        side = {t: 1 + len(place['bosses'][str(t)].get('with', [])) for t in bosses}
+        for n in range(max(side.values())):
+            name = slug + ' boss' + (' %d' % n if n else '')
+            at = spot_for_enemy(p, room, chest_at, name, taken, BOSS_CLEAR, 900) or \
+                spot_for_enemy(p, room, chest_at, name, taken, ENEMY_CLEAR, 900)
+            if not at:
+                raise ValueError('%s has no room for its bosses beside its end chest' % place['name'])
+            row('boss', room, at, facing(at, p.landings[room] or [chest_at]),
+                [t for t in bosses if n < side[t]], stands='boss')
 
     # Ordinary chests, spread over the chambers before the end.
     lacks = CHESTS - p.pays - sum(1 for r in out if r.get('chest'))
