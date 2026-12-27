@@ -666,9 +666,8 @@ a guild trader gives it ([Quests](quests.md)).
 
 Three of them lie on a pressure pedestal, and taking the claw sets it
 off, as in Skyrim. In Valthume four flamethrowers fire. In Dead Men's
-Respite and Forelhost the gate further on opens for everybody, and stays
-open until the server restarts. After that, somebody who already has the
-claw opens it again by pressing the claw where it lies.
+Respite and Forelhost the gate further on opens for everybody and stays
+open, after a server restart too.
 
 Some single levers open a hidden way the same way, run by the server for
 everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and

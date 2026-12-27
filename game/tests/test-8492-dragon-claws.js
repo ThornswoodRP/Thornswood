@@ -13,7 +13,7 @@
 //   P  a press: the claw once for each character, only within reach, and any
 //      other thing left alone;
 //   G  the pedestal: its gate opens at the first press of somebody who has the
-//      claw, never twice, and in a tier copy it is the copy's own pedestal; a
+//      claw, never twice, a restart between or not, and in a tier copy it is the copy's own pedestal; a
 //      pedestal with traps and no gate goes off once for each claw taken.
 //
 //     node game/tests/test-8492-dragon-claws.js
@@ -98,6 +98,8 @@ function newWorld() {
     get: (id, key) => { if (!w.refs[id]) { throw new Error('no form ' + id.toString(16)); } return w.refs[id][key]; },
     place: (base) => { const id = w.next++; w.refs[id] = { baseDesc: descOf(base), worldOrCellDesc: '3c:Skyrim.esm', pos: [0, 0, 0], angle: [0, 0, 0] }; return id; },
     getNeighborsByPosition: (cell) => Object.keys(w.refs).map(Number).filter((id) => w.refs[id].worldOrCellDesc === cell),
+    set: (id, key, value) => { w.refs[id][key] = value; },
+    makeProperty: () => {},
     callPapyrusFunction: (how, type, fn, self, args) => {
       const id = self.desc.includes(':') ? idOf(self.desc) : 0xff000000 + parseInt(self.desc, 16), me = w.refs[id];
       if (fn === 'SetAngle') { me.angle = args.slice(0, 3); return; }
@@ -195,12 +197,16 @@ yes('G2 taking the ruby claw activates its pedestal\'s children, once, and says 
   w.activated[0].id === idOf(CLAWS.ruby.pedestal) && w.activated[0].childrenOnly === true && /gate grinds open/.test(w.said[w.said.length - 1]));
 press('bob', 'claw:ruby'); press('ann', 'claw:ruby');
 yes('G3 nobody\'s later press touches the open gate', w.activated.length === 1 && !/gate/.test(w.said[w.said.length - 1]));
-run = boot(w, { __thornswoodClawGates: run.box.__thornswoodClawGates });
-press('ann', 'claw:ruby');
-yes('G4 nor after the gamemode reloads', w.activated.length === 1);
 run = boot(w);
 press('ann', 'claw:ruby');
-yes('G5 after a restart the gate is shut, and somebody who has the claw already opens it', w.activated.length === 2);
+yes('G4 nor after a restart, which keeps the gate open: a second activation would shut it', w.activated.length === 1);
+// A server whose claw was taken before anybody's press could open the gate.
+const had = newWorld();
+had.taken.ann = { rubyClaw: true };
+run = boot(had);
+run.claws.pressed('ann', had.saved['claw:ruby'], refOf(had, 'claw:ruby').baseDesc);
+yes('G5 somebody who has the claw already opens a gate that is still shut', had.activated.length === 1);
+run = boot(w);
 w.activated = [];
 const copies = COPIES.filter((c) => c.key === 'ruby');
 copies.forEach((c) => { press('ann', 'claw:ruby:' + c.tier); press('ann', 'claw:ruby:' + c.tier); });

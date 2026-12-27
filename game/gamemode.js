@@ -53438,10 +53438,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   could pass either gate. An activator never comes off, so the server
   activates the pedestal's children itself when somebody takes the claw.
 
-  A gate that a claw has opened stays open for the life of the server, like a
-  puzzle's (dungeon-puzzles.ts). After a restart it is shut again, and
-  somebody who already has the claw opens it by pressing where the claw lies:
-  the first press of anybody who has it, not only the press that gives it.
+  A gate that a claw has opened stays open, after a restart too: the engine
+  saves what a gate's own script holds, and the gate stands open again when
+  somebody comes near. So the server keeps beside it, on the pedestal, that its
+  gate was opened. Activating the gate again would shut it: Forelhost's poles
+  turn round with every activation. The gate opens at the first press of
+  anybody who has the claw, not only the press that gives it.
 
   DRAGON_CLAWS (scripted-activators.ts) names, for each: claw, the item given;
   base, what lies there; kept, the field of the quest record that says it was
@@ -53458,10 +53460,14 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
   function hex(id) { return (Number(id) >>> 0).toString(16); }
 
-  // Pedestal reference -> true once its gate is open. Kept over a reload of
-  // the gamemode, as the gate is.
-  var gates = g.__thornswoodClawGates || {};
-  g.__thornswoodClawGates = gates;
+  // On a pedestal: true once its gate was opened. Saved with the pedestal, as
+  // the gate's own script is with the gate.
+  var OPENED = 'thornswoodClawGateOpened';
+  try {
+    mp.makeProperty(OPENED, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) {
+    // Made already by an earlier load of the gamemode; making it twice throws.
+  }
 
   /* The tier copies of a claw's room: [{tier, cell, beside}], in the tiers' order. */
   function copiesOf(row) {
@@ -53534,13 +53540,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       plog('the', row.name, hex(clawRef), 'has no pedestal in its room, so nothing was set off');
       return false;
     }
-    if (row.gate && gates[pedestal]) { return false; }
+    if (row.gate && mp.get(pedestal, OPENED) === true) { return false; }
     // Its children only (abDefaultProcessingOnly): the pedestal's own script
     // waits for something to leave it.
     mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
       { type: 'form', desc: mp.getDescFromId(pedestal) },
       [{ type: 'form', desc: mp.getDescFromId(clawRef) }, true]);
-    if (row.gate) { gates[pedestal] = true; }
+    if (row.gate) { mp.set(pedestal, OPENED, true); }
     plog('the', row.name, 'set off its pedestal', hex(pedestal));
     return true;
   }
