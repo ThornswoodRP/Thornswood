@@ -10104,6 +10104,14 @@
     guard, and the json lists every script that sends anybody to jail or adds
     gold by itself, and why none of them can run.
 
+    WHAT THE FLAGS DO NOT DO (#10415). The game asks them in one check, and
+    trespass (breaking a lock in front of somebody is one) and murder never
+    make it, so with all seven set those two were still charged. What takes
+    the bounty away is the engine (NoBounty.cpp in the fork's
+    skyrim-platform): no crime is charged and no bounty can be stored. The
+    flags stay for what else they decide: a theft, a blow or a picked pocket
+    that a faction ignores is not reported to it at all.
+
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
     and before that no crime can be committed. Each one is read back and the

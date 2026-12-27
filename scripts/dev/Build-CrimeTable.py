@@ -30,7 +30,9 @@ seventh, "do not report crimes against members", covers a crime against the
 faction's own people, which the six do not (#6718: a theft in Belethor's was
 still charged while all six were set). game/plugins/thornswood-front.js sets
 all seven on every faction this lists, when a game is loaded; the json names
-the six, and lacks says which of them each record did not already set.
+the six, and lacks says which of them each record did not already set. The game
+never asks the flags about trespass or murder (#10415), so the bounty itself is
+off in the engine: NoBounty.cpp in the fork's skyrim-platform.
 
 ESCAPE has no ignore flag. The game adds it only when somebody it has jailed
 leaves before serving the time, and the game jails nobody here: no NPC guard is
