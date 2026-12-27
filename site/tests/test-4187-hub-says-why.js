@@ -98,7 +98,7 @@ const LINKED = [{ id: BJORN, name: 'Bjorn', profiles: [] }];
   yes('B2 and what the status means only when the site said nothing', /signed out/.test(b.id('boxsaid').textContent));
 
   const ROW = { id: 'i1', kind: 'bug', title: 'a stuck door', state: 'new', at: 1 };
-  const inbox = (reply) => refusal({ path: '/inbox', data: { inbox: [ROW] }, route: '/api/inbox', reply, press: (x) => x.press('[data-dismiss="i1"]') });
+  const inbox = (reply) => refusal({ path: '/inbox', data: { inbox: [ROW] }, route: '/api/inbox', reply, press: (x) => x.press('[data-done="i1"]') });
   b = await inbox(refused(403, 'admins only'));
   yes('C1 an inbox button refused 403 says admins only (' + b.spoken() + ')', b.spoken() === 'Not saved: a stuck door. Admins only.');
   b = await inbox(refused(401));
@@ -112,7 +112,7 @@ const LINKED = [{ id: BJORN, name: 'Bjorn', profiles: [] }];
     for (const [reply, want] of [[refused(403, 'admins only'), 'Not saved: Admins only.'], ['down', 'Not saved: Could not reach the site.']]) {
       b = await refusal({ path: '/sessions', data: { sessions: [CRASH] }, route, reply,
         answer: (p) => (/^\/api\/session-logs/.test(p) ? { status: 200, body: { session: 'a1', sent: { who: BJORN, at: 2, bytes: 1 }, client: {}, server: [], chat: [] } } : undefined),
-        press: async (x) => { x.press('[data-logs="a1"]'); await x.settle(); x.press(button); } });
+        press: async (x) => { x.press('[data-person="' + BJORN + '"]'); x.press('[data-logs="a1"]'); await x.settle(); x.press(button); } });
       yes('C6 ' + what + ' names why (' + b.id('logsaid').textContent + ')', b.id('logsaid').textContent === want);
     }
   }

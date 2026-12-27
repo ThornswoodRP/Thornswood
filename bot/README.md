@@ -67,7 +67,7 @@ playtest application is approved, opens everything else that is not staff.
 The bot posts its message in `#rules` and reacts to it itself, so there is
 something to press. Adding the reaction gives Member and taking it off takes
 Member off; each goes to the site's record of who accepted the rules against
-the Discord id, with a line in the staff inbox. A reaction added or taken off
+the Discord id, with a line on the staff inbox's Done tab. A reaction added or taken off
 while the bot was down reaches no event, so every start reads who has
 reacted and sets Member to match: given to everybody who reacted, taken from
 everybody else who holds it, apart from Playtesters and staff, whose own
@@ -436,6 +436,16 @@ into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
 `bot\tests\test-5505-report-issue-private.py` that nothing of who or where
 reaches the issue.
 
+**The hub's inbox follows the ticket or the issue** (Patrick, 23 Dec,
+#10140). A ticket's row holds its thread and a problem's row its issue.
+`watch_inbox` (`bot_inbox.py`) looks at the threads every minute and at the
+issues every `KNOWN_ISSUES_EVERY` seconds, and tells the site which opened or
+closed, so closing either marks its row done and opening it again puts the
+row back. A ticket Discord put away by itself after a quiet week was not
+closed by anybody, so its row stays new.
+`bot\tests\test-10140-inbox-done.py` holds the bot's half and
+`site\tests\test-10140-inbox-done.js` the site's.
+
 **Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
 nothing read these two forums: every suggestion and finding posted there
 reached the board only when somebody copied it by hand, and no post was told
@@ -553,6 +563,18 @@ confirmed message IDs in `data\report-posts.json` and
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
 
+Copies made before #6803 had no saved message ID. Once per source, the first
+time a watcher reads that source whole, it reads the staff channel for its
+own posts before 25 Nov 2026 at 09:53:11 UTC, when #6803 merged. A post
+must have the source's heading and no receipt or copy reference (#4308).
+Unreadable or ambiguous posts are left alone and the scan stays incomplete.
+A copy of a row still held is written into the index as
+`old:<source>:<message id>` and goes when that row goes; one whose row is
+gone is deleted then. Every other post is left alone and counted in
+`bot.log`. `data\report-copies-looked.json` and
+`data\moderation-copies-looked.json` mark the look done, and only when
+nothing failed; otherwise it runs again at the next start.
+
 Before sending, each watcher saves a pending attempt with an opaque copy
 reference. That reference is the small footer on the staff message, without
 account or report IDs. A failed receipt save or an uncertain network answer
@@ -600,7 +622,7 @@ sender in front and no pings, adds `notice: pin` to pin its first message,
 and `notice: take back` deletes what it became. A line holding only
 `<!-- next message -->` starts another message, each under 2,000
 characters, and a message may start with one site picture,
-`![its description](https://thornswood.net/news-<name>.png)` as
+`[its description](https://thornswood.net/news-<name>.png)` as
 docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
 description, which screen readers read out, and waits until the site serves
 it. This is how the team posts a changelog, a flyer with its text or a
@@ -642,7 +664,7 @@ two different servers stitched together.
 | Content Creator | Thornswood's own social media and content |
 | Support | Answers help tickets and playtest applications, and gives Playtester |
 | Clanker | Every bot in the server, shown in a group of its own under staff. A build gives it to each bot, those added later too |
-| Jarl of *hold* | Holds that hold. Ten of them, one each: the nine holds and Raven Rock |
+| Jarl of *hold*, Councilor of Raven Rock | Holds that hold. Ten of them, one each: the nine holds and Raven Rock, which a councilor leads |
 | *Faction* Leader | Leads that faction, one for each of the sixteen |
 | Server Booster | Boosted the server. Discord's own role, never made here |
 | Patreon | Patreon gives and takes it, never made here |
@@ -713,7 +735,11 @@ Jarl, the Court, the Steward and the Guards of each hold from them and
 nothing else. The builder never deletes any of them (KEEP). The running bot
 makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
-the token at a prompt. In the game the office is held by one character of the
+the token at a prompt. It keeps each one's id in `data\office-roles.json`, so
+one that somebody renamed in Discord is not taken for missing: no second one
+is made, and the staff channel is told once which name the game reads. A new
+name goes in the plan, with the old one in `ROLE_WAS`: a build renames the
+role, and takes off an empty one left under the old name. In the game the office is held by one character of the
 account: the one named there, or the one its holder chooses on the Office page
 of the Esc menu.
 
@@ -731,7 +757,7 @@ Staff ending a claim or setting or taking off the rent at a building's door
 `test-2551-hold-offices.py` holds the roles and the staff channel's lines, and
 `test-role-panels-down.py` the old buttons coming down.
 
-Twenty hold roles, a Jarl and a Citizen role for each of the nine holds and
+Twenty hold roles, a seat and a Citizen role for each of the nine holds and
 Raven Rock, sounds like a lot for a small server. Discord only shows a
 hoisted group in the member list when somebody in it is online, so the empty
 ones stay invisible until they are not.

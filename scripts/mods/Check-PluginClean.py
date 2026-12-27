@@ -35,6 +35,13 @@ WHAT IT CHECKS
                 never delete: they take a record out of the file, or mark a
                 master's reference initially disabled (Build-LastPlugin.py).
 
+  Projectiles   A placed projectile (PGRE and its kin: Skyrim's rune traps)
+                in a plugin that is no master file. The game runs one from
+                the start, wherever the person is, and it closed the game a
+                second after anybody came in (#10157). Both writers run this
+                over the plugin they made, before they keep it (check_build),
+                so none can be built. --no-masters leaves it out.
+
   Identical     With the masters: every record that overrides one, held to
   to master     the version it overrides, the last of the plugin's own
                 masters that has it, the way SSEEdit's Quick Auto Clean loads
@@ -150,6 +157,7 @@ DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 # last plugin and the tables reads, held there to each plugin's bytes.
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 
+MASTER = 0x01
 COMPRESSED = 0x00040000
 DELETED = 0x20
 LOCALISED = 0x80
@@ -159,6 +167,9 @@ LIGHT = 0x200
 # reference.
 PLACED = {b'REFR', b'ACHR', b'PGRE', b'PMIS', b'PARW', b'PBAR', b'PBEA', b'PCON',
           b'PFLA', b'PHZD', b'NAVM'}
+
+# The placed projectiles among them. Only a master file may place one (#10157).
+PROJECTILES = {b'PGRE', b'PMIS', b'PARW', b'PBAR', b'PBEA', b'PCON', b'PFLA'}
 
 # The fields that name another record, by record type: (subrecord, offsets of
 # form ids inside it, or None for a list of form ids that fills it).
@@ -566,6 +577,15 @@ def check_file(p):
     return faults, deleted
 
 
+def check_projectiles(p):
+    """The placed projectiles of a plugin that is no master file (#10157)."""
+    if p.hflags & MASTER:
+        return []
+    return ['%s %08X is a placed projectile, which the game runs wherever the person is and closes on, '
+            'in a plugin that is no master file' % (r.tag.decode('latin1'), r.fid)
+            for r in p.records if r.tag in PROJECTILES]
+
+
 def load_masters(p, data_dir, read):
     """The plugin's masters, read, in its own order, and what stopped any of
     them being read. read holds the masters already read, by name, so a
@@ -773,6 +793,7 @@ def check_one(name, args, strings, read, candidate=None, order=None):
     itm = None
     notes, untold = [], []
     if not args.no_masters:
+        faults += check_projectiles(p)
         masters, missing = load_masters(p, args.data, read)
         if missing:
             report('COULD NOT CHECK against the masters', missing)

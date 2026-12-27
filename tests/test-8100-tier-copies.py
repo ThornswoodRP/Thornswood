@@ -256,7 +256,8 @@ class TheTable(unittest.TestCase):
         self.assertEqual(sb['tiers'], [1, 2, 3, 4])
         self.assertEqual([sb['copies'][k]['first'] for k in ('2', '3', '4')], ['214000', '320000', '324000'])
         others = [int(c['first'], 16) for p in real['places'] if p is not sb for c in p['copies'].values()]
-        self.assertLess(max(others), 0x320000)
+        self.assertNotIn(0x320000, others)
+        self.assertNotIn(0x324000, others)
         # The room holds three Forsworn and its hagraven. A kind the tier lists
         # keeps its people, so the Forsworn give way to the designer's ghosts
         # and necromancers above tier 2; the hagraven stands as the boss.
@@ -264,7 +265,23 @@ class TheTable(unittest.TestCase):
         self.assertEqual(sb['enemies']['4'], ['warlock', 'ghost'])
         self.assertEqual({k: v['base'] for k, v in sb['bosses'].items()},
                          {'2': '23ab0:Skyrim.esm', '3': '23ab0:Skyrim.esm', '4': '23ab0:Skyrim.esm'})
-        self.assertEqual(DC.end(real), 0x328000)
+
+    def test_dustmans_cairn_keeps_the_designers_tiers_and_its_legend_is_a_tier_5_copy(self):
+        # #9587, Patrick's "Both" on the page, 23 Dec 2026: the designer's
+        # tiers 1 to 3 stay, open to everybody, and the faction's Legend is the
+        # tier 5 copy. Its tiers 2 and 3 take the two slots left free when the
+        # place was a Legend only, and tier 5 the next past every copy, so no
+        # copy already made moves.
+        real = DC.load()
+        dc = [p for p in real['places'] if p['name'] == "Dustman's Cairn"][0]
+        self.assertEqual(dc['tiers'], [1, 2, 3, 5])
+        self.assertEqual(dc['factions'], ['Companions', 'Silver Hand'])
+        self.assertEqual([dc['copies'][k]['first'] for k in ('2', '3', '5')], ['258000', '25c000', '328000'])
+        self.assertEqual(dc['copies']['5']['cells'], {'1528c:Skyrim.esm': '328000:Thornswood-Content.esp',
+                                                      '2a03a:Skyrim.esm': '328001:Thornswood-Content.esp'})
+        firsts = [int(c['first'], 16) for p in real['places'] for c in p['copies'].values()]
+        self.assertEqual(len(firsts), len(set(firsts)))
+        self.assertEqual(DC.end(real), 0x32c000)
 
     def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
         # #9587: a tier added to a place after copies of later places were
@@ -645,6 +662,30 @@ class TheWorldspaceRoom(unittest.TestCase):
         rnam = dict(fields(wdata))[b'RNAM']
         self.assertEqual(struct.unpack_from('<I', rnam, 8)[0], 0x520000d)
 
+    def test_a_rune_trap_is_left_out_and_nothing_else_moves(self):
+        # #10157: a placed projectile (PGRE) in this plugin closes the game on
+        # everybody. It stands first of the Chasm's things, so its empty id
+        # shows that the others keep the ones they would have beside it.
+        here = (self.CHASM, self.OPEN_CELL, 9, None, None)
+        files = self.files()
+        files['Skyrim.esm'].append(Entry(b'PGRE', 0x5ff, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'DATA', b'\x00' * 24), here))
+        files['Skyrim.esm'].append(Entry(b'PHZD', 0x5fe, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'DATA', b'\x00' * 24), here))
+        with mock.patch.object(TheWorldspaceRoom, 'files', lambda _: files):
+            cells, _, _ = self.build()
+            placed = [(k[0], k[1]) for _, kids in cells for k in kids]
+            for x in self.worlds:
+                if x[0] == 'copy':
+                    placed += [(k[0], k[1]) for c in x[2] for k in c[2]]
+            self.assertEqual({t for _, t in placed} & set(DC.PROJECTILES), set())
+            got = dict(placed)
+            self.assertEqual(got[0x5200007], b'PHZD')     # 0x5fe
+            self.assertNotIn(0x5200008, got)              # 0x5ff, the rune's own id, empty
+            self.assertEqual(got[0x5200009], b'REFR')     # 0x600
+            files['Skyrim.esm'].append(Entry(b'REFR', 0x652, sub(b'NAME', struct.pack('<I', 0x44))
+                                             + sub(b'XESP', struct.pack('<II', 0x5ff, 0)), here))
+            with self.assertRaisesRegex(ValueError, 'names 5ff, a placed projectile'):
+                self.build()
+
     def test_its_doors_lead_within_the_tier(self):
         cells, _, _ = self.build()
         _, _, wcells = self.copy(0x5204002)
@@ -907,6 +948,33 @@ class TheCast(unittest.TestCase):
         self.assertEqual(kids[0x705][1], 0)
         self.assertEqual(struct.unpack_from('<I', kids[0x705][2][b'NAME'])[0], 0x640)
         self.assertEqual(kids[0x710][2][b'XLOC'], struct.pack('<B3xIB3x8x', 75, 0, 0))
+
+    def test_a_boss_off_by_its_enable_parent_is_switched_on_as_one_off_by_its_flag_is(self):
+        # Dead Men's Respite's boss carries no flag of its own: it follows a
+        # marker that starts off until a quest, so no tier had a boss standing.
+        boss = [i for i, x in enumerate(CAST_FILES['Skyrim.esm']) if x.fid == 0x703][0]
+        saved = list(CAST_FILES['Skyrim.esm'])
+
+        def tier_2(parent_flags, how):
+            CAST_FILES['Skyrim.esm'][:] = [x for x in saved if x.fid != 0x705]
+            CAST_FILES['Skyrim.esm'][boss] = actor(0x703, 0x603, types(DC.BOSS_TYPE) +
+                                                   sub(b'XESP', struct.pack('<II', 0x720, how)))
+            CAST_FILES['Skyrim.esm'].append(Entry(b'REFR', 0x720, sub(b'NAME', struct.pack('<I', 0x32)),
+                                                  (None, 0x100, 8, None, None), flags=parent_flags))
+            try:
+                cells, _, _ = cast_build()
+            finally:
+                CAST_FILES['Skyrim.esm'][:] = saved
+            kids = [(flags, dict(fields(d))) for (c, _, _), ks in cells if c == 0x5200000
+                    for _, tag, flags, d, _ in ks if tag == b'ACHR']
+            return [k for k in kids if b'XLRT' in k[1]]
+        for parent_flags, how, stood_up in ((DC.INITIALLY_DISABLED, 0, True), (0, 1, True),
+                                            (0, 0, False), (DC.INITIALLY_DISABLED, 1, False)):
+            with self.subTest(parent=parent_flags, opposite=how):
+                (flags, got), = tier_2(parent_flags, how)
+                self.assertEqual(flags & DC.INITIALLY_DISABLED, 0)
+                self.assertEqual(b'XESP' not in got, stood_up)
+                self.assertEqual(struct.unpack_from('<I', got[b'NAME'])[0], 0x640)
 
     def test_a_boss_skyrim_does_not_mark_is_marked_and_takes_the_tiers_boss_from_tier_2(self):
         # Kilkreath's Malkoran carries no Boss mark: bossRef names him.
@@ -1503,6 +1571,24 @@ class TheCatalogue(unittest.TestCase):
         self.assertEqual(rooms['83559:skyrim.esm'], 1)             # Labyrinthian, as Skyrim has it
         self.assertEqual(rooms['2f8000:thornswood-content.esp'], 5)  # and its Legend copy
         self.assertIn(5, self.pop.TIERS)
+
+    def test_bronze_water_cave_has_one_troll_and_keeps_both_skeletons(self):
+        # Exercise the builder itself, including on a gate with pre-change tables.
+        rows = []
+        for tier, cell, refs, base, species in (
+                (1, '54226:Skyrim.esm', ('54615', '54616'), '2d1de:Skyrim.esm', 'skeleton'),
+                (2, '2a4000:Thornswood-Content.esp', ('2a405d', '2a405e'), '23abb:Skyrim.esm', 'troll')):
+            for ref in refs:
+                rows.append({'ref': ref + ':' + cell.split(':')[1], 'base': base, 'cell': cell,
+                             'keep': True, 'habitat': 'cave', 'role': 'animal' if tier == 2 else 'enemy',
+                             'location': '46bac:Skyrim.esm', 'boss': True, 'tier': tier,
+                             'dungeonTier': tier, 'species': species})
+        self.pop.assign_caps(rows)
+        self.assertEqual([r['ref'] for r in rows if r['keep']],
+                         ['54615:Skyrim.esm', '54616:Skyrim.esm', '2a405d:Thornswood-Content.esp'])
+        rows[-1]['base'] = '2d1de:Skyrim.esm'
+        with self.assertRaisesRegex(ValueError, 'second troll placement changed'):
+            self.pop.assign_caps(rows)
 
     def test_each_copy_has_an_encounter_cap_of_its_own(self):
         rows = []

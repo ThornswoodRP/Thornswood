@@ -1350,20 +1350,93 @@ const STAFF_DATA = {
     },
     {
       "name": "Dustman's Cairn",
-      "hold": "the Reach",
+      "hold": "Whiterun",
       "location": "19173:Skyrim.esm",
       "tiers": [
+        1,
+        2,
+        3,
         5
       ],
+      "design": "The designer's hold list, #9582",
       "cells": [
         "1528c:Skyrim.esm",
         "2a03a:Skyrim.esm"
       ],
+      "waysIn": {
+        "f5b80:Skyrim.esm": {
+          "room": "1528c:Skyrim.esm",
+          "pos": [
+            320.0,
+            -2816.0,
+            127.35501098632812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "258000",
+          "cells": {
+            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "25c000",
+          "cells": {
+            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "328000",
+          "cells": {
+            "1528c:Skyrim.esm": "328000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "328001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "spider"
+        ],
+        "5": [
+          "draugr",
+          "silverhand"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      },
       "factions": [
         "Companions",
         "Silver Hand"
-      ],
-      "copies": {}
+      ]
     },
     {
       "name": "Morvunskar",
@@ -1853,7 +1926,7 @@ const STAFF_DATA = {
           "warlock"
         ]
       },
-      "bossRef": "1f593:Skyrim.esm",
+      "bossRef": "d3beb:Skyrim.esm",
       "bosses": {
         "2": {
           "word": "a necromancer",
@@ -2969,6 +3042,18 @@ const STAFF_DATA = {
           "base": "2025c:Skyrim.esm"
         }
       }
+    },
+    {
+      "name": "White River Watch",
+      "hold": "Whiterun",
+      "location": "192c5:Skyrim.esm",
+      "tiers": [
+        1
+      ],
+      "cells": [
+        "151f9:Skyrim.esm"
+      ],
+      "copies": {}
     }
   ]
 },
@@ -3236,17 +3321,17 @@ const STAFF_DATA = {
     {"key": "longopencrate", "item": "cfdfc7", "recipe": "aa5d77", "edid": "ThornswoodFurnitureLongOpenCrate", "name": "Long Open Crate", "base": "dae80:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "opencrate", "item": "95d1e3", "recipe": "a1b874", "edid": "ThornswoodFurnitureOpenCrate", "name": "Open Crate", "base": "dae82:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "crate", "item": "afaa86", "recipe": "7131b5", "edid": "ThornswoodFurnitureCrate", "name": "Crate", "base": "7a603:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "eastempirecrate", "item": "9674cd", "recipe": "6314e7", "edid": "ThornswoodFurnitureEastEmpireCrate", "name": "East Empire Crate", "base": "e8e79:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "eastempirecrate", "item": "9674cd", "recipe": "6314e7", "edid": "ThornswoodFurnitureEastEmpireCrate", "name": "Free Skyrim Trading Company Crate", "base": "e8e79:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowcrate", "item": "71d6cf", "recipe": "d55cf4", "edid": "ThornswoodFurnitureLowCrate", "name": "Low Crate", "base": "7a609:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "squarecrate", "item": "84ce08", "recipe": "6707c3", "edid": "ThornswoodFurnitureSquareCrate", "name": "Square Crate", "base": "7a617:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "squareeastempirecrate", "item": "988ffe", "recipe": "b95f2c", "edid": "ThornswoodFurnitureSquareEastEmpireCrate", "name": "Square East Empire Crate", "base": "e8e76:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "squareeastempirecrate", "item": "988ffe", "recipe": "b95f2c", "edid": "ThornswoodFurnitureSquareEastEmpireCrate", "name": "Square Free Skyrim Trading Company Crate", "base": "e8e76:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "plainsquarecrate", "item": "a73a06", "recipe": "cda667", "edid": "ThornswoodFurniturePlainSquareCrate", "name": "Plain Square Crate", "base": "7a619:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "longcrate", "item": "9d6840", "recipe": "ad83d4", "edid": "ThornswoodFurnitureLongCrate", "name": "Long Crate", "base": "7a605:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "longeastempirecrate", "item": "71df07", "recipe": "6e6857", "edid": "ThornswoodFurnitureLongEastEmpireCrate", "name": "Long East Empire Crate", "base": "e8e7f:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "longeastempirecrate", "item": "71df07", "recipe": "6e6857", "edid": "ThornswoodFurnitureLongEastEmpireCrate", "name": "Long Free Skyrim Trading Company Crate", "base": "e8e7f:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowlongcrate", "item": "613340", "recipe": "78886b", "edid": "ThornswoodFurnitureLowLongCrate", "name": "Low Long Crate", "base": "7a60b:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "widelongcrate", "item": "85c9ba", "recipe": "7e1183", "edid": "ThornswoodFurnitureWideLongCrate", "name": "Wide Long Crate", "base": "7a60d:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "plainlongcrate", "item": "b78037", "recipe": "7233d4", "edid": "ThornswoodFurniturePlainLongCrate", "name": "Plain Long Crate", "base": "7a610:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
-    {"key": "widelongeastempirecrate", "item": "6c97c1", "recipe": "d4e7ed", "edid": "ThornswoodFurnitureWideLongEastEmpireCrate", "name": "Wide Long East Empire Crate", "base": "e8e7e:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
+    {"key": "widelongeastempirecrate", "item": "6c97c1", "recipe": "d4e7ed", "edid": "ThornswoodFurnitureWideLongEastEmpireCrate", "name": "Wide Long Free Skyrim Trading Company Crate", "base": "e8e7e:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "longfinecrate", "item": "da0536", "recipe": "cef921", "edid": "ThornswoodFurnitureLongFineCrate", "name": "Long Fine Crate", "base": "c6cba:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "finecrate", "item": "d270c0", "recipe": "646b68", "edid": "ThornswoodFurnitureFineCrate", "name": "Fine Crate", "base": "c6cbc:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},
     {"key": "lowlongfinecrate", "item": "bd759e", "recipe": "77729f", "edid": "ThornswoodFurnitureLowLongFineCrate", "name": "Low Long Fine Crate", "base": "d4ee1:Skyrim.esm", "type": "STAT", "category": "Chests and containers", "kind": "Decoration", "value": 67, "weight": 20},

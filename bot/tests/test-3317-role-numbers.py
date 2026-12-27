@@ -99,7 +99,7 @@ LIVE = """
 88 Jarl of Morthal
 87 Jarl of Falkreath
 86 Jarl of Winterhold
-85 Jarl of Raven Rock
+85 Councilor of Raven Rock
 84 Imperial Embassy Leader
 83 Server Booster|boost
 82 Thalmor Leader

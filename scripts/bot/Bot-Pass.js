@@ -90,7 +90,15 @@
 //              It walks up and out of the barracks and presses the stables'
 //              door again: the engine refuses it and says it is locked, and
 //              /deeds names the stables among what it holds: the claim and
-//              its lock came back with the restart.
+//              its lock came back with the restart;
+//   towns      a new character is made for every other town there is a door
+//              to in the cellar (gamemode.js CHARGEN, towns), the way the
+//              first was, and starts there: the engine sends it to that
+//              town's start spot, which loads the cells around it and runs
+//              their scripts, and a line asked over the relay from there is
+//              answered. Until #10230 only Whiterun was started in, and on
+//              23 Dec 2026 a script beside Windhelm's start ended the dev
+//              server under the first person who chose it (#10228).
 // The server's own output goes to bot-pass-server.log beside it, and the
 // last lines of it into the result, so a FAIL says what the server said. The
 // voice service's goes to bot-pass-voice.log in its folder.
@@ -123,7 +131,7 @@ const BLOB = /gamemode\.js is git blob ([0-9a-f]{40})/;
 // gamemode.js's creation lines (log('chargen', ...)), and the steps whose
 // FAIL carries them.
 const CHARGEN = '[thornswood] chargen ';
-const CHARGEN_STEPS = ['new', 'face', 'home', 'saved'];
+const CHARGEN_STEPS = ['new', 'face', 'home', 'saved', 'towns'];
 // The home the bot picks: a town in game/data/chargen.json, by its key.
 const HOME = 'whiterun';
 // The line the gamemode takes a join pass with (the join pass block, take).
@@ -291,6 +299,23 @@ function hallIn(root, home) {
     return { why: 'the copy\'s CHARGEN has no creation cellar with a door for ' + home };
   }
   return { cell: local(c.hall.desc), door: local(door.ref), doorPos: door.pos.map(Number), spot: c.hall.pos.map(Number) };
+}
+
+// Every town a character can start in, as the copy's own gamemode.js holds
+// them (CHARGEN, towns, built from game/data/chargen.json): its key, the
+// hold its welcome names, and the start spot it is sent to, whose world or
+// cell is Skyrim.esm's, the first plugin, so its id is the local one. Or why
+// it cannot say.
+function townsIn(root) {
+  let c = null;
+  try { c = JSON.parse(/^const CHARGEN = (\{.*\});\r?$/m.exec(fs.readFileSync(path.join(root, 'gamemode.js'), 'utf8'))[1]); }
+  catch (e) { return { why: 'the copy\'s gamemode.js has no CHARGEN line that reads, so its towns are not known' }; }
+  const list = Object.values(c.towns || {});
+  const bad = list.filter((t) => !t || !t.key || !t.hold || !t.start || !Array.isArray(t.start.pos) || !/^[0-9a-f]+:Skyrim\.esm$/i.test(String(t.start.desc)));
+  if (!list.length || bad.length) {
+    return { why: 'the copy\'s CHARGEN ' + (list.length ? 'has a town with no start spot in Skyrim.esm: ' + bad.map((t) => t && t.key).join(', ') : 'has no towns') };
+  }
+  return { towns: list.map((t) => ({ key: t.key, hold: t.hold, world: parseInt(t.start.desc, 16), pos: t.start.pos.map(Number) })) };
 }
 
 // The line at a door an UpdateProperty for this character carries, or null.
@@ -610,6 +635,7 @@ async function pass(opts) {
       detail += said(step);
       const t = thrown(server.lines, server.lines === stepLines ? stepFrom : 0);
       if (t.length) { detail += '. The server threw: ' + t.join(' | '); }
+      if (server.exited && !/server ended|asked to stop/.test(detail)) { detail += '. The server ended (' + JSON.stringify(server.exited) + ')'; }
     }
     stepLines = server.lines;
     stepFrom = server.lines.length;
@@ -630,6 +656,7 @@ async function pass(opts) {
                           tail: server.tail.slice(), voiceTail: voice.tail.slice() });
   const bots = [];
   const relays = [];
+  let addon = null;
   let why = '';
   // A FAIL on the relay says what the voice service said last.
   const voiceSaid = () => voice.tail.length ? '. The voice service said: ' + voice.tail.slice(-3).map((l) => l.trim().slice(0, 300)).join(' | ') : '';
@@ -677,6 +704,110 @@ async function pass(opts) {
       Number(y.message.worldOrCell) === to); return x ? x.message : null; }, stepMs, what + ' opening and taking it through (to ' + to.toString(16) + ')');
     return tp;
   };
+  // Joins the relay as this bot and sends its join pass over it, which every
+  // session needs; answers the relay once the gamemode took the pass.
+  const joinRelay = async (bot, pid, key, what) => {
+    const r = new Relay(voice, { profileId: pid, name: bot.name, log });
+    relays.push(r);
+    await r.connect(stepMs);
+    const now = Date.now();
+    const serverName = String(settings.thornswoodServer || '').trim().toLowerCase() || 'main';
+    const seenAt = server.lines.length;
+    r.say('/joinpass ' + mintPass(key, { p: pid, s: serverName, v: 'bot pass', d: 'bot-' + pid, i: now, x: now + 3600000 }));
+    await bot.until(() => server.lines.slice(seenAt).some((l) => l.indexOf(PASS_TAKEN + pid) >= 0),
+      stepMs, 'word from the gamemode that it took the ' + what + ' sent over the relay');
+    return r;
+  };
+  // A move to pos, as the game sends one: it echoes the newest teleport the
+  // engine sent this character.
+  const stepTo = (bot, worldOrCell, pos) => {
+    const idx = bot.character.idx;
+    let seq = 0;
+    for (const x of bot.inbox) { if (x.message && x.message.t === TELEPORT && x.message.idx === idx) { seq = Number(x.message.teleportSeq) || 0; } }
+    bot.send({ t: UPDATE_MOVEMENT, idx, data: { worldOrCell, pos, rot: [0, 0, 0], direction: 0,
+      healthPercentage: 1, speed: 0, runMode: 'Standing', isInJumpState: false, isSneaking: false, isBlocking: false,
+      isWeapDrawn: false, isDead: false, teleportSeq: seq } }, true);
+  };
+  // Up to a hold's door in the creation cellar and E on it, as a person
+  // does; ends once the gamemode marked that hold in the creation record
+  // (doorTown), which it asks for before it takes a home.
+  const openHoldDoor = async (bot, home) => {
+    const me = bot.character;
+    const hall = hallIn(root, home);
+    if (hall.why) { throw new Error(hall.why); }
+    const cell = Number(me.transform && me.transform.worldOrCell) >>> 0;
+    if ((cell & 0xffffff) !== hall.cell) {
+      throw new Error('the character was sent standing in ' + cell.toString(16) + ', not in the creation cellar (' +
+        hall.cell.toString(16) + ' of Thornswood-Content.esp), so it has no door to choose its home by');
+    }
+    // The cellar's plugin index is the top byte of the cell the engine put
+    // the character in; the door's reference is in the same plugin.
+    const door = (cell - hall.cell) + hall.door;
+    // A step in front of the door, on the cellar's side of it: 100 units
+    // from it toward the spot a new character stands on, inside the 240 a
+    // press on a hall door is taken from (character-creation.ts).
+    const toward = [hall.spot[0] - hall.doorPos[0], hall.spot[1] - hall.doorPos[1]];
+    const len = Math.hypot(toward[0], toward[1]) || 1;
+    const at = [hall.doorPos[0] + 100 * toward[0] / len, hall.doorPos[1] + 100 * toward[1] / len, hall.doorPos[2]];
+    log('the bot steps up to the ' + home + ' door in the creation cellar, at ' + at.map((x) => Math.round(x)).join(','));
+    stepTo(bot, cell, at);
+    const pressedAt = bot.inbox.length;
+    log('the bot presses E on the ' + home + ' door, ' + door.toString(16));
+    bot.send({ t: ACTIVATE, data: { caster: 0x14, target: door, isSecondActivation: false } }, true);
+    await bot.until(() => bot.inbox.slice(pressedAt).some((x) => x.message && doorTownOf(x.message, me.idx) === home),
+      stepMs, 'the ' + home + ' door marking that hold in the creation record after it was pressed');
+  };
+  // A new character made and started in a town: login, join pass, face,
+  // door, home, then the start spot and an answer from there. The answer
+  // comes a tick after the engine loaded the cells around the start and ran
+  // their scripts, so a server one of them ended does not give it.
+  const startIn = async (town, pid, key) => {
+    let heard = null;
+    const bot = new Bot(addon, { port, password, name: 'bot for ' + town.key, log });
+    bots.push(bot);
+    // A server that ended says nothing more: say that, not a wait run out.
+    const up = (test) => () => {
+      const v = test();
+      if (!v && server.exited) { throw new Error('the server ended (' + JSON.stringify(server.exited) + ')'); }
+      return v;
+    };
+    let doing = 'logging in';
+    try {
+      await bot.connect(stepMs);
+      const me = await bot.login(pid, null, stepMs);
+      doing = 'joining the relay';
+      heard = await joinRelay(bot, pid, key, 'join pass');
+      doing = 'making its face';
+      const from = bot.inbox.length;
+      bot.send({ t: 4, idx: me.idx, data: face('Bot Pass ' + pid) }, true);
+      await bot.until(up(() => bot.inbox.slice(from).some((x) => x.message && stageOf(x.message, me.idx) === 'choosing')),
+        stepMs, 'creation moving on to choosing after the face was sent');
+      doing = 'opening the door';
+      await openHoldDoor(bot, town.key);
+      doing = 'starting there';
+      const at = bot.inbox.length;
+      heard.say('/pick town ' + town.key);
+      const tp = await bot.until(up(() => { const x = bot.inbox.slice(at).find((y) => y.message && y.message.t === TELEPORT && y.message.idx === me.idx); return x ? x.message : null; }),
+        stepMs, 'the engine sending it to the start spot');
+      const off = Math.hypot(...town.pos.map((x, i) => x - Number(tp.pos[i])));
+      if (Number(tp.worldOrCell) !== town.world || !(off <= 1)) {
+        throw new Error('it was sent to ' + JSON.stringify(tp.pos) + ' in ' + Number(tp.worldOrCell).toString(16) + ', not to its start spot, ' +
+          JSON.stringify(town.pos) + ' in ' + town.world.toString(16));
+      }
+      await bot.until(up(() => bot.inbox.slice(at).some((x) => x.message && stageOf(x.message, me.idx) === 'done')), stepMs, 'creation ending');
+      await heard.until(up(() => heard.said(0).some((t) => t.indexOf('Welcome to ' + town.hold + ',') === 0)), stepMs, 'the welcome to ' + town.hold + ' over the relay');
+      doing = 'standing at the start';
+      stepTo(bot, town.world, town.pos);
+      const asked = heard.heard.length;
+      heard.say('/needs');
+      await heard.until(up(() => heard.said(asked).some((t) => /^Hunger \d+% /.test(t))), stepMs, 'an answer to /needs over the relay');
+    } catch (e) {
+      const back = heard ? heard.said(0) : [];
+      throw new Error(town.key + ', ' + doing + ': ' + e.message + (back.length ? '. Over the relay it was told: ' + back.slice(-2).join(' | ').slice(0, 300) : ''));
+    }
+    heard.close();
+    bot.close();
+  };
   // The line at the cell door, as a guard's game gets it: it looks at the
   // door, and its game asks the server what the lock key would do there
   // (/doorlook, the front's crosshair), since a press on a locked cell is
@@ -704,7 +835,7 @@ async function pass(opts) {
       return result();
     }
     log('loading the engine\'s addon, scam_native.node');
-    const addon = opts.addon || loadAddon(root);
+    addon = opts.addon || loadAddon(root);
     const key = doorKey(root, settings);
     guardRole(root, settings, profileId);
 
@@ -743,18 +874,10 @@ async function pass(opts) {
     // The relay, as the game's chat page joins it, and the join pass the
     // launcher sends over it, which every session needs within three minutes
     // or the gamemode ends it (the join pass block, sweep).
-    const relay = new Relay(voice, { profileId, name: 'bot', log });
-    relays.push(relay);
+    let relay = null;
     try {
       log('the bot joins the voice service and sends its join pass');
-      await relay.connect(stepMs);
-      const now = Date.now();
-      const serverName = String(settings.thornswoodServer || '').trim().toLowerCase() || 'main';
-      const jp = mintPass(key, { p: profileId, s: serverName, v: 'bot pass', d: 'bot-' + profileId, i: now, x: now + 3600000 });
-      const seenAt = server.lines.length;
-      relay.say('/joinpass ' + jp);
-      await first.until(() => server.lines.slice(seenAt).some((l) => l.indexOf(PASS_TAKEN + profileId) >= 0),
-        stepMs, 'word from the gamemode that it took the join pass sent over the relay');
+      relay = await joinRelay(first, profileId, key, 'join pass');
       say('relay', true, 'the bot joined the voice service with a join token and the gamemode took its join pass over it');
     } catch (e) {
       const refused = server.lines.filter((l) => l.indexOf('[thornswood] join pass from profile ' + profileId) >= 0).slice(-1);
@@ -803,34 +926,7 @@ async function pass(opts) {
     // door opened, and it ends creation (arriveAt) and says the welcome.
     let heardAt = relay.heard.length;
     try {
-      const hall = hallIn(root, HOME);
-      if (hall.why) { throw new Error(hall.why); }
-      const cell = Number(me.transform && me.transform.worldOrCell) >>> 0;
-      if ((cell & 0xffffff) !== hall.cell) {
-        throw new Error('the character was sent standing in ' + cell.toString(16) + ', not in the creation cellar (' +
-          hall.cell.toString(16) + ' of Thornswood-Content.esp), so it has no door to choose its home by');
-      }
-      // The cellar's plugin index is the top byte of the cell the engine put
-      // the character in; the door's reference is in the same plugin.
-      const door = (cell - hall.cell) + hall.door;
-      // A step in front of the door, on the cellar's side of it: 100 units
-      // from it toward the spot a new character stands on, inside the 240 a
-      // press on a hall door is taken from (character-creation.ts).
-      const toward = [hall.spot[0] - hall.doorPos[0], hall.spot[1] - hall.doorPos[1]];
-      const len = Math.hypot(toward[0], toward[1]) || 1;
-      const at = [hall.doorPos[0] + 100 * toward[0] / len, hall.doorPos[1] + 100 * toward[1] / len, hall.doorPos[2]];
-      // A move echoes the newest teleport the engine sent this character.
-      let seq = 0;
-      for (const x of first.inbox) { if (x.message && x.message.t === TELEPORT && x.message.idx === me.idx) { seq = Number(x.message.teleportSeq) || 0; } }
-      log('the bot steps up to the ' + HOME + ' door in the creation cellar, at ' + at.map((x) => Math.round(x)).join(','));
-      first.send({ t: UPDATE_MOVEMENT, idx: me.idx, data: { worldOrCell: cell, pos: at, rot: [0, 0, 0], direction: 0,
-        healthPercentage: 1, speed: 0, runMode: 'Standing', isInJumpState: false, isSneaking: false, isBlocking: false,
-        isWeapDrawn: false, isDead: false, teleportSeq: seq } }, true);
-      const pressedAt = first.inbox.length;
-      log('the bot presses E on the ' + HOME + ' door, ' + door.toString(16));
-      first.send({ t: ACTIVATE, data: { caster: 0x14, target: door, isSecondActivation: false } }, true);
-      await first.until(() => first.inbox.slice(pressedAt).some((x) => x.message && doorTownOf(x.message, me.idx) === HOME),
-        stepMs, 'the ' + HOME + ' door marking that hold in the creation record after it was pressed');
+      await openHoldDoor(first, HOME);
     } catch (e) { say('home', false, e.message); return result(); }
     const inboxAt = first.inbox.length;
     log('the bot picks its home, ' + HOME);
@@ -1080,16 +1176,7 @@ async function pass(opts) {
     // did, since the lines it reads come over it.
     try {
       const idx = second.character.idx;
-      const again = new Relay(voice, { profileId, name: 'bot again', log });
-      relays.push(again);
-      await again.connect(stepMs);
-      const now = Date.now();
-      const serverName = String(settings.thornswoodServer || '').trim().toLowerCase() || 'main';
-      const seenAt = server.lines.length;
-      again.say('/joinpass ' + mintPass(key, { p: profileId, s: serverName, v: 'bot pass', d: 'bot-' + profileId,
-                                                                  i: now, x: now + 3600000 }));
-      await second.until(() => server.lines.slice(seenAt).some((l) => l.indexOf(PASS_TAKEN + profileId) >= 0),
-        stepMs, 'word from the gamemode that it took the second join pass sent over the relay');
+      const again = await joinRelay(second, profileId, key, 'second join pass');
       // It stands where it was saved, beside the cell door.
       const cell = await atCell(second, idx, again, null);
       const wantX = jail.startsLocked ? 'lock' : 'unlock';
@@ -1116,7 +1203,24 @@ async function pass(opts) {
           'says it holds ' + stables.name + ': the office, the cell as it was left, the claim and its lock came back'
         : 'after the restart the stables\' door is still locked, and the gamemode says ' + JSON.stringify(deeds.slice(0, 120)) +
           ', not ' + stables.name + ', so the claim was lost');
-    } catch (e) { say('kept', false, e.message); }
+      if (!holds) { return result(); }
+    } catch (e) { say('kept', false, e.message); return result(); }
+
+    // Every other town a character can start in, one new character each
+    // (#10230): starting in one loads the cells around its start spot, and
+    // whatever their scripts do to the server happens here and not under the
+    // first person who picks that town.
+    try {
+      const all = townsIn(root);
+      if (all.why) { throw new Error(all.why); }
+      const others = all.towns.filter((t) => t.key !== HOME);
+      for (let i = 0; i < others.length; i++) {
+        log('a new character starts in ' + others[i].key);
+        await startIn(others[i], profileId + 1 + i, key);
+      }
+      say('towns', true, 'a new character started in each of the other ' + others.length + ' towns, and the server answered it from there: ' +
+        others.map((t) => t.key).join(', '));
+    } catch (e) { say('towns', false, e.message); }
     return result();
   } catch (e) {
     say('pass', false, 'the pass itself failed: ' + (e && e.stack || e));
@@ -1169,5 +1273,5 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }, (e) => { console.log('BOT PASS FAILED: ' + (e && e.stack || e)); process.exitCode = 1; });
 }
 
-module.exports = { stageIn, stageOf, pass, gitBlob, face, formOf, nameIn, ServerRun, doorKey, HOME,
+module.exports = { townsIn, stageIn, stageOf, pass, gitBlob, face, formOf, nameIn, ServerRun, doorKey, HOME,
                    STABLES, FORGE, JAIL, INN, doorLineOf, packNames, claimOn, stablesIn, jailIn, cellOn, guardRole };

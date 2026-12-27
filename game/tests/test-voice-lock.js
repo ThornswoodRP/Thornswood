@@ -44,7 +44,7 @@ function rig(opt) {
   opt = opt || {};
   const w = { files: [], pageTalking: [], notes: [], handlers: {} };
   const sp = {
-    storage: { thornswoodObservationActive: false },
+    storage: require('../../tests/fixtures/engine-storage')(),
     on: function (n, f) { (w.handlers[n] = w.handlers[n] || []).push(f); },
     Debug: { notification: function (t) { w.notes.push(t); } }
   };
@@ -70,6 +70,18 @@ function rig(opt) {
 }
 
 if (handler && letter && send && now) {
+  {
+    // Before anybody has watched somebody, the engine's storage answers the
+    // flag with a function, not false. Read as true, it took every press.
+    const w = rig();
+    w.key(47, true);
+    yes('in a game where nobody has watched anybody, V talks', w.talking());
+    w.key(47, false);
+    w.tap(48);
+    yes('B steps from local to yell', /^0 yell$/.test(w.files[w.files.length - 1] || ''));
+    w.tap(24);
+    yes('and O locks the microphone open', w.talking());
+  }
   {
     const w=rig(); w.tap(24); w.observing(true); w.tap(47);
     yes('observation closes an already locked microphone and ignores push-to-talk', !w.talking());

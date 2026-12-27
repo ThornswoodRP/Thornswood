@@ -447,6 +447,72 @@ class PopulationTests(unittest.TestCase):
         cut = [row for row in rows if not row["keep"]]
         self.assertEqual([row["reason"] for row in cut], ["No door people can use leads here"])
 
+    def test_a_tier_copy_is_reached_by_the_door_its_tier_is_picked_at(self):
+        # #8100: no door leads into a copy; the door panel at the place's own
+        # way in puts people there. Every enemy of every copy was cut (23 Dec).
+        cat = self.catalogue
+        copies = {"dungeon": desc(0x7f8), "cave": desc(0x7f9)}
+        for room, copied in copies.items():
+            cat.tables[b"CELL"][copied] = dict(cat.tables[b"CELL"][cat.cells[room]], edid=room + "Tier2")
+        self.door_pair(0x7000, "wild", "dungeon")
+        self.door_pair(0x7020, "wild", "cave", disabled=True)
+        ways = [(desc(0x7000).lower(), copies["dungeon"].lower()), (desc(0x7020).lower(), copies["cave"].lower()),
+                (desc(0x7000).lower(), "7ff:absent.esp")]
+        for given, expected in ((ways, [True, False]), ((), [False, False])):
+            with self.subTest(ways=len(given)):
+                rows = self.kept_rows([("bandit", "dungeon"), ("bandit", "cave")])
+                for row, room in zip(rows, ("dungeon", "cave")):
+                    row["cell"] = copies[room]
+                self.population.cut_unreachable(CAST.Cast(cat.tables), rows, given)
+                self.assertEqual([row["keep"] for row in rows], expected)
+
+    def test_every_way_in_leads_into_each_tiers_copy_of_its_room(self):
+        table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
+        ways = self.population.dungeon_ways_in()
+        for place in table["places"]:
+            for tier, copy_ in (place.get("copies") or {}).items():
+                entered = {door for door, room in ways if room in {c.lower() for c in copy_["cells"].values()}}
+                self.assertEqual(entered, {door.lower() for door in place["waysIn"]}, (place["name"], tier))
+                self.assertTrue(entered, (place["name"], tier))
+
+    def test_a_room_the_tier_table_names_is_a_dungeon_where_its_location_does_not_say_so(self):
+        # Fort Dunstad's location is a military fort and no dungeon, so its
+        # enemies were cut as people of an ordinary building, in every tier.
+        cat = self.catalogue
+        cat.location("fort", "FortDunstadLocation", "LocTypeMilitaryFort", "hold")
+        cat.tables[b"CELL"][cat.cells["fort"]]["interior"] = True
+        context = CAST.Cast(cat.tables)
+        context.habitat_annotations = {}
+        ref, actor = cat.placement("bandit", "fort", 0x3700)
+        self.assertFalse(self.population.classify(context, ref, actor)["keep"])
+        self.population.tier_rooms_are_dungeons(context, {cat.cells["fort"].lower(): 2, cat.cells["cave"].lower(): 2})
+        policy = self.population.classify(context, ref, actor)
+        self.assertEqual((policy["keep"], policy["habitat"], policy["location"]),
+                         (True, "dungeon", cat.locations["fort"]))
+        self.assertEqual(set(context.habitat_annotations), {cat.cells["fort"]}, "a cave stays a cave")
+
+    def test_white_river_watch_cave_does_not_share_the_camp_budget(self):
+        # Seven enemies in the cave and three on the road share Skyrim's
+        # location. The hunters' wolf is a published target in the cave.
+        room, place = desc(0x151f9), desc(0x192c5)
+        tiers, _ = self.population.dungeon_tier_rooms()
+        self.assertEqual(tiers[room.lower()], 1)
+        places = json.loads((ROOT / "records/npc-habitats.json").read_text(encoding="utf-8"))["places"]
+        annotation = next(row for row in places if row["form"] == room)
+        self.assertEqual((annotation["habitat"], annotation["location"]), ("dungeon", place))
+        self.assertFalse(any(row["form"] == place for row in places))
+        def resident(ref, inside, role="enemy"):
+            return {"ref": desc(ref), "location": place, "keep": True, "role": role,
+                    "cell": room if inside else desc(0xd74),
+                    "habitat": annotation["habitat"] if inside else "bandit-camp",
+                    "tier": tiers[room.lower()] if inside else None}
+        inside = [resident(i, True) for i in range(7)] + [resident(0x86a88, True, "animal")]
+        outside = [resident(i, False) for i in range(7, 10)]
+        self.population.assign_caps(inside + outside, {desc(0x86a88)})
+        self.assertTrue(all(row["keep"] for row in inside + outside))
+        self.assertEqual({row["cap"] for row in inside}, {14})
+        self.assertEqual({row["cap"] for row in outside}, {7})
+
     def test_a_door_switched_off_at_the_start_leads_nowhere(self):
         # Its own flag, or an enable parent that is off (Cast.off): the game
         # starts it hidden, and no quest here switches it on.

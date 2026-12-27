@@ -93,7 +93,8 @@ The places, the tiers each offers and its doors in are in
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
-tier 4 only (#9928).
+tier 4 only (#9928). White River Watch starts at tier 1 inside the cave.
+The bandits outside belong to the camp and count separately (#9578).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -409,9 +410,13 @@ The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
 Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
 Dimhollow Crypt, Nightcaller Temple, and the two Legends of the factions
 below are the ten open; Morvunskar, Hob's Fall Cave and Korvanjund wait.
-A place in the line is a Legend only: its door offers tier 5 and no lower
-tier. The rumours at the guild traders tell of no Legend that waits or
-was cleared.
+Most places in the line are a Legend only: the door offers tier 5 and no
+lower tier. Where the dungeon designer also gave a place lower tiers
+(Labyrinthian, Dead Men's Respite, Dimhollow Crypt and Dustman's Cairn),
+both stay (Patrick, 23 Dec 2026, on the page). The designer's tiers are
+open to everybody, and the Legend is a tier 5 copy of the place. Clearing
+it clears that copy for good, and the lower tiers go on as before. The
+rumours at the guild traders tell of no Legend that waits or was cleared.
 
 ## A faction's Legend
 
@@ -440,6 +445,15 @@ Companions or the Silver Hand (page card q-8110-faction-legends).
 - **Nobody else claims it.** No person claims a room of a faction's
   Legend. Once it is cleared and nobody holds it, after a tie or a lapse,
   a Leader of one of its factions claims it at the door, for the faction.
+- **A base in a tier copy.** Dustman's Cairn's Legend is its tier 5 copy,
+  so its base is that copy, and the cairn's one door stays open to
+  everybody for tiers 1 to 3. The lock key at that door acts on the base:
+  a Leader claims it there, and its people lock and unlock it there. The
+  copy has no door of its own, so the server keeps the base's lock with
+  its claim, and the door asks it before tier 5 lets anybody in. While it
+  is locked, only the faction's people and somebody with its key go in.
+  There is no door lock to pick. Opening the cairn's door keeps the base
+  for the faction, as going in at a base's door does.
 
 ## The lore timeline
 
@@ -680,6 +694,14 @@ does not load, so before this nothing could take the wall away. Solved, it
 stays solved, across restarts too.
 
 ## Traps
+
+In BrittleShin Pass (tiers 2 and 3) and Labyrinthian's Chasm (tiers 2 to
+5), a frost or lightning rune waits where Skyrim put one in the original
+room (#10158). Each game draws the mark only when the room has loaded.
+The server checks how close people are and sets off one blast for the group
+at the feet of the first person within 150 units. Each copy keeps the time
+in the dungeon rewards file, under entries.runes, and uses the rest below.
+The original rooms keep Skyrim's own traps.
 
 A trap that is used up comes back when its room has rested (#8918). An oil
 pool burns down and goes out, and a hanging oil lamp an arrow brings down is
