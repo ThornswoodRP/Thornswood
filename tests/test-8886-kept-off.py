@@ -172,5 +172,13 @@ yes('5 step 1c still stops on a kept actor a never-copied plugin places',
 yes('5 the kept actor\'s cell goes through stand(), whose never-copied cells step 6 swaps and checks',
     'kept_cells = {stand(e) for e in kept}' in text and 'swapped.append((kind, g, e, prev))' in text)
 
+# 6. At Sleeping Tree Camp, Immersive Armors wins the same cell for the
+# giant and Ulag. Only the living actor can be held on the server (#10119).
+body = bl.Entry(b'ACHR', 0x200, 0xe1aa0, 0, 0, e.ctx, 0)
+yes('6 a blocked cell leaves a placed body for the plugin and a living actor for the server',
+    bl.actors_held_by_server([e, body], lambda actor: True) == [e])
+yes('6 in an ordinary cell both stay with the plugin',
+    bl.actors_held_by_server([e, body], lambda actor: False) == [])
+
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
