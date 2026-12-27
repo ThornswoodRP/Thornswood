@@ -43,8 +43,11 @@ function between(startText, endText, from) {
 }
 
 // ------------------------------------------------------------ the block
-const built = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-StaffData.js'), '--check'], { encoding: 'utf8' });
-yes('S1 Build-StaffData.js --check passes', built.status === 0, (built.stdout + built.stderr).trim());
+// A source edit can leave both the header and the joined file equally
+// stale. The normal build check must also compare them to the JSON.
+const built = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-Gamemode.js'), '--check'], { encoding: 'utf8' });
+yes('S1 the normal build checks the staff files before release',
+    built.status === 0 && built.stdout.includes('PASS STAFF_DATA matches'), (built.stdout + built.stderr).trim());
 
 const lines = gm.match(new RegExp(BUILD.BLOCK.source, 'gm')) || [];
 yes('S2 gamemode.js has exactly one STAFF_DATA block', lines.length === 1, 'found ' + lines.length);
