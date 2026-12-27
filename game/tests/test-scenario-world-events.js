@@ -26,6 +26,8 @@ const rows = () => events().view().rows;
 const row = id => rows().find(r => r.id === id);
 const rev = () => events().view().revision;
 // The panel answers on its own view (thornswoodStaffWorld), not in chat.
+// What a page sends in one go is JSON, escaped so the chat line keeps it whole (staff-world.ts sent()).
+function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
 function ask(actor, command) {
   const before = (w.prop(actor, 'thornswoodStaffWorld') || {}).at || 0;
   w.say(actor, command);
@@ -41,11 +43,11 @@ yes('with nothing on, nothing is locked and no cellar door is shut',
   events().claimRefusal(A_BUILDING) === null && events().heldBy('markarth') === null);
 
 yes('staff without the admin role cannot switch an event',
-  /Only an authorized admin/.test(ask(STAFF, '/staffworld events switch ' + rev() + ' ' + MARKARTH + ' on')) && !events().isOn(MARKARTH));
+  /Only an authorized admin/.test(ask(STAFF, '/staffworld worldevents switch ' + wire([rev(), MARKARTH, true]))) && !events().isOn(MARKARTH));
 yes('a switch on an old revision is refused',
-  /could not be switched/.test(ask(ADMIN, '/staffworld events switch ' + (rev() + 5) + ' ' + MARKARTH + ' on')) && !events().isOn(MARKARTH));
+  /could not be switched/.test(ask(ADMIN, '/staffworld worldevents switch ' + wire([rev() + 5, MARKARTH, true]))) && !events().isOn(MARKARTH));
 
-yes('an admin switches Markarth on', /The event is on/.test(ask(ADMIN, '/staffworld events switch ' + rev() + ' ' + MARKARTH + ' on')));
+yes('an admin switches Markarth on', /The event is on/.test(ask(ADMIN, '/staffworld worldevents switch ' + wire([rev(), MARKARTH, true]))));
 w.run(5000);
 const on = row(MARKARTH);
 yes('its occupiers stand (' + on.standing + ' of ' + on.slots + ')', on.on && on.standing === on.slots && on.slots > 0);
@@ -67,16 +69,16 @@ w.run(30000);
 yes('the switch and the fallen member are kept over a restart',
   events().isOn(MARKARTH) && row(MARKARTH).fallen === 1 && row(MARKARTH).standing === on.slots - 1);
 
-yes('an admin switches Markarth off', /The event is off/.test(ask(ADMIN, '/staffworld events switch ' + rev() + ' ' + MARKARTH + ' off')));
+yes('an admin switches Markarth off', /The event is off/.test(ask(ADMIN, '/staffworld worldevents switch ' + wire([rev(), MARKARTH, false]))));
 w.run(5000);
 yes('every occupier is taken down', row(MARKARTH).standing === 0 && row(MARKARTH).fallen === 0);
 yes('its buildings can be claimed again and the door opens',
   events().claimRefusal(A_BUILDING) === null && events().heldBy('markarth') === null);
 
-yes('an admin switches every event on at once', /Every event is on/.test(ask(ADMIN, '/staffworld events all ' + rev() + ' on')));
+yes('an admin switches every event on at once', /Every event is on/.test(ask(ADMIN, '/staffworld worldevents all ' + wire([rev(), true]))));
 w.run(5000);
 yes('every event is on, its groups standing', rows().every(r => r.on && r.standing === r.slots));
-yes('an admin switches every event off at once', /Every event is off/.test(ask(ADMIN, '/staffworld events all ' + rev() + ' off')));
+yes('an admin switches every event off at once', /Every event is off/.test(ask(ADMIN, '/staffworld worldevents all ' + wire([rev(), false]))));
 w.run(5000);
 yes('every event is off and nothing it stood up is left', rows().every(r => !r.on && r.standing === 0));
 t.done(w);
