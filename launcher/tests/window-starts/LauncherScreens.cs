@@ -65,7 +65,7 @@ namespace Thornswood.Tests
             foreach (var mode in new[] { "Borderless", "Fullscreen", "Windowed" })
                 display.Children.Add(new Button { Content = mode, Height = 30, Tag = mode == "Borderless" ? "on" : "off", Theme = (Avalonia.Styling.ControlTheme)w.FindResource("Segment") });
             SetText("TxtDisplayNote", "Follows the screen: 2560x1440 at 144 Hz.");
-            SetText("TxtUpdateState", "Up to date, 1.3.220");
+            SetText("TxtUpdateState", "Up to date with Main, 1.3.220");
             void Fact(string rows, string label, string value, bool path) =>
                 shell.GetMethod("AddFactRow", Static).Invoke(null, new object[] { w.FindControl<StackPanel>(rows), label, value, path });
             Fact("CrashRows", "Up to", "9 GB each · 2 kept", false); Fact("CrashRows", "Folder", @"C:\Thornswood\Profile\Crashes", true);
