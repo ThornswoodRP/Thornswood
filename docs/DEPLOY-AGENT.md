@@ -286,6 +286,14 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    does any fork file the new record does not list, so the folder holds one
    build. The `gamemode-tables` folder, when the Release carries it, goes
    aside and in whole, and step 6 waits for its tree id as well.
+   When the new order puts a plugin into `forgetPlugins` for the first time
+   and its row in `records/collection-dropped.json` has `becomes` (an item
+   of that plugin for an item of one kept, #9569), the saves are swapped
+   here, with the server stopped and the new settings in: the gate's
+   `Swap-ForgottenForms` rewrites every such item in the world and the
+   gamemode's registers, count for count. A swap that stops is a failed
+   start, so the old files go back (step 7). That is a one-time step for
+   revision 7's Glacier Water, and it goes once Dev and Main have run it.
 6. The start, then both ports from the box (UDP, and the resources port
    taking a connection) within 170 seconds (ServerReadyWait.ps1's wait),
    then `server.log` saying the new gamemode's git blob loaded, then the

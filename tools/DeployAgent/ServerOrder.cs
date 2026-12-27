@@ -234,6 +234,42 @@ public static class ServerOrder
         return o;
     }
 
+    static readonly System.Text.RegularExpressions.Regex Desc = new(@"^([0-9a-f]{1,8}):([A-Za-z0-9_.-]+\.es[mpl])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>The plugin a descriptor ("13f598:WindhelmSSE.esp") names.</summary>
+    public static string PluginOf(string desc) => Desc.Match(desc) is { Success: true } m ? m.Groups[2].Value : "";
+
+    /// <summary>The items a revision's dropped rows swap for kept ones (#9569):
+    /// a row's "becomes" maps an item of that row's plugin to one of a plugin
+    /// the revision keeps. Patrick, 27 Dec 2026: "just the clean water
+    /// exchange". Rows of another revision, or none, swap nothing. ONE SHOT:
+    /// this goes once Dev and Main have both run the swap.</summary>
+    public static Dictionary<string, string> Becomes(byte[]? dropped, Collection record)
+    {
+        var o = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (dropped == null) return o;
+        var going = MayDrop(dropped, record);
+        if (going.Count == 0) return o;
+        using var d = JsonDocument.Parse(dropped);
+        foreach (var x in d.RootElement.GetProperty("dropped").EnumerateArray())
+        {
+            if (!x.TryGetProperty("becomes", out var b)) continue;
+            var name = x.GetProperty("name").GetString() ?? "";
+            if (b.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes is not an object of item to item");
+            foreach (var p in b.EnumerateObject())
+            {
+                var to = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : "";
+                if (!PluginOf(p.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes swaps {p.Name}, which is not an item of {name}");
+                var keeps = PluginOf(to);
+                if (keeps == "" || going.Contains(keeps))
+                    throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes swaps {p.Name} for \"{to}\", which is not an item of a plugin the revision keeps");
+                o[p.Name] = to;
+            }
+        }
+        return o;
+    }
+
     /// <summary>The order a commit records for the servers, which its content
     /// build moves to that commit's collection record.</summary>
     public const string OrderRecord = "records/load-order.json";
@@ -255,7 +291,10 @@ public static class ServerOrder
     /// root (server-settings.json with the new loadOrder, and plugins/X for
     /// each plugin copied from the store), to the staged file; Entries, the
     /// new loadOrder as written; Added and the store it read.</summary>
-    public sealed record Move(Dictionary<string, string> Files, List<string> Entries, List<string> Added, string Store);
+    /// <summary>Forgotten are the plugins this order puts into forgetPlugins for
+    /// the first time on this server (#9569): the Deployment that does it is the
+    /// one that swaps their items (Becomes) while the server is stopped.</summary>
+    public sealed record Move(Dictionary<string, string> Files, List<string> Entries, List<string> Added, string Store, List<string>? Forgotten = null);
 
     /// <summary>Whether the server's order is the one wanted, name for name,
     /// in the same order; the gamemode compares the same way.</summary>
@@ -380,10 +419,12 @@ public static class ServerOrder
         var forget = settings["forgetPlugins"] is JsonArray fa
             ? fa.Select(x => x?.GetValue<string>() ?? "").Where(x => x != "").ToList()
             : new List<string>();
+        var forgotten = new List<string>();
         foreach (var x in dropped.Except(refused, StringComparer.OrdinalIgnoreCase))
             if (!forget.Contains(x, StringComparer.OrdinalIgnoreCase))
             {
                 forget.Add(x);
+                forgotten.Add(x);
                 log($"load order: {x} goes in forgetPlugins, so a save that names one of its forms loads without it");
             }
         foreach (var x in forget.Where(x => want.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList())
@@ -418,7 +459,7 @@ public static class ServerOrder
         Directory.CreateDirectory(stage);
         Files.WriteWhole(staged, JsonSerializer.SerializeToUtf8Bytes(settings, new JsonSerializerOptions { WriteIndented = true }));
         files[Settings] = staged;
-        return new Move(files, newEntries, added, store);
+        return new Move(files, newEntries, added, store, forgotten);
     }
 
     static bool IsGame(string path, GameFile g)

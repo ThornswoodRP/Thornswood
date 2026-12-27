@@ -182,6 +182,80 @@ public sealed partial class AgentTests
         Assert.Equal(new[] { "Thornswood.esp" }, seen()!["forgetPlugins"]!.AsArray().Select(x => x!.GetValue<string>()));
     }
 
+    // The one-time swap of a forgotten plugin's items (#9569): a row's
+    // becomes names them, and the Deployment that first forgets the plugin
+    // has the gate rewrite the saves between its stop and its start.
+    static byte[] DroppedWithSwap(string becomes) => B(new JsonObject
+    {
+        ["version"] = 1, ["collection"] = "7essxf", ["revision"] = 8,
+        ["dropped"] = new JsonArray(new JsonObject { ["name"] = "Thornswood.esp", ["mod"] = 1, ["why"] = "its water becomes Skyrim's", ["becomes"] = new JsonObject { ["13f598:Thornswood.esp"] = becomes } }),
+    }.ToJsonString());
+    const string SwapLine = "Swap-ForgottenForms -Server dev -Swap 13f598:Thornswood.esp=18042:Skyrim.esm";
+
+    [Fact]
+    public async Task TheDeploymentThatForgetsAPluginSwapsItsItemsInTheSavesWhileTheServerIsStopped()
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var gate = new FakeGate();
+        gate.Answers[SwapLine] = new GateRun(0, ["SWAPPED 3 forms, 1 registers, 9 items", "SWAP DONE on dev"]);
+        a.Gate = gate;
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
+        BotRelease(gh, "build-5", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        Assert.Contains("every 13f598:Thornswood.esp in dev's saves becomes 18042:Skyrim.esm while the server is stopped", log);
+        Assert.Single(gate.Asked, SwapLine);
+        Assert.True(log.IndexOf("the saves first: " + SwapLine, StringComparison.Ordinal) > log.IndexOf("swapped in ", StringComparison.Ordinal));
+        Assert.Equal(new[] { "Thornswood.esp" }, ForgetOf(s));
+
+        // The next Deployment finds it forgotten already, and swaps nothing.
+        BotRelease(gh, "build-6", "// newer gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id2 = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-6\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id2, "in_progress,success");
+        Assert.Single(gate.Asked, SwapLine);
+    }
+
+    [Theory]
+    [InlineData("stops")]
+    [InlineData("no gate")]
+    public async Task ASwapThatDoesNotHappenLeavesTheServerOnItsOldOrder(string how)
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var gate = new FakeGate();
+        gate.Answers[SwapLine] = new GateRun(1, ["LEFT register ledger.json: names 13f598:thornswood.esp after the swap", "STOP 1 thing(s) above keep a swapped item, so nothing was written"]);
+        if (how == "stops") a.Gate = gate;
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
+        var before = s.Read("server-settings.json");
+        BotRelease(gh, "build-5", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        Assert.Contains(how == "stops" ? "the saves were not swapped: STOP 1 thing(s) above keep a swapped item" : "this agent runs no gate", log);
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("13f598:Skyrim.esm", "18042:Skyrim.esm", "is not an item of Thornswood.esp")]
+    [InlineData("13f598:Thornswood.esp", "18042:Thornswood.esp", "not an item of a plugin the revision keeps")]
+    [InlineData("13f598:Thornswood.esp", "water", "not an item of a plugin the revision keeps")]
+    public void ASwapIsAnItemOfTheRowsPluginForOneOfAPluginKept(string from, string to, string said)
+    {
+        var doc = B(new JsonObject
+        {
+            ["version"] = 1, ["collection"] = "7essxf", ["revision"] = 8,
+            ["dropped"] = new JsonArray(new JsonObject { ["name"] = "Thornswood.esp", ["mod"] = 1, ["why"] = "x", ["becomes"] = new JsonObject { [from] = to } }),
+        }.ToJsonString());
+        var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp"))));
+        var e = Assert.Throws<InvalidDataException>(() => ServerOrder.Becomes(doc, record));
+        Assert.Contains(said, e.Message);
+        Assert.Empty(ServerOrder.Becomes(DroppedRecord(8, "Thornswood.esp", "x"), record));
+    }
+
     // The way back past a Release that added a plugin (#10059): the Release
     // before never had it, so no record of its own takes it out.
     [Theory]
