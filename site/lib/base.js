@@ -68,8 +68,8 @@ const UP     = path.join(ROOT, 'uploads');
    reaches the site's own records beside it, sessions.json among them. */
 const FOR_BOT = path.join(DATA, 'for-bot');
 /* And the other way round (issue #3140): what the bot writes for the site and
-   nothing else, lists.json, the Known Issues page and the roadmap it builds
-   from the issue board. The bot's account is given Modify on this folder only
+   nothing else, lists.json, the Known Issues page it builds from the issue
+   board. The bot's account is given Modify on this folder only
    (Bot-Service.ps1), so it writes nothing else of the site's. */
 const FROM_BOT = path.join(DATA, 'from-bot');
 const LISTS = path.join(FROM_BOT, 'lists.json');

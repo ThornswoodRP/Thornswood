@@ -11,7 +11,7 @@
 
       .\scripts\mods\Send-GameArchives.ps1
       .\scripts\mods\Send-GameArchives.ps1 -Data 'D:\Steam\steamapps\common\Skyrim Special Edition\Data'
-      .\scripts\mods\Send-GameArchives.ps1 -ScriptPack <folder>\papyrus-scripts.zip
+      .\scripts\mods\Send-GameArchives.ps1 -ScriptPack <folder>\papyrus-scripts-base.zip
       .\scripts\mods\Send-GameArchives.ps1 -Insert ccBGSSSE001-Fish.esm
       .\scripts\mods\Send-GameArchives.ps1 -Check
 
@@ -52,13 +52,20 @@
   folder keeps no Creation Club plugin its release does not enable, so
   before a release enables one only the Steam copy has it.
 
-  THE SCRIPT PACK (#3105). Every Papyrus script of the game's Data folder,
-  which scripts\mods\New-ScriptPack.py packs and records\papyrus-scripts.json
-  pins by size and sha256: the crime table reads every script of the load
-  order, and no archive that carries one is on the box (on 26 Oct the whole
-  rebuild stopped there with 14,553 scripts missing). -ScriptPack names the
-  pack on this machine; it goes when the box lacks those bytes, and the run
-  stops when the box lacks them and -ScriptPack names no pack, or a pack
+  THE SCRIPT PACK'S BASE PART (#3105, #9908). The scripts of the archives
+  records\skyrim-files.json pins for the game build, which
+  scripts\mods\New-ScriptPack.py --base packs and
+  records\papyrus-scripts-base.json pins by size and sha256: the crime table
+  and the game servers read every script of the load order, and no archive
+  that carries one is on the box (on 26 Oct the whole rebuild stopped there
+  with 14,553 scripts missing). It changes only with the game build. The
+  mods' scripts are not sent from here: each collection revision's part is
+  made from that revision's own mods when the box's store of it is filled
+  (CollectionStore.ps1). Until 23 Dec 2026 this sent one pack of both, made
+  on a PC and remade by hand, so the box kept the pack of 26 Oct through
+  every collection change after it (#10103). -ScriptPack names the base
+  part on this machine; it goes when the box lacks those bytes, and the run
+  stops when the box lacks them and -ScriptPack names no part, or a part
   that is not the recorded one.
 
   ON THE BOX. C:\Thornswood-GameData is made locked (SYSTEM's and
@@ -77,7 +84,7 @@
 param(
     # The game's Data folder on this machine.
     [string]$Data = ((& (Join-Path $PSScriptRoot '..\release\Where.ps1') Install) + '\Game\Data'),
-    # The script pack New-ScriptPack.py made, when the box needs it.
+    # The base part New-ScriptPack.py --base made, when the box needs it.
     [string]$ScriptPack = '',
     # Skyrim.ccc plugins to send before records\creation-plugins.json names
     # them, comma apart (THE SKYRIM.CCC PLUGINS above).
@@ -124,13 +131,13 @@ foreach ($e in $strings.files.PSObject.Properties) {
     if ($e.Name -notmatch '^Strings\\[^\\/:*?"<>|]+$' -or -not $e.Value.sha256 -or -not $e.Value.bytes) { throw "records\game-strings.json names $($e.Name) without a size and sha256, or outside Strings. Nothing was sent." }
     $want[$e.Name] = [pscustomobject]@{ Bytes = [long]$e.Value.bytes; Algo = 'sha256'; Hash = ([string]$e.Value.sha256).ToLowerInvariant(); From = (Join-Path $Data $e.Name) }
 }
-$packRecord = Join-Path $Here '..\..\records\papyrus-scripts.json'
+$packRecord = Join-Path $Here '..\..\records\papyrus-scripts-base.json'
 if (Test-Path -LiteralPath $packRecord) {
     $pr = Get-Content -LiteralPath $packRecord -Raw | ConvertFrom-Json
-    if ($pr.file -ne $ThornswoodScriptPack -or -not $pr.sha256 -or -not $pr.bytes) { throw "records\papyrus-scripts.json does not name $ThornswoodScriptPack with a size and sha256. Nothing was sent." }
-    $want[$ThornswoodScriptPack] = [pscustomobject]@{ Bytes = [long]$pr.bytes; Algo = 'sha256'; Hash = ([string]$pr.sha256).ToLowerInvariant(); From = $ScriptPack }
+    if ($pr.part -ne 'base' -or $pr.file -ne $ThornswoodScriptBase -or -not $pr.sha256 -or -not $pr.bytes) { throw "records\papyrus-scripts-base.json does not name the base part $ThornswoodScriptBase with a size and sha256. Nothing was sent." }
+    $want[$ThornswoodScriptBase] = [pscustomobject]@{ Bytes = [long]$pr.bytes; Algo = 'sha256'; Hash = ([string]$pr.sha256).ToLowerInvariant(); From = $ScriptPack }
 } elseif ($ScriptPack) {
-    throw 'records\papyrus-scripts.json is not there, so the pack has no recorded bytes to be held to. Commit the record New-ScriptPack.py wrote beside the pack first. Nothing was sent.'
+    throw 'records\papyrus-scripts-base.json is not there, so the base part has no recorded bytes to be held to. Commit the record New-ScriptPack.py --base wrote beside the part first. Nothing was sent.'
 }
 # The Skyrim.ccc plugins and their archives, into the store's Creation
 # folder, each held to records\skyrim-files.json's size and sha1.
@@ -156,7 +163,7 @@ Say "Here, in $Data" 'Cyan'
 $bad = @()
 foreach ($n in $want.Keys) {
     $p = $want[$n].From
-    # The pack is checked here only when -ScriptPack names it; when the box
+    # The base part is checked here only when -ScriptPack names it; when the box
     # lacks it and nothing names it, the run stops below.
     if (-not $p) { continue }
     if (-not (Test-Path -LiteralPath $p)) { $bad += "$n is not there"; continue }
@@ -169,7 +176,7 @@ foreach ($n in $want.Keys) {
 }
 if ($bad.Count) {
     foreach ($b in $bad) { Write-Output "  STOP  $b" }
-    throw ('These are not the files records\skyrim-files.json, records\game-strings.json and records\papyrus-scripts.json name, so nothing was sent. Point -Data at the game''s own Data folder, -Creations at a Data folder that holds the Skyrim.ccc plugins, and -ScriptPack at the pack New-ScriptPack.py made.')
+    throw ('These are not the files records\skyrim-files.json, records\game-strings.json and records\papyrus-scripts-base.json name, so nothing was sent. Point -Data at the game''s own Data folder, -Creations at a Data folder that holds the Skyrim.ccc plugins, and -ScriptPack at the base part New-ScriptPack.py --base made.')
 }
 
 # -------------------------------------------------------------- the box ---
@@ -201,8 +208,8 @@ if (($has.Count + $needs.Count) -ne $want.Count) { throw ('the box did not answe
 foreach ($n in $has) { Say "  has   $n" }
 foreach ($n in $needs) { Say "  needs $n" 'Yellow' }
 if ($Check) { Say ''; Say '-Check, so nothing was sent.'; exit 0 }
-if (($needs -contains $ThornswoodScriptPack) -and -not $want[$ThornswoodScriptPack].From) {
-    throw ("the box needs $ThornswoodScriptPack and -ScriptPack names no pack. Make it with: python scripts\mods\New-ScriptPack.py --out <folder>, then run this with -ScriptPack <folder>\$ThornswoodScriptPack. Nothing was sent.")
+if (($needs -contains $ThornswoodScriptBase) -and -not $want[$ThornswoodScriptBase].From) {
+    throw ("the box needs $ThornswoodScriptBase and -ScriptPack names no base part. Make it with: python scripts\mods\New-ScriptPack.py --base --out <folder>, then run this with -ScriptPack <folder>\$ThornswoodScriptBase. Nothing was sent.")
 }
 if (-not $needs.Count) { Say ''; Write-Output 'The box already holds every file, so nothing was sent.'; exit 0 }
 
