@@ -77,8 +77,8 @@
 
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 900) + '\n' + [
-    '#ts-cart-road{position:fixed;right:35px;bottom:195px;width:260px;padding:10px;background:#17120d;color:#f6e9c8;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
-    '#ts-cart-road i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
+    '#ts-cart-road{position:fixed;right:calc(35*var(--hud));bottom:calc(195*var(--hud));width:calc(260*var(--hud));padding:calc(10*var(--hud));background:#17120d;color:#f6e9c8;border:1px solid #c6aa6d;z-index:2147482000;font:calc(16*var(--hud)) Georgia,serif;pointer-events:none}',
+    '#ts-cart-road i{display:block;height:calc(4*var(--hud));background:#e9d19b;margin-top:calc(7*var(--hud))}',
     '#' + ID + ' .voy{border:1px solid rgba(143,178,222,.4);background:rgba(143,178,222,.07);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}',
     '#' + ID + ' .voy .meter{width:100%;margin:0}', '#' + ID + ' .sea{color:var(--blue)}',
     '#' + ID + ' .cnt{width:70px}', '#' + ID + ' td .row{gap:6px;flex-wrap:nowrap;justify-content:flex-end}',

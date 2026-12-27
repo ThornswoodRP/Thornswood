@@ -120,7 +120,7 @@
   var styles = [THEME.css('#' + ID), rules('#' + ID, [
     '&{position:fixed;inset:0;z-index:2147483000;display:none;--menu-veil:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);background:var(--menu-veil)}',
     '&.on{display:grid;place-items:center}',
-    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:var(--width);max-width:calc(100vw - 32px);height:max(640px,calc((100vh - 76px)/var(--scale,1)));padding:0 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);--menu-win:linear-gradient(180deg,var(--win1),var(--win2));background:var(--menu-win);box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05)}',
+    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:calc(var(--width)*var(--wide,1));max-width:calc(100vw - 32px);height:max(calc(640px*min(1,var(--big,1))),calc((100vh - 76px)/var(--scale,1)*min(1,var(--big,1))));padding:0 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);--menu-win:linear-gradient(180deg,var(--win1),var(--win2));background:var(--menu-win);box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05)}',
     '&>.panel::before{content:"";position:absolute;inset:6px;border:1px solid var(--line2);border-radius:calc(var(--round) + 1px);pointer-events:none}',
 
     '&>.panel>h2{position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:14px;height:58px;margin:0;padding:0;border:0;color:var(--bright);font:400 19px var(--head);letter-spacing:.14em;font-variant:small-caps}',
@@ -144,7 +144,7 @@
     '& .tab-search-results button{display:flex;justify-content:space-between;gap:12px;width:100%;margin:0;padding:6px 14px;border:0;background:none;color:var(--bright);font:inherit;text-align:left;cursor:pointer}',
     '& .tab-search-results button .faint{font-size:12px;white-space:nowrap}',
     '& .menu-inbox-box{width:420px}',
-    '& .menu-inbox-box .menu-pop-head{padding:8px 16px 10px;border-bottom:1px solid var(--line2);color:var(--bright);font:16px var(--head)}',
+    '& .menu-inbox-box .menu-pop-head{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 10px;border-bottom:1px solid var(--line2);color:var(--bright);font:16px var(--head)}',
     '& .menu-inbox-box .reqs{padding:8px 16px}',
     '& .req{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line2)}',
     '& .req:last-child{border-bottom:0}',
@@ -218,7 +218,7 @@
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function officeSay(line) {
     if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
-    S.status = 'Sent. The server answers in the chat.'; S.statusKind = '';
+    S.status = 'Sent.'; S.statusKind = '';
     drawFoot();
   }
   function confirmChoice(title, warning, run) {

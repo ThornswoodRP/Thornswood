@@ -17,8 +17,11 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var tell = K.tell, el = K.el, cap = K.cap;
 
-  var wanted = 0, live = false, angle = Math.PI, drag = null;
+  var wanted = 0, live = false, angle = Math.PI, zoom = 1, drag = null;
+  var MOST_ZOOM = 4;       // the engine's own most (PortraitFrame.h): the face
   var told = '';           // where the front plugin was last told the hole is
+  var held = null;         // says each second that the hole is still open
+  var HOLD_MS = 1000;
   var kept = {};           // the last picture of each character, by number
 
   function profile() {
@@ -29,7 +32,8 @@
   function closePortrait() {
     if (profile() === wanted) return;
     if (wanted) tell('portrait close');
-    wanted = 0; live = false; angle = Math.PI; drag = null; told = '';
+    wanted = 0; live = false; angle = Math.PI; zoom = 1; drag = null; told = '';
+    if (held) { clearInterval(held); held = null; }
   }
   /* Opened once the page is laid out, since only then is it known where the hole is. */
   function openPortrait(picture) {
@@ -37,11 +41,17 @@
     if (!n) return;
     if (picture.getBoundingClientRect().width && innerWidth) wanted = n;
     placeHole();
+    if (wanted && !held) held = setInterval(function () { told = ''; placeHole(); }, HOLD_MS);
   }
   /*
     Where the hole is now, to the front plugin and to the layers it is cut out
     of. The page scrolls and the window changes size, so it is asked again then.
     A place partly off the screen is not told: no camera can stand them there.
+
+    THE CAMERA IS LENT to this page a few seconds at a time. The page asks for
+    it again each second while the picture is up, and the front plugin takes it
+    back once the asking stops, so a page that is gone for whatever reason
+    cannot keep somebody looking at themselves.
   */
   function placeHole() {
     var picture = wanted && S.root && S.root.querySelector('.identity-picture');
@@ -54,9 +64,17 @@
     }
     var panel = S.elBody.parentNode.getBoundingClientRect(), body = S.elBody.getBoundingClientRect();
     var hole = {left: at.left + 1, right: at.right - 1, top: Math.max(at.top + 1, body.top), bottom: Math.min(at.bottom - 1, body.bottom)};
-    hole.round = Math.max(0, (parseFloat(getComputedStyle(picture).borderTopLeftRadius) || 0) - 1);
+    hole.round = Math.max(0, (parseFloat(getComputedStyle(picture).borderTopLeftRadius) || 0) - 1) * (picture.offsetWidth ? at.width / picture.offsetWidth : 1);
     S.root.style.setProperty('--hole-veil', around({left: 0, top: 0, right: innerWidth, bottom: innerHeight}, hole));
-    S.root.style.setProperty('--hole-win', around(panel, hole));
+    /*
+      The window's own layer is inside the box thornswood-scale.js enlarges, so
+      its hole is said in the box's own pixels, before it is enlarged with it.
+      Said in the screen's, it was enlarged twice: above 1080 lines the picture
+      was open lower, further right and larger than its frame.
+    */
+    var box = S.elBody.parentNode, by = box.offsetWidth ? panel.width / box.offsetWidth : 1;
+    function own(r) { return {left: (r.left - panel.left) / by, right: (r.right - panel.left) / by, top: (r.top - panel.top) / by, bottom: (r.bottom - panel.top) / by, round: (r.round || 0) / by}; }
+    S.root.style.setProperty('--hole-win', around(own(panel), own(hole)));
   }
   /* A layer as big as box with the hole left out of it, as a clip-path. */
   function around(box, hole) {
@@ -74,6 +92,14 @@
     angle = ((angle + by + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     tell('portrait turn ' + wanted + ' ' + angle.toFixed(5));
   }
+  /* One notch of the wheel is an eighth closer, or an eighth back. */
+  function closer(notches) {
+    if (!live || !Number.isFinite(notches)) return;
+    var to = Math.min(MOST_ZOOM, Math.max(1, zoom * Math.pow(1.125, notches)));
+    if (to === zoom) return;
+    zoom = to;
+    tell('portrait zoom ' + wanted + ' ' + zoom.toFixed(3));
+  }
   function dress(picture) {
     picture.tabIndex = live ? 0 : -1;
     var still = !live && S.character.identity && kept[S.character.identity.profile];
@@ -81,7 +107,7 @@
   }
   function pictureBox() {
     var picture = el('div', 'identity-picture');
-    picture.setAttribute('aria-label', 'Character portrait. Drag or use the left and right arrow keys to turn.');
+    picture.setAttribute('aria-label', 'Character portrait');
     picture.onpointerdown = function (ev) {
       if (!live || ev.button !== 0) return;
       drag = {x: ev.clientX, id: ev.pointerId};
@@ -98,8 +124,14 @@
       drag = null;
       if (S.shown && S.tab === 'identity') K.draw(false);
     };
+    // On the picture the wheel is the picture's: the page under it stays where it is.
+    picture.onwheel = function (ev) {
+      if (!live || !ev.deltaY) return;
+      closer(ev.deltaY < 0 ? 1 : -1); ev.preventDefault();
+    };
     picture.onkeydown = function (ev) {
       if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { turn(ev.key === 'ArrowLeft' ? -0.18 : 0.18); ev.preventDefault(); }
+      if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { closer(ev.key === 'ArrowUp' ? 1 : -1); ev.preventDefault(); }
     };
     dress(picture);
     return picture;
@@ -194,7 +226,7 @@
   function picking() { return !!sentFrom && sentFrom === S.character; }
 
   K.css([
-    '.identity-picture{box-sizing:border-box;width:260px;height:390px;border:1px solid var(--line);border-radius:var(--round);background:radial-gradient(circle at 50% 40%,var(--accsoft),transparent 70%) center/cover no-repeat,var(--bg2);touch-action:none;user-select:none}',
+    '.identity-picture{box-sizing:border-box;width:100%;aspect-ratio:2/3;border:1px solid var(--line);border-radius:var(--round);background:radial-gradient(circle at 50% 40%,var(--accsoft),transparent 70%) center/cover no-repeat,var(--bg2);touch-action:none;user-select:none}',
     '.portrait-live,.portrait-live>.panel,.portrait-live .identity-picture{background:none}',
     '.portrait-live::before,.portrait-live>.panel::after{content:"";position:absolute;z-index:-1;pointer-events:none}',
     '.portrait-live::before{inset:0;background:var(--menu-veil);clip-path:var(--hole-veil)}',

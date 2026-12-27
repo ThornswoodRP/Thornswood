@@ -2601,10 +2601,11 @@
         return true;
       }
       if (what === 'notice') {
-        // Read in the Inbox: the notice goes.
-        var noticeId = String(parts[2] || '');
-        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
-          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+        // Read in the Inbox: the notice goes, or with 'all' every one of them.
+        var noticeId = String(parts[2] || ''), kept = noticeId === 'all' ? [] :
+          (Array.isArray(s.notices) ? s.notices : []).filter(function (n) { return n && n.id !== noticeId; });
+        if (Array.isArray(s.notices) && kept.length < s.notices.length) {
+          s.notices = kept;
           writeState(actorId, s, true);
         }
         return true;

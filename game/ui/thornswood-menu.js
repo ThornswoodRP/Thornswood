@@ -118,9 +118,10 @@
 
   /*
     THE INBOX, under its button: the requests waiting for an answer, each with
-    the time it has left, then the notices the server left for this character,
-    then the letters they were handed (both in thornswood-menu-letters.js). The
-    count on the button is the requests and the unread notices.
+    the time it has left, then what is about to be lost or waits for an answer,
+    the notices the server left and the letters they were handed (all in
+    thornswood-menu-letters.js). The count on the button is all of it but the
+    letters, which stay until they are deleted.
   */
   function requests() {
     var party = window.thornswoodParty;
@@ -138,14 +139,16 @@
   }
   function drawInbox() {
     var list = requests();
-    inboxBadge.textContent = (list.length + K.noticeCount()) || '';
+    inboxBadge.textContent = (list.length + K.newsCount()) || '';
     inboxButton.style.display = grouped() ? '' : 'none';
     if (!inboxBox) return;
-    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.noticesDrawnFrom() + K.lettersDrawnFrom();
+    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.newsDrawnFrom();
     if (inboxBox.getAttribute('data-drawn') !== drawn) {
       inboxBox.setAttribute('data-drawn', drawn);
       inboxBox.textContent = '';
-      inboxBox.appendChild(el('div', 'menu-pop-head', 'Inbox'));
+      var head = el('div', 'menu-pop-head', 'Inbox');
+      if (K.noticeCount()) head.appendChild(K.press('Mark all read', K.readAll));
+      inboxBox.appendChild(head);
       var box = el('div', 'reqs');
       box.appendChild(el('div', 'lbl', 'Requests'));
       if (!list.length) box.appendChild(el('div', 'faint', 'No requests'));
@@ -163,10 +166,7 @@
         box.appendChild(row);
       });
       inboxBox.appendChild(box);
-      var notices = K.drawNotices();
-      if (notices) inboxBox.appendChild(notices);
-      var letters = K.drawLetters();
-      if (letters) inboxBox.appendChild(letters);
+      inboxBox.appendChild(K.drawNews());
     }
     var rows = inboxBox.querySelectorAll('.req');
     list.forEach(function (r, i) {

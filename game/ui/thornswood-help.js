@@ -100,7 +100,6 @@
     { id: 'help', title: 'Getting help', text: [
       'Ask in **/ooc**, or use **Report a problem**.',
       '**Esc** twice opens Skyrim\'s own menu, to change its settings or quit.',
-      'Staff answer reports in the order they come in.',
       '**/helpme** calls staff \u00b7 **/report** tells staff about somebody \u00b7 **/stuck** frees you when you are wedged in the world',
       // The AGPL's offer, where the server is used (#421).
       'Thornswood runs on SkyMP, which is free software. Its source, with our changes: **thornswood.net/credits#source**'
@@ -123,7 +122,7 @@
     '{display:none}',
     '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.6)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
-    ' .panel{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(700px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
+    ' .panel{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(100vw - 48px));height:min(calc(700px*min(1,var(--big,1))),calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
     '.shrine .panel{width:min(560px,calc(100vw - 48px));height:auto;max-height:calc(100vh - 48px)}',
     '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;gap:8px}',

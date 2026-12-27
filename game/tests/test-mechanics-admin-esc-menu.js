@@ -489,7 +489,7 @@ const portrait=(async()=>{
   msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();yes('portrait waits for its own menu focus',calls.length===0);
   yes('portrait lights nothing before the character shows',lights.length===0);
   focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
-  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45]');
+  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45,1]');
   yes('portrait puts one light before them and one behind, at their own height',JSON.stringify(lights.map(l=>l.at))==='[[60,0,70],[-60,0,70]]'&&lights.every(l=>!l.on));
   tick();yes('portrait keeps no picture before the lights are on',saves.length===0);
   slowOn=true;await settle();tick();yes('nor while the game has yet to switch them on',saves.length===0&&lights.every(l=>l.on));
@@ -498,6 +498,8 @@ const portrait=(async()=>{
   yes('portrait sends no picture while none is kept',!js.some(s=>s.includes('setPortraitPicture')));
   msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
   msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
+  msg('menu:portrait zoom 41 2.500');tick();yes('portrait comes as close as the wheel asked',holes.at(-1)[4]===2.5);
+  msg('menu:portrait zoom 41 9');msg('menu:portrait zoom 42 1.5');tick();yes('and no closer than the face, nor for another character',holes.at(-1)[4]===2.5);
   busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
   yes('portrait takes its lights away with it, and made no more than two',lights.length===2&&lights.every(l=>l.gone&&!l.on));
   kept['Data/Platform/thornswood-portrait-41.jpg']='ab';

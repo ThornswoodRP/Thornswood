@@ -312,8 +312,8 @@ const P = rules(party.css);
 
   theme('party', 'ts-party', P, party, allHtml(pr));
 
-  yes('the party window is still 880 by 620', (P['#ts-party .panel'] || {}).width === '880px' &&
-      (P['#ts-party .panel'] || {}).height === '620px');
+  yes('the party window is 880 by 620 at the standard Menu size, and follows the size and a wide screen', (P['#ts-party .panel'] || {}).width === 'calc(880px*var(--wide,1)*var(--big,1))' &&
+      (P['#ts-party .panel'] || {}).height === 'calc(620px*min(1,var(--big,1)))');
   yes('with the title, the body and the foot, in that order',
       (P['#ts-party .panel'] || {})['grid-template-rows'] === 'auto 1fr auto');
   yes('online is lit in green for what is yours, and offline is not',

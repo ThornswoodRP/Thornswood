@@ -27,7 +27,7 @@
     K.swatch(colour)                a colour, small
     K.line(...parts)                parts side by side; null is the gap that pushes the rest right
     K.beside(...columns)            columns; a column is a list of parts, or { wide, parts }, or
-                                    { fixed, parts } for one of so many pixels
+                                    { fixed, parts } for one of so many pixels, more on a wide screen
     K.show(...parts)                the page itself, last: where the reader was is kept
     K.ask(title, parts, words, run) a box over the page with Cancel and the button that does it;
                                     parts can be a function (ready), which draws them and says
@@ -176,7 +176,7 @@
       if (!column) return;
       var c = box('col', column.parts || column);
       if (column.wide) c.style.flexGrow = column.wide;
-      if (column.fixed) { c.style.flex = 'none'; c.style.width = column.fixed + 'px'; }
+      if (column.fixed) { c.style.flex = 'none'; c.style.width = 'calc(' + column.fixed + 'px*var(--wide,1))'; }
       d.appendChild(c);
     });
     return d;

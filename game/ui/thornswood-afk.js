@@ -65,7 +65,8 @@
     'letter-spacing:.2em;text-transform:uppercase;color:#f6e9c8;background:rgba(198,170,109,.14);font-family:inherit;cursor:pointer}',
     '#ts-afk .here:hover,#ts-afk .here:focus-visible{background:rgba(198,170,109,.3);outline:2px solid #e9d19b;outline-offset:2px}',
     '@media(prefers-reduced-motion:reduce){#ts-afk .bell.ringing{animation:none}#ts-afk .ring-value{transition:none}}'
-  ].join('');
+  // The box is no .panel, so its pixels are the panels' (thornswood-scale.js).
+  ].join('').replace(/([\d.]+)px/g, 'calc($1*var(--hud))');
 
   function mount() {
     if (root) { return; }

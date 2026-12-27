@@ -293,7 +293,7 @@
     }).join('') + '</div>' +
       '<h4>Text and shape</h4><table class="four">' +
       '<tr><td>Font</td><td>' + pick('MenuFont', 'Font', fonts, look.font) + '</td><td>Headings</td><td>' + pick('MenuHead', 'Headings', fonts, look.head) + '</td></tr>' +
-      '<tr><td>Text size</td><td><input type="number" class="num" data-set="MenuTextSize" aria-label="Text size" min="12" max="20" step="1" value="' + look.text + '"> <span class="faint">default 13</span></td>' +
+      '<tr><td>Text size</td><td><input type="number" class="num" data-set="MenuTextSize" aria-label="Text size" min="12" max="20" step="1" value="' + look.text + '"></td>' +
       '<td>Corners</td><td>' + chips('MenuCorners', [[0, 'Square'], [8, 'Round']], look.corners) + '</td></tr>' +
       '<tr><td>Transparency</td><td>' + slider('MenuOpacity', 'Transparency', 100 - look.opacity, 0, 30, (100 - look.opacity) + '%') + '</td>' +
       '<td>Menu size</td><td>' + pick('MenuWidth', 'Menu size', sizes, look.width) + '</td></tr></table>' +
@@ -404,7 +404,7 @@
     '{display:none}',
     '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483110;background:rgba(0,0,0,.6)}',
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
-    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(760px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
+    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(calc(var(--width)*var(--wide,1)),calc(100vw - 48px));height:min(calc(760px*min(1,var(--big,1))),calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
     '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;justify-content:space-between}',
     '.esc-embedded .top{display:none}',

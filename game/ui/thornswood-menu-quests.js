@@ -17,7 +17,7 @@
     if(!label){if(questCompass)questCompass.style.display='none';return;}
     if(!questCompass){
       questCompass=el('div','','');questCompass.id='ts-quest-compass';
-      questCompass.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);pointer-events:none;z-index:4;color:#e9d19b;text-shadow:1px 1px 3px #000;font-size:16px;font-family:serif;white-space:pre;text-align:center';
+      questCompass.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);pointer-events:none;z-index:4;color:#e9d19b;text-shadow:1px 1px 3px #000;font-size:calc(16*var(--hud));font-family:serif;white-space:pre;text-align:center';
       document.body.appendChild(questCompass);
     }
     questCompass.style.display='block';questCompass.textContent=String(label);
@@ -31,13 +31,13 @@
     closeDestinationMap();
     if(!row||!Array.isArray(row.pos))return;
     var target=row.map||{world:row.cell,name:row.cell,pos:row.pos,landmarks:[],interior:true};
-    var layer=el('div','destination-map');destinationPanel=layer;
+    var layer=el('div','destination-map');layer.id='ts-destination';destinationPanel=layer;
     layer.style.cssText='position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.60);font:16px Georgia,serif;color:#f2e4c5;';
-    var panel=el('section');panel.style.cssText='width:min(720px,88vw);padding:24px;background:#211a13;border:1px solid #b49b66;box-shadow:0 12px 48px #000;';
+    var panel=el('section','panel');panel.style.cssText='width:min(720px,88vw);padding:24px;background:#211a13;border:1px solid #b49b66;box-shadow:0 12px 48px #000;';
     panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Destination map');
     var heading=el('h2','',row.title||'Destination');heading.style.cssText='font-size:24px;margin:0 0 6px;';panel.appendChild(heading);
     var location=el('div','',String(target.name||target.world));location.style.cssText='color:#c6aa6d;margin-bottom:8px;';panel.appendChild(location);
-    panel.appendChild(el('div','',target.entrance?'Exterior entrance · '+target.entrance:target.interior?'Interior location':'Location map · recorded landmarks'));
+    panel.appendChild(el('div','',target.entrance?'Exterior entrance · '+target.entrance:target.interior?'Interior location':''));
     var grid=el('div');grid.style.cssText='position:relative;height:min(380px,46vh);margin:16px 0;overflow:hidden;border:1px solid #8d7955;background:repeating-linear-gradient(0deg,transparent 0 39px,#87765344 40px),repeating-linear-gradient(90deg,#16140e 0 39px,#87765344 40px);';
     panel.appendChild(grid);
     var marks=(target.landmarks||[]).filter(function(m){return m&&Array.isArray(m.pos)&&m.pos.length===2&&m.pos.every(Number.isFinite);});

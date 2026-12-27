@@ -27,14 +27,14 @@ const scripts = [ui('bridge'), ui('scale'), ui('kit')].concat(require('../../tes
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 
-const expression = C.readText + ';(' + (async function (sources, made) {
+const expression = C.readText + ';(' + (async function (sources, made, css) {
   var results = [], lines = [], errors = [];
   window.addEventListener('error', function (e) { errors.push(e.message); });
   function yes(test, ok, more) { results.push([test + (ok || more === undefined ? '' : ' (' + more + ')'), !!ok]); }
   function wait(ms) { return new Promise(function (done) { setTimeout(done, ms); }); }
-  // What the engine's own page takes off every element (skymp5-front's reset), and the font it gives a box.
+  // What the engine's own page puts under every panel.
   var sheet = document.createElement('style');
-  sheet.textContent = 'button,div,h2,h3,h4,input,label,li,ol,p,select,span,table,tbody,td,textarea,th,thead,tr{margin:0;padding:0;border:0;font-size:100%;vertical-align:baseline;background:transparent}input,button{font-family:monospace}';
+  sheet.textContent = css;
   document.head.appendChild(sheet);
   document.documentElement.style.height = '100%'; document.body.style.height = '100%';
   window.skyrimPlatform = {sendMessage: function () {}};
@@ -247,7 +247,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   yes('an office taken away takes its pages', !menu.availableTabs().some(function (t) { return t.group === 'Office'; }));
   yes('nothing on any page threw', !errors.length, errors.slice(0, 3).join(' | '));
   return results;
-}).toString() + ')(' + JSON.stringify(scripts) + ',' + require('../../tests/fixtures/esc-staff.js').toString() + ')';
+}).toString() + ')(' + JSON.stringify(scripts) + ',' + require('../../tests/fixtures/esc-staff.js').toString() + ',' + JSON.stringify(require('../../tests/fixtures/game-page').css) + ')';
 C.evaluate(browser, expression, 45000, { width: 1280, height: 720 }).then(function (rows) {
   rows.forEach(function (r) { console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0]); });
   process.exitCode = rows.every(function (r) { return r[1]; }) ? 0 : 1;

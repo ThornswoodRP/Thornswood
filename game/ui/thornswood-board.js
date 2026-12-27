@@ -155,11 +155,11 @@
     ['.paper.law .seal', 'display:block;width:27px;height:27px;margin:10px auto 0;border-radius:45% 52% 46% 49%;border:1px solid #59251b;' +
       'background:radial-gradient(circle at 37% 28%,#a44b38,#833c2b 60%,#512419);box-shadow:1px 2px 3px rgba(85,49,24,.53),inset 0 0 0 3px #974735'],
     ['.paper table', 'font-size:13px'],
-    ['.paper th', 'color:#57472f;border-color:rgba(156,137,103,.5);padding:0 0 3px;letter-spacing:0;text-transform:none'],
+    ['.paper th', 'white-space:nowrap;color:#57472f;border-color:rgba(156,137,103,.5);padding:0 0 3px;letter-spacing:0;text-transform:none'],
     ['.paper td', 'padding:2px 0;border:0'],
     ['.paper .r', 'padding-left:8px'],
-    // The veil goes past the box, whose own back is the board and not a panel.
-    ['.over', 'inset:-600px'],
+    // The veil goes past the box, whose own back is the board and not a panel, to every edge of the widest screen.
+    ['.over', 'inset:-100vmax'],
     ['.sheet', 'width:620px'],
     ['.sheet th', 'white-space:nowrap'],
     ['.sheet td .row', 'flex-wrap:nowrap'],

@@ -425,7 +425,7 @@
       };
       return h('div', { className: 'op-pane' },
         // The package's line, with the house rule's one word changed: "character" for the word it bans.
-        h('p', null, ui('Base damage is calculated before character and dual-casting multipliers and ward absorption. For concentration spells, the value applies per hit.')),
+        h('p', null, ui('Base damage, before multipliers. Concentration spells: per hit.')),
         h('form', { className: 'op-searchbar', onsubmit: function () { query(assign({}, s.filter, { search: s.search })); } },
           h('input', { className: 'op-search', 'aria-label': ui('Find spell'), placeholder: ui('Spell name, Editor ID or Form ID'),
             maxlength: 100, disabled: s.pending, value: s.search, oninput: function (e) { s.search = e.target.value; redraw(); } }),
@@ -561,9 +561,9 @@
             h('div', { className: 'eb-actions' },
               h('button', { disabled: s.saving || s.loading, onclick: function () { save(false); } }, s.saving ? ui('Saving…') : ui('Save and apply')),
               h('button', { disabled: s.saving || s.loading || !selected.overridden, onclick: function () { save(true); } }, ui('Restore mod value'))),
-            selected.kind === 'AMMO' && h('p', null, ui('The shot\'s damage changes by the difference from the arrow\'s original base damage.')),
+            selected.kind === 'AMMO' && h('p', null, ui('A shot changes by the difference from the arrow\'s own damage.')),
             // The package's line, with the house rule's one word changed: "character" for the word it bans.
-            selected.kind !== 'AMMO' && h('p', null, ui('Applies to all copies of the item. Perks, spells and combat multipliers are calculated separately, so inventory values vary by character. Staff spell damage is excluded.')),
+            selected.kind !== 'AMMO' && h('p', null, ui('Applies to all copies of the item.')),
             selected.changedAt && h('small', null, ui('Last change: '), localTime(selected.changedAt), ' · ', String(selected.changedBy || '')))));
     }
     return { panel: P, render: render, dirty: function () {
@@ -702,7 +702,6 @@
       var total = (page && page.total) || 0;
       var history = !originalRecipe && selected && page ? (page.history || []).filter(function (item) { return item.desc === selected.desc && item.kind === selected.kind; }) : [];
       return h('div', { className: 'crafting-editor' },
-        h('p', null, ui('Edit crafting recipes for the entire server.')),
         h('div', { className: 'ce-tabs', role: 'tablist', 'aria-label': ui('Editing section') },
           [['recipe', ui('Recipes')]].map(function (pair) {
             return h('button', { key: pair[0], role: 'tab', 'aria-selected': String(filter.kind === pair[0]), disabled: s.saving,
@@ -781,7 +780,7 @@
                         var free = page.globals.filter(function (g) { return (recipe.gates || []).indexOf(g.desc) < 0; })[0];
                         patchRecipe({ gates: (recipe.gates || []).concat([free.desc]) });
                       } }, ui('Add perk requirement')),
-                    !(recipe.gates && recipe.gates.length) && !recipe.replaceNativeConditions && h('p', null, ui('No perk required. Other crafting rules apply.'))
+                    !(recipe.gates && recipe.gates.length) && !recipe.replaceNativeConditions && h('p', null, ui('No perk required.'))
                   ]
                 ]
               ],

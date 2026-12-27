@@ -24,6 +24,23 @@
   transform about its centre, so its layout and its own max sizes are what
   they were; the root's flex centring keeps it in the middle.
 
+  HOW WIDE. The scale follows the smaller ratio, which on an ultrawide screen
+  is the height's, so a box laid out for 1920 across took 46 percent of a 3440
+  by 1440 screen and not the 61 it takes at 16:9. --wide on the page says how
+  many times 1920 the screen is across once scaled: 1 at 16:9 and narrower,
+  1.34 at 3440 by 1440, and 1.7 at most, where a line of words would be too
+  long to follow. A panel that shows lists or columns multiplies its width by
+  it, and so has room for more of them at the same size of words. It multiplies
+  it by --big too, the Menu size somebody chose in Settings against the
+  standard one (thornswood-theme.js): calc(980px*var(--wide,1)*var(--big,1)).
+  A question or a small prompt keeps its width.
+
+  WHAT LIES ON THE WORLD. A line or a small box drawn over the world has no
+  panel to scale: it is laid out in --hud, the pixel the panels have, 1px at
+  1080 and 1.33 at 1440, calc(260*var(--hud)). In plain pixels it kept its size
+  on every screen, and at 3440 by 1440 the bearing to a quest was drawn at
+  three quarters of what it is at 1080.
+
   WHEN. When a root is added to <body>, when one is shown (its style, class
   or hidden changes), when the window changes size, and when the front hands
   over a new text size (thornswoodScale.settings, called from
@@ -36,6 +53,7 @@
       text()                the text size as a ratio, 1 when none was chosen
       scaleFor(w, h, bw, bh) the scale for a box bw by bh: screen times text,
                              capped to fit the screen, never below 1
+      wide(w, h)            how many times 1920 the screen is across, from 1 to 1.7
       fit(panel)            scales one box now
       fitAll()              scales every box of ours now
       settings()            the front changed the text size: fitAll
@@ -45,7 +63,7 @@
 (function () {
   if (window.thornswoodScale) { return; }
 
-  var BASE_W = 1920, BASE_H = 1080, MAX_SCALE = 2.4, EDGE = 24;
+  var BASE_W = 1920, BASE_H = 1080, MAX_SCALE = 2.4, MAX_WIDE = 1.7, EDGE = 24;
   // The Settings panel's choices, in percent; anything else is 100.
   var TEXT_CHOICES = [100, 115, 130, 150];
 
@@ -59,6 +77,17 @@
     var c = window.THORNSWOOD;
     var n = c ? Number(c.textSize) : 100;
     return (TEXT_CHOICES.indexOf(n) >= 0 ? n : 100) / 100;
+  }
+
+  function wide(w, h) {
+    var n = w / (screen(w, h) * text()) / BASE_W;
+    return n > 1 ? Math.min(n, MAX_WIDE) : 1;
+  }
+
+  function widen() {
+    var page = document.documentElement.style;
+    page.setProperty('--wide', wide(window.innerWidth, window.innerHeight).toFixed(3));
+    page.setProperty('--hud', screen(window.innerWidth, window.innerHeight).toFixed(3) + 'px');
   }
 
   function scaleFor(w, h, bw, bh) {
@@ -99,6 +128,7 @@
   }
 
   function fitAll() {
+    widen();
     if (!document.body) { return; }
     var kids = document.body.children;
     for (var i = 0; i < kids.length; i++) { fitRoot(kids[i]); }
@@ -127,9 +157,10 @@
   }
 
   window.thornswoodScale = {
-    screen: screen, text: text, scaleFor: scaleFor, fit: fit, fitAll: fitAll,
+    screen: screen, text: text, wide: wide, scaleFor: scaleFor, fit: fit, fitAll: fitAll,
     settings: fitAll, BASE_W: BASE_W, BASE_H: BASE_H, MAX_SCALE: MAX_SCALE, TEXT_CHOICES: TEXT_CHOICES
   };
+  widen();
   window.addEventListener('resize', fitAll);
   if (document.body) { watch(); }
   else { document.addEventListener('DOMContentLoaded', watch); }

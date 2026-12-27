@@ -10349,8 +10349,11 @@
   // reversible camera lease. No network movement or actor rotation is sent.
   let portraitProfile = 0;
   let portraitAngle = Math.PI;
+  let portraitZoom = 1;        // 1 is the whole of them, 4 their face
   let portraitNative = false;
   let portraitStatus = '';
+  let portraitAsked = 0;       // when the page last asked for it: the camera is lent for PORTRAIT_LENT_MS
+  const PORTRAIT_LENT_MS = 4000;
   let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
   let portraitKept = false;    // the picture of this opening is on this machine
   let portraitLights = null;   // while the character is live: one before them and one behind, { id, on, gone }
@@ -10415,10 +10418,12 @@
     if(bits[1]==='open' && bits.length===7) {
       const hole=bits.slice(3).map(Number);
       if(!hole.every(n=>n>0&&n<1))return;
-      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitKept=false;sendPortraitPicture(profile);}
-      portraitHole=hole;
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitZoom=1;portraitKept=false;sendPortraitPicture(profile);}
+      portraitHole=hole; portraitAsked=Date.now();
     } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
       const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    } else if(bits[1]==='zoom' && bits.length===4 && profile===portraitProfile) {
+      const zoom=Number(bits[3]);if(zoom>=1&&zoom<=4)portraitZoom=zoom;
     }
   }
   sp.on('browserMessage',guard('portrait message',(event)=>{
@@ -10426,6 +10431,8 @@
     if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
   }));
   sp.on('update',guard('portrait camera',()=>{
+    // The page asks again each second (thornswood-menu-character.js). One that has stopped asking is gone, and what it borrowed goes back.
+    if(portraitProfile && Date.now()-portraitAsked>PORTRAIT_LENT_MS)stopPortrait();
     if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
       !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
       // menu:opened and the initial portrait open are delivered in one page turn;
@@ -10445,7 +10452,7 @@
     }
     if(portraitStatus==='unavailable')return;
     let state;
-    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole);portraitNative=state==='live'||state==='pending';}
+    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole,portraitZoom);portraitNative=state==='live'||state==='pending';}
     catch(err){
       log('Character portrait camera could not be shown:',err);
       try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
@@ -10454,8 +10461,8 @@
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
     if(state!=='live')darkenPortrait();
     else if(!portraitLights)lightPortrait();
-    // Kept once an opening, facing the camera and lit; the engine answers true once they stand in the hole.
-    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
+    // Kept once an opening, whole, facing the camera and lit; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitZoom===1&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
   // The old world owns the lights, and this event has no VM to take them away with.
   sp.on('preLoadGame',guard('portrait before load',()=>{portraitLights=null;stopPortrait();}));

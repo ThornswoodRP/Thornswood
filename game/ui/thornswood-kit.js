@@ -24,7 +24,8 @@
 
   THE CONTRACT
     window.thornswoodKit = {
-      css(id, width)      the stylesheet for the panel whose root is #id
+      css(id, width)      the stylesheet for the panel whose root is #id, that wide
+                          at 16:9 and wider on a wider screen (thornswood-scale.js)
       frame(id, title)    the box: head, body (.pb.body), foot and two closes.
                           The parts it fills are #id-title, -sub, -extra,
                           -body, -count, -acts, and both closes are [data-shut]
@@ -144,7 +145,7 @@
       ';position:fixed;inset:0;z-index:2147483000;display:none;color-scheme:dark;background:var(--veil);color:var(--text);font:13px/1.5 var(--font);text-align:left}',
       at + '.on{display:grid;place-items:center}'];
     RULES.forEach(function (r) { out.push(at + ' ' + r[0] + '{' + r[1] + '}'); });
-    if (width) { out.push(at + ' .panel{width:' + width + 'px}'); }
+    if (width) { out.push(at + ' .panel{width:calc(' + width + 'px*var(--wide,1)*var(--big,1))}'); }
     return out.join('\n');
   }
 

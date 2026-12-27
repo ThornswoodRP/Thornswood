@@ -46,7 +46,7 @@
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
     '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:1040px;max-width:calc(100vw - 48px);height:660px;',
+    '#' + ID + ' .panel{width:calc(1040px*var(--wide,1)*var(--big,1));max-width:calc(100vw - 48px);height:calc(660px*min(1,var(--big,1)));',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
     '  background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));',
     '  outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',

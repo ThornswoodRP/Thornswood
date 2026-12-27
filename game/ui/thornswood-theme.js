@@ -145,7 +145,10 @@
     has Hearth's.
   */
   function sheet(raw) {
-    var look = clean(raw), picked = values(look), plain = values({}), out = [];
+    var look = clean(raw), picked = values(look), plain = values({});
+    // Every menu takes the size, also one that keeps its own colours: 1 is the standard, and a
+    // panel's width and height go by it (thornswood-scale.js, HOW WIDE).
+    var out = [rule(':root', { '--big': (look.width / DEFAULTS.width).toFixed(3) })];
     PANELS.forEach(function (p, i) {
       var off = look.off & (1 << i);
       if (off && i !== 0) return;
@@ -163,6 +166,7 @@
       document.head.appendChild(style);
     }
     style.textContent = sheet(now);
+    if (window.thornswoodScale) window.thornswoodScale.fitAll();
   }
 
   /*

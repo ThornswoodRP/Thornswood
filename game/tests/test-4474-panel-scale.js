@@ -17,7 +17,8 @@
 //   A. At 1920 by 1080 each box is drawn at its own size, centred.
 //   B. At 2560 by 1440 and 3840 by 2160 each box takes the same share of the
 //      screen as at 1920 by 1080 (the skills and journal rule, #958), and at
-//      3440 by 1440 the share of the height.
+//      3440 by 1440 the share of the height, and of the width too where it
+//      shows lists (#10372).
 //   C. The text size: at 1920 by 1080, 130 makes each box 1.3 times as big,
 //      or as big as fits with 24 pixels to spare, never past the edge.
 //   D. The Settings panel offers the four sizes, and the front reads, writes
@@ -174,9 +175,13 @@ async function main() {
         const r = at(f, w, h, 100);
         if (!r || r.err) { yes('B ' + f + ' at ' + w + ' by ' + h + ' draws', false, r ? r.err : 'not run'); continue; }
         const s = Math.min(w / 1920, h / 1080);
+        // On a screen wider than 16:9 a menu with lists is laid out wider, up to the screen's own
+        // share, and its lines of words may then need less height (thornswood-scale.js, HOW WIDE).
+        const wide = Math.min(w / s / 1920, 1.7);
+        const laid = near(r.ow, one.ow) ? near(r.oh, one.oh) : near(r.ow, Math.min(one.ow * wide, w / s - 48), 4) && r.oh <= one.oh + 2;
         yes('B ' + f + ' at ' + w + ' by ' + h + ' is drawn ' + s.toFixed(3) + ' times its size (' + Math.round(r.bw) + ' by ' + Math.round(r.bh) + '), centred',
-            near(r.bw, one.ow * s, 3) && near(r.bh, one.oh * s, 3) && near(r.x + r.bw / 2, w / 2) && near(r.y + r.bh / 2, h / 2),
-            Math.round(r.bw) + 'x' + Math.round(r.bh));
+            laid && near(r.bw, r.ow * s, 3) && near(r.bh, r.oh * s, 3) && near(r.x + r.bw / 2, w / 2) && near(r.y + r.bh / 2, h / 2),
+            Math.round(r.bw) + 'x' + Math.round(r.bh) + ', laid out ' + r.ow + 'x' + r.oh + ' for ' + one.ow + 'x' + one.oh);
       }
       const big = at(f, 1920, 1080, 130);
       if (!big || big.err) { yes('C ' + f + ' at text size 130 draws', false, big ? big.err : 'not run'); continue; }

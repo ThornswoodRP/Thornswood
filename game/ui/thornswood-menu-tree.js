@@ -133,7 +133,7 @@
   function view() {
     var c = S.character, from = c.pointOrigins, count = el('span', 'big count', Number(c.points) || 0);
     var said = ' to spend';
-    if (from && from.ranks !== null) said += ' \u00b7 ' + (from.creation + from.ranks) + ' earned \u00b7 ' + from.creation + ' at creation, ' + from.ranks + ' from ranks';
+    if (from && from.ranks !== null) said += ' \u00b7 ' + (from.creation + from.ranks) + ' earned';
     count.appendChild(el('span', 'dim', said));
     var branches = c.treeBranches, tabs = branches.map(function (b) { return b.name; }).concat(Array.isArray(c.unlocks) ? 'Unlocks' : []);
     if (tabs.indexOf(tab) < 0) tab = tabs[0];

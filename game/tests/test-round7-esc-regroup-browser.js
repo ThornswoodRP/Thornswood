@@ -75,6 +75,10 @@ const expression = C.readText + ';(' + (function (sources) {
   picture.dispatchEvent(new PointerEvent('pointermove',{pointerId:77,clientX:70}));
   picture.dispatchEvent(new PointerEvent('pointerup',{pointerId:77}));
   yes('portrait turns use accessible keys and drag without a visible turn button',messages.filter(m=>String(m[1]).startsWith('menu:portrait turn 41 ')).length>=2&&!picture.querySelector('button'));
+  function wheel(by){var ev=new WheelEvent('wheel',{deltaY:by,cancelable:true,bubbles:true});picture.dispatchEvent(ev);return ev.defaultPrevented;}
+  yes('the wheel brings the character closer and leaves the page where it is',wheel(-100)&&messages.some(m=>m[1]==='menu:portrait zoom 41 1.125'));
+  wheel(100);var zooms=messages.filter(m=>String(m[1]).startsWith('menu:portrait zoom ')).length;wheel(100);
+  yes('and back to the whole of them, no further',zooms===2&&messages.filter(m=>String(m[1]).startsWith('menu:portrait zoom ')).length===2);
   menu.openTab('records');yes('leaving Character closes the camera and restores opaque menus',messages.some(m=>m[1]==='menu:portrait close')&&!root.classList.contains('portrait-live'));
   menu.openTab('identity');menu.setPortrait(41,false);yes('unavailable old client still shows actual facts with no fake portrait',!root.classList.contains('portrait-live')&&root.textContent.includes('Ada'));
 

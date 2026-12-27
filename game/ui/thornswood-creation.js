@@ -391,7 +391,7 @@
   var CSS = [
     '&{position:fixed;inset:0;z-index:2147483000;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%)}',
     '&.on{display:grid;place-items:center}',
-    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(1120px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65)}',
+    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(calc(1120px*var(--wide,1)*var(--big,1)),calc(100vw - 32px));height:min(calc(760px*min(1,var(--big,1))),calc(100vh - 48px));border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65)}',
     '& h2{flex:none;display:flex;align-items:baseline;gap:12px;margin:0;padding:18px;border-bottom:1px solid var(--line);color:var(--bright);font:400 20px var(--head);letter-spacing:.03em}',
     '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font);letter-spacing:0}',
     '& .middle{display:flex;gap:18px;flex:1;min-height:0;padding:16px 18px}',
