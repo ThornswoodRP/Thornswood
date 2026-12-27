@@ -169,6 +169,8 @@ const mp = standInEngine({
 });
 
 const logged = [];
+// What the block asked Skyrim's window to show (#10249); the window itself is test-2298-dropbox.js.
+const windows = [];
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); } },
@@ -179,6 +181,7 @@ function makeBlock() {
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
+    __thornswoodPackWindow: { fill: function (ref, actorId) { windows.push({ ref: ref, actor: actorId }); return true; } },
     // Proventus holds the Steward of Whiterun role (#2551), and nobody else holds an office.
     __thornswoodOffices: function (pid) {
       return { jarl: [], court: [], guard: [], steward: pid === STEWARD.pid ? ['whiterun'] : [] };
@@ -267,21 +270,20 @@ sets.length = 0;
 let r = '';
 inDir(function () { r = W.boardActivated(moved.ref, ALICE.a); });
 const openedBoard = sets.filter(function (s) { return s.id === ALICE.a && s.key === 'thornswoodBoardOpen'; });
-const openedBox = sets.filter(function (s) { return s.id === ALICE.a && s.key === 'thornswoodBoxView'; });
-yes('S7 E on the board opens the board for her, and not the box', r === 'board' && openedBoard.length === 1 && openedBox.length === 0);
+yes('S7 E on the board opens the board for her, and not the box', r === 'board' && openedBoard.length === 1 && windows.length === 0);
 sets.length = 0;
 inDir(function () { r = W.boardActivated(moved.boxRef, ALICE.a); });
-const boxView = sets.filter(function (s) { return s.id === ALICE.a && s.key === 'thornswoodBoxView'; });
-yes('  E on the box opens the box for her, and not the board', r === 'box' && boxView.length === 1 &&
-    boxView[0].v.open === true && boxView[0].v.hold === 'whiterun' &&
+yes('  E on the box opens the box for her, and not the board', r === 'box' && windows.length === 1 &&
+    windows[0].ref === moved.boxRef && windows[0].actor === ALICE.a &&
     sets.filter(function (s) { return s.key === 'thornswoodBoardOpen'; }).length === 0);
 inDir(function () { r = W.boardActivated(0xff00aaaa, ALICE.a); });
 yes('  and E on anything else is not theirs', r === '');
 const onActivate = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", 'WATER (#1382)') || '';
 // Since #3166 the answer is kept, so that the board (and not its box) also ticks a
 // newcomer's first steps before the press stops there.
-yes('  and onActivate asks it first, and stops there when it answered',
-    /const boardWhich = \(propBoard && propBoard\.boardActivated\) \? propBoard\.boardActivated\(refrId, casterRefrId\) : '';\s*if \(boardWhich\) \{[\s\S]{0,600}?\n      return false;\n    \}/.test(onActivate));
+// The box is Skyrim's own to open, so its press goes on to the engine (#10249).
+yes('  and onActivate asks it first, lets the box open, and stops there at anything else',
+    /const boardWhich = \(propBoard && propBoard\.boardActivated\) \? propBoard\.boardActivated\(refrId, casterRefrId\) : '';\s*if \(boardWhich === 'box'\) return;\s*if \(boardWhich\) \{[\s\S]{0,600}?\n      return false;\n    \}/.test(onActivate));
 
 // --------------------------------------------------------------- a restart
 const ids = JSON.stringify([W.boards().whiterun.ref, W.boards().whiterun.boxRef, W.boards().ravenrock.ref]);

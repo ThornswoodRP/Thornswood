@@ -186,8 +186,10 @@ if (handlersSrc !== null) {
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
   // And gold out of a group's coffer by a member whose role may not take it (#9838),
   // and a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
-  yes('the take watcher refuses quest items, a chest being picked up, the original take limit and a coffer\'s gold',
-      (takeSrc.match(/\breturn\b/g) || []).length === 4 &&
+  // And what a server record behind a dungeon chest, a body or a drop box does not let go of (#10249).
+  yes('the take watcher refuses quest items, a chest being picked up, the original take limit, a coffer\'s gold and what a record keeps',
+      (takeSrc.match(/\breturn\b/g) || []).length === 5 &&
+      /if \(windowTake && windowTake\.onTake\(sourceRefrId, actorId, baseId, count, entry\) === false\) \{ return false; \}/.test(takeSrc) &&
       /if \(furnitureTake && furnitureTake\.leaving\(sourceRefrId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&

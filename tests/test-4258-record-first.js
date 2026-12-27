@@ -43,7 +43,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
-const stackMark = require('./fixtures/stack-mark');
 const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -217,12 +216,16 @@ function boot(dir, e) {
       return change({ desc: box.mp.getDescFromId(actor), profileId: ai.profileId }, function () { return true; });
     }
   };
+  box.__thornswoodPackWindow = windows;
   box.globalThis = box;
   inDir(dir, function () {
     vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' });
   });
   return box.__thornswoodProperty;
 }
+const windows = require('./fixtures/pack-window').stand();
+/* One visit to the drop box: a put or a take, and the window shut (#10249). */
+function visit(dir, W, what) { return inDir(dir, function () { return windows.visit(W, HOLD, ALICE, what); }); }
 function command(dir, W, line) {
   const parts = String(line).trim().split(/\s+/);
   const said = [];
@@ -245,13 +248,13 @@ function owed(r, base) {
   quiet pack: 60 gold, or one of her two daggers.
 */
 const THINGS = [
-  { name: 'gold', put: '/dropbox gold 60', base: GOLD, n: 60 },
-  { name: 'a dagger', put: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Alice', base: DAGGER, n: 1 }
+  { name: 'gold', put: { put: { baseId: GOLD }, count: 60 }, base: GOLD, n: 60 },
+  { name: 'a dagger', put: { put: { baseId: DAGGER }, count: 1, to: 'Alice' }, base: DAGGER, n: 1 }
 ];
 function ready(m) {
   const dir = folder(), e = engine();
   const W = boot(dir, e);
-  command(dir, W, m.put);
+  visit(dir, W, m.put);
   e.savePack(ALICE.a);
   tick(dir, W);
   const row = register(dir).dropbox[HOLD].items.filter(function (x) { return x.baseId === m.base; })[0];
@@ -272,7 +275,7 @@ THINGS.forEach(function (m) {
     const s = ready(m);
     yes('1 ' + m.name + ' is in the box to start with, once', !!s.row && inBox(register(s.dir), m.base) === m.n);
     const writes = s.e.writes;
-    command(s.dir, s.W, '/dropbox take ' + s.row.n);
+    visit(s.dir, s.W, { take: m.base });
     let p = places(s);
     yes('1 ' + m.name + ': the take owes it in the same register write that takes the row down, and writes no pack (' + said(p) + ')',
         p.box === 0 && p.owed === m.n && once(s, p) && s.e.writes === writes && s.e.plain === 0);
@@ -291,7 +294,7 @@ THINGS.forEach(function (m) {
   // ------------------------- 3, the tick wrote the live pack, not yet saved
   {
     const s = ready(m);
-    command(s.dir, s.W, '/dropbox take ' + s.row.n);
+    visit(s.dir, s.W, { take: m.base });
     tick(s.dir, s.W);
     const live = s.e.count(ALICE.a, m.base) - s.e.count(ALICE.a, m.base, 'saved');
     let p = places(s);
@@ -313,7 +316,7 @@ THINGS.forEach(function (m) {
   // ---------------------------------------- 4, the pack saved, then a restart
   {
     const s = ready(m);
-    command(s.dir, s.W, '/dropbox take ' + s.row.n);
+    visit(s.dir, s.W, { take: m.base });
     tick(s.dir, s.W);
     s.e.savePack(ALICE.a);
     s.e.restart();
@@ -330,7 +333,7 @@ THINGS.forEach(function (m) {
   // ------------------------------------------------------- 5, no restart
   {
     const s = ready(m);
-    command(s.dir, s.W, '/dropbox take ' + s.row.n);
+    visit(s.dir, s.W, { take: m.base });
     tick(s.dir, s.W);
     s.e.savePack(ALICE.a);
     tick(s.dir, s.W);
@@ -346,7 +349,7 @@ THINGS.forEach(function (m) {
     const s = ready(m);
     s.e.refuseRegister = 'property.json';
     const writes = s.e.writes;
-    command(s.dir, s.W, '/dropbox take ' + s.row.n);
+    visit(s.dir, s.W, { take: m.base });
     tick(s.dir, s.W);
     tick(s.dir, s.W);
     let p = places(s);
@@ -371,11 +374,14 @@ THINGS.forEach(function (m) {
   });
   e.savePack(ALICE.a);
   const first = boot(dir, e);
-  command(dir, first, '/dropbox leave ' + stackMark(e.people[ALICE.a].live.inv.entries[2]) + ' 2 Alice');
+  visit(dir, first, { put: e.people[ALICE.a].live.inv.entries[2], count: 2, to: 'Alice' });
   e.savePack(ALICE.a);
   yes('the saved deposit debit contains the item and poison plugin descriptors',
       register(dir).debits[0]?.taken[0]?.baseId === PROPERTY_ITEM &&
       register(dir).debits[0]?.taken[0]?.poisonId === PROPERTY_POISON);
+  // One of the two is on its way back to her when its plugin goes.
+  tick(dir, first);
+  visit(dir, first, { take: ITEM_BEFORE, count: 1 });
 
   e.itemId = 0;
   e.poisonId = 0;
@@ -386,13 +392,12 @@ THINGS.forEach(function (m) {
   const deposited = register(dir).dropbox?.[HOLD]?.items[0];
   yes('a settled deposit retains the exact item while its plugin is absent',
       deposited?.baseId === PROPERTY_ITEM && deposited.entry.poisonId === PROPERTY_POISON &&
-      deposited.count === 2 && register(dir).debits.length === 0);
-  command(dir, absent, '/dropbox take ' + (deposited?.n || 1) + ' 1');
-  command(dir, absent, '/dropbox gold 10');
+      deposited.count === 1 && register(dir).debits.length === 0);
+  yes('and the box does not show what no plugin here has', visit(dir, absent).length === 0);
+  visit(dir, absent, { put: { baseId: GOLD }, count: 10 });
   e.savePack(ALICE.a);
   tick(dir, absent);
-  const gold = register(dir).dropbox?.[HOLD]?.items.find(function (row) { return row.kind === 'gold'; });
-  command(dir, absent, '/dropbox take ' + (gold?.n || 2));
+  visit(dir, absent, { take: GOLD });
   tick(dir, absent);
   e.savePack(ALICE.a);
   tick(dir, absent);
@@ -420,7 +425,7 @@ THINGS.forEach(function (m) {
       recovered?.count === 1 && recovered.name === 'Old box goods' &&
       recovered.poisonId === POISON_AFTER && recovered.poisonCount === 3 &&
       owed(register(dir), PROPERTY_ITEM) === 0 && inBox(register(dir), PROPERTY_ITEM) === 1);
-  command(dir, restored, '/dropbox take ' + (deposited?.n || 1));
+  visit(dir, restored, { take: ITEM_AFTER });
   tick(dir, restored);
   e.savePack(ALICE.a);
   tick(dir, restored);

@@ -115,12 +115,12 @@
 
   /*
     A press. A container opens as it always did, empty of anything the
-    world put there (the block comment). A dungeon chest shows the list of
-    what it holds instead (#8989), and that press answers false so Skyrim's
-    own window does not open empty under the list. Every other press answers
-    null and is left to the engine: nothing a plugin placed lies on the floor
-    any more (#3077, the block comment), and a thing a person dropped is
-    theirs to pick up.
+    world put there (the block comment), and a dungeon chest opens with what
+    it holds in it (#10249, dungeon-loot.ts). onChest answers true to hold the
+    press, for an end chest whose boss stands and for a chest somebody else
+    has open. Every other press answers null and is left to the engine:
+    nothing a plugin placed lies on the floor any more (#3077, the block
+    comment), and a thing a person dropped is theirs to pick up.
   */
   function activate(actorId, refrId, baseDesc) {
     var baseId = idOf(baseDesc);

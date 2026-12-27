@@ -124,7 +124,6 @@ PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: '3c:Skyrim.esm',
                 pos: [50, 0, 0], inventory: { entries: [{ baseId: GOLD, count: 500 }] } };
 });
-const shown = {};
 const staffLog = [];
 function makeMp() {
   return standInEngine({
@@ -136,7 +135,6 @@ function makeMp() {
       return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     },
     set: function (id, key, v) {
-      if (key === 'thornswoodBoxView') { shown[id] = JSON.parse(JSON.stringify(v)); return; }
       if (!refs[id]) { refs[id] = {}; }
       refs[id][key] = JSON.parse(JSON.stringify(v));
     },
@@ -145,6 +143,8 @@ function makeMp() {
     getNeighborsByPosition: function () { return []; }
   });
 }
+const heard = [];
+const windows = require('./fixtures/pack-window').stand();
 const logged = [];
 function makeBlock() {
   const box = {
@@ -153,10 +153,11 @@ function makeBlock() {
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
     BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome' }, WAY_OUT: {}, BENCH_BY_BASE: {},
     ITEM_NAMES: {}, idOf: idOf,
-    notify: function () { }, say: function () { },
+    notify: function () { }, say: function (id, line) { heard.push(line); },
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodPackWindow: windows,
     __thornswoodOffices: officesOf,
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
     __thornswoodAccountOf: function (pid) { return ACCOUNTS[pid] || ''; },
@@ -188,7 +189,21 @@ function say(p, text, cmd) {
   });
   return said.join(' ');
 }
-function box(p, args) { say(p, '/dropbox ' + args.join(' ')); return shown[p.a]; }
+/* The drop box's records, as the Steward's Office page is sent them. */
+function records() {
+  let v = null;
+  inDir(function () { v = W.boxView(STEWARD.a, STEWARD.pid, 'whiterun', true); });
+  return v.records || [];
+}
+/* One visit to the drop box (#10249): so much gold in, or so much out, and what was said. */
+function box(p, how, count) {
+  heard.length = 0;
+  inDir(function () {
+    windows.visit(W, 'whiterun', p, how === 'in' ? { put: { baseId: GOLD }, count: count } : { take: GOLD, count: count });
+    W.settlePacks();
+  });
+  return heard.join(' ');
+}
 function claim() { return W.claims()[HOUSE]; }
 function owedBefore(pid) {
   const list = W.arrears()[HOUSE] || [];
@@ -242,33 +257,30 @@ yes('B1 at the door the steward sees both who owe: Bob for now, Alice from when 
     o.some(function (x) { return x.pid === ALICE.pid && x.name === 'Alice' && x.owed === 50 && x.holds === false; }));
 
 // ------------------------------------------------- C. the drop box pays what is owed from before
-let v = box(ALICE, ['gold', '30']);
-yes('C1 gold Alice puts in the box pays down what she owes from before (' + v.said + ')',
-    owedBefore(ALICE.pid) === 20 && /30 of it pays your rent/.test(v.said) && claim().rent.owed === 50);
-const mine = (v.rows || []).filter(function (r) { return r.mine; })[0];
-v = box(ALICE, ['take', String(mine ? mine.n : 0)]);
-yes('C2 taking it back makes it owed by her again, not by Bob (' + v.said + ')',
-    owedBefore(ALICE.pid) === 50 && claim().rent.owed === 50 && /30 gold of rent is owed again/.test(v.said));
-v = box(ALICE, ['gold', '50']);
+let v = box(ALICE, 'in', 30);
+yes('C1 gold Alice puts in the box pays down what she owes from before (' + v + ')',
+    owedBefore(ALICE.pid) === 20 && /30 of it pays your rent/.test(v) && claim().rent.owed === 50);
+v = box(ALICE, 'out', 30);
+yes('C2 taking it back makes it owed by her again, not by Bob (' + v + ')',
+    owedBefore(ALICE.pid) === 50 && claim().rent.owed === 50 && /30 gold of rent is owed again/.test(v));
+box(ALICE, 'in', 50);
 yes('C3 paying all of it ends the debt', owedBefore(ALICE.pid) === 0 && !W.arrears()[HOUSE]);
-const all50 = (v.rows || []).filter(function (r) { return r.mine; })[0];
-v = box(ALICE, ['take', String(all50 ? all50.n : 0)]);
+box(ALICE, 'out', 50);
 yes('C4 and taking that back owes it again, as a debt of her own', owedBefore(ALICE.pid) === 50);
 
 // ------------------------------------------------- D. the clock and the box (#3891)
 const since = claim().rent.since;
 clock.t = T0 + 20.9 * DAY;
-v = box(BOB, ['gold', '50']);
+box(BOB, 'in', 50);
 yes('D1 Bob pays all he owes late in the period, and the clock does not move',
     claim().rent.owed === 0 && claim().rent.since === since);
-const bobs = (v.rows || []).filter(function (r) { return r.mine; })[0];
-box(BOB, ['take', String(bobs ? bobs.n : 0)]);
+box(BOB, 'out', 50);
 yes('D2 taking it back makes it owed again, still on the same clock', claim().rent.owed === 50 && claim().rent.since === since);
 clock.t = T0 + 21.1 * DAY;
 door(BOB);
 yes('D3 so the next week falls due on day 21 and the debt grows to 100 (' + say(BOB, '/rent') + ')',
     claim().rent.owed === 100);
-box(BOB, ['gold', '100']);
+box(BOB, 'in', 100);
 clock.t = T0 + 27.9 * DAY;
 door(BOB);
 say(BOB, '/rent');
@@ -285,8 +297,7 @@ said = say(STEWARD, '/rent paid ' + ALICE.pid + ' 20');
 yes('E1 the steward marks 20 handed over by Alice, and what she owes from before is 30 (' + said + ')',
     owedBefore(ALICE.pid) === 30 && said === 'Alice paid 20 gold of rent on Breezehome. 30 is still owed.');
 yes('E2 Bob\'s rent and the clock are untouched', claim().rent.owed === 50 && claim().rent.since === sinceE);
-v = box(STEWARD, ['records']);
-const rec = (v.records || [])[0] || {};
+const rec = records()[0] || {};
 yes('E3 it is in the drop box\'s record beside the box\'s own payments: who was handed it, by whom, how much (' +
     JSON.stringify(rec) + ')',
     rec.act === 'rent' && rec.who === 'Proventus' && rec.by === 'Alice' && rec.count === 20 &&
@@ -395,12 +406,12 @@ yes('R1 the Steward\'s page marks their own row and their other character\'s as 
     JSON.stringify(dv.owing) + ')',
     dv.mine === true && rowOf(dv.owing, STEWARD.pid).mine === true && rowOf(dv.owing, STEWARD.pid).owed === 40 &&
     rowOf(dv.owing, ALT.pid).mine === true && rowOf(dv.owing, STAFF.pid).mine === false && rowOf(dv.owing, BOB.pid).mine === false);
-const recsR = ((box(STEWARD, ['records']) || {}).records || []).length;
+const recsR = records().length;
 door(STEWARD);
 said = say(STEWARD, '/rent paid ' + STEWARD.pid + ' 40');
 const OWN_PAID = 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, or staff. Nothing changed.';
 yes('R2 Rent paid on the Steward\'s own row is refused, nothing is paid and nothing is recorded (' + said + ')',
-    said === OWN_PAID && claim().rent.owed === 40 && ((box(STEWARD, ['records']) || {}).records || []).length === recsR);
+    said === OWN_PAID && claim().rent.owed === 40 && records().length === recsR);
 door(STEWARD);
 said = say(STEWARD, '/rent paid ' + ALT.pid + ' 25');
 yes('R3 so is Rent paid on another character of the Steward\'s account (' + said + ')',

@@ -14694,6 +14694,10 @@ function kindIsContainer(baseDesc) {
 }
 
 mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
+  // The server's own window on a body or the like opens for the server alone (#10249).
+  const packWindow = globalThis.__thornswoodPackWindow;
+  const windowPress = packWindow ? packWindow.pressed(refrId) : null;
+  if (windowPress !== null) return windowPress ? undefined : false;
   if([0x33fa6,0x846ea,0x846eb].includes(refrId)) {
     if(!casterRefrId)return false;
     try {const line=loot(casterRefrId,refrId,mp.get(refrId,'baseDesc'));if(line){notify(casterRefrId,line);say(casterRefrId,line);}}
@@ -14799,12 +14803,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
 
   /*
     A NOTICE BOARD OR ITS DROP BOX (#2516, #2298): the server's own
-    references. The board opens only the board's panel and the box only the
-    box's, and nothing else in this chain sees the press.
+    references, and nothing else in this chain sees the press. The board opens
+    the board's panel. The box is a container: it was just filled with what
+    this person may take, and Skyrim opens it (#10249).
   */
   try {
     const propBoard = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodProperty;
     const boardWhich = (propBoard && propBoard.boardActivated) ? propBoard.boardActivated(refrId, casterRefrId) : '';
+    if (boardWhich === 'box') return;
     if (boardWhich) {
       // Finding the board is a first step (#3166); the box beside it is not the board.
       const steps = globalThis.__thornswoodFirstSteps;
@@ -15095,6 +15101,15 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (rot && rot.pressed) {
     try { rot.pressed(casterRefrId, refrId, baseDesc, Date.now()); } catch (e) {
       log('the spoilage press threw, so the press goes on:', e);
+    }
+  }
+
+  // What a dungeon chest still holds goes in now, after the clocks above: it
+  // has spent no days in there (#10249, dungeon-loot.ts).
+  const chestLoot = globalThis.__thornswoodDungeonLoot;
+  if (chestLoot && chestLoot.fill) {
+    try { chestLoot.fill(casterRefrId, refrId); } catch (e) {
+      log('the chest could not be filled, so it opens as it is:', e);
     }
   }
 
@@ -32310,6 +32325,304 @@ module.exports = {
 })();
 // ==== end thornswood company terms ====
 
+// ==== thornswood pack window ====
+/*
+  ============================================================================
+  SKYRIM'S OWN WINDOW ON WHAT THE SERVER KEEPS (#10249).
+
+  Patrick, 24 December 2026: any storage at all and any body at all opens in
+  the normal Skyrim menu, a hold's drop box included. The trade panel is the
+  only one that stays ours. docs/DECIDED.md has the rule.
+
+  People's storage is a real container and needs nothing here. Three things
+  are not: what a dungeon chest and a body still hold is the dungeon ledger's
+  (dungeon-loot.ts), and what is in a drop box is the property register's
+  (property.ts). Those records stay the truth. This block puts what one of
+  them says into a container as somebody opens it, and hands every take and
+  put to the block whose record it is, before the engine moves anything:
+
+    fill      what the opener may see, and who answers for it (hooks)
+    onTake    a take out of one, from mp.onTakeItem (cuffs.ts)
+    onPut     a put into one, from mp.onPutItem
+    closed    the window shut, from Papyrus SkympOnActivateClose, which the
+              engine raises on the container (fork, MpObjectReference
+              Activate) when the client says so
+
+  A hook answers a take or a put with nothing to let the engine move it, or
+  false to refuse it. The engine sends a refused pack back by itself.
+
+  TWO KINDS OF CONTAINER.
+    a real one   a dungeon chest, an urn, a cupboard. People may leave things
+                 of their own in it, so what was put in for the ledger is kept
+                 on the chest (SHOWN_PROPERTY) in the same save as its
+                 contents, and unshow takes out that and nothing else.
+    a window     a container of the server's own with a model nobody can see
+                 or press (ThornswoodPackWindow), one beside each body, since
+                 Skyrim's window needs a container and a body's own pack is
+                 the gear it is wearing. It stands from the death on, so every
+                 game near has it before anybody presses.
+
+  ONE PERSON AT A TIME, as for every container: the engine opens one for one
+  person and nobody else until they close it or walk off (occupant). Nothing
+  is written into a container somebody else has open.
+*/
+(function () {
+  'use strict';
+  if (typeof mp === 'undefined' || !mp) { return; }
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+  var WINDOW_DESC = '688e6e:Thornswood-Content.esp';
+  var SHOWN_PROPERTY = 'thornswoodShownLoot';
+  var OPEN_AGAIN = 'What is in it has changed. Open it again.';
+  // Further than this from what it belongs to, a window is moved to it.
+  var BESIDE = 128;
+
+  function wlog() {
+    var a = ['[pack window]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    console.log(a.join(' '));
+  }
+  try {
+    mp.makeProperty(SHOWN_PROPERTY, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+
+  // Who has which container open and what answers for it. In memory only: a
+  // reload forgets it, and a take from a window still open then is refused.
+  var open = {};
+  // The window the server itself is opening right now (openWindow).
+  var opening = 0;
+  var titled = {};
+
+  function self(id) { return { type: 'form', desc: mp.getDescFromId(id) }; }
+  function call(fn, id, args) { return mp.callPapyrusFunction('method', 'ObjectReference', fn, self(id), args); }
+  function entriesOf(id) {
+    var inv = mp.get(id, 'inventory');
+    return JSON.parse(JSON.stringify((inv && inv.entries) || []));
+  }
+
+  /* Somebody other than this person has it open now, by the engine's own answer. */
+  function heldByAnother(refrId, actorId) {
+    var by = Number(mp.get(refrId, 'occupant')) || 0;
+    return by > 0 && by !== Number(actorId);
+  }
+
+  /* A stack with nothing on it but its kind and count, as loot is put in. */
+  function plain(entry) {
+    return !!entry && Object.keys(entry).every(function (k) { return k === 'baseId' || k === 'count'; });
+  }
+
+  // ------------------------------------------------ a real container --
+
+  function shownOf(refrId) {
+    var v = null;
+    try { v = mp.get(refrId, SHOWN_PROPERTY); } catch (e) { v = null; }
+    return v && typeof v === 'object' && v.goods && typeof v.goods === 'object' ? v.goods : null;
+  }
+
+  /* What was put in for the ledger comes out again; what people left stays. */
+  function unshow(refrId) {
+    var shown = shownOf(refrId);
+    if (!shown) { return; }
+    var entries = entriesOf(refrId);
+    Object.keys(shown).forEach(function (desc) {
+      var baseId = Number(mp.getIdFromDesc(desc)) || 0;
+      var left = Number(shown[desc]) || 0;
+      for (var i = entries.length - 1; i >= 0 && left > 0; i--) {
+        if (entries[i].baseId !== baseId || !plain(entries[i])) { continue; }
+        var n = Math.min(left, Number(entries[i].count) || 0);
+        entries[i].count -= n;
+        left -= n;
+        if (!(entries[i].count > 0)) { entries.splice(i, 1); }
+      }
+    });
+    mp.set(refrId, 'inventory', { entries: entries });
+    mp.set(refrId, SHOWN_PROPERTY, null);
+  }
+
+  /*
+    The ledger's goods into a real container, for the person opening it:
+    [{ desc, count }]. Nobody's goods are stolen goods, so a chest a faction
+    owns in the record is nobody's from here on.
+  */
+  function show(refrId, actorId, goods, hooks) {
+    unshow(refrId);
+    var shown = {}, entries = entriesOf(refrId);
+    goods.forEach(function (it) {
+      var baseId = Number(mp.getIdFromDesc(it.desc)) || 0;
+      var n = Math.floor(Number(it.count)) || 0;
+      if (!baseId || !(n > 0)) { return; }
+      shown[it.desc] = (shown[it.desc] || 0) + n;
+      var stack = entries.filter(function (e) { return e.baseId === baseId && plain(e); })[0];
+      if (stack) { stack.count += n; } else { entries.push({ baseId: baseId, count: n }); }
+    });
+    if (mp.get(refrId, 'owner') !== 0) { mp.set(refrId, 'owner', 0); }
+    mp.set(refrId, 'inventory', { entries: entries });
+    mp.set(refrId, SHOWN_PROPERTY, { goods: shown });
+    open[refrId] = Object.assign({ actor: Number(actorId) }, hooks);
+  }
+
+  /* The name in its window's title and under the crosshair. Saved with it, so it is given once a start. */
+  function title(refrId, name) {
+    if (titled[refrId] === name) { return; }
+    call('SetDisplayName', refrId, [name, true]);
+    titled[refrId] = name;
+  }
+
+  /* A take from a real container: how much of it is the ledger's, asked of the hook. */
+  function takeShown(refrId, actorId, shown, baseId, count, entry) {
+    if (!plain(entry)) { return undefined; }
+    var desc = String(mp.getDescFromId(baseId) || '');
+    var key = Object.keys(shown).filter(function (d) { return d.toLowerCase() === desc.toLowerCase(); })[0];
+    var n = key ? Math.min(Number(shown[key]) || 0, Number(count) || 0) : 0;
+    if (!(n > 0)) { return undefined; }
+    var w = open[refrId];
+    if (!w || w.actor !== Number(actorId)) { say(actorId, OPEN_AGAIN); return false; }
+    if (w.take(key, n) === false) { return false; }
+    var next = Object.assign({}, shown);
+    next[key] -= n;
+    if (!(next[key] > 0)) { delete next[key]; }
+    mp.set(refrId, SHOWN_PROPERTY, { goods: next });
+    return undefined;
+  }
+
+  // ------------------------------------------- a window of the server's --
+
+  function isWindow(refrId) {
+    if (!(Number(refrId) >= 0xff000000)) { return false; }
+    try { return String(mp.get(refrId, 'baseDesc') || '').toLowerCase() === WINDOW_DESC.toLowerCase(); }
+    catch (e) { return false; }
+  }
+
+  function besideNow(id, besideId) {
+    if (String(mp.get(id, 'worldOrCellDesc')) !== String(mp.get(besideId, 'worldOrCellDesc'))) { return false; }
+    var a = mp.get(id, 'pos'), b = mp.get(besideId, 'pos');
+    var d = a.map(function (v, i) { return v - b[i]; });
+    return d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= BESIDE * BESIDE;
+  }
+
+  /* A window beside this, by this name. Answers its descriptor, or '' when it could not be placed. */
+  function place(besideId, name) {
+    var base = idOf(WINDOW_DESC);
+    if (!base) { wlog('the window record is not in the load order'); return ''; }
+    var id = 0;
+    try {
+      id = mp.place(base) >>> 0;
+      call('MoveTo', id, [self(besideId), 0, 0, 0, false]);
+      call('SetDisplayName', id, [String(name), true]);
+      return String(mp.getDescFromId(id));
+    } catch (e) {
+      wlog('could not place one beside', Number(besideId).toString(16) + ':', e);
+      if (id) { remove(id); }
+      return '';
+    }
+  }
+  function remove(id) {
+    delete open[id];
+    if (!isWindow(id)) { return; }
+    try { call('Delete', id, []); } catch (e) { wlog('could not take', Number(id).toString(16), 'away:', e); }
+  }
+
+  /*
+    What this person may see, into a container that holds nothing else, and
+    who answers for it. entries is written as mp.get(id, 'inventory') has it.
+    Answers false when somebody else has it open.
+  */
+  function fill(refrId, actorId, entries, hooks) {
+    if (heldByAnother(refrId, actorId)) { return false; }
+    mp.set(refrId, 'inventory', { entries: entries });
+    open[refrId] = Object.assign({ actor: Number(actorId), whole: true }, hooks);
+    return true;
+  }
+
+  /* So many more, or fewer, of one stack in a container that holds only the server's record. */
+  function adjust(refrId, entry, by) {
+    var mark = stackMark(entry), entries = entriesOf(refrId);
+    var stack = entries.filter(function (e) { return stackMark(e) === mark; })[0];
+    if (stack) { stack.count += by; } else { stack = Object.assign({}, entry, { count: by }); entries.push(stack); }
+    mp.set(refrId, 'inventory', { entries: entries.filter(function (e) { return e.count > 0; }) });
+  }
+
+  /* A window opened for somebody who pressed what it stands beside. */
+  function openWindow(id, besideId, actorId, entries, hooks) {
+    if (!isWindow(id)) { return false; }
+    if (!besideNow(id, besideId)) { call('MoveTo', id, [self(besideId), 0, 0, 0, false]); }
+    if (!fill(id, actorId, entries, hooks)) { return false; }
+    opening = id;
+    try { call('Activate', id, [self(actorId), false]); } finally { opening = 0; }
+    return true;
+  }
+
+  /*
+    From mp.onActivate, before anything else: a window opens for the server
+    and for nobody else. null for everything that is not one.
+  */
+  function pressed(refrId) {
+    if (!isWindow(refrId)) { return null; }
+    return opening === Number(refrId);
+  }
+
+  // ------------------------------------------------- what the engine says --
+
+  /*
+    A fault refuses the move. guard() lets an event go on when its handler
+    throws, and here that would hand out goods no record says are gone.
+  */
+  function safely(fn) {
+    return function (refrId, actorId) {
+      try { return fn.apply(null, arguments); }
+      catch (e) {
+        wlog('a move at', Number(refrId).toString(16), 'was refused:', (e && e.stack) || e);
+        refuse(actorId);
+        return false;
+      }
+    };
+  }
+
+  function onTake(refrId, actorId, baseId, count, entry) {
+    var shown = shownOf(refrId);
+    if (shown) { return takeShown(refrId, actorId, shown, baseId, count, entry); }
+    var w = open[refrId];
+    if (!w) { return whole(refrId) ? refuse(actorId) : undefined; }
+    if (!w.whole) { return undefined; }
+    return w.actor === Number(actorId) ? w.take(entry, count) : false;
+  }
+  function onPut(refrId, actorId, baseId, count, entry) {
+    var w = open[refrId];
+    if (!w) { return whole(refrId) ? refuse(actorId) : undefined; }
+    if (!w.whole) { return undefined; }
+    return w.actor === Number(actorId) ? w.put(entry, count) : false;
+  }
+  function refuse(actorId) { say(actorId, OPEN_AGAIN); return false; }
+
+  /* Holds the server's record and nothing of anybody's own: a window, or a drop box. */
+  function whole(refrId) {
+    if (isWindow(refrId)) { return true; }
+    var prop = g.__thornswoodProperty;
+    return !!(prop && prop.isDropBox && prop.isDropBox(refrId));
+  }
+
+  function closed(refrId, actorId) {
+    var w = open[refrId];
+    if (!w || w.actor !== Number(actorId)) { return; }
+    delete open[refrId];
+    // What one person was shown is not left in it for the next game that comes near.
+    if (w.whole) { mp.set(refrId, 'inventory', { entries: [] }); }
+    if (w.closed) { w.closed(); }
+  }
+  mp['onPapyrusEvent:SkympOnActivateClose'] = guard('onPapyrusEvent:SkympOnActivateClose', function (refrId, who) {
+    var desc = who && typeof who === 'object' ? String(who.desc || '') : '';
+    var actorId = desc ? Number(mp.getIdFromDesc(desc)) || 0 : 0;
+    if (actorId) { closed(Number(refrId), actorId); }
+    return true;
+  });
+
+  g.__thornswoodPackWindow = {
+    WINDOW_DESC: WINDOW_DESC, SHOWN_PROPERTY: SHOWN_PROPERTY,
+    heldByAnother: heldByAnother, plain: plain, show: show, unshow: unshow,
+    isWindow: isWindow, place: place, remove: remove, fill: fill, adjust: adjust, title: title, openWindow: openWindow,
+    pressed: pressed, onTake: safely(onTake), onPut: safely(onPut), closed: closed
+  };
+})();
+// ==== end thornswood pack window ====
 // ==== thornswood property ====
 /*
   PROPERTY: CLAIMING A BUILDING, AND THE DEED THAT SAYS SO.
@@ -36624,24 +36937,29 @@ module.exports = {
         only they get the Records button: what is in it now, what has left,
         who added and who took what, and when.
 
-    WHY THE SERVER'S RECORD IS THE BOX, AND NOT A CONTAINER. A Skyrim
-    container shows whoever opens it everything in it, and the server sends a
-    container's whole inventory to every client that has it in view
-    (MpObjectReference::VisitProperties in the fork). So the box is an
-    activator (ThornswoodDropBox) the server stands beside its board
-    (standBoard, #2516), E on it is answered here with the box's own panel
-    (boardActivated), and what is in the box is this record, one copy, never
-    a count beside a chest that can drift from it. The box is at the board:
-    standing at the board's spot is standing at the box (boardHere), as it
-    always was.
+    E ON THE BOX OPENS SKYRIM'S OWN WINDOW (#10249). Patrick, 24 December
+    2026: any storage at all opens in the normal Skyrim menu, "it's also the
+    same for the dropbox". The box is a container (ThornswoodDropBox) the
+    server stands beside its board (standBoard, #2516), and what is in it is
+    still this record: a person sees only their own, and a container would show
+    whoever opens it everything it holds. So a press puts what this person may
+    take into the box, lets Skyrim open it (openBox), and empties it again
+    when they close it. Nothing is ever moved by the engine: a take is boxTake
+    and a put waits for the window to close (boxPut), so there is one copy of
+    everything and never a chest beside a count that can drift from it. The
+    box is at the board: standing at the board's spot is standing at the box
+    (boardHere), as it always was. The Records, the fares and what is in the
+    box are read on the Office page (officeView).
 
     WHO IS AN OFFICER OF A HOLD (Patrick, 15 October, #2298 and #2551): that
     hold's Court, its Jarl and its Steward, read through officeOf. An officer
     of one hold is anybody at another hold's box (boxOfficer), and a guard is
     anybody at every box (Patrick, 21 December, #9817).
 
-    Every line here comes from the box's own panel (game/ui/thornswood-box.js)
-    and is never typed (Patrick, 4 Oct: no chat commands for what people do).
+    A thing left for somebody needs a name, which Skyrim's window has nowhere
+    to write, so closing it with things put in opens a small sheet that asks
+    (game/ui/thornswood-box.js). Its line is sent by its buttons and never
+    typed (Patrick, 4 Oct: no chat commands for what people do).
   */
   var dropbox = loadPart('dropbox', {});
   var rideJourneys = loadPart('rideJourneys', {});
@@ -36649,7 +36967,7 @@ module.exports = {
   var BOX_RECORDS_SHOWN = 150;
   var BOX_FOR_CHARS = 60;
   var BOX_LEAVE_FEE = 20;
-  var BOX_VIEW_PROPERTY = 'thornswoodBoxView';
+  var BOX_VIEW_PROPERTY = 'thornswoodBoxAsk';
   var boxViewScript = [
     '(function(){',
     '  try {',
@@ -36659,12 +36977,9 @@ module.exports = {
     '    if (!st) { return; }',
     '    if (st.thornswoodBoxAt === v.at) { return; }',
     '    st.thornswoodBoxAt = v.at;',
-    // The most somebody can carry is theirs to read: the game adds up what a race, a perk and a potion give.
-    '    var pc = ctx.sp.Game.getPlayer();',
-    '    if (pc) { v = Object.assign({}, v, { carryMax: pc.getActorValue("CarryWeight") }); }',
     '    var body = JSON.stringify(v);',
     '    var src = "(function(){try{" +',
-    '      "var d=" + body + ";window.thornswoodBoxView=d;" +',
+    '      "var d=" + body + ";window.thornswoodBoxAsk=d;" +',
     '      "if(window.thornswoodBox&&window.thornswoodBox.setData){window.thornswoodBox.setData(d);}" +',
     '      "}catch(e){}})();";',
     '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
@@ -36696,7 +37011,7 @@ module.exports = {
   }
 
   /*
-    An item's name for the panel and the record. A stack with a name of its
+    An item's name for the window and the record. A stack with a name of its
     own (a key, a deed) keeps it; gold is gold; anything else is named out of
     the two generated name tables /give reads, when this file has them.
   */
@@ -36738,42 +37053,6 @@ module.exports = {
     var desc = '';
     try { desc = String(mp.getDescFromId(base) || '').toLowerCase(); } catch (e) { desc = ''; }
     return desc ? 'something (' + desc + ')' : 'something';
-  }
-
-  /*
-    What a chest's window says beside a name: the kind a thing is filed under
-    and what one of it weighs, read once a record out of its DATA. The weight
-    is a float at a place of its own in each type; a potion and a dish are one
-    type, told apart by bit 2 of ENIT's second word. A brew made at a lab has
-    no record, and says nothing.
-  */
-  var PIECE_KINDS = {
-    WEAP: ['weapon', 4], AMMO: ['weapon', 16], ARMO: ['apparel', 4], ALCH: ['potion', 0], INGR: ['ingredient', 4],
-    BOOK: ['book', 12], SCRL: ['scroll', 4], KEYM: ['key', 4], MISC: ['misc', 4], SLGM: ['misc', 4], LIGH: ['misc', 44]
-  };
-  var pieceFactsSeen = {};
-  function pieceFacts(baseId) {
-    var id = Number(baseId) || 0;
-    if (id === GOLD_ID) { return { cat: 'gold', w: 0 }; }
-    if (Object.prototype.hasOwnProperty.call(pieceFactsSeen, id)) { return pieceFactsSeen[id]; }
-    var out = { cat: 'misc', w: null };
-    var res = null;
-    try { res = mp.lookupEspmRecordById(id) || null; } catch (e) { res = null; }
-    var rec = res && res.record;
-    var kind = rec && PIECE_KINDS[String(rec.type || '')];
-    if (!kind) { return out; }
-    out.cat = kind[0];
-    (rec.fields || []).forEach(function (f) {
-      if (!f || !f.data) { return; }
-      var b = Uint8Array.from(f.data);
-      var type = String(f.type);
-      if (type === 'DATA' && b.length >= kind[1] + 4) {
-        var w = new DataView(b.buffer).getFloat32(kind[1], true);
-        if (isFinite(w) && w >= 0) { out.w = Math.round(w * 100) / 100; }
-      } else if (type === 'ENIT' && kind[0] === 'potion' && b.length >= 8 && (b[4] & 2)) { out.cat = 'food'; }
-    });
-    pieceFactsSeen[id] = out;
-    return out;
   }
 
   /*
@@ -36829,28 +37108,6 @@ module.exports = {
     box.fareTotals[key].total += amount;
   }
 
-  // What this person owes in rent now, and when more of it falls due; null for somebody who neither rents nor owes.
-  function rentStanding(profileId) {
-    var owed = rentOwedBy(profileId).reduce(function (sum, row) {
-      var debt = row.before ? arrearsRow(row.building, profileId) : claims[row.building].rent;
-      return sum + (Number(debt.owed) || 0);
-    }, 0);
-    var next = 0;
-    for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
-      var c = claims[b];
-      if (!c || c.by !== profileId || !c.rent || !(Number(c.rent.amount) > 0)) { continue; }
-      var at = (Number(c.rent.since) || Number(c.at) || 0) + (Number(c.rent.everyDays) || 7) * 86400000;
-      if (!next || at < next) { next = at; }
-    }
-    return owed || next ? { owed: owed, nextMs: next ? Math.max(0, next - Date.now()) : 0 } : null;
-  }
-
-  /*
-    What the box's panel shows this person. Filtered here, never in the page:
-    somebody who is not an officer is sent their own rows and nothing else,
-    and never the box's total.
-  */
   function boxRecipient(it, actorId, profileId) {
     // Only a bound character can collect a named delivery. Older name-only
     // deliveries remain available through the steward, who can identify them.
@@ -36866,58 +37123,38 @@ module.exports = {
     return rent && isCourtOf(profileId, hold);
   }
 
-  function boxView(actorId, profileId, hold, said, withRecords) {
+  /* How many of this row this person may take: all of it, only the rent in it for a Court member, or none. */
+  function boxMayTake(it, actorId, profileId, hold) {
+    if (!boxAllowed(it, actorId, profileId, hold)) { return 0; }
+    var mine = Number(it.by) > 0 && Number(it.by) === Number(profileId);
+    if (mine || isStewardOf(profileId, hold) || boxRecipient(it, actorId, profileId) || it.kind === 'stall-rent') { return Number(it.count) || 0; }
+    return (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
+  }
+
+  /*
+    One hold's box for its officers' Office page: what is in it that they may
+    take, and for the Steward the fares and the Records.
+  */
+  function boxView(actorId, profileId, hold, withRecords) {
     var d = dropboxOf(hold);
     var officer = boxOfficer(hold, profileId);
     var steward = isStewardOf(profileId, hold);
     var rows = [];
-    var mineGold = 0;
     var allGold = 0;
     for (var i = 0; i < d.items.length; i++) {
       var it = d.items[i];
-      var gold = boxGold(it.baseId) ? (Number(it.count) || 0) : 0;
-      var mine = Number(it.by) === Number(profileId) && Number(it.by) > 0;
-      if (mine) { mineGold += gold; }
       if (!boxAllowed(it, actorId, profileId, hold)) { continue; }
-      var countVisible = Number(it.count) || 0;
-      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
-        countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
-      }
-      if (gold) allGold += countVisible;
-      var facts = pieceFacts(typeof it.baseId === 'string' ? (it.baseId === 'made' ? 0 : idOf(it.baseId)) : it.baseId);
+      var count = boxMayTake(it, actorId, profileId, hold);
+      var gold = boxGold(it.baseId);
+      if (gold) { allGold += count; }
       // Which place its rent went to, one name each.
       var paidFor = (it.kind === 'stall-rent' ? ['a market stall'] : (it.rent || []).map(function (r) { return nameOf(r.building); }))
         .filter(function (name, at, all) { return all.indexOf(name) === at; });
-      rows.push({ n: it.n, who: it.name || 'somebody', what: it.what || 'something',
-                  count: countVisible, at: Number(it.at) || 0, forName: it.forName || '',
-                  kind: it.kind || '', mine: mine, forYou: boxRecipient(it, actorId, profileId), gold: !!gold, rent: paidFor.length > 0,
-                  rentFor: paidFor.join(', '), cat: gold ? 'gold' : facts.cat, w: gold ? null : facts.w });
+      rows.push({ n: it.n, who: it.name || 'somebody', what: it.what || 'something', count: count, at: Number(it.at) || 0,
+                  forName: it.forName || '', kind: it.kind || '', mine: Number(it.by) === Number(profileId) && Number(it.by) > 0,
+                  forYou: boxRecipient(it, actorId, profileId), gold: gold, rent: paidFor.length > 0, rentFor: paidFor.join(', ') });
     }
-    var pack = [];
-    var packGold = 0;
-    var carried = 0;
-    var inv = null;
-    try { inv = mp.get(actorId, 'inventory'); } catch (e) { inv = null; }
-    var entries = (inv && inv.entries) || [];
-    for (var p = 0; p < entries.length; p++) {
-      var e = entries[p];
-      if (!e) { continue; }
-      var held = pieceFacts(e.baseId);
-      carried += (held.w || 0) * (Number(e.count) || 0);
-      if (Number(e.baseId) === GOLD_ID) { packGold += Number(e.count) || 0; continue; }
-      if (e.worn || e.wornLeft) { continue; }
-      pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0, cat: held.cat, w: held.w });
-    }
-    var letters = (notices[hold] || []).map(function (n, index) { return { n: n, index: index }; }).filter(function (x) {
-      return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
-    }).map(function (x) { return { index: x.index + 1, from: x.n.name, at: x.n.at }; });
-    var view = {
-      open: true, hold: hold, where: (boards[hold] && boards[hold].where) || HOLD_TOWN[hold] || hold,
-      officer: officer, steward: steward, rows: rows, letters: letters, mineGold: mineGold, packGold: packGold, pack: pack,
-      name: characterName(actorId), carried: Math.round(carried * 10) / 10, fee: BOX_LEAVE_FEE, rent: rentStanding(profileId),
-      said: said || ''
-    };
-    view.taxOwed = taxOwedBy(profileId, hold);
+    var view = { hold: hold, where: (boards[hold] && boards[hold].where) || HOLD_TOWN[hold] || hold, rows: rows };
     if (steward) { view.fareGroups = fareGroups(d); }
     if (officer) {
       view.allGold = allGold;
@@ -36937,13 +37174,221 @@ module.exports = {
     return view;
   }
 
+  // ------------------------------------------- the box, open (#10249) --
+
+  // A letter waiting in the box is shown as a roll of paper, Skyrim's own.
+  var LETTER_SHOWN_AS = '33761:Skyrim.esm';
+  // What each person is putting in, by actor: the sheet that asks who it is
+  // for, and what waits for their pack to be saved. Nothing has left a pack
+  // for either, so a restart loses nothing.
+  var boxAsking = {};
+  var boxGoing = [];
+
+  function isDropBox(refrId) {
+    var id = Number(refrId) >>> 0;
+    return !!id && Object.keys(boards).some(function (hold) { return (Number(boards[hold].boxRef) >>> 0) === id; });
+  }
+
+  /* The letters this hold's box holds for somebody, by their place on the wall. */
+  function boxLetters(hold, profileId) {
+    return (notices[hold] || []).map(function (n, at) { return { n: n, at: at }; }).filter(function (x) {
+      return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
+    });
+  }
+
+  /*
+    What this person may take, as stacks for the window, and what each stands
+    for. Every thing is named with whose it is, which tells two of a kind
+    apart, on the screen and here. Gold is one stack, as Skyrim has it, and
+    comes off what was left for them first, then what they may collect, and
+    their own last, with the gold that paid their rent the very last of it.
+  */
+  function boxStacks(hold, actorId, profileId) {
+    var stacks = [], byKey = {}, gold = [], total = 0;
+    function add(entry, count, label, what) {
+      var stack = JSON.parse(JSON.stringify(entry)), name = label, more = 1;
+      stack.count = count;
+      while (byKey[stack.baseId + '|' + name]) { more++; name = label + ' (' + more + ')'; }
+      stack.name = name;
+      byKey[stack.baseId + '|' + name] = what;
+      stacks.push(stack);
+    }
+    dropboxOf(hold).items.forEach(function (it) {
+      var count = boxMayTake(it, actorId, profileId, hold);
+      if (!(count > 0)) { return; }
+      var mine = Number(it.by) > 0 && Number(it.by) === Number(profileId);
+      var forYou = boxRecipient(it, actorId, profileId);
+      if (boxGold(it.baseId)) {
+        gold.push({ n: it.n, last: !mine ? (forYou ? 0 : 1) : (it.rent || []).length ? 3 : 2 });
+        total += count;
+        return;
+      }
+      var entry = recoverPropertyItem(it.entry || { baseId: it.baseId });
+      if (!entry) { plog('the drop box of', hold, 'holds something no plugin here has:', it.what); return; }
+      var from = mine ? '' : 'from ' + (it.name || 'somebody');
+      var to = it.forName && !forYou ? 'for ' + it.forName : '';
+      add(entry, count, (it.what || 'Something') + ', ' + ([from, to].filter(Boolean).join(', ') || 'yours'), { n: it.n });
+    });
+    boxLetters(hold, profileId).forEach(function (x) {
+      add({ baseId: idOf(LETTER_SHOWN_AS) }, 1, 'Letter, from ' + (x.n.name || 'somebody'), { letterAt: x.at });
+    });
+    if (total) { stacks.unshift({ baseId: GOLD_ID, count: total }); }
+    gold.sort(function (a, b) { return a.last - b.last; });
+    return { stacks: stacks, byKey: byKey, gold: gold.map(function (row) { return row.n; }) };
+  }
+
+  /* E on the box. Answers whether the press goes on, so that Skyrim opens it. */
+  function openBox(boxRef, actorId, profileId, hold) {
+    var windows = g.__thornswoodPackWindow;
+    var held = boxStacks(hold, actorId, profileId);
+    var into = { gold: 0, things: [] };
+    function tell(line) { if (line) { say(actorId, line); } }
+    // What the window holds follows what was done, never what was asked.
+    function moved(entry, done, by) {
+      if (done.n) { windows.adjust(boxRef, entry, by * done.n); }
+      tell(done.line);
+      return false;
+    }
+    var opened = windows.fill(boxRef, actorId, held.stacks, {
+      take: function (entry, count) { return moved(entry, boxTaken(hold, actorId, profileId, held, into, entry, count), -1); },
+      put: function (entry, count) { return moved(entry, boxPut(actorId, into, entry, count), 1); },
+      closed: function () { boxClosed(hold, actorId, profileId, into); }
+    });
+    if (!opened) { tell('Somebody else is at the drop box.'); return false; }
+    var owes = rentOwedBy(profileId).reduce(function (sum, row) {
+      return sum + (Number((row.before ? arrearsRow(row.building, profileId) : claims[row.building].rent).owed) || 0);
+    }, 0);
+    var tax = taxOwedBy(profileId, hold);
+    if (owes || tax) {
+      tell('You owe ' + [owes ? owes + ' gold of rent' : '', tax ? tax + ' gold of tax' : ''].filter(Boolean).join(' and ') +
+           '. Gold you put in the box pays it.');
+    }
+    return true;
+  }
+
+  /*
+    A take out of the box's window. The engine is always answered no: what is
+    taken comes out of the record and goes into the pack the way every payout
+    does (boxTake), and only then is it off the window. Something they have
+    just put in was never out of their pack, so taking it back only forgets it.
+    Answers how many left the window and what to say.
+  */
+  function boxTaken(hold, actorId, profileId, held, into, entry, count) {
+    if (Number(entry.baseId) === GOLD_ID) {
+      var left = count, owed = 0, refused = '';
+      var back = Math.min(left, into.gold);
+      into.gold -= back;
+      left -= back;
+      for (var i = 0; i < held.gold.length && left > 0 && !refused; i++) {
+        var row = dropboxOf(hold).items.filter(function (it) { return it.n === held.gold[i]; })[0];
+        var n = row ? Math.min(left, boxMayTake(row, actorId, profileId, hold)) : 0;
+        if (!(n > 0)) { continue; }
+        var out = { n: 0, owed: 0 }, line = boxTake(hold, actorId, profileId, held.gold[i], n, out);
+        if (!out.n) { refused = line; }
+        left -= out.n;
+        owed += out.owed;
+      }
+      var got = count - back - left;
+      return { n: count - left, line: [got ? 'You took ' + got + ' gold out of the box.' : '',
+        owed ? owed + ' gold of rent is owed again.' : '', got ? 'It goes into your pack in a moment.' : '',
+        refused || (left > 0 ? 'The rest is not in the box any more. Open it again.' : '')].filter(Boolean).join(' ') };
+    }
+    var mark = stackMark(entry);
+    var mine = into.things.filter(function (t) { return t.mark === mark; })[0];
+    if (mine) {
+      var kept = Math.min(count, mine.count);
+      mine.count -= kept;
+      into.things = into.things.filter(function (t) { return t.count > 0; });
+      return { n: kept, line: '' };
+    }
+    var what = held.byKey[entry.baseId + '|' + entry.name];
+    if (!what) { return { n: 0, line: 'That is not in the box any more. Open it again.' }; }
+    var took = { n: 0, owed: 0 };
+    var said = what.letterAt !== undefined ? boxLetter(hold, what.letterAt, profileId, took) : boxTake(hold, actorId, profileId, what.n, count, took);
+    return { n: took.n, line: said };
+  }
+
+  /*
+    A put into the box's window. It is only written down: the pack is cut
+    once, when the window closes, after the engine has saved it (boxClosed).
+    So the thing still shows in the pack until then, and the line says so.
+  */
+  function boxPut(actorId, into, entry, count) {
+    var entries = (mp.get(actorId, 'inventory') || {}).entries || [];
+    if (Number(entry.baseId) === GOLD_ID) {
+      var gold = entries.reduce(function (most, e) { return Number(e.baseId) === GOLD_ID ? Math.max(most, Number(e.count) || 0) : most; }, 0);
+      if (into.gold + count > gold) { return { n: 0, line: 'You do not have ' + (into.gold + count) + ' gold in one purse.' }; }
+      into.gold += count;
+      return { n: count, line: into.gold + ' gold leaves your pack when you close the box.' };
+    }
+    var mark = stackMark(entry);
+    var thing = into.things.filter(function (t) { return t.mark === mark; })[0];
+    var n = (thing ? thing.count : 0) + count;
+    if (stackAt(entries, mark, n) < 0) {
+      return { n: 0, line: stackAt(entries, mark, 1) < 0 ? 'Take it off before you leave it for somebody.' : 'You do not have that many.' };
+    }
+    if (thing) { thing.count = n; } else { into.things.push({ mark: mark, count: n, what: itemName(entry) }); }
+    return { n: count, line: itemName(entry) + ' leaves your pack when you close the box and say who it is for.' };
+  }
+
+  /* The window shut: gold goes in, and things wait for a name. */
+  function boxClosed(hold, actorId, profileId, into) {
+    if (into.gold > 0) { boxGoing.push({ actorId: actorId, profileId: profileId, hold: hold, gold: into.gold }); }
+    if (into.things.length) {
+      boxAsking[actorId] = { hold: hold, things: into.things };
+      showBox(actorId, { open: true, where: HOLD_TOWN[hold] || hold, fee: BOX_LEAVE_FEE * into.things.length,
+                         things: into.things.map(function (t) { return { what: t.what, count: t.count }; }) });
+    }
+    boxGo();
+  }
+
+  /*
+    What goes into the box, each once the pack is free: the engine has saved
+    what they last changed in it, and no other take out of it is still being
+    written down. Asked as the window closes and on every pack tick.
+  */
+  function boxGo() {
+    if (!boxGoing.length) { return; }
+    var waiting = boxGoing;
+    boxGoing = [];
+    var busy = {};
+    waiting.forEach(function (go) {
+      if (onlineActorOf(go.profileId) !== go.actorId) { return; }
+      if (busy[go.profileId] || (packs.ready() && !packs.free(go.actorId))) { busy[go.profileId] = true; boxGoing.push(go); return; }
+      var line = go.gold ? boxPutGold(go.hold, go.actorId, go.profileId, go.gold)
+                         : boxLeave(go.hold, go.actorId, go.profileId, go.things, go.to);
+      if (line) { say(go.actorId, line); }
+    });
+  }
+
+  /* A letter out of the box: it is delivered, and the pay held for a courier goes back to its sender. */
+  function boxLetter(hold, letterAt, profileId, out) {
+    var waiting = boxLetters(hold, profileId).filter(function (x) { return x.at === letterAt; })[0];
+    if (!waiting) { return 'That sealed letter is not available to you.'; }
+    var letter = waiting.n;
+    var sender = Number(letter.by) || 0;
+    var refund = Math.floor(Number(letter.pay) || 0);
+    var priorOwing = JSON.parse(JSON.stringify(owing)), before = JSON.parse(JSON.stringify(letter)), priorFunds = Number(funds[hold]) || 0;
+    if (refund && (!sender || priorFunds < refund || !owe(sender, { baseId: GOLD_ID, count: refund }, 'Your unneeded delivery pay was returned.'))) {
+      return 'The letter could not be collected right now.';
+    }
+    funds[hold] = priorFunds - refund;
+    letter.pay = 0; letter.delivered = Date.now(); letter.deliveredTo = profileId; letter.down = letter.delivered; letter.downBy = profileId;
+    if (!save(true)) {
+      owing = priorOwing; funds[hold] = priorFunds; notices[hold][letterAt] = before;
+      return 'The letter could not be saved as collected.';
+    }
+    out.n = 1;
+    return 'A letter from ' + letter.name + ':\n' + letter.text;
+  }
+
   var boxShownAt = 0;
   function showBox(actorId, view) {
     var payload = JSON.parse(JSON.stringify(view));
     boxShownAt = Math.max(Date.now(), boxShownAt + 1);
     payload.at = boxShownAt;
     try { mp.set(actorId, BOX_VIEW_PROPERTY, payload); } catch (e) {
-      plog('could not send the drop box panel to', Number(actorId).toString(16) + ':', e);
+      plog('could not send the drop box sheet to', Number(actorId).toString(16) + ':', e);
     }
   }
 
@@ -37025,18 +37470,7 @@ module.exports = {
     was not there when it came. Only with a name on it, so the steward who
     hands it out knows whose it is. Worn things are not offered.
   */
-  function boxLeave(hold, actorId, profileId, mark, count, forName) {
-    var to = String(forName || '').trim().replace(/\s+/g, ' ');
-    if (!to) { return 'Say who it is for.'; }
-    if (to.length > BOX_FOR_CHARS) { return 'That name is too long.'; }
-    var inv = null;
-    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return 'Your pack could not be read.'; }
-    var entries = (inv && inv.entries) || [];
-    var n = Math.floor(Number(count));
-    if (!(n > 0)) { return 'You do not have that many.'; }
-    if (stackAt(entries, mark, n) < 0) {
-      return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was put in the box.' : 'You do not have that many.';
-    }
+  function boxLeave(hold, actorId, profileId, things, to) {
     var toPid = 0;
     var social = g.__thornswoodSocial;
     if (social && social.findPerson) {
@@ -37047,42 +37481,49 @@ module.exports = {
     }
     // Into the register only once the pack's take is saved (#4901): landBoxLeft.
     var r = packs.begin(actorId, function (list) {
-      var at = stackAt(list, mark, n);
-      if (at < 0) { return 'Your pack changed. Nothing was put in the box.'; }
-      var it = list[at];
-      var kept = JSON.parse(JSON.stringify(it));
-      delete kept.worn; delete kept.wornLeft;
-      kept.count = n;
-      it.count = (Number(it.count) || 0) - n;
-      if (it.count <= 0) { list.splice(at, 1); }
-      var fee = goldCut(BOX_LEAVE_FEE, 'Leaving something costs ' + BOX_LEAVE_FEE + ' gold.')(list);
+      var taken = [];
+      for (var i = 0; i < things.length; i++) {
+        var n = things[i].count, at = stackAt(list, things[i].mark, n);
+        if (at < 0) { return 'Your pack changed. Nothing was put in the box.'; }
+        var kept = JSON.parse(JSON.stringify(list[at]));
+        delete kept.worn; delete kept.wornLeft;
+        kept.count = n;
+        taken.push(kept);
+        list[at].count -= n;
+        if (!(list[at].count > 0)) { list.splice(at, 1); }
+      }
+      var fee = goldCut(BOX_LEAVE_FEE * things.length, 'Leaving something costs ' + BOX_LEAVE_FEE + ' gold for each thing.')(list);
       if (typeof fee === 'string') { return fee; }
-      return { entries: fee.entries, taken: [kept].concat(fee.taken) };
-    }, 'box-left', { hold: hold, to: to, toPid: toPid, fee: BOX_LEAVE_FEE, who: characterName(actorId) });
+      return { entries: fee.entries, taken: taken.concat(fee.taken) };
+    }, 'box-left', { hold: hold, to: to, toPid: toPid, fee: BOX_LEAVE_FEE * things.length, who: characterName(actorId) });
     if (r.why) { return r.why; }
     return r.line || 'It goes in the box for ' + to + ' once your pack is saved, in a moment.';
   }
 
-  /* Something left for somebody, once its take out of the pack is saved (#4901). */
+  /* Things left for somebody, once their take out of the pack is saved (#4901). The fee is the last of what was taken. */
   function landBoxLeft(row, landed) {
     var hold = row.data.hold, to = row.data.to, who = row.data.who;
     var profileId = row.human.profileId;
-    var kept = JSON.parse(JSON.stringify(row.taken[0] || {}));
-    var n = Number(kept.count) || 0;
-    delete kept.count;
-    var what = itemName(kept);
+    var things = (row.data.fee ? row.taken.slice(0, -1) : row.taken).map(function (it) {
+      var kept = JSON.parse(JSON.stringify(it)), n = Number(kept.count) || 0;
+      delete kept.count;
+      return { kept: kept, n: n, what: itemName(kept) };
+    });
+    var said = things.map(function (t) { return (t.n > 1 ? t.n + ' ' : '') + t.what; }).join(', ');
     if (!landed) {
-      return 'Your pack was not saved with ' + what + ' out of it, so it is still in your pack and not in the box.';
+      return 'Your pack was not saved with ' + said + ' out of it, so it is still in your pack and not in the box.';
     }
     var d = dropboxOf(hold);
-    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
-                 count: n, what: what, entry: kept, forName: to, forPid: Number(row.data.toPid) || 0, at: Date.now() };
-    d.items.push(item);
+    things.forEach(function (t) {
+      var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: t.kept.baseId,
+                   count: t.n, what: t.what, entry: t.kept, forName: to, forPid: Number(row.data.toPid) || 0, at: Date.now() };
+      d.items.push(item);
+      boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
+                     what: t.what, count: t.n, forName: to });
+      plog(who, '(profile ' + profileId + ') left', t.n, t.what, 'for', to, 'in', hold + '\'s drop box');
+    });
     if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
-    boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
-                   what: what, count: n, forName: to });
-    plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
-    return 'You left ' + (n > 1 ? n + ' ' : '') + what + ' in the box for ' + to + '.';
+    return 'You left ' + said + ' in the box for ' + to + '.';
   }
 
   /*
@@ -37141,26 +37582,16 @@ module.exports = {
     this hold's officers. Your own gold back undoes the rent it paid; an
     officer taking it leaves the rent paid.
   */
-  function boxTake(hold, actorId, profileId, num, count) {
+  function boxTake(hold, actorId, profileId, num, count, out) {
     var d = dropboxOf(hold);
-    var at = -1;
-    for (var i = 0; i < d.items.length; i++) {
-      if (Number(d.items[i].n) === Math.floor(Number(num))) { at = i; break; }
-    }
+    var at = d.items.map(function (row) { return row.n; }).indexOf(num);
     if (at < 0) { return 'That is not in the box.'; }
     var it = d.items[at];
     var own = Number(it.by) > 0 && Number(it.by) === Number(profileId);
-    if (!boxAllowed(it, actorId, profileId, hold)) {
-      return 'That is not yours to take.';
-    }
     var have = Number(it.count) || 0;
-    var n = (count === undefined || count === null || count === '') ? have : Math.floor(Number(count));
-    if (!(n > 0) || n > have) { return 'There are not that many.'; }
-    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
-      var rentAvailable = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
-      if (count === undefined || count === null || count === '') n = rentAvailable;
-      if (n <= 0 || n > rentAvailable) { return 'Only the rent gold is yours to collect.'; }
-    }
+    var n = count, may = boxMayTake(it, actorId, profileId, hold);
+    if (!may) { return 'That is not yours to take.'; }
+    if (!(n > 0) || n > may) { return 'There are not that many.'; }
     var beforeBox=JSON.parse(JSON.stringify(d)), beforeOwing=JSON.parse(JSON.stringify(owing)), beforeClaims={}, beforeArrears={};
     (it.rent||[]).forEach(function(row){
       if(claims[row.building])beforeClaims[row.building]=JSON.parse(JSON.stringify(claims[row.building]));
@@ -37220,21 +37651,11 @@ module.exports = {
     }
     plog(who, '(profile ' + profileId + ') took', n, it.what, 'out of', hold + '\'s drop box, put in by', it.name,
          back ? '(' + back + ' rent owed again)' : '');
+    out.n = n;
+    out.owed = back;
     return 'You took ' + (n > 1 ? n + ' ' : '') + (it.what || 'it') + ' out of the box.' +
            (back ? ' ' + back + ' gold of rent is owed again.' : '') +
            ' It goes into your pack once your pack is saved, in a moment.';
-  }
-
-  /* Take all shown: each row by itself, by the same rules as one, stopping at the first the box refuses. */
-  function boxTakeAll(hold, actorId, profileId, list) {
-    var rows = String(list || '').split(',').filter(function (n, at, all) { return /^\d+$/.test(n) && all.indexOf(n) === at; });
-    if (!rows.length) { return 'Nothing was taken.'; }
-    for (var i = 0; i < rows.length; i++) {
-      var line = boxTake(hold, actorId, profileId, rows[i]);
-      if (!/^You took /.test(line)) { return (i ? 'You took ' + i + ' of ' + rows.length + '. ' : '') + line; }
-      if (rows.length === 1) { return line; }
-    }
-    return 'You took ' + rows.length + ' things out of the box. They go into your pack once your pack is saved, in a moment.';
   }
 
   /*
@@ -37634,68 +38055,33 @@ module.exports = {
   }
 
   /*
-    /dropbox open                         what E on the box sends
-    /dropbox gold <amount>                Put in
-    /dropbox leave <mark> <count> <name>  Leave it for somebody
-    /dropbox take <n> [count]             Take out
-    /dropbox all <n,n,n>                  Take all shown, the rows the page was showing
-    /dropbox records                      an officer's Records
-    Every one answers by drawing the panel again, with what happened in it.
+    The sheet that asks who the things put in the box are for, once its window
+    has closed (boxClosed). Its two buttons send
+
+    /dropbox for <name>    Leave them
+    /dropbox keep          Keep them; nothing had left the pack
   */
   function dropboxCmd(parts, actorId, profileId, toProfile) {
-    var sub = (parts && parts.length > 1) ? String(parts[1]).trim().toLowerCase() : 'open';
-    // Optional correlation metadata for Put in, never a transaction key or
-    // authority. Old callers omit it; no other action can acknowledge it.
-    var goldRequest = sub === 'gold' && parts && typeof parts[3] === 'string' &&
-      /^[a-zA-Z0-9-]{1,80}$/.test(parts[3]) ? parts[3] : '';
-    var refresh = sub === 'refresh';
-    var hold = boardHere(actorId);
-    if (!hold) {
-      if (refresh) { showBox(actorId, { open: false, refresh: true }); return true; }
-      toProfile(profileId, 'Stand at a hold\'s notice board to use its drop box.');
-      if (goldRequest) { showBox(actorId, { open: false, goldRequest: goldRequest }); }
+    var sub = String((parts && parts[1]) || '').trim().toLowerCase();
+    var asked = boxAsking[actorId];
+    if (sub !== 'for' || !asked) {
+      delete boxAsking[actorId];
+      showBox(actorId, { open: false });
+      // A name for a visit the server no longer knows: they left the world with the sheet up.
+      if (sub === 'for') { toProfile(profileId, 'You have left the drop box. What you put in is still in your pack.'); }
       return true;
     }
-    var said = '';
-    var records = false;
-    if (sub === 'gold') {
-      said = boxPutGold(hold, actorId, profileId, parts[2]);
-    } else if (sub === 'leave') {
-      said = boxLeave(hold, actorId, profileId, parts[2], parts[3], (parts.slice(4) || []).join(' '));
-    } else if (sub === 'take') {
-      said = boxTake(hold, actorId, profileId, parts[2], parts[3]);
-    } else if (sub === 'all') {
-      said = boxTakeAll(hold, actorId, profileId, parts[2]);
-    } else if (sub === 'letter') {
-      var letterAt = Number(parts[2]) - 1;
-      var letter = (notices[hold] || [])[letterAt];
-      if (!Number.isInteger(letterAt) || !letter || !letter.letter || letter.parcel || letter.down || letter.taken || Number(letter.toPid) !== Number(profileId)) {
-        said = 'That sealed letter is not available to you.';
-      } else {
-        var sender = Number(letter.by) || 0;
-        var refund = Math.floor(Number(letter.pay) || 0);
-        var priorOwing = JSON.parse(JSON.stringify(owing)), before = JSON.parse(JSON.stringify(letter)), priorFunds = Number(funds[hold]) || 0;
-        if (refund && (!sender || priorFunds < refund || !owe(sender, { baseId: GOLD_ID, count: refund }, 'Your unneeded delivery pay was returned.'))) {
-          said = 'The letter could not be collected right now.';
-        } else {
-          funds[hold] = priorFunds - refund;
-          letter.pay = 0; letter.delivered = Date.now(); letter.deliveredTo = profileId; letter.down = letter.delivered; letter.downBy = profileId;
-          if (!save(true)) { owing = priorOwing; funds[hold] = priorFunds; (notices[hold] || [])[letterAt] = before; said = 'The letter could not be saved as collected.'; }
-          else { toProfile(profileId, 'A letter from ' + letter.name + ':\n' + letter.text); said = 'Letter collected.'; }
-        }
-      }
-    } else if (refresh) {
-      records = parts[2] === 'records' && isStewardOf(profileId, hold);
-    } else if (sub === 'records') {
-      records = isStewardOf(profileId, hold);
-      if (!records) { said = 'Only this hold\'s Steward keeps the records.'; }
-    } else if (sub !== 'open') {
-      said = 'The box does not know that.';
+    var to = parts.slice(2).join(' ').trim().replace(/\s+/g, ' ');
+    var no = !to ? 'Say who it is for.' : to.length > BOX_FOR_CHARS ? 'That name is too long.' : '';
+    if (no) { toProfile(profileId, no); return true; }
+    delete boxAsking[actorId];
+    showBox(actorId, { open: false });
+    if (boardHere(actorId) !== asked.hold) {
+      toProfile(profileId, 'You have left the drop box. What you put in is still in your pack.');
+      return true;
     }
-    var view = boxView(actorId, profileId, hold, said, records);
-    if (goldRequest) { view.goldRequest = goldRequest; }
-    if (refresh) { view.refresh = true; }
-    showBox(actorId, view);
+    boxGoing.push({ actorId: actorId, profileId: profileId, hold: asked.hold, things: asked.things, to: to });
+    boxGo();
     return true;
   }
 
@@ -40229,8 +40615,7 @@ module.exports = {
         return 'board';
       }
       if ((Number(b.boxRef) >>> 0) === id) {
-        dropboxCmd(['/dropbox', 'open'], actorId, pid, function () { });
-        return 'box';
+        return openBox(id, actorId, pid, hold) ? 'box' : 'box held';
       }
     }
     return '';
@@ -40397,6 +40782,14 @@ module.exports = {
         return { line: '' };
       }
     }
+    /* Whether a take out of this pack could begin now: it is saved as it is, and none is still being written down. */
+    function free(actorId) {
+      try {
+        var who = person(actorId);
+        return !!who && !book().some(function (row) { return sameOwner(row, who); }) &&
+          mp.getSavedInventoryReceipt(actorId) === mp.getInventoryReceipt(actorId);
+      } catch (e) { tell(0, '', e); return false; }
+    }
     function settle() {
       if (!ready()) { return; }
       var rows = book().slice();
@@ -40407,7 +40800,7 @@ module.exports = {
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, ready: ready, free: free };
   }
   // -- pack first (#4901), end --
 
@@ -40625,6 +41018,7 @@ module.exports = {
 
   function packTick() {
     packs.settle();
+    boxGo();
     payOwed();
   }
 
@@ -44439,7 +44833,7 @@ module.exports = {
     });
     var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
     if(boxHolds.length)view.courtBoxes=boxHolds.map(function(h){
-      var data=boxView(actorId,pid,h,'',isStewardOf(pid,h));
+      var data=boxView(actorId,pid,h,isStewardOf(pid,h));
       var court=o.court.includes(h)||isStewardOf(pid,h),rent=0;
       if(court){dropboxOf(h).items.forEach(function(row){if(row.kind==='stall-rent')rent+=Number(row.count)||0;else if(Array.isArray(row.rent))rent+=row.rent.reduce(function(sum,r){return sum+(Number(r.amount)||0);},0);});}
       return {hold:h,where:data.where,rows:data.rows,records:data.records||null,fares:data.fareGroups||[],rent:court?rent:null,gold:court?data.allGold:null};
@@ -44770,7 +45164,7 @@ module.exports = {
       rideJourneys[key]=current;
       return false;
     },
-    dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep, boxStallRent: boxStallRent,
+    dropboxCmd: dropboxCmd, boxView: boxView, isDropBox: isDropBox, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep, boxStallRent: boxStallRent,
     dropbox: function () { return dropbox; },
     deposit: deposit, settlePacks: packTick, LEDGER_HOLDS: LEDGER_HOLDS,
     withdraw: withdraw, mayWithdraw: mayWithdraw, heldOn: heldOn,
@@ -46641,12 +47035,12 @@ module.exports = {
 
   /*
     A press. A container opens as it always did, empty of anything the
-    world put there (the block comment). A dungeon chest shows the list of
-    what it holds instead (#8989), and that press answers false so Skyrim's
-    own window does not open empty under the list. Every other press answers
-    null and is left to the engine: nothing a plugin placed lies on the floor
-    any more (#3077, the block comment), and a thing a person dropped is
-    theirs to pick up.
+    world put there (the block comment), and a dungeon chest opens with what
+    it holds in it (#10249, dungeon-loot.ts). onChest answers true to hold the
+    press, for an end chest whose boss stands and for a chest somebody else
+    has open. Every other press answers null and is left to the engine:
+    nothing a plugin placed lies on the floor any more (#3077, the block
+    comment), and a thing a person dropped is theirs to pick up.
   */
   function activate(actorId, refrId, baseDesc) {
     var baseId = idOf(baseDesc);
@@ -48079,32 +48473,6 @@ module.exports = {
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
-  // A good that is its own plural (bone meal, iron ore, black robes) is
-  // "some", not "a": "You take some bone meal off the body." A tome or a
-  // burial piece is one named thing, so it is never "some".
-  function article(label, plural) {
-    if (/^[0-9]/.test(label)) return label;
-    if (plural && plural === label) return 'some ' + label;
-    return (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label;
-  }
-
-  function heldLine(rolled, container = 'chest') {
-    var bits = [];
-    if (rolled.gold) bits.push(rolled.gold + ' gold');
-    var items = rolled.items || [];
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else if (it.say) bits.push(it.say);
-      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
-    }
-    if (!bits.length) return '';
-    var body = bits.length === 1
-      ? bits[0]
-      : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
-    return 'The ' + container + ' held ' + body + '.';
-  }
-
   function edidOf(baseId) {
     var found = null;
     try { found = mp.lookupEspmRecordById(baseId); } catch (e) { return ''; }
@@ -48126,18 +48494,6 @@ module.exports = {
     if (!name) return false;
     if (SKIP_WORD.test(name.replace(NOT_SKIP, ''))) return false;
     return LOOT_WORD.test(name.replace(NOT_LOOT, ''));
-  }
-
-  function give(actorId, rolled) {
-    var goods=[];
-    if(rolled.gold>0) goods.push({item:GOLD_DESC,count:rolled.gold});
-    for(var item of rolled.items) {
-      if(item && item.count>0) goods.push({item:item.desc,count:item.count});
-    }
-    if(!goods.length) return true;
-    try {return addItemsAtomic(actorId,goods);} catch(error) {
-      console.log('[dungeon] reserved reward inventory write failed: '+error);return false;
-    }
   }
 
   /* The tier 1 runs (#8103, TIER1_RUNS above). */
@@ -48293,23 +48649,25 @@ module.exports = {
   }
 
   /*
-    WHAT IS IN IT IS A LIST TO TAKE FROM (#8989). Patrick, 13 Dec 2026, on a
-    tester's ask from that day's playtest: a dungeon container or body shows
-    the server's roll as a list to pick from, and what is left stays for the
-    next person until the place rests. A press used to hand the whole pile
-    into the pack. Now a chest rolls its pile the first time it is opened
-    after its rest, as before, and keeps it in its reservation as what is
-    left (left); a body's drop is rolled at death, as before, and kept the
-    same way. The press sends the list on the owner-only property
-    thornswoodLootView, drawn by game/ui/thornswood-loot.js, and the chest's
-    press is refused, so Skyrim's own window does not open empty under it.
+    WHAT IS IN IT OPENS IN SKYRIM'S OWN WINDOW (#10249). Patrick, 13 Dec 2026
+    (#8989): what a dungeon chest or a body holds is there to pick from, and
+    what is left stays for the next person until the place rests. Patrick,
+    24 Dec 2026: it opens in the normal Skyrim menu, like any storage and any
+    body.
 
-    Take and Take all come back as /loot take <row> <form> and /loot all.
-    Each take is reserved in the ledger before the pack is written, as the
-    whole pile was, and everybody with that list open is sent what is left.
-    A chest with nothing left says when it fills again; once its rest has
+    The ledger stays the record. A chest rolls its pile the first time it is
+    opened after its rest, and keeps it in its reservation as what is left
+    (left); a body's drop is rolled at death and kept the same way. A press
+    puts what is left into the chest itself, or into the window that stands
+    beside the body, and lets Skyrim open it (pack-window.ts). A chest with
+    nothing left opens empty and says when it fills again; once its rest has
     passed, the next open rolls afresh and what was left of the old roll goes
     with it. A body keeps what is left until it stands back up (onStand).
+
+    Each take is asked of reserve below before the engine moves it, and is
+    written in the ledger first. So a server that stops between the two has
+    the ledger saying it is gone, and the next press puts in what the ledger
+    says and no more.
 
     The tier 1 runs (#8103) are counted at the take, since a take is what
     pays: the first take from a chest starts a run and holds the clue
@@ -48317,36 +48675,8 @@ module.exports = {
     from the same roll (takers), so a chest that filled again inside a run
     does not pay them twice.
   */
-  var LOOT_PROPERTY = 'thornswoodLootView';
-  var looking = g.__thornswoodLootLooking || {};
-  g.__thornswoodLootLooking = looking;
-  var lootShownAt = 0;
-  try {
-    mp.makeProperty(LOOT_PROPERTY, {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
-      updateOwner: [
-        '(function(){',
-        '  try {',
-        '    var v = ctx.value;',
-        '    if (!v || typeof v !== "object") { return; }',
-        '    var st = ctx.state;',
-        '    if (!st) { return; }',
-        '    if (st.thornswoodLootAt === v.at) { return; }',
-        '    st.thornswoodLootAt = v.at;',
-        '    var body = JSON.stringify(v);',
-        '    var src = "(function(){try{" +',
-        '      "var d=" + body + ";" +',
-        '      "if(window.thornswoodLoot&&window.thornswoodLoot.setData){window.thornswoodLoot.setData(d);}" +',
-        '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
-        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
-        '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
-        '})();'
-      ].join('\n'),
-      updateNeighbor: ''
-    });
-  } catch (eProp) { /* made by an earlier load. harmless. */ }
 
-  /* What is left of a roll: gold and the items still there. An entry kept before the list has nothing left. */
+  /* What is left of a roll: gold and the items still there. An entry with no left has nothing left. */
   function leftOf(entry) {
     var l = entry && entry.left;
     var items = l && Array.isArray(l.items) ? l.items.filter(function (it) { return it && it.count > 0; }) : [];
@@ -48356,175 +48686,127 @@ module.exports = {
   function tookFrom(entry, actorId) {
     return !!entry && Array.isArray(entry.takers) && entry.takers.indexOf(Number(actorId) >>> 0) >= 0;
   }
-  function upper(text) { text = String(text || ''); return text.charAt(0).toUpperCase() + text.slice(1); }
-  /* The rows of the list: gold first, then each item, by where it is in left. */
-  function rowsOf(left) {
-    var rows = [];
-    if (left.gold > 0) rows.push({ id: 'g', desc: GOLD_DESC, name: 'Gold', count: left.gold });
-    for (var i = 0; i < left.items.length; i++) {
-      var it = left.items[i];
-      rows.push({ id: 'i' + i, desc: it.desc, name: upper(it.count > 1 ? (it.plural || it.name) : it.name), count: it.count });
-    }
-    return rows;
-  }
-  function sendList(actorId, v) {
-    var sentAt = Date.now();
-    lootShownAt = sentAt > lootShownAt ? sentAt : lootShownAt + 1;
-    v.at = lootShownAt;
-    try { mp.set(actorId, LOOT_PROPERTY, v); } catch (e) {
-      console.log('[dungeon] could not send the list to ' + Number(actorId).toString(16) + ': ' + String(e));
-    }
-  }
-  function showList(actorId, look, left, note) {
-    looking[actorId] = look;
-    sendList(actorId, { open: true, title: look.title, rows: rowsOf(left), note: note || '' });
-  }
-  function closeList(actorId) {
-    if (!looking[actorId]) return;
-    delete looking[actorId];
-    sendList(actorId, { open: false });
-  }
-  /* Everybody else looking at this roll is sent what is left of it. */
-  function sendLeft(look, except) {
-    var entry = ledger && ledger.entries[look.key];
-    var left = leftOf(entry);
-    Object.keys(looking).forEach(function (who) {
-      var other = looking[who];
-      if (Number(who) === except || !other || other.key !== look.key) return;
-      if (!entry || entry.at !== other.at) { closeList(Number(who)); return; }
-      showList(Number(who), other, left, isEmpty(left) ? 'Nothing is left in it.' : '');
-    });
-  }
-  function tookLine(gold, items) {
-    var bits = [];
-    if (gold) bits.push(gold + ' gold');
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else if (it.say) bits.push(it.say);
-      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
-    }
-    if (!bits.length) return '';
-    return bits.length === 1 ? bits[0] : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
+  /* What is left as goods to put in a container: gold and each item, by its record. */
+  function goodsOf(left) {
+    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; });
+    if (left.gold > 0) { goods.unshift({ desc: GOLD_DESC, count: left.gold }); }
+    return goods;
   }
 
   /*
-    A take from the list open for this person: 'all', 'g' (the gold) or
-    'i<n>' (an item, with its form, so a row that changed under them is not
-    taken in its place). Answers the line to say and whether the list closes.
+    May this person have this many of this thing out of what they have open,
+    and if so it is written as theirs. look is what the press made: which
+    entry of the ledger, its roll (at), its tier, room and run. Answers
+    { ok, line }: ok lets the engine move it.
   */
-  function take(actorId, which, desc) {
-    var look = looking[actorId];
-    if (!look) return { line: 'Open it again to take from it.', close: true };
-    if (!active || !ledger) { delete looking[actorId]; return { line: 'That is not running on this server.', close: true }; }
-    try {
-      if (!withinResourceReach(actorId, look.refrId)) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
-    } catch (eReach) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
+  function reserve(actorId, look, desc, count) {
+    if (!active || !ledger) return { ok: false, line: 'That is not running on this server.' };
     var entry = ledger.entries[look.key];
     if (!entry || entry.at !== look.at) {
-      delete looking[actorId];
-      return { line: 'What was in this ' + look.word + ' has changed. Open it again.', close: true };
-    }
-    var left = leftOf(entry);
-    var gold = 0, items = [], gone = [];
-    if (which === 'all') {
-      gold = left.gold;
-      items = left.items;
-    } else if (which === 'g') {
-      if (desc === GOLD_DESC && left.gold > 0) gold = left.gold;
-    } else {
-      var n = /^i([0-9]{1,3})$/.exec(String(which || ''));
-      var it = n ? left.items[Number(n[1])] : null;
-      if (it && String(it.desc) === String(desc)) items = [it];
-    }
-    if (!gold && !items.length) {
-      showList(actorId, look, left, isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.');
-      return { line: '', close: false };
+      return { ok: false, line: 'What was in this ' + look.word + ' has changed. Open it again.' };
     }
     var now = Date.now();
     var place = look.tier === 1 ? placeKey(look.cell) : '';
     var run = place ? runFor(actorId, place, now, look.kind === 'chest' ? look.key : '', look.managed) : null;
     // A built dungeon's run is made at its door (reserveManaged): one this
     // character has none of pays them nothing.
-    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) { delete looking[actorId]; return { line: SPENT_LINE, close: true }; }
+    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) return { ok: false, line: SPENT_LINE };
     if (run && run.kind === 'had') {
-      if (!tookFrom(entry, actorId)) { delete looking[actorId]; return { line: HAD_LINE, close: true }; }
+      if (!tookFrom(entry, actorId)) return { ok: false, line: HAD_LINE };
       run.kind = 'same';
     }
-    var next = JSON.parse(JSON.stringify(ledger));
-    var kept = next.entries[look.key];
+    // The one entry a body's take changes, or the whole ledger for the rest.
+    var alone = look.kind === 'body' && !(run && run.kind === 'same');
+    var next = alone ? null : JSON.parse(JSON.stringify(ledger));
+    var kept = alone ? JSON.parse(JSON.stringify(entry)) : next.entries[look.key];
     var keptLeft = leftOf(kept);
-    keptLeft.gold -= gold;
-    items.forEach(function (it) {
-      for (var i = 0; i < keptLeft.items.length; i++) {
-        if (keptLeft.items[i].desc === it.desc && keptLeft.items[i].count === it.count) { gone.push(keptLeft.items.splice(i, 1)[0]); return; }
-      }
-    });
+    var want = count, unique = null;
+    if (desc === GOLD_DESC) {
+      want -= Math.min(want, keptLeft.gold);
+      keptLeft.gold -= count - want;
+    } else {
+      keptLeft.items.forEach(function (it) {
+        if (it.desc !== desc || !want) return;
+        var n = Math.min(want, it.count);
+        it.count -= n;
+        want -= n;
+        if (it.unique) unique = it;
+      });
+      keptLeft.items = keptLeft.items.filter(function (it) { return it.count > 0; });
+    }
+    if (want) return { ok: false, line: 'What was in this ' + look.word + ' has changed. Open it again.' };
     kept.left = keptLeft;
     if (look.kind === 'body') {
       kept.taken = isEmpty(keptLeft);
       // A tier 1 body pays inside a run and does not start one (#8103).
-      if (run && run.kind === 'same') keepRun(next, actorId, place, run, now, '');
+      if (!alone) keepRun(next, actorId, place, run, now, '');
     } else {
       if (!tookFrom(kept, actorId)) (kept.takers = kept.takers || []).push(Number(actorId) >>> 0);
       if (run) keepRun(next, actorId, place, run, now, look.key);
     }
-    var unique = null;
-    gone.forEach(function (it) {
-      if (!it.unique) return;
-      unique = it;
-      var held = next.entries[uniqueKey(it.desc)];
+    if (unique) {
+      var held = next.entries[uniqueKey(unique.desc)];
       if (held && held.kind === 'unique') held.actor = Number(actorId) >>> 0;
-    });
-    // Reserve durably before touching inventory: an uncertain write is never replayed.
-    try { storage.save(next); } catch (error) {
-      console.log('[dungeon] take reservation failed: ' + error);
-      return { line: 'That did not work. Tell staff with /helpme.', close: true };
     }
-    ledger = next;
-    var paid = give(actorId, { gold: gold, items: gone });
-    sendLeft(look, actorId);
-    if (!paid) { delete looking[actorId]; return { line: 'That did not reach your pack. Tell staff with /helpme.', close: true }; }
-    var line = 'You take ' + tookLine(gold, gone) + (look.kind === 'body' ? ' off the body.' : ' from the ' + look.from + '.');
+    try { if (alone) storage.saveBody(look.key, kept); else storage.save(next); } catch (error) {
+      console.log('[dungeon] take reservation failed: ' + error);
+      return { ok: false, line: 'That did not work. Tell staff with /helpme.' };
+    }
+    if (alone) ledger.entries[look.key] = kept; else ledger = next;
+    var lines = [];
     if (look.kind === 'chest' && run && run.kind === 'new') {
       // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
       var page = '';
-      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
-      if (page) line += ' ' + page;
+      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; }
+      catch (e8) { console.log('[dungeon] no clue could be read: ' + e8); }
+      if (page) lines.push(page);
     }
-    if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
-    try {
-      console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + gold + ' gold and ' + gone.length + ' item(s) from ' + look.key +
-        (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
-    } catch (e9) { /* logging is not the pay */ }
-    var after = leftOf(ledger.entries[look.key]);
-    if (isEmpty(after)) { delete looking[actorId]; return { line: line, close: true }; }
-    showList(actorId, look, after);
-    return { line: line, close: false };
+    if (unique) lines.push('There is only one ' + unique.name + ' in the world, and nobody will find another.');
+    console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + count + ' of ' + (unique ? unique.name + ' (' + desc + ')' : desc) + ' from ' + look.key);
+    return { ok: true, line: lines.join(' ') };
   }
 
-  /* /loot take <row> <form>, /loot all and /loot close, sent by the list's buttons; nobody types them. */
-  function command(parts, actorId, profileId, toProfile) {
-    var what = String((parts && parts[1]) || '').toLowerCase();
-    if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
-    if (what === 'close') { delete looking[actorId]; return true; }
-    if (what !== 'take' && what !== 'all') return true;
-    var done = what === 'all' ? take(actorId, 'all', '') : take(actorId, String((parts && parts[2]) || ''), String((parts && parts[3]) || ''));
-    if (done.line) toProfile(profileId, done.line);
-    if (done.close) sendList(actorId, { open: false });
-    return true;
+  /* The hook a press leaves with what it filled: the engine moves only what reserve wrote down. */
+  function taking(actorId, look) {
+    return function (desc, count) {
+      var done = reserve(actorId, look, desc, count);
+      if (done.line) say(actorId, done.line);
+      return done.ok ? undefined : false;
+    };
   }
+
+  /* What a press on a chest found, until the press has been past the food and wear clocks (fill). */
+  var found = null;
+  /* What is left goes into the chest, last thing before the press goes on to the engine. */
+  function fill(actorId, refrId) {
+    var f = found;
+    found = null;
+    if (!f || f.actorId !== actorId || f.look.refrId !== refrId) return;
+    if (f.look.title) packWindow().title(refrId, f.look.title);
+    packWindow().show(refrId, actorId, goodsOf(f.left), { take: taking(actorId, f.look) });
+  }
+  function packWindow() { return g.__thornswoodPackWindow; }
 
   /*
-    Called when a container is opened. The container itself holds nothing
+    Called when a container is pressed. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
-    shown as a list to take from (#8989, the block below onChest). Answers
-    what the list shows, or null when no list went up.
+    which fill puts in it when the press is about to go on. Answers true to
+    hold the press, and null to let it go on, with loot or with none.
   */
   function onChest(actorId, refrId) {
+    found = null;
     if(!active || !ledger) return null;
     if (!actorId || !refrId) return null;
     if (refrId >= 0xff000000) return null;
+    // Somebody has it open: nothing is changed under them, and Skyrim opens
+    // it for one person at a time.
+    if (packWindow().heldByAnother(refrId, actorId)) {
+      say(actorId, 'Somebody else is looking in it.');
+      return true;
+    }
+    // What the last person did not take is the ledger's again, whatever this
+    // press is answered with.
+    packWindow().unshow(refrId);
     try {
       var actorState=mp.getNpcAIState(actorId);
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
@@ -48582,21 +48864,20 @@ module.exports = {
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
-    // The end chest says so, apart from every other chest there (#8606).
+    // The end chest says so in its window's title, apart from every other chest there (#8606).
     var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
-      title: cabinReward ? 'Cupboard' : boss ? 'End chest' : urn ? 'Urn' : 'Chest', word: word,
-      from: cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
+      title: boss && !cabinReward ? 'End Chest' : '', word: word };
     var runPlace = tier === 1 ? placeKey(cell) : '';
     var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
     if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
     if (run && run.kind === 'spent') {
-      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
+      say(actorId, SPENT_LINE);
       return null;
     }
     if (last && ((now - last) < wait || spentForGood)) {
       var left = leftOf(prior);
       if (isEmpty(left) && spentForGood) {
-        try { say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'); } catch (eGone) { /* nothing was shown either way */ }
+        say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.');
         return null;
       }
       if (isEmpty(left)) {
@@ -48604,30 +48885,28 @@ module.exports = {
         // pays nothing (#8606): what it held was taken.
         // Whole minutes, rounded up: what is left is above nothing, so at least 1.
         var restMins = Math.floor((last + wait - now + 59999) / 60000);
-        try {
-          say(actorId, 'This ' + word + ' is empty for now. It fills again in ' +
-            restMins + (restMins === 1 ? ' minute.' : ' minutes.'));
-        } catch (eRest) { /* nothing was shown either way */ }
+        say(actorId, 'This ' + word + ' is empty for now. It fills again in ' +
+          restMins + (restMins === 1 ? ' minute.' : ' minutes.'));
         return null;
       }
       // What is left of its roll is anybody's, but a chest that paid this
       // character on this run from an earlier roll does not pay them again (#8103).
       if (run && run.kind === 'had' && !tookFrom(prior, actorId)) {
-        try { say(actorId, HAD_LINE); } catch (eHad) { /* nothing was shown either way */ }
+        say(actorId, HAD_LINE);
         return null;
       }
       look.at = prior.at;
-      showList(actorId, look, left);
-      return { tier: prior.tier, gold: left.gold, items: left.items };
+      found = { actorId: actorId, look: look, left: left };
+      return null;
     }
     if (run && run.kind === 'had') {
-      try { say(actorId, HAD_LINE); } catch (eHad2) { /* nothing was shown either way */ }
+      say(actorId, HAD_LINE);
       return null;
     }
     // From tier 2 up the end chest waits for its room's boss (#8105).
     if (boss && tier >= 2 && bossStanding(cell)) {
-      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
-      return null;
+      say(actorId, END_CHEST_SHUT);
+      return true;
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
@@ -48658,13 +48937,12 @@ module.exports = {
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
     if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
-    showList(actorId, look, leftOf(next.entries[reference]));
+    found = { actorId: actorId, look: look, left: leftOf(next.entries[reference]) };
     try {
       console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
     } catch (e7) { /* logging is not the roll */ }
-    return rolled;
+    return null;
   }
-
 
   /*
     A body is not a chest. The pile is rolled when the actor dies and kept
@@ -48928,22 +49206,6 @@ module.exports = {
     return enemyKind(race, baseName);
   }
 
-  function bodyLine(rolled) {
-    var bits = [];
-    if (rolled.gold) bits.push(rolled.gold + ' gold');
-    var items = rolled.items || [];
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
-    }
-    if (!bits.length) return '';
-    var body = bits.length === 1
-      ? bits[0]
-      : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
-    return 'You take ' + body + ' off the body.';
-  }
-
   function bodyKey(actorId) {
     var reference = '';
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
@@ -48971,10 +49233,13 @@ module.exports = {
     var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
-      left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
+      left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) },
+      // Placed now, not at the press: a game opens only what it already has.
+      window: packWindow().place(actorId, 'Body')
     };
     try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
+      packWindow().remove(idOf(body.window));
       return;
     }
     ledger.entries[reference] = body;
@@ -48991,6 +49256,7 @@ module.exports = {
       return;
     }
     delete ledger.entries[reference];
+    packWindow().remove(idOf(prior.window));
   }
 
   function onBody(actorId, refrId) {
@@ -49016,9 +49282,6 @@ module.exports = {
       prior = ledger.entries[reference];
     }
     if (!prior || prior.kind !== 'body') return null;
-    var left = leftOf(prior);
-    // A second search of an emptied body is silence.
-    if (isEmpty(left)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var bodyCell = '';
@@ -49028,10 +49291,43 @@ module.exports = {
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
     var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
     if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
-    showList(actorId, { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at }, left);
-    // The list is the answer: nothing is said, and the press goes on to the
-    // engine, which opens nothing on a body.
-    return '';
+    // It could not be placed (pack-window.ts said why in the log).
+    if (!packWindow().isWindow(idOf(prior.window))) return 'That did not work. Tell staff with /helpme.';
+    var look = { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', word: 'body', at: prior.at };
+    var take = taking(actorId, look), descs = {};
+    var stacks = goodsOf(leftOf(prior)).map(function (it) {
+      var baseId = idOf(it.desc);
+      descs[baseId] = it.desc;
+      return { baseId: baseId, count: it.count };
+    });
+    var opened = packWindow().openWindow(idOf(prior.window), refrId, actorId, stacks, {
+      take: function (entry, count) { return take(descs[entry.baseId], count); },
+      put: function () { say(actorId, 'Nothing can be left on a body.'); return false; }
+    });
+    // The window is the answer: nothing is said, and the press on the body
+    // itself goes on to the engine, which opens nothing there.
+    return opened ? '' : 'Somebody else is searching this body.';
+  }
+
+  /*
+    Every body the ledger holds has its window standing, asked once as this
+    block loads: one that died before the windows were (24 Dec 2026), and one
+    whose window was not in the world's last save when the server stopped.
+  */
+  function standWindows() {
+    if (!active || !ledger) return;
+    Object.keys(ledger.entries).forEach(function (reference) {
+      var body = ledger.entries[reference];
+      if (!body || body.kind !== 'body' || packWindow().isWindow(idOf(body.window))) return;
+      var next = Object.assign({}, body, { window: packWindow().place(idOf(reference), 'Body') });
+      if (!next.window) return;
+      try { storage.saveBody(reference, next); } catch (error) {
+        console.log('[dungeon] body window could not be kept: ' + error);
+        packWindow().remove(idOf(next.window));
+        return;
+      }
+      ledger.entries[reference] = next;
+    });
   }
 
   /*
@@ -49247,14 +49543,14 @@ module.exports = {
   /* Every room with a tier, lower case: the cell table and the tier copies. */
   function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
 
+  standWindows();
+
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
     rollBody: rollBody,
     onChest: onChest,
-    take: take,
-    command: command,
-    LOOT_PROPERTY: LOOT_PROPERTY,
+    fill: fill,
     bossesIn: bossesIn,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
@@ -49281,7 +49577,6 @@ module.exports = {
     tune: tune,
     exclusiveFor: exclusiveFor,
     tomesFor: tomesFor,
-    heldLine: heldLine,
     RETURN_MIN: RETURN_MIN,
     PILES: PILES,
     CHEST_ROOMS: CHEST_ROOMS,
@@ -56034,6 +56329,14 @@ return module.exports;
         return { line: '' };
       }
     }
+    /* Whether a take out of this pack could begin now: it is saved as it is, and none is still being written down. */
+    function free(actorId) {
+      try {
+        var who = person(actorId);
+        return !!who && !book().some(function (row) { return sameOwner(row, who); }) &&
+          mp.getSavedInventoryReceipt(actorId) === mp.getInventoryReceipt(actorId);
+      } catch (e) { tell(0, '', e); return false; }
+    }
     function settle() {
       if (!ready()) { return; }
       var rows = book().slice();
@@ -56044,7 +56347,7 @@ return module.exports;
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, ready: ready, free: free };
   }
   // -- pack first (#4901), end --
 
@@ -57638,6 +57941,14 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         return { line: '' };
       }
     }
+    /* Whether a take out of this pack could begin now: it is saved as it is, and none is still being written down. */
+    function free(actorId) {
+      try {
+        var who = person(actorId);
+        return !!who && !book().some(function (row) { return sameOwner(row, who); }) &&
+          mp.getSavedInventoryReceipt(actorId) === mp.getInventoryReceipt(actorId);
+      } catch (e) { tell(0, '', e); return false; }
+    }
     function settle() {
       if (!ready()) { return; }
       var rows = book().slice();
@@ -57648,7 +57959,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, ready: ready, free: free };
   }
   // -- pack first (#4901), end --
 
@@ -70723,9 +71034,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // (#2551); the court's pages reach the same code (#9846). Hold it
                // here on the Office tab sends it, never typed. It replaced /jarl, /steward and /guard.
                '/office',
-               // The hold's drop box on the board (#2298). E on the box sends
-               // /dropbox open, and its panel's buttons send the rest; never
-               // typed, so NOT in PLAYER_WORDS.
+               // Who the things put in a hold's drop box are for (#2298): the
+               // sheet's two buttons send it, never typed, so NOT in PLAYER_WORDS.
                '/dropbox',
                // The notice board (#1627). Sent by the board panel's buttons
                // and J's Boards tab, never typed, and so NOT in PLAYER_WORDS:
@@ -72521,21 +72831,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
-        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
-      }
-      return true;
-    }
-
-    /*
-      What a dungeon container or body holds (#8989). Sent by the list's
-      Take, Take all and Close as /loot take, /loot all and /loot close;
-      nobody types it. The dungeon loot block answers it.
-    */
-    if (word === '/loot') {
-      var dungeonLoot = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonLoot;
-      if (!dungeonLoot || !dungeonLoot.command) { toProfile(profileId, 'That is not running on this server.'); return true; }
-      try { dungeonLoot.command(parts, actorId, profileId, toProfile); } catch (eLoot) {
-        log('/loot threw:', eLoot);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -75327,23 +75622,24 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 /*
   WHAT GOES IN A CONTAINER: ordinary goods, with bound quest items refused.
 
-  mp.onPutItem(containerRefrId, actorId, baseId, count) fires before anything
-  moves, and PutItemEvent::OnFireSuccess is what removes the items, so
+  mp.onPutItem(containerRefrId, actorId, baseId, count, entry) fires before
+  anything moves (entry is the stack, as mp.get(id, 'inventory') writes one,
+  with the count that moves), and PutItemEvent::OnFireSuccess is what removes the items, so
   returning false REFUSES the put and the thing stays in the hand. Measured in
   the fork rather than assumed.
 
-  No container here has a rule of its own any more. The one that did, a chest
-  a steward marked as a hold's box, which took only gold and counted it onto
-  the hold's ledger, was retired (#2298, Patrick, 15 Oct, decision 3 A): the
-  drop box on the notice board is the only box, and it is an activator whose
-  contents are the server's record, never a container. The handler stays for
+  Two containers have a rule of their own, because what is in them is the
+  server's record and not theirs: a hold's drop box, where a put waits until
+  its window is shut (property.ts, #2298), and the window on a body, where
+  nothing can be left. pack-window.ts answers for both (#10249). The handler
+  is also here for
   guard(): a session that has not shown its join pass is refused a put like
   every other act (ACTS_AS, #410). Bound quest items also stay with their work,
   and for the cuffs: the pair locked on a prisoner's wrists cannot be put in
   any container (mayLetGo, #2573). All other valid item identities fall off
   the end.
 */
-mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
+mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count, entry) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused put into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -75363,6 +75659,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
+  // Into a drop box or onto a body, whose record is the server's (#10249).
+  var windowPut = globalThis.__thornswoodPackWindow;
+  if (windowPut && windowPut.onPut(containerRefrId, actorId, baseId, count, entry) === false) { return false; }
   // Gold into the gold and trade log (#6270), which keeps it by account.
   var ledgerPut = globalThis.__thornswoodLedger;
   if (ledgerPut && typeof ledgerPut.gold === 'function') {
@@ -75431,11 +75730,14 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     onPutItem     Putting into a container. Bound quest items and unverified
                   item identities are refused before diagnostics, alongside
                   the join-pass guard and the cuffs on a prisoner's wrists
-                  (#2573). No container-specific ledger remains.
+                  (#2573). A drop box and a body are answered by
+                  pack-window.ts (#10249).
     onTakeItem    Taking out of a container or a body. Watched below, and
                   refused for bound quest items or unverifiable identities,
                   and by THE TAKE LIMIT, another person's
                   body or a container in a building another person holds.
+                  Out of a dungeon chest, a body or a drop box it is asked of
+                  the record it is in (pack-window.ts, #10249).
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
     onLootTaken    The server-only receipt after an accepted container transfer.
@@ -75596,12 +75898,14 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   was already cast and the item was already added, and all that is stopped is
   the event reaching a lever's or a quest's own script. That is why nothing
   here may ever return false to this family. This file's blocks listen to
-  two names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
+  OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
   the durability block (#1384), a wound in the injury block (#1383) and a
   reanimate spell on a person's body (#1387); and OnSpellCast, one handler
   in the injury block, for a healing spell (#1383) and restoration strain
   (#1387). The dungeon loot block listens to OnDestructionStageChanged, to
-  time a set-off trap's coming back (#8918). The engine does not build the
+  time a set-off trap's coming back (#8918), and pack-window.ts to
+  SkympOnActivateClose, for the window of a body or a drop box somebody shut
+  (#10249). The engine does not build the
   arguments for a name mp has no function for, so the rest of the family
   costs this file nothing.
 
@@ -75730,7 +76034,7 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -75764,6 +76068,10 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     catch (error) { console.error('[thornswood] Could not send the coffer take notice:', error); }
     return false;
   }
+  // Out of a dungeon chest, a body or a drop box, whose record is the server's
+  // (#10249, pack-window.ts). Asked last: a yes writes the take in that record.
+  var windowTake = globalThis.__thornswoodPackWindow;
+  if (windowTake && windowTake.onTake(sourceRefrId, actorId, baseId, count, entry) === false) { return false; }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.
@@ -80052,6 +80360,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         return { line: '' };
       }
     }
+    /* Whether a take out of this pack could begin now: it is saved as it is, and none is still being written down. */
+    function free(actorId) {
+      try {
+        var who = person(actorId);
+        return !!who && !book().some(function (row) { return sameOwner(row, who); }) &&
+          mp.getSavedInventoryReceipt(actorId) === mp.getInventoryReceipt(actorId);
+      } catch (e) { tell(0, '', e); return false; }
+    }
     function settle() {
       if (!ready()) { return; }
       var rows = book().slice();
@@ -80062,7 +80378,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, ready: ready, free: free };
   }
   // -- pack first (#4901), end --
 

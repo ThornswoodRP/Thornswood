@@ -82,9 +82,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // (#2551); the court's pages reach the same code (#9846). Hold it
                // here on the Office tab sends it, never typed. It replaced /jarl, /steward and /guard.
                '/office',
-               // The hold's drop box on the board (#2298). E on the box sends
-               // /dropbox open, and its panel's buttons send the rest; never
-               // typed, so NOT in PLAYER_WORDS.
+               // Who the things put in a hold's drop box are for (#2298): the
+               // sheet's two buttons send it, never typed, so NOT in PLAYER_WORDS.
                '/dropbox',
                // The notice board (#1627). Sent by the board panel's buttons
                // and J's Boards tab, never typed, and so NOT in PLAYER_WORDS:

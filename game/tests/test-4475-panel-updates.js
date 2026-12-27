@@ -87,36 +87,18 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
 
 // ------------------------------------------------------ the drop box --
 {
-  const box = { open: true, hold: 'whiterun', where: 'Whiterun', packGold: 50,
-    rows: [{ n: 1, count: 3, what: 'Bread', mine: true }, { n: 2, count: 4, what: 'Apple', mine: true }],
-    pack: [{ mark: 'aa', what: 'Leek', count: 2 }, { mark: 'bb', what: 'Salt', count: 5 }] };
-  const p = page('box', 'Box', box);
-  const row = key => p.doc.querySelector('[data-row-key="' + key + '"]');
-  const press = verb => p.doc.querySelector('[data-do="' + verb + '"]').click();
-  const apple = row('row:2');
-  apple.click(); press('act');
-  const count = p.doc.getElementById('ts-box-n');
-  p.type(count, '3');
-  p.feed(v => { v.rows.shift(); });
-  yes('drop box: a count being typed is kept when the row above it is taken', p.doc.getElementById('ts-box-n') === count && count.value === '3' && p.doc.activeElement === count && row('row:2') === apple);
-  press('take');
-  yes('drop box: and Take sends it for its own row', p.sent.at(-1) === '/dropbox take 2 3');
-  row('item:bb:1').click(); press('act');
-  p.type(p.doc.getElementById('ts-box-for'), 'Hulda');
-  p.feed(v => { v.pack.shift(); });
-  yes('drop box: who it is for is kept when the pack above it changes', p.doc.getElementById('ts-box-for').value === 'Hulda');
+  const asked = { open: true, where: 'Whiterun', fee: 20, things: [{ what: 'Leek', count: 2 }] };
+  const p = page('box', 'Box', asked);
+  const name = p.doc.getElementById('ts-box-name'), press = verb => p.doc.querySelector('[data-do="' + verb + '"]').click();
+  p.type(name, ' Hulda ');
+  p.feed(() => { });
+  yes('drop box: a name being typed is kept when the same things are asked about again', p.doc.getElementById('ts-box-name') === name && name.value === ' Hulda ');
   press('leave');
-  yes('drop box: and it leaves the thing that was picked', p.sent.at(-1) === '/dropbox leave bb 5 Hulda');
-  p.feed(v => { v.hold = 'windhelm'; v.where = 'Windhelm'; });
-  yes('drop box: another hold\'s box gets new rows', row('row:2') !== apple);
-  p.feed(v => { v.steward = true; v.officer = true; v.records = [{ at: 1000, act: 'in', by: 'Carriage and ferry fares', count: 5 }];
-    v.fareGroups = [{ key: 'carriage:whiterun', driver: 'Bjorlam', total: 5, rows: [{ at: 1000, route: 'Whiterun to Riverwood', count: 5 }] }]; });
-  const group = () => row('fare:carriage:whiterun');
-  yes('drop box: fares are the court\'s, so the box itself lists none', !group());
-  press('records'); p.doc.querySelector('[data-do="recordfilter"][data-n="fare"]').click();
-  yes('drop box: a Steward reads each driver\'s total and fares in the records', group() && /Bjorlam5gold/.test(group().textContent) && /Whiterun to Riverwood/.test(p.doc.getElementById('ts-box-body').innerHTML));
-  p.feed(v => { v.fareGroups[0].total = 9; });
-  yes('drop box: a refresh keeps them up, with the new total', group() && /Bjorlam9gold/.test(group().textContent));
+  yes('drop box: Leave them sends the name', p.sent.at(-1) === '/dropbox for Hulda');
+  p.feed(v => { v.things = [{ what: 'Salt', count: 5 }]; });
+  yes('drop box: other things ask for a name of their own', p.doc.getElementById('ts-box-name').value !== ' Hulda ' && /Salt/.test(p.doc.getElementById('ts-box-body').innerHTML));
+  p.api.close();
+  yes('drop box: closing it keeps the things', p.sent.at(-1) === '/dropbox keep' && !p.api.isOpen());
 }
 
 // ------------------------------------------------------ a market stall --

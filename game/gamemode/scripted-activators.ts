@@ -2440,6 +2440,10 @@ function kindIsContainer(baseDesc) {
 }
 
 mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
+  // The server's own window on a body or the like opens for the server alone (#10249).
+  const packWindow = globalThis.__thornswoodPackWindow;
+  const windowPress = packWindow ? packWindow.pressed(refrId) : null;
+  if (windowPress !== null) return windowPress ? undefined : false;
   if([0x33fa6,0x846ea,0x846eb].includes(refrId)) {
     if(!casterRefrId)return false;
     try {const line=loot(casterRefrId,refrId,mp.get(refrId,'baseDesc'));if(line){notify(casterRefrId,line);say(casterRefrId,line);}}
@@ -2545,12 +2549,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
 
   /*
     A NOTICE BOARD OR ITS DROP BOX (#2516, #2298): the server's own
-    references. The board opens only the board's panel and the box only the
-    box's, and nothing else in this chain sees the press.
+    references, and nothing else in this chain sees the press. The board opens
+    the board's panel. The box is a container: it was just filled with what
+    this person may take, and Skyrim opens it (#10249).
   */
   try {
     const propBoard = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodProperty;
     const boardWhich = (propBoard && propBoard.boardActivated) ? propBoard.boardActivated(refrId, casterRefrId) : '';
+    if (boardWhich === 'box') return;
     if (boardWhich) {
       // Finding the board is a first step (#3166); the box beside it is not the board.
       const steps = globalThis.__thornswoodFirstSteps;
@@ -2841,6 +2847,15 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (rot && rot.pressed) {
     try { rot.pressed(casterRefrId, refrId, baseDesc, Date.now()); } catch (e) {
       log('the spoilage press threw, so the press goes on:', e);
+    }
+  }
+
+  // What a dungeon chest still holds goes in now, after the clocks above: it
+  // has spent no days in there (#10249, dungeon-loot.ts).
+  const chestLoot = globalThis.__thornswoodDungeonLoot;
+  if (chestLoot && chestLoot.fill) {
+    try { chestLoot.fill(casterRefrId, refrId); } catch (e) {
+      log('the chest could not be filled, so it opens as it is:', e);
     }
   }
 

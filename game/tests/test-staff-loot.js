@@ -107,8 +107,7 @@ act('themegone', { theme: 'falmer' });
 const coins = () => ((w.row(JORDIS).inventory || {}).entries || []).filter(e => e.baseId === 0xf).reduce((n, e) => n + e.count, 0);
 act('tier', Object.assign({}, tier4, { chest: { gold: [900, 900], items: [0, 0] } }));
 const had = coins();
-w.activate(CHEST, JORDIS); w.run(1000);
-w.say(JORDIS, '/loot all'); w.run(1000); // what the pick list's Take all sends (#8989)
+w.loot(CHEST, JORDIS); w.run(1000);
 yes('D1 a chest in a tier 4 place pays what was set (' + (coins() - had) + ' gold)', coins() - had === 900);
 r = act('tier', Object.assign({}, tier4, { chest: { gold: [50, 50], items: [1, 1] }, end: { gold: [60, 60], items: [1, 1] } }));
 yes('D2 the tier is cut, and the most a chest was ever set to is kept', r.ok && L().rollPile(4, 'chest').gold === 50 && kept().most.chest === 900);

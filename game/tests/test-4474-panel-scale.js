@@ -59,7 +59,7 @@ const PANELS = {
   'thornswood-party.js': 'thornswoodParty.open()',
   'thornswood-board.js': "thornswoodBoard.setData({ board: { hold: 'whiterun', x: 1, y: 2, z: 3, where: 'Whiterun', here: true, wall: [], jobs: [] } }); thornswoodBoard.open()",
   'thornswood-trade.js': 'thornswoodTrade.open()',
-  'thornswood-box.js': "thornswoodBox.setData({ open: true, hold: 'whiterun', where: 'Whiterun', rows: [], pack: [], packGold: 5 })",
+  'thornswood-box.js': "thornswoodBox.setData({ open: true, where: 'Whiterun', fee: 20, things: [{ what: 'Leek', count: 2 }] })",
   'thornswood-help.js': 'thornswoodHelp.open()',
   'thornswood-settings.js': 'thornswoodSettings.open()',
   'thornswood-merchant.js': "thornswoodMerchant.setData({ open: true, trader: 'Belethor', offers: [] })",
@@ -76,7 +76,6 @@ const PANELS = {
   // A stray in its den (#8109).
   'thornswood-pet.js': "thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here. It watches you, wary but not hostile.'], meets: [{ ok: true, text: 'You found it in tier 4 of Bleak Falls Barrow.' }, { ok: false, text: 'You carry 1 of the 3 pieces it wants.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: true }] })",
   // What a dungeon container or body holds (#8989).
-  'thornswood-loot.js': "thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' })",
   // The board in a group's hall (#9838).
   'thornswood-hallboard.js': "thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] })"
 };

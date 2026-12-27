@@ -57,7 +57,7 @@ const MARKS = 'marks that say a step was already done';
 const KEPT = {
   thornswoodCarcassView: { page: PANELS },
   thornswoodDelves: { page: 'the quests you finished' },
-  thornswoodLootView: { page: PANELS },
+  thornswoodShownLoot: { not: 'a dungeon chest, the loot in it that a run\'s record counts (pack-window.ts)' },
   thornswoodDungeonRune: { page: PANELS },
   thornswoodLegend: { page: 'titles and renown' },
   thornswoodEmoteSlots: { page: 'your emote wheel' },
@@ -124,7 +124,7 @@ const KEPT = {
   thornswoodBench: { page: 'the last door and bench it used' },
   thornswoodDoorLine: { page: PANELS },
   thornswoodStorageLine: { page: PANELS },
-  thornswoodBoxView: { page: PANELS },
+  thornswoodBoxAsk: { page: PANELS },
   thornswoodShrinePrayer: { page: ORDERS },
   thornswoodBoardOpen: { page: ORDERS },
   thornswoodPropertyDebit: { page: MARKS },

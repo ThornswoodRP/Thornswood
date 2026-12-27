@@ -64,29 +64,31 @@ Raven Rock's, which is not a starting town.
 
 The hold's drop box stands on the shelf on the board's right post, an
 iron strongbox with a coin slot (Patrick, 12 Oct, #2298). E on the box
-opens the box's own panel, and only the box: E on the board opens the
+opens it in Skyrim's own container window, like any storage (Patrick, 24
+December 2026, #10249), and only the box: E on the board opens the
 board. You use it standing at the board, within 400 of it. The server
-stands the box beside its board and turns it with the board, and what is
-in it is the server's own record, never a chest's contents.
+stands the box beside its board and turns it with the board. What is in it
+is the server's own record: the window is filled with what you may take as
+you open it, each thing named for who left it. One person can look in a
+box at a time; anybody else is told so.
 
-The box opens like a chest: what is in it for you on one side and your
-pack on the other, with the kinds of thing along the top and a box to
-find one by name. Pick a line and take it or put it in, or press Take
-all shown for every line the list is showing.
+What you put in leaves your pack when you close the box. Gold goes in as
+it is. For anything else a small sheet asks who it is for; Keep them
+leaves it all in your pack.
 
 What goes in:
 
 - Gold. Gold you put in pays what you owe on your rent first, rent you
   still owe on a place you no longer hold before the rest (#3893).
-- Something left for somebody who was not there to take it. You pick it
-  from your pack and write who it is for. It costs 20 gold, and the
+- Something left for somebody who was not there to take it. You put it in
+  and write who it is for. It costs 20 gold for each kind of thing, and the
   person collects it here.
 - What a parcel, a market stall or a ship was still holding when its
   time was up, for whoever it belongs to.
 - What you owe the hold in weekly tax: gold you put in pays that after your
   rent, and it goes on to the court's coffer (#9846).
 
-A sealed letter for you that no courier has taken is on the box's list too,
+A sealed letter for you that no courier has taken is in the box too,
 to collect there yourself; the courier's pay goes back to whoever wrote it.
 
 Fares and board fees never go in. The court's share of each goes into the
@@ -305,7 +307,8 @@ The board is a panel, `game/ui/thornswood-board.js`. Stand at the message
 board and click it. Every button above is on it, the ones that belong to
 an office only for whoever holds it, and the server asks again on every
 press. Walking away closes it, and what was being written is still there
-the next time. The box is `game/ui/thornswood-box.js`. Both are the
+the next time. The sheet that asks who a thing in the box is for is
+`game/ui/thornswood-box.js`. Both are the
 property block's in `game/gamemode/property.ts`. A
 steward of the hold moves its board from the panel or from Notice board,
 under Office in the Esc menu. See

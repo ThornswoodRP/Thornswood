@@ -104,13 +104,16 @@ yes('A1 and its drop box on the board\'s post, within reach of the spot', !!b &&
 const b1 = w.activate(b.ref, BRENNA);
 yes('B1 E on the board: onActivate refuses the engine\'s own handling', !b1.allowed && !b1.opened);
 yes('B1 and the board\'s panel is written for her', !!w.prop(BRENNA, 'thornswoodBoardOpen'));
-const boxBefore = w.prop(BRENNA, 'thornswoodBoxView');
 const boardBefore = JSON.stringify(w.prop(BRENNA, 'thornswoodBoardOpen'));
 const b2 = w.activate(b.boxRef, BRENNA);
-yes('B2 E on the box: the engine opens no container', !b2.allowed && !b2.opened && !w.prop(b.boxRef, 'isOpen'));
-yes('B2 the box\'s panel is written, and the board\'s is not written again',
-    !!w.prop(BRENNA, 'thornswoodBoxView') && JSON.stringify(w.prop(BRENNA, 'thornswoodBoxView')) !== JSON.stringify(boxBefore) &&
-    JSON.stringify(w.prop(BRENNA, 'thornswoodBoardOpen')) === boardBefore);
+yes('B2 E on the box: Skyrim opens the box itself, for her (#10249)', b2.allowed && b2.opened && w.holds(b.boxRef) === BRENNA);
+yes('B2 no page of ours is written for it, and the board\'s is not written again',
+    !w.prop(BRENNA, 'thornswoodBoxAsk') && JSON.stringify(w.prop(BRENNA, 'thornswoodBoardOpen')) === boardBefore);
+const b3 = w.activate(b.boxRef, ALDIS);
+yes('B3 Aldis, pressing it meanwhile, is told so and nothing opens (' + last(ALDIS) + ')', !b3.allowed && !b3.opened &&
+    last(ALDIS) === 'Somebody else is at the drop box.' && w.holds(b.boxRef) === BRENNA);
+w.activate(b.boxRef, BRENNA);
+yes('B3 she shuts it, and it is free', !w.holds(b.boxRef));
 
 // ----------------------------------------------------------- C. notice --
 let g0 = gold(BRENNA);
@@ -149,16 +152,26 @@ w.say(BRENNA, '/rent');
 yes('E1 at her door the rent line says 50 owed (' + last(BRENNA) + ')', /50 gold every 7 days, 50 owed/.test(last(BRENNA)));
 w.moveTo(BRENNA, CITY, by(100, 0));
 g0 = gold(BRENNA);
-w.say(BRENNA, '/dropbox gold 60');
+w.activate(b.boxRef, BRENNA);
+yes('E2 the box says what she owes as it opens (' + last(BRENNA) + ')', /You owe 50 gold of rent/.test(last(BRENNA)));
+// The server is slow to save her pack: the gold is out of it and not in the box yet.
+w.holdSaves(true);
+w.put(b.boxRef, BRENNA, GOLD, 60);
+yes('E2 the engine moves none of it while the window is open', gold(BRENNA) === g0);
+w.activate(b.boxRef, BRENNA);
+w.run(1300);
+yes('E2 nothing is credited before her pack is saved', (P().dropbox().windhelm || { items: [] }).items.length === 0 && claimOnDisk().rent.owed === 50);
+w.holdSaves(false);
 w.run(1300);
 yes('E2 60 gold into the box leave her pack, and 50 of it pays the rent (' + last(BRENNA) + ')',
     gold(BRENNA) === g0 - 60 && claimOnDisk().rent.owed === 0);
-const view = w.prop(BRENNA, 'thornswoodBoxView');
-const mine = view && JSON.stringify(view);
-yes('E2 the box shows her own 60', !!mine && mine.indexOf('60') >= 0);
 const item = (P().dropbox().windhelm.items || []).filter(function (x) { return x.by === 1000 && x.kind === 'gold'; })[0];
 yes('E2 the box holds it as hers, with the rent it paid', !!item && item.count === 60 && item.rent && item.rent[0].amount === 50);
-w.say(BRENNA, '/dropbox take ' + item.n + ' 60');
+w.activate(b.boxRef, BRENNA);
+yes('E3 opened again, the window holds her 60', w.count(b.boxRef, GOLD) === 60);
+w.take(b.boxRef, BRENNA, GOLD, 60);
+yes('E3 and none once she has taken it', w.count(b.boxRef, GOLD) === 0);
+w.activate(b.boxRef, BRENNA);
 // What is taken out is owed into the pack, and the server's pack tick pays it (#4258).
 w.run(1300);
 yes('E3 taking her gold back out returns it and owes the rent again (' + last(BRENNA) + ')',

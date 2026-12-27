@@ -6,7 +6,7 @@ let pass=0,fail=0;function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);o
 const cases=[
  ['board','Board',{board:{here:true,hold:'whiterun',where:'Whiterun'},rows:[],mine:[]}],
  ['party','Party',{}],['creation','Creation',null],['trade','Trade',{open:true,sessionId:'a'.repeat(48),pack:[],mine:[],theirs:[]}],
- ['box','Box',{open:true,where:'Whiterun',rows:[],pack:[],packGold:50}],
+ ['box','Box',{open:true,where:'Whiterun',fee:20,things:[{what:'Leek',count:2}]}],
  ['ride','Ride',{open:true,driver:'Bjorlam',stops:[{name:'Solitude',fare:20}]}],
  ['dungeon','Dungeon',{open:true,name:'Bleak Falls Temple',tier:2,tierWord:'Tier 2',of:4,enemies:'Its enemies have a quarter more health and hit a tenth harder.',chests:'',inside:'Nobody else is inside now.'}],
  ['preserve','Preserve',{open:true,may:true,salt:3,rows:[{base:'1%3ASkyrim.esm',left:2,name:'Venison',count:3}]}], ['treat','Treat',{rows:[]}],['repair','Repair',{rows:[],kits:[]}],['furniture','Furniture',{rows:[]}],

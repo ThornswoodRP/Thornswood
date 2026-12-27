@@ -10,8 +10,8 @@ No container in the world holds anything the world put there. A
 chest, a barrel, a sack, or a cupboard starts empty, and holds only
 what a person puts in it. Nothing the world placed lies on the floor
 of a dungeon or anywhere else. What this pays is created by the
-server, the same way a scene quest creates its reward, and goes into
-the pack of the person who opened the chest. See [Gold](gold.md).
+server, the same way a scene quest creates its reward, and is put in
+the chest as somebody opens it. See [Gold](gold.md).
 
 ## Contents
 
@@ -237,19 +237,20 @@ Pinewatch's cabin has one cupboard that pays five gold and a loaf of
 bread after the cabin bandit falls. The cupboard shares the usual reward
 cooldown with everyone who opens it.
 
-Opening a container shows what it holds as a list to take from: the
-gold, then each thing, each with its own Take, and Take all (Patrick, 13
-December 2026, #8989). What one person leaves stays in it for the next
-person until the place has rested. The pile is rolled the first time the
-container is opened after its rest, and kept on the server, not in the
-container; Skyrim's own container window does not open. Once the place
+A container opens in Skyrim's own window, like any storage (Patrick, 24
+December 2026, #10249), and you take what you want out of it. What one
+person leaves stays in it for the next person until the place has rested.
+One person can look in it at a time; anybody else who presses it is told
+so. The pile is rolled the first time the container is opened after its
+rest. What people put in a chest is theirs and stays apart from the pile:
+it is never counted as loot, and it is still there when the pile is gone.
+Once the place
 has rested, the next person to open it gets a new pile, and whatever was
 left of the old one is gone. The rest is the population rest for that
 tier. A chest with nothing left in it says it is empty for now and how
 many minutes are left before it fills again (#8606). The end chest's
-list is headed End chest, and a take from it says it came from the end
-chest of the dungeon, so that it is never mistaken for an ordinary chest
-near it.
+window is headed End Chest, so that it is never mistaken for an ordinary
+chest near it.
 
 Every tier pays the designer's piles, from the Bleak Falls Barrow
 tables Patrick took as the baseline for every place on 10 December 2026
@@ -736,26 +737,27 @@ perks' blows, and the mending is in `game/gamemode/werewolf-wounds.ts`.
 
 ## Where this is
 
-The roll, the rest, and the pay into the pack are in the server. The
+The roll, the rest, and what may be taken are in the server. The
 chest places are the interiors whose names match a dungeon, a cave,
 or a sewer in the population catalogue. A place the catalogue has not
 named does not pay a chest. A camp does not pay a chest.
 
 This reward service runs on both servers, Main and Dev. A living human must be within 400
 units. A chest's pile is saved in the private ledger, with what is left
-of it, before anybody can take from it, and each take is saved there
-before what was taken is queued into one inventory write. The pile
-belongs to that container, shared by everyone, and survives reload. The
-list is game/ui/thornswood-loot.js; its buttons send the server a take,
-never a chat command anybody types.
-The ledger is the only record of when a chest paid; nothing is written
-on the chest itself. A body return is the same ledger, marked
+of it, before anybody can take from it. A press puts what is left into
+the chest itself and Skyrim opens it; a body's opens in a window the
+server stands beside it (`game/gamemode/pack-window.ts`). Each take is
+saved in the ledger before the engine moves it. The pile
+belongs to that container, shared by everyone, and survives reload.
+The ledger is the only record of when a chest paid and what it still
+holds; what the last person left in the chest comes out of it at the next
+press and goes in again from the ledger. A body return is the same ledger, marked
 as a body, with coin from 0 to 15. It is cleared when that actor stands
 up. Missing or damaged private state refuses rewards. A failed save
 mints nothing.
 
-The native inventory save is asynchronous. If that write fails or is lost
-in a crash after reservation, the reward can be missing. The reservation
+The engine saves a pack a moment after a take. If that save fails or is lost
+in a crash after the ledger's, the reward can be missing. The reservation
 is retained and is not automatically replayed; its exact reward is saved
 for diagnosis. This prevents another payout from an uncertain write but
 does not claim a durable inventory acknowledgement.

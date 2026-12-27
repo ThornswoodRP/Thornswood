@@ -101,8 +101,8 @@ function cut(text, start, end) {
 }
 
 const LANDINGS = ['landBoxGold', 'landBoxLeft', 'landPost', 'landLetter', 'landHaul', 'landOwed'];
-// What is owed into a pack and the tick that pays it (#4258).
-const OWING = ['propertyBase', 'recoverPropertyItem', 'owe', 'giveCut', 'payOwed', 'packTick'];
+// What is owed into a pack and the tick that pays it (#4258), which also sends what waits for a drop box (#10249).
+const OWING = ['propertyBase', 'recoverPropertyItem', 'owe', 'giveCut', 'payOwed', 'packTick', 'boxGo'];
 
 function pieces(prop) {
   return [
@@ -114,6 +114,8 @@ function pieces(prop) {
     OWING.map(function (n) { return cut(prop, '  function ' + n + '(', '\n  }\n'); }).join('\n'),
     'var debits = [];',
     'var owing = {};',
+    // What waits to go into a drop box, on the same tick (#10249): nothing here puts any in.
+    'var boxGoing = [];',
     // The line a payout lands with, to whoever it was owed to, through the harness's own notify and say.
     'var tellPerson = function (pid, line) {',
     '  var to = line && typeof onlineActorOf === "function" ? onlineActorOf(Number(pid)) : 0;',

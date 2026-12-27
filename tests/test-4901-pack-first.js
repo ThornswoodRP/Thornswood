@@ -39,7 +39,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
-const stackMark = require('./fixtures/stack-mark');
 const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -230,10 +229,15 @@ function boot(dir, e) {
                            cut: function () { return 0; } }
   };
   box.__thornswoodMerchantTrade = merchantReservation(e, box.mp);
+  box.__thornswoodPackWindow = windows;
   box.globalThis = box;
   inDir(dir, function () { vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
+const windows = require('./fixtures/pack-window').stand();
+const GOLD_IN = { put: { baseId: GOLD }, count: 60 };
+/* One visit to the drop box: a put, and the window shut (#10249). */
+function visit(dir, W, what) { inDir(dir, function () { windows.visit(W, HOLD, ALICE, what); }); return ''; }
 function command(dir, W, line) {
   const parts = String(line).trim().split(/\s+/);
   const said = [];
@@ -250,9 +254,9 @@ function register(dir) { return JSON.parse(fs.readFileSync(path.join(dir, 'priva
 function boardHeld(r) { return (Number((r.funds || {})[HOLD]) || 0) + courtHeld(r); }
 function courtHeld(r) { return ((r.courtBook && r.courtBook.holds[HOLD]) || { total: 0 }).total; }
 const MOVES = [
-  { name: 'gold in the drop box', line: '/dropbox gold 60', base: GOLD, n: 60,
+  { name: 'gold in the drop box', visit: GOLD_IN, base: GOLD, n: 60,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === GOLD ? x.count : 0); }, 0); } },
-  { name: 'a dagger left in the drop box', line: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Lydia', base: DAGGER, n: 1,
+  { name: 'a dagger left in the drop box', visit: { put: { baseId: DAGGER }, count: 1, to: 'Lydia' }, base: DAGGER, n: 1,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === DAGGER ? x.count : 0); }, 0); } },
   { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20, retained: 10,
     held: boardHeld },
@@ -273,7 +277,7 @@ const MOVES = [
     base: GOLD, n: 20,
     held: courtHeld }
 ];
-function make(dir, W, m) { return m.run ? inDir(dir, function () { return m.run(W); }) : command(dir, W, m.line); }
+function make(dir, W, m) { return m.visit ? visit(dir, W, m.visit) : m.run ? inDir(dir, function () { return m.run(W); }) : command(dir, W, m.line); }
 
 MOVES.forEach(function (m) {
   // ---------------------------------------- 1 a restart before the save
@@ -328,7 +332,7 @@ MOVES.forEach(function (m) {
 {
   const dir = folder(), e = engine();
   const W = boot(dir, e);
-  command(dir, W, '/dropbox gold 60');
+  visit(dir, W, GOLD_IN);
   e.restart();
   const pack = e.people[ALICE.a].live.inv;
   mpOf(e).compareAndSetInventory(ALICE.a, pack, 'null', pack, 1, ALICE.pid);
@@ -341,7 +345,7 @@ MOVES.forEach(function (m) {
 {
   const dir = folder(), e = engine();
   const W = boot(dir, e);
-  command(dir, W, '/dropbox gold 60');
+  visit(dir, W, GOLD_IN);
   e.savePack(ALICE.a);
   e.refuseRegister = 'property.json';
   settle(dir, W);
@@ -357,7 +361,7 @@ MOVES.forEach(function (m) {
   const dir = folder(), e = engine();
   const W = boot(dir, e);
   e.merchantReserved = true;
-  command(dir, W, '/dropbox gold 60');
+  visit(dir, W, GOLD_IN);
   yes('a reserved merchant pack refuses a new drop box debit before writing',
       e.writes === 0 && e.count(ALICE.a, GOLD) === 500 && (register(dir).debits || []).length === 0);
 }
@@ -365,7 +369,7 @@ MOVES.forEach(function (m) {
   const dir = folder(), e = engine();
   e.merchantUnavailable = true;
   const W = boot(dir, e);
-  command(dir, W, '/dropbox gold 60');
+  visit(dir, W, GOLD_IN);
   yes('without the inventory reservation service the pack and register stay unchanged',
       e.writes === 0 && e.count(ALICE.a, GOLD) === 500 && (register(dir).debits || []).length === 0);
 }

@@ -2,10 +2,9 @@
 /*
   tests/fixtures/stack-mark.js
 
-  The mark the drop box and the board name a stack of the pack by (#9826),
-  worked out by the gamemode's own stackMark, for the harnesses that send
-  '/dropbox leave <mark> <count> <name>', a parcel, or a load or a lay-out
-  without reading a view.
+  The mark the board names a stack of the pack by (#9826), worked out by the
+  gamemode's own stackMark, for the harnesses that send a parcel, or a load
+  or a lay-out without reading a view.
 */
 const fs = require('fs'), path = require('path');
 const gm = fs.readFileSync(process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');

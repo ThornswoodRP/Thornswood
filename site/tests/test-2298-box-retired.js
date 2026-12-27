@@ -189,7 +189,7 @@ yes('the property block is in the gamemode, between its markers', prop.length > 
 // ------------------------------------------------ 5. the board's box stays
 {
   yes('the drop box line is still answered', /word === '\/dropbox'\) \{ return dropboxCmd\(/.test(code));
-  yes('E on the drop box still opens it', /dropboxCmd\(\['\/dropbox', 'open'\]/.test(code));
+  yes('E on the drop box still opens it', /return openBox\(id, actorId, pid, hold\) \? 'box' : 'box held';/.test(code));
   yes('and the server still stands it beside its board', /var BOX_BASE_DESC = '154d0:Thornswood-Content\.esp';/.test(gm));
 }
 

@@ -958,6 +958,14 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         return { line: '' };
       }
     }
+    /* Whether a take out of this pack could begin now: it is saved as it is, and none is still being written down. */
+    function free(actorId) {
+      try {
+        var who = person(actorId);
+        return !!who && !book().some(function (row) { return sameOwner(row, who); }) &&
+          mp.getSavedInventoryReceipt(actorId) === mp.getInventoryReceipt(actorId);
+      } catch (e) { tell(0, '', e); return false; }
+    }
     function settle() {
       if (!ready()) { return; }
       var rows = book().slice();
@@ -968,7 +976,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, ready: ready, free: free };
   }
   // -- pack first (#4901), end --
 

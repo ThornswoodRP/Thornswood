@@ -183,6 +183,7 @@ function folder() {
   return dir;
 }
 function inDir(dir, f) { const was = process.cwd(); process.chdir(dir); try { return f(); } finally { process.chdir(was); } }
+const windows = require('./fixtures/pack-window').stand();
 function boot(dir, e, said, deleted) {
   const mp = mpOf(e);
   const box = {
@@ -216,6 +217,7 @@ function boot(dir, e, said, deleted) {
       push: function () { }
     }
   };
+  box.__thornswoodPackWindow = windows;
   box.globalThis = box;
   // A start with Delete-Person's list naming these profiles (#2351): the block lets what they held go.
   if (deleted) { box.__thornswoodRelease = function (name, release) { release({ profile: function (pid) { return deleted.indexOf(pid) >= 0; } }); }; }
@@ -448,7 +450,7 @@ try {
         parcels(doc)[0].down && places(e, doc).join() === '1,0,1');
     const row = ((((doc.dropbox || {})[HOLD] || {}).items) || []).filter(function (x) { return x.baseId === DAGGER; })[0];
     if (row) {
-      inDir(dir, function () { W.command('/dropbox', ['/dropbox', 'take', String(row.n)], ALICE.a, ALICE.pid, function () { }); });
+      inDir(dir, function () { windows.visit(W, HOLD, ALICE, { take: DAGGER, count: 1 }); });
       settle(dir, W);
       e.savePack(ALICE.a);
       settle(dir, W);

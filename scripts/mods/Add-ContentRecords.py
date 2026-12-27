@@ -744,16 +744,17 @@ POTION_RECIPES = (
 # both meshes, and they ship as ours from game/ours.
 #
 # So the board's MODL moves to the new mesh, its OBND to the new mesh's bounds
-# (the old one's were Missives' board), and the box is an activator of its own,
-# ThornswoodDropBox, written the same way as the board.
+# (the old one's were Missives' board), and the box is a container of its own,
+# ThornswoodDropBox.
 #
-# WHY AN ACTIVATOR AND NOT A CONTAINER. Patrick, 12 Oct: a person sees only what
-# they put in, gold included, and only the hold's officers see everything. A
-# Skyrim container shows whoever opens it everything in it, and the server sends
-# a container's whole inventory to every client that has it in view. So what is
-# in the box is the server's record, the server stands the box beside its board
-# (standBoard in game/gamemode.js, #2516), and E on it opens the box's own
-# panel, never a container.
+# WHY A CONTAINER. Patrick, 24 Dec: any storage at all opens in the normal
+# Skyrim menu, the drop box included (#10249). It was an activator until then,
+# because a person sees only what is theirs (Patrick, 12 Oct) and a container
+# shows whoever opens it everything in it. What is in the box is still the
+# server's record: the server puts what this person may take into the
+# container as they open it, and empties it when they close it (openBox in
+# game/gamemode/property.ts). The record itself holds nothing, and nothing
+# refills it.
 BOARD = 0x500593B
 BOARD_MODEL = 'thornswood\\noticeboard01.nif'
 BOARD_BOUNDS = (-168, -71, 0, 140, 71, 246)     # the mesh's, rounded outward
@@ -1858,6 +1859,13 @@ def acti(fid, edid, box, name, model):
                                      (b'FULL', zstr(name)), (b'MODL', zstr(model))])
 
 
+def container(fid, edid, box, name, model):
+    """A container that holds nothing of its own and is never refilled (DATA: no flags, no weight)."""
+    return own_record(b'CONT', fid, [(b'EDID', zstr(edid)), (b'OBND', bounds(box)),
+                                     (b'FULL', zstr(name)), (b'MODL', zstr(model)),
+                                     (b'DATA', struct.pack('<Bf', 0, 0.0))])
+
+
 def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF, entry=BENCH_ENTRY, off=None):
     """A bench that makes things from a recipe list, used by people. entry:
     its marker's type and the sides it is entered from (FNPR); off: the
@@ -2473,7 +2481,7 @@ def thornswood_records(clam, scrap):
               ('ThornswoodRuneFrostMarker', (-81, -83, -1, 81, 83, 42), r'Magic\RuneFrostProjectile01.nif'),
               ('ThornswoodRuneLightningMarker', (-86, -86, -1, 86, 86, 42), r'Magic\RuneLightningProjectile01.nif'))],
         acti(BOARD, 'ThornswoodMessageBoard', BOARD_BOUNDS, 'Message Board', BOARD_MODEL),
-        acti(DROP_BOX, 'ThornswoodDropBox', DROP_BOX_BOUNDS, 'Drop Box', DROP_BOX_MODEL),
+        container(DROP_BOX, 'ThornswoodDropBox', DROP_BOX_BOUNDS, 'Drop Box', DROP_BOX_MODEL),
         own_record(b'FLOR', BEEHIVE, [
             (b'EDID', zstr('ThornswoodFloraBeehive')), (b'OBND', bounds(BEEHIVE_BOUNDS)),
             (b'FULL', zstr('Beehive')), (b'MODL', zstr(BEEHIVE_MODEL)),

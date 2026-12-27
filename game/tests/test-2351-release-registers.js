@@ -92,6 +92,7 @@ const parts = {
   property: slice('// ==== thornswood property ====', '// ==== end thornswood property ===='),
   embassy: slice('// ==== thornswood embassy and remnant ====', '// ==== end thornswood embassy and remnant ===='),
   ledger: slice('function createPrivateMerchantLedger(', 'function npcMerchantManifest('),
+  packWindow: slice('// ==== thornswood pack window ====', '// ==== end thornswood pack window ===='),
   dungeon: slice('// ==== thornswood dungeon loot ====', '// ==== end thornswood dungeon loot ===='),
   ships: slice('// ==== thornswood trade ships ====', '// ==== end thornswood trade ships ===='),
   stalls: slice('// ==== thornswood market stalls ====', '// ==== end thornswood market stalls ===='),
@@ -469,7 +470,7 @@ function start(dir, opt) {
   const was = process.cwd();
   process.chdir(dir);
   try {
-    for (const k of ['release', 'crops', 'farming', 'property', 'embassy', 'ledger', 'dungeon', 'ships', 'stalls', 'carts', 'books', 'social']) {
+    for (const k of ['release', 'crops', 'farming', 'packWindow', 'property', 'embassy', 'ledger', 'dungeon', 'ships', 'stalls', 'carts', 'books', 'social']) {
       vm.runInContext(parts[k], box, { filename: 'gamemode.js (' + k + ')' });
     }
     vm.runInContext(parts.places + '\n' + parts.commands.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +

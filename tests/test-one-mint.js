@@ -433,6 +433,14 @@ const WRITERS = {
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
   'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
+  // Skyrim's own window on the server's records (#10249). What is written here is a
+  // container, never a pack, and nothing leaves it that its record has not let go of:
+  // the checks on takeShown, onTake and reserve below.
+  'pack window/show': [1, 'what is left of a dungeon chest\'s roll in the ledger, put into that chest as it is opened'],
+  'pack window/unshow': [1, 'only takes away what show put in and nobody took'],
+  'pack window/fill': [1, 'what a drop box or a body\'s ledger entry holds, shown in a container whose every take is asked of that record'],
+  'pack window/adjust': [1, 'the same window after a take or a put its record has answered'],
+  'pack window/closed': [1, 'empties the window as it shuts'],
   'spoils/purse': [1, 'THE MINT: forty gold a character, no more characters paid than the account has slots'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
   'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
@@ -525,11 +533,11 @@ for (const at of Object.keys(WRITERS)) {
     /replace\(taken.snapshot, source.inventory, alive\)/.test(code));
   const goldCut = lift('  function goldCut(amount, refusal) {', '\n  }\n') || '';
   const cutOne = lift('  function cutOne(entries, itemDesc) {', '\n  }\n') || '';
-  yes('packFirst\'s cuts only take: goldCut lowers one stack of gold, cutOne one furniture item, and the drop box\'s stack refuses gold',
+  yes('packFirst\'s cuts only take: goldCut lowers one stack of gold, cutOne one furniture item, and the drop box\'s stacks refuse gold',
     /e\.count -= amount;/.test(goldCut) && !/\+=|\+ amount/.test(goldCut) &&
     /e\.count = Number\(e\.count\) - 1;/.test(cutOne) && !/\+=|\+ 1/.test(cutOne) &&
     /\nfunction stackAt\(entries, mark, count\) \{(?:(?!\n\})[\s\S])*Number\(it\.baseId\) === 0xF \|\|[^\n]*\{ continue; \}/.test(code) &&
-    /var at = stackAt\(list, mark, n\);\s*\n\s*if \(at < 0\) \{ return 'Your pack changed\. Nothing was put in the box\.'; \}/.test(bodyOf('property/boxLeave') || ''));
+    /at = stackAt\(list, things\[i\]\.mark, n\);\s*\n\s*if \(at < 0\) \{ return 'Your pack changed\. Nothing was put in the box\.'; \}/.test(bodyOf('property/boxLeave') || ''));
   /*
     And three cuts give. The first (#4258): giveCut, which payOwed hands packFirst, adds
     to a pack exactly the rows the register owes that profile, and nothing
@@ -624,13 +632,18 @@ for (const at of Object.keys(WRITERS)) {
   // of the carcass panel at a time, each step one write (carcassPart, #9215).
   // A warrior who destroys a Dwemer machine takes its plates as scrap, in one
   // write (warriorSpoilsFor, #8415).
-  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies, and one hand-over of a Fisher\'s catch',
-      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
+  yes('atomic item bundles are limited to harvests, the fish trap, a destroyed machine\'s scrap and starter supplies, and one hand-over of a Fisher\'s catch',
+      callers.join(',') === 'character/command,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
       (code.match(/\bgive: addItemsAtomic\b/g) || []).length === 1);
-  const reward=bodyOf('dungeon loot/give') || '';
-  yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
-      /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
-      /addItemsAtomic\(actorId,goods\)/.test(reward) &&
+  // A dungeon chest's or a body's gold leaves its container only after the ledger has
+  // counted it out (#10249): the engine moves what takeShown lets go of, takeShown asks
+  // the hook first, and the hook is reserve, which refuses what is not left and saves.
+  const reserved = bodyOf('dungeon loot/reserve') || '', shown = bodyOf('pack window/takeShown') || '';
+  yes('a dungeon reward\'s gold is counted down in the ledger, and saved, before the engine may move it',
+      /want -= Math\.min\(want, keptLeft\.gold\);/.test(reserved) && /if \(want\) return \{ ok: false,/.test(reserved) &&
+      reserved.indexOf('storage.save') > reserved.indexOf('if (want)') && reserved.indexOf('return { ok: true') > reserved.indexOf('storage.save') &&
+      /return done\.ok \? undefined : false;/.test(bodyOf('dungeon loot/taking') || '') &&
+      /if \(w\.take\(key, n\) === false\) \{ return false; \}/.test(shown) &&
       /var MOST_GOLD = PILES\[TOP_TIER\]\.end\.gold\[1\];/.test(code));
 }
 
@@ -676,9 +689,9 @@ for (const at of Object.keys(WRITERS)) {
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
   const leave = bodyOf('property/boxLeave') || '';
   const landLeft = bodyOf('property/landBoxLeft') || '';
-  yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold item fee, and a fare',
-      cuts.slice().sort().join(',') === 'BOX_LEAVE_FEE,cost,cost,cost,cost,n,n' && /\bvar BOX_LEAVE_FEE = 20;/.test(code) &&
-      /goldCut\(BOX_LEAVE_FEE,/.test(leave) && /fee: BOX_LEAVE_FEE/.test(leave) &&
+  yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold fee for each thing, and a fare',
+      cuts.slice().sort().join(',') === 'BOX_LEAVE_FEE * things.length,cost,cost,cost,cost,n,n' && /\bvar BOX_LEAVE_FEE = 20;/.test(code) &&
+      /goldCut\(BOX_LEAVE_FEE \* things\.length,/.test(leave) && /fee: BOX_LEAVE_FEE \* things\.length,/.test(leave) &&
       /if \(row\.data\.fee\) funds\[hold\] = \(Number\(funds\[hold\]\) \|\| 0\) \+ row\.data\.fee;/.test(landLeft) &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&
@@ -742,13 +755,13 @@ for (const at of Object.keys(WRITERS)) {
   // pack or a fare put in, and takes the row down by the same.
   yes('owe\'s callers are payHeld, the haul, the drop box and its direct letter collection refund',
       calls.slice().sort().join(',') ===
-      'property/boxTake,property/dropboxCmd,property/handHaul,property/haulTick,property/payHeld');
-  const collect = bodyOf('property/dropboxCmd') || '';
+      'property/boxLetter,property/boxTake,property/handHaul,property/haulTick,property/payHeld');
+  const collect = bodyOf('property/boxLetter') || '';
   yes('direct letter collection refunds only held delivery pay once, debits the same ledger, and rolls both back on a failed save',
       /var refund = Math\.floor\(Number\(letter\.pay\) \|\| 0\);/.test(collect) &&
       /priorFunds < refund \|\| !owe\(sender, \{ baseId: GOLD_ID, count: refund \}/.test(collect) &&
       /funds\[hold\] = priorFunds - refund;\s*letter\.pay = 0;/.test(collect) &&
-      /if \(!save\(true\)\) \{ owing = priorOwing; funds\[hold\] = priorFunds; \(notices\[hold\] \|\| \[\]\)\[letterAt\] = before;/.test(collect));
+      /if \(!save\(true\)\) \{\s*owing = priorOwing; funds\[hold\] = priorFunds; notices\[hold\]\[letterAt\] = before;/.test(collect));
 
   /*
     THE LEDGER GOES DOWN ONLY BY A PAYOUT (#1393). Coin comes off a ledger

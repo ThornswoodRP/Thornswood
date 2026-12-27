@@ -275,12 +275,13 @@ yes('F2 and nobody else does', row(JARL).taxes.owed.length === 1);
 toBoard(NAZ);
 g0 = gold(NAZ);
 let c0 = gold(CHEST);
-w.activate(P().boards().whiterun.boxRef, NAZ);
-w.say(NAZ, '/dropbox gold 10'); w.run(10000);
+const BOX = P().boards().whiterun.boxRef;
+const goldIn = function (count) { w.activate(BOX, NAZ); w.put(BOX, NAZ, GOLD, count); w.activate(BOX, NAZ); w.run(10000); };
+goldIn(10);
 yes('F3 he puts 10 in the drop box: 15 still owed, and the 10 is in the coffer (' + owed() + ', ' + (gold(CHEST) - c0) + ')',
     gold(NAZ) === g0 - 10 && owed() === 15 && gold(CHEST) === c0 + 10 && !((P().dropbox().whiterun || {}).items || []).length);
 yes('F3 the history says whose (' + row(PRO).coffer.history[0].what + ')', row(PRO).coffer.history[0].what === 'Weekly tax, Nazeem' && row(PRO).income.tiles[2][1] === 10);
-w.say(NAZ, '/dropbox gold 40'); w.run(10000);
+goldIn(40);
 const left = ((P().dropbox().whiterun || {}).items || []);
 yes('F4 40 more pays the 15, and the other 25 is his gift in the box (' + JSON.stringify(left.map(function (x) { return [x.kind, x.count]; })) + ')',
     owed() === 0 && gold(CHEST) === c0 + 25 && left.length === 1 && left[0].count === 25);

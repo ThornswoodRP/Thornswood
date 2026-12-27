@@ -171,7 +171,7 @@ function makeMp() {
       return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     },
     set: function (id, key, v) {
-      if (key === 'thornswoodStallView' || key === 'thornswoodBoxView') { shown[id] = JSON.parse(JSON.stringify(v)); return; }
+      if (key === 'thornswoodStallView' || key === 'thornswoodBoxAsk') { shown[id] = JSON.parse(JSON.stringify(v)); return; }
       if (key === 'inventory' && failPack && failPack.id === id) {
         if (failPack.skip > 0) { failPack.skip--; } else { throw new Error('the pack would not take it'); }
       }

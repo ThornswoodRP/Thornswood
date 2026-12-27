@@ -22,8 +22,7 @@ function audit(p,label,minimum){
   yes(label+' keeps every name after typing removes the hint',list.every(n=>named(p,n)));
 }
 {
-  const p=page('box');p.win.thornswoodBox.setData({open:true,where:'Whiterun',rows:[{n:1,what:'Bread',count:3,mine:true}],pack:[{mark:'aa',what:'Bread',count:4}],packGold:50});p.win.thornswoodBox.open();audit(p,'drop box',2);
-  p.doc.querySelector('[data-row-key="item:aa:1"]').click();p.doc.querySelector('[data-do="act"]').click();audit(p,'drop box, leaving something',4);
+  const p=page('box');p.win.thornswoodBox.setData({open:true,where:'Whiterun',fee:20,things:[{what:'Bread',count:3}]});audit(p,'drop box, who it is for',1);
 }
 {
   const p=page('stall'),api=p.win.thornswoodStall;

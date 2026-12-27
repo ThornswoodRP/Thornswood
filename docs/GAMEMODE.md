@@ -126,6 +126,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
 | Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, `mp.onPickUpItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Containers and bodies | `game/gamemode/pack-window.ts`: every storage and every body opens in Skyrim's own window (#10249). It puts what a record of the server's holds into a real container, or into a window of its own beside a body, as it opens, asks that record before each take, and takes out again what was left; dungeon loot and the drop box use it. |
 | Accepted loot | `mp.onLootTaken` receives the exact container and item after the native move commits, for owner feedback and dungeon accounting. |
 | Robbery alert | The server calls `mp.onRobberyCompleted` after moving the items. The victim gets a private alert. |
 | Needs | See "Needs". |
@@ -288,7 +289,7 @@ door reads from the site (`__thornswoodOffices`, read through `officeOf`,
 #2551): a Jarl gives their hold's Court, Steward and Guard on the
 court's pages (`game/gamemode/courts.ts`, through `officeCmd`, which asks the site to set the role), and only a
 steward can `evict`. A hold's box is the drop box on its board
-(`dropboxCmd`), where rent (`rentDue`, `rentCmd`) is paid and trade ship
+(`openBox`), where rent (`rentDue`, `rentCmd`) is paid and trade ship
 cargo nobody collected waits for a steward to hand out (`boxShipped`, #511). The courts' shares of fares (`payFare`, #5908) and board fees, and their taxes, are counted in `courtBook` and put into the coffer's chest (`courtPour`, #9846); a job's reward is counted on the hold's ledger (`funds`) until it is paid out (`payHeld`). Notice boards come after them. Coin enters the world at
 the starting purse (`purse`, `test-one-mint.js`), a guild trader's first 250, a scene quest's
 reward, guild work's pay and a dungeon chest's or a body's coin

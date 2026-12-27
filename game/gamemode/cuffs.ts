@@ -582,23 +582,24 @@
 /*
   WHAT GOES IN A CONTAINER: ordinary goods, with bound quest items refused.
 
-  mp.onPutItem(containerRefrId, actorId, baseId, count) fires before anything
-  moves, and PutItemEvent::OnFireSuccess is what removes the items, so
+  mp.onPutItem(containerRefrId, actorId, baseId, count, entry) fires before
+  anything moves (entry is the stack, as mp.get(id, 'inventory') writes one,
+  with the count that moves), and PutItemEvent::OnFireSuccess is what removes the items, so
   returning false REFUSES the put and the thing stays in the hand. Measured in
   the fork rather than assumed.
 
-  No container here has a rule of its own any more. The one that did, a chest
-  a steward marked as a hold's box, which took only gold and counted it onto
-  the hold's ledger, was retired (#2298, Patrick, 15 Oct, decision 3 A): the
-  drop box on the notice board is the only box, and it is an activator whose
-  contents are the server's record, never a container. The handler stays for
+  Two containers have a rule of their own, because what is in them is the
+  server's record and not theirs: a hold's drop box, where a put waits until
+  its window is shut (property.ts, #2298), and the window on a body, where
+  nothing can be left. pack-window.ts answers for both (#10249). The handler
+  is also here for
   guard(): a session that has not shown its join pass is refused a put like
   every other act (ACTS_AS, #410). Bound quest items also stay with their work,
   and for the cuffs: the pair locked on a prisoner's wrists cannot be put in
   any container (mayLetGo, #2573). All other valid item identities fall off
   the end.
 */
-mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
+mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count, entry) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused put into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -618,6 +619,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
+  // Into a drop box or onto a body, whose record is the server's (#10249).
+  var windowPut = globalThis.__thornswoodPackWindow;
+  if (windowPut && windowPut.onPut(containerRefrId, actorId, baseId, count, entry) === false) { return false; }
   // Gold into the gold and trade log (#6270), which keeps it by account.
   var ledgerPut = globalThis.__thornswoodLedger;
   if (ledgerPut && typeof ledgerPut.gold === 'function') {
@@ -686,11 +690,14 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     onPutItem     Putting into a container. Bound quest items and unverified
                   item identities are refused before diagnostics, alongside
                   the join-pass guard and the cuffs on a prisoner's wrists
-                  (#2573). No container-specific ledger remains.
+                  (#2573). A drop box and a body are answered by
+                  pack-window.ts (#10249).
     onTakeItem    Taking out of a container or a body. Watched below, and
                   refused for bound quest items or unverifiable identities,
                   and by THE TAKE LIMIT, another person's
                   body or a container in a building another person holds.
+                  Out of a dungeon chest, a body or a drop box it is asked of
+                  the record it is in (pack-window.ts, #10249).
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
     onLootTaken    The server-only receipt after an accepted container transfer.
@@ -851,12 +858,14 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   was already cast and the item was already added, and all that is stopped is
   the event reaching a lever's or a quest's own script. That is why nothing
   here may ever return false to this family. This file's blocks listen to
-  two names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
+  OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
   the durability block (#1384), a wound in the injury block (#1383) and a
   reanimate spell on a person's body (#1387); and OnSpellCast, one handler
   in the injury block, for a healing spell (#1383) and restoration strain
   (#1387). The dungeon loot block listens to OnDestructionStageChanged, to
-  time a set-off trap's coming back (#8918). The engine does not build the
+  time a set-off trap's coming back (#8918), and pack-window.ts to
+  SkympOnActivateClose, for the window of a body or a drop box somebody shut
+  (#10249). The engine does not build the
   arguments for a name mp has no function for, so the rest of the family
   costs this file nothing.
 
@@ -985,7 +994,7 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -1019,6 +1028,10 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     catch (error) { console.error('[thornswood] Could not send the coffer take notice:', error); }
     return false;
   }
+  // Out of a dungeon chest, a body or a drop box, whose record is the server's
+  // (#10249, pack-window.ts). Asked last: a yes writes the take in that record.
+  var windowTake = globalThis.__thornswoodPackWindow;
+  if (windowTake && windowTake.onTake(sourceRefrId, actorId, baseId, count, entry) === false) { return false; }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.

@@ -2,30 +2,37 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
-const block=source.slice(source.indexOf('// ==== thornswood dungeon loot ===='),source.indexOf('// ==== end thornswood dungeon loot ===='));
+const packWindow=require('../../tests/fixtures/pack-window.js');
+const block=packWindow.block(source)+'\n'+source.slice(source.indexOf('// ==== thornswood dungeon loot ===='),source.indexOf('// ==== end thornswood dungeon loot ===='));
 for (const channel of ['main', 'dev', undefined]) {
-let ledger={version:1,entries:{}},clock=1000000000000,brokenSave=false,brokenPay=false,payments=0;
+let ledger={version:1,entries:{}},clock=1000000000000,brokenSave=false,payments=0;
 const storage={load:()=>JSON.parse(JSON.stringify(ledger)),save:next=>{
   if(brokenSave)throw new Error('disk unavailable');ledger=JSON.parse(JSON.stringify(next));}};
 let cell='371de:Skyrim.esm',distance=20,dead=false,human=true;
+// The chest, 2: the goods stand in it, and the engine moves what the block lets go (#10249).
+const chest={baseDesc:'100:Skyrim.esm',inventory:{entries:[]}},ids={};
+const engine=packWindow.engine({2:chest},()=>2,()=>'');
 const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
   // What the built gamemode carries for the block (Build-StaffData.js, #8101).
   STAFF_DATA:{'dungeon-tiers.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-tiers.json'),'utf8'))},
-  createPrivateEconomyLedger:()=>storage,idOf:()=>100,
-  addItem(){payments++;return true;},addItemsAtomic(){if(brokenPay)throw new Error('inventory unavailable');payments++;return true;},
+  createPrivateEconomyLedger:()=>storage,idOf:d=>{const desc=String(d);if(!ids[desc])ids[desc]=Object.keys(ids).length+100;return ids[desc];},guard:(n,f)=>f,
   withinResourceReach:()=>distance<=400,
-  mp:standInEngine({getServerSettings:()=>({thornswoodServer:channel}),makeProperty(){},getDescFromId:id=>id.toString(16)+':Skyrim.esm',
+  mp:standInEngine({getServerSettings:()=>({thornswoodServer:channel}),makeProperty(){},getDescFromId:id=>Object.keys(ids).find(d=>ids[d]===id)||id.toString(16)+':Skyrim.esm',getIdFromDesc:d=>ctx.idOf(d),
     getNpcAIState:()=>({isHuman:human,profileId:human?1:0,isDead:dead,isDisabled:false}),
-    get:(id,key)=>key==='worldOrCellDesc'?cell:key==='baseDesc'?'100:Skyrim.esm':undefined,
-    set(){throw new Error('the chest return is the ledger alone');},
+    get:(id,key)=>key==='worldOrCellDesc'?cell:id===2?chest[key]:undefined,
+    set(id,key,v){assert.equal(id,2,'only the chest is written, never a pack');chest[key]=v;},
     lookupEspmRecordById:()=>({record:{fields:[{type:'EDID',data:Array.from(Buffer.from('TreasureChestLarge\0'))}]}})}),say(){}};
 function reload(){vm.createContext(ctx);vm.runInContext(block,ctx);return ctx.__thornswoodDungeonLoot;}
-// A press shows the list (#8989) and Take all pays; a look alone writes nothing.
-function pay(svc,actor,ref){const shown=svc.onChest(actor,ref);if(shown)svc.take(actor,'all','');return shown;}
+// A press fills the chest and everything is taken out of it; a look alone moves nothing. Answers what was there, or null.
+function press(svc,actor,ref){if(svc.onChest(actor,ref)===true)return null;svc.fill(actor,ref);return chest.inventory.entries.length?chest.inventory.entries.slice():null;}
+function takeAll(actor){const all=chest.inventory.entries.map(e=>({...e}));
+  const moved=all.filter(e=>engine.take(ctx.__thornswoodPackWindow,2,actor,e.baseId,e.count)).length;if(moved)payments++;return moved===all.length;}
+function pay(svc,actor,ref){const shown=press(svc,actor,ref);if(shown)takeAll(actor);return shown;}
 let service=reload();
 brokenSave=true;assert.equal(pay(service,1,2),null);assert.equal(payments,0,'A failed durable reservation cannot mint a reward');
-brokenSave=false;assert.ok(service.onChest(1,2));assert.equal(payments,0,'A look at the list writes no inventory');
-assert.ok(service.take(1,'all','').close);assert.equal(payments,1,'The complete bundle has one inventory write');
+brokenSave=false;assert.ok(press(service,1,2));assert.equal(payments,0,'A look into the chest moves nothing');
+brokenSave=true;assert.equal(takeAll(1),false);assert.equal(payments,0,'A take the ledger cannot write down is refused');
+brokenSave=false;assert.ok(takeAll(1));assert.equal(payments,1);
 assert.equal(pay(service,1,2),null);assert.equal(payments,1,'The ledger alone holds the return');
 assert.equal(pay(service,3,2),null);assert.equal(payments,1,'A second person shares the same container return');
 const old=service;service=reload();assert.equal(pay(old,1,2),null,'Reload revokes the old award API');
@@ -34,8 +41,10 @@ clock+=31*60000;distance=401;assert.equal(pay(service,1,2),null);assert.equal(pa
 distance=20;dead=true;assert.equal(pay(service,1,2),null);dead=false;
 human=false;assert.equal(pay(service,1,2),null);human=true;
 assert.equal(payments,1,'Out-of-reach, dead and NPC activators cannot receive rewards');
-brokenPay=true;assert.ok(service.onChest(1,2));assert.match(service.take(1,'all','').line,/did not reach your pack/);brokenPay=false;
-assert.equal(pay(service,1,2),null);assert.equal(payments,1,'An uncertain inventory write is not replayed');
+// The server stops between a take's ledger line and the engine's move: the chest still has the goods, the ledger has none.
+assert.ok(press(service,1,2));const still=JSON.stringify(chest);assert.ok(takeAll(1));payments--;Object.assign(chest,JSON.parse(still));
+service=reload();assert.equal(takeAll(1),false,'What is in it is not taken before a press asks the ledger');
+assert.equal(pay(service,1,2),null);assert.equal(payments,1,'An uncertain move is not replayed');
 clock+=31*60000;assert.ok(pay(service,1,2));assert.equal(payments,2,'The next legitimate return may pay');
 ledger.entries['4:Skyrim.esm']={at:clock,legacy:true};
 service=reload();assert.equal(pay(service,1,2),null);assert.equal(payments,2,'A ledger entry that is not a reservation refuses awards');

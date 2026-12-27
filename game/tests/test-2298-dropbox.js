@@ -23,9 +23,10 @@
   Riften's boards placed, a guard of each, Whiterun's Steward and Court,
   Riften's Steward, both Jarls (every office by its Discord role, which the
   door hands the block as __thornswoodOffices), and people with gold, a claim
-  with rent owed, and a sword. Each rule is driven
-  through the same /dropbox lines the box's panel sends, and the real panel
-  page draws what the server sent.
+  with rent owed, and a sword. Patrick, 24 December (#10249): the box opens in
+  Skyrim's own menu like any storage. So each rule is driven as a person does
+  it: E on the box, stacks taken out of its window and put into it, the window
+  shut, and the sheet that asks who a thing is for, drawn by its real page.
 */
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
@@ -52,6 +53,7 @@ function slice(src, start, end) {
   const b = src.indexOf(end, a + start.length);
   return b < 0 ? null : src.slice(a, b + end.length);
 }
+const packWindow = require('../../tests/fixtures/pack-window.js');
 const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('the property block is in the gamemode', !!propBlock);
 if (!propBlock) { done(); return; }
@@ -97,8 +99,8 @@ fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({
   },
   boxes: {},
   boards: {
-    whiterun: { cell: '3c:Skyrim.esm', pos: [0, 0, 0], where: 'Whiterun', placed: true },
-    riften: { cell: '3c:Skyrim.esm', pos: [100000, 0, 0], where: 'Riften', placed: true }
+    whiterun: { cell: '3c:Skyrim.esm', pos: [0, 0, 0], where: 'Whiterun', placed: true, boxRef: 0xff00b001 },
+    riften: { cell: '3c:Skyrim.esm', pos: [100000, 0, 0], where: 'Riften', placed: true, boxRef: 0xff00b002 }
   },
   funds: {}, notices: {}
 }));
@@ -108,7 +110,9 @@ function inDir(f) {
   try { return f(); } finally { process.chdir(was); }
 }
 
+const BOX = { whiterun: 0xff00b001, riften: 0xff00b002 };
 const refs = {};
+Object.keys(BOX).forEach(function (hold) { refs[BOX[hold]] = { baseDesc: '154d0:Thornswood-Content.esp', inventory: { entries: [] } }; });
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: '3c:Skyrim.esm',
                 pos: [50, 0, 0], inventory: { entries: [{ baseId: GOLD, count: 100 }] } };
@@ -116,6 +120,8 @@ PEOPLE.forEach(function (p) {
 refs[CAROL.a].inventory.entries.push({ baseId: SWORD, count: 2 });
 refs[ALICE.a].inventory.entries.push({ baseId: SWORD, count: 1, worn: true });
 const shown = {};
+let heard = [];
+const engine = packWindow.engine(refs, function () { return 0; }, String);
 function makeMp() {
   return standInEngine({
     makeProperty: function () { },
@@ -126,7 +132,7 @@ function makeMp() {
       return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     },
     set: function (id, key, v) {
-      if (key === 'thornswoodBoxView') { shown[id] = JSON.parse(JSON.stringify(v)); return; }
+      if (key === 'thornswoodBoxAsk') { shown[id] = JSON.parse(JSON.stringify(v)); return; }
       if (!refs[id]) { refs[id] = {}; }
       refs[id][key] = JSON.parse(JSON.stringify(v));
     },
@@ -146,7 +152,7 @@ function makeBlock() {
     // The two name tables the gamemode's top level has; one name is enough here.
     ITEM_NAMES: { 'iron sword': ['Iron Sword', '12eb7:Skyrim.esm'] },
     idOf: function (d) { const m = /^([0-9a-f]+):Skyrim\.esm$/i.exec(String(d || '')); return m ? parseInt(m[1], 16) : 0; },
-    notify: function () { }, say: function () { },
+    notify: function () { }, say: function (id, line) { heard.push({ to: id, line: String(line) }); },
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
@@ -160,9 +166,11 @@ function makeBlock() {
   box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + packWindow.block(gm) + '\n' + propBlock, box, { filename: 'gamemode.js property' }); });
+  windows = box.__thornswoodPackWindow;
   return box.__thornswoodProperty;
 }
+let windows = null;
 let W = makeBlock();
 yes('the property block runs, with the drop box in it', !!W && typeof W.dropboxCmd === 'function' &&
     typeof W.payFare === 'function');
@@ -171,15 +179,54 @@ if (!W) { done(); return; }
 function at(p, hold) {
   refs[p.a].pos = hold === 'riften' ? [100050, 0, 0] : [50, 0, 0];
 }
-function box(p, args) {
-  let said = [];
+/* What was said to them since the last look, in one string. */
+function said(p) {
+  const lines = heard.filter(function (h) { return h.to === p.a; }).map(function (h) { return h.line; }).join(' ');
+  heard = heard.filter(function (h) { return h.to !== p.a; });
+  return lines;
+}
+/* E on a hold's box, and the server's next tick. Answers { opened, said, rows }: rows are the stacks in its window. */
+function open(p, hold) {
+  const id = BOX[hold || 'whiterun'];
+  let answer = '';
+  said(p);
+  inDir(function () { answer = W.boardActivated(id, p.a); });
+  if (answer === 'box') { refs[id].occupant = p.a; }
+  return { opened: answer === 'box', said: said(p), rows: JSON.parse(JSON.stringify(refs[id].inventory.entries)) };
+}
+/* One stack out of the open window, by the name on it; gold has none. */
+function take(p, name, count, hold) {
+  const id = BOX[hold || 'whiterun'];
+  const row = refs[id].inventory.entries.find(function (e) { return name === 'gold' ? e.baseId === GOLD : e.name === name; });
+  if (!row) { return { moved: false, there: false, said: '' }; }
+  let moved = false;
+  inDir(function () { moved = engine.take(windows, id, p.a, row.baseId, count || row.count, row.name); W.settlePacks(); });
+  return { moved: moved, there: true, said: said(p) };
+}
+function put(p, baseId, count) {
+  let moved = false;
+  inDir(function () { moved = engine.put(windows, BOX.whiterun, p.a, baseId, count); });
+  return { moved: moved, said: said(p) };
+}
+/* The window shut, and the server's next tick. */
+function shut(p, hold) {
+  const id = BOX[hold || 'whiterun'];
+  inDir(function () { windows.closed(id, p.a); W.settlePacks(); });
+  refs[id].occupant = 0;
+  return { said: said(p), sheet: shown[p.a] };
+}
+/* What the sheet's buttons send. */
+function answer(p, text) {
+  const lines = [];
   inDir(function () {
-    W.command('/dropbox', ['/dropbox'].concat(args || []), p.a, p.pid, function (pid, m) { said.push(m); });
-    // What is taken out is owed into the pack, and lands on the server's next tick (#4258).
+    W.command('/dropbox', ('/dropbox ' + text).split(' '), p.a, p.pid, function (pid, m) { lines.push(m); });
     W.settlePacks();
   });
-  return { view: shown[p.a], said: said.join(' ') };
+  return { said: lines.concat(said(p)).join(' ').trim(), sheet: shown[p.a] };
 }
+/* What an officer's Office page is sent (officeView). */
+function office(p, records) { return W.boxView(p.a, p.pid, 'whiterun', !!records); }
+function names(rows) { return rows.map(function (e) { return e.baseId === GOLD ? e.count + ' gold' : (e.count > 1 ? e.count + ' ' : '') + e.name; }).join('; '); }
 function gold(p) {
   return refs[p.a].inventory.entries.reduce(function (s, e) { return s + (e.baseId === GOLD ? e.count : 0); }, 0);
 }
@@ -187,36 +234,35 @@ function swords(p) {
   return refs[p.a].inventory.entries.reduce(function (s, e) { return s + (e.baseId === SWORD ? e.count : 0); }, 0);
 }
 function rentOwed() { return W.claims()['1234:Skyrim.esm'].rent.owed; }
-function rowOf(view, pred) { return (view.rows || []).filter(pred)[0]; }
+function inBox(pred) { return W.dropbox().whiterun.items.filter(pred)[0]; }
 
 // ------------------------------------------------------------- open, and where
-let r = box(ALICE, ['open']);
-yes('E on the box opens its panel, at the board', !!r.view && r.view.open === true && r.view.hold === 'whiterun' &&
-    r.view.where === 'Whiterun');
-yes('  and it shows what Alice carries to put in: her gold, and not her worn sword',
-    r.view.packGold === 100 && (r.view.pack || []).every(function (x) { return x.what !== 'Iron Sword'; }));
-refs[BOB.a].pos = [5000, 0, 0];
-r = box(BOB, ['open']);
-yes('away from any board, the box does not open', /Stand at a hold's notice board/.test(r.said) && !shown[BOB.a]);
-at(BOB, 'whiterun');
-const refreshed = box(BOB, ['refresh', 'records']);
-yes('refresh rechecks the current board and keeps records restricted to its Steward', refreshed.view.refresh === true && !refreshed.view.records);
-refs[BOB.a].pos = [5000, 0, 0];
-const gone = box(BOB, ['refresh']);
-yes('refresh out of reach closes the panel without a repeating chat error', gone.view.open === false && gone.view.refresh && !gone.said);
-at(BOB, 'whiterun');
+let r = open(ALICE);
+yes('E on the box opens the box itself, with nothing of hers in it yet', r.opened && r.rows.length === 0);
+yes('  and she is told what she owes, which gold put in pays', /You owe 15 gold of rent\. Gold you put in the box pays it\./.test(r.said));
+yes('  Bob, pressing it meanwhile, is told somebody is at it, and nothing opens', (function () {
+  const b = open(BOB);
+  return !b.opened && b.said === 'Somebody else is at the drop box.' && refs[BOX.whiterun].occupant === ALICE.a;
+})());
 
 // ----------------------------------------------------------------- gold in, with rent
-r = box(ALICE, ['gold', '40']);
-yes('D1 Alice puts in 40 gold: it leaves her pack', gold(ALICE) === 60 && /You put 40 gold in the box/.test(r.view.said));
-yes('  and pays her 15 of rent first', rentOwed() === 0 && /15 of it pays your rent/.test(r.view.said));
-yes('  and she sees her row and her own gold, and not the box\'s total',
-    r.view.rows.length === 1 && r.view.rows[0].mine && r.view.mineGold === 40 && !('allGold' in r.view) &&
-    !('records' in r.view));
-r = box(ALICE, ['gold', 'lots']);
-yes('  a share that is not a whole number is refused, and nothing moves', /whole number/.test(r.view.said) && gold(ALICE) === 60);
-r = box(ALICE, ['gold', '500']);
-yes('  and more than she carries is refused', /do not have 500 gold/.test(r.view.said) && gold(ALICE) === 60);
+r = put(ALICE, GOLD, 25);
+yes('D1 Alice puts in 25 gold: the engine moves nothing, and she is told it goes when she closes the box',
+    !r.moved && gold(ALICE) === 100 && r.said === '25 gold leaves your pack when you close the box.');
+put(ALICE, GOLD, 25);
+r = take(ALICE, 'gold', 10);
+yes('  what she put in by mistake comes back out, and she is not told of a take', !r.moved && r.said === '' &&
+    names(refs[BOX.whiterun].inventory.entries) === '40 gold');
+r = put(ALICE, GOLD, 90);
+yes('  and more than she carries is refused', !r.moved && r.said === 'You do not have 130 gold in one purse.' &&
+    names(refs[BOX.whiterun].inventory.entries) === '40 gold');
+r = shut(ALICE);
+yes('  shut, the 40 leaves her pack and pays her 15 of rent first', gold(ALICE) === 60 && rentOwed() === 0 &&
+    /You put 40 gold in the box\. 15 of it pays your rent\./.test(r.said) && !r.sheet);
+yes('  and the box is empty for whoever comes near it next', refs[BOX.whiterun].inventory.entries.length === 0);
+r = open(ALICE);
+yes('  opened again, her own 40 is there', names(r.rows) === '40 gold' && r.said === '');
+shut(ALICE);
 
 // --------------------------------------------------------------- court fee share
 // A post has a title and a body (#2554): the title, ::, then the body.
@@ -231,73 +277,94 @@ const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, '
   { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Riverwood' }); W.settlePacks(); return f; });
 yes('D3 a carriage fare goes to the hold\'s court, out of the rider\'s pack',
     !!fared && !fared.why && gold(RIDER) === 80 && court().week.fare === 20 && court().waiting === 30);
-r = box(STEWARD, ['open']);
-yes('  Whiterun\'s Steward sees only what people put in the box (40)', r.view.rows.length === 1 &&
-    r.view.allGold === 40 && r.view.officer === true);
-r = box(ALICE, ['open']);
-yes('  Alice sees her 40', r.view.rows.length === 1 && r.view.mineGold === 40);
+yes('  Whiterun\'s Steward sees only what people put in the box (40)', office(STEWARD).rows.length === 1 && office(STEWARD).allGold === 40);
 yes('  and the fare leaves the reserved reward ledger as it was', !W.funds().whiterun);
 yes('  a fare of nothing is refused, and more than the rider carries is refused, with nothing taken',
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 0, 'x').why; }) &&
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 500, 'x').why; }) && gold(RIDER) === 80);
 
 // ---------------------------------------------------------- who may take what
-const aliceRow = rowOf(box(ALICE, ['open']).view, function (x) { return x.mine; });
-r = box(BOB, ['open']);
-yes('D4 Bob sees none of it', r.view.rows.length === 0 && r.view.mineGold === 0 && !('allGold' in r.view));
-r = box(BOB, ['take', String(aliceRow.n)]);
-yes('  and taking Alice\'s gold is refused, with nothing moved', /not yours to take/.test(r.view.said) &&
-    gold(BOB) === 100 && W.dropbox().whiterun.items.some(function (x) { return x.n === aliceRow.n && x.count === 40; }));
-r = box(BOB, ['records']);
-yes('  and he gets no records', /Only this hold's Steward/.test(r.view.said) && !('records' in r.view));
-
-r = box(ALICE, ['take', String(aliceRow.n), '25']);
-yes('D5 Alice takes 25 of her own back', gold(ALICE) === 65 && /You took 25 Gold out/.test(r.view.said));
-yes('  and the 15 of rent it paid is owed again', rentOwed() === 15 && /15 gold of rent is owed again/.test(r.view.said));
-yes('  and her row shows the 15 left', r.view.mineGold === 15);
-
+const aliceRow = inBox(function (x) { return x.by === ALICE.pid; }).n;
+/* What this person finds in the box, and it is shut again. */
+function finds(p) { const o = open(p); shut(p); return names(o.rows); }
+yes('D4 Bob finds none of it', finds(BOB) === '' && !('allGold' in office(BOB)));
+yes('  and gets no records and no driver totals', !('records' in office(BOB, true)) && !('fareGroups' in office(BOB, true)));
 at(GUARD_R, 'whiterun');
-r = box(GUARD_R, ['take', String(aliceRow.n)]);
-yes('D6 Riften\'s guard, at Whiterun\'s box, is anybody: refused', /not yours to take/.test(r.view.said) && gold(GUARD_R) === 100);
-r = box(JARL_R, ['take', String(aliceRow.n)]);
-yes('  so is Riften\'s Jarl', /not yours to take/.test(r.view.said) && gold(JARL_R) === 100);
-r = box(STEWARD_R, ['take', String(aliceRow.n)]);
-yes('  and Riften\'s Steward: a Steward is an officer only at their own hold\'s box (#2551)',
-    /not yours to take/.test(r.view.said) && gold(STEWARD_R) === 100);
-r = box(GUARD_W, ['take', String(aliceRow.n), '5']);
-yes('  Whiterun\'s guard cannot take Alice\'s personal gold after rent was reversed', gold(GUARD_W) === 100 && /not yours to take/.test(r.view.said));
-yes('  and their panel is anybody\'s: no officer, no gold but their own, no records',
-    r.view.officer === false && r.view.rows.length === 0 && r.view.allGold === undefined && !r.view.records);
-yes('  and the rent stays as it is: an officer taking it is not Alice taking it back', rentOwed() === 15);
-r = box(STEWARD, ['take', String(aliceRow.n)]);
-yes('  and a steward may take the rest of Alice\'s', gold(STEWARD) === 115 &&
-    !W.dropbox().whiterun.items.some(function (x) { return x.n === aliceRow.n; }));
-r = box(ALICE, ['open']);
-yes('  after which Alice sees nothing of hers left', r.view.rows.length === 0 && r.view.mineGold === 0);
+yes('  nor Riften\'s guard, Jarl or Steward at Whiterun\'s box: an officer is one only at their own hold\'s (#2551)',
+    [GUARD_R, JARL_R, STEWARD_R].every(function (p) { return finds(p) === ''; }));
+yes('  the Court member finds the rent in it and no more (#9817)', finds(COURT_W) === '15 gold');
+
+open(ALICE);
+r = take(ALICE, 'gold', 25);
+yes('D5 Alice takes 25 of her own back, paid into her pack by the server and not moved by the engine',
+    !r.moved && gold(ALICE) === 65 && /^You took 25 gold out of the box\./.test(r.said));
+yes('  and the 15 of rent it paid is owed again', rentOwed() === 15 && /15 gold of rent is owed again/.test(r.said));
+yes('  and the window holds the 15 left', names(refs[BOX.whiterun].inventory.entries) === '15 gold');
+shut(ALICE);
+yes('D6 Whiterun\'s guard finds nothing of Alice\'s own', finds(GUARD_W) === '');
+open(STEWARD);
+r = take(STEWARD, 'gold');
+yes('  and the Steward may take the rest', gold(STEWARD) === 115 && !inBox(function (x) { return x.n === aliceRow; }) && rentOwed() === 15);
+shut(STEWARD);
+yes('  after which Alice finds nothing of hers left', finds(ALICE) === '');
 
 // ------------------------------------------- a drop off for somebody who was away
-r = box(CAROL, ['open']);
-const swordRow = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
-yes('D7 Carol\'s pack offers her two swords by name', !!swordRow && swordRow.count === 2);
-r = box(CAROL, ['leave', String(swordRow.mark), '1', 'Dagny']);
-yes('  she leaves one for Dagny, who is not here', swords(CAROL) === 1 && gold(CAROL) === 80 && /You left Iron Sword in the box for Dagny/.test(r.view.said));
-const left = rowOf(r.view, function (x) { return x.forName === 'Dagny'; });
-yes('  and her view shows it, for Dagny', !!left && left.what === 'Iron Sword' && left.count === 1);
-r = box(CAROL, ['leave', String(swordRow.mark), '1', '']);
-yes('  without a name it is refused', /Say who it is for/.test(r.view.said) && swords(CAROL) === 1);
-r = box(BOB, ['take', String(left.n)]);
-yes('  Bob may not take it', /not yours to take/.test(r.view.said) && swords(BOB) === 0);
-r = box(STEWARD, ['take', String(left.n)]);
-yes('  the steward takes it out to hand to Dagny', swords(STEWARD) === 1);
+open(CAROL);
+r = put(CAROL, SWORD, 1);
+yes('D7 Carol puts one of her two swords in: it is in the window, and still in her pack until it has a name on it',
+    !r.moved && swords(CAROL) === 2 && refs[BOX.whiterun].inventory.entries.length === 1 &&
+    r.said === 'Iron Sword leaves your pack when you close the box and say who it is for.');
+r = shut(CAROL);
+yes('  shut, the sheet asks who it is for, and nothing has left her pack', r.sheet.open === true && r.sheet.fee === 20 && r.sheet.where === 'Whiterun' &&
+    JSON.stringify(r.sheet.things) === '[{"what":"Iron Sword","count":1}]' && swords(CAROL) === 2 && gold(CAROL) === 100);
+r = answer(CAROL, 'for');
+yes('  without a name it is refused, and the sheet stays', r.said === 'Say who it is for.' && r.sheet.open === true);
+r = answer(CAROL, 'for Dagny');
+yes('  she leaves it for Dagny, who is not here, for 20 gold', swords(CAROL) === 1 && gold(CAROL) === 80 && r.sheet.open === false &&
+    /You left Iron Sword in the box for Dagny\./.test(r.said));
+yes('  the 20 goes to the hold, and the thing that went in is the sword', W.funds().whiterun === 20 &&
+    inBox(function (x) { return x.forName === 'Dagny'; }).baseId === SWORD && W.dropbox().whiterun.items.length === 1);
+r = answer(CAROL, 'for Dagny');
+yes('  a name the server is not asking for leaves nothing, and says so', /What you put in is still in your pack/.test(r.said) && swords(CAROL) === 1 && gold(CAROL) === 80);
+yes('  she finds it there, for Dagny', finds(CAROL) === 'Iron Sword, for Dagny');
+yes('  Bob does not', finds(BOB) === '');
+open(CAROL); put(CAROL, SWORD, 1); shut(CAROL);
+r = answer(CAROL, 'keep');
+yes('  Keep them leaves everything in the pack and closes the sheet', swords(CAROL) === 1 && gold(CAROL) === 80 && r.sheet.open === false && r.said === '');
+open(CAROL); put(CAROL, SWORD, 1); shut(CAROL);
+refs[CAROL.a].pos = [5000, 0, 0];
+r = answer(CAROL, 'for Dagny');
+yes('  a name sent from away from the box leaves nothing', swords(CAROL) === 1 && /You have left the drop box/.test(r.said));
+at(CAROL, 'whiterun');
+open(ALICE);
+r = put(ALICE, SWORD, 1);
+yes('  a sword somebody wears is refused', !r.moved && r.said === 'Take it off before you leave it for somebody.' &&
+    refs[BOX.whiterun].inventory.entries.length === 0);
+shut(ALICE);
+open(STEWARD);
+r = take(STEWARD, 'Iron Sword, from Carol, for Dagny');
+yes('  the steward finds whose it is on its name, and takes it out to hand to Dagny', r.there && !r.moved && swords(STEWARD) === 1 &&
+    refs[STEWARD.a].inventory.entries.some(function (e) { return e.baseId === SWORD && e.name === undefined; }));
+shut(STEWARD);
+
+// Two stacks of one thing are told apart, and each is the row it stands for.
+inDir(function () { W.boxShipped('whiterun', { baseId: SWORD, count: 1 }, 'Bob', 'A cargo ship', BOB.pid); });
+inDir(function () { W.boxShipped('whiterun', { baseId: SWORD, count: 3 }, 'Bob', 'A cargo ship', BOB.pid); });
+r = open(BOB);
+yes('  two of a kind from one sender are two stacks', names(r.rows) === 'Iron Sword, from A cargo ship; 3 Iron Sword, from A cargo ship (2)');
+take(BOB, 'Iron Sword, from A cargo ship (2)', 2);
+yes('  and a take of the second is from the second', swords(BOB) === 2 &&
+    W.dropbox().whiterun.items.map(function (x) { return x.count; }).join() === '1,1');
+take(BOB, 'Iron Sword, from A cargo ship'); take(BOB, 'Iron Sword, from A cargo ship (2)');
+shut(BOB);
+yes('  until both are out', swords(BOB) === 4 && W.dropbox().whiterun.items.length === 0);
+refs[BOB.a].inventory.entries = refs[BOB.a].inventory.entries.filter(function (e) { return e.baseId !== SWORD; });
 
 // ------------------------------------------------------------------ the records
-r = box(STEWARD, ['records']);
-const recs = r.view.records || [];
-const group = r.view.fareGroups.find(function (g) { return g.key === 'carriage:whiterun'; });
+const recs = office(STEWARD, true).records || [];
+const group = office(STEWARD, true).fareGroups.find(function (g) { return g.key === 'carriage:whiterun'; });
 yes('the Steward sees the driver total and the actual fare route and time', group.driver === 'Bjorlam' && group.total === 20 &&
     group.rows.length === 1 && group.rows[0].route === 'Whiterun to Riverwood' && group.rows[0].at === clock.t);
-yes('ordinary characters cannot read driver totals', !('fareGroups' in box(BOB, ['records']).view));
-yes('an authorized Steward can refresh the record list while it is open', box(STEWARD, ['refresh', 'records']).view.records.length === recs.length);
 function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + x.act + ' ' + x.count + ' ' + x.what + ' ' + x.forName + ' ' + x.by + ' ' + x.note); }); }
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
     rec(/^Alice in 40 Gold/) && rec(/^A fare in 20 Gold/) && rec(/^Carol in 1 Iron Sword Dagny/));
@@ -307,35 +374,49 @@ yes('  each with its time', recs.every(function (x) { return x.at === clock.t; }
 yes('  newest first', recs.length >= 6 && recs[0].act === 'out' && recs[recs.length - 1].who === 'Alice');
 
 // --------------------------------------------------------- kept across a restart
+open(ALICE); put(ALICE, GOLD, 7); shut(ALICE);
 const before = JSON.stringify(W.dropbox());
+open(ALICE);
 W = makeBlock();
-yes('D9 after a restart the box holds what it held, and its records',
-    JSON.stringify(W.dropbox()) === before && W.dropbox().whiterun.log.length === recs.length);
+yes('D9 after a restart the box holds what it held, and its records', JSON.stringify(W.dropbox()) === before);
+r = take(ALICE, 'gold');
+yes('  and its window, still open from before, gives nothing until it is opened again', !r.moved && r.there && gold(ALICE) === 58 &&
+    /Open it again/.test(r.said));
+refs[BOX.whiterun].occupant = 0;
+yes('  which finds the 7', finds(ALICE) === '7 gold');
 
-// --------------------------------------------------- the panel draws what was sent
+// ------------------------------------------------ the sheet draws what was sent
 function drawn(view) {
   const p = require('../../tests/fixtures/panel-page.js')();
+  const kit = path.join(REPO_DIR, 'game', 'ui', 'thornswood-kit.js');
+  if (!p.win.thornswoodKit) { p.run('thornswood-kit.js', read(kit)); }
   p.run('thornswood-box.js', page);
+  const lines = [];
+  p.win.thornswoodNet = { say: function (line) { lines.push(line); } };
   p.win.thornswoodBox.setData(view);
-  return { html: p.doc.getElementById('ts-box').innerHTML, win: p.win, page: p };
+  return { p: p, lines: lines, html: function () { return p.doc.getElementById('ts-box').innerHTML; }, box: p.win.thornswoodBox };
 }
-box(ALICE, ['gold', '7']);
-const pa = drawn(box(ALICE, ['open']).view);
-yes('D10 the panel shows Alice her own gold, what she put in as hers, and no Records',
-    /Your gold in it <b>7<\/b>/.test(pa.html) && /class="who">You /.test(pa.html) && !/data-do="records"/.test(pa.html) &&
-    !/Gold you can see/.test(pa.html));
-const pg = drawn(box(STEWARD, ['open']).view);
-yes('  and Whiterun\'s Steward everything, with the total and a Records button',
-    /class="who">Alice /.test(pg.html) && /data-do="records"/.test(pg.html) && /Gold you can see <b>7<\/b>/.test(pg.html));
-const pb = drawn(box(BOB, ['open']).view);
-yes('  and Bob nothing of anybody else\'s', /Nothing of yours/.test(pb.html) && !/Alice/.test(pb.html));
-yes('  the panel closes on open false', (function () { pa.win.thornswoodBox.setData({ open: false }); return !pa.win.thornswoodBox.isOpen(); })());
+const SHEET = { open: true, where: 'Whiterun', fee: 40, things: [{ what: 'Iron <b>Sword', count: 1 }, { what: 'Bread', count: 3 }] };
+let d = drawn(SHEET);
+yes('D10 the sheet names what was put in, how many, and what it costs, as text', /Iron &lt;b&gt;Sword/.test(d.html()) && /Bread/.test(d.html()) &&
+    /costs 40 gold/.test(d.html()));
+const leave = d.p.doc.querySelector('[data-do="leave"]'), field = d.p.doc.getElementById('ts-box-name');
+yes('  Leave them waits for a name', leave.disabled === true);
+field.value = '  Dagny   Sharp ';
+d.p.fire(field, 'input');
+leave.onclick();
+yes('  and sends it once there is one', leave.disabled === false && d.lines.join() === '/dropbox for Dagny Sharp');
+d.box.setData({ open: false });
+yes('  the server closes it, and nothing more is sent', !d.box.isOpen() && d.lines.length === 1);
+d = drawn(SHEET);
+d.p.doc.getElementById('ts-box-close').onclick();
+yes('  Keep them says so to the server', !d.box.isOpen() && d.lines.join() === '/dropbox keep');
 
 // ------------------------------------------- cargo nobody collected off a ship
 // #511, Patrick 22 Oct 2026 (B): after the days at the dock it goes into that
 // port's hold box under the recipient's name, put in by the ship.
 const shipN = inDir(function () { return W.boxShipped('whiterun', { baseId: SWORD, count: 2, worn: true }, 'Dagny', 'Whiterun docks, off ship-1'); });
-const shipItem = W.dropbox().whiterun.items.filter(function (x) { return x.n === shipN; })[0];
+const shipItem = inBox(function (x) { return x.n === shipN; });
 yes('D13 cargo nobody collected goes in as a row of its own, for the recipient, put in by the ship',
     shipN > 0 && !!shipItem && shipItem.kind === 'shipped' && shipItem.by === 0 && shipItem.forName === 'Dagny' &&
     shipItem.count === 2 && shipItem.entry.count === undefined && shipItem.entry.worn === undefined && shipItem.what === 'Iron Sword');
@@ -348,29 +429,27 @@ yes('  a hold not of the ten, no name, a name too long, no count, or gold, is re
         W.boxShipped('whiterun', { baseId: SWORD, count: 0 }, 'Dagny', 'x') === 0 &&
         W.boxShipped('whiterun', { baseId: GOLD, count: 5 }, 'Dagny', 'x') === 0;
     }) && JSON.stringify(W.dropbox()) === boxWas);
-r = box(BOB, ['open']);
-yes('  Bob does not see it, and may not take it', !rowOf(r.view, function (x) { return x.n === shipN; }) &&
-    /not yours to take/.test(box(BOB, ['take', String(shipN)]).view.said) && swords(BOB) === 0);
-r = box(STEWARD, ['open']);
-const shipRow = rowOf(r.view, function (x) { return x.n === shipN; });
-yes('  the steward sees it, from the ship, for Dagny', !!shipRow && shipRow.who === 'Whiterun docks, off ship-1' && shipRow.forName === 'Dagny' && shipRow.kind === 'shipped');
+yes('  Bob does not find it', finds(BOB) === '');
 const stewardSwords = swords(STEWARD);
-box(STEWARD, ['take', String(shipN)]);
-yes('  and takes it out to hand to Dagny', swords(STEWARD) === stewardSwords + 2 && !W.dropbox().whiterun.items.some(function (x) { return x.n === shipN; }));
-r = box(STEWARD, ['records']);
-yes('  and the records say where it came from', (r.view.records || []).some(function (x) { return x.who === 'Whiterun docks, off ship-1' && x.act === 'in' && x.forName === 'Dagny' && /Not collected/.test(x.note || ''); }));
+open(STEWARD);
+r = take(STEWARD, 'Iron Sword, from Whiterun docks, off ship-1, for Dagny');
+shut(STEWARD);
+yes('  the steward finds it, from the ship, for Dagny, and takes it out to hand over', r.there && swords(STEWARD) === stewardSwords + 2 &&
+    !inBox(function (x) { return x.n === shipN; }));
+yes('  and the records say where it came from', office(STEWARD, true).records.some(function (x) { return x.who === 'Whiterun docks, off ship-1' && x.act === 'in' && x.forName === 'Dagny' && /Not collected/.test(x.note || ''); }));
 
 // Direct delivery is bound to the recipient's profile, never merely a matching display name.
-const bound = inDir(function () { return W.boxShipped('whiterun', {baseId:SWORD,count:1}, 'Bob', 'A cargo ship', BOB.pid); });
-const bobBefore = swords(BOB);
-yes('recipient sees their bound shipment', !!rowOf(box(BOB,['open']).view, x=>x.n===bound && x.forYou));
-yes('another ordinary character cannot see the bound shipment', !rowOf(box(ALICE,['open']).view, x=>x.n===bound));
-failBoxSave=true;
-const refused=box(BOB,['take',String(bound)]);
-failBoxSave=false;
-yes('a failed durable collection retains the parcel and does not grant it',/could not be saved/.test(refused.view.said)&&swords(BOB)===bobBefore&&W.dropbox().whiterun.items.some(x=>x.n===bound));
-box(BOB,['take',String(bound)]);
-yes('recipient collects the registered parcel', swords(BOB)===bobBefore+1 && !W.dropbox().whiterun.items.some(x=>x.n===bound));
+const bound = inDir(function () { return W.boxShipped('whiterun', { baseId: SWORD, count: 1 }, 'Bob', 'A cargo ship', BOB.pid); });
+yes('another ordinary character does not find the bound shipment', finds(ALICE) === '7 gold');
+yes('its recipient does', names(open(BOB).rows) === 'Iron Sword, from A cargo ship');
+failBoxSave = true;
+r = take(BOB, 'Iron Sword, from A cargo ship');
+failBoxSave = false;
+yes('a failed durable collection retains the parcel, in the window too, and does not grant it', /could not be saved/.test(r.said) && swords(BOB) === 0 &&
+    !!inBox(function (x) { return x.n === bound; }) && refs[BOX.whiterun].inventory.entries.length === 1);
+take(BOB, 'Iron Sword, from A cargo ship');
+shut(BOB);
+yes('recipient collects the registered parcel', swords(BOB) === 1 && !inBox(function (x) { return x.n === bound; }));
 
 // The same driver's later fares increase the persisted running total. Old records
 // without a driver remain available as earlier fares, without invented attribution.
@@ -382,7 +461,7 @@ inDir(function () {
   W.settlePacks();
 });
 W = makeBlock();
-const grouped = box(STEWARD,['records']).view.fareGroups;
+const grouped = office(STEWARD, true).fareGroups;
 yes('driver totals persist and accumulate separately from earlier fares across restart',
     grouped.some(g => g.key === 'carriage:whiterun' && g.total === 25 && g.rows.length === 2) &&
     grouped.some(g => g.key === 'legacy' && g.total === 4 && g.rows.length === 1));
@@ -394,7 +473,7 @@ const WL = words ? new Function('return ' + words[1])() : [];
 const PL = pwords ? new Function('return ' + pwords[1])() : [];
 yes('D11 the server answers /dropbox, and nobody is told to type it',
     WL.indexOf('/dropbox') >= 0 && PL.indexOf('/dropbox') < 0);
-yes('  the server never sends the box\'s contents to anybody but the one who opened it',
+yes('  the server sends the sheet to nobody but the one it asks',
     /mp\.makeProperty\(BOX_VIEW_PROPERTY, \{\s*isVisibleByOwner: true, isVisibleByNeighbors: false/.test(gm));
 const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 yes('  the front plugin loads the box\'s panel and lets its focus go', /'thornswood-box\.js'/.test(front) &&

@@ -91,6 +91,9 @@ link, and the old line goes.
   have a home or shop, and with none, of the hold they were in when they
   last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
   [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
+
+### Buildings, stalls and shipments
+
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -315,6 +318,11 @@ link, and the old line goes.
   picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
   23 Dec 2026, Patrick's answer on the report page,
   [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
+- **Any storage and any body opens in Skyrim's own container menu**: a chest
+  in a dungeon, somebody's storage, a body, a coffer, and a hold's drop box
+  included. We do not draw our own list for one. The only exception is the
+  trade panel, which stays ours. 24 Dec 2026,
+  [#10249](https://github.com/ThornswoodRP/Thornswood/issues/10249).
 
 ## The box
 

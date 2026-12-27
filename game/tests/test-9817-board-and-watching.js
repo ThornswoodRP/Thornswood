@@ -18,7 +18,7 @@
     F  The price list goes on the board with its new prices, or not at all.
     G  A parcel goes up from the board (#9818).
     H  A letter you were handed is kept to read again until you delete it.
-    I  Take all shown takes each row out of the drop box, once.
+    I  Take All takes what is yours out of the drop box, once.
     K  What was picked goes in the drop box or the parcel, wherever the pack
        has moved it since, and nothing else does (#9826).
     J  Staff who may read the trade log watch a trade: the two are not told,
@@ -202,35 +202,35 @@ yes('H8 deleting one takes it and its words away, and leaves the other', letters
   !fs.readFileSync(path.join(w.dir || '', 'private', 'property.json'), 'utf8').includes('Eat well.'));
 
 // ---------------------------------------------------------- I. take all
-const put = panel(CORVIN) && w.count(CORVIN, DAGGER);
-say(CORVIN, '/dropbox gold 30'); say(CORVIN, '/dropbox gold 20'); w.run(3000);
-say(CORVIN, '/dropbox open'); w.run(1000);
-let box = w.prop(CORVIN, 'thornswoodBoxView');
-const mine = box.rows.filter(r => r.mine).map(r => r.n);
-yes('I1 the box says what kind of thing each row is, what he carries and the fee', put === 1 && mine.length === 2 &&
-  box.rows.every(r => r.cat === 'gold') && box.pack.some(p => p.cat === 'weapon') && box.fee === 20 && box.carried >= 0);
+// Skyrim opens the box (#10249): each thing put in goes when the window shuts.
+const BOX = P().boards()[HOLD].boxRef;
+function putIn(who, baseId, count) { w.activate(BOX, who); const r = w.put(BOX, who, baseId, count); w.activate(BOX, who); w.run(3000); return r; }
+putIn(CORVIN, GOLD, 30); putIn(CORVIN, GOLD, 20);
 had = gold(CORVIN);
-say(CORVIN, '/dropbox all ' + mine.concat(mine).join(',')); w.run(4000);
-yes('I2 Take all shown takes each once', gold(CORVIN) === had + 50 && w.prop(CORVIN, 'thornswoodBoxView').rows.filter(r => r.mine).length === 0);
+const taken = w.loot(BOX, CORVIN); w.run(4000);
+yes('I1 Take All gives him his gold once', taken.opened === BOX && gold(CORVIN) === had + 50);
+yes('I2 and the box holds none of it the next time', w.loot(BOX, CORVIN).took.length === 0 && gold(CORVIN) === had + 50);
 
 // ------------------------------------------- K. the stack picked (#9826)
 const carry = entries => { w.mp().set(CORVIN, 'inventory', { entries: [{ baseId: GOLD, count: 500 }].concat(entries) }); w.run(500); };
 const daggers = () => w.mp().get(CORVIN, 'inventory').entries.filter(e => e.baseId === DAGGER).map(e => e.health || 1).join();
 const left = () => (w.readPrivate('property.json').dropbox[HOLD].items || []).filter(x => x.baseId === DAGGER);
 carry([{ baseId: BREAD, count: 1 }, { baseId: DAGGER, count: 1 }, { baseId: DAGGER, count: 1, health: 1.2 }]);
-say(CORVIN, '/dropbox open'); w.run(1000);
-const drawn = w.prop(CORVIN, 'thornswoodBoxView').pack.filter(p => /Dagger/.test(p.what)).map(p => p.mark);
+const drawn = panel(CORVIN).pack.filter(p => /Dagger/.test(p.what)).map(p => p.mark);
 yes('K1 two daggers that differ have marks of their own', drawn.length === 2 && drawn[0] !== drawn[1]);
+putIn(CORVIN, DAGGER, 1);
+yes('K2 the box asks who the dagger is for, and it is still in his pack', w.prop(CORVIN, 'thornswoodBoxAsk').open === true && daggers() === '1,1.2' && left().length === 0);
+carry([{ baseId: DAGGER, count: 1, health: 1.2 }, { baseId: DAGGER, count: 1 }]);
+said = say(CORVIN, '/dropbox for Brenna'); w.run(4000);
+yes('K2 with his pack in another order, the plain dagger put in is the one that goes (' + said + ')', daggers() === '1.2' && left().length === 1 && !(left()[0].entry || {}).health);
 carry([{ baseId: DAGGER, count: 1 }, { baseId: DAGGER, count: 1, health: 1.2 }]);
-said = say(CORVIN, '/dropbox leave ' + drawn[0] + ' 1 Brenna'); w.run(4000);
-yes('K2 with the bread eaten, the plain dagger picked is the one that goes in (' + said + ')', daggers() === '1.2' && left().length === 1 && !(left()[0].entry || {}).health);
+putIn(CORVIN, DAGGER, 1);
+carry([{ baseId: DAGGER, count: 1, health: 1.2 }]);
 had = gold(CORVIN);
-say(CORVIN, '/dropbox leave ' + drawn[0] + ' 1 Brenna'); said = w.prop(CORVIN, 'thornswoodBoxView').said; w.run(4000);
-yes('K3 once it is gone nothing takes its place, and no fee is taken (' + said + ')', /Your pack changed/.test(said) && daggers() === '1.2' && left().length === 1 && gold(CORVIN) === had);
-say(CORVIN, '/dropbox leave 2 1 Brenna'); said = w.prop(CORVIN, 'thornswoodBoxView').said; w.run(4000);
-yes('K4 a place in the pack is no name for a stack (' + said + ')', daggers() === '1.2' && left().length === 1 && gold(CORVIN) === had);
+said = say(CORVIN, '/dropbox for Brenna'); w.run(4000);
+yes('K3 once it is gone nothing takes its place, and no fee is taken (' + said + ')', /pack changed/i.test(said) && daggers() === '1.2' && left().length === 1 && gold(CORVIN) === had);
 submit(CORVIN, 'parcel', ['1000', 'Yours.', '15', drawn[0], '1']); w.run(4000);
-yes('K5 nor does a parcel take another', daggers() === '1.2' && gold(CORVIN) === had);
+yes('K4 nor does a parcel take another', daggers() === '1.2' && gold(CORVIN) === had);
 
 // -------------------------------------------------------- J. watching
 const T = () => w.box().__thornswoodTrade;

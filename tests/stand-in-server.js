@@ -32,7 +32,10 @@
               for the actor (ProcessActivateNormal: occupant, isOpen) unless
               somebody else holds it within 512 units in the same cell, and a
               bench (FURN) within 256. A second activation of what you hold
-              open closes it and fires no event (ProcessActivateSecond).
+              open closes it and fires no onActivate (ProcessActivateSecond);
+              the container then hears Papyrus SkympOnActivateClose with
+              who closed it (Activate). occupant is who has one open and is
+              still beside it (OccupantBinding).
               A press on a locked reference is never sent by an honest
               client (activationService.ts), and the engine refuses one that
               arrives anyway before onActivate (#9062): the lock is the
@@ -151,7 +154,10 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   // #9062: IsLockedBinding and LockLatchBinding, booleans
   // (NapiHelper::ExtractBoolean), kept in the reference's change form, so
   // over a restart. A latch takes only on a door that teleports.
-  'isLocked', 'lockLatch'];
+  'isLocked', 'lockLatch',
+  // #9080: OwnerBinding, a character's id, 0 for nobody's or null as the load
+  // order has it, saved with the reference. #10249: OccupantBinding, read-only.
+  'owner', 'occupant'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -741,6 +747,11 @@ function world(opts) {
   w.online = function () { return online.slice(); };
   w.now = function () { return clock; };
 
+  /* Who has this open and is still beside it (MpObjectReference::GetOccupantHere), or 0. */
+  function holder(ref, reach) {
+    const held = occupant.get(ref);
+    return held && store.has(held) && online.indexOf(held) >= 0 && near(held, ref, reach) ? held : 0;
+  }
   function near(a, b, reach) {
     const ra = store.get(a), rb = store.get(b);
     if (!ra || !rb || ra.worldOrCellDesc !== rb.worldOrCellDesc) { return false; }
@@ -815,6 +826,8 @@ function world(opts) {
         // persisted custom flag. Reloading an actor cannot inherit the grant.
         case 'isGodMode': return row.godModeRuntime === runtimeIdentity(id) && row.isGodMode === true;
         case 'isOpen': return !!row.isOpen;
+        case 'occupant': return holder(id, CONTAINER_REACH);
+        case 'owner': return row.owner === undefined ? null : row.owner;
         case 'isLocked': return !!row.isLocked;
         case 'lockLatch': return !!row.lockLatch && !!row.teleport;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
@@ -922,7 +935,7 @@ function world(opts) {
           row.hitMods = out;
           return;
         }
-        case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
+        case 'isOpen': case 'occupant': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
           // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that
@@ -1303,7 +1316,9 @@ function world(opts) {
         case 'SetDisplayName': row.displayName = String(args[0]); saw(id, 'set', 'displayName', String(args[0])); return undefined;
         case 'Disable': row.isDisabled = true; return undefined;
         case 'Enable': row.isDisabled = false; return undefined;
-        case 'Delete': store.delete(id); return undefined;
+        case 'Delete': store.delete(id); occupant.delete(id); return undefined;
+        // PapyrusObjectReference::Activate: the press itself, asked of the gamemode like any other.
+        case 'Activate': w.activate(id, selfId(args[0])); return true;
         case 'GetPositionX': return row.pos[0];
         case 'GetPositionY': return row.pos[1];
         case 'GetPositionZ': return row.pos[2];
@@ -1457,10 +1472,14 @@ function world(opts) {
     block), so the engine's spell checks find them the way the server finds
     them in the content plugin: SPEL records whose SPIT names a lesser power
     (type 3 at offset 8, WAVE_POWER in scripts/mods/Add-ContentRecords.py).
+    The window the server stands beside a dungeon body (#10249) is a CONT of
+    the same plugin (WINDOW_DESC in its pack window block).
   */
-  function declareEmotePowers() {
+  function declareOwnRecords() {
     const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(fs.readFileSync(SRC, 'utf8'));
     const list = m ? JSON.parse(m[1].replace(/'/g, '"')) : [];
+    const win = /\bvar WINDOW_DESC = '([^']+)';/.exec(fs.readFileSync(SRC, 'utf8'));
+    if (win) { w.record(win[1], 'CONT', { editorId: 'ThornswoodPackWindow' }); }
     const spit = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0].concat(new Array(24).fill(0));
     list.forEach(function (desc) {
       if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
@@ -1482,7 +1501,7 @@ function world(opts) {
   }
   function boot() {
     alive('boot');
-    declareEmotePowers();
+    declareOwnRecords();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
       const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
@@ -1766,6 +1785,7 @@ function world(opts) {
       occupant.delete(ref);
       if (type === 'CONT') { row.isOpen = false; }
       saw(actorId, 'closed', ref, null);
+      fire('onPapyrusEvent:SkympOnActivateClose', [ref, { type: 'form', desc: w.descOf(actorId) }]);
       return { allowed: true, opened: false, closed: true };
     }
     // The engine's lock first (#9062, LockLetsPress): refused unless a
@@ -1779,9 +1799,8 @@ function world(opts) {
     if (allowed && !row.isDisabled) {
       if (type === 'CONT' || type === 'FURN') {
         const reach = type === 'CONT' ? CONTAINER_REACH : BENCH_REACH;
-        const held = occupant.get(ref);
-        const free = !held || !store.has(held) || online.indexOf(held) < 0 || !near(held, ref, reach);
-        if (free) {
+        const held = holder(ref, reach);
+        if (!held || held === actorId) {
           occupant.set(ref, actorId);
           if (type === 'CONT') { row.isOpen = true; }
           opened = true;
@@ -1875,8 +1894,8 @@ function world(opts) {
   }
   /*
     A put or a take. The event's arguments are the container, the actor, the
-    base and the count (PutItemEvent: "TODO: implement extra data"), so the
-    gamemode never sees the stack's name; the engine still moves that stack.
+    base and the count, whose a taken thing is (0, nobody's), and the stack
+    as mp.get(id, 'inventory') writes one, with the count that moves (#10249).
   */
   function putOrTake(name, ref, actorId, baseId, count, stackName) {
     ref = ref >>> 0; actorId = actorId >>> 0;
@@ -1885,7 +1904,10 @@ function world(opts) {
       saw(actorId, name, ref, 'refused: does not occupy');
       return { sent: false, allowed: false, moved: false };
     }
-    const allowed = fire(name, [ref, actorId, baseId, count]);
+    const stack = (store.get(name === 'onPutItem' ? actorId : ref).inventory.entries || []).find(function (e) { return sameStack(e, baseId, stackName); });
+    const entry = Object.assign({}, stack || { baseId: baseId }, { count: count });
+    delete entry.worn; delete entry.wornLeft;
+    const allowed = fire(name, [ref, actorId, baseId, count].concat(name === 'onPutItem' ? [entry] : [0, entry]));
     let moved = false;
     if (allowed) {
       moved = name === 'onPutItem' ? moveItems(actorId, ref, baseId, count, stackName) : moveItems(ref, actorId, baseId, count, stackName);
@@ -1895,6 +1917,22 @@ function world(opts) {
     }
     return { sent: true, allowed: allowed, moved: moved };
   }
+  /*
+    A press on a container or a body and everything in the window it opened
+    taken out, a stack at a time as Skyrim's Take All sends it, then the window
+    shut. Answers { opened, took } with each stack that moved, or was asked for
+    and refused by a block that pays it out itself.
+  */
+  w.loot = function (ref, actorId) {
+    w.activate(ref, actorId);
+    const held = Array.from(occupant).filter(function (o) { return o[1] === actorId >>> 0 && w.typeOf(o[0]) === 'CONT'; }).map(function (o) { return o[0]; })[0];
+    if (!held) { return { opened: 0, took: [] }; }
+    const took = copy(store.get(held).inventory.entries || []).map(function (e) {
+      return Object.assign(e, { moved: w.take(held, actorId, e.baseId, e.count, e.name).moved });
+    });
+    w.activate(held, actorId);
+    return { opened: held, took: took };
+  };
   w.put = function (ref, actorId, baseId, count, stackName) { return putOrTake('onPutItem', ref, actorId, baseId, count, stackName); };
   w.take = function (ref, actorId, baseId, count, stackName) { return putOrTake('onTakeItem', ref, actorId, baseId, count, stackName); };
 

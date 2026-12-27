@@ -776,7 +776,7 @@ whoever took the job or back to its poster. A withdrawal never leaves
 less on the ledger than the open letters, jobs and hauls still hold, and
 what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
-E on it opens its own panel (#2298). Standing at the board and clicking
+E on it opens it in Skyrim's own window (#2298, #10249). Standing at the board and clicking
 it opens the board's panel. A price list is left from that
 panel or from the group's Prices page. The guild average of those
 copies is kept.
