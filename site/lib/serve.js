@@ -1597,7 +1597,7 @@ async function handle(req, res) {
       news: (feed.news || []).slice(0, 60).map((n) => ({
         date: n.date, title: n.title, body: n.body || '',
         details: asList(n.details), files: asList(n.files).length,
-        image: newsPictures.valid(n.image) ? n.image : null
+        images: (Array.isArray(n.images) ? n.images : []).filter(newsPictures.valid)
       }))
     });
   }
@@ -2178,7 +2178,13 @@ async function handle(req, res) {
         'one account can. Send more once staff have looked at them.' });
     }
 
-    const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
+    /* Only the kind of file is read off the name it was sent with (#7890).
+       The name itself, such as a phone's IMG_20261130_154212.jpg, says when
+       the picture was taken, and it became the saved file, the public link
+       and the orig on uploads.json. Every picture is shot plus its
+       extension, from the site's form and the launcher alike. */
+    const sentName = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
+    const asked = 'shot' + ((/\.[A-Za-z0-9]{1,10}$/.exec(sentName) || [''])[0].toLowerCase());
     const strictCredit = from === 'web' || url.searchParams.get('credit') === '1';
     let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
     if (discordId && strictCredit) {
@@ -2192,13 +2198,13 @@ async function handle(req, res) {
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
-      // file in the uploads listing (the orig name, who by, the note). With
-      // the account that sent it (#2351): gallery.json keeps no account for a
-      // shot once it is approved, because /api/public hands that file out, so
-      // this note is how a deletion request finds an approved picture. It is
-      // never in the listing (listUploads names its own fields).
+      // file in the uploads listing (who by, the note; no orig, see above).
+      // With the account that sent it (#2351): gallery.json keeps no account
+      // for a shot once it is approved, because /api/public hands that file
+      // out, so this note is how a deletion request finds an approved
+      // picture. It is never in the listing (listUploads names its own fields).
       const meta = jsonFile(UPMETA, {});
-      meta[name] = { orig: asked, by: by, note: note, alt: alt, at: Date.now() };
+      meta[name] = { by: by, note: note, alt: alt, at: Date.now() };
       if (discordId) meta[name].discordId = discordId;
       // Neither write was looked at (#2736): a queue that could not be
       // written answered ok, and the shot never reached staff. The note that
@@ -3094,7 +3100,7 @@ async function handle(req, res) {
       let m = Number(o.minutes);
       if (!isFinite(m) || m < 0) m = 0;
       m = Math.round(m * 10) / 10;
-      const why = String(o.why || '') === 'update' ? 'update' : 'quit';
+      const why = o.why === 'update' || o.why === 'crash' ? o.why : 'quit';
       /* Every character played in the run, in the order first picked
          (#4643). Change character brings the menu back without closing the
          game, so profile alone, the last one, filed the whole run under it
@@ -4513,7 +4519,7 @@ async function handle(req, res) {
       if (!putSessions(rows)) return sendJson(res, 500, { error: 'could not save' });
       /* The chat it rests on is held with it (#2166), or let go with it. */
       const chatCopy = on ? copyKeptChat(rows[at]) : dropKeptChat(key);
-      return sendJson(res, 200, { ok: true, keep: on, chatCopy });
+      return sendJson(res, 200, { ok: true, keep: on, keptBy: rows[at].keptBy || '', chatCopy });
     }
 
     /* Mark a crash looked at, or take the mark off again (#2319, crashedRow

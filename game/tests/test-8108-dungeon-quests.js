@@ -131,7 +131,7 @@ function box(jobs) {
   const LOOT = read('game/gamemode/dungeon-loot.ts');
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
-    at > 0 && /if \(BOSS_WORD\.test\(baseName\) && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
+    at > 0 && /var boss = !!bronze \|\| BOSS_WORD\.test\(baseName\);\s+if \(boss && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
   // The rest, which a cleared Legend's chest keeps for ever (#8112).
   const rest = LOOT.indexOf('if (last && ((now - last) < wait || spentForGood))');
   yes('B: before the chest\'s rest, so a resting chest still counts', rest > 0 && at < rest);

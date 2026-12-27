@@ -221,7 +221,7 @@ namespace Thornswood
 }
 '@
 
-$others = @('Secrets.cs', 'Swallow.cs', 'Failure.cs', 'Http.cs', 'WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
+$others = @('Secrets.cs', 'Swallow.cs', 'Failure.cs', 'Http.cs', 'Reach.cs', 'WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
 
 function Build-With([string]$discordFile) {
     try { return Build-LauncherCode -Exe -Main 'Thornswood.ListenTest' -Source $driver -File (@($discordFile) + $others) }

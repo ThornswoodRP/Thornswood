@@ -200,6 +200,15 @@ function stage(opts) {
 {
   let stops = 0;
   const s = stage({ choice: 'up', select: { stopMusic() { stops++; } } });
+  s.loading(true); s.loading(false); s.choiceGoes();
+  yes('the world arriving before the choice closes still stops the music', stops === 1 && !s.up());
+  s.loading(false);
+  yes('a late end event does not stop the same music twice', stops === 1);
+}
+
+{
+  let stops = 0;
+  const s = stage({ choice: 'up', select: { stopMusic() { stops++; } } });
   s.loading(true); s.loading(false);
   yes('a menu load behind character choice leaves the menu music playing', stops === 0);
   s.loading(true); s.choiceGoes();

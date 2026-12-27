@@ -60,14 +60,13 @@
 
   /*
     THE TOPICS, a list of lines each. A name in braces is a key as bound, and a
-    line whose key nobody has set is left out. **Bold** is bold.
+    line whose key nobody has set is left out. **Bold** is bold. Lines in a list
+    of their own run on as one paragraph, with a gap after it.
   */
   var TOPICS = [
     { id: 'talking', title: 'Talking', text: [
-      'Hold {talk} to talk to whoever is close.',
-      '{voiceMode} changes how far your voice carries.',
-      '{voiceLock} keeps the microphone open.',
-      '{chat} opens chat.',
+      ['Hold {talk} to talk to whoever is close.', '{voiceMode} changes how far your voice carries.',
+        '{voiceLock} keeps the microphone open.', '{chat} opens chat.'],
       '**/me** does \u00b7 **/do** describes \u00b7 **/w** whispers \u00b7 **/s** or **/y** shouts \u00b7 **/ooc** out of character \u00b7 **/p** your party \u00b7 **/roll** dice'
     ] },
     { id: 'people', title: 'People', text: [
@@ -126,14 +125,13 @@
     '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
     ' .panel{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(700px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
     '.shrine .panel{width:min(560px,calc(100vw - 48px));height:auto;max-height:calc(100vh - 48px)}',
-    '.esc-embedded .panel{width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
+    '.esc-embedded .panel{gap:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     ' .top{display:flex;align-items:center;gap:8px}',
-    '.esc-embedded .top, .esc-embedded .foot{display:none}',
+    '.esc-embedded .top,.esc-embedded .foot{display:none}',
     ' .top h2{flex:1;margin:0;color:var(--bright);font:400 22px var(--head)}',
     ' .panel>.cols{flex:1;min-height:0;align-items:stretch}',
     ' .body{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:12px}',
-    '.esc-embedded .body{padding-bottom:20px}',
-    ' .body p{margin:0 0 8px}',
+    ' .body p{margin:0 0 8px}', ' .pagebox p{margin:0}', ' .pagebox p.run:not(:last-child){margin-bottom:1.65em}',
     ' .foot{color:var(--faint)}',
     ' .ask{display:flex;flex-direction:column;gap:10px}',
     ' .ask>.tsbtn, .body>.tsbtn{align-self:flex-start}',
@@ -197,14 +195,19 @@
   }
 
   function isSet(name) { return !!keys[name] && keys[name] !== 'not set'; }
-  /* One line of a topic, or '' when its key is not set. */
+  /* One line of a topic, or '' when its key is not set, or a run of them. */
   function line(text) {
+    if (Array.isArray(text)) { var run = text.map(words).join(' ').trim(); return run ? '<p class="run">' + run + '</p>' : ''; }
+    var one = words(text);
+    return one ? '<p>' + one + '</p>' : '';
+  }
+  function words(text) {
     var ok = true;
     var out = esc(text).replace(/\{(\w+)\}/g, function (all, name) {
       if (!isSet(name)) { ok = false; }
       return '<b>' + esc(keys[name]) + '</b>';
     }).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-    return ok ? '<p>' + out + '</p>' : '';
+    return ok ? out : '';
   }
 
   function draw() {
@@ -282,13 +285,12 @@
   var KINDS = [['bug', 'Bug', 'problem '], ['person', 'A person', 'report '], ['stuck', 'Stuck', 'staff ']];
   function drawReport(body) {
     body.innerHTML = '<div class="ask">' +
-      '<div class="chips">' + KINDS.map(function (k) {
-        var on = k[0] === report.kind;
-        return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-kind="' + k[0] + '">' + k[1] + '</button>';
-      }).join('') + '</div>' +
       (report.kind === 'person' ? '<input id="' + ID + '-pwho" aria-label="Their number or full name" placeholder="Their number or full name" maxlength="60" value="' + esc(report.who) + '">' : '') +
       '<textarea id="' + ID + '-ptext" aria-label="What went wrong" placeholder="What went wrong, and what were you doing?" maxlength="' + PROBLEM_MAX + '">' + esc(report.words) + '</textarea>' +
-      '<div class="bar"><span id="' + ID + '-psaid" role="status" class="' + (report.bad ? 'bad' : 'dim') + '">' + esc(report.said) + '</span><span class="spacer"></span>' +
+      '<div class="bar"><div class="chips">' + KINDS.map(function (k) {
+        var on = k[0] === report.kind;
+        return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-kind="' + k[0] + '">' + k[1] + '</button>';
+      }).join('') + '</div><span id="' + ID + '-psaid" role="status" class="' + (report.bad ? 'bad' : 'dim') + '">' + esc(report.said) + '</span><span class="spacer"></span>' +
       // What a bug takes with it is said before it is sent: the board is public.
       (report.kind === 'bug' ? '<span class="faint">Sent with where you are and this game\'s logs</span>' : '') +
       '<button type="button" class="tsbtn primary" id="' + ID + '-psend">Send</button></div></div>';

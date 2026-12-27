@@ -203,7 +203,7 @@ const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
     yes('a JSON null body is 400, not a crash', r.status === 400);
     r = await request(P, 'PUT', '/api/session-keep', Object.assign({}, OWN, { cookie: admin }, json), { session: 'bjorn-session-1', who: BJORN_D, keep: true });
     let kept = readJson(sessions, []).find((x) => x.session === 'bjorn-session-1');
-    yes('an admin holds it: 200 keep true', r.status === 200 && r.j.keep === true);
+    yes('an admin holds it: 200 keep true, and by whom, for the row', r.status === 200 && r.j.keep === true && r.j.keptBy === 'Aela');
     yes('and the row says who and when', kept.keep === true && kept.keptBy === 'Aela' && kept.keptAt > 0);
     r = await request(P, 'GET', '/api/session-logs?session=bjorn-session-1&who=' + BJORN_D, { cookie: admin });
     yes('/api/session-logs reports it held', r.status === 200 && r.j.keep === true && r.j.keptBy === 'Aela');

@@ -69,8 +69,8 @@ craft is still one piece of work.
 
 ## What you are handed
 
-1 in Toughness (+10 poison resistance and +10 disease resistance) and
-1 in Clarity (+10% magicka recovery). The half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## The ladder
 

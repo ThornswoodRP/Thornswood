@@ -272,7 +272,9 @@ function emoteByName(name) {
 const SLOT_PROPERTY = 'thornswoodEmoteSlots';
 let slotsAsked = {}, slotsOf = 0;
 function slotsNow() {
-  const model = (sp.storage && sp.storage.ownerModel) || {};
+  // By type: a key nobody has set in storage is a function (the fork's storageProxy.js).
+  const owner = sp.storage && sp.storage.ownerModel;
+  const model = owner && typeof owner === 'object' ? owner : {};
   const kept = Array.isArray(model[SLOT_PROPERTY]) ? model[SLOT_PROPERTY] : [];
   // Another character's asks are not this one's.
   if (slotsOf !== model.refrId) { slotsOf = model.refrId; slotsAsked = {}; }
@@ -595,6 +597,45 @@ let consumeActivity = 0;
   way N does. A jump, an attack, N and STOP end it without a second stop.
 */
 let emoteOn = false;
+
+/*
+  Dance (#9548). In mt_behavior.hkx, IdleCiceroDance1 enters NonOffsetIdles,
+  whose BSIsActiveModifier binds bForceIdleStop and bAnimationDriven. Its
+  CiceroDance1 clip fires IdleStop 0.222 s before the end (6.44467 s in
+  both DefaultMale and DefaultFemale in animationdatasinglefile.txt). That
+  internal transition returns to MT_State without a sendAnimationEvent call.
+  See scripts/dev/attack_timings.py. Wait for the actual falling edge, only
+  after the graph rose. A short interruption is never a completed dance.
+*/
+let dance = null;
+function danceStep() {
+  if (!dance) { return; }
+  if (!emoteStillOn() || !T.ready || queued.length || inFlight || consumeUntil ||
+      (sp.hooksStorage.get('tw.emoteActivity') || 0) !== dance.activity) {
+    dance = null;
+    return;
+  }
+  if (gameIsBusy()) { return; }
+  const pc = player();
+  if (!pc) { dance = null; emoteOn = false; return; }
+  let active;
+  try { active = pc.getAnimationVariableBool('bForceIdleStop'); }
+  catch (e) { dance = null; log('could not read the dance state:', e); return; }
+  if (!dance.active && Date.now() - dance.at > 2000) { dance = null; return; }
+  if (active === true) { dance.active = true; return; }
+  if (active !== false) { dance = null; return; }
+  if (!dance.active) { return; }
+  const finished = dance;
+  dance = null;
+  if (Date.now() - finished.at < 6000 || !canPlayAnimation() || blockedActor(pc)) {
+    emoteOn = false;
+    return;
+  }
+  // The graph is already at rest. Reuse the one-shot hook permit without a
+  // second stance reset, a second emote label or another equipment request.
+  queued.push({ event: finished.event, name: finished.name, repeatDance: true,
+    sheatheStarted: true, resetDone: true });
+}
 /* tw.emoteLeaves when the emote was taken: a jump or an attack the hook
    script counts after it left the idle by itself. */
 let emoteOnAt = 0;
@@ -642,15 +683,15 @@ function readAnswer() {
 }
 
 /*
-  HOW LONG AN EMOTE PLAYS, MEASURED (#9548). Dance plays its idle once and
-  stops, and the game tells nothing that listens when an idle like it ends.
+  HOW LONG AN EMOTE PLAYS, MEASURED (#9548). The clip ends inside the graph.
+  The game gives no send hook for that transition.
   For twenty seconds after a wheel emote starts, every change of the graph
   variables below is a line in this log with its time from the start, so a
   session that dances says which of them marks the end. No line is written
   while nothing changes.
 */
 const WATCH_MS = 20000;
-const WATCH_BOOLS = ['bAnimationDriven', 'bIsInMT', 'bIsSynced', 'IsAttacking'];
+const WATCH_BOOLS = ['bForceIdleStop', 'bAnimationDriven', 'bIsInMT', 'bIsSynced', 'IsAttacking'];
 const WATCH_INTS = ['currentDefaultState', 'iState'];
 function watchRead() {
   const pc = player();
@@ -688,6 +729,7 @@ function play(event, name, consumed) {
   // One emote at a time. Holding a key or double clicking should not stack up
   // a dozen idles to fire on consecutive frames.
   if (queued.length) { queued.length = 0; }
+  dance = null;
   queued.push({ event, name: name || '', resetDone: false, consumed: !!consumed });
 }
 
@@ -717,7 +759,7 @@ function drain() {
     if (inFlight.accepted === undefined) { readAnswer(); }
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
-      if (inFlight.name) { sayEmote(inFlight.name); }
+      if (inFlight.name && !inFlight.repeatDance) { sayEmote(inFlight.name); }
       showBard(bardNames.has(inFlight.name) ? inFlight.event : '', inFlight.bardStops);
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') {
         consumeUntil = Date.now() + 3500;
@@ -725,10 +767,14 @@ function drain() {
       }
       log('played', inFlight.event);
       if (inFlight.name && !inFlight.consumed) { emoteOn = true; emoteOnAt = inFlight.leaves; }
-      emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
+      if (inFlight.event === 'IdleCiceroDance1' && inFlight.name && !inFlight.consumed && !queued.length && T.ready) {
+        dance = { event: inFlight.event, name: inFlight.name, at: Date.now(), activity: inFlight.activity, active: false };
+      }
+      if (!inFlight.repeatDance) { emoteWatch = inFlight.name ? watchStart(inFlight.event) : null; }
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
-      if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
+      if (inFlight.repeatDance) { emoteOn = false; }
+      else if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
     }
     inFlight = null;
     clearPermit();
@@ -997,7 +1043,7 @@ try {
 
 /* Each read of the character is its own try: an engine call that throws is
    read as the safe answer, which is not at rest. */
-function talkAsks(pc, fn) {
+function actorAsks(pc, fn) {
   try { return !!fn(pc); } catch (e) { return true; }
 }
 
@@ -1011,7 +1057,11 @@ function talkBlockedBy(pc) {
   if (talkMoving) { return 'walking'; }
   // The graph's own Speed too, the same moving that ends a wheel emote
   // (#9502), so a stick or an autorun counts before any move event is seen.
-  if (talkAsks(pc, (a) => a.getAnimationVariableFloat('Speed') > 1)) { return 'walking'; }
+  if (actorAsks(pc, (a) => a.getAnimationVariableFloat('Speed') > 1)) { return 'walking'; }
+  return blockedActor(pc);
+}
+
+function blockedActor(pc) {
   let down = false, held = null;
   try { down = sp.storage.thornswoodDown === true; } catch (e) { down = false; }
   if (down) { return 'down'; }
@@ -1021,15 +1071,15 @@ function talkBlockedBy(pc) {
       if (Object.prototype.hasOwnProperty.call(held, k) && held[k]) { return 'a held control'; }
     }
   }
-  if (talkAsks(pc, (a) => a.isDead())) { return 'dead'; }
-  if (talkAsks(pc, (a) => a.isWeaponDrawn())) { return 'weapon out'; }
-  if (talkAsks(pc, (a) => a.isInCombat())) { return 'in a fight'; }
-  if (talkAsks(pc, (a) => a.getSitState() !== 0)) { return 'seated'; }
-  if (talkAsks(pc, (a) => a.isBleedingOut())) { return 'bleeding out'; }
-  if (talkAsks(pc, (a) => a.isInKillMove())) { return 'a killmove'; }
-  if (talkAsks(pc, (a) => a.isOnMount())) { return 'mounted'; }
-  if (talkAsks(pc, (a) => a.isSwimming())) { return 'swimming'; }
-  if (talkAsks(pc, (a) => a.isSneaking())) { return 'sneaking'; }
+  if (actorAsks(pc, (a) => a.isDead())) { return 'dead'; }
+  if (actorAsks(pc, (a) => a.isWeaponDrawn())) { return 'weapon out'; }
+  if (actorAsks(pc, (a) => a.isInCombat())) { return 'in a fight'; }
+  if (actorAsks(pc, (a) => a.getSitState() !== 0)) { return 'seated'; }
+  if (actorAsks(pc, (a) => a.isBleedingOut())) { return 'bleeding out'; }
+  if (actorAsks(pc, (a) => a.isInKillMove())) { return 'a killmove'; }
+  if (actorAsks(pc, (a) => a.isOnMount())) { return 'mounted'; }
+  if (actorAsks(pc, (a) => a.isSwimming())) { return 'swimming'; }
+  if (actorAsks(pc, (a) => a.isSneaking())) { return 'sneaking'; }
   return '';
 }
 
@@ -1071,6 +1121,11 @@ function talkSaid(on) {
 }
 
 sp.on('loadGame', guard('talking load', () => {
+  dance = null;
+  emoteOn = false;
+  queued.length = 0;
+  inFlight = null;
+  clearPermit();
   talkAsked = 0;
   talkPlaying = false;
   talkRefused = false;
@@ -1115,7 +1170,9 @@ sp.on('spellCast', guard('spellCast', (e) => {
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
-  const consumed = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  // By type, as slotsNow reads its own: nobody has eaten or drunk yet is a function.
+  const eaten = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  const consumed = eaten && typeof eaten === 'object' ? eaten : null;
   if (consumed && (!T.ready || Date.now() >= consumed.expires)) {
     delete sp.storage.thornswoodConsumeAnimation;
   } else if (consumed && canPlayAnimation()) {
@@ -1124,7 +1181,7 @@ sp.on('update', guard('hold', () => {
         consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
   }
   if (!T.ready || gameIsBusy()) { showBard(''); }
-  if (!T.ready) { consumeUntil = 0; }
+  if (!T.ready) { consumeUntil = 0; dance = null; emoteOn = false; }
   // Something else took the body out of the meal or the drink: no timed exit.
   if (consumeUntil && (sp.hooksStorage.get('tw.emoteActivity') || 0) > consumeActivity) { consumeUntil = 0; }
   if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
@@ -1139,6 +1196,7 @@ sp.on('update', guard('hold', () => {
     if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
   }
   if (nothingYet) { nothingYet = false; sp.Debug.notification('Nothing played yet.'); }
+  danceStep();
   drain();
   // Something took the body out of the bard's playing since it started.
   if (bardEvent && (sp.hooksStorage.get('tw.bardStops') || 0) > bardStopsAt) { showBard(''); }
