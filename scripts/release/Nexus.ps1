@@ -24,8 +24,8 @@
                                                  runs a script, from the secret
                                                  NEXUS_API_KEY of the "desk"
                                                  environment (#2841)
-      %LOCALAPPDATA%\Thornswood\Nexus\api-key.txt
-                                                 the file, on One, written by
+      %LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt
+                                                 the file on One, outside the launcher folder, written by
                                                  Set-NexusKey.ps1 at a prompt
 
   The variable is used when it is set; otherwise the file. Neither is in the
@@ -41,6 +41,9 @@
   THORNSWOOD_NEXUS_STANDIN (http://127.0.0.1:<port>). Then the real key is
   never read: the stand-in is sent THORNSWOOD_NEXUS_STANDIN_KEY, a made-up
   value the harness sets, and an address that is not loopback is refused.
+  A harness that runs a hundred scripts at one commit works the launcher
+  number out once, as this does, and gives it to them in
+  THORNSWOOD_NEXUS_STANDIN_APP_VERSION. Without the stand-in it is not read.
 
   EVERY REQUEST to Nexus carries Application-Name Thornswood and
   Application-Version, main's launcher number (LauncherVersion.ps1), as
@@ -98,6 +101,7 @@ function Get-NexusField($obj, [string]$name) {
 $script:NexusAppVersion = ''
 function Get-NexusAppVersion {
   if ($script:NexusAppVersion) { return $script:NexusAppVersion }
+  if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION) { return $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION }
   . (Join-Path $script:NexusHere 'LauncherVersion.ps1')
   try { $script:NexusAppVersion = Get-LauncherVersion -RepoDir (Join-Path $script:NexusHere '..\..') }
   catch { throw ($_.Exception.Message + ' It is sent to Nexus as Application-Version.') }
@@ -126,7 +130,7 @@ function Test-NexusStandIn { return [bool]$env:THORNSWOOD_NEXUS_STANDIN }
 
 function Get-NexusKeyFile {
   if (-not $env:LOCALAPPDATA) { return '' }
-  return (Join-Path $env:LOCALAPPDATA 'Thornswood\Nexus\api-key.txt')
+  return (Join-Path $env:LOCALAPPDATA 'Thornswood-Release\Nexus\api-key.txt')
 }
 
 # Where the key was read from, in words, for a script to say. Never the key.
@@ -156,7 +160,7 @@ function Read-NexusKey {
   }
   if (-not $k) {
     $where = Get-NexusKeyFile
-    if (-not $where) { $where = '%LOCALAPPDATA%\Thornswood\Nexus\api-key.txt (on One)' }
+    if (-not $where) { $where = '%LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt (on One)' }
     throw ('There is no Nexus API key on this machine, so nothing was sent to Nexus. A cloud session holds none: run the script through pwsh scripts/release/Nexus-Run.ps1 -Line ''<script> <parameters>''. On One the key is ' + $where + ', which .\scripts\release\Set-NexusKey.ps1 writes at a prompt.')
   }
   if ($k -match '\s') { throw ('The Nexus API key read from ' + $script:NexusKeyFrom + ' has a space or a line break inside it, so it is not one key. Nothing was sent to Nexus.') }

@@ -32,6 +32,8 @@
   7. An engine that cannot open says why in the log, sends nothing, and is
      asked again the next time sharing is turned on; a launcher with no
      engine says so and sends nothing.
+  8. Words made too late for the press they were said in are not sent,
+     also when the key is down again by then; made in time, they are.
 */
 const VL = require('./voice-launcher');
 
@@ -183,6 +185,38 @@ const near = (a, b, d) => Math.abs(a - b) <= d;
   await a.mic(1, 300, 0);
   yes('5. a staff silence in the middle of a phrase: that phrase is not turned into words, nor after the silence ends', a.words('make').length === 6);
   yes('   and nothing sent', a.captions().length === 6);
+
+  // ------------------------------------------------------------ 8
+  // The words thread has made the phrase, and the loop has not run its job
+  // yet, which is what a slow engine or its first download looks like here.
+  const before = a.captions().length;
+  await a.say({ t: 'captions', share: true, see: true, on: true });
+  await a.talk([[50, 300, 0.3]]);
+  await a.send({ do: 'advance', ms: 2100 });
+  await a.ptt(true);
+  await a.done(1);
+  yes('8. words made 2.1 s after their press ended are not sent, though the key is down again', a.captions().length === before);
+  await a.mic(50, 300, 0.3);
+  await a.ptt(false);
+  await a.mic(1, 300, 0);
+  await a.done(1);
+  yes('   and the new press\'s own words are', a.captions().length === before + 1);
+  await a.talk([[50, 300, 0.3]]);
+  await a.send({ do: 'advance', ms: 1500 });
+  await a.ptt(true);
+  await a.done(1);
+  yes('8. words made 1.5 s after their press ended are sent, with the key down again', a.captions().length === before + 2);
+  await a.ptt(false);
+  await a.mic(1, 300, 0);
+  await a.ptt(true);
+  await a.mic(50, 300, 0.3);
+  await a.ptt(false);
+  await a.ptt(true);
+  await a.mic(50, 300, 0.3);
+  await a.ptt(false);
+  await a.mic(1, 300, 0);
+  await a.done(2);
+  yes('8. a key let go and pressed again between two frames makes two phrases, not one', a.captions().length === before + 4);
 
   // ------------------------------------------------------------ 6
   const said = a.captions().map((c) => c.text);

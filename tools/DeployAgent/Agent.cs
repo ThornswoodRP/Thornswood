@@ -701,7 +701,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// said anything on it yet. Older ones with no status are marked inactive:
     /// the newest is the desired state, and applying the ones before it first
     /// would only put in what is about to be replaced. A newest one a deploy
-    /// by tag made is never applied here: the gate's verb is applying it.</summary>
+    /// by tag made is never applied here: the gate's verb is applying it.
+    /// On Main, GitHub also makes a Deployment of its own for the job that
+    /// waits for Patrick, and puts "waiting" on it a moment later. Read in that
+    /// moment it looked like one to apply: on 23 Dec 2026 the agent wrote
+    /// in_progress and failure on build-1.3.276's, before he had answered (#10191).
+    /// So only a Deployment the approved job made (ByPromotion) counts there,
+    /// and nothing is written on any other.</summary>
     public async Task Pass(string env, CancellationToken ct)
     {
         // Only the service builds content, through the gate; a single look
@@ -709,6 +715,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (cfg.Environments[env].Kind == ContentBuild.Kind && Content == null) return;
         if (cfg.Environments[env].Kind == ContentBuild.Kind) { await PassContent(env, ct); return; }
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 10, ct);
+        if (cfg.Environments[env].Approved) deps = deps.Where(d => ByPromotion(d.Payload)).ToList();
         if (deps.Count == 0) return;
         var newest = deps[0];
         // A deploy by tag (#8475) answers its own Deployment, and is what the
@@ -972,8 +979,20 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         List<string>? changed = null;
         if (since != "")
         {
-            try { changed = await gh.ChangedPaths(since, commit, ct); }
-            catch (Exception e) when (e is GitHubException or HttpRequestException) { logf("load order: the change since " + Short(since) + " could not be read (" + e.Message + "), so it is moved to be sure"); }
+            try
+            {
+                changed = await gh.ChangedPaths(since, commit, ct);
+                // #10127. A compare stops at 300 files. Two small listings
+                // still prove whether the committed order inputs are identical.
+                if (changed == null)
+                {
+                    var before = await gh.RecordBlobs(since, ct);
+                    var after = await gh.RecordBlobs(commit, ct);
+                    changed = LoadOrderPaths.Where(p => !before.TryGetValue(p, out var oldBlob) ||
+                        !after.TryGetValue(p, out var newBlob) || oldBlob != newBlob).ToList();
+                }
+            }
+            catch (Exception e) when (e is GitHubException or HttpRequestException or JsonException or InvalidDataException) { logf("load order: the change since " + Short(since) + " could not be read (" + e.Message + "), so it is moved to be sure"); }
         }
         var touched = changed?.Where(p => LoadOrderPaths.Contains(p, StringComparer.Ordinal)).Distinct().ToList();
         if (touched != null && touched.Count == 0)
@@ -1002,39 +1021,61 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return applied with { Summary = applied.Summary + "; load order moved" };
     }
 
+    /// <summary>The one issue the parity check keeps.</summary>
+    public const string ParityTitle = "The box is not as records/prod-parity.json says";
+
     /// <summary>The parity check (Check-ProdParity through the gate) once dev
-    /// has the Deployment, and one issue labelled parity for each row it
-    /// says to review that has no open issue by the same title. What it
-    /// finds is said in the log; it never changes how the Deployment went.</summary>
+    /// has the Deployment, and the one issue labelled parity that lists every
+    /// row it says to review: opened when there is none, put right when the
+    /// rows changed, and closed when no row is left. Until then each row had
+    /// an issue of its own, eighteen by 20 Dec 2026, which nothing closed when
+    /// the box was put right and which came back when a person closed one.
+    /// What it finds is said in the log; it never changes how the Deployment
+    /// went.</summary>
     async Task Parity(string tag, Action<string> logf, CancellationToken ct)
     {
         logf("parity: Check-ProdParity through the gate");
         var run = await Gate!.Run("Check-ProdParity", TimeSpan.FromMinutes(20), Redacted(logf), ct);
         if (run.Code != 0) { logf($"parity: Check-ProdParity ended with {run.Code}, so nothing was filed"); return; }
-        var rows = run.Lines.Select(l => ReviewRow.Match(l)).Where(m => m.Success).ToList();
-        if (rows.Count == 0) { logf("parity: every row is as records/prod-parity.json says"); return; }
-        if (IssuesGh == null) { logf($"parity: {rows.Count} row(s) to review, and no token here that may open issues, so none was filed"); return; }
+        var rows = run.Lines.Select(l => ReviewRow.Match(l)).Where(m => m.Success)
+            .Select(m => Server.Redact([m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value]).ToArray())
+            .Select(r => $"- {r[0]} {r[1]}: expected {r[2]}, found {r[3]}").ToList();
+        if (rows.Count == 0) logf("parity: every row is as records/prod-parity.json says");
+        else logf($"parity: {rows.Count} row(s) to review");
+        if (IssuesGh == null) { logf("parity: no token here that may open issues, so its issue was not touched"); return; }
         try
         {
-            await IssuesGh.EnsureLabel("parity", "c5def5", "Check-ProdParity found the box not as records/prod-parity.json says", ct);
-            var open = new HashSet<string>(await IssuesGh.OpenIssueTitles("parity", ct), StringComparer.Ordinal);
-            foreach (var m in rows)
+            var open = (await IssuesGh.OpenIssues("parity", ct)).FirstOrDefault(i => i.Title == ParityTitle);
+            if (rows.Count == 0)
             {
-                var r = Server.Redact([m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value]).ToArray();
-                var title = $"Parity: {r[0]} {r[1]} differs on the box";
-                if (title.Length > 200) title = title[..197] + "...";
-                if (!open.Add(title)) { logf("parity: already open: " + title); continue; }
-                var body = $"Check-ProdParity, run by the deploy agent after {tag} reached dev, found {r[0]} {r[1]} on the box not as records/prod-parity.json says.\n" +
-                           $"Expected: {r[2]}\nFound: {r[3]}\n" +
-                           "Either the record is out of date (fix records/prod-parity.json) or the box needs the script that owns this run, never a hand edit.\n" +
-                           "Done when Check-ProdParity no longer lists this row to review.";
-                await IssuesGh.OpenIssue(title, body, "parity", ct);
-                logf("parity: filed " + title);
+                if (open == null) return;
+                // Its Done when is a step on the box, so it closes on that
+                // step's output (scripts/ops/Box-Step.js).
+                await IssuesGh.Comment(open.Number, $"Box step output: Check-ProdParity, after {tag} reached dev, lists no row to review.", ct);
+                await IssuesGh.CloseIssue(open.Number, ct);
+                logf($"parity: closed #{open.Number}, no row is left");
+                return;
+            }
+            var body = "Check-ProdParity, run by the deploy agent after each dev release, finds these on the box not as records/prod-parity.json says. The agent keeps this list as its last run found it.\n\n" +
+                       string.Join("\n", rows) + "\n\n" +
+                       "For each one, either the record is out of date (fix records/prod-parity.json) or the box needs the script that owns it run, never a hand edit.\n\n" +
+                       "Done when: Check-ProdParity lists no row to review. The agent closes this then.";
+            if (open == null)
+            {
+                await IssuesGh.EnsureLabel("parity", "c5def5", "Check-ProdParity found the box not as records/prod-parity.json says", ct);
+                await IssuesGh.OpenIssue(ParityTitle, body, "parity", ct);
+                logf("parity: opened its issue");
+            }
+            else if ((open.Body ?? "").Replace("\r\n", "\n") == body) logf($"parity: #{open.Number} lists the same rows already");
+            else
+            {
+                await IssuesGh.EditIssue(open.Number, body, ct);
+                logf($"parity: #{open.Number} lists these rows now");
             }
         }
         catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException or InvalidOperationException or InvalidDataException or JsonException)
         {
-            logf("parity: THE ROWS WERE NOT ALL FILED: " + e.Message);
+            logf("parity: ITS ISSUE WAS NOT PUT RIGHT: " + e.Message);
         }
     }
 
@@ -1065,7 +1106,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// on the Main environment's required reviewer; nothing holds a
     /// Deployment made some other way, so each is held here to that run:
     ///  - made by GitHub Actions, naming the run in its payload;
-    ///  - the run is promote-main.yml on main, started by hand;
+    ///  - the run is promote-main.yml on main, started by hand, for this same
+    ///    Release: its title names the build he was asked about;
     ///  - the run's wait on Main was approved, and nobody rejected it;
     ///  - no other Deployment came from the same run (main-runs.txt);
     ///  - dev applied this same Release, by a Deployment to Dev that ended in
@@ -1093,6 +1135,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         }
         if (r.Path != PromoteWorkflow || r.HeadBranch != "main" || r.Event != "workflow_dispatch")
             return $"run {run} is {r.Path} on {r.HeadBranch} ({r.Event}), not {PromoteWorkflow} started by hand on main";
+        if (r.Title != $"Promote {tag} to main") return $"run {run} is \"{r.Title}\", not a promotion of {tag}";
         static bool OnMain(RunApproval a) => a.Environments.Any(x => x.Name == "Main");
         var no = approvals.FirstOrDefault(a => a.State == "rejected" && OnMain(a));
         if (no != null) return $"{no.User?.Name} rejected run {run}";
@@ -1119,6 +1162,15 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         File.AppendAllText(RunsUsedPath, run + "\r\n");
         logf($"approved by {yes.User?.Name} in run {run} of promote-main.yml; {(onDev ? $"dev ran {tag}" : $"{tag}, a hotfix, passed on a copy of the live server")}");
         return "";
+    }
+
+    /// <summary>Whether a Deployment names a Release and the run that made it,
+    /// as promote-main.yml's approved job writes it. GitHub's own for a job
+    /// that waits on an environment names neither.</summary>
+    public static bool ByPromotion(JsonElement payload)
+    {
+        try { return PayloadRelease(payload) != "" && PayloadRun(payload) > 0; }
+        catch (Exception e) when (e is InvalidDataException or JsonException) { return false; }
     }
 
     /// <summary>The promote-main.yml run a Main Deployment names in its payload.</summary>

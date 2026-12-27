@@ -1,9 +1,6 @@
 # Conjuration
 
-Bound weapons, atronachs, and the dead raised. The school places 1
-in Capacity. The mage profession also places 1 in Capacity, so taking
-this school starts you at 2: +20 magicka. See
-[Skill tree](../../skill-tree.md).
+Bound weapons, atronachs, and the dead raised.
 
 The book, each spell with its rank and id: [the Conjuration book](../../lists/mage-conjuration.md).
 

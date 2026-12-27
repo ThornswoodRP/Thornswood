@@ -85,7 +85,10 @@ function build() {
     // build got there first, that one is used and this one is dropped.
     fs.mkdirSync(path.dirname(root), { recursive: true });
     const work = root + '.building-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+    // -p:EnableSourceControlManagerQueries=false: no question to git about the
+    // checkout the project sits in (#5292, tests\Launcher-Csc.ps1 says why).
     const r = cp.spawnSync(dotnet, ['build', PROJ, '-c', 'Release', '-nologo', '-v', 'q', '--disable-build-servers',
+      '-p:EnableSourceControlManagerQueries=false',
       '-o', path.join(work, 'out'), '-p:VoiceDriverObj=' + path.join(work, 'obj') + path.sep],
     { encoding: 'utf8', env: Object.assign({}, process.env, { DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' }) });
     if (r.status !== 0 || !fs.existsSync(path.join(work, 'out', 'VoiceDriver.dll'))) {

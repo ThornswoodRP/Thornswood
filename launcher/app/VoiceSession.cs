@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -94,7 +95,9 @@ namespace Thornswood
         readonly byte[] packet = new byte[1275];
         VoiceAudio audio;
         bool captionAllowed;
-        long captionTailUntil;
+        // How long words of a press that has ended may still go: its number and
+        // when that runs out (#7844).
+        readonly Dictionary<int, long> captionTails = new Dictionary<int, long>();
         long audioSince;
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
@@ -117,7 +120,7 @@ namespace Thornswood
             loop = world.Loop();
             // The words of a phrase come from the engine's thread and go out
             // from the loop, in order with everything else the socket says.
-            words = new VoiceWords(world.Words, (heard, text) => Post(() => Caption(heard, text)), line => Post(() => Say(line)));
+            words = new VoiceWords(world.Words, (heard, press, text) => Post(() => Caption(heard, press, text)), line => Post(() => Say(line)));
             audioSince = Now();
             pinger = world.Time.CreateTimer(delegate { Post(Ping); }, null,
                                             TimeSpan.FromMilliseconds(PING_EVERY), TimeSpan.FromMilliseconds(PING_EVERY));
@@ -217,6 +220,10 @@ namespace Thornswood
 
         // Read by the microphone's thread: whether to send, and to whom.
         volatile bool micLive;
+        // Which press of the talk key the microphone is open for, 0 while it is
+        // closed. pressed counts them.
+        volatile int micPress;
+        int pressed;
         volatile VoicePeer[] live = new VoicePeer[0];
         long frames;
         // With forward (#7887): the roster of this connection said so, and no
@@ -242,10 +249,15 @@ namespace Thornswood
             bool now = MicLive();
             bool permitted = !Closing && !mix.Silent && myPeer > 0 && captionAllowed && !hushed.Contains(myProfile);
             // Off drops whatever was heard and not yet sent (#9257).
-            if (!permitted) captionTailUntil = 0;
-            else if (!now && micLive) captionTailUntil = Now() + CAPTION_TAIL;
+            if (!permitted) captionTails.Clear();
+            else if (!now && micLive)
+            {
+                foreach (int old in captionTails.Where(t => Now() > t.Value).Select(t => t.Key).ToList()) captionTails.Remove(old);
+                captionTails[micPress] = Now() + CAPTION_TAIL;
+            }
             Words(permitted);
             if (now && !micLive) foreach (VoicePeer p in live) p.NewSpurt();
+            if (now != micLive) micPress = now ? ++pressed : 0;
             micLive = now;
             Host("talking", now ? "1" : "0");
         }
@@ -253,7 +265,7 @@ namespace Thornswood
         /// <summary>A new connection, character or silence: no words until the service says so again.</summary>
         void ResetCaptions()
         {
-            captionTailUntil = 0;
+            captionTails.Clear();
             Words(false);
         }
 
@@ -283,12 +295,15 @@ namespace Thornswood
         /// else: not to launcher.log, not to a file. The service decides who
         /// sees them (voice-server.js, relayCaption). heard is the turn of
         /// sharing the phrase was said in: one said before a silence, a new
-        /// character or sharing going off is never sent after it.
+        /// character or sharing going off is never sent after it. press is
+        /// the press of the talk key it was said in, and the two seconds are
+        /// counted from that press's own end: a later press does not send
+        /// what was made too late for an earlier one.
         /// </summary>
-        void Caption(int heard, string text)
+        void Caption(int heard, int press, string text)
         {
             if (Closing || mix.Silent || !words.Wanted || heard != words.Turn || string.IsNullOrEmpty(text) ||
-                (!talking && Now() > captionTailUntil)) return;
+                (press != micPress && !(captionTails.TryGetValue(press, out long until) && Now() <= until))) return;
             Send(w => { w.WriteString("t", "caption"); w.WriteString("text", text); });
         }
 
@@ -402,7 +417,7 @@ namespace Thornswood
             long n = Interlocked.Increment(ref frames);
             // Before anything else that can return: a phrase ends when the
             // key comes up, so the words see that frame too.
-            words.Frame(pcm, on);
+            words.Frame(pcm, micPress);
             if (!on) return;
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.

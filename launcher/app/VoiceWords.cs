@@ -39,7 +39,7 @@ namespace Thornswood
     /// downloaded.
     ///
     /// A PHRASE is what the microphone took while the talk key was held (the
-    /// session's micLive, which staff silence closes too), up to a pause of
+    /// session's micPress, which staff silence closes too), up to a pause of
     /// half a second after something loud enough to be speech, the key
     /// coming up, or six seconds, whichever is first. The service shows one
     /// line of 80 characters at most, which is about six seconds of speech,
@@ -85,13 +85,14 @@ namespace Thornswood
         const float Voiced = 0.003f;
 
         readonly Func<Action<string>, IWordsEngine> open;
-        readonly Action<int, string> made;
+        readonly Action<int, int, string> made;
         readonly Action<string> say;
 
         // ------------------------------------------------ the microphone's thread
         readonly float[] phrase = new float[LongestFrames * VoiceMix.Frame];
         int had;
-        bool voiced, wasLive;
+        bool voiced;
+        int held;   // the press the phrase is of, 0 with the key up
         int quietRun;
         float loudest;
         int heard;
@@ -108,7 +109,7 @@ namespace Thornswood
           the engine is still downloading, only the last three are held.
         */
         const int Waiting = 3;
-        readonly Queue<(int Turn, float[] Pcm)> todo = new Queue<(int, float[])>();
+        readonly Queue<(int Turn, int Press, float[] Pcm)> todo = new Queue<(int, int, float[])>();
         bool openAsked, openDue;
 
         // ------------------------------------------------ the engine's thread
@@ -116,9 +117,9 @@ namespace Thornswood
         IWordsEngine engine;
 
         /// <param name="open">Opens the engine on the engine's thread, saying through its argument what it did; null when it could not, having said why.</param>
-        /// <param name="made">The words of one phrase and the Turn it was said in, on the engine's thread.</param>
+        /// <param name="made">The words of one phrase, after the Turn and the press of the talk key it was said in, on the engine's thread.</param>
         /// <param name="say">A line for launcher.log, on the engine's thread. Never a word that was said.</param>
-        public VoiceWords(Func<Action<string>, IWordsEngine> open, Action<int, string> made, Action<string> say)
+        public VoiceWords(Func<Action<string>, IWordsEngine> open, Action<int, int, string> made, Action<string> say)
         {
             this.open = open;
             this.made = made;
@@ -151,26 +152,27 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// A 20 ms frame of the microphone, on its thread, and whether the
-        /// talk key is held (the session's micLive).
+        /// A 20 ms frame of the microphone, on its thread, and which press of
+        /// the talk key it was taken in (the session's micPress), 0 with the
+        /// key up. A press that ended and another that began between two
+        /// frames are two phrases.
         /// </summary>
-        public void Frame(float[] pcm, bool live)
+        public void Frame(float[] pcm, int press)
         {
             int now = turn;
             if (closed || !wanted || heard != now)
             {
-                had = 0; voiced = false; wasLive = false; quietRun = 0; loudest = 0;
+                had = 0; voiced = false; held = 0; quietRun = 0; loudest = 0;
                 heard = now;
                 if (closed || !wanted) return;
             }
-            if (!live)
+            if (press != held)
             {
-                if (wasLive) Finish();
-                wasLive = false;
-                return;
+                if (held != 0) Finish();
+                held = press;
+                if (press != 0) Held();
             }
-            if (!wasLive) Held();
-            wasLive = true;
+            if (press == 0) return;
             int n = Math.Min(pcm.Length, phrase.Length - had);
             Array.Copy(pcm, 0, phrase, had, n);
             had += n;
@@ -216,7 +218,7 @@ namespace Thornswood
                     if (wanted && !closed && heard == turn)
                     {
                         if (todo.Count == Waiting) todo.Dequeue();
-                        todo.Enqueue((heard, p));
+                        todo.Enqueue((heard, held, p));
                         Monitor.PulseAll(gate);
                     }
                 }
@@ -238,14 +240,14 @@ namespace Thornswood
                 while (true)
                 {
                     float[] p = null;
-                    int said = 0;
+                    int said = 0, press = 0;
                     bool openNow = false;
                     lock (gate)
                     {
                         while (!closed && !openAsked && todo.Count == 0) Monitor.Wait(gate);
                         if (closed) break;
                         if (openAsked) { openAsked = false; openNow = engine == null; }
-                        else (said, p) = todo.Dequeue();
+                        else (said, press, p) = todo.Dequeue();
                     }
                     if (openNow) { Open(); continue; }
                     if (engine == null || p == null) continue;
@@ -259,7 +261,7 @@ namespace Thornswood
                         continue;
                     }
                     text = (text ?? "").Trim();
-                    if (text.Length > 0 && wanted && said == turn && !closed) made(said, text);
+                    if (text.Length > 0 && wanted && said == turn && !closed) made(said, press, text);
                 }
             }
             finally
