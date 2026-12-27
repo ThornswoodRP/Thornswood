@@ -10,7 +10,7 @@ const load=name=>require('../../game/data/'+name+'.json'),copy=value=>JSON.parse
 const doc=load('merchant-ranked-quests'),source={
  commissionQuestGates:require('../../scripts/dev/CommissionQuestGates.json'),legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
  roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,harvests:load('harvests').harvests,ores:load('ores').ores,
- published:Object.fromEntries(load('merchant-quest-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
+ published:Object.fromEntries(load('merchant-commission-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
 // A published job whose recipe is cut is refused, pinned or not: nothing keeps
 // one only to finish promises accepted before the wipe (#7488).
 {

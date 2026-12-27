@@ -105,6 +105,18 @@ Check "a fixture chain keeps the free step and the one reading a game step's tab
 
 # 8. This checkout's chain: the parts of the gamemode the game steps name.
 $under = { param([string]$P, [string[]]$In) [bool]@($In | Where-Object { $P -ceq $_ -or $P.StartsWith($_ + '/') }).Count }
+# #4208. A new parcel must rebuild the real commission rows and prices.
+# A hunt edit still has to wait for the population that places its targets.
+$merchant = 'scripts/dev/Build-MerchantTables.js'
+$parcels = Get-ThornswoodRunnerPlan $chain @('game/data/merchant-commission-activation.json','game/data/merchant-ranked-quests.json')
+Check 'fresh parcel hashes and definitions build together on the runner' ($parcels.Run.tool -contains $merchant)
+$hunts = Get-ThornswoodRunnerPlan $chain @('game/data/merchant-quest-activation.json')
+$populationTool = 'scripts/dev/Build-MerchantPopulationTables.js'
+Check 'a changed hunt still needs new population records for its retrieval and scarce sources' ($hunts.Left.Contains($populationTool))
+# Include the original manifest split and the content chain change: these
+# were both present in the hosted check over the previous release (#4208).
+$migration = Get-ThornswoodRunnerPlan $chain @('game/data/merchant-quest-activation.json','game/data/merchant-commission-activation.json','game/data/merchant-ranked-quests.json','scripts/mods/content-tables.json','scripts/dev/Build-MerchantTables.js','scripts/dev/Build-MerchantPopulationTables.js')
+Check 'the actual transition rebuilds both prices and orders while leaving only the population proofs to the box' (($migration.Run.tool -contains $merchant) -and $migration.Left.Contains($populationTool))
 $here = Get-ThornswoodStaleInputs $root 'scripts/mods/Add-ContentRecords.py' 'HEAD'
 Check 'a change to game/gamemode/map-calendar.ts leaves no table of the build stale' (-not (& $under 'game/gamemode/map-calendar.ts' $here))
 Check 'though it is an input of the build, for the steps the runner runs' (& $under 'game/gamemode/map-calendar.ts' (Get-ThornswoodContentPaths -Repo $root -Tool 'scripts/mods/Add-ContentRecords.py').Paths)
