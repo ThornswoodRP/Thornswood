@@ -67,13 +67,6 @@
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'select:' + what); } catch (e) { }
   }
 
-  /* The page is laid out for a 1920x1080 screen and scaled up from there. */
-  function scale() {
-    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-    if (!isFinite(s) || s < 1) s = 1;
-    return Math.min(s, 2.4);
-  }
-
   /*
     Kept plain on purpose. No cursor rules, no transitions, no hover styles:
     the first three cuts of this page died the moment the mouse moved over
@@ -90,7 +83,7 @@
     '#ts-select.gone{display:none}',
     '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
     '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
-    '#ts-select.preview-live .panel{width:min(860px,calc(49vw / var(--s,1)));transform-origin:right center}',
+    '#ts-select.preview-live .panel{width:min(860px,calc(49vw / var(--scale,1)));transform-origin:right center}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -99,16 +92,18 @@
     '#ts-select .bg{position:absolute;inset:0;z-index:0;background:#0b0907 center/cover no-repeat}',
     '#ts-select .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
     '#ts-select .shade{position:absolute;inset:0;z-index:0;',
-    'background:radial-gradient(ellipse at center,rgba(0,0,0,.40) 0%,rgba(0,0,0,.76) 100%)}',
-    // As it is drawn (18 Dec): one box, 860 wide, its parts 16 apart. --s is
-    // what fit() scales it by, so its height is always the window's.
-    '#ts-select .panel{position:relative;z-index:1;width:860px;max-height:calc(92vh / var(--s,1));display:flex;flex-direction:column;gap:16px;',
-    'transform-origin:center center;padding:26px 30px;',
-    'background:rgba(9,8,6,.96);border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px}',
+    'background:radial-gradient(ellipse at center,rgba(0,0,0,.10) 0%,rgba(0,0,0,.45) 100%)}',
+    // As D'ren drew it (25 Dec, #10377): green glass over our own painting,
+    // cream lines and letters, gold buttons, and the thorn border round it
+    // (thornswood-thorns.js). One box, 860 wide, its parts 16 apart. --scale
+    // is what thornswood-scale.js scales it by, so its height is always the window's.
+    '#ts-select .panel{position:relative;z-index:1;width:860px;max-height:calc(92vh / var(--scale,1));display:flex;flex-direction:column;gap:16px;',
+    'transform-origin:center center;padding:30px 34px 28px;text-shadow:0 1px 3px rgba(0,0,0,.85);',
+    'background:linear-gradient(180deg,rgba(9,42,42,.6),rgba(8,36,26,.6));border:1px solid rgba(244,231,185,.6);border-radius:38px}',
     '#ts-select .head{display:flex;align-items:flex-end;gap:12px}',
-    '#ts-select .eyebrow{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#e9d19b}',
-    '#ts-select .title{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#f6e9c8;line-height:1.05}',
-    '#ts-select .count{margin-left:auto;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
+    '#ts-select .eyebrow{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#f8f1da}',
+    '#ts-select .title{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#fffaea;line-height:1.05}',
+    '#ts-select .count{margin-left:auto;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#f8f1da}',
     '#ts-select .list{overflow:auto;display:flex;flex-direction:column;gap:10px}',
     /*
       Scrollbars, for this page and for the window it sits in. The browser's
@@ -124,62 +119,62 @@
     '::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
     '::-webkit-scrollbar-corner{background:transparent}',
     // a slot
-    '#ts-select .slot{position:relative;flex:none;border:1px solid rgba(198,170,109,.25);background:rgba(0,0,0,.35);padding:16px 18px;',
+    '#ts-select .slot{position:relative;flex:none;border:1px solid #f0e3b6;border-radius:4px;background:linear-gradient(180deg,rgba(10,44,40,.36),rgba(14,58,28,.48));padding:16px 18px;',
     'display:flex;flex-direction:column;gap:8px}',
-    '#ts-select .slot.at{border-color:#e9d19b;background:rgba(201,162,75,.1)}',
+    '#ts-select .slot.at{background:linear-gradient(180deg,rgba(40,92,60,.66),rgba(26,96,44,.74))}',
     '#ts-select .slot.empty{border-style:dashed;align-items:center;justify-content:center;min-height:90px}',
-    '#ts-select .slotno{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#ts-select .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:rgba(198,170,109,.1);color:#d9cfb4;margin-left:6px;letter-spacing:normal;text-transform:none}',
-    '#ts-select .tag.blue{background:rgba(143,178,222,.14);color:#8fb2de}',
-    '#ts-select .tag.bad{background:rgba(233,162,122,.14);color:#e9a27a}',
-    '#ts-select .tag.ok{background:rgba(159,207,146,.14);color:#9fcf92}',
-    '#ts-select .name{font-family:Georgia,"Palatino Linotype",serif;font-size:28px;color:#f6e9c8;line-height:1.1;padding-right:230px}',
+    '#ts-select .slotno{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#f8f1da}',
+    '#ts-select .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid #7b6948;background:#5e4527;color:#fbeed0;margin-left:6px;letter-spacing:normal;text-transform:none}',
+    '#ts-select .tag.blue{border-color:#54708f;background:#263e58;color:#d3e4f8}',
+    '#ts-select .tag.bad{border-color:#a5654c;background:#5c2a1c;color:#ffdccb}',
+    '#ts-select .tag.ok{border-color:#5f8f58;background:#234a26;color:#d6f2cc}',
+    '#ts-select .name{font-family:Georgia,"Palatino Linotype",serif;font-size:28px;color:#fffaea;line-height:1.1;padding-right:230px}',
     '#ts-select .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}',
-    '#ts-select .stat .k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#ts-select .stat .v{color:#d9cfb4}',
-    '#ts-select .stat .v.dim{color:rgba(217,207,180,.6)}',
-    '#ts-select .make{font-family:Georgia,"Palatino Linotype",serif;font-size:20px;color:#e9d19b}',
+    '#ts-select .stat .k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#f3ebd0}',
+    '#ts-select .stat .v{font-size:14px;color:#fffaea}',
+    '#ts-select .stat .v.dim{color:#e6dfc6}',
+    '#ts-select .make{font-family:Georgia,"Palatino Linotype",serif;font-size:20px;color:#fbe7b0}',
     // the buttons on a slot, and the box that asks for the name
     '#ts-select .acts{position:absolute;right:14px;top:14px;display:flex;gap:6px}',
-    '#ts-select .bin{width:34px;height:30px;display:grid;place-items:center;border:1px solid rgba(198,170,109,.25);border-radius:5px;color:rgba(217,207,180,.75)}',
+    '#ts-select .bin{width:34px;height:32px;display:grid;place-items:center;border:1px solid #a6997a;border-radius:6px;background:rgba(20,30,25,.86);color:#fbf3da}',
     '#ts-select .bin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
     '#ts-select .modal{display:none;position:fixed;inset:0;z-index:4;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}',
     '#ts-select .modal.on{display:flex}',
-    '#ts-select .sheet{width:min(520px,94vw);background:#15120d;border:1px solid rgba(198,170,109,.55);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}',
-    '#ts-select .q{font-family:Georgia,"Palatino Linotype",serif;font-size:19px;color:#f6e9c8}',
+    '#ts-select .sheet{width:min(520px,94vw);background:#0f2a20;border:1px solid #f0e3b6;border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}',
+    '#ts-select .q{font-family:Georgia,"Palatino Linotype",serif;font-size:19px;color:#fffaea}',
     '#ts-select .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px}',
-    '#ts-select .kv span:nth-child(odd){color:rgba(217,207,180,.6)}',
-    '#ts-select .lbl{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#ts-select .forgetname{height:30px;border:1px solid rgba(198,170,109,.22);border-radius:5px;background:rgba(0,0,0,.35);color:#f6e9c8;padding:0 9px;font:inherit}',
+    '#ts-select .kv span:nth-child(odd){color:#d8d2b8}',
+    '#ts-select .lbl{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#d8d2b8}',
+    '#ts-select .forgetname{height:32px;border:1px solid #a6997a;border-radius:6px;background:rgba(0,0,0,.4);color:#fffaea;padding:0 9px;font:inherit}',
     '#ts-select .forgetname:focus,#ts-select .btn2:focus{outline:2px solid #e9d19b;outline-offset:1px}',
-    '#ts-select .err{min-height:18px;color:#e9a27a}',
+    '#ts-select .err{min-height:18px;color:#ffc09a}',
     '#ts-select .row{display:flex;gap:8px;justify-content:flex-end}',
-    '#ts-select .btn2{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 13px;border-radius:5px;border:1px solid rgba(198,170,109,.55);',
-    'background:rgba(198,170,109,.08);color:#f6e9c8;font:inherit;white-space:nowrap}',
-    '#ts-select .btn2.main{background:linear-gradient(180deg,#e9d19b,#b8944f);color:#1b1408;border-color:#b8944f;font-weight:600}',
-    '#ts-select .btn2.danger{color:#e9a27a;border-color:rgba(233,162,122,.5);background:transparent}',
+    '#ts-select .btn2{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:6px;border:1px solid #f0e3b6;',
+    'background:rgba(27,23,16,.9);color:#fff6dc;font:inherit;font-size:14px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.45)}',
+    '#ts-select .btn2.main{background:linear-gradient(180deg,#fdf0bf,#f8dd9b 35%,#e4bd6c);color:#120d04;border-color:#e4bb63;text-shadow:none}',
+    '#ts-select .btn2.danger{color:#ffc09a;border-color:#e9a27a}',
     '#ts-select .btn2[aria-disabled="true"]{opacity:.45}',
     // the foot
-    '#ts-select .foot{display:flex;align-items:center;gap:10px;border-top:1px solid rgba(198,170,109,.22);padding-top:12px}',
-    '#ts-select .status{flex:1;color:rgba(217,207,180,.6);min-height:1.5em}',
-    '#ts-select .status.good{color:#9fcf92}',
-    '#ts-select .status.bad{color:#e9a27a}',
+    '#ts-select .foot{display:flex;align-items:center;gap:10px;border-top:1px solid #eadcb5;padding-top:12px}',
+    '#ts-select .status{flex:1;color:#f3ebd0;min-height:1.5em}',
+    '#ts-select .status.good{color:#c4ecb8}',
+    '#ts-select .status.bad{color:#ffc09a}',
     // The world is full, over the slots, before anybody picks.
-    '#ts-select .capacity{display:none;align-items:center;gap:10px;border:1px solid rgba(233,162,122,.45);background:rgba(233,162,122,.08);padding:8px 12px;color:#e9a27a}',
+    '#ts-select .capacity{display:none;align-items:center;gap:10px;border:1px solid #e9a27a;border-radius:4px;background:rgba(62,30,16,.82);padding:8px 12px;color:#ffd0b2}',
     '#ts-select .capacity .full{font-family:Georgia,"Palatino Linotype",serif;font-size:17px}',
-    '#ts-select .capacity .staffed{margin-left:auto;color:rgba(217,207,180,.6)}',
+    '#ts-select .capacity .staffed{margin-left:auto;color:#f3ebd0}',
     // The line at the menu while the world is full (#481): the place, big, in
     // place of the slots, which cannot be played until it is their turn.
     '#ts-select .line{display:none;text-align:center;padding:20px 10px;flex-direction:column;gap:12px;align-items:center}',
     '#ts-select.waiting .line{display:flex}',
     '#ts-select .line>:empty{display:none}',
     '#ts-select.waiting .list,#ts-select.waiting .capacity{display:none!important}',
-    '#ts-select .line .place{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#f6e9c8;line-height:1.15}',
-    '#ts-select .line .eta{font-size:17px;color:#e9d19b}',
-    '#ts-select .line .why,#ts-select .line .online{font-size:15px;color:rgba(217,207,180,.75)}',
-    '#ts-select .line .away{font-size:15px;color:#e9d19b}',
-    '#ts-select .line .bar{width:min(420px,100%);height:8px;background:rgba(127,127,127,.2);border-radius:9px;overflow:hidden}',
-    '#ts-select .line .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8944f,#e9d19b)}',
+    '#ts-select .line .place{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#fffaea;line-height:1.15}',
+    '#ts-select .line .eta{font-size:17px;color:#fbe7b0}',
+    '#ts-select .line .why,#ts-select .line .online{font-size:15px;color:#f3ebd0}',
+    '#ts-select .line .away{font-size:15px;color:#fbe7b0}',
+    '#ts-select .line .bar{width:min(420px,100%);height:8px;background:rgba(0,0,0,.45);border-radius:9px;overflow:hidden}',
+    '#ts-select .line .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e4bd6c,#fdf0bf)}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
     '#ts-select .line .btns{display:flex;gap:8px;justify-content:center}',
@@ -188,12 +183,12 @@
     '#ts-select.turn .panel{animation:tsTurn 1s ease-in-out 3}',
     '@keyframes tsTurn{50%{box-shadow:0 0 0 3px #e9d19b}}',
     // The server ended the last session (#1157): its sentence, over the slots, until a pick.
-    '#ts-select .ended{display:none;font-size:15px;color:#e9d19b}',
+    '#ts-select .ended{display:none;font-size:15px;color:#fbe7b0}',
     // Show the sealed scroll next time: an inked tick box, quieter than Close the game.
     '#ts-select .backrow{display:flex}',
-    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;color:rgba(217,207,180,.75)}',
-    '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:15px;height:15px;margin:0;',
-    'border:1.5px solid rgba(198,170,109,.55);border-radius:1px 3px 1px 3px;background:rgba(0,0,0,.45)}',
+    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:#fffaea}',
+    '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:16px;height:16px;margin:0;',
+    'border:1.5px solid #f0e3b6;border-radius:3px;background:rgba(0,0,0,.45)}',
     '#ts-select .backbox input:checked{background:rgba(0,0,0,.45) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%23e9d19b\' stroke-width=\'2.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/140% no-repeat}',
     /*
       The scroll in front of the choice, Djinn, 24 September. The painting
@@ -247,7 +242,7 @@
     'border:.13vw solid rgba(44,30,16,.78);border-radius:.12vw .22vw .1vw .25vw;background:rgba(255,238,196,.18);',
     'box-shadow:inset 0 0 .25vw rgba(90,60,25,.35),0 1px 0 rgba(255,236,190,.35)}',
     '#ts-select .intro .skip input:checked{background:rgba(255,238,196,.18) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%232c1e10\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/135% no-repeat}',
-    '#ts-select .intro .go{margin-top:1.05vw;padding:.3vw 0;border:0;border-radius:0;min-height:0;background:none;display:flex;align-items:center;gap:.9vw;',
+    '#ts-select .intro .go{margin-top:1.05vw;padding:.3vw 0;border:0;border-radius:0;min-height:0;background:none;box-shadow:none;display:flex;align-items:center;gap:.9vw;',
     'font-size:1vw;letter-spacing:.32em;text-transform:uppercase;color:#2c1e10;text-shadow:0 1px 0 rgba(255,236,190,.4)}',
     '#ts-select .intro .go::before,#ts-select .intro .go::after{content:"";width:2.6vw;height:.12vw;',
     'background:linear-gradient(90deg,transparent,rgba(44,30,16,.8))}',
@@ -299,7 +294,7 @@
         accident is a loading screen and a walk back to where you were.
       */
       '<div class="foot"><div class="status"></div>' +
-      '<div class="quitrow"><button class="btn2 danger quit" type="button">Close the game</button></div></div>' +
+      '<div class="quitrow"><button class="btn2 quit" type="button">Close the game</button></div></div>' +
     '</div>' +
     '<div class="modal forgetbox"><div class="sheet"><div class="q"></div>' +
       '<div class="kv"><span>This list</span><span>Removed</span><span>The server</span><span>Deleted</span></div>' +
@@ -310,6 +305,7 @@
       '<div class="row"><button class="btn2 stay" type="button">Back</button><button class="btn2 danger quityes" type="button">Close the game</button></div></div></div>';
   document.body.appendChild(root);
   var elPanel = root.querySelector('.panel');
+  if (window.thornswoodThorns) window.thornswoodThorns.put(elPanel);
   var elBg = root.querySelector('.bg');
   var elList = root.querySelector('.list');
 
@@ -527,9 +523,11 @@
 
   function fit() {
     try {
-      var s = scale().toFixed(3);
-      root.style.setProperty('--s', s);
-      elPanel.style.transform = 'scale(' + s + ')';
+      // One size for every box in the game, the text size with it (#4474).
+      var all = window.thornswoodScale;
+      if (!all) return;
+      all.fit(elPanel);
+      var s = (all.screen(window.innerWidth, window.innerHeight) * all.text()).toFixed(3);
       elForget.querySelector('.sheet').style.transform = elQuitBox.querySelector('.sheet').style.transform = 'scale(' + s + ')';
     } catch (e) { tell('the page could not be sized: ' + e); }
   }
@@ -706,7 +704,7 @@
       if (LIST.tier && e.n > 2) no.appendChild(el('span', 'tag', 'Patreon'));
       if (c && c.pk) { no.appendChild(el('span', 'tag blue', 'Died for good')); no.appendChild(el('span', 'tag', 'Soul Cairn')); }
       else if (c && c.banned) no.appendChild(el('span', 'tag bad', 'Banned by staff'));
-      else if (c && c.gone) no.appendChild(el('span', 'tag bad', 'Not on the server'));
+      else if (c && c.gone) no.appendChild(el('span', 'tag', 'Not on the server'));
       card.appendChild(no);
       if (c) {
         card.appendChild(el('div', 'name', c.name || 'Unnamed character'));
@@ -1319,7 +1317,7 @@
       var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       out.push('top=' + (top ? (top.tagName.toLowerCase() + (top.id ? '#' + top.id : '') + (top.className && typeof top.className === 'string' ? '.' + top.className.replace(/\s+/g, '.') : '')) : 'nothing'));
     } catch (e) { out.push('err=' + e); }
-    out.push('size=' + window.innerWidth + 'x' + window.innerHeight + ' scale=' + scale().toFixed(2));
+    out.push('size=' + window.innerWidth + 'x' + window.innerHeight + ' scale=' + (elPanel.getBoundingClientRect().width / (elPanel.offsetWidth || 1)).toFixed(2));
     return out.join(' ');
   }
   var moved = false;

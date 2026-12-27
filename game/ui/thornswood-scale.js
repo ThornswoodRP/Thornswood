@@ -22,7 +22,8 @@
   WHAT IT SCALES. Each panel is a root of ours on <body>, its id ts-
   something, holding its box, .panel. The box is scaled with a
   transform about its centre, so its layout and its own max sizes are what
-  they were; the root's flex centring keeps it in the middle.
+  they were; the root's flex centring keeps it in the middle. A box that
+  stands at one side of the screen says transform-origin in its own styles.
 
   WHEN. When a root is added to <body>, when one is shown (its style, class
   or hidden changes), when the window changes size, and when the front hands
@@ -75,7 +76,6 @@
     var bw = panel.offsetWidth, bh = panel.offsetHeight;
     if (!bw || !bh) { return; }
     var s = scaleFor(window.innerWidth, window.innerHeight, bw, bh);
-    panel.style.transformOrigin = 'center center';
     panel.style.transform = s === 1 ? '' : 'scale(' + s.toFixed(3) + ')';
   }
 

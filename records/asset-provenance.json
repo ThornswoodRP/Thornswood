@@ -496,6 +496,21 @@
       "status": "ours"
     },
     {
+      "path": "game/ui/thornswood-thorns.webp",
+      "sha256": "2ef6c4ae5a5aad00d3fd3e3d1ae92c16af7f8011b9b2383bf990d3e3f0bc1f73",
+      "what": "The thorn border with gems, round the character choice (thornswood-thorns.js, thornswood-select.js).",
+      "published": "Packs (Data\\Platform\\UI), travelling with thornswood-select.js",
+      "source": "Drawn by D'ren for Thornswood's character choice, 25 Dec 2026, a transparent PNG of 1536 by 1024; saved here as WebP with the faint haze round the vine taken off",
+      "creator": "D'ren, for Thornswood",
+      "licence": "Given to Patrick for this menu; D'ren's agreement to the contributor terms in LICENSING.md is not written down yet",
+      "attribution": "Not asked yet",
+      "approved": "Patrick, 25 Dec 2026 (\"Looks good\") and 27 Dec 2026 (#10377)",
+      "evidence": "D'ren's messages to Patrick, 25 Dec 2026, quoted in the team's evidence record 10377; the original picture is kept with the project's files",
+      "status": "agreed-not-written",
+      "ask": "D'ren: agree to the contributor terms (LICENSING.md) once, and say whether to be credited",
+      "issue": 10377
+    },
+    {
       "path": "game/ui/thornswood-board-wood.webp",
       "sha256": "1f92b367253e682734deb6579589828925a04cd7ac030e903d53a737d7e1de96",
       "what": "Original notice board wood material",

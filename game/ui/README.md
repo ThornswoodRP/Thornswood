@@ -156,6 +156,16 @@ sets them there. `until(ms)` writes a time left and `live(root, due)` counts
 every one of them down, turns off the `data-lapses` buttons of a row that has
 run out, and asks the server once what is so now.
 
+### The thorn border (#10377)
+
+`thornswood-thorns.js` is in the page from its start and draws D'ren's thorn
+border round a box of any size: `window.thornswoodThorns.put(box)`, once, for a
+box that has a position of its own and cuts nothing off at its edge. The vine
+runs along the box's edge; leave 16 pixels inside it for the thorns, and 27
+outside. Nothing is stretched, on a wide screen either: a longer side gets more
+vine, and the gems stay in the middle. The picture is
+`thornswood-thorns.webp`. The character choice has it.
+
 ### Updates change what changed (#4475)
 
 A panel puts each update from the server in with

@@ -15,7 +15,9 @@
        passed, with the place at the end.
     Q  Close the game asks, and says the place in line goes.
     T  no words under 12 pixels anywhere, and the box fits a small screen
-       and a large one.
+       and a large one, and stands beside the character on a wide one.
+    H  the thorn border (thornswood-thorns.js, #10377): round the box, over
+       no click, on the screen, drawn, and never stretched.
     R  the server's half: profession and class by name, and the priority
        rank on the place it sends.
 
@@ -30,7 +32,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 
-const expression = '(' + (async function (source) {
+const expression = '(' + (async function (source, UI) {
   const results = [], yes = (what, ok, got) => results.push([what + (got === undefined ? '' : ' (' + JSON.stringify(got) + ')'), !!ok]);
   const CHARS = [
     { profileId: 1, slot: 1, name: 'Corvus Aldaine', where: 'Riften, The Rift', seconds: 111900, lastPlayed: '2026-12-21T18:00:00Z', trade: 'Alchemist \u00b7 Gatherer', race: 'Imperial' },
@@ -41,7 +43,7 @@ const expression = '(' + (async function (source) {
     const f = await new Promise((ok) => {
       const fr = document.createElement('iframe');
       fr.style.cssText = 'position:absolute;left:0;top:0;border:0;width:' + w + 'px;height:' + h + 'px';
-      fr.srcdoc = '<!DOCTYPE html><html><body style="margin:0"></body></html>';
+      fr.srcdoc = '<!DOCTYPE html><html><head><base href="' + UI + '"></head><body style="margin:0"></body></html>';
       // Laid out first: until then its 100vw is 0, and so is every size drawn from it.
       fr.onload = () => { fr.getBoundingClientRect(); ok(fr); };
       document.body.appendChild(fr);
@@ -49,7 +51,7 @@ const expression = '(' + (async function (source) {
     const win = f.contentWindow, p = { win: win, doc: win.document, sent: [], frame: f };
     win.skyrimPlatform = { sendMessage: (a, b, c) => p.sent.push([a, b, c]) };
     win.THORNSWOOD_SELECT = JSON.parse(JSON.stringify(list));
-    win.eval(source);
+    source.forEach((one) => win.eval(one));
     p.api = win.thornswoodSelect;
     p.$ = (s) => p.doc.querySelector('#ts-select ' + s);
     p.all = (s) => [...p.doc.querySelectorAll('#ts-select ' + s)];
@@ -133,8 +135,41 @@ const expression = '(' + (async function (source) {
   p.api.previewState(0, 'ready');
   p.doc.getElementById('ts-select').classList.add('preview-live');
   yes('T3 beside a character it stays on the screen', p.fits());
+  const thorns = (q) => q.$('.panel > .ts-thorns');
+  const drawn = async (q) => { for (let i = 0; i < 100 && !thorns(q).drawn; i++) await new Promise((r) => setTimeout(r, 50)); return !!thorns(q).drawn; };
+  const inside = (q, w, h) => { const r = thorns(q).getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= h && r.right <= w; };
+  p.frame.remove();
+  for (const [w, h] of [[1280, 720], [1920, 1080], [3440, 1440], [5120, 1440]]) {
+    p = await page(LIST, w, h);
+    const size = w + ' by ' + h;
+    yes('H1 ' + size + ': the thorns are drawn round the box, on the screen', await drawn(p) && inside(p, w, h));
+    const c = thorns(p), r = c.getBoundingClientRect();
+    yes('H1 ' + size + ': with a pixel for each of the screen\'s', Math.abs(c.width - r.width) <= 1 && Math.abs(c.height - r.height) <= 1, [c.width, Math.round(r.width)]);
+    p.api.previewState(0, 'ready');
+    p.doc.getElementById('ts-select').classList.add('preview-live');
+    // The box and its border whole, on the right half, with the character on the left.
+    yes('H2 ' + size + ': beside a character both are whole, in the right half', p.fits() && inside(p, w, h) && p.$('.panel').getBoundingClientRect().left >= w * 0.45,
+      Math.round(p.$('.panel').getBoundingClientRect().left));
+    if (w !== 5120) p.frame.remove();
+  }
+  yes('H3 a click goes through them to the slot', p.win.getComputedStyle(thorns(p)).pointerEvents === 'none');
+  p.win.thornswoodThorns.put(p.$('.panel'));
+  yes('H3 and a box gets them once', p.all('.ts-thorns').length === 1);
+  // An arm of any length: as long as asked, each stretch starting where the last one ended, so no seam and nothing stretched.
+  const bad = [];
+  for (const [whole, turn] of [[768, [160, 638]], [512, [160, 432]]]) {
+    for (let need = 140; need < 4000; need += 7) {
+      const run = p.win.thornswoodThorns.run(need, whole, turn);
+      const long = run.reduce((n, s) => n + Math.abs(s[1] - s[0]), 130);
+      const joined = run[0][0] === 130 && run.every((s, i) => !i || s[0] === run[i - 1][1]);
+      const kept = run.every((s, i) => (i === 0 || (s[0] >= turn[0] && s[0] <= turn[1])) && s[1] <= whole);
+      const ends = need <= whole || run[run.length - 1][1] === whole;
+      if (Math.abs(long - need) > 0.001 || !joined || !kept || !ends) bad.push([need, whole]);
+    }
+  }
+  yes('H4 an arm is as long as its side, in one piece, at any length', !bad.length, bad.slice(0, 3));
   return results;
-}).toString() + ')(' + JSON.stringify(read('ui/thornswood-select.js')) + ')';
+}).toString() + ')(' + JSON.stringify(['scale', 'thorns', 'select'].map((n) => read('ui/thornswood-' + n + '.js'))) + ',' + JSON.stringify(C.fileUrl(path.join(__dirname, '..', 'ui')) + '/') + ')';
 
 C.evaluate(browser, expression, 45000).then((rows) => {
   const roster = read('gamemode/character-roster.ts'), a = roster.indexOf('  function calling(ch, state) {'), b = roster.indexOf('\n  }\n', a) + 4;
