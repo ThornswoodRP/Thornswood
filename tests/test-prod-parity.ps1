@@ -62,6 +62,7 @@ function Facts { $x = [ordered]@{
         @{ proto = 'udp'; address = '0.0.0.0'; port = 443; process = 'caddy' }, @{ proto = 'tcp'; address = '0.0.0.0'; port = 135; process = 'svchost' },
         @{ proto = 'tcp'; address = '::'; port = 445; process = 'System' }, @{ proto = 'udp'; address = '0.0.0.0'; port = 123; process = 'svchost' },
         @{ proto = 'udp'; address = '0.0.0.0'; port = 5353; process = 'svchost' }, @{ proto = 'udp'; address = '::'; port = 5355; process = 'svchost' },
+        @{ proto = 'tcp'; address = '::'; port = 44789; process = 'caddy' },
         # #10224: on the box's own addresses, as the box has them.
         @{ proto = 'tcp'; address = '203.0.113.5'; port = 139; process = 'System' }, @{ proto = 'udp'; address = '203.0.113.5'; port = 137; process = 'System' },
         @{ proto = 'udp'; address = '203.0.113.5'; port = 138; process = 'System' }, @{ proto = 'udp'; address = '203.0.113.5'; port = 3478; process = 'thornswood-turn' },
@@ -77,12 +78,12 @@ function Facts { $x = [ordered]@{
         @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') },
         @{ name = 'Thornswood Dev TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Main TURN'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Send Backups'; user = 'SYSTEM'; triggers = @('Event') },
-        @{ name = 'Thornswood Mongo'; user = 'LOCAL SERVICE'; triggers = @('Boot') })
+        @{ name = 'Thornswood Mongo'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Dev Signal'; user = 'LOCAL SERVICE'; triggers = @('Boot') })
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
     files = [ordered]@{
-        'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
+        'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-DevSignal\runtime\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile.signal'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
         'C:\Thornswood-Voice\voice-server.js' = (RepoSha 'voice/voice-server.js'); 'C:\Thornswood-Voice-Dev\voice-server.js' = (RepoSha 'voice/voice-server.js') }
     certStore = 'C:\Thornswood-Caddy\data'
     certs = @(@{ subject = 'CN=thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' },
@@ -385,7 +386,7 @@ try {
     # of the check in a repository of its own, with two commits: the one
     # deployed, and one after it that changes voice-server.js.
     $dr = Join-Path $scratch 'deployed-repo'
-    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'records/turn/relay-policy.json', 'scripts/deploy/Caddyfile', 'site/server.js', 'voice/voice-server.js') {
+    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'records/turn/relay-policy.json', 'scripts/deploy/Caddyfile', 'scripts/deploy/Caddyfile.signal', 'site/server.js', 'voice/voice-server.js') {
         $to = Join-Path $dr $rel; New-Item -ItemType Directory -Path (Split-Path -Parent $to) -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo $rel) -Destination $to
     }
