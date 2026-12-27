@@ -27,7 +27,7 @@ for (const server of ['dev', 'main']) {
     s = P.pickProfession(s, 'warrior', 'berserker').state;
     s.ranks.miner = 'expert'; s.work.miner = 13;
     s.ranks.berserker = 'master'; s.work.berserker = 17;
-    s.tree.might += 2; s.points = 7;
+    s.tree.might = 2; s.points = 7;
     C.writeState(actor, s, true);
   }
   [tester, staff, admin, other].forEach(seed);
@@ -52,17 +52,17 @@ for (const server of ['dev', 'main']) {
     !Object.hasOwn(state(tester).work, 'berserker') && !state(tester).panel.perks.includes('warlord'));
   yes(server + ': class progress, spent skill points and free points stay',
     state(tester).ranks.miner === 'expert' && state(tester).work.miner === 13 &&
-    state(tester).tree.might - state(tester).placed.might === 2 && state(tester).points === 7);
+    state(tester).tree.might === 2 && state(tester).points === 7);
   yes(server + ': crafting permission and panel book follow the new half',
     !P.canWork(state(tester), 'berserker', 'novice') && P.canWork(state(tester), 'hearthcook', 'novice') &&
     !P.canWork(state(tester), 'hearthcook', 'advanced') &&
     state(tester).panel.book.halves.some(h => h.key === 'hearthcook' && h.rank === 'novice'));
   yes(server + ': gear stays and a second starter kit is not handed out', JSON.stringify(w.row(tester).inventory) === inventory);
-  const firstTree = JSON.stringify(state(tester).tree), firstPlaced = JSON.stringify(state(tester).placed);
+  const firstTree = JSON.stringify(state(tester).tree);
   w.say(tester, '/setprofession smith platewright');
   w.say(tester, '/setprofession cook hearthcook');
-  yes(server + ': switching back does not stack allocation or free points',
-    JSON.stringify(state(tester).tree) === firstTree && JSON.stringify(state(tester).placed) === firstPlaced &&
+  yes(server + ': switching back does not stack free points',
+    JSON.stringify(state(tester).tree) === firstTree &&
     state(tester).points === 7 && JSON.stringify(w.row(tester).inventory) === inventory);
   yes(server + ': the successful action has a saved actor and target record',
     records().some(r => r.did === 'setprofession' && r.by === 1000 && r.who === 1000 && r.from === 'warrior' && r.to === 'cook'));
@@ -119,6 +119,8 @@ for (const server of ['dev', 'main']) {
   w.record(blessing, 'SPEL', { fields: [{ type: 'SPIT', data: blessingBytes }] });
   const spellId = name => w.idOf(P.SPELL_IDS[name]);
   const state = () => w.prop(actor, 'thornswoodCharacter');
+  // The emote powers (#4577) are on every character the atomic write touches.
+  const emotePowers = () => (C.EMOTE_POWERS || []).map(w.idOf);
   const snapshot = () => JSON.stringify([state(), w.spellsOf(actor)]);
   function seed(prof, choice, names, staff) {
     let s = P.pickClass(P.fresh(), 'miner').state;
@@ -136,7 +138,9 @@ for (const server of ['dev', 'main']) {
   yes(server + ': changing away preserves the whole learned book as history',
     state().spellHistory.spells.length === 4 && state().spellHistory.spells.includes('Firebolt'));
   yes(server + ': unavailable book spells leave the active book and engine together',
-    state().spells.known.length === 0 && JSON.stringify(w.spellsOf(actor)) === JSON.stringify([w.idOf(blessing)]));
+    state().spells.known.length === 0 &&
+    JSON.stringify(w.spellsOf(actor).slice().sort((a, b) => a - b)) ===
+    JSON.stringify([w.idOf(blessing)].concat(emotePowers()).sort((a, b) => a - b)));
   w.say(actor, '/setprofession mage destruction,restoration');
   yes(server + ': switching back restores only eligible novice historical spells',
     state().spells.known.includes('Flames') && state().spells.known.includes('Healing') &&

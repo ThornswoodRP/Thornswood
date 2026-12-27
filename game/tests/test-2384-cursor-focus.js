@@ -2,7 +2,8 @@
 //
 // Issue 2384. The front plugin's keepCursor lowered and raised browser focus
 // on every panel claim, and the J block did the same once after the game's
-// journal shut. Both answered a Cursor Menu that browser.setFocused had only
+// journal shut (that block went when the client took to keeping our keys from
+// the game's menus, test-our-key-menus.js). Both answered a Cursor Menu that browser.setFocused had only
 // queued (BrowserApiTilted.cpp in the fork), so they fired on the first
 // frame of every claim. The cursor is now kept in the fork (CursorFocus.h,
 // the Cursor Menu's close event). This checks they are gone from the plugin
@@ -26,13 +27,6 @@ yes('none of its counters or caps either', !/CURSOR_TRIES|CURSOR_AGAIN_MS|cursor
 yes('no "raised it again" log line, from keepCursor or the J block', !/raised it again/.test(src));
 yes('nowhere does the plugin lower focus and raise it straight back',
     !/setFocused\(false\);\s*(?:sp\.browser\.)?setFocused\(true\)/.test(src));
-
-const a = src.indexOf("sp.on('update', guard('journal after'");
-const b = a < 0 ? -1 : src.indexOf('\n  }));\n', a);
-const after = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
-yes('the J block\'s journal after watcher is still there', after !== null);
-yes('and it no longer touches focus', after !== null && !/setFocused/.test(after));
-yes('and it still measures the book going', after !== null && /was gone ' \+\s*since/.test(after));
 
 const tick = /applyFocus\(\);\n\s*\} catch \(e\) \{ \}/.test(src);
 yes('the tick ends at applyFocus, with no cursor call after it', tick);

@@ -127,15 +127,15 @@ class Copies(unittest.TestCase):
 
     def test_moderation_expiry_after_restart(self):
         live = self.folder / 'live.log'
-        dev = self.folder / 'dev.log'
+        site = self.folder / 'site.log'
         line = json.dumps(dict(at='2026-02-01T00:00:00Z', did='kick',
                                by=1, who=2, why='Routine review')) + '\n'
         live.write_text('', encoding='utf-8')
-        dev.write_text('', encoding='utf-8')
+        site.write_text('', encoding='utf-8')
         def add():
             live.write_text(line, encoding='utf-8')
-            dev.write_text(line, encoding='utf-8')
-        with patch.object(self.moderation, 'MODERATION_LOGS', [('live', str(live)), ('dev', str(dev))]), \
+            site.write_text(line, encoding='utf-8')
+        with patch.object(self.moderation, 'MODERATION_LOGS', [('live', str(live)), ('site', str(site))]), \
                 patch.object(self.moderation, 'MODERATION_POSTS', str(self.folder / 'moderation-posts.json'), create=True):
             self.run_watch(self.moderation, self.moderation.watch_moderation, add)
             self.assertEqual(set(self.room.posts), {1, 2, 3})
@@ -146,7 +146,7 @@ class Copies(unittest.TestCase):
             live.write_text('', encoding='utf-8')
             self.run_watch(self.moderation, self.moderation.watch_moderation)
             self.assertEqual(set(self.room.posts), {1, 3})
-            self.assertIn('dev server', self.room.posts[3])
+            self.assertIn('Staff on the site', self.room.posts[3])
 
 
     # ---- the copies made before #6803 (#4308) ----------------------------
@@ -264,6 +264,57 @@ class Copies(unittest.TestCase):
             self.assertIn(mid, self.room.messages)
         self.assertFalse(any(name.startswith('old:%s:%d' % (sources['reports'], mid))
                              for mid in h2 for name in self.index('report-posts.json')))
+
+    def test_new_unmarked_copy_and_wrong_channel_are_left_alone(self):
+        files = self.put_old([], dict(live=[], dev=[], site=[]))
+        text = self.reports.report_text(dict(id='old', kind='idea', title='Bridge'))
+        later = self.room.add(text)
+        del self.room.messages[later.id]
+        later.id = self.reports.OLD_COPY_END
+        self.room.messages[later.id] = later
+        outside = self.room.add(text)
+        outside.channel = Room(cid=93)
+        blank = self.room.add('')
+        self.run_both(files)
+        for message in (outside, later, blank):
+            self.assertIn(message.id, self.room.messages)
+        self.assertFalse((self.folder / 'report-copies-looked.json').exists())
+
+    def test_duplicate_renderings_do_not_expire_with_the_first_source(self):
+        row = dict(id='one', kind='idea', title='Bridge')
+        files = self.put_old([row, dict(row, id='two')], dict(live=[], dev=[], site=[]))
+        old = self.room.add(self.reports.report_text(row))
+        self.run_both(files)
+        self.assertFalse((self.folder / 'report-copies-looked.json').exists())
+        self.assertIn(old.id, self.room.messages)
+        self.put_old([dict(row, id='two')], dict(live=[], dev=[], site=[]))
+        self.run_both(files)
+        self.assertIn(old.id, self.room.messages)
+        self.put_old([], dict(live=[], dev=[], site=[]))
+        self.run_both(files)
+        self.assertNotIn(old.id, self.room.messages)
+
+    def test_dev_copies_expire_without_reposting_dev_actions(self):
+        action = dict(at='2026-10-01T00:00:00Z', did='kick', by=1, who=2,
+                      byName='Guide', whoName='Visitor', why='testing', **{'from': 'site'})
+        files = self.put_old([], dict(live=[], dev=[action], site=[]))
+        old = self.room.add(self.moderation.moderation_text('dev', action))
+        self.run_both(files)
+        self.assertEqual(set(self.room.messages), {1, old.id})
+        self.put_old([], dict(live=[], dev=[], site=[]))
+        self.run_both(files)
+        self.assertEqual(set(self.room.messages), {1})
+
+    def test_old_copies_survive_a_partial_or_damaged_log(self):
+        files = self.put_old([], dict(live=[], dev=[], site=[]))
+        old = self.room.add('**Staff on the live server:** A kicked B: lost')
+        for data in (b'{"did":"kick"', b'not json\n', b'null\n', b'\xff'):
+            files['live'].write_bytes(data)
+            self.run_both(files)
+            self.assertIn(old.id, self.room.messages)
+        files['live'].write_text('', encoding='utf-8')
+        self.run_both(files)
+        self.assertNotIn(old.id, self.room.messages)
 
     def test_old_copies_look_again_when_a_deletion_failed(self):
         source = self.folder / 'inbox.json'

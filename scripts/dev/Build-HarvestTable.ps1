@@ -426,6 +426,12 @@ $STATIONS_FILE = Join-Path $PSScriptRoot '..\..\game\data\stations.json'
 # A name in this list that no plugin in the build carries is a failure and
 # stops the run, because a record that has been renamed out from under this is
 # exactly the quiet way the fisher would lose half their work again.
+#
+# THE LAST FOUR ARE THE FREE CREATION CLUB FISHING PLUGIN'S (#9902), in the
+# load order since 22 December 2026: the brook bass that swim in the rivers
+# (288 placed), the juvenile mudcrabs on the shores (67) and the tripod
+# spiderfish in the cave water (118). By the food rule the two fish were a
+# Farmer's crops and the mudcrab a Gatherer's herb until they were named here.
 $FISH_BY_EDITOR_ID = @(
     'FXAmbWaterSalmon01A', 'FXAmbWaterSalmon01B', 'FXAmbWaterSalmon02A', 'FXAmbWaterSalmon02B',
     'DeadSalmon01', 'DeadSalmon02', 'DeadSalmon01NoNail', 'DeadSalmon02NoNail',
@@ -435,7 +441,9 @@ $FISH_BY_EDITOR_ID = @(
     'OR_Clam',
     'ThornswoodFishHistcarp', 'ThornswoodFishRiverBetty',
     'ThornswoodFishSlaughterfishScales', 'ThornswoodFishSilversidePerch',
-    'ThornswoodFishCyrodilicSpadetail', 'ThornswoodFishAbeceanLongfin'
+    'ThornswoodFishCyrodilicSpadetail', 'ThornswoodFishAbeceanLongfin',
+    'ccBGSSSE001_BucketfishFlora01A', 'ccBGSSSE001_BucketfishFlora01B',
+    'ccBGSSSE001_JuvenileMudcrabFlora', 'ccBGSSSE001_TripodfishFlora'
 )
 #
 # FISH_NOT_A_CATCH: the ones in that list that are water produce and still are
@@ -464,6 +472,10 @@ $FISH_NOT_A_CATCH = @('OR_Clam')
 # and the small pearls are on Solstheim; the pearls are under the water there;
 # the slaughterfish egg nest sits underwater in water that has slaughterfish in
 # it, which is the one record here that can kill somebody working it.
+#
+# The brook bass are a river's plain fish, as the salmon are. The juvenile
+# mudcrab stands beside grown ones, and the tripod spiderfish is a rare fish off
+# the line (FISHING_CATCHES in the gamemode) and swims in caves and Blackreach.
 $FISH_RANK_BY_EDITOR_ID = @{
     'FXAmbWaterSalmon01A'    = 'novice'
     'FXAmbWaterSalmon01B'    = 'novice'
@@ -486,6 +498,10 @@ $FISH_RANK_BY_EDITOR_ID = @{
     'ThornswoodFishSilversidePerch' = 'expert'
     'ThornswoodFishCyrodilicSpadetail' = 'expert'
     'ThornswoodFishAbeceanLongfin' = 'master'
+    'ccBGSSSE001_BucketfishFlora01A' = 'novice'
+    'ccBGSSSE001_BucketfishFlora01B' = 'novice'
+    'ccBGSSSE001_JuvenileMudcrabFlora' = 'advanced'
+    'ccBGSSSE001_TripodfishFlora' = 'expert'
 }
 #
 # ------------------------------------------------------ the food knobs ------

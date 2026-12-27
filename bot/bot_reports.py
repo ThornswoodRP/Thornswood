@@ -4,6 +4,7 @@ What people send in on the site's public report page.
 Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
+import datetime
 import hashlib
 import json
 import os
@@ -267,18 +268,33 @@ def _old_report_matches(content, row):
             and (not names or any(name in lines[0] for name in names)))
 
 
-def old_report_key(rows):
-    """The copy_key of the row a report copy is of, or None (#4308)."""
-    rows = [r for r in rows if isinstance(r, dict) and r.get('id')]
+def old_copy_key(rows, render, matches):
+    """Prefer exact text, then historical wording. A tie cannot prove expiry."""
+    exact = {}
+    for key, row in rows:
+        text = render(row)
+        if text:
+            exact.setdefault(text, set()).add(key)
 
     def key(content):
-        for loose in (False, True):
-            for row in rows:
-                if (_old_report_matches(content, row) if loose
-                        else content == report_text(row)[:1900]):
-                    return copy_key(str(row['id']))
-        return None
+        found = exact.get(content)
+        if not found:
+            found = {k for k, row in rows if matches(content, row)}
+        if len(found) > 1:
+            raise ValueError('ambiguous staff copy')
+        return next(iter(found), None)
     return key
+
+
+def old_report_key(rows):
+    return old_copy_key([(copy_key(str(r['id'])), r) for r in rows if isinstance(r, dict) and r.get('id')],
+                        lambda row: report_text(row)[:1900], _old_report_matches)
+
+
+# The first receipt-bearing source merged at this instant. A newer bot
+# message without a receipt is never evidence that a legacy row expired.
+OLD_COPY_END = discord.utils.time_snowflake(
+    datetime.datetime(2026, 11, 25, 9, 53, 11, tzinfo=datetime.timezone.utc))
 
 
 def copies_looked(path):
@@ -310,7 +326,7 @@ async def look_for_old_copies(path, state, wanted, client, *, what, channel_gett
     """
     ch = (channel_getter or _trouble_channel)()
     bot_id = getattr(getattr(client, 'user', None), 'id', None)
-    if ch is None or bot_id is None:
+    if ch is None or type(bot_id) is not int or bot_id <= 0:
         log('staff copies: no staff channel, so the old %s copies were not looked for' % what)
         return 0, 0, 1
     known = {post['message'] for posts in state.values() for post in posts.values()
@@ -322,15 +338,31 @@ async def look_for_old_copies(path, state, wanted, client, *, what, channel_gett
             if getattr(getattr(m, 'author', None), 'id', None) != bot_id:
                 continue
             content = str(getattr(m, 'content', '') or '')
+            if m.id >= OLD_COPY_END or getattr(getattr(m, 'channel', None), 'id', None) != ch.id:
+                continue
             if mark in content or m.id in known:
                 continue  # A copy since #6803: its receipt owns it.
+            if not content.strip():
+                # Without message content access, history can look empty.
+                if not getattr(m, 'embeds', None) and not getattr(m, 'attachments', None):
+                    failed += 1
+                continue
             source = key = None
             for name, is_copy, key_of in wanted:
                 if is_copy(content):
-                    source, key = name, key_of(content)
+                    if content.rstrip().endswith('**') and '\n' not in content:
+                        failed += 1
+                        break
+                    try:
+                        source, key = name, key_of(content)
+                    except ValueError:
+                        failed += 1
+                        log('staff copies: could not match old %s copy %s uniquely' % (what, m.id))
                     break
             else:
                 others += 1
+                continue
+            if source is None:
                 continue
             if key is not None:
                 state['old:%s:%d' % (source, m.id)] = {key: {'channel': ch.id, 'message': m.id}}
@@ -369,6 +401,7 @@ async def forget_old_copies(state, source, present, client):
         if await forget_copies(state, name, present, client):
             changed = True
     return changed
+
 
 def report_text(row):
     """

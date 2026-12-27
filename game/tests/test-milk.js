@@ -12,6 +12,7 @@
 // Read only against game/gamemode.js.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const BOM = new RegExp('^' + String.fromCharCode(0xFEFF));
@@ -134,7 +135,7 @@ function world(opts) {
   };
   const creditWork = function (actorId, key) { rec.credited.push(key); return o.rankLine || null; };
   const putBack = function () { };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key === 'baseDesc') {
         if (!Object.prototype.hasOwnProperty.call(bases, id)) { throw new Error('no such reference'); }
@@ -145,7 +146,7 @@ function world(opts) {
       return null;
     },
     getDescFromId: function () { return null; }
-  };
+  });
   const tag = function (name) {
     return function () { rec.branch.push(name); return 'answered by ' + name; };
   };
@@ -158,7 +159,7 @@ function world(opts) {
   };
   const names = ['classGate', 'addItem', 'creditWork', 'putBack', 'Date', 'benchGate',
     'notify', 'say', 'globalThis', 'mp', 'kindIsContainer', 'STATIONS', 'mineSalt',
-    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'bless', 'isCrop',
+    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop',
     'farmActivate', 'isFish', 'fish', 'isGame', 'game', 'isChickenNest', 'collectEgg',
     'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'log', 'ITEMS', 'floraHanded', 'isChurn', 'churn', 'isHive', 'hive',
@@ -166,6 +167,10 @@ function world(opts) {
   const body = "'use strict';\n" + 'function economyGathered() { }\n' +
     // At the thing pressed: test-4795-gather-reach.js holds the reach (#4795).
     'function withinResourceReach() { return true; }\n' +
+    // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+    'function idOf() { return 0; }\n' +
+    // Nothing here is a sawmill's log pile (#9519).
+    'function isSawmill() { return false; }\nfunction sawLog() { return null; }\n' +
     [parts.coolBlock, parts.waitLine, parts.cowsLine,
      parts.waitWord, parts.isMilkCow, parts.milk].filter(Boolean).join('\n') + '\n' +
     'const onActivate = ' + (parts.handler || 'null') + ';\n' +
@@ -181,7 +186,7 @@ function world(opts) {
       function () { },
       {},
       mp, never, {},
-      tag('mineSalt'), tag('burnCharcoal'), never, tag('chopWood'), {}, tag('bless'),
+      tag('mineSalt'), tag('burnCharcoal'), never, tag('chopWood'), {}, {}, tag('bless'),
       never, tag('farmActivate'),
       never, tag('fish'), never, tag('game'),
       never, function () { return null; },

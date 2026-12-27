@@ -62,7 +62,9 @@ $bad = @()
 foreach ($t in @(if ($rec) { $rec.tokens })) {
     $ok = ('' + $t.name) -and ('' + $t.where) -and ('' + $t.replace)
     $x = $t.expires
-    if ($null -eq $x) { $ok = $ok -and ('' + $t.read_at) }
+    # read_at is who reads it and where, one clause: the alert puts it in
+    # brackets after the name (#8333).
+    if ($null -eq $x) { $ok = $ok -and ('' + $t.read_at) -and ('' + $t.read_at) -notmatch '\.\s+\S' }
     elseif (('' + $x) -in @('never', 'each run')) { $ok = $ok -and ('' + $t.why) }
     else { $ok = $ok -and ('' + $x) -match '^\d{4}-\d{2}-\d{2}$' }
     if (-not $ok) { $bad += ('' + $t.name) }
@@ -108,7 +110,11 @@ Yes ('W5 a date 14 days off is wrong and names it (' + $r.Why + ')') ($r.Bad -an
 $r = Run @((Tok 'A' '2026-11-01'))
 Yes ('W6 a date gone by is wrong and says so (' + $r.Why + ')') ($r.Bad -and $r.Why -match 'ran out')
 $r = Run @((Tok 'A' $null 'Patrick, at a page'))
-Yes ('W7 a date not written is wrong and says who reads it (' + $r.Why + ')') ($r.Bad -and $r.Why -match 'no end date written' -and $r.Why -match 'Patrick, at a page')
+Yes ('W7 a date not written is wrong and says who reads it (' + $r.Why + ')') ($r.Bad -and $r.Why -match 'no end date written' -and $r.Why -match '\(to be read by Patrick, at a page\)$')
+# #8333: a read_at of two clauses was put in a sentence of its own and read
+# 'Patrick, on Nexus's page ... #6073 did not read it reads it'.
+$r = Run @((Tok 'A' $null 'Patrick, at a page: whether it shows a date. Nobody read it.'))
+Yes ('W9 whatever read_at holds stays in its brackets, and no word is added after it (' + $r.Why + ')') ($r.Bad -and $r.Why -match '\(to be read by Patrick, at a page: whether it shows a date\. Nobody read it\)$' -and $r.Why -notmatch 'reads it')
 $s3 = @{} + $S; $s3.Tokens = @(); $s3.TokenError = 'records/access-expiry.json will not parse'
 $r = $null; try { $r = Check-Tokens $s3 } catch { $r = @{} }
 Yes ('W8 a record that will not parse could not be checked, never fine (' + $r.Why + ')') ($r.Unknown -and -not $r.Bad)

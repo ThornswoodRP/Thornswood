@@ -1,6 +1,7 @@
 'use strict';
 // Exercise real needs settlement and eligibility, not filled replacement bars.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../gamemode/needs.ts'),'utf8');
 let checks=0;
 function test(name,run){run();checks++;console.log('PASS  '+name);}
@@ -10,13 +11,13 @@ function setup(){
   const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
   const ctx={console:{log:()=>{}},Date:{now:()=>now},Math,Number,Object,String,Array,JSON,isFinite,
     setInterval:()=>0,clearInterval:()=>{},guard:(_,fn)=>fn,notify:(_,line)=>said.push(line),say:()=>{},
-    mp:{makeProperty:()=>{},get:(id,key)=>{
+    mp:standInEngine({makeProperty:()=>{},get:(id,key)=>{
       if(id===0&&key==='onlinePlayers')return [10];
       if(key==='isGodMode')return god;
       if(key==='thornswoodNeeds')return clone(store.get(id));
       if(key==='worldOrCellDesc')return '3c:Skyrim.esm';
       return undefined;
-    },set:(id,key,value)=>{if(failWrite)throw Error('save refused');if(key==='thornswoodNeeds')store.set(id,clone(value));}}
+    },set:(id,key,value)=>{if(failWrite)throw Error('save refused');if(key==='thornswoodNeeds')store.set(id,clone(value));}})
   };
   vm.createContext(ctx);vm.runInContext(source,ctx);
   const api=ctx.__thornswoodNeeds;
@@ -61,7 +62,7 @@ test('failed clear effects writes report failure and preserve the stored source'
 test('a refused pause-clock save is observable and preserves the saved meters',()=>{
   const r=setup(),before=JSON.stringify(r.store.get(10));
   r.god(true);r.advance(60000);r.fail(true);
-  assert.throws(()=>r.api.settle(10),/paused needs clock.*saved/i);
+  assert.throws(()=>r.api.settle(10),e=>e.notSaved===true&&/were not saved: save refused/.test(e.message));
   assert.equal(JSON.stringify(r.store.get(10)),before);
 });
 console.log(checks+' needs checks passed');

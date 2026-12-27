@@ -22,7 +22,7 @@ const prop=()=>w.box().__thornswoodProperty,doc=()=>w.readPrivate('property.json
 function move(actor,h='windhelm'){const p=site(h);w.moveTo(actor,p.cell,p.pos);}
 function wire(h,n,at){return '/board-unpin-v1 '+JSON.stringify([h,n,at]);}
 function say(actor,line){w.say(actor,line);w.run(2100);}
-function pageWire(n){const p=makePage();for(const f of ['bridge','board'])p.run(f,fs.readFileSync(path.join(root,'game/ui/thornswood-'+f+'.js'),'utf8'));p.win.thornswoodBoard.setData(w.box().__thornswoodSocial.view(a));p.win.thornswoodBoard.open();const button=p.doc.querySelectorAll('[data-do="unpin"]').find(x=>x.getAttribute('data-n')===String(n));button.click();button.click();return p.sent.at(-1)||'';}
+function pageWire(n){const p=makePage();for(const f of ['bridge','board'])p.run(f,fs.readFileSync(path.join(root,'game/ui/thornswood-'+f+'.js'),'utf8'));p.win.thornswoodBoard.setData(w.box().__thornswoodSocial.view(a));p.win.thornswoodBoard.open();p.doc.querySelector('[data-read="w'+n+'"]').click();const button=p.doc.querySelector('[data-do="unpin"]');button.click();button.click();return p.sent.at(-1)||'';}
 function queued(line,change){const run=w.run;w.run=()=>{};try{w.say(a,line);}finally{w.run=run;}change();w.run(2100);}
 actors.forEach(x=>move(x));
 function firstWire(){return pageWire(1);}

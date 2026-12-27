@@ -68,7 +68,7 @@ if ($Channel -eq 'main') {
 }
 
 # MAIN'S HISTORY AND THE RELEASE TAGS (#5133). The gate's checkout is one
-# commit of main with no tags (GateBroker.ps1, Update-Checkout), and Ship
+# commit of main with no tags (GateBroker.ps1, Set-Checkout), and Ship
 # reads history in two places: the dev feed's DEV marks (Dev-News.ps1) prove
 # a note's commit is in main's release through git and the release/dev tags,
 # and with neither every note keeps its mark (31 Oct 2026: after main

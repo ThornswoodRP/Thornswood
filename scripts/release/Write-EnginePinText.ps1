@@ -16,6 +16,9 @@
 
   Which engine main runs is read from the page as it is ("Main remains on")
   unless -MainCommit says it: a pin move does not change what main runs.
+  engine-pin.yml passes it, read from the Release Main runs
+  (EnginePin.ps1, Get-EngineMainRuns), at every pin and after every
+  promotion (#6464), so nobody types it.
 
   Exit 0: written, or with -Check every block matches. 1: a block differs
   (-Check) or the records do not name one engine; the lines say which.
@@ -25,8 +28,8 @@
   After a pin move: the blocks written from the records.
 
 .EXAMPLE
-  pwsh scripts/release/Write-EnginePinText.ps1 -MainCommit <the commit main's release carries>
-  After a main Ship that carried a new engine.
+  pwsh scripts/release/Write-EnginePinText.ps1 -MainCommit <the engine of the Release Main runs>
+  What Update-EnginePin.ps1 and Update-EngineNotice.ps1 run for engine-pin.yml.
 #>
 [CmdletBinding()]
 param(

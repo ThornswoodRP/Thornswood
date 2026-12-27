@@ -282,12 +282,12 @@ yes('S4 and a form a Gamemaster sends back anyway is refused, no ticket made',
     not G.text_channels[0].made and i.response.said
     and 'You hold a staff role' in i.response.said[0][0])
 for h in bot.OFFICE_TOWNS:
-    G.give(Person(500 + len(G.roles), 'J'), 'Jarl of ' + h, 600 + len(G.roles))
+    G.give(Person(500 + len(G.roles), 'J'), bot.jarl_role(h), 600 + len(G.roles))
 i = pick(G, plain, 'jarl')
 yes('S4 with every Jarl seat held, Apply: Jarl says so and opens nothing',
     i.response.modal is None and i.response.said[0][0] == bot.NO_OPEN_HOLD)
 for r in G.roles:
-    if r.name.startswith('Jarl of ') and r.name != 'Jarl of Whiterun':
+    if r.name in [bot.jarl_role(h) for h in bot.OFFICE_TOWNS] and r.name != 'Jarl of Whiterun':
         r.members = []
 
 # ------------------------------------------------------------------ S5 --

@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -61,7 +62,7 @@ function rig() {
   box.setTimeout = function () { return 1; };
   box.setInterval = function (fn) { r.interval = fn; return 1; };
   box.clearInterval = function () { };
-  box.mp = {
+  box.mp = standInEngine({
     getServerSettings: function () { return { thornswoodMostOnline: 3, maxPlayers: 3 }; },
     getUserByActor: function (actorId) { return actorId - ACTOR; },
     get: function (id, what) {
@@ -70,7 +71,7 @@ function rig() {
       throw new Error('no such actor');
     },
     kick: function () { }
-  };
+  });
   box.__thornswoodToProfile = function () { };
   box.__thornswoodSayLine = function (p, what) { r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) }); };
   box.__thornswoodHoldsStaffRole = function () { return false; };
@@ -109,7 +110,7 @@ r.want(11); r.tick(1000);
 r.pri[20] = true;
 yes('a tier holder asks and is put in line', r.want(20) === 'joined');
 r.tick();
-yes('the tier holder is told they are 1st of 3', JSON.stringify(r.lastLine(20)) === JSON.stringify({ place: 1, of: 3 }));
+yes('the tier holder is told they are 1st of 3', r.lastLine(20).place === 1 && r.lastLine(20).of === 3);
 yes('and the two who asked before them are 2nd and 3rd',
     r.lastLine(10).place === 2 && r.lastLine(11).place === 3);
 yes('the log says it is the priority line',

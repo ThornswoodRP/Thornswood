@@ -1,5 +1,5 @@
 {
-  "why": "When each token the automation holds stops working, by name and place, never by value (#4175). expires is a date (YYYY-MM-DD, the issuer's own), 'never' or 'each run', each with why; or null when nobody has read it yet, with read_at saying who reads it and where. scripts/vps/Watch-Outside.ps1's tokens check reads this file once a day and tells #staff-updates when a date is 14 days off or less, gone by, or not written. A token is added here in the pull request that starts using it, and taken out in the one that stops; tests/test-4175-access-expiry.ps1 fails while a secret a workflow here names has no entry. The issuer dates and what is in use were read by Patrick on 6 Dec 2026 (#6073). Named access, not token, because scripts/dev/Check-Secrets.ps1 takes a file named for a token for a credential.",
+  "why": "When each token the automation holds stops working, by name and place, never by value (#4175). expires is a date (YYYY-MM-DD, the issuer's own), 'never' or 'each run', each with why; or null when nobody has read it yet, with read_at saying who reads it and where, in one clause, which the alert puts in brackets after the name (#8333). scripts/vps/Watch-Outside.ps1's tokens check reads this file once a day and tells #staff-updates when a date is 14 days off or less, gone by, or not written. A token is added here in the pull request that starts using it, and taken out in the one that stops; tests/test-4175-access-expiry.ps1 fails while a secret a workflow here names has no entry. The issuer dates and what is in use were read by Patrick on 6 Dec 2026 (#6073). Named access, not token, because scripts/dev/Check-Secrets.ps1 takes a file named for a token for a credential.",
   "tokens": [
     {
       "name": "THORNSWOOD_PIN_WAKE",
@@ -45,9 +45,9 @@
     },
     {
       "name": "NEXUS_API_KEY",
-      "where": "the desk environment of Thornswood, main only, and %LOCALAPPDATA%\\Thornswood\\Nexus\\api-key.txt on One: Patrick's personal Nexus Mods API key",
-      "expires": null,
-      "read_at": "Patrick, on Nexus's API keys page (https://www.nexusmods.com/settings/api-keys): whether it shows an end date for the Personal API Key. #6073 did not read it",
+      "where": "the desk environment of Thornswood, main only: Patrick's personal Nexus Mods API key. One's copy, %LOCALAPPDATA%\\Thornswood\\Nexus\\api-key.txt, was not there on 7 Dec 2026 (#8334)",
+      "expires": "never",
+      "why": "a Nexus personal API key has no end date; it works until it is refreshed or revoked on the API keys page. Nexus's API documentation (api.nexusmods.com, published on SwaggerHub) names no end for it and says it is refreshed by hand on that page, and its validate answer (/v1/users/validate.json, IValidateKeyResponse in Nexus's own node-nexus-api) carries the account and no end date (#8333)",
       "replace": "Patrick, at https://www.nexusmods.com/settings/api-keys, then Set-NexusKey.ps1 on One and Set-NexusKey.ps1 -ToEnvironment desk"
     },
     {

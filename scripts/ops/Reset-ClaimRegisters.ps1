@@ -71,6 +71,8 @@ try {
     # Leave automatic restarts disabled if a crash interrupts the two-file update.
     Disable-ScheduledTask -TaskName $task -TaskPath '\' | Out-Null
     $disabled = $true
+    # Every save written first (#9056), so nothing of the world is half written.
+    foreach ($l in @(Request-ThornswoodSavedStop $held $root)) { Write-Host $l }
     Stop-ScheduledTask -TaskName $task -TaskPath '\'
     $still = @(Stop-ThornswoodProcessHeld $held)
     if ($still.Count -or @(Get-ServerPids).Count) { throw 'The game process did not exit. The registers were untouched.' }

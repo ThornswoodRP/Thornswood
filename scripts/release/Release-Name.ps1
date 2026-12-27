@@ -405,7 +405,7 @@ function Add-ReleaseTag([string]$RepoDir, [string]$VersionFile, [string]$Publish
             }
             & $setRef -Tag $o.Tag -Commit $o.Commit -MessageFile $msgFile
             $rc = $LASTEXITCODE
-            if ($rc -eq 2) { $o.Why = "GitHub was asked to make $($o.Tag) and its run had not ended; it still makes the tag, and the line above reads its answer"; return $o }
+            if ($rc -eq 2) { $o.Why = "GitHub was asked to make $($o.Tag), but the outcome is not confirmed; see the run details above"; return $o }
             if ($rc -ne 0) {
                 $o.Why = "GitHub did not put $($o.Tag) on (Set-Ref.ps1 exit $rc); the lines above say why"
                 $o.PutRight = $again

@@ -6,7 +6,8 @@
 # harnesses (tests/test-staff-commands.js, tests/test-help-report.js) run in
 # a cloud thread the way they run on One and in the nightly (#3055); and,
 # as the hook, the session's git identity, so its commits are Patrick's and
-# not Claude's (#5231, below), and the newest content build (#5191, below).
+# not Claude's (#5231, below), the merge guard on gh (Thornswood-Ops #446,
+# below), and the newest content build (#5191, below).
 #
 # WHY IT IS RUN THIS WAY
 #
@@ -116,6 +117,19 @@ if [ "$register" = 0 ]; then
   fi
 fi
 
+# The merge guard (Thornswood-Ops #446): scripts/dev/cloud-bin/gh stands in
+# front of gh, and a merge call through it first has bot/closing_words.py
+# refuse a pull request whose title, body or commits would close another
+# repository's issue or pull request, or a pull request of its own. Thornswood-Ops
+# is private on GitHub Free, which keeps no rulesets and no required checks,
+# so a cloud thread's merge call is the only place such a merge can be
+# stopped. That folder goes first on PATH through the session's environment
+# file, as the identity above does, and only once however often it is read.
+if [ "$register" = 0 ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  bin="$repo/scripts/dev/cloud-bin"
+  printf 'case ":$PATH:" in *":%s:"*) ;; *) export PATH="%s:$PATH" ;; esac\n' "$bin" "$bin" >> "$CLAUDE_ENV_FILE"
+  echo "This session's merge calls check their closing words first (Thornswood-Ops #446)."
+fi
 # The pre-push hook (#5291): the parse and writing checks the build check
 # makes, run on the commit being pushed before it leaves the container
 # (.githooks/pre-push, scripts/dev/Check-Push.ps1). A clone's hooks folder is
@@ -141,7 +155,17 @@ if [ "$register" = 0 ]; then
   if ! command -v pwsh >/dev/null; then
     echo "Setup-CloudSession.sh: no pwsh here, so the content build was not laid and the harnesses that read a table will say it is missing (#5191)." >&2
   elif out="$(cd "$repo" && pwsh -NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest 2>&1)"; then
-    echo "The newest content build is laid over this clone ($(printf '%s\n' "$out" | grep -oE '^(SAME|OTHER) KEY' | head -n 1))."
+    key="$(printf '%s\n' "$out" | grep -oE '^(SAME|OTHER) KEY' | head -n 1)"
+    # Over a build of other inputs, the tables that need no game are built
+    # from this clone's own sources, as the gate's shares build them (#9629).
+    if [ "$key" != "OTHER KEY" ]; then
+      echo "The newest content build is laid over this clone ($key)."
+    elif built="$(cd "$repo" && pwsh -NoProfile -File scripts/release/Rebuild-RunnerTables.ps1 2>&1)"; then
+      echo "The newest content build is laid over this clone ($key), and the tables that need no game are built from the clone (#9629)."
+    else
+      printf '%s\n' "$built" | tail -n 5 >&2
+      echo "Setup-CloudSession.sh: the newest content build is laid over this clone ($key), but Rebuild-RunnerTables.ps1 could not build the tables that need no game from it (above), so those are still the build's (#9629)." >&2
+    fi
   else
     printf '%s\n' "$out" | tail -n 5 >&2
     echo "Setup-CloudSession.sh: Get-ContentBuild.ps1 -Newest could not lay the content build (above), so the harnesses that read a table will say it is missing (#5191)." >&2

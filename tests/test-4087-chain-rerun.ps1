@@ -16,7 +16,9 @@
   then settles, and changes it every time. Since #5191 the recipe build reads
   game\data\recost.json back as well, which Build-Recost.py writes, so a
   fourth chain has a reader of two files and a writer of each, both changing
-  once: each file may change once, and the chain runs again for each. Needs
+  once: each file may change once, and the chain runs again for each.
+  -Through (#7190) ends the chain with the step it names, and a name that is
+  no step runs nothing. Needs
   node and python on the path, as the script does; prints SKIP without them.
   No network.
 #>
@@ -102,9 +104,9 @@ function New-Sandbox([string]$mode, [string]$cut, [string]$withChain = $chain) {
     [void][IO.Directory]::CreateDirectory((Join-Path $root 'game/content'))
     return $root
 }
-function Invoke-Chain([string]$root) {
+function Invoke-Chain([string]$root, [string[]]$More = @()) {
     $shell = (Get-Process -Id $PID).Path
-    $out = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/mods/Rebuild-ContentTables.ps1') 2>&1 | Out-String
+    $out = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/mods/Rebuild-ContentTables.ps1') @More 2>&1 | Out-String
     $code = $LASTEXITCODE
     $ran = @()
     $logFile = Join-Path $root 'run.log'
@@ -174,6 +176,21 @@ try {
     Yes 'and says which file sent it back each time' (
         $r.Out -match 'CostWriter\.js changed docs/systems/cost\.json' -and $r.Out -match 'Writer\.js changed docs/systems/cut\.json')
 
+    # Part of the chain (#7190): Build-ContentOnBox.ps1 -Stations -Branch runs
+    # it as far as the Last plugin.
+    $e = New-Sandbox 'settle' "old`n"
+    $roots += $e
+    $r = Invoke-Chain $e @('-Through', 'scripts/dev/Between.js')
+    Yes ("-Through runs the steps up to and with the one it names, and none after it (ran {0})" -f $r.Ran) ($r.Code -eq 0 -and $r.Ran -eq 'reader,between')
+    $e2 = New-Sandbox 'settle' "old`n"
+    $roots += $e2
+    $r = Invoke-Chain $e2 @('-Through', 'scripts/dev/Writer.js')
+    Yes ("-Through a step that sends the chain back still ends with that step (ran {0})" -f $r.Ran) ($r.Code -eq 0 -and $r.Ran -eq 'reader,between,writer,reader,between,writer')
+    $e3 = New-Sandbox 'same' "kept`n"
+    $roots += $e3
+    $r = Invoke-Chain $e3 @('-Through', 'scripts/dev/Nowhere.js')
+    Yes '-Through a name that is no step stops before any builder' ($r.Code -ne 0 -and $r.Ran -eq '' -and $r.Out -match 'Nowhere\.js')
+
     # The chain as the repository has it: the recipe build reads the cut file
     # back and Write-CutItems.js writes it later, so a run reaches the rerun.
     $real = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json
@@ -183,6 +200,7 @@ try {
         if (@($real.steps[$i].writes) -contains 'game/data/cut-items.json' -and $real.steps[$i].tool -eq 'scripts/dev/Write-CutItems.js') { $writerAt = $i }
     }
     Yes 'content-tables.json has the recipe build read cut-items.json back before Write-CutItems.js writes it' ($readerAt -ge 0 -and $writerAt -gt $readerAt -and $real.steps[$readerAt].tool -eq 'scripts/dev/Build-RecipeTable.ps1')
+    Yes 'and it has the Build-LastPlugin.py step a branch''s stations run it through (#7190)' (@($real.steps | Where-Object { $_.tool -eq 'scripts/mods/Build-LastPlugin.py' }).Count -eq 1)
     $writesKept = @($real.steps | Where-Object { $_.tool -eq 'scripts/dev/Write-CutItems.js' } | ForEach-Object { @($_.writes) })
     Yes 'and Write-CutItems.js names cut-kept.json among what it writes' ($writesKept -contains 'game/data/cut-kept.json')
     $recostAt = -1

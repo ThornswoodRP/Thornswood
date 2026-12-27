@@ -23,12 +23,16 @@ namespace Thornswood
     /// Chromium processing, so what is applied now is whatever this PC's
     /// Windows and microphone driver apply to a communications stream:
     /// Windows 11's Voice Clarity on the PCs that have it, a headset's own
-    /// processing, or none.
+    /// processing, or none. Somebody who turns the noise filter off in the
+    /// game's Settings gets the same stream opened raw, without any of it,
+    /// on a microphone that can do that.
     ///
-    /// The same stream would have Windows lower every other sound while
-    /// voice is open (the Communications tab's "reduce other sounds"), the
-    /// game's included. The session opts out of that (SetDuckingPreference):
-    /// the page's browser never ducked the game, and nobody asked for it.
+    /// Windows lowers every other sound for a call (the Communications
+    /// tab's "reduce other sounds") when a program plays through a
+    /// communications stream. Voice doesn't: the microphone's stream lowers
+    /// nothing (measured on Windows 11, 23 Dec 2026, #10194), and what people
+    /// say is played on an ordinary stream. Give the speakers' stream that
+    /// category and Windows turns the game down.
     ///
     /// When a device goes away or the user changes the Windows default,
     /// the worker opens the device for that role. The active stream stays in use until the
@@ -42,6 +46,11 @@ namespace Thornswood
         readonly ManualResetEvent stopping = new ManualResetEvent(false);
         volatile bool stop;
         Thread mic, speakers;
+        // The microphone chosen or its filter turned on or off, for the
+        // worker that has it open and for the one that could open none.
+        volatile DefaultEndpointChanges capturing;
+        readonly AutoResetEvent chosen = new AutoResetEvent(false);
+        volatile bool filter = true;
 
         /// <summary>One 20 ms frame from the microphone, mono, on the microphone's thread.</summary>
         public Action<float[]> OnFrame = delegate { };
@@ -65,6 +74,25 @@ namespace Thornswood
             }
         }
 
+        /// <summary>The microphone in the settings is another one: open it now.</summary>
+        public void MicrophoneChosen()
+        {
+            lock (lifecycle)
+            {
+                if (stop) return;
+                capturing?.Chosen(VoiceCom.eCapture);
+                chosen.Set();
+            }
+        }
+
+        /// <summary>Windows' voice processing on the microphone, on or off.</summary>
+        public void Filter(bool on)
+        {
+            if (filter == on) return;
+            filter = on;
+            MicrophoneChosen();
+        }
+
         static Thread StartWorker(ThreadStart work, string name)
         {
             var worker = new Thread(work) { IsBackground = true, Name = name };
@@ -82,6 +110,7 @@ namespace Thornswood
                 mic?.Join();
                 speakers?.Join();
                 stopping.Dispose();
+                chosen.Dispose();
             }
         }
 
@@ -105,7 +134,19 @@ namespace Thornswood
             return AvSetMmThreadCharacteristicsW("Pro Audio", ref index);
         }
 
-        void Capture() { RunAudio(VoiceCom.eCapture); }
+        // Where no microphone would open, the thread waits for the person to
+        // choose another. The choice is read after the reset, so one made
+        // while the last was failing is not lost.
+        void Capture()
+        {
+            WaitHandle[] signals = { stopping, chosen };
+            do
+            {
+                chosen.Reset();
+                RunAudio(VoiceCom.eCapture);
+            }
+            while (!stop && WaitHandle.WaitAny(signals) == 1);
+        }
         void Playback() { RunAudio(VoiceCom.eRender); }
 
         void RunAudio(int flow)
@@ -152,8 +193,10 @@ namespace Thornswood
 
             try
             {
-                using var watcher = WatchDefaults(enumerator, label);
-                return VoiceEndpointWorker.Run(flow, stopping, watcher?.Changes,
+                var changes = new DefaultEndpointChanges();
+                if (flow == VoiceCom.eCapture) capturing = changes;
+                using var watcher = WatchDefaults(enumerator, changes, label);
+                return VoiceEndpointWorker.Run(flow, stopping, changes,
                     () => ChooseEndpoint(enumerator, flow), error =>
                     {
                         if (error != 0)
@@ -163,9 +206,9 @@ namespace Thornswood
             finally { VoiceCom.Release(enumerator); }
         }
 
-        VoiceDefaultDevices WatchDefaults(VoiceCom.IMMDeviceEnumerator enumerator, string label)
+        VoiceDefaultDevices WatchDefaults(VoiceCom.IMMDeviceEnumerator enumerator, DefaultEndpointChanges changes, string label)
         {
-            try { return new VoiceDefaultDevices(enumerator); }
+            try { return new VoiceDefaultDevices(enumerator, changes); }
             catch (COMException ex)
             {
                 OnEvent("log", "Windows could not watch the default " + label + " (0x" + ex.ErrorCode.ToString("X8") + ")");
@@ -190,7 +233,8 @@ namespace Thornswood
                     name = device == null ? "" : VoiceCom.NameOf(device);
                     note = device == null ? "Windows has no speakers (0x" + result.ToString("X8") + ")" : "";
                 }
-                var selection = new NativeEndpoint(this, device, flow, name, note, result);
+                bool raw = flow == VoiceCom.eCapture && !filter && device != null && VoiceCom.RawSupported(device);
+                var selection = new NativeEndpoint(this, device, flow, name, note, result, raw);
                 device = null;
                 return selection;
             }
@@ -210,8 +254,9 @@ namespace Thornswood
             readonly VoiceCom.IMMDevice device;
             readonly int flow, selectionResult;
             readonly string name, note;
+            readonly bool raw;
 
-            public NativeEndpoint(VoiceAudio audio, VoiceCom.IMMDevice device, int flow, string name, string note, int selectionResult)
+            public NativeEndpoint(VoiceAudio audio, VoiceCom.IMMDevice device, int flow, string name, string note, int selectionResult, bool raw)
             {
                 this.audio = audio;
                 this.device = device;
@@ -219,7 +264,11 @@ namespace Thornswood
                 this.name = name;
                 this.note = note;
                 this.selectionResult = selectionResult;
-                Id = device == null ? "" : VoiceCom.IdOf(device);
+                this.raw = raw;
+                string id = device == null ? "" : VoiceCom.IdOf(device);
+                // The same microphone without its filter is another stream,
+                // so the worker opens it in place of the one it has.
+                Id = raw && id.Length > 0 ? id + "|raw" : id;
             }
 
             public string Id { get; }
@@ -237,14 +286,14 @@ namespace Thornswood
                     return null;
                 }
 
-                var stream = audio.OpenStream(device, flow, out result);
+                var stream = audio.OpenStream(device, flow, raw, out result);
                 if (stream == null) return null;
                 try
                 {
                     if (flow == VoiceCom.eCapture)
                     {
                         if (note.Length != 0) audio.OnEvent("log", note.Trim());
-                        audio.OnEvent("log", "microphone open: " + (name.Length > 0 ? name : "unnamed"));
+                        audio.OnEvent("log", "microphone open: " + (name.Length > 0 ? name : "unnamed") + (raw ? ", noise filter off" : ""));
                         audio.OnEvent("status", "mic ready");
                     }
                     else audio.OnEvent("debug", "playing voice on " + name);
@@ -290,7 +339,7 @@ namespace Thornswood
             }
         }
 
-        unsafe IVoiceEndpointStream OpenStream(VoiceCom.IMMDevice device, int flow, out int result)
+        unsafe IVoiceEndpointStream OpenStream(VoiceCom.IMMDevice device, int flow, bool raw, out int result)
         {
             bool capture = flow == VoiceCom.eCapture;
             var client = Activate(device, out result);
@@ -305,10 +354,13 @@ namespace Thornswood
                     var props = new VoiceCom.AudioClientProperties
                     {
                         cbSize = (uint)sizeof(VoiceCom.AudioClientProperties),
-                        eCategory = VoiceCom.AudioCategory_Communications
+                        eCategory = VoiceCom.AudioCategory_Communications,
+                        Options = raw ? VoiceCom.AUDCLNT_STREAMOPTIONS_RAW : 0
                     };
                     int processing = client.SetClientProperties(&props);
-                    if (processing != 0) OnEvent("log", "the microphone is open without Windows' voice processing (0x" + processing.ToString("X8") + ")");
+                    if (processing != 0) OnEvent("log", (raw
+                        ? "Windows kept the microphone's own processing on (0x"
+                        : "the microphone is open without Windows' voice processing (0x") + processing.ToString("X8") + ")");
                 }
 
                 var format = VoiceCom.FloatFormat(VoiceMix.Rate, capture ? 1 : 2);
@@ -323,7 +375,6 @@ namespace Thornswood
                 Func<int> process;
                 if (capture)
                 {
-                    NoDucking(client);
                     result = client.GetService(VoiceCom.IID_IAudioCaptureClient, out nint pointer);
                     if (result != 0) return null;
                     var packets = VoiceCom.Wrap<VoiceCom.IAudioCaptureClient>(pointer);
@@ -422,20 +473,6 @@ namespace Thornswood
             nint p;
             hr = dev.Activate(VoiceCom.IID_IAudioClient2, VoiceCom.CLSCTX_ALL, 0, out p);
             return hr == 0 ? VoiceCom.Wrap<VoiceCom.IAudioClient2>(p) : null;
-        }
-
-        void NoDucking(VoiceCom.IAudioClient2 client)
-        {
-            int hr = client.GetService(VoiceCom.IID_IAudioSessionControl2, out nint p);
-            if (hr != 0) { OnEvent("log", "could not ask Windows not to lower other sounds (0x" + hr.ToString("X8") + ")"); return; }
-            VoiceCom.IAudioSessionControl2 session = VoiceCom.Wrap<VoiceCom.IAudioSessionControl2>(p);
-            if (session == null) return;
-            try
-            {
-                hr = session.SetDuckingPreference(1);
-                if (hr != 0) OnEvent("log", "could not ask Windows not to lower other sounds (0x" + hr.ToString("X8") + ")");
-            }
-            finally { VoiceCom.Release(session); }
         }
     }
 }

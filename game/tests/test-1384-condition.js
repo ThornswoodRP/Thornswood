@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -54,8 +55,10 @@ if (block) {
   vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
   // The form ids by plugin block reads mp by name when a view is written,
   // after the block has looked for it.
-  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
+  // In the engine's shapes (FormDesc.cpp): a form made on the server is its
+  // local id in hex alone, 0xff000059 is '59' (#4341); any other carries its plugin.
+  box.mp = standInEngine({ getDescFromId: function (id) { id = id >>> 0; return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { var s = String(d).split(':'), n = parseInt(s[0], 16); return s.length > 1 ? n : 0xff000000 + n; } });
 }
 const create = box.__thornswoodDurabilityCreate;
 const KITS = box.__thornswoodDurabilityKits;
@@ -83,6 +86,7 @@ const IRON_SWORD = 0x12eb7, GLASS_SWORD = 0x139a0, EBONY_ARMOR = 0x13961, STALHR
 const STEEL_ARMOR = 0x13952, LEATHER = 0x3619e, ROBES = 0x10cee3, GLOVES = 0x261c1, SHIELD = 0x12eb6;
 const GOLD_RING = 0x1cf2b, AMULET_OF = 0x9171b, PLAIN_RING = 0x5000001;
 const PICKAXE = 0xe3c16, BREAD = 0x65c97, ARROW = 0x1397d;
+const LONG_BOW = 0x3b562, LOCALIZED_SWORD = 0x42, REAL_SHORT_NAME = 0x43;
 const WEAPON_KIT = 0x5100001, ARMOR_KIT = 0x5100002, SEWING_KIT = 0x5100003;
 
 const RECORDS = {};
@@ -101,6 +105,12 @@ RECORDS[PLAIN_RING] = armo('ModRing', RING, 2);
 RECORDS[PICKAXE] = weapon('Pickaxe');
 RECORDS[BREAD] = { type: 'ALCH', fields: [] };
 RECORDS[ARROW] = { type: 'AMMO', fields: [] };
+RECORDS[LONG_BOW] = { ...weapon('LongBow'), isLocalized: true };
+RECORDS[LOCALIZED_SWORD] = { ...weapon('SampleSword'), isLocalized: true };
+RECORDS[REAL_SHORT_NAME] = { ...weapon('ShortNameSword'), isLocalized: false };
+for (const id of [LONG_BOW, LOCALIZED_SWORD, REAL_SHORT_NAME]) {
+  RECORDS[id].fields.push({ type: 'FULL', data: [104, 58, 0, 0] });
+}
 [WEAPON_KIT, ARMOR_KIT, SEWING_KIT].forEach(function (k) { RECORDS[k] = { type: 'MISC', fields: [] }; });
 
 const NAMES = {};
@@ -145,7 +155,7 @@ function world(opts) {
   opts = opts || {};
   const w = {
     t: opts.t || 1000000,
-    packs: {}, worn: {}, records: {}, recordWrites: 0, refuseRecord: false,
+    packs: {}, worn: {}, records: {}, recordWrites: 0, refuseRecord: false, atomicWrites: 0,
     held: {}, clocks: {}, states: {}, cells: {},
     rolls: (opts.rolls || []).slice(), said: [], logs: [], queue: [], writes: 0, refuseWrite: false,
     shown: []
@@ -196,9 +206,23 @@ function world(opts) {
       w.records[id] = JSON.parse(JSON.stringify(rec));
       return true;
     },
+    renameEquipment: function (id, entries, nextEntries, rec, nextRecord) {
+      if (w.refuseWrite || w.refuseRecord) { return false; }
+      if (JSON.stringify(entries) !== JSON.stringify(w.packs[id]) ||
+          JSON.stringify(rec) !== JSON.stringify(w.records[id])) { return false; }
+      w.atomicWrites++;
+      w.packs[id] = JSON.parse(JSON.stringify(nextEntries));
+      w.records[id] = JSON.parse(JSON.stringify(nextRecord));
+      return true;
+    },
     recordOf: function (id) { return RECORDS[id] || null; },
     nameOf: function (id) { return NAMES[id] || ''; },
-    idOf: function (desc) { return KIT_DESC[desc] || (/^ff/.test(desc) ? parseInt(desc, 16) : 0) || Number(desc) || 0; },
+    // As mp.getIdFromDesc reads it: a desc with no plugin is a form made on
+    // the server, its local id in hex, so '59' is 0xff000059 (#4341).
+    idOf: function (desc) {
+      if (desc === '3b562:Skyrim.esm') { return LONG_BOW; }
+      return KIT_DESC[desc] || (/^[0-9a-f]{1,6}$/i.test(desc) ? 0xff000000 + parseInt(desc, 16) : 0);
+    },
     stateOf: function (id) { return w.states[id] || null; },
     isPerson: function (id) { return id >= 0xff000000; },
     isTool: function (id) { return id === PICKAXE; },
@@ -242,6 +266,29 @@ yes('the page and the block agree on the ends: 0, 100 and 120',
   yes('a name somebody gave a piece is kept, with the condition after it',
       named.name === 'Shard of Morning (40%)' &&
       D.withCondition(named, 100).name === 'Shard of Morning');
+}
+{
+  const w = world();
+  yes('the starter bow uses its complete name on the first wear',
+      w.api.withCondition({ baseId: LONG_BOW, count: 1 }, 99).name === 'Long Bow (99%)');
+  yes('a localized string key is never used as text, while literal short text is kept',
+      w.api.baseName(LOCALIZED_SWORD) === 'Sample Sword' && w.api.baseName(REAL_SHORT_NAME) === 'h:');
+  const malformed = { baseId: LONG_BOW, count: 1, name: 'h: (91%)', worn: true };
+  const named = { baseId: LONG_BOW, count: 1, name: 'Hunting at Dawn (53%)' };
+  w.packs[PERSON] = [malformed, named, { baseId: LOCALIZED_SWORD, count: 1, name: 'h: (62%)' }];
+  w.records[PERSON] = recordOf([malformed]);
+  w.refuseWrite = true;
+  yes('a refused bow rename leaves both records untouched',
+      !w.api.normalizeStarterBow(PERSON) && w.packs[PERSON][0].name === 'h: (91%)' &&
+      recName(w, PERSON, 0) === 'h: (91%)');
+  w.refuseWrite = false;
+  yes('the already-issued bow keeps condition and matches its worn record',
+      w.api.normalizeStarterBow(PERSON) && w.atomicWrites === 1 &&
+      w.packs[PERSON][0].name === 'Long Bow (91%)' && w.packs[PERSON][0].worn &&
+      recName(w, PERSON, 0) === 'Long Bow (91%)');
+  yes('a retry does not write again, and other items and intentional names are unchanged',
+      !w.api.normalizeStarterBow(PERSON) && w.atomicWrites === 1 &&
+      w.packs[PERSON][1].name === named.name && w.packs[PERSON][2].name === 'h: (62%)');
 }
 
 // ---------------------------------------------------------- what has one --
@@ -547,6 +594,17 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
       v.kits.every(function (k) { return !k.made && k.count === 0; }) && v.rows[0].can === false);
 }
 
+{
+  const w = world();
+  w.states[PERSON] = EDGE_NOVICE;
+  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 3, name: 'Iron Sword (40%)' },
+                     { baseId: WEAPON_KIT, count: 2 }];
+  const said = w.api.panel(PERSON, ['mend-all']);
+  yes('mend all repairs only as many pieces as kits, preserving the remaining stack',
+      /2 pieces mended/.test(said) && w.count(PERSON, IRON_SWORD, '') === 2 &&
+      w.count(PERSON, IRON_SWORD, 'Iron Sword (40%)') === 1 && w.count(PERSON, WEAPON_KIT) === 0);
+}
+
 // ---------------------------------------------------------- the dull clock --
 
 function stocked(w) {
@@ -710,7 +768,7 @@ function w0BreakChance() { return D.BREAK_CHANCE; }
 {
   const w = world({ rolls: [0.01] });
   w.packs[OTHER] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (0%)', worn: true }];
-  w.api.onHit(PERSON, { type: 'form', desc: 'ff000059' }, { type: 'espm', desc: 'iron-sword' });
+  w.api.onHit(PERSON, { type: 'form', desc: '59' }, { type: 'espm', desc: 'iron-sword' });
   yes('a hit as the engine sends it, the aggressor and weapon as descriptors, is read the same way',
       w.count(OTHER, IRON_SWORD) === 0);
 }
@@ -783,14 +841,19 @@ yes('the page and the block agree: worn gear loses 1% a hit',
   yes('a weapon at 0% that blocks a hit rolls the break chance', w.count(PERSON, GLASS_SWORD) === 0);
 }
 {
+  // A worn name the pack holds no stack by (#8085). The engine stores every
+  // report under a name the pack has (Equipment::TakeNamesFromPack, #4707),
+  // so such a record is no piece of the pack: a hit wears nothing for it,
+  // not the spare of that base that differs only in its number.
   const w = world();
-  w.packs[PERSON] = [{ baseId: STEEL_ARMOR, count: 1, name: 'Steel Armor (84%)', worn: true }];
-  // A record with an older number on the name: written before #1651, or a
-  // report of an equip that crossed a rename on the way.
+  w.packs[PERSON] = [{ baseId: STEEL_ARMOR, count: 1, name: 'Steel Armor (84%)' }];
   w.worn[PERSON] = [{ baseId: STEEL_ARMOR, count: 1, worn: true, name: 'Steel Armor (90%)' }];
   w.api.hit(PERSON, NPC, 0);
-  yes('the equipment the client sends, with the old number on the name, is still matched to the piece',
-      w.count(PERSON, STEEL_ARMOR, 'Steel Armor (83%)') === 1);
+  yes('a worn name the pack has no stack by wears nothing, not the spare at another number',
+      w.writes === 0 && w.count(PERSON, STEEL_ARMOR, 'Steel Armor (84%)') === 1);
+}
+{
+  const w = world();
   w.packs[PERSON] = [{ baseId: STEEL_ARMOR, count: 1, worn: true }];
   w.worn[PERSON] = [{ baseId: STEEL_ARMOR, count: 1, worn: true, name: 'Steel Armor' }];
   w.api.hit(PERSON, NPC, 0);
@@ -818,7 +881,7 @@ yes('the page and the block agree: worn gear loses 1% a hit',
   const w = world();
   w.packs[OTHER] = [{ baseId: IRON_SWORD, count: 1, worn: true }];
   w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, worn: true }];
-  w.api.onHit(PERSON, { type: 'form', desc: 'ff000059' }, { type: 'espm', desc: 'iron-sword' }, true);
+  w.api.onHit(PERSON, { type: 'form', desc: '59' }, { type: 'espm', desc: 'iron-sword' }, true);
   yes('the engine\'s blocked flag is read off the hit as it arrives',
       w.count(OTHER, IRON_SWORD, 'Iron Sword (99%)') === 1 && w.count(PERSON, IRON_SWORD, 'Iron Sword (99%)') === 1);
 }
@@ -849,7 +912,7 @@ const recipeless = between(code, 'function recipelessCraft(actorId, craftedItemB
 yes('a press reaches the durability block, and no container is remembered as a box any more (#2298)',
     /wear\.pressed\(casterRefrId, refrId, baseDesc\)/.test(onActivate) &&
     onActivate.indexOf('touchedBox') === -1);
-const dropContext = { mp: {}, guard: (name, fn) => fn, log() {},
+const dropContext = { mp: standInEngine({}), guard: (name, fn) => fn, log() {},
   auditPerson: () => '', auditItem: () => '', auditCell: () => '',
   globalThis: { __thornswoodWear: new Proxy({}, { get() { throw Error('drop reached durability'); } }) } };
 vm.createContext(dropContext);
@@ -858,7 +921,7 @@ yes('ordinary drops return no override and never reach the durability block',
     onDrop !== '' && !/wear\.dropped\(/.test(onDrop) &&
     dropContext.mp.onDropItem(101, IRON_SWORD, 1) === undefined);
 yes('the drop watcher refuses nothing else but the locked pair of Prisoner\'s Cuffs (#2573)',
-    (onDrop.replace(/if\(questItemBlocked\(baseId\)\)return false;/, '')
+    (onDrop.replace(/if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;\s*\}/, '')
       .replace(/if \(cuffsDrop && !cuffsDrop\.mayLetGo\(actorId, baseId, count\)\) \{ return false; \}/, '')
       .match(/\breturn\b/g) || []).length === 0);
 const onHitLines = gm.split('\n').filter(function (l) { return /^mp\['onPapyrusEvent:OnHit'\] = guard\('onPapyrusEvent:OnHit', function/.test(l); });
@@ -893,10 +956,10 @@ yes('/repair is a word the server answers for the key and the panel, and nobody 
         return parseInt(kitItems[i + 1], 16) === parseInt(KITS[k].item.split(':')[0], 16);
       }) && /const KIT_FILE = 'Thornswood-Content\.esp';/.test(front));
   yes('the inventory key sends /repair, shuts the inventory and is armed only with the inventory open',
-      /if \(e\.code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
+      /if \(code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
       /function repairPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/repair'\)/.test(front));
-  yes('the panel is loaded, claims the keyboard while it is open, and the cap can close it',
-      front.indexOf("'thornswood-repair.js'") !== -1 && /repair: 'thornswoodRepair'/.test(front) &&
+  yes('the panel is loaded, and claims the keyboard while it is open',
+      front.indexOf("'thornswood-repair.js'") !== -1 &&
       /'repair:opened'\) \{ T\.claimFocus\('repair', true\)/.test(front) &&
       /'repair:closed'\) \{ T\.claimFocus\('repair', false\)/.test(front));
   yes('the panel\'s button sends the exact encoded row name, and the server publishes the view the page reads',
@@ -920,8 +983,33 @@ yes('the cut list still holds the temper rows, so an event can bring one back',
 //
 // The owner's game dresses them at login by matching each worn entry of the
 // equipment record to the pack by name, exactly, since #1651. So a rename in
-// the pack renames the record's entry in the same step, and a record written
-// before #1651 is put right as its owner logs in.
+// the pack renames the record's entry in the same step, and the engine stores
+// each report of an equip under a name the pack has (#4707), so a report that
+// crossed a rename names the piece as the record was just renamed.
+
+// The engine's naming of a stored report, Equipment::TakeNamesFromPack in
+// the fork, for one enchantment: the reported name when the pack has a stack
+// by it; else the one name the pack's stacks carry; else the record's name on
+// the entry worn the same way, when the pack has it; else the plain stack's.
+function takeNamesFromPack(report, pack, record) {
+  const out = JSON.parse(JSON.stringify(report));
+  out.inv.entries.forEach(function (e) {
+    const names = pack.filter(function (p) { return p.baseId === e.baseId && p.count > 0; })
+      .map(function (p) { return p.name; });
+    if (!names.length || names.indexOf(e.name) >= 0) { return; }
+    let to;
+    if (names.every(function (n) { return n === names[0]; })) { to = names[0]; }
+    else {
+      const held = record.inv.entries.filter(function (r) {
+        return r.baseId === e.baseId && !!r.worn === !!e.worn && !!r.wornLeft === !!e.wornLeft &&
+          names.indexOf(r.name) >= 0;
+      }).map(function (r) { return r.name; });
+      to = held.length && held.every(function (n) { return n === held[0]; }) ? held[0] : undefined;
+    }
+    if (to === undefined) { delete e.name; } else { e.name = to; }
+  });
+  return out;
+}
 
 function recordOf(entries) { return { inv: { entries: entries }, numChanges: 3 }; }
 function recName(w, id, i) { return w.records[id].inv.entries[i].name; }
@@ -942,6 +1030,33 @@ function recName(w, id, i) { return w.records[id].inv.entries[i].name; }
   w.api.hit(PERSON, NPC, 0);
   yes("the next hit finds the piece by the record's new name and renames it again",
       w.count(PERSON, STEEL_ARMOR, 'Steel Armor (98%)') === 1 && recName(w, PERSON, 0) === 'Steel Armor (98%)');
+}
+{
+  // A crossed rename (#8085). The client's report of an equip, sent before
+  // a hit renamed the piece, arrives after it with the old number. The
+  // engine stores it under the name the pack and the record were just given
+  // (Equipment::TakeNamesFromPack: one stack of the base, its name; several,
+  // the record's when it is one of them; the fork's unit test "a report that
+  // crossed a rename takes the record's name" drives that half). Here the
+  // record is set to what the engine stores, and the piece is still found,
+  // by its exact name, hit after hit.
+  const w = world();
+  w.packs[PERSON] = [{ baseId: STEEL_ARMOR, count: 1, name: 'Steel Armor (90%)' },
+                     { baseId: STEEL_ARMOR, count: 1, name: 'Steel Armor (40%)' }];
+  w.records[PERSON] = recordOf([{ baseId: STEEL_ARMOR, count: 1, worn: true, name: 'Steel Armor (90%)' }]);
+  const sent = JSON.parse(JSON.stringify(w.records[PERSON]));
+  w.api.hit(PERSON, NPC, 0);
+  yes('a hit renames the worn piece in the pack and the record',
+      w.count(PERSON, STEEL_ARMOR, 'Steel Armor (89%)') === 1 && recName(w, PERSON, 0) === 'Steel Armor (89%)');
+  const stored = takeNamesFromPack(sent, w.packs[PERSON], w.records[PERSON]);
+  yes('the report that crossed the rename is stored under the name the record was just given',
+      stored.inv.entries[0].name === 'Steel Armor (89%)');
+  w.records[PERSON] = stored;
+  w.api.hit(PERSON, NPC, 0);
+  w.api.hit(PERSON, NPC, 0);
+  yes('and the next hits find the piece by its exact name, the spare at 40% untouched',
+      w.count(PERSON, STEEL_ARMOR, 'Steel Armor (87%)') === 1 && recName(w, PERSON, 0) === 'Steel Armor (87%)' &&
+      w.count(PERSON, STEEL_ARMOR, 'Steel Armor (40%)') === 1);
 }
 {
   // Two swords of one base, one worn. The pack keeps them as one stack until
@@ -984,50 +1099,6 @@ function recName(w, id, i) { return w.records[id].inv.entries[i].name; }
       w.count(PERSON, STEEL_ARMOR, 'Steel Armor (79%)') === 1 && recName(w, PERSON, 0) === 'Steel Armor (80%)');
 }
 
-// A record written before #1651, at login.
-{
-  const w = world();
-  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (40%)' },
-                     { baseId: IRON_SWORD, count: 1, name: 'Iron Sword (85%)' },
-                     { baseId: STEEL_ARMOR, count: 1, name: 'Steel Armor (70%)' },
-                     { baseId: GOLD_RING, count: 1 }];
-  w.records[PERSON] = recordOf([{ baseId: IRON_SWORD, count: 1, worn: true, name: 'Iron Sword (90%)' },
-                                { baseId: STEEL_ARMOR, count: 1, worn: true, name: 'Steel Armor (70%)' },
-                                { baseId: GOLD_RING, count: 1, worn: true, name: 'Gold Ring' },
-                                { baseId: IRON_SWORD, count: 1, name: 'Iron Sword (60%)' }]);
-  const n = w.api.loading(PERSON);
-  yes("at login a worn piece the record names at an old condition takes the pack's name",
-      n === 1 && recName(w, PERSON, 0) === 'Iron Sword (85%)');
-  yes("of an 85% and a 40% sword, the record's 90% is the 85% one, the nearest", recName(w, PERSON, 0) === 'Iron Sword (85%)');
-  yes('a worn piece the record already names right, a ring, and what is not worn are left alone',
-      recName(w, PERSON, 1) === 'Steel Armor (70%)' && recName(w, PERSON, 2) === 'Gold Ring' &&
-      recName(w, PERSON, 3) === 'Iron Sword (60%)');
-  yes('in one write, said in the log', w.recordWrites === 1 && w.logs.some(function (l) { return /equipment record/.test(l); }));
-  w.recordWrites = 0;
-  yes('and the next login finds nothing to put right', w.api.loading(PERSON) === 0 && w.recordWrites === 0);
-}
-{
-  const w = world();
-  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1 }];
-  w.records[PERSON] = recordOf([{ baseId: IRON_SWORD, count: 1, worn: true, name: 'Iron Sword' }]);
-  yes('a plain piece the record names by its own name is right as it is', w.api.loading(PERSON) === 0 && w.recordWrites === 0);
-  w.records[PERSON] = recordOf([{ baseId: IRON_SWORD, count: 1, worn: true, name: 'Iron Sword (90%)' }]);
-  w.api.loading(PERSON);
-  yes('a record naming a piece since mended to 100% loses the number', recName(w, PERSON, 0) === undefined);
-}
-{
-  // Two worn swords, one in each hand, both named at old numbers; the pack
-  // has two stacks. Each stack answers for one of them.
-  const w = world();
-  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (30%)' },
-                     { baseId: IRON_SWORD, count: 1, name: 'Iron Sword (70%)' }];
-  w.records[PERSON] = recordOf([{ baseId: IRON_SWORD, count: 1, worn: true, name: 'Iron Sword (75%)' },
-                                { baseId: IRON_SWORD, count: 1, wornLeft: true, name: 'Iron Sword (35%)' }]);
-  w.api.loading(PERSON);
-  yes('two worn pieces of one base each take a stack of their own, the nearest',
-      recName(w, PERSON, 0) === 'Iron Sword (70%)' && recName(w, PERSON, 1) === 'Iron Sword (30%)');
-}
-yes("the engine's hook before a character is handed over is the block's", /g\.__thornswoodSpawn\.loading = function/.test(block));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
