@@ -37,8 +37,9 @@ more in summer, less in winter, never nothing.
 
 ## The fishing skills
 
-They are a Fisher's alone, on the Unlocks tab of the K panel. You
-hold the first for nothing. Each of the others costs 1 skill point.
+They are a Fisher's alone, on the Unlocks tab of the Skill tree
+page in the Esc menu. You hold the first for nothing. Each of the
+others costs 1 skill point.
 
 | Skill | After | Fishing level | What it does |
 | --- | --- | --- | --- |
@@ -63,6 +64,10 @@ A spot is a set of fishing supplies: the ones the free Creation Club
 plugin `ccBGSSSE001-Fish.esm` stands by the water, and the ones staff
 place with `/fishingspot`. The plugin's own fishing quest never runs.
 
+Staff set what a spot holds, when it is full again, the wait for a bite,
+and the chances of a rare fish and of a second one, on the Fishing page of
+the Esc menu's Staff part. The gold a chest or a skill gives is not there.
+
 Nothing of that plugin is in this repository or in any download of
 ours. The launcher copies it from the person's own Skyrim folder
 ([Load order move](../../LOAD-ORDER-MOVE.md)). A server without it
@@ -78,6 +83,13 @@ Any of the three fishes any spot, and the better ones find more rare
 fish. The pole that counts is the one the catch wears, the more worn
 one first. The two quest waters below still ask
 for the pole of their rank: Fine through expert, Master for all of it.
+
+## The outfit and the fish tanks
+
+A tailor makes the plugin's fishing hat, clothes and boots at the loom, for
+thread and leather, and a smith its two fish tanks at the forge, as
+[furniture](../property.md#furniture) for a home. Its own rods can't be made
+or found: the three poles above are the ones that fish.
 
 ## The quest waters
 
@@ -107,7 +119,8 @@ restart does not clear it ([People who are not people](../npcs.md)).
 ## Fish traps
 
 A fish trap is how a Fisher works the other waters: the salmon, the
-clams and the rest. The server has 21 water records. The
+clams, the brook bass, the juvenile mudcrabs, the tripod spiderfish in
+the caves and the rest. The
 [fisher's list](../lists/fisher.md) shows each catch, its rank and how
 many records give it. Six of the records are the new water. Of those,
 only the Abecean longfin stands in the world, at eight spots on

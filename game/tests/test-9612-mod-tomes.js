@@ -28,7 +28,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
-function read(rel) { return fs.readFileSync(path.join(REPO, rel), 'utf8'); }
+// A Windows checkout can hold Windows line ends, which no check here is about.
+function read(rel) { return fs.readFileSync(path.join(REPO, rel), 'utf8').replace(/\r\n/g, '\n'); }
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -178,6 +179,17 @@ const dump = python(['-I', '-c', [
   'try: L.mod_tome_entries(doc, plugins, win)',
   'except ValueError: refused.append("enabled shell")',
   'out["refused"] = refused',
+  // The read-back after the build (verify) makes the same plan from the
+  // record types it loads itself, so the plan is made here from those alone.
+  'import ast',
+  'tree = ast.parse(open("scripts/mods/Build-LastPlugin.py", encoding="utf-8").read())',
+  'back = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "verify")',
+  'loads = next(n.value.args[1] for n in ast.walk(back) if isinstance(n, ast.Assign) and',
+  '             getattr(n.targets[0], "id", "") == "source_win")',
+  'types = eval(compile(ast.Expression(loads), "verify", "eval"), vars(L))',
+  'plugins, win = fixture()',
+  'try: out["readBack"] = len(L.mod_tome_entries(doc, plugins, {k: e for k, e in win.items() if k[0] in types}))',
+  'except ValueError as e: out["readBack"] = str(e)',
   'print(json.dumps(out))'
 ].join('\n')]);
 let D = null;
@@ -218,6 +230,7 @@ yes('5 each shell is filled as the College tomes\' recipes are: paper, ink and i
     fillOk);
 yes('5 a tome the load order lacks stops the build', D.refused.indexOf('no tome') >= 0);
 yes('5 and so does a shell that is not disabled', D.refused.indexOf('enabled shell') >= 0);
+yes('5 the read-back loads every record the tome plan reads (#9902)', D.readBack === 111);
 const last = read('scripts/mods/Build-LastPlugin.py');
 yes('5 the build writes the override for every row and checks each against the list afterwards',
     /for row in mod_tomes:\n[\s\S]*?pack_subrecords\(mod_tome_pairs\(row, rn\)\)/.test(last) &&

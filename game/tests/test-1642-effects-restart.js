@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const root = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
@@ -105,7 +106,7 @@ function server(t) {
   const timers = [];
   const said = [];
   const nativeValues = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(clients).map(Number); }
@@ -128,7 +129,7 @@ function server(t) {
       if (fn === 'GetRace') { return { type: 'espm', desc: RACE }; }
       return undefined;
     }
-  };
+  });
   const FakeDate = function () { return new Date(clock); };
   FakeDate.now = function () { return clock; };
   const ctx = {
@@ -190,7 +191,8 @@ function person(srv, id, pid) {
   let s = srv.P.fresh();
   const r = srv.P.pickProfession(s, 'warrior', 'berserker');
   if (r.ok) { s = r.state; }
-  s.tree = Object.assign({}, s.tree, { efficiency: 5 });
+  // Vitality and Might as well, so the engine holds other values a strain must leave alone.
+  s.tree = Object.assign({}, s.tree, { efficiency: 5, vitality: 1, might: 1 });
   srv.C.writeState(id, s);
   return id;
 }

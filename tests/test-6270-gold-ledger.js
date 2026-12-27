@@ -37,6 +37,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -98,7 +99,7 @@ function makeContext(server) {
     setInterval: (fn, ms) => { ctx.intervals.push({ fn, ms }); return ctx.intervals.length; },
     clearInterval: () => { },
     __thornswoodAccountOf: (pid) => ACCOUNTS[pid] || '',
-    mp: {
+    mp: standInEngine({
       getServerSettings: () => settings,
       get: (id, prop) => {
         const a = ACTORS[id];
@@ -110,7 +111,7 @@ function makeContext(server) {
         return null;
       },
       getDescFromId: (id) => ({ 0x12eb7: '12eb7:Skyrim.esm', 0xf: 'f:Skyrim.esm' })[id] || ''
-    },
+    }),
     said: [], intervals: []
   };
   ctx.globalThis = ctx;
@@ -249,7 +250,7 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
   if (HANDLER) {
     const calls = [];
     const hctx = {
-      mp: {}, console: { log: () => { } }, String,
+      mp: standInEngine({}), console: { log: () => { } }, String,
       guard: (name, fn) => fn,
       __thornswoodLedger: { gold: function () { calls.push(Array.prototype.slice.call(arguments)); return null; } }
     };
@@ -270,7 +271,7 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
   const sent = [], dungeonReceipts = [];
   let ready = true;
   const fixture = {
-    mp: {get: () => 101}, guard: (_, f) => f,
+    mp: standInEngine({get: () => 101}), guard: (_, f) => f,
     chargenOf: () => ({stage:ready ? 'done' : 'race'}),
     __thornswoodProperty: {itemName: entry => entry.baseId === 7 ? 'Wolf pelt' : 'something unknown'},
     __thornswoodToProfile: (...args) => sent.push(args),

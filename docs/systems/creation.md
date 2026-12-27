@@ -95,14 +95,13 @@ a quiet spot of each of the other four. The inn spot is kept for staff, as
 `/tp <town> inn`. A death wakes them at the nearest temple or Hall of the
 Dead instead. See [Death](death.md).
 
-The appearance menu groups skin, facial tints, and hair color under
-**Colors**, and native warpaint under **Paints**. Face and Hair hold shape
-and style choices. The same slider appears in only one category. RaceMenu
-body overlays are separate from the native warpaint masks. RaceMenu
-shows a category when the current race and sex have a usable control
-for it. A single paint or color control can offer several choices. RaceMenu
-shows a category when the current race and sex have a usable control
-for it. A single paint or color control can offer several choices.
+In the appearance menu, skin tone is under **Body** and hair color is under
+**Hair**, beside the choices they belong to. The face's other tints are under
+**Colors**, and native warpaint is under **Paints**. The same slider appears
+in only one category. RaceMenu body overlays are separate from the native
+warpaint masks. RaceMenu shows a category when the current race and sex have
+a usable control for it. A single paint or color control can offer several
+choices.
 
 Nothing about a character is chosen in the launcher. Skyrim's own
 levelling is off, so the face menu does not start a perk tree.
@@ -156,7 +155,7 @@ made before them is shown nothing.
 
 ## Changing character in the game
 
-Change character, at the foot of the Esc menu, goes back to the same
+Change character, on the Esc menu's Character page, goes back to the same
 choice without closing the game (#3128). Patrick settled it on 22 October
 2026: any time out of combat, after ten seconds in place. A line a second
 counts down; moving, a fight, getting hurt or dying stops it, and so does

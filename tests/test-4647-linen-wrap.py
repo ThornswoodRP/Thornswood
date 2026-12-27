@@ -50,13 +50,14 @@ class LinenWrap(unittest.TestCase):
         self.assertIn(b'recipes', description)
 
     def test_waiting_exceptions_follow_the_authored_makers(self):
-        waiting = json.loads((ROOT/'scripts/dev/Check-Makers.waiting.json').read_text())['items']
-        self.assertFalse([r for r in waiting if r['desc'] == '34cd6:Skyrim.esm'])
+        waiting = {p.name for p in (ROOT/'scripts/dev/makers-waiting').glob('*.json')}
+        self.assertTrue(waiting)
+        self.assertNotIn('34cd6.Skyrim.esm.json', waiting)
         bottle_made = any(
             r.tag == b'COBJ' and (b'CNAM', struct.pack('<I', 0xf2012)) in CONTENT.subrecords(r.data)
             for r in self.records
         )
-        bottle_waiting = any(r['desc'] == 'f2012:Skyrim.esm' for r in waiting)
+        bottle_waiting = 'f2012.Skyrim.esm.json' in waiting
         self.assertEqual(bottle_waiting, not bottle_made,
                          'the bottle needs a waiting exception exactly while it has no recipe')
 

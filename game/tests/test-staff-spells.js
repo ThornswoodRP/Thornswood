@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -108,7 +109,7 @@ function idFor(desc) {
 */
 function server(store) {
   const said = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (key === 'profileId') { return 1000 + (id & 0xff); }
@@ -129,7 +130,7 @@ function server(store) {
         { type: 'DATA', data: [4, 0, 0, 0, sp & 255, (sp >>> 8) & 255, (sp >>> 16) & 255, (sp >>> 24) & 255] }] },
         toGlobalRecordId: function (x) { return x; } };
     }
-  };
+  });
   const ctx = {
     mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math,
     console: { log: function () { }, error: function () { } },

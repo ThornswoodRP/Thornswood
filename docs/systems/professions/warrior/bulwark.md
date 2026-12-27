@@ -4,12 +4,9 @@ The warrior half that holds the line. Shields, blocks, and staying
 up. There is no recipe list. A Bulwark makes nothing a forge would
 recognise.
 
-## What the half places
+## What you are handed
 
-1 in Resilience. That is +10 armour, on top of the warrior profession's
-Vitality and Might. Five points fill Resilience and grant Unshakeable:
-nothing staggers you while you block. The one placed point does not
-fill it. See [Skill tree](../../skill-tree.md).
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 ## What you can do
 
@@ -17,10 +14,8 @@ Block, and fight, and be credited for a kill that is not a person.
 The kill counts on Bulwark, not on Berserker, when Bulwark is the half
 you picked.
 
-Your sister half is Berserker at novice. You have its placed point
-only if you picked Berserker. You do not get both placed points by
-owning the sister half at novice. Novice on the sister half is the
-standing to be taught further, not a second stat line.
+Your sister half is Berserker at novice. Novice on the sister half is
+the standing to be taught further, not a second stat line.
 
 ## What you cannot do
 

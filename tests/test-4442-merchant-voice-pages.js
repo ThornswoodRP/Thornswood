@@ -66,8 +66,9 @@ const page = {};
 for (const k of Object.keys(PAGES)) page[k] = read(PAGES[k]);
 
 // ------------------------------------------------------------- the code
+const parcelPins=JSON.parse(read('game/data/merchant-commission-activation.json'));
 const activation = JSON.parse(read('game/data/merchant-quest-activation.json'));
-const COMMISSIONS = activation.commissions.length;
+const COMMISSIONS = parcelPins.commissions.length;
 const SCENES = activation.killScenes.length;
 
 const roster = JSON.parse(read('game/data/merchant-roster.json'));
@@ -99,7 +100,7 @@ const silenceBranch = (/if \(word === '\/silence'\) \{([\s\S]*?)\n    \}/.exec(s
 const unsilenceBranch = (/if \(word === '\/unsilence'\) \{([\s\S]*?)\n    \}/.exec(staff) || [])[1] || '';
 
 const party = read('game/ui/thornswood-party.js');
-const partyRows = party.slice(party.indexOf("html += '<div data-esc-part=\"party\"><h3>Your party</h3>';"), party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"));
+const partyRows = party.slice(party.indexOf("html += '<div data-esc-part=\"party\"><h3>Your party'"), party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"));
 const friendRows = party.slice(party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"), party.indexOf("html += '<div data-esc-part=\"online\"><h3>Near you</h3>';"));
 
 const discord = read('bot/Apply-Discord.py');

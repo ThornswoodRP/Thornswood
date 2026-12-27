@@ -24,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split('\r\n').join('\n');
 const gm = read('game/gamemode.js');
@@ -109,12 +110,12 @@ function world(opts) {
   const ids = {};
   F.FISHING_CATCHES.forEach((c) => { ids[c.id.toString(16) + ':' + PLUGIN] = c; });
   w.env = {
-    mp: {
+    mp: standInEngine({
       makeProperty(name, def) { w.props[name] = def; },
       get: (id, key) => (w[key] || {})[id],
       set(id, key, v) { (w[key] = w[key] || {})[id] = plain(v); if (key === 'thornswoodFishingView') { w.view[id] = plain(v); } },
       lookupEspmRecordById(id) { const c = F.FISHING_CATCHES.filter((x) => x.id === id)[0]; return c && !opts.empty ? { record: { type: c.kind, editorId: opts.wrong === c.id ? 'x' : c.edid } } : {}; }
-    },
+    }),
     idOf: (d) => ids[d] ? ids[d].id : 0, now: () => w.time, random: () => (w.rolls.length ? w.rolls.shift() : w.roll),
     setTimeout(fn, ms) { const t = { at: w.time + ms, fn }; w.timers.push(t); return t; }, clearTimeout(t) { w.timers = w.timers.filter((x) => x !== t); },
     spotBases: [SPOT.toLowerCase()], managed: (ref) => ref === 0xff000009, near: () => w.near, free: () => w.free, waitWord: (s) => Math.round(s / 60) + ' minutes',
@@ -337,15 +338,19 @@ function rig(opts) {
 
   // The view's owner script holds the body, by name.
   {
-    const calls = [], state = {}, storage = { thornswoodControlsHeld: { fighting: 'cuffed' } };
+    const calls = [], state = {}, storage = require('../../tests/fixtures/engine-storage')();
     let dead = false, seen = 0;
     const made = world().props.thornswoodFishingView;
     const sp = { storage, browser: { executeJavaScript() {} }, Game: { getPlayer: () => ({ isDead: () => dead }),
       disablePlayerControls: (...a) => calls.push('off ' + a.map(Number).join('')), enablePlayerControls: (...a) => calls.push('on ' + a.map(Number).join('')) } };
     const c = vm.createContext({ Thornswood: { fishingView() { seen++; } } });
     const run = (value) => { c.ctx = { sp, state, value }; vm.runInContext(made.updateOwner, c); };
-    run({ at: 1, open: true, stage: 'waiting' }); run({ at: 1, open: true, stage: 'waiting' }); run({ at: 2, open: true, stage: 'playing' });
-    yes('E13 the body is held once while the line is out, and each control named (' + calls.join() + ')', calls.join() === 'off 111110100' && storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'cuffed,fishing' && seen === 2);
+    run({ at: 1, open: true, stage: 'waiting' });
+    yes('E13 casting first creates a record the plugins read', typeof storage.thornswoodControlsHeld === 'object' &&
+      storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'fishing');
+    storage.thornswoodControlsHeld.fighting += ',cuffed';
+    run({ at: 1, open: true, stage: 'waiting' }); run({ at: 2, open: true, stage: 'playing' });
+    yes('E13 the body is held once while the line is out, and each control named (' + calls.join() + ')', calls.join() === 'off 111110100' && storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'fishing,cuffed' && seen === 2);
     dead = true; run({ at: 3, open: false });
     yes('E14 a dead body is given nothing back', calls.length === 1);
     dead = false; run({ at: 3, open: false });
@@ -376,8 +381,9 @@ function rig(opts) {
   yes('F3 the supplies wait for the server', /FISHING_SPOT_BASES\.length; i\+\+\) \{ add\(/.test(gm));
   yes('F4 /fishing and /fishingspot are routed', gm.indexOf("word === '/fishing'") > 0 && gm.indexOf("word === '/fishingspot'") > 0 && /'\/fishing', '\/fishingspot'/.test(gm));
   yes('F5 nothing of the plugin is in the repository', !fs.readdirSync(path.join(ROOT, 'game')).some((n) => /^ccBGSSSE/i.test(n)));
-  const C = vm.createContext({ store: {}, clog() {} });
-  vm.runInContext('var RECORD_PROPERTY="r",RECORD_KEYS=["fish"],RECORD_HOLDS=[];var mp={get:function(a,k){return k==="profileId"?1:store[k];},set:function(a,k,v){store[k]=JSON.parse(JSON.stringify(v));}};' +
+  const C = vm.createContext({ clog() {}, store: {},
+    mp: standInEngine({ get: (a, k) => k === 'profileId' ? 1 : C.store[k], set: (a, k, v) => { C.store[k] = JSON.parse(JSON.stringify(v)); } }) });
+  vm.runInContext('var RECORD_PROPERTY="r",RECORD_KEYS=["fish"],RECORD_HOLDS=[];' +
     cut(gm, '  function recordValue(actorId) {', '  function holdHere(actorId){') + ';this.big=recordBigFish;this.act=recordActivity;', C);
   C.big(ANN, 'Salmon', 9); C.big(ANN, 'Carp', 4); C.act(ANN, 'fish', 2);
   yes('F6 the biggest fish is kept, a smaller one is not, and a count leaves it', JSON.stringify(C.store.r.bigFish) === '{"name":"Salmon","weight":9}' && C.store.r.fish === 2);

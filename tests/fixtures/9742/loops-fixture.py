@@ -2,7 +2,7 @@
 loops-fixture.py
 
 The made-up weapons of tests/test-9742-left-loops.py and
-tests/test-9742-left-loops.ps1: an axe with a belt loop (Scb), a sword whose
+tests/test-9742-launcher-loops.ps1: an axe with a belt loop (Scb), a sword whose
 sheath is a node with two shapes under it, a club with no loop, and one model
 for each thing the mirror refuses. No file of anybody's: every number is from
 the fixed stream tests/fixtures/2827/from-game-fixture.py gives.

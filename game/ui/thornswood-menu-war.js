@@ -3,94 +3,70 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Staff, World, World move: the war's stage, proposed and then confirmed.
+  Staff, World, War stage: where the war stands (#513). A stage is proposed and
+  then confirmed, since it moves the world for everybody. Who did it is in the
+  staff log (#2860). Everything here is the server's, under officePage.world,
+  and it checks staff again on every line.
 */
 (function () {
-  var K = window.thornswoodMenuKit, S = K.state;
-  var el = K.el, whenOpens = K.whenOpens, drawFoot = K.drawFoot, officeSay = K.officeSay,
-      officeButton = K.officeButton, officeRow = K.officeRow, draw = K.draw, whenLeave = K.whenLeave;
+  var K = window.thornswoodMenuKit;
+  var el = K.el, picked = '', draft = null;
 
-  /*
-    THE WORLD, FOR STAFF (#513, Patrick, 17 Oct): server proposes, staff
-    confirm. Where the world is, with its force when the stage names one and
-    when it got there, the proposal waiting with when it was made and who
-    made it while the server remembers (#2860: who moved the world is in the
-    staff log, not here), and a button for every other stage to propose it. Confirm asks twice, because it moves the world for
-    everybody. Everything here is the server's, under officePage.world, and
-    the server checks staff again on every line.
-  */
-  var warSelection = '';
-  var warDraft = null;
-  function officeWorld(w) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'War stages'));
-    var st = (w && w.stage) || {};
-    var revision = w && w.catalogueRevision;
-    var rows = w && Array.isArray(w.stages) ? w.stages : [];
-    var selected = rows.find(function (row) { return row.id === warSelection; }) || rows.find(function (row) { return row.id === st.id; });
-    card.appendChild(el('div', 'desc', 'Now: ' + String(st.name || st.id || '-') + (st.since ? ' · ' + whenOpens(Number(st.since)) : '')));
-    if (w && w.catalogueError) card.appendChild(el('div', 'desc', w.catalogueError));
-    var controls = el('div', 'row');
-    rows.forEach(function (row) {
-      var pick = el('button', 'tsbtn' + (selected && selected.id === row.id ? ' primary' : ''), row.name + (row.id === st.id ? ' · Now' : ''));
-      pick.onclick = function () { whenLeave(function () { warSelection = row.id; warDraft = null; draw(true); }); };
-      controls.appendChild(pick);
-    });
-    var canEdit = Number.isSafeInteger(revision) && !w.catalogueError;
-    var add = el('button', 'tsbtn', 'Add a stage');
-    add.disabled = !canEdit || !!warDraft;
-    add.onclick = function () { warDraft = { revision:revision, action:'add', id:'', name:'', text:'', force:'' }; draw(true); };
-    controls.appendChild(add); card.appendChild(controls);
-    if (selected) {
-      card.appendChild(el('div', 'name', selected.name));
-      card.appendChild(el('div', 'desc', selected.text || ''));
-      if (selected.force) officeRow(card, 'Force', selected.force, []);
-      var edit = el('button', 'tsbtn', 'Edit'); edit.disabled = !canEdit || !!warDraft;
-      edit.onclick = function () { warDraft = {revision:revision, action:'edit', id:selected.id, name:selected.name, text:selected.text || '', force:selected.force || ''}; draw(true); };
-      var actions = [edit];
-      if (selected.id !== st.id) actions.unshift(officeButton('Propose stage', '/world propose ' + selected.id));
-      var remove = officeButton('Delete', '/world catalogue delete ' + revision + ' ' + selected.id, 'Confirm delete');
-      remove.disabled = !canEdit || !selected.removable || !!warDraft;
-      actions.push(remove); officeRow(card, '', '', actions);
+  function editor(revision) {
+    var d = draft;
+    function field(key, words, most, tag) {
+      var b = el(tag || 'input');
+      b.value = d[key]; b.maxLength = most; b.disabled = key === 'id' && d.action === 'edit';
+      b.setAttribute('aria-label', words); b.style.width = '100%';
+      b.oninput = function () { d[key] = b.value; };
+      return b;
     }
-    if (warDraft) {
-      var d = warDraft;
-      if (d.revision !== revision) {
-        warDraft = null;
-        card.appendChild(el('div', 'desc', 'Stage list changed. Open the editor again.'));
-      } else {
-        [['id','ID',32],['name','Name',60],['text','Text',300],['force','Force',80]].forEach(function (spec) {
-          var input = el(spec[0] === 'text' ? 'textarea' : 'input', 'tsinput');
-          input.value = d[spec[0]]; input.maxLength = spec[2]; input.disabled = spec[0] === 'id' && d.action === 'edit';
-          input.setAttribute('aria-label',spec[1]); input.oninput = function () { d[spec[0]] = input.value; };
-          officeRow(card,spec[1],'',[input]);
-        });
-        var save = el('button','tsbtn primary','Save');
-        save.onclick = function () {
-          if (!/^[a-z0-9-]{1,32}$/.test(d.id) || !d.name.trim() || !d.text.trim()) { S.status = 'Enter an ID, name and text.'; drawFoot(); return; }
-          officeSay('/world catalogue ' + d.action + ' ' + d.revision + ' ' + d.id + ' ' + encodeURIComponent(JSON.stringify({name:d.name,text:d.text,force:d.force})));
-          warSelection = d.id; warDraft = null;
-        };
-        var cancel = el('button','tsbtn','Cancel'); cancel.onclick = function () { warDraft = null; draw(true); };
-        officeRow(card,'','',[save,cancel]);
-      }
-    }
-    var p = w && w.pending;
-    if (p) {
-      var pname = String(p.name || p.id);
-      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''), (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-        officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0), 'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
-        officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
-      ]);
-    }
-    return card;
+    return K.sheet(d.action === 'add' ? 'New stage' : 'Edit ' + d.name, '', [
+      K.pairs([['Short name', field('id', 'Short name', 32)], ['Name', field('name', 'Name', 60)], ['What it says', field('text', 'What it says', 300, 'textarea')], ['Force', field('force', 'Force', 80)]]),
+      K.line(K.press('Save', function () {
+        if (!/^[a-z0-9-]{1,32}$/.test(d.id)) { K.settingsTold('The short name is small letters, numbers and dashes.', 'no'); return; }
+        if (!d.name.trim() || !d.text.trim()) { K.settingsTold('Give it a name, and what it says.', 'no'); return; }
+        K.officeSay('/world catalogue ' + d.action + ' ' + revision + ' ' + d.id + ' ' + encodeURIComponent(JSON.stringify({name: d.name, text: d.text, force: d.force})));
+        picked = d.id; draft = null; K.draw(true);
+      }, 'primary'), K.press('Cancel', function () { draft = null; K.draw(true); }))
+    ]);
   }
 
-  K.share({officeWorld: officeWorld});
+  function view(o) {
+    var w = o.world, now = w.stage || {}, revision = w.catalogueRevision, rows = w.stages || [], p = w.pending;
+    var one = rows.filter(function (r) { return r.id === picked; })[0] || rows.filter(function (r) { return r.id === now.id; })[0];
+    var may = Number.isSafeInteger(revision) && !w.catalogueError;
+    if (draft && draft.revision !== revision) { draft = null; K.settingsTold('Somebody else changed the stages. Open the editor again.', 'no'); }
+    function edit(action, row) { draft = {revision: revision, action: action, id: row.id || '', name: row.name || '', text: row.text || '', force: row.force || ''}; K.draw(true); }
+    var add = K.button('Add a stage', function () { edit('add', {}); });
+    add.disabled = !may || !!draft;
+    function stage(r) {
+      var is = r.id === now.id, change = K.press('Edit', function () { edit('edit', r); });
+      var gone = K.press('Delete', function () { K.confirmChoice('Delete ' + r.name, 'It leaves the list of stages.', function () { K.officeSay('/world catalogue delete ' + revision + ' ' + r.id); }); }, 'bad');
+      change.disabled = !may; gone.disabled = !may || !r.removable;
+      return K.sheet(r.name, is ? 'now' : '', [
+        K.pairs([['Text', r.text || 'none'], ['Force', r.force || 'none'], is && now.since ? ['Since', K.day(now.since)] : null, r.notice ? ['Its notice', 'put up in the name of ' + r.notice] : null]),
+        K.line(is ? '' : K.press('Propose this stage', function () { K.officeSay('/world propose ' + r.id); }), change, gone)
+      ]);
+    }
+    K.show(
+      w.catalogueError ? el('div', 'said no', w.catalogueError) : null,
+      K.line(el('span', 'dim', 'Now:'), K.box('chip stat on', now.name || now.id || 'none', 'span'), null, add),
+      K.beside([K.table(['Stage', 'What it says', ''], rows.map(function (r) {
+        return {on: one === r, pick: function () { K.whenLeave(function () { picked = r.id; draft = null; K.draw(true); }); }, cells: [r.name, r.text, r.id === now.id ? K.dot('gold', 'now') : null]};
+      }))], [
+        p ? K.sheet('Waiting: ' + (p.name || p.id), 'proposed' + (p.by ? ' by ' + p.by : '') + ', ' + K.day(p.at), [K.line(
+          K.press('Confirm', function () {
+            K.confirmChoice('Move the world to ' + (p.name || p.id), 'It counts for everybody at once' + (p.notice ? ', and its notice goes up.' : '.'), function () { K.officeSay('/world confirm ' + p.id + ' ' + p.at); });
+          }), K.press('Drop', function () { K.officeSay('/world drop ' + p.at); }, 'bad'))]) : null,
+        draft ? editor(revision) : one ? stage(one) : null
+      ]));
+  }
+
   K.page({
-    name: 'war', tools: {world: function (wrap, o) { wrap.appendChild(officeWorld(o.world)); }},
-    dirty: function () { return !!warDraft; },
-    discard: function () { warDraft = null; },
-    closed: function () { warDraft = null; }
+    name: 'war', tools: {world: view},
+    dirty: function () { return !!draft; },
+    discard: function () { draft = null; },
+    closed: function () { draft = null; }
   });
 })();

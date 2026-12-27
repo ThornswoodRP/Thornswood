@@ -129,11 +129,13 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `last-plugin-policy.json` | by hand |
 | `merchant-orchard.json` | by hand |
 | `merchant-quest-activation.json` | by hand |
+| `merchant-commission-activation.json` | by hand |
 | `merchant-quests.json` | by hand |
 | `merchant-ranked-quests.json` | by hand |
 | `merchant-roster.json` | by hand |
 | `merchant-scarce-fishing.json` | by hand |
 | `mod-settings.json` | by hand |
+| `mod-goods.json` | by hand (the goods of a mod that are made here though it has no recipe for them) |
 | `mod-tomes.json` | by hand (the tomes of a mod's spells, read from its plugin on the box) |
 | `pets.json` | by hand |
 | `property-word.json` | by hand |

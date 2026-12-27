@@ -104,7 +104,7 @@ yes('2 both are novice work',
 yes('2 both name Patrick\'s answer', /#8423/.test(po.Why || '') && /#8423/.test(io.Why || ''));
 
 // ----------------------------------------------------- 3. the makers list
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
+const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(path.join(__dirname, '..', '..'));
 yes('3 nothing on the makers waiting list waits on #8423',
     waiting.items.every(function (e) { return e.issue !== '#8423'; }));
 

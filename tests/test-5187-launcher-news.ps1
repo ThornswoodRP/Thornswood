@@ -215,16 +215,18 @@ function Run {
         $pictureBody = "A clearer character panel`n- Keep this text`n- " + $case.line
         $note = $mNote.Invoke($null, @($pictureBody, $null))
         if ($null -eq $case.image) {
-            Yes ('screenshot refused: ' + $case.line) ($null -eq $note.image -and $note.details[1] -eq $case.line)
+            Yes ('screenshot refused: ' + $case.line) ($null -eq $note.images -and $note.details[1] -eq $case.line)
         } else {
-            Yes ('screenshot read: ' + $case.line) ($note.image.Url -eq $case.image.url -and $note.image.Alt -eq $case.image.alt -and $note.details.Count -eq 1)
+            Yes ('screenshot read: ' + $case.line) (@($note.images).Count -eq 1 -and $note.images[0].Url -eq $case.image.url -and $note.images[0].Alt -eq $case.image.alt -and $note.details.Count -eq 1)
         }
         Yes 'the screenshot never removes the text detail' ($note.details[0] -eq 'Keep this text')
     }
     $bareImage = '![Panel](https://thornswood.net/news-panel.png)'
     $bareBody = "A clearer character panel`n" + $bareImage
     $bareNote = $mNote.Invoke($null, @($bareBody, $null))
-    Yes 'a bare image line remains text' ($null -eq $bareNote.image -and $bareNote.body -eq $bareImage)
+    Yes 'a bare image line remains text' ($null -eq $bareNote.images -and $bareNote.body -eq $bareImage)
+    $threeNote = $mNote.Invoke($null, @("A clearer character panel`n- ![One](https://thornswood.net/news-one.png)`n- Another note`n- ![Two](https://thornswood.net/news-two.webp)`n- ![One](https://thornswood.net/news-one.png)", $null))
+    Yes 'every screenshot of a release is kept, each once' ((@($threeNote.images | ForEach-Object { $_.Alt }) -join ',') -eq 'One,Two' -and (@($threeNote.details) -join ',') -eq 'Another note')
     Yes ('the first line is the title: ' + $n.title) ($n.title -eq 'Downloads page names the publisher')
     Yes '  each "- " line is a line of what changed, without its dash' (@($n.details).Count -eq 2 -and $n.details[0] -eq "The line under the installer's button now names who signed it." -and $n.details[1] -eq "The mods button opens Vortex at the server's revision")
     Yes '  any other line is the note''s text' ($n.body -eq 'A line that is not a bullet.')
@@ -294,7 +296,7 @@ function Run {
         $asked = @($srv.Asked())
         $statuses = @($asked | Where-Object { $_ -match '/statuses' })
         Yes ('  the statuses asked are only those of Deployments that name a build Release, newest first, up to the first success: ' + ($statuses -join ' ')) (($statuses -join ' ') -eq "$base/deployments/911/statuses?per_page=1 $base/deployments/908/statuses?per_page=1 $base/deployments/800/statuses?per_page=1")
-        Yes '  Dev and Main''s Deployments, then one list of the newest hundred Releases' ((@($asked | Where-Object { $_ -notmatch '/statuses' }) -join ' ') -eq "$base/deployments?environment=Dev&per_page=20 $base/deployments?environment=Main&per_page=20 $base/releases?per_page=100&page=1")
+        Yes '  Dev and Main''s Deployments, then one list of the newest hundred Releases' ((@($asked | Where-Object { $_ -notmatch '/statuses' }) -join ' ') -eq "$base/deployments?environment=Dev&per_page=100&page=1 $base/deployments?environment=Main&per_page=100&page=1 $base/releases?per_page=100&page=1")
         $heads = @($srv.Headers())
         Yes '  every request asks for GitHub''s JSON with the launcher''s name and no token' (@($heads | Where-Object { $_ -match '(?im)^Accept: application/vnd\.github\+json' -and $_ -match '(?im)^User-Agent: ThornswoodLauncher/' -and $_ -notmatch '(?im)^Authorization:' }).Count -eq $heads.Count -and $heads.Count -eq 6)
 
@@ -316,6 +318,17 @@ function Run {
         $items = @($mRead.Invoke($null, @($false)))
         Yes '  and a main launcher shows nothing' ($items.Count -eq 0)
         Yes '  without asking for the Releases' (@($srv.Asked() | Where-Object { $_ -match '/releases' }).Count -eq 1)
+
+        # A promotion waiting on an approval leaves a Deployment that names no
+        # build. On 23 Dec 2026 45 of them stood in front of the one Main runs.
+        Fresh
+        $srv.Answer("$base/releases", '200 OK', $releases)
+        $waits = @(foreach ($i in 1..100) { Dep (1000 + $i) '{}' })
+        $srv.Answer("$base/deployments?environment=Main&per_page=100&page=1", '200 OK', ('[' + ($waits -join ',') + ']'))
+        $srv.Answer("$base/deployments?environment=Main&per_page=100&page=2", '200 OK', ('[' + (Dep 802 '{}') + ',' + (Dep 800 '{"release":"build-20261101.9"}') + ']'))
+        $srv.Answer("$base/deployments/800/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('a hundred and one promotions waiting do not hide the build Main runs: ' + (Titles $items)) ((Titles $items) -eq 'Downloads page names the publisher|Various bug fixes and improvements|Study at the College')
 
         # A hotfix (#9810): the build Main ran plus one fix, beside main's own.
         Fresh

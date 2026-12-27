@@ -170,6 +170,7 @@ function Build {
     Put (Join-Path $D 'for-bot\inbox.json') ('[{"kind":"ticket","ticket":"apply","discordId":"' + $ME + '"},{"kind":"help","profileId":' + $P1 + '},{"kind":"report","profileId":' + $P1 + ',"aboutProfileId":' + $PY + '},{"kind":"report","profileId":' + $PY + ',"aboutProfileId":' + $P1 + '},{"kind":"ticket","discordId":"' + $YOU + '"},{"kind":"help","profileId":' + $P2 + '}]')
     Put (Join-Path $D 'for-bot\moderation.log') ('{"what":"note","pid":' + $P1 + '}' + "`n" + '{"what":"ban","pid":' + $PY + '}' + "`n")
     Put (Join-Path $D 'roster.json') ('{"who":{"' + $P1 + '":{"name":"Mine"},"' + $P2 + '":{"name":"Shared"},"' + $PY + '":{"name":"Yours"}},"servers":{"main":{"checked":[' + $P1 + ',' + $PY + '],"held":[' + $P1 + ']}}}')
+    Put (Join-Path $D 'logos.json') ('[{"id":"1","server":"main","key":"book:a","account":"' + $ME + '","state":"sent"},{"id":"2","server":"dev","key":"book:b","account":"' + $YOU + '","state":"asked"}]')
     Put (Join-Path $D 'gallery-pending.json') ('[{"name":"20261001-mine.png","by":"Me","discordId":"' + $ME + '"},{"name":"20261001-yours.png","by":"You","discordId":"' + $YOU + '"}]')
     # Approved: one of theirs, one of theirs with an open report, one from
     # before the uploads note kept an account, and one of somebody else's.
@@ -427,11 +428,11 @@ const block = /\/\/ ==== thornswood deletion requests ====([\s\S]*?)\/\/ ==== en
 const D = path.join(site, 'data'), FB = path.join(D, 'for-bot'), UP = path.join(site, 'uploads');
 const putJson = (p, o) => { try { fs.writeFileSync(p, JSON.stringify(o, null, 2)); return true; } catch (e) { return false; } };
 new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS', 'TROUBLE_FILE', 'ROSTER', 'INBOX', 'PRAYERS',
-  'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', block + '\napplyDeletionRequests();')(fs, path, putJson, D, UP,
+  'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', 'LOGOS', block + '\napplyDeletionRequests();')(fs, path, putJson, D, UP,
   path.join(D, 'linked.json'), path.join(D, 'rules-accepted.json'), path.join(D, 'signins.json'), path.join(D, 'sessions.json'),
   path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'), path.join(FB, 'prayers.json'),
   path.join(D, 'gallery-pending.json'), path.join(D, 'gallery.json'), path.join(D, 'gallery-reports.json'), path.join(UP, 'uploads.json'),
-  path.join(D, 'settings.json'), path.join(D, 'pcs.json'));
+  path.join(D, 'settings.json'), path.join(D, 'pcs.json'), path.join(D, 'logos.json'));
 '@
     $siteSaid = @(& $node $driver $Repo $Site 2>&1 | ForEach-Object { "$_" }) -join "`n"
     Yes 'the site took its request as it started, and said so with counts' ($siteSaid -match 'deletion requests: 1 person\(s\): .*done, and the request is gone' -and -not (Test-Path (Join-Path $Site 'data\deletion-requests.json')))
@@ -494,6 +495,8 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
     Yes 'their roster row is gone from who and from each server''s lists' (
         $null -eq $ro.who."$P1" -and $null -ne $ro.who."$P2" -and $null -ne $ro.who."$PY" -and
         (@($ro.servers.main.checked) -join ',') -eq "$PY" -and @($ro.servers.main.held).Count -eq 0)
+    $lg = @(J (Join-Path $D 'logos.json'))
+    Yes 'the logo picture they sent that is waiting is gone, and nobody else''s' ($lg.Count -eq 1 -and $lg[0].account -eq $YOU)
     $gp = @(J (Join-Path $D 'gallery-pending.json'))
     $um = J (Join-Path $Site 'uploads\uploads.json')
     Yes 'their waiting gallery submission is gone, file and note too' (

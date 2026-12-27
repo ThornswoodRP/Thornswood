@@ -22,6 +22,7 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [The world and the company](#the-world-and-the-company)
 - [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
+- [Groups and hold offices](#groups-and-hold-offices)
 - [Guild work](#guild-work)
 - [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
@@ -80,15 +81,33 @@ The other needs first account for their elapsed time. The selected value is then
 
 ## For yourself
 
+On Dev, staff with movement permission can use `/testroom` to enter QASmoke.
+Use `/testroom back` inside to return to the same spot and facing.
+The workstations are west of where you arrive. Bring your trade's tools.
+Your normal profession and rank still apply.
+
+| Where | What you can test |
+| --- | --- |
+| West end | Forge, smelter and cooking spit |
+| Middle | Alchemy and enchanting, each with a standing and a tabletop version |
+| Near the entrance, west of the marker | Anvil and tanning rack |
+
+The grindstone and armour bench should both refuse tempering. The closed
+pot beside the anvil is scenery.
+
+Farming plots, mining, fishing, housing and the notice board still need
+separate fixtures. Use the ordinary locations for those checks. The command
+moves only the staff member using it.
+
 | Command | What it does |
 | --- | --- |
 | `/setneeds` | Set your own hunger, thirst, rest or temperature. Admins may name another character. |
 | `/repairgear` | Repair your carried gear. Admins may name another character. |
-| `/resetprogression class\|profession\|tree <person>` | Admin | Restore a free choice or return spent tree points; keep placed points. |
+| `/resetprogression class\|profession\|tree <person>` | Admin | Restore a free choice or return every spent tree point. |
 | `/rankup class`, `/rankup profession [school]` | Advance your current class, or the chosen half or school of your profession, by one rank. Admins may add `for <person>`. See [Test progression](#test-progression) |
 | `/setclass <class>`, `/setprofession <profession> <half or school,school>` | Replace your gathering class or your profession at Novice. Admins may add `for <person>` |
 | `/tp` | Lists the towns you can name |
-| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its street door, on the spot the game puts somebody walking out of it (#8306); a room reached only through another building, like a cellar, in front of that building's street door. Inside only when no street door can be found and you may pass its doors, so a locked house stays locked (#4935). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives; `/tp <person> <place>` sends somebody there or back out (#9767) |
+| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its street door, on the spot the game puts somebody walking out of it (#8306); a room reached only through another building, like a cellar, in front of that building's street door. Inside only when no street door can be found and you may pass its doors, so a locked house stays locked (#4935). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives, and `/tp sovngarde` onto the steps outside the Hall of Valor (#9175). Use `/tp apocrypha`, `/tp forgotten vale` or `/tp solitude arena floor` for the Black Book starting point, the Vale or the fighting floor respectively; `/tp <person> <place>` sends somebody there or back out (#9767) |
 | `/give <item> [count]` | Puts it in your pack. Any named item in the load order, gold included, or a form id: `/give iron ore 5`, `/give 12eb7:Skyrim.esm`. Up to 100,000 |
 | `/spawn <creature> [count] [keep]` | Puts it a few steps in front of you, several spread round you. Any named actor, or a form id: `/spawn troll`, `/spawn skeleton 3`, `/spawn 23aba`. Up to 40. It is temporary unless the line ends in `keep`: when it dies its body lies the usual time and then it is gone, and a restart takes it too. `/spawn troll keep` stays (#2623) |
 | `/where` | Your cell, position and facing, for a bug report or a new place. Refused to anybody who is not a tester (#1633) |
@@ -117,6 +136,7 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
+| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the benches and return to where you left. |
 | `/goto <person>` | Moves you to them |
 
 For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
@@ -141,8 +161,8 @@ Staff, on a proven connection with a join pass (#7471).
 | `/unclaim <person>` | Says what that character holds: their buildings, their farm and their storage |
 | `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up in the Esc menu. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
 
-A profile number reaches somebody who is not in the world. At a door, Evict
-on the Office tab of the Esc menu still ends the claim on that building, as before.
+A profile number reaches somebody who is not in the world. Evict on
+Doors and rent, under Staff in the Esc menu, ends the claim on a building too.
 
 ## Spawned creatures
 
@@ -180,11 +200,12 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 
 | Command | What it does |
 | --- | --- |
-| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
+| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on Doors and rent, under Staff in the Esc menu, send them with the building picked |
+| `/board reopen <hold> <n> <at>` | Puts a bounty somebody has taken back up on a notice board, at the board. A Guard or Steward of the hold can too. Put it back up, under Taken bounties on the board, sends it (#9817) |
 | `/furniture` and its presses | Arranges the furniture in a held building somebody else holds, from inside it, and picks up anybody's bedroll left out of doors. X in the inventory opens the panel, and its buttons send the rest. Each change is proved and logged (#2679) |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
-| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
-| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
+| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads, on Routes and roads under Staff in the Esc menu, sends them (#3158) |
+| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes, on Routes and roads under Staff in the Esc menu, sends them (#2700, #4686, #4885) |
 
 ## Built dungeons
 
@@ -199,7 +220,7 @@ Anybody builds their own dungeons on the dungeon panel, which typed `/dungeons` 
 
 ## The world and the company
 
-Two cards on the Office tab of the Esc menu are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.
+Two pages under Staff in the Esc menu, War stage and Trading company, are for the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The pages send these lines rather than anybody typing them.
 
 | Command | What it does |
 | --- | --- |
@@ -218,6 +239,15 @@ Staff. Typed in chat.
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
 
+## Groups and hold offices
+
+Nothing is typed. Both are in the Esc menu, under Staff.
+
+| Sent by | What it does |
+| --- | --- |
+| `/group-v1` | Groups: every business and faction, with their own pages. [Factions](../systems/factions.md) says what each page does. |
+| `/office` | Courts, under Staff in the Esc menu: names or removes a hold's Court, Steward and Guards. [Offices](../systems/offices.md) says who holds each. |
+
 ## Guild work
 
 Staff. Typed in chat.
@@ -225,8 +255,8 @@ Staff. Typed in chat.
 | Command | What it does |
 | --- | --- |
 | `/book reward <good>`, `/book reward <good> <gold>`, `/book reward <good> start` | Reads, sets or puts back on its starting price what a good pays each in guild commissions (#6180). Name the good as the panel does, or by its record: `/book reward fur boots 12`, `/book reward 86983:Skyrim.esm 9`. Work already taken keeps the pay it was taken at. A hold's submitted price list still sets only what its traders buy and sell |
-| `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
-| `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
+| `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Sets the wait after leaving guild work and the reward for a kill job; the Quests page of the Esc menu has both. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
+| `/event-v1` | Staff approve, start, change and cancel [events](../systems/events.md), put on their own, and give the reward to who came, from the Events page. Sent by the panel, never typed. |
 
 ## Watching, and the staff pages
 
@@ -251,9 +281,11 @@ Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
+| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, under Staff in the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and on Death, under Rules, the downed clock, up to 30 minutes, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
 | `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
-| `/staffworld <tab> <action>` | Opens the authorized Staff World panels. The season and announcement controls send their confirmed actions to the current realm. |
+| `/staffguild <action>` | What the Merchant's Guild page of the Esc menu (Staff, Economy) sends: the guild traders' purses, wares and prices, and what guild work pays. Use the page. |
+| `/staffquests <action>` | What the Quests page of the Esc menu (Staff, Content) sends: the guild quests, and the editor for the ones staff write. Use the page. |
+| `/staffworld <tab> <action>` | What the pages under Staff, World in the Esc menu send. Time and weather sets how fast the day goes, the time, the season, how cold winter is and the sky over each hold. Spawns sets how many stand in each place and when they are back. Announcements says one thing on Main, on Dev, in Discord and on a banner, now or at a time. Dungeons lists the dungeons people walk into, with how each stands and who is inside; an admin starts a cooldown or opens one now. |
 
 ## Keeping order
 
@@ -267,6 +299,7 @@ Staff.
 | `/silence <person> [length] [why]` | Stops their voice, what they type, the words above their head and the speaking mark. Takes minutes or the same length forms as `/ban`, such as `30m`, `2h` or `1d`, capped at one day. Defaults to 30 minutes when no length is given; invalid or permanent lengths are refused. Their name stays |
 | `/unsilence <person>` | Lets them speak again |
 | `/kick <person> [why]` | Tells them, then ends their session four seconds later |
+| `/watchtrade <person>` | Admins, or a role given Trade log: opens the trade they are in, to read only, and follows it until it ends or you press Close. The two are not told. Each watch is on the staff record with both names (Patrick, 21 Dec) |
 
 A freeze and a silence are on the person, not only the character staff named (#4640). A silence covers every character of their account on this server. While one of their characters is frozen, any other character of theirs that comes into the world has its session ended with a line telling them to come back on the frozen one and wait. `/unfreeze` or `/unsilence` on any of their characters lifts it, and nobody can lift one on themselves from another of their own characters. Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
 
@@ -346,7 +379,7 @@ The game server checks each one again: the rank the site read from Discord and t
 
 ## Restarts
 
-The Council can request a Dev restart from Staff, World, Restart when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
+The Council can request a Dev restart from Staff, World, Announcements when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
 
 ## In Discord
 

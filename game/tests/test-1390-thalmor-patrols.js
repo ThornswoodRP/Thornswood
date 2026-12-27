@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
@@ -116,8 +117,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function engine() {
   const ids = new Map(), descs = new Map(), props = new Map();
   let nextDesc = 0x100, nextRef = 0xff000100;
-  const e = {
-    placed: [], removed: [], disabled: [],
+  const e = standInEngine({
     getIdFromDesc(d) { if (!ids.has(d)) { ids.set(d, nextDesc); descs.set(nextDesc, d); nextDesc++; } return ids.get(d); },
     getDescFromId(id) { if (descs.has(id)) return descs.get(id); return (id >>> 0).toString(16) + ':Runtime'; },
     makeProperty() {},
@@ -144,11 +144,10 @@ function engine() {
     destroyActor(id) { props.delete(id); },
     setNpcServerControlled() {},
     callPapyrusFunction() {},
-    getServerSettings() { return { privDir: 'priv' }; },
-    exists: id => props.has(id),
-    props
-  };
-  return e;
+    getServerSettings() { return { privDir: 'priv' }; }
+  });
+  // What the harness reads of it.
+  return Object.assign(e, { placed: [], removed: [], disabled: [], exists: id => props.has(id), props });
 }
 
 function memoryDisk(files) {

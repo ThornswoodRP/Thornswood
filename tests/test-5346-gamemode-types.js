@@ -19,7 +19,7 @@
        CI install puts that same version where the check looks
 
   Needs typescript 7.0.2, from THORNSWOOD_TSC (scripts/dev/Install-HarnessTools.ps1
-  sets it on a CI runner) or gamemode-tsc in the temp folder. Without it this
+  sets it on a CI runner, from Install-Tsc.ps1's install) or gamemode-tsc in the temp folder. Without it this
   says SKIP and exits 2, which is never a pass. Read only: the copies are in
   the temp folder and removed after.
 */
@@ -126,11 +126,17 @@ function main() {
     yes('P1 a compiler of another version is refused, not used', p.code === 2 && /pinned to TypeScript 7\.0\.2/.test(p.out), p.out);
     const missing = run(['--source', loose], { THORNSWOOD_TSC: path.join(work, 'none', 'tsc') });
     yes('P2 no compiler at all is a SKIP with exit 2, never a pass', missing.code === 2 && /^SKIP  /m.test(missing.out), missing.out);
+    // Install-HarnessTools.ps1 names the compiler in THORNSWOOD_TSC, and
+    // Install-Tsc.ps1, which it runs, puts that version there.
     const install = fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Install-HarnessTools.ps1'), 'utf8');
+    const tscInstall = fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Install-Tsc.ps1'), 'utf8');
     const check = fs.readFileSync(CHECK, 'utf8');
     const pinned = /const TYPESCRIPT = '([^']+)';/.exec(check);
+    const installed = /\$TscVersion = '([^']+)'/.exec(tscInstall);
     yes('P3 the CI install puts the check\'s own pinned version in THORNSWOOD_TSC',
-      !!pinned && install.indexOf('typescript@' + pinned[1]) >= 0 && /THORNSWOOD_TSC=/.test(install));
+      !!pinned && !!installed && installed[1] === pinned[1] && /"typescript@\$TscVersion"/.test(tscInstall) &&
+      /Install-Tsc\.ps1/.test(install) && /THORNSWOOD_TSC=/.test(install),
+      'pinned ' + (pinned && pinned[1]) + ', Install-Tsc.ps1 installs ' + (installed && installed[1]));
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

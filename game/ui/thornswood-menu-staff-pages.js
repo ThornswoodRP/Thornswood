@@ -35,7 +35,7 @@
   var TABS = {
     online: ['staff-online', 'Online', 'People'], down: ['staff-who', 'Who is down', 'People'], claims: ['staff-door', 'Claims', 'People'],
     rents: ['staff-rents', 'Doors and rent', 'People'], progression: ['staff-craft', 'Progression', 'People'], give: ['staff-give', 'Give back', 'People'],
-    contracts: ['staff-contracts', 'Contracts', 'People'], trades: ['staff-trade-log', 'Trade log', 'People'], reports: ['staff-reports', 'Reports', 'People'], record: ['staff-record', 'Record', 'People'], boards: ['staff-boards', 'Notice boards', 'World']
+    contracts: ['staff-contracts', 'Contracts', 'People'], trades: ['staff-trade-log', 'Trade log', 'People'], reports: ['staff-reports', 'Reports', 'People'], record: ['staff-record', 'Record', 'People'], boards: ['staff-boards', 'Notice boards', 'World'], loot: ['staff-loot', 'Themes and loot', 'World']
   };
 
   var HOLDS = {whiterun: 'Whiterun', solitude: 'Haafingar', riften: 'The Rift', markarth: 'The Reach', windhelm: 'Eastmarch', falkreath: 'Falkreath',
@@ -145,9 +145,8 @@
         pid && K.staffHas('record') && K.press('Record', function () { K.staffOpen('record', {pid: pid, find: '#' + pid, days: 365}, {}); })];
     }
   });
-  K.css('#' + K.ID + '.staff-page>.panel>.body>*+*{margin-top:12px}');
   K.page({
-    name: 'staff-pages', rootClass: function () { return mine(K.tabOf(S.tab)) ? 'staff-page' : ''; }, views: {'from:staff-people': view},
+    name: 'staff-pages', views: {'from:staff-people': view},
     drawnFrom: function (t) {
       var p = mine(t) && pages[t.page];
       return p ? {data: [p.got && p.got.at, p.also && p.also()]} : null;

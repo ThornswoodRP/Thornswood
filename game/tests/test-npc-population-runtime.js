@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../../game/gamemode.js'),'utf8');
 const begin=source.indexOf('// NPC POPULATION POLICY BEGIN'),end=source.indexOf('// NPC POPULATION POLICY END');
 assert.ok(begin>=0 && end>begin,'Production population policy must be present');
@@ -9,11 +10,11 @@ function fixture(){
   const writes=[],props=new Map(),excluded=[];
   // A descriptor this fake was not given is the Skyrim.esm form it names, as
   // getDescFromId below writes it (a home's cell, #6245).
-  const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>descriptors.has(d)?descriptors.get(d):parseInt(String(d).split(':')[0],16),
+  const api=standInEngine({makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>descriptors.has(d)?descriptors.get(d):parseInt(String(d).split(':')[0],16),
     getDescFromId:id=>id.toString(16)+':Skyrim.esm',
     setNpcPlacementExclusions:ids=>excluded.push(...ids),
     get:(id,p)=>p==='baseDesc' ? 'a:Skyrim.esm' : props.get(id+':'+p),
-    set:(id,p,v)=>{props.set(id+':'+p,v);writes.push({id,p,v});}};
+    set:(id,p,v)=>{props.set(id+':'+p,v);writes.push({id,p,v});}});
   const data={version:1,plugins:['Skyrim.esm'],cut:['2:Skyrim.esm'],keep:[
     ['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,45,'animal','farm',null,3,'farm1']]};
   const policy=context.createNpcPopulation(api,data,['Skyrim.esm']);
@@ -82,9 +83,9 @@ const place=source.match(/^function placeActors\([^\r\n]*\)[\s\S]*?^\}/m);
 assert.ok(place);
 function spawnFixture(allow,commanded,keep) {
   const events=[],markers=[];
-  const ctx={Math,Number,globalThis:null,serverRunId:()=>'run-now',mp:{lookupEspmRecordById:()=>({record:{type:'NPC_'}}),
+  const ctx={Math,Number,globalThis:null,serverRunId:()=>'run-now',mp:standInEngine({lookupEspmRecordById:()=>({record:{type:'NPC_'}}),
     place:()=>0xff000010,set:(id,name,value)=>{events.push(name);if(name==='thornswoodNpcCommanded') markers.push(value);},
-    getNpcAIState:()=>state,destroyActor:()=>events.push('destroy')},
+    getNpcAIState:()=>state,destroyActor:()=>events.push('destroy')}),
     __thornswoodNpcPopulation:{configure:()=>allow?{home:state.pos,cell:60,leash:100}:null,
       admit:()=>{events.push('admit');return allow;},release:()=>events.push('release')},
     __thornswoodNpcRuntime:{enroll:()=>events.push('enroll')}};

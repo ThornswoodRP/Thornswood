@@ -42,6 +42,14 @@
 //      harness's and that of each code file it requires (test-merchant-role-
 //      stage.js names the tables only through tests/gamemode-tables.js);
 //      a data file it requires is not read for names.
+//      A folder the build writes whole, docs/systems/lists, counts the same
+//      way, by its own path or its name in a path.join (#10028:
+//      test-4443-profession-counts.js ran over a build with no Wardweaver
+//      book and stopped the merge queue). In a file that is not JavaScript
+//      the name has to stand on the join's own line: Python ends no
+//      statement with a semicolon, so any join above the word counted. Nor
+//      does a ', '.join(...) there, which puts no path together.
+//      One held back is a content check too, which the release runs.
 //   9. a trace that holds no read of the harness's own file lost its run
 //      (#4722: main's map of 30 Nov held six harnesses with no reads at
 //      all): a map built from one always runs it, and an entry like that in
@@ -386,6 +394,45 @@ try {
         req.run.indexOf(through) >= 0 && new RegExp('names game/gamemode-tables through ' + rel + '/tables\\.js').test(req.why[through]));
     yes('  one that requires only a data file naming it is not', req.run.indexOf(data) < 0);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  // #7244: these three load the gamemode through joined(). A table added
+  // since the last content build is read even by an unrelated perks test.
+  const joined = ['game/tests/test-1385-perks.js', 'game/tests/test-513-world-stage.js', 'game/tests/test-1398-weaver.js'];
+  for (const file of joined) { cmap.harnesses[file] = { always: 'did not pass when traced (exit 1)' }; }
+  const output = ['game/gamemode-tables/STATIONS_THE_SERVER_STANDS.json'];
+  const stale = A.staleChecks(cmap, joined.concat(other), base, head, output, ['scripts/dev']);
+  const fresh = A.contentChecks(cmap, joined.concat(other), [...head.keys()], output);
+  for (const file of joined) {
+    yes(file + ' is left for the release when a table is missing through joined()',
+      stale.run.includes(file) && stale.why[file].includes('through tests/gamemode-tables.js') && fresh.run.includes(file));
+  }
+  yes('the older build can still judge the letters check', !stale.run.includes(other));
+  // A folder the chain writes whole names no file of its own (#10028).
+  const books = 'tests/test-4443-profession-counts.js';
+  cmap.harnesses[books] = { always: 'did not pass when traced (exit 1)' };
+  const whole = A.staleChecks(cmap, [books, other], base, head, ['docs/systems/lists'], ['scripts/dev']);
+  yes('a harness that joins a folder the build writes whole to a path is held back too (' + (whole.why[books] || 'not held') + ')',
+      whole.run.indexOf(books) >= 0 && /names lists in a path, which the build writes/.test(whole.why[books]));
+  yes('  and it is a content check, so the release runs it', A.contentChecks(cmap, [books, other], [...head.keys()], ['docs/systems/lists']).run.indexOf(books) >= 0);
+  yes('  one that names no such folder is not', whole.run.indexOf(other) < 0);
+  // The trace saw yesterday's books. A new page can link a new one
+  // without changing any of the files that made those books (#10068).
+  const lists = 'docs/systems/lists', page = 'docs/systems/professions/wardweaver.md';
+  const traced = { format: 1, commit: BASE, harnesses: {} };
+  traced.harnesses[books] = { seconds: 1, reads: [books, lists + '/cook.md'], lists: [] };
+  traced.harnesses[other] = { seconds: 1, reads: [other, lists + '-old/cook.md'], lists: [] };
+  const linked = tree({ 'scripts/dev/Build-X.py': '100644 4', [page]: '100644 6' });
+  const link = A.staleChecks(traced, [books, other], base, linked, [lists], ['scripts/dev'], [lists]);
+  yes('a passing check that read a generated book waits when a page can link a new one (' + (link.why[books] || 'not held') + ')',
+      link.run.includes(books) && link.why[books].includes(lists));
+  yes('  a similarly named neighbour stays in the gate', !link.run.includes(other));
+  yes('  the release runs that passing check over its own books', A.contentChecks(traced, [books], [...linked.keys()], [lists]).run.includes(books));
+  yes('  a page change alone can still use books built from the same inputs',
+      !A.staleChecks(traced, [books], base, linked, [lists], ['scripts/mods'], [lists]).run.includes(books));
+  const held = A.staleChecks(cmap, [books], tree({ 'docs/systems/lists/a.md': '100644 5' }), tree({ 'scripts/dev/Build-X.py': '100644 4', 'docs/systems/lists/a.md': '100644 5' }), ['docs/systems/lists'], ['scripts/dev']);
+  yes('  nor is it when git holds files in that folder', held.run.indexOf(books) < 0);
+  const says = ['tests/test-9531-movie-actions.py', 'bot/tests/test-testing-channels.py'];
+  for (const n of says) { cmap.harnesses[n] = { always: 'did not pass when traced (exit 1)' }; }
+  yes('  nor is a Python one that has the word below a join, or joins it into a line of text', A.staleChecks(cmap, says, base, head, ['docs/systems/lists'], ['scripts/dev']).run.length === 0);
   const same = A.staleChecks(cmap, [tables], base, base, ['game/gamemode-tables/NEW_TABLE.json'], ['scripts/dev']);
   yes('  and with no input changed nothing is held', same.run.length === 0 && same.changed === 0);
   // A traced harness that lists the tables' folder, as every scenario that

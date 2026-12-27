@@ -20,6 +20,7 @@ const path = require('path');
 const vm = require('vm');
 
 const src = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
+const standInEngine = require('./stand-in-engine');
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
@@ -63,7 +64,7 @@ function rig() {
     stateOf: function () { return JSON.parse(JSON.stringify(state)); },
     credit: function () { return null; }
   };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return [ME]; }
@@ -71,7 +72,7 @@ function rig() {
       return store[id];
     },
     set: function (id, key, v) { store[id] = v; }
-  };
+  });
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',

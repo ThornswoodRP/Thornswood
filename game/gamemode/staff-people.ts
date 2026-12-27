@@ -2,7 +2,7 @@
 /*
   THE PEOPLE PAGES UNDER STAFF ON THE ESC MENU: Online, Who is down, Claims,
   Doors and rent, Progression, Give back, Contracts, Reports, Record and Trade
-  log, and Notice boards under World. This block sends a page what it shows
+  log, and Notice boards and Themes and loot under World. This block sends a page what it shows
   while somebody has it open, and makes the changes its buttons ask for.
 
   A page asks with /staffpage and one word of JSON, encoded (never typed):
@@ -26,9 +26,9 @@
   'use strict';
   var g = globalThis, PROPERTY = 'thornswoodStaffPeople', EVERY_MS = 2000, REPORTS_MS = 10000, ROWS_MOST = 250, TEXT_MOST = 300;
   var PAGES = { online: 'online', down: 'progression', claims: 'claims', rents: 'claims', progression: 'progression', give: 'items',
-                contracts: 'record', reports: 'reports', record: 'record', trades: 'trade', boards: 'world' };
-  // The site hands the trade log to admins alone.
-  var TIER = { trades: 'admin' };
+                contracts: 'record', reports: 'reports', record: 'record', trades: 'trade', boards: 'world', loot: 'world' };
+  // The site hands the trade log to admins alone, and what dungeons pay is an admin's to set.
+  var TIER = { trades: 'admin', loot: 'admin' };
   // On globalThis, so a hot reload keeps the pages people have open.
   var state = g.__thornswoodStaffPeopleState || (g.__thornswoodStaffPeopleState = { open: {}, at: 0 });
 
@@ -115,7 +115,7 @@
 
   // --------------------------------------------------------- the trade log --
   // The site keeps it, and answers one search a second.
-  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
+  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
@@ -231,10 +231,12 @@
     var w = (g.__thornswoodProperty || {}).staff, hold = text(sub.pick.hold, 20);
     if (!w) { return { rows: [], error: 'The boards are not running on this server.' }; }
     var rows = w.boards();
-    return { rows: rows, stand: placeName(sub.actor), hold: hold, wall: rows.some(function (r) { return r.hold === hold; }) ? w.wall(hold) : [] };
+    var turn = mp.get(sub.actor, 'angle');
+    return { rows: rows, stand: placeName(sub.actor), facing: Math.round(Number(turn && turn[2]) || 0), hold: hold, wall: rows.some(function (r) { return r.hold === hold; }) ? w.wall(hold) : [] };
   }
   var READ = {
     online: onlineData, claims: claimsData, give: give, record: record, boards: boards,
+    loot: function (sub) { return g.__thornswoodStaffLoot.data(sub.pick); },
     down: function (sub) {
       var d = g.__thornswoodStaffDown && g.__thornswoodStaffDown.staffView(sub.pid);
       if (!d) { return { people: [], error: 'The down tools are not running on this server.' }; }
@@ -244,7 +246,7 @@
     },
     rents: function (sub) {
       var w = (g.__thornswoodProperty || {}).staff, stalls = g.__thornswoodStalls;
-      return w ? { rows: w.rents(), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
+      return w ? { rows: w.rents(sub.pid), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
     },
     progression: progression,
     contracts: function () {
@@ -361,7 +363,7 @@
     evict: { needs: 'claims', did: 'evict', why: true, run: function (a) { return W().unclaim('property', text(a.id, 100), a.why); } },
     ripen: { needs: 'claims', did: 'ripen plot', run: function (a) { var r = F().ripen(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
     clear: { needs: 'claims', did: 'clear plot', run: function (a) { var r = F().clear(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
-    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a) { return W().forgive(text(a.id, 100), Number(a.pid)); } },
+    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a, me) { return W().forgive(text(a.id, 100), Number(a.pid), me.pid); } },
     message: { needs: 'reports', did: 'message', run: function (a, me) {
       var to = Number(a.pid), them = actorOf(to), words = text(a.text);
       if (!them) { return { ok: false, said: 'They are not in the world now.' }; }
@@ -385,6 +387,7 @@
     no: { needs: 'items', run: function (a, me) { return g.__thornswoodStaffGifts.answer(me.pid, me.name, Number(a.id), false); } },
     limit: { needs: 'items', run: function (a, me) { return g.__thornswoodStaffGifts.setLimit(me.pid, me.name, Number(a.n)); } },
     flag: { needs: 'trade', tier: 'admin', did: 'settings', run: function (a) { return g.__thornswoodLedger.setFlagFrom(Number(a.n)); } },
+    loot: { needs: 'world', tier: 'admin', did: 'settings', run: function (a) { return g.__thornswoodStaffLoot.act(String(a.what), a); } },
     post: { needs: 'world', did: 'board post', run: function (a) {
       var r = g.__thornswoodProperty.officePost(text(a.hold, 20), a.from, a.title, a.text, 0);
       return r.ok ? { ok: true, said: 'It is up.', note: r.title + ', ' + r.holds.join(', ') + ', from ' + r.office } : { ok: false, said: r.why };

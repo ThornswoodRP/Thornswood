@@ -85,7 +85,7 @@ Under 15 rest, crafting is refused. The class verbs still happen, and
 they still cost the rest.
 
 Work done while somebody from your party is with you (the same
-building or cave, or outdoors near enough to be in your Near you
+building or cave, or outdoors near enough to be under your Near me
 list) banks 15% of a piece. At a whole piece it pays one extra. That is every
 seventh piece. Listed on a party and standing somewhere else pays
 nothing. See [People beside you](people.md).
@@ -115,6 +115,12 @@ plate.
 
 Anything else. It is not made. You keep the materials. The line says
 whose work it is and what rank it asks for.
+
+The bench menu checks the same rules on each character write (#3149).
+It reads the character once and lists the recipes to hide. When someone
+tries to make a piece, the server checks it again and gives the reason
+for a refusal. That keeps the menu from looking up the name of every
+trade behind a rank the character has yet to reach.
 
 Until a profession is picked, nothing that belongs to a half is made.
 Smelting an ingot belongs to the smith halves. Tanning a hide into
@@ -221,6 +227,10 @@ are made by whoever the bench opens for.
 | Aetherium forge | Shut for everybody. Nobody works it |
 | Smelter | Platewright or Edgewright, from novice |
 | Writing desk | A Mage, for the spell tomes of their own school, from novice |
+
+The forge also opens for a master of any trade, to make the crafting
+stations of that trade for a home, with a Smith there. [Property](property.md)
+says which.
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
@@ -329,7 +339,7 @@ grant no recipe, no verb and no rank. Bardic rest is on
 
 ## Staff
 
-Staff have a crafting card on the Office tab of the Esc menu. They pick somebody
+Staff have Progression, under Staff in the Esc menu. They pick somebody
 in the world and see every class, half and school that person holds, its
 rank, and the work counted toward the next. Raise moves one rank, the
 way the work would: the same ceilings hold, so a taught trade stays at

@@ -35,6 +35,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('./site-files');
 const hubPage = require('./fixtures/hub-page');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -74,7 +75,7 @@ const ctx = {
   clearInterval: () => { },
   __thornswoodAskSite: (route, body, done) => { asked.push({ route, body: JSON.parse(JSON.stringify(body)) }); done(siteSays.why, siteSays.doc); },
   __thornswoodLedger: { takeBack: (actorId, record, n, by) => { ledgerRows.push({ actorId, record, n, by }); } },
-  mp: {
+  mp: standInEngine({
     makeProperty: (name, opts) => { ctx.made.push({ name, opts }); },
     getActorsByProfileId: (pid) => Object.keys(actors).filter((k) => actors[k].pid === pid).map(Number),
     getIdFromDesc: (d) => ({ 'f:Skyrim.esm': GOLD, '12eb7:Skyrim.esm': SWORD })[d] || 0,
@@ -90,7 +91,7 @@ const ctx = {
       if (prop === 'inventory') actors[id].inv = JSON.parse(JSON.stringify(v));
       else actors[id].props[prop] = JSON.parse(JSON.stringify(v));
     }
-  },
+  }),
   said: [], intervals: [], made: []
 };
 ctx.globalThis = ctx;

@@ -143,10 +143,10 @@ yes('P  the trader asks the spoilage block\'s ownName for food\'s names',
   const offer = s.view().offers.find((o) => o.name === 'Iron Sword');
   yes('V  only the two plain swords count as carried', offer.carried === 2 && offer.maxSell === 2, JSON.stringify(offer));
   yes('V  only the two plain swords on the shelf are for sale', offer.stock === 2, JSON.stringify(offer));
-  const note = s.view().keptNote;
+  const kept = s.view().kept;
   yes('V  the panel names each piece that stays in the pack',
-    /only plain pieces/.test(note) && ['Iron Sword (85%)', 'Iron Sword (enchanted)', 'Iron Sword (Masterwork)', 'Iron Sword (worn on you)']
-      .every((w) => note.includes(w)), note);
+    ['Iron Sword (85%)', 'Iron Sword (enchanted)', 'Iron Sword (Masterwork)', 'Iron Sword (worn on you)']
+      .every((w) => kept.includes(w)), JSON.stringify(kept));
 }
 {
   const s = service([{baseId:GOLD, count:100}, WORN]);

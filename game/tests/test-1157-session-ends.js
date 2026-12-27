@@ -39,6 +39,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -85,7 +86,7 @@ const ACTOR = 0xff000000;
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn, ms) { r.intervals.push({ fn: fn, ms: ms }); return r.intervals.length; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { thornswoodMostOnline: 3, maxPlayers: 5, privDir: PRIV }; },
       getUserByActor: function (actorId) {
         return r.online.some(function (o) { return o.actorId === actorId; }) ? actorId - ACTOR : -1;
@@ -98,7 +99,7 @@ const ACTOR = 0xff000000;
         return null;
       },
       kick: function (userId) { r.kicked.push(userId); r.order.push('kick ' + userId); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: text }); r.order.push('told ' + p); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });
@@ -152,12 +153,12 @@ const ACTOR = 0xff000000;
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: true }; },
       getUserByActor: function (actorId) { return actorId === ACTOR + 700 ? 7 : -1; },
       get: function () { return undefined; },
       kick: function (u) { r.kicked.push(u); r.order.push('kick'); }
-    },
+    }),
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: what }); r.order.push('line'); }
   };
   box.globalThis = box;
@@ -188,12 +189,12 @@ const ACTOR = 0xff000000;
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { thornswoodLoadOrderRefuse: true }; },
       getUserByActor: function (actorId) { return actorId === ACTOR + 12 ? 7 : -1; },
       get: function () { return []; },
       kick: function (u) { r.kicked.push(u); r.order.push('kick'); }
-    },
+    }),
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: what }); r.order.push('line'); }
   };
   box.globalThis = box;
@@ -232,7 +233,7 @@ const ACTOR = 0xff000000;
   };
   function load() {
     const w = { said: [], lines: [], kicked: [], timeouts: [], order: [] };
-    const mp = {
+    const mp = standInEngine({
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return Object.keys(WORLD).map(Number); }
         const a = WORLD[id];
@@ -247,7 +248,7 @@ const ACTOR = 0xff000000;
       getServerSettings: function () { return { privDir: PRIV }; },
       getUserByActor: function (a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
       kick: function (u) { w.kicked.push(u); w.order.push('kick ' + u); }
-    };
+    });
     const later = Date.now() + 600000;
     const g = {
       __thornswoodToProfile: function (pid, text) { w.said.push({ pid: pid, text: String(text) }); w.order.push('told ' + pid); },
@@ -376,7 +377,7 @@ function game() {
               net: { up: true, created: 0, destroyed: 0, answered: 0 } };
   const box = {
     Date: { now: function () { return g.now; } }, Math: Math, Number: Number, String: String, JSON: JSON,
-    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
+    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', ADDRESS: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 4242, menuAgain: null, relogAt: 5,
     maneuverRows: [], maneuversToPage: function () {},
@@ -394,7 +395,7 @@ function game() {
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
-      storage: {},
+      storage: require('../../tests/fixtures/engine-storage')(),
       Game: {
         getPlayer: function () {
           return { getPositionX: function () { return 0; }, getPositionY: function () { return 0; },

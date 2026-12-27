@@ -20,7 +20,8 @@ support tickets.
 - Playing sends the server your character, where it is and what it does, and
   what you type in chat.
 - Voice goes straight from one launcher to another and is not recorded, so the
-  people in a voice room see each other's internet address (below).
+  people in a voice room see each other's internet address, and Google's
+  address server sees yours when voice connects (below).
 - Ask for deletion in the Discord and it is done.
 - There is no advertising tag on this site. Cloudflare counts how often each
   page is opened and how fast it loads, with no cookie (below).
@@ -56,9 +57,50 @@ somebody's memory. The game server's door also writes down each time a
 character connects, by its profile and character numbers, and whether it
 was let in, so staff can see why somebody could not get in.
 
-**Your character.** Name, appearance, what you carry, where you are standing,
-what you have built and claimed, and the ranks you have earned. That is the
-character, and without it there is nothing to log back into.
+**Your character.** Name, appearance, what you carry, where you are standing
+and the door you came in by, what you have built and claimed, and the ranks
+you have earned. The server also keeps how the character lives: its
+needs, wounds and illnesses, whether it is in cuffs, what it has learned and
+its base skills and attributes, the work and quests it has taken, the traps it
+tends, the last door and bench it used, the last ride or crossing it took, the
+blessing it carries, the places it has found on the map, the events it was
+rewarded for, a tally of what it has caught, mined, grown and hunted and how
+often it has died, by hold, the potions it has made and what it has sold, and
+marks that say a step was already done.
+
+We keep the items, spells and shouts you mark as favourites, your emote
+wheel, the buildings you can enter, your pet, the quests you finished,
+your titles and renown.
+
+Your purse records your last 30 changes in gold, including the amount,
+balance, time, reason and who else was involved when known. For each of
+your last ten trades we keep what changed hands and the other character's
+name as you saw it.
+
+The panels the game shows you, and what the server tells your game to do,
+also use these records. Some panels, including shared journal pages, last
+only for the session.
+
+**Your journals, friends list and mutes.** These are kept on your character
+too, so a restart keeps them:
+
+- your journals: each journal's title, and each page's title and text, as
+  you wrote them;
+- your friends list: each friend's profile number, the name their character
+  had when you became friends, and when that was;
+- who you muted: the profile number and character name of each person whose
+  voice, chat text or name over their head you turned off, and whether you
+  hid every name and whether you muted everyone outside your friends list;
+- who you blocked: the profile number and character name of each person you
+  stopped sending you requests;
+- whether others see your voice as words, and whether you see theirs.
+
+A journal or a page you share can be read only by the friends you shared
+it with while you are both in the world. Their game receives a copy for
+that session. It never goes into their own journals. Removing a friend
+ends your shares with them. People who add or mute you also have
+your profile number and your name on their lists. People you trade with
+see your character's name on their receipts.
 
 **Your list of characters and your settings.** Which characters are yours,
 the slot each sits in on the launcher's menu, when each was last played and
@@ -202,6 +244,13 @@ information about other people. Ask in the Discord to have a submission
 removed. Removing one deletes its file from the site. See [Terms](/terms)
 for publication permissions.
 
+**A group's logo picture.** A picture you send with /logo in the Discord, for
+your business, faction or hold, is cut to a small square and posted in the
+staff channel with your name, where staff approve or refuse it. The site
+keeps your Discord id and the group beside it until the game has staff's
+answer. An approved one is kept with the group, without your name. The post
+stays in the channel.
+
 ## What is not stored
 
 - No email address, no password, no payment details. Patreon holds the
@@ -223,6 +272,12 @@ Honesty about the things a page does by existing:
   one on your own network, so everybody with voice on in that room can read
   yours from their own launcher. The voice service only introduces them, and
   keeps no copy of what is said.
+  To learn its own public address, your launcher asks Google's address server
+  (a STUN server, stun.l.google.com) each time voice connects you to someone.
+  Google sees your address and that a connection was being made, and keeps
+  its own records under
+  [Google's privacy policy](https://policies.google.com/privacy). It is sent
+  no voice, no name and nothing else.
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
@@ -309,7 +364,8 @@ until 24 September 2026, and both are served from here now.
 - **Your list of characters and your settings** are kept until you ask for
   them to be deleted. Each time the launcher sends your settings, they replace
   the copy kept before.
-- **Your character** is kept until you ask for it to be deleted, or until a
+- **Your character**, with its journals, friends list and mutes, is kept
+  until you ask for it to be deleted, or until a
   wipe, which is announced first. A wipe, a character reset or putting a
   backup back leaves the characters it replaced set aside on the server for
   30 days, so it can be undone, and then deleted. The server checks every
@@ -329,6 +385,9 @@ until 24 September 2026, and both are served from here now.
 - **A gallery submission waiting for staff** waits for 90 days at most. One
   staff have neither accepted nor deleted by then is taken off the queue and
   its file deleted. An accepted one stays up until it is removed.
+- **A logo picture on its way to the game** goes from the site when the game
+  has staff's answer, and after 90 days at most. One still waiting goes with
+  your account when you ask for that to be deleted.
 
 - **Your application** on the site is kept for 365 days, like a report, then
   dropped. The ticket itself is a private thread in the Discord. Staff close
@@ -439,9 +498,13 @@ there is yours. Sign out on the launcher removes your Discord sign-in, name
 and picture from it, and uninstalling removes all of it (above).
 
 What deletion means here: your Discord link, which PCs your account played
-from, your session records and the logs your launcher sent with them, your chat, your character, your list of
+from, your session records and the logs your launcher sent with them, your chat, your character, with its journals, friends list and mutes, your list of
 characters and your settings, your answer to the rules, the applications and calls for
 help you sent through the site, your gallery pictures and your join number.
+When the server starts after a deletion, it also removes your profile
+from other characters' friends, mutes, blocks, hidden names and chat lists,
+and from their journal shares. A copy of a shared page already on someone
+else's screen lasts at most until they disconnect or switch characters.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
 log, are not deleted by a request: each stays until its 365 days above are
 up, because it is the record of what you were told. What cannot be undone is something you said that somebody

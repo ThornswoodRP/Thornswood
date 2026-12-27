@@ -44,6 +44,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
@@ -176,7 +177,7 @@ function server() {
     return function () { trail.push(name); return answer; };
   }
 
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       reads.push(key);
       const r = REFS[id];
@@ -185,7 +186,7 @@ function server() {
       if (key === 'type') { return r ? 'MpObjectReference' : 'MpActor'; }
       throw new Error('this harness does not answer ' + key);
     }
-  };
+  });
 
   const names = [
     'mp', 'guard', 'globalThis', 'log', 'notify', 'say', 'Date',

@@ -125,6 +125,21 @@ function stage(opts) {
 
 {
   const s = stage();
+  const staff = () => s.root().children.find((c) => c.className === 'ann').textContent;
+  s.loading(true);
+  yes('no staff line until staff announce something', staff() === '' && /\.ann:empty\{display:none\}/.test(SCREEN));
+  s.window.thornswoodLoadscreen.staff('The market opens at noon');
+  yes('what staff announce is on the loading screen, over the hint', staff() === 'The market opens at noon');
+  s.loading(false); s.tick(59 * 60000); s.loading(true);
+  yes('and on the next load within the hour', staff() === 'The market opens at noon');
+  s.loading(false); s.tick(61000); s.loading(true);
+  yes('and not after it', staff() === '');
+  yes('the announcement hands its words to the loading screen',
+    /window\.thornswoodLoadscreen\.staff\("\+JSON\.stringify\(d\.text\)/.test(read('game/gamemode/staff-world.ts')));
+}
+
+{
+  const s = stage();
   yes('the screen is in the page before any load, and down', !!s.root() && !s.up());
   yes('the loop is loaded before any load: thornswood-menu.webm, preload auto, muted, looping, paused',
     !!s.video() && s.video().src === 'thornswood-menu.webm' && s.video().preload === 'auto' &&
@@ -180,6 +195,15 @@ function stage(opts) {
   s.loading(true);
   const keys = s.root().children.find(c => c.className === 'hint').children.filter(c => c.className === 'kc').map(c => c.textContent);
   yes('keys after punctuation and the slash key are drawn, while slash commands are not', keys.join(',') === 'Enter,/,G,N,F7,P');
+}
+
+{
+  let stops = 0;
+  const s = stage({ choice: 'up', select: { stopMusic() { stops++; } } });
+  s.loading(true); s.loading(false); s.choiceGoes();
+  yes('the world arriving before the choice closes still stops the music', stops === 1 && !s.up());
+  s.loading(false);
+  yes('a late end event does not stop the same music twice', stops === 1);
 }
 
 {

@@ -3,6 +3,7 @@
 // reciprocal inside leaves are from the SHA-bound Dev 135 door catalogue;
 // positions, people and storage below are an isolated engine fixture.
 const fs = require('fs'), path = require('path'), vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.resolve(__dirname, '../..');
 const doorSource = fs.readFileSync(path.join(ROOT, 'game/gamemode/building-doors.ts'), 'utf8');
 const propertySource = fs.readFileSync(path.join(ROOT, 'game/gamemode/property.ts'), 'utf8');
@@ -79,7 +80,7 @@ function world() {
   // The cells a guard locked, locked on the server (#9062), as law.json says.
   for (const row of jails) { refs.get(idOf(row[2])).isLocked = true; }
   const copy = value => value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
-  const mp = {
+  const mp = standInEngine({
     makeProperty() {},
     get(id, name) {
       if (id === 0 && name === 'onlinePlayers') return players.slice();
@@ -90,7 +91,7 @@ function world() {
     getDescFromId: id => descs.get(id) || '',
     lookupEspmRecordById: () => null, getNeighborsByPosition: () => [],
     writeFileWhole(file, text) { fakeFs.writeFileSync(file, text); }
-  };
+  });
   const box = {
     console: { log() {} }, mp, idOf,
     table: name => tables[name] || {},

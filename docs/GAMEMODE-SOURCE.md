@@ -13,6 +13,18 @@ Re-measured on 17 Oct 2026 at main a395d3ca, engine fork pin 0714e444. The
 first measurements (12 Oct, main 55c22556, pin 1afaf2ef) are kept where they
 still say something.
 
+## Contents
+
+- [What the file is today](#what-the-file-is-today)
+- [What the server needs (the loader)](#what-the-server-needs-the-loader)
+- [Decision (Patrick, 12 Oct 2026): D](#decision-patrick-12-oct-2026-d)
+- [The design](#the-design)
+- [Equivalence](#equivalence)
+- [Debugging](#debugging)
+- [Stages (each one issue and one pull request)](#stages-each-one-issue-and-one-pull-request)
+- [Doing nothing, and stopping part way](#doing-nothing-and-stopping-part-way)
+- [Where it stands (1 Nov 2026)](#where-it-stands-1-nov-2026)
+
 ## What the file is today
 
 - **Size.** 6,156,578 bytes and 69,961 lines on 17 Oct (6,073,192 and 64,664
