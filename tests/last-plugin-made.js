@@ -100,15 +100,14 @@ function made() {
 function doorReferenceOverrides(manifest) {
   return new Set(['gatesUnlocked', 'riftwealdUnlocked', 'claimableDoorsUnlocked',
     'authoredDoorsUnlocked', 'authoredDoorsDirectActivation'].flatMap(key => manifest[key] || [])
-    .concat(...['cisternPassage', 'kolbjornDig', 'dawnstarSanctuary', 'keptSwitchOffs'].flatMap(key =>
+    .concat(...['cisternPassage', 'kolbjornDig', 'dawnstarSanctuary'].flatMap(key =>
       ['enabled', 'disabled', 'untied', 'stair'].map(how => manifest[key]?.[how] || []))));
 }
 
 function declaredReferenceEdits(manifest) {
   const refs = doorReferenceOverrides(manifest);
-  for (const ref of manifest.questSatchels || []) { refs.add(ref); }
   for (const rows of [manifest.holdOnly?.swapped, manifest.onePlace?.swapped,
-    manifest.newSeams?.seams, manifest.dwemerWreckage?.wreckage, manifest.scenerySacks?.opened]) {
+    manifest.newSeams?.seams, manifest.dwemerWreckage?.wreckage]) {
     for (const row of rows || []) { refs.add(row.ref); }
   }
   for (const row of [manifest.harmugstahlChestLight, manifest.folgunthurIvoryClaw, manifest.harmugstahlCollision]) {
