@@ -46,7 +46,7 @@ $sent = Get-ThornswoodServiceAccountScript
 
 # ---- the pieces ----------------------------------------------------------------
 foreach ($n in 'Get-ThornswoodTaskSidFromName', 'Get-ThornswoodOwnerLaunchSource', 'Install-ThornswoodOwnerLaunch',
-               'New-ThornswoodOwnedAction', 'Get-ThornswoodPlainAction', 'Enable-ThornswoodRestorePrivilege',
+               'New-ThornswoodServicePlaces', 'New-ThornswoodOwnedAction', 'Get-ThornswoodPlainAction', 'Enable-ThornswoodRestorePrivilege',
                'Get-ThornswoodServiceItemAcl', 'Repair-ThornswoodServiceOwner', 'Set-ThornswoodTaskOwner') {
     Yes "$n goes to the box with the other functions" ($sent.Contains('function ' + $n + ' {'))
 }
@@ -60,6 +60,14 @@ $src = Get-ThornswoodOwnerLaunchSource
 Yes 'the launcher sets the token''s default owner and reads it back' ($src.Contains('SetTokenInformation(token, TokenOwnerClass') -and $src.Contains('EqualSid('))
 Yes 'the launcher ends with 77 and starts nothing when the owner cannot be set' ($src.Contains('const int NotStarted = 77;') -and $src.Contains('Nothing was started.'))
 Yes 'the launcher lets go of the task''s folder once its program runs' ($src.Contains('Environment.CurrentDirectory = Environment.SystemDirectory;'))
+$refuses = $src.IndexOf('if (notOwn != null) return Refuse(notOwn);')
+Yes 'the launcher sets the task''s own paths before it starts anything (#4309)' ($refuses -gt 0 -and $refuses -lt $src.IndexOf('if (!CreateProcessW('))
+Yes 'and the site''s deploy makes the site that folder' ((Text (Join-Path $Deploy 'Deploy-Docs.ps1')).Contains('New-ThornswoodServicePlaces -Launcher `$launcher -Sid `$own'))
+# PowerShell 7 adds the account's own module folder whatever the launcher set.
+$relay = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Repo 'scripts/turn/Run-Pion.ps1'), [ref]$null, [ref]$null)
+$setAt = @($relay.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$env:PSModulePath' }, $true))
+$firstCommand = @($relay.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) | Sort-Object { $_.Extent.StartOffset })[0]
+Yes 'the relay sets its module folders before its first command (#4309)' ($setAt.Count -eq 1 -and $setAt[0].Extent.EndOffset -lt $firstCommand.Extent.StartOffset)
 Yes 'the launcher''s source compiles' ($(try { Add-Type -TypeDefinition $src -ErrorAction Stop; $true } catch { Write-Host ('      ' + $_.Exception.Message); $false }))
 
 # The launcher's arguments taken off again: the dev server copies live's action.
@@ -150,6 +158,36 @@ try {
     # picked by itself when there is one: an elevated Administrator's default
     # owner is Administrators, so the user's own SID shows the change.
     $want = $me.User.Value
+
+    # ---- the task's own folder (#4309) -----------------------------------------
+    $own = Join-Path (Join-Path $bin 'places') $want
+    $show = @($want, ('"' + $cmd + '"'), '/c', '"set> paths.txt"')
+    $paths = Join-Path $work 'paths.txt'
+    $p = Start-Process -FilePath $exe -ArgumentList $show -WorkingDirectory $work -Wait -PassThru -WindowStyle Hidden
+    Yes 'with no folder of the task''s own the launcher ends with 77 and starts nothing' ($p.ExitCode -eq 77 -and -not (Test-Path -LiteralPath $paths))
+    New-ThornswoodServicePlaces -Launcher $exe -Sid $want
+    $ownAcl = Get-Acl -LiteralPath $own
+    $may = @($ownAcl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
+    Yes 'the folder is open to SYSTEM, Administrators and the task alone' (
+        $ownAcl.AreAccessRulesProtected -and ($may -join ',') -eq ((@('S-1-5-18', 'S-1-5-32-544', $want) | Sort-Object -Unique) -join ','))
+    $ownAcl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-5-19')), 'Read', 'Allow')))
+    Set-ThornswoodServiceAcl $own $ownAcl
+    $p = Start-Process -FilePath $exe -ArgumentList $show -WorkingDirectory $work -Wait -PassThru -WindowStyle Hidden
+    Yes 'with LOCAL SERVICE let into it the launcher ends with 77 and starts nothing' ($p.ExitCode -eq 77 -and -not (Test-Path -LiteralPath $paths))
+    New-ThornswoodServicePlaces -Launcher $exe -Sid $want
+    $p = Start-Process -FilePath $exe -ArgumentList $show -WorkingDirectory $work -Wait -PassThru -WindowStyle Hidden
+    Yes 'making it again closes it, and the program starts' ($p.ExitCode -eq 0 -and (Test-Path -LiteralPath $paths))
+    $got = @{}
+    if (Test-Path -LiteralPath $paths) {
+        foreach ($l in [IO.File]::ReadAllLines($paths)) { $k = $l.IndexOf('='); if ($k -gt 0) { $got[$l.Substring(0, $k)] = $l.Substring($k + 1) } }
+    }
+    foreach ($n in 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA') {
+        Yes "its program's $n is in the task's own folder, and is there" ($got[$n] -and $got[$n].StartsWith($own + '\', [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $got[$n]))
+    }
+    Yes 'HOMEDRIVE and HOMEPATH name the same profile' ($got['USERPROFILE'] -and ($got['HOMEDRIVE'] + $got['HOMEPATH']) -eq $got['USERPROFILE'])
+    Yes 'and its module folders are PowerShell''s and Windows'', none in a profile' (
+        $got['PSModulePath'] -and @($got['PSModulePath'] -split ';').Count -eq 2 -and $got['PSModulePath'] -notmatch '\\Users\\|\\ServiceProfiles\\|\\Documents\\')
+
     $p = Start-Process -FilePath $exe -ArgumentList @($want, ('"' + $cmd + '"'), '/c', '"echo made> made.txt & exit 3"') -WorkingDirectory $work -Wait -PassThru -WindowStyle Hidden
     Yes 'the launcher ends with its program''s exit code' ($p.ExitCode -eq 3)
     $made = Join-Path $work 'made.txt'

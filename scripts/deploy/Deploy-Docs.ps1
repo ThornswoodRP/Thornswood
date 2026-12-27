@@ -751,8 +751,11 @@ catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing
 # files as LOCAL SERVICE, so it is restarted even when no file changed.
 if (`$own) {
   `$launcher = ''
-  try { `$launcher = Install-ThornswoodOwnerLaunch }
-  catch { 'COULD NOT BUILD THE LAUNCHER, so nothing was stopped or changed: ' + `$_.Exception.Message; return }
+  try {
+    `$launcher = Install-ThornswoodOwnerLaunch
+    New-ThornswoodServicePlaces -Launcher `$launcher -Sid `$own
+  }
+  catch { 'COULD NOT BUILD THE LAUNCHER or the folder it gives the site, so nothing was stopped or changed: ' + `$_.Exception.Message; return }
   `$a = New-ThornswoodOwnedAction -Launcher `$launcher -Sid `$own -Execute `$node -Argument '$rootWin\server.js' -WorkingDirectory '$rootWin'
   if (-not `$have -or [string]@(`$have.Actions)[0].Execute -ne `$launcher) { 'OWNER NEW' }
   'OWNER ' + `$own
