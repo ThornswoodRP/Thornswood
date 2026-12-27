@@ -26,8 +26,8 @@
        stubbed. Twice: a server that never answers until the harness lets it
        time out, and one that refuses at once. Each time the window is shown
        before the server is asked, the server is never asked from the
-       window's thread, the first frame is handled while the server still
-       has not answered, the failure is said and the start goes on to its
+       window's thread, the first frame is handled while a server that
+       never answers still has not, the failure is said and the start goes on to its
        status, and the window line and the first status line are each
        written once, the second with the mod check's time.
     3. The weekly reader (scripts\vps\Read-LauncherStarts.ps1, read only,
@@ -378,14 +378,19 @@ if ($built) {
         $shown = & $at 'shown'
         $asked = & $at 'server asked'
         $handled = & $at 'first frame handled'
-        $answered = & $at $(if ($mode -eq 'refuses') { 'status: Could not check the mod list' } else { 'server timed out' })
+        $answered = & $at 'server timed out'
         $checking = & $at 'status: Checking your mods against the server.'
         $failed = & $at 'status: Could not check the mod list on the way in: '
         $status = & $at 'status: Something needs attention before you can play.'
         Yes '    the window is shown before the server is asked' ($shown -ge 0 -and $asked -ge 0 -and $shown -lt $asked)
         Yes '    the server is never asked from the window''s thread' (@($ev | Where-Object { $_ -like "server asked on the window's thread*" }).Count -eq 0)
         Yes '    the status line says it is checking before the window is shown' ($checking -ge 0 -and $checking -lt $shown)
-        Yes '    the first frame is handled before the server has answered' ($handled -ge 0 -and $answered -ge 0 -and $handled -lt $answered)
+        # Only of the server that never answers: a refusal can be back before
+        # the start has asked for its result, and is then said at once, in the
+        # first frame. Neither order holds the window.
+        if ($mode -ne 'refuses') {
+            Yes '    the first frame is handled before the server has answered' ($handled -ge 0 -and $answered -ge 0 -and $handled -lt $answered)
+        }
         Yes '    the failure is said, then the start goes on to its status' ($failed -ge 0 -and $status -gt $failed)
         $windowLines = @($ev | Where-Object { $_ -match '^log: Launcher start: the window was on screen ' })
         Yes '    the window line is written once' ($windowLines.Count -eq 1)
