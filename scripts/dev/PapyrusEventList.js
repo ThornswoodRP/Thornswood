@@ -529,13 +529,19 @@ function readServer(src) {
 // list of names written out in the loop. Any other name stops the reader.
 function registeredDirectly(code, file) {
   const loops = [];
-  const head = /\bfor\s*\(\s*(?:const\s+)?(?:auto|char)\s*(?:const\s*)?[*&]*\s*(\w+)\s*:\s*\{((?:\s*"[^"\\]*"\s*,?)+)\s*\}\s*\)\s*\{/g;
+  const head = /\bfor\s*\(([^(){};:]*):\s*\{([^{}]*)\}\s*\)\s*\{/g;
   let m;
   while ((m = head.exec(code)) !== null) {
     const open = m.index + m[0].length - 1;
     const body = braceBody(code, open);
     if (body === null) { throw new Error(file + ': a loop over script function names does not close'); }
-    loops.push({ variable: m[1], names: literals(m[2]), from: open, to: open + body.length });
+    // A list with anything in it but written out names is not a list of names.
+    const items = m[2].trim().replace(/,$/, '').split(',').map(function (n) { return /^"([^"\\]+)"$/.exec(n.trim()); });
+    if (items.indexOf(null) >= 0) { continue; }
+    loops.push({
+      variable: m[1].trim().split(/[\s*&]+/).pop(), names: items.map(function (n) { return n[1]; }),
+      from: open, to: open + body.length,
+    });
   }
   const names = [];
   const call = /\bRegisterFunction\s*\(/g;
