@@ -72,6 +72,9 @@ function stage(tag) {
   fs.readdirSync(path.join(REPO_DIR, "scripts", "dev")).filter(function (n) { return /\.py$/.test(n); }).forEach(function (n) {
     fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", n), path.join(tmp, "scripts", "dev", n));
   });
+  // Build-CastTable.py reads this one from beside the last plugin's builder (#9928).
+  fs.mkdirSync(path.join(tmp, "scripts", "mods"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "mods", "kolbjorn_dig.py"), path.join(tmp, "scripts", "mods", "kolbjorn_dig.py"));
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
   ["npc-population.json", "hunts.json", "merchant-roster.json"].forEach(function (n) {
     fs.copyFileSync(path.join(REPO_DIR, "game", "data", n), path.join(tmp, "game", "data", n));

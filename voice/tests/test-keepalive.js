@@ -26,10 +26,12 @@ const { spawn } = require('child_process');
 // Set by ready(), from the system. It was a fixed 7903, the same as
 // test-ice.js (#1703).
 let PORT = 0;
-const PING_MS = 300;
-// Three pings, the service's default ratio, so a socket that says nothing
-// back is let go in under a second and a half here.
-const SILENT_MS = 900;
+// A one-second test heartbeat gives the raw client time to answer on loaded
+// hosted runners. With a compressed 300ms heartbeat, a 1.5s client scheduling
+// stall after joining closes the socket before binary PINGs can be checked.
+const PING_MS = 1000;
+// Preserve the service's real three-heartbeat silence ratio.
+const SILENT_MS = PING_MS * 3;
 
 let pass = 0, fail = 0;
 function check(what, got, want) {
@@ -215,11 +217,11 @@ async function open(pid) {
       const at = head.indexOf('\r\n\r\n');
       if (at < 0) { return; }
       s.removeListener('data', onData);
-      clearTimeout(late); resolve({ sock: s, head: head.slice(0, at) });
+      resolve({ sock: s, head: head.slice(0, at) });
     };
     s.on('data', onData);
     s.on('error', reject);
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 
@@ -443,10 +445,25 @@ function pingFrame(data, fin = true) {
   const activeSummary = summaries().find((s) => s.reason === 'end' && s.peer > 0);
   check('the summary correlates the joined peer and counts both heartbeat types',
         !!activeSummary && activeSummary.pongRx > 0 && activeSummary.appPingRx === 2 && activeSummary.appPongTx === 1, true);
+  check('silence records completed control writes but no heartbeat reads',
+        quietSummary?.heartbeat?.controlPing.written === quietSummary?.pingTx &&
+        quietSummary?.heartbeat?.controlPongReadAgeMs === null &&
+        quietSummary?.heartbeat?.appPingReadAgeMs === null, true);
+  const beat = activeSummary?.heartbeat;
+  check('a joined application heartbeat was queued and its local write completed',
+        beat?.appPong.written === 1 && beat.appPong.failed === 0 &&
+        beat.appPong.enqueueAgeMs >= beat.appPong.writeAgeMs && beat.appPong.queueBytes >= 0, true);
+  check('a live socket records the last control pong and application ping separately',
+        Number.isInteger(beat?.controlPongReadAgeMs) && Number.isInteger(beat?.appPingReadAgeMs) &&
+        beat.appPingReadAgeMs >= beat.appPong.enqueueAgeMs, true);
+  check('the heartbeat trace has only fixed counters and elapsed times',
+        !!beat && Object.keys(beat).sort().join(',') === 'appPingReadAgeMs,appPong,controlPing,controlPongReadAgeMs' &&
+        [beat.controlPing, beat.appPong].every((row) =>
+          Object.keys(row).sort().join(',') === 'enqueueAgeMs,failed,queueBytes,writeAgeMs,written'), true);
   check('the close summary has only allowlisted diagnostic fields',
         !!activeSummary && Object.keys(activeSummary).sort().join(',') ===
         ['event','reason','peer','ageMs','rxAgeMs','txAgeMs','pingTx','pongRx','appPingRx','appPongTx',
-         'rxBytes','txBytes','queuedBytes','backed','previousTickLagMs','sincePingTickMs','errorCode','closeCode'].sort().join(','), true);
+         'rxBytes','txBytes','queuedBytes','backed','previousTickLagMs','sincePingTickMs','errorCode','closeCode','heartbeat'].sort().join(','), true);
   try { talks.sock.destroy(); } catch (e) { }
 
   // An invalid control PING cannot be echoed as a malformed control PONG.

@@ -62,16 +62,6 @@
   -NoPause; their -Now switch is not passed here, because that skips the
   in-world restart warning.
 
-.PARAMETER Root
-  The main play install (Where.ps1 Install by default, C:\Thornswood on most
-  machines, #3031), handed to Publish-PostShip.ps1 as Ship hands it.
-
-.PARAMETER DistRoot
-  Where PostShip looks for the release it remirrors. Default is Where.ps1
-  Dist (repo out\dist), matching Ship.
-  Resolved after the script directory is known from PSCommandPath /
-  MyInvocation / PSScriptRoot, so an empty PSScriptRoot does not fail the default.
-
 .EXAMPLE
   .\scripts\release\Ship-Stack.ps1 -Channel dev -NoPause -Note "The door answers on the first knock
   - The door no longer needs a second try before it opens."
@@ -88,13 +78,6 @@ param(
     [ValidateSet('main', 'dev')][string]$Channel = 'dev',
     [switch]$SkipGameMode,
     [switch]$NoPause,
-    # The launcher install, Where.ps1 Install, unless told otherwise (#3031).
-    # Empty until after $Here is resolved, like -DistRoot below.
-    [string]$Root = '',
-    # Empty until after $Here is resolved. $PSScriptRoot can be empty when this
-    # script is invoked certain ways (dot-source, some hosts), which made the
-    # old Join-Path $PSScriptRoot default fail the first Dev Ship-Stack run.
-    [string]$DistRoot = '',
     # Position 0, and the only parameter with one, so a bare string is the
     # note and never binds to -Channel (#1929, #1955).
     [Parameter(Position = 0)][string]$Note = ''
@@ -113,8 +96,8 @@ function Die($m) {
     exit 1
 }
 
-# Prefer $PSCommandPath / $MyInvocation path over $PSScriptRoot so DistRoot and
-# sibling script paths still resolve when $PSScriptRoot is empty.
+# Prefer $PSCommandPath / $MyInvocation path over $PSScriptRoot so the sibling
+# script paths still resolve when $PSScriptRoot is empty (dot-source, some hosts).
 $Here = $null
 if ($PSCommandPath) { $Here = Split-Path -Parent $PSCommandPath }
 elseif ($MyInvocation.MyCommand.Path) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -122,18 +105,6 @@ elseif ($PSScriptRoot) { $Here = $PSScriptRoot }
 elseif ($MyInvocation.MyCommand.Definition) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Here) {
     Die 'Could not resolve the scripts\release folder for Ship-Stack (PSCommandPath, MyInvocation, and PSScriptRoot were all empty).'
-}
-
-if ([string]::IsNullOrWhiteSpace($Root)) { $Root = [string](& (Join-Path $Here 'Where.ps1') Install) }
-if ([string]::IsNullOrWhiteSpace($DistRoot)) {
-    $where = Join-Path $Here 'Where.ps1'
-    if (Test-Path -LiteralPath $where) {
-        $DistRoot = & $where Dist
-    }
-    else {
-        # Same place Where.ps1 Dist returns when out\ exists: repo out\dist.
-        $DistRoot = [System.IO.Path]::GetFullPath((Join-Path $Here '..\..\out\dist'))
-    }
 }
 
 # The note goes to the dev gamemode step and nowhere else (#1955). Asked for
@@ -170,8 +141,6 @@ function Invoke-Step([string]$what, [string]$path, [hashtable]$withArgs) {
 }
 
 Head ("SHIP STACK  channel=$Channel")
-Say ("  Root=$Root") 'DarkGray'
-Say ("  DistRoot=$DistRoot") 'DarkGray'
 Say ("  SkipGameMode=$SkipGameMode  NoPause=$NoPause") 'DarkGray'
 
 # ------------------------------------------------------------------ gamemode
@@ -202,7 +171,9 @@ if (-not (Test-Path -LiteralPath $post)) {
     $script:RemirrorWarned = $true
 }
 else {
-    $postArgs = @{ Channel = $Channel; Root = $Root; DistRoot = $DistRoot; Only = 'Remirror'; NoPause = $true }
+    # The channel is all it takes: it remirrors this machine's working copy of
+    # that channel's feed, and no install or staging folder (#7619).
+    $postArgs = @{ Channel = $Channel; Only = 'Remirror'; NoPause = $true }
     $global:LASTEXITCODE = 0
     try { & $post @postArgs }
     catch {

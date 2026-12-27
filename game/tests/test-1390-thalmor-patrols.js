@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
@@ -64,10 +65,15 @@ const clone = o => JSON.parse(JSON.stringify(o));
   yes('T2 turned on: the Pale, Haafingar and Hjaalmarch roads stand, four each',
       t2.roads.map(r => r.id).join() === 'pale,haafingar,hjaalmarch' && t2.roads.every(r => r.points.length === 4) && t2.refused.length === 0);
   const pop = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'npc-population.json'), 'utf8'));
-  const cut = pop.npcs.filter(n => /remnant patrols are not placed here/.test(n.reason) && n.world === '3c:Skyrim.esm');
-  const near = (p, n) => Math.abs(p[0] - n.pos[0]) < 1 && Math.abs(p[1] - n.pos[1]) < 1 && Math.abs(p[2] - n.pos[2]) < 1;
-  yes('T2 every point is a cut Immersive Patrols II Justiciar placement in Tamriel, with that placement\'s own record',
-      SHIPPED.roads.every(r => r.points.every((p, i) => cut.some(n => near(p, n) && n.base === r.bases[i] && n.name === 'Thalmor Justiciar'))));
+  // The points are where Immersive Patrols II stood its Justiciars; that mod
+  // left the collection on 20 Dec 2026 (#9569), so each member is made from
+  // Skyrim's own Thalmor Soldier or Thalmor Wizard record, as the game
+  // places it elsewhere.
+  const named = { 'a845f:Skyrim.esm': 'Thalmor Soldier', 'a8460:Skyrim.esm': 'Thalmor Wizard' };
+  yes('T2 every member is made from Skyrim\'s own Thalmor Soldier or Wizard record, as the load order places it',
+      SHIPPED.roads.every(r => r.bases.length === r.points.length && r.bases.every(b => named[b] &&
+        pop.npcs.some(n => n.base === b && n.name === named[b]))));
+  yes('T2 no road names a plugin the collection dropped', !/Immersive Patrols II\.esp/.test(JSON.stringify(SHIPPED.roads.map(r => r.bases))));
 }
 {
   const on = clone(SHIPPED); on.on = true;
@@ -111,11 +117,11 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function engine() {
   const ids = new Map(), descs = new Map(), props = new Map();
   let nextDesc = 0x100, nextRef = 0xff000100;
-  const e = {
-    placed: [], removed: [], disabled: [],
+  const e = standInEngine({
     getIdFromDesc(d) { if (!ids.has(d)) { ids.set(d, nextDesc); descs.set(nextDesc, d); nextDesc++; } return ids.get(d); },
     getDescFromId(id) { if (descs.has(id)) return descs.get(id); return (id >>> 0).toString(16) + ':Runtime'; },
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     get(id, key) {
       if (!props.has(id)) throw new Error('Form ' + id.toString(16) + ' not found');
       return props.get(id)[key];
@@ -138,11 +144,10 @@ function engine() {
     destroyActor(id) { props.delete(id); },
     setNpcServerControlled() {},
     callPapyrusFunction() {},
-    getServerSettings() { return { privDir: 'priv' }; },
-    exists: id => props.has(id),
-    props
-  };
-  return e;
+    getServerSettings() { return { privDir: 'priv' }; }
+  });
+  // What the harness reads of it.
+  return Object.assign(e, { placed: [], removed: [], disabled: [], exists: id => props.has(id), props });
 }
 
 function memoryDisk(files) {
@@ -159,6 +164,7 @@ function memoryDisk(files) {
 }
 
 const DATA_FILE = 'gm/data/thalmor-patrols.json';
+const STAFF_SETTINGS = 'priv/thalmor-patrol-settings.json';
 const REG_FILE = 'priv/thalmor-patrol-slots.json';
 
 // One server: the engine survives restarts (its saved forms), the disk too.
@@ -295,6 +301,26 @@ const ON = clone(SHIPPED); ON.on = true;
   files[REG_FILE] = 'garbage';
   const r10 = s.start();
   yes('K10 an unreadable register changes nothing and is not written over', r10.made.length === 0 && files[REG_FILE] === 'garbage');
+}
+
+{
+  const files=withFile(ON),s=server(files);s.mp.writeFileWhole=(p,text)=>{files[String(p)]=text;};
+  s.start();const staff=s.ctx.__thornswoodPatrolSettings,before=s.mp.placed.length,removed=s.mp.removed.length;
+  const initial=staff.view(101);yes('S1 staff view reads actual authored and admitted patrol numbers',initial.editable&&initial.roads.length===3&&initial.activeRevision===0);
+  const edit=['global',{on:true,most:2,returnMinutes:17,leash:1500,tier:4,stageMost:{}}];
+  yes('S2 rejected stale revision cannot stage settings',!staff.change(101,1,1,edit)&&!(STAFF_SETTINGS in files));
+  yes('S3 approved valid setting stages durable private override only',staff.change(101,1,0,edit)&&JSON.parse(files[STAFF_SETTINGS]).revision===1&&s.mp.placed.length===before&&s.mp.removed.length===removed&&staff.view(101).activeRevision===0);
+  s.start();const restored=s.ctx.__thornswoodPatrolSettings;yes('S4 restart loads staged override, uses current cap and shows effective revision',restored.view(101).revision===1&&restored.view(101).activeRevision===1&&restored.view(101).activeCap===2&&s.ctx.__thornswoodThalmorPatrols.roads.length===2);
+  var human=101;s.mp.props.set(human,{worldOrCellDesc:'3c:Skyrim.esm',pos:[1000,2000,3000]});s.mp.getActorRuntimeIdentity=()=> 'live-actor';
+  yes('S4a staff can draft a road from actual current Tamriel position',restored.change(101,human,1,['draft','new-road','New road'])&&restored.view(101).draft.points===1);
+  yes('S4b duplicate location and one-point road cannot be saved',!restored.change(101,human,1,['draftpoint'])&&!restored.change(101,human,1,['draftsave']));
+  s.mp.props.get(human).pos=[1100,2000,3000];s.mp.getActorRuntimeIdentity=()=> 'new-session';yes('S4c detached session cannot extend old road draft',!restored.change(101,human,1,['draftpoint']));s.mp.getActorRuntimeIdentity=()=> 'live-actor';
+  yes('S4d authorized second distinct point stages a disabled road',restored.change(101,human,1,['draftpoint'])&&restored.change(101,human,1,['draftsave'])&&restored.view(101).revision===2&&restored.view(101).roads.some(r=>r.id==='new-road'&&!r.on&&r.points===2));
+  const old=files[STAFF_SETTINGS];s.mp.writeFileWhole=()=>{throw Error('write unavailable');};
+  yes('S5 failure saving next rule leaves persisted settings and effective cast intact',!restored.change(101,1,2,['global',{...edit[1],most:1}])&&files[STAFF_SETTINGS]===old&&restored.view(101).revision===2);
+  s.mp.writeFileWhole=(p,text)=>{files[String(p)]=text;};
+  yes('S6 invalid road and global rule remain blocked',!restored.change(101,1,2,['road','pale',{on:true,returnMinutes:0,leash:1500}])&&!restored.change(101,1,2,['global',{...edit[1],tier:8}]));
+  files[STAFF_SETTINGS]='unreadable';s.start();yes('S7 corrupt private override does not fall back to destructive authored changes',!s.ctx.__thornswoodPatrolSettings.view(101).editable&&s.ctx.__thornswoodThalmorPatrols===null&&files[STAFF_SETTINGS]==='unreadable');
 }
 
 // #2873: on a server the gamemode runs from a temp copy with no data folder

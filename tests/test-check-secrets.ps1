@@ -194,6 +194,17 @@ try {
     }
     yes 'a clean tracked file beside them is not' (-not $r.Out.Contains('thing.js'))
 
+    # The real allow list passes the fork's harnesses by their own paths and
+    # nothing else (#8860): the same credential files still fail by name with
+    # it, and so does a harness of that name anywhere but the fork's folder.
+    Write-Utf8 (Join-Path $tree 'misc\thornswood\test-checkout-credentials.js') "'use strict';`n"
+    Invoke-Git $tree @('add', '-A', '--', 'misc')
+    $r = Invoke-Scan @{ Root = $tree; Allow = (Join-Path $here 'scripts\dev\Check-Secrets.allow.txt') }
+    yes 'with the real allow list, a tracked credential file still fails by its name (#8860)' ($r.Code -eq 1)
+    foreach ($n in 'config.json', 'bot/news-webhook.txt', 'voice/token-key.txt', 'server-secret.txt', 'deploy/id_ed25519', 'bot.env.json', 'misc/thornswood/test-checkout-credentials.js') {
+        yes ("$n is still named") ($r.Out.Contains($n + ':0  credential-file-name'))
+    }
+
     # ---------------------------------------------------------------- packs
     # The 19 September incident, as a pack: voice-token.txt with a token in it.
     $bad = Join-Path $work 'pack-bad.zip'

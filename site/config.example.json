@@ -11,6 +11,7 @@
   "gamePort": 7777,
   "gameCheckPort": 3000,
   "onlineFile": "C:/Thornswood-Server/data/online.json",
+  "loreFile": "C:/Thornswood-Server/data/lore-timeline.json",
   "open": false,
   "access": {
     "admin": [

@@ -38,6 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -126,7 +127,7 @@ PEOPLE.forEach(function (p) {
 const shown = {};
 const staffLog = [];
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -142,7 +143,7 @@ function makeMp() {
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 const logged = [];
 function makeBlock() {
@@ -150,7 +151,7 @@ function makeBlock() {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     // Gold leaves the pack through packFirst, with receipts (#4901).
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
-    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome' }, WAY_OUT: {}, BENCH_BY_BASE: {},
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome' }, WAY_OUT: {}, BENCH_BY_BASE: {},
     ITEM_NAMES: {}, idOf: idOf,
     notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
@@ -167,7 +168,7 @@ function makeBlock() {
   };
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('./fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 let W = makeBlock();
@@ -424,6 +425,19 @@ said = say(JARL, '/rent 30');
 yes('R9 and sets the rent on the house the Steward holds (' + said + ')',
     said === 'Breezehome pays 30 gold every 7 days now.' && claim().rent.amount === 30);
 door(STAFF);
+let staffHouse, denied;
+inDir(function () {
+  staffHouse = W.staff.rents(STAFF.pid).find(function (r) { return r.id === HOUSE; });
+  denied = W.staff.forgive(HOUSE, STAFF.pid, STAFF.pid);
+});
+yes('The staff page marks the staff debt but leaves the other debts available',
+    staffHouse && !staffHouse.mine && rowOf(staffHouse.owing, STAFF.pid).mine &&
+    rowOf(staffHouse.owing, ALT.pid).mine === false);
+yes('Staff cannot forgive their own rent', !denied.ok && owedBefore(STAFF.pid) === 7);
+yes('The remote building list marks a holder and their other character',
+    W.officeView(STEWARD.a, STEWARD.pid).buildings.some(function (b) {
+      return b.id === HOUSE && b.mine && rowOf(b.owing, ALT.pid).mine;
+    }));
 const staffRows = staffLog.length;
 said = say(STAFF, '/rent paid ' + STAFF.pid + ' 7');
 yes('R10 staff are refused their own row too (' + said + ')',

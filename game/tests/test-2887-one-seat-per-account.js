@@ -23,6 +23,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -62,7 +63,7 @@ fs.writeFileSync(path.join(PRIV, 'door.json'), JSON.stringify({ site: 'https://t
 function rig(opts) {
   opts = opts || {};
   const r = { told: [], ended: [], logged: [], kicked: [], timers: [], online: [] };
-  const mp = {
+  const mp = standInEngine({
     getServerSettings: function () {
       return { privDir: PRIV, thornswoodServer: opts.server || 'dev',
                thornswoodRequirePass: opts.require === undefined ? true : opts.require };
@@ -77,7 +78,7 @@ function rig(opts) {
     },
     get: function () { return []; },
     kick: function (userId) { r.kicked.push(userId); }
-  };
+  });
   const box = {};
   box.console = { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } };
   box.require = require; box.Buffer = Buffer;

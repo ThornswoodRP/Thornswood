@@ -20,8 +20,14 @@
     - YourSettings holds nothing back any more (no Strip, no MachineLines);
     - no code in launcher\app or launcher\ names a browser voice API, the old
       voice page, or the WebView2 SDK;
-    - the native engine is still there: VoiceSession, Mics.OpenForVoice.
-  On main before #4667 the Apply and YourSettings cases fail.
+    - the native engine is still there: VoiceSession, Mics.OpenForVoice;
+    - nothing the game's own voice client needed is left (#7002 took that
+      client out of the game): no loopback listener for push to talk and
+      no voice-port.txt, no answer to an offer on a connection that is
+      already up (VoicePeer.Renegotiate and Answer, #5375), and the side
+      that offered takes no offer (only the lower peer id offers).
+  On main before #4667 the Apply and YourSettings cases fail; before the
+  second part of #4667 the leftovers cases fail.
 
   No microphone, Steam, launcher or game is opened. The microphone name is a
   fixture set in the config, so Windows is never asked.
@@ -53,6 +59,24 @@ foreach ($f in $files) {
 Yes ('no launcher code names a browser voice API, the voice page, WebView2 or the browser''s microphone line (' + ($found -join '; ') + ')') ($found.Count -eq 0)
 $html = @(Get-ChildItem -LiteralPath (Join-Path $repo 'launcher') -Recurse -File -Filter '*.html' | Where-Object { $_.FullName -notmatch '[\\/]tests[\\/]' })
 Yes ('and the launcher carries no page at all (' + (($html | ForEach-Object Name) -join ', ') + ')') ($html.Count -eq 0)
+
+# ---- nothing left over from the game's own client (#7002) -----------------------
+$voiceCs = @(Get-ChildItem -LiteralPath $app -File -Filter 'Voice*.cs')
+Yes ('the launcher''s voice files are there to read (' + $voiceCs.Count + ')') ($voiceCs.Count -ge 10)
+$left = New-Object System.Collections.Generic.List[string]
+foreach ($f in $voiceCs) {
+    $code = CodeOf ([IO.File]::ReadAllText($f.FullName))
+    foreach ($m in @('HttpListener', 'voice-port.txt', 'StartPttListener', 'Renegotiate', 'Access-Control-Allow-Private-Network')) {
+        if ($code.Contains($m)) { $left.Add($f.Name + ': ' + $m) }
+    }
+}
+Yes ('no loopback listener, port file or overlay renegotiation in the voice code (' + ($left -join '; ') + ')') ($left.Count -eq 0)
+$kinds = CodeOf ([IO.File]::ReadAllText((Join-Path $app 'OwnGameKinds.cs')))
+Yes '  and the launcher no longer counts voice-port.txt as a file it writes into the game' (-not $kinds.Contains('voice-port.txt'))
+$sess = CodeOf ([IO.File]::ReadAllText((Join-Path $app 'VoiceSession.cs')))
+$onSdp = [regex]::Match($sess, '(?s)void OnSdp\(JsonElement m\).*?\n        \}')
+Yes '  and the side that offered takes no offer: OnSdp turns one away' ($onSdp.Success -and $onSdp.Value -match 'if \(rec\.Initiator\) return;')
+Yes '  and answers only with its own description' ($onSdp.Success -and $onSdp.Value -notmatch '\.Answer\(\)')
 
 # ---- the real Mics.Apply and YourSettings ----------------------------------------
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-4667-' + [Guid]::NewGuid().ToString('n'))

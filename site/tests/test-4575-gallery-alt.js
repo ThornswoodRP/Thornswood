@@ -182,10 +182,12 @@ const approve = (body) => ask('POST', '/api/gallery/approve?' + T(ADMIN_ID), { '
     yes('  and sends none of them while one has no description',
         HOME.indexOf('if (!text) {') > 0 && HOME.indexOf('if (!text) {') < HOME.indexOf("send.textContent = 'Sending'"));
     yes('the gallery page and the slideshow use g.alt for the picture',
-        /esc\(g\.alt \|\| 'Skyrim scene shared by '/.test(HOME) && /img\.alt = s\.alt \|\| 'Skyrim scene shared by '/.test(HOME));
+        /function describe\(g\) \{ return g\.alt \|\| 'Skyrim scene shared by '/.test(HOME) && /description = esc\(describe\(g\)\)/.test(HOME) && /img\.alt = s\.alt \|\| 'Skyrim scene shared by '/.test(HOME));
     yes('the hub shows each waiting picture\'s description in a box staff can correct',
-        /data-galalt="' \+ esc\(g\.name\) \+ '" value="' \+ esc\(g\.alt \|\| ''\)/.test(HUB));
-    yes('  and Accept sends what that box holds', /alt: altBox \? altBox\.value : undefined/.test(HUB));
+        /data-galalt="' \+ esc\(g\.name\) \+ '" value="' \+ esc\(alt\)/.test(HUB) &&
+        /var alt = [^;]*GALALT\[g\.name\] : \(g\.alt \|\| ''\);/.test(HUB));
+    yes('  and Accept sends what that box holds', /send\('\/api\/gallery\/approve', \{ name: name, alt: alt\.value,/.test(HUB));
+    yes('  and not while it is empty', /if \(!alt \|\| !alt\.value\.trim\(\)\) \{ announce\('Write a description before Accept\.'\)/.test(HUB));
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack || e), false, out.slice(-800));
   } finally {
