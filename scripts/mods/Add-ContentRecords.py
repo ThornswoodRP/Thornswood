@@ -2465,6 +2465,13 @@ def thornswood_records(clam, scrap):
         kywd(KILN_KEYWORD, 'ThornswoodCraftingCharcoalKiln'),
         kywd(ALCHEMY_KEYWORD, 'ThornswoodCraftingAlchemy'),
         kywd(WOODWORKING_KEYWORD, 'ThornswoodCraftingWoodworking'),
+        # #10158. Model bases only. The plugin places neither one. Never
+        # copy the placed projectile or wake it in a world that has no cells.
+        *[own_record(b'STAT', own_id(name), [
+            (b'EDID', zstr(name)), (b'OBND', bounds(box)), (b'MODL', zstr(model))])
+          for name, box, model in (
+              ('ThornswoodRuneFrostMarker', (-81, -83, -1, 81, 83, 42), r'Magic\RuneFrostProjectile01.nif'),
+              ('ThornswoodRuneLightningMarker', (-86, -86, -1, 86, 86, 42), r'Magic\RuneLightningProjectile01.nif'))],
         acti(BOARD, 'ThornswoodMessageBoard', BOARD_BOUNDS, 'Message Board', BOARD_MODEL),
         acti(DROP_BOX, 'ThornswoodDropBox', DROP_BOX_BOUNDS, 'Drop Box', DROP_BOX_MODEL),
         own_record(b'FLOR', BEEHIVE, [
