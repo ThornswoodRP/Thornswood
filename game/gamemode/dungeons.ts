@@ -659,6 +659,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function runsOf(id) {
     return Array.from(engine.runs.values()).filter(function (r) { return r.dungeonId === id || r.definition.copyOf === id; });
   }
+  /* A dungeon's rooms, by their lower-case cells. */
+  function roomsOf(def) { return uniq(def.segments.filter(function (s) { return s.interior !== false; }).map(function (s) { return lower(s.cell); })); }
+  /* Whether staff shut it down (dungeon-rest.ts): nothing but staff opens it. */
+  function shutByStaff(def) {
+    var resting = g.__thornswoodDungeonRest;
+    return !!(resting && resting.builtShut && resting.builtShut(def.copyOf || def.id, roomsOf(def)));
+  }
   /* The run staff fill and clear act on: a dungeon's one tier's, else its lowest. */
   function staffRunOf(d) { var t = entryTiers(d); return engine.runs.get(runKey(d, t.length === 1 ? t[0] : baseTier(d))); }
   function copyRefs() {
@@ -876,7 +883,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var req = d.slots.filter(function (s) { return s.required; });
     return { dungeonId: d.id, name: d.name, tier: d.tier,
       defeated: run ? req.filter(function (s) { return run.slots[s.id].status === 'defeated'; }).length : 0,
-      total: req.length, cooldownEndsAt: run ? run.cooldownEndsAt : 0, status: run ? run.status : 'ready' };
+      total: req.length, cooldownEndsAt: run && !shutByStaff(d) ? run.cooldownEndsAt : 0, status: run ? run.status : 'ready' };
   };
   Engine.prototype.assertGeneration = function (gen) { if (gen !== this.generation) { throw new Error('Dungeon generation changed'); } };
   Engine.prototype.save = function (run) {
@@ -891,7 +898,43 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     });
     this.assertGeneration(gen);
   };
-  Engine.prototype.create = function (d, now) {
+  /* When a run that closes now opens again: its own cooldown, the same one for the same run. */
+  function cooldownEnd(run, now) {
+    var rnd = seededRandom(run.id + ':cooldown');
+    return now + 1000 * (run.definition.cooldownMinSeconds +
+      Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+  }
+  /* Takes away what a closed or suspended run still has standing. True when there was any. */
+  Engine.prototype.clearAway = function (run) {
+    var self = this, any = false;
+    Object.keys(run.slots).forEach(function (slotId) {
+      var st = run.slots[slotId], who = { runId: run.id, slotId: slotId };
+      if (st.status !== 'suspended' || !st.actorId || !st.instance) { return; }
+      if (self.spawner.inspect(st.actorId, st.instance, who) && self.spawner.destroy(st.actorId, st.instance, who) === false) { throw Error('Dungeon suspension could not finish'); }
+      delete st.actorId; delete st.instance; any = true;
+    });
+    return any;
+  };
+  /*
+    Staff close a run, or a dungeon nobody is in (run made here, closed from
+    the start): its enemies go, its chests are emptied and shut, and it is on
+    its cooldown, whoever is inside.
+  */
+  Engine.prototype.close = function (run, now) {
+    var before = clone(run), self = this;
+    suppress(run.definition);
+    Object.keys(run.slots).forEach(function (k) { if (run.slots[k].status === 'alive') { run.slots[k].status = 'suspended'; } });
+    run.grants = []; delete run.staffFillUntil; delete run.openNow; delete run.resetPreparedChestCount;
+    run.status = 'cooldown'; run.cooldownEndsAt = cooldownEnd(run, now);
+    try { this.save(run); } catch (e) {
+      Object.keys(run).forEach(function (k) { delete run[k]; });
+      Object.assign(run, before);
+      throw e;
+    }
+    for (var done = 0; done < run.definition.chests.length;) { done = prepareChests(run.definition, run.id + ':closed', done); }
+    if (self.clearAway(run)) { this.save(run); }
+  };
+  Engine.prototype.create = function (d, now, closed) {
     var slots = {};
     d.slots.forEach(function (s) { slots[s.id] = { status: 'unspawned', healthRatio: 1, tier: d.tier, stats: resolveCombat(d, s.monsterKey, s.role) }; });
     var run = { version: 1, id: newId(), dungeonId: d.id, revision: 0, definition: clone(d), status: 'active', slots: slots,
@@ -899,6 +942,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     run.containerLoot = containerLootFor(d);
     assertLootCapacity(d, run.containerLoot);
     this.runs.set(d.id, run); this.rebuildIndex();
+    if (closed) {
+      try { this.close(run, now); } catch (eC) { if (run.revision === 0) { this.runs.delete(d.id); this.rebuildIndex(); } throw eC; }
+      return run;
+    }
     try { this.save(run); } catch (e) { run.error = String(e && e.message || e); if (run.revision === 0) { run.status = 'faulted'; } throw e; }
     // The place opens: what its chests paid before is behind them (dungeon-loot.ts).
     var loot = g.__thornswoodDungeonLoot, rooms = {};
@@ -939,7 +986,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         self.assertGeneration(gen);
         var d = self.definitions.get(id);
         // Somebody walking in starts the run of the rooms they are in: the place's own rooms hold its lowest tier.
-        if (!self.runs.has(id) && d && d.enabled && entryTiers(d).indexOf(baseTier(d)) >= 0) {
+        if (!self.runs.has(id) && d && d.enabled && !shutByStaff(d) && entryTiers(d).indexOf(baseTier(d)) >= 0) {
           try { assertMonsterPolicy(d); self.create(inRooms(d, baseTier(d)), now); } catch (e) { self.report(e, id); }
         }
       });
@@ -955,13 +1002,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
           assertSources(run.definition, true);
           assertMonsterPolicy(run.definition);
           if (run.status === 'cooldown') {
-            if (now >= run.cooldownEndsAt && !occupants.length) {
+            if (this.clearAway(run)) { this.save(run); }
+            // Opened by staff, it opens with people inside too, as any dungeon does.
+            if (now >= run.cooldownEndsAt && (!occupants.length || run.openNow) && !shutByStaff(run.definition)) {
               var done = prepareChests(run.definition, run.id + ':expired', run.resetPreparedChestCount || 0);
               if (done < run.definition.chests.length) { run.resetPreparedChestCount = done; this.save(run); continue; }
               restore(run.definition);
               this.runs.delete(id); this.rebuildIndex();
               try { persist(); } catch (eP) { this.runs.set(id, run); this.rebuildIndex(); throw eP; }
               this.lastCheckpoint.delete(run.id);
+              var resting = g.__thornswoodDungeonRest;
+              if (resting && resting.builtOpened) { resting.builtOpened(roomsOf(run.definition)); }
             }
             continue;
           }
@@ -971,14 +1022,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
             if (prepared < run.definition.chests.length) { run.preparedChestCount = prepared; this.save(run); continue; }
             run.chestsPrepared = true; this.save(run);
           }
-          var changed = false, healthChanged = false;
+          var changed = this.clearAway(run), healthChanged = false;
           Object.keys(run.slots).forEach(function (slotId) {
             var st = run.slots[slotId];
-            if(st.status==='suspended'&&st.actorId&&st.instance){
-              var pending={runId:run.id,slotId:slotId},existing=self.spawner.inspect(st.actorId,st.instance,pending);
-              if(existing&&self.spawner.destroy(st.actorId,st.instance,pending)===false)throw Error('Dungeon suspension could not finish');
-              delete st.actorId;delete st.instance;changed=true;
-            }
             if (st.status !== 'alive') { return; }
             var a = self.spawner.inspect(st.actorId, st.instance, { runId: run.id, slotId: slotId });
             if ((a && a.dead) || deaths.has(st.actorId + '|' + st.instance)) { st.status = 'defeated'; st.healthRatio = 0; changed = true; }
@@ -1011,9 +1057,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
             // Keep cleared rewards open until their actual inventories are empty.
             var empty = run.grants.every(grantEmpty);
             if (!empty) { continue; }
-            var rnd = seededRandom(run.id + ':cooldown');
-            run.cooldownEndsAt = now + 1000 * (run.definition.cooldownMinSeconds +
-              Math.floor(rnd() * (run.definition.cooldownMaxSeconds - run.definition.cooldownMinSeconds + 1)));
+            run.cooldownEndsAt = cooldownEnd(run, now);
             run.status = 'cooldown'; this.save(run);
             dlog(run.definition.name, 'cleared; reopens', new Date(run.cooldownEndsAt).toISOString());
             continue;
@@ -1249,6 +1293,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       checkRevision(d,revision);
       if((run?run.id:'')!==runId||(run?run.revision:0)!==runRevision)throw Error('The dungeon run changed. Refresh first');
       if(!d.enabled||!d.verified||engine.recovering||!engine.spawner)throw Error('The dungeon director is not ready');
+      if(shutByStaff(d))throw Error('The dungeon is shut down. Open it first');
       assertSources(run?run.definition:d);
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
@@ -1275,6 +1320,55 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         delete st.actorId;delete st.instance;engine.save(run);count++;
       });
       return 'Suspended '+count+' dungeon enemies. Their defeat progress and rewards were preserved.';
+    });
+  }
+  /*
+    CLOSED AND OPENED BY STAFF, from the page of every dungeon (Staff, Content,
+    Dungeons, by dungeon-rest.ts, which keeps what is shut down). A dungeon is
+    closed when each of its tiers is on its cooldown, and tiers with rooms of
+    their own are closed and opened together.
+  */
+  function tierRuns(d) {
+    var keys = uniq(entryTiers(d).map(function (t) { return runKey(d, t); }).concat(runsOf(d.id).map(function (r) { return r.dungeonId; })));
+    return keys.map(function (k) { return engine.runs.get(k) || null; });
+  }
+  function staffBuilt() {
+    if (store.error) { return []; }
+    return Array.from(engine.definitions.values()).filter(function (d) { return d.enabled && entryTiers(d).length > 0; }).map(function (d) {
+      var runs = tierRuns(d), off = shutByStaff(d);
+      var closed = off || runs.length > 0 && runs.every(function (r) { return !!r && r.status === 'cooldown'; });
+      return { id: d.id, name: d.name, rooms: roomsOf(d), tiers: entryTiers(d), closed: closed,
+        until: closed && !off ? Math.min.apply(null, runs.map(function (r) { return r.cooldownEndsAt; })) : 0 };
+    });
+  }
+  /* Closes every tier. Returns when the last of them opens again, or 0 when there was nothing to close: a failed run, or a dungeon that needs a new walk, lets nobody in as it is. */
+  function staffClose(id, now) {
+    return mutate(function () {
+      var d = definitionOf(id), ends = 0;
+      if (engine.recovering || !engine.spawner) { throw new Error('The dungeons are still starting. Try again in a moment.'); }
+      runsOf(id).forEach(function (run) {
+        if (run.status === 'faulted') { return; }
+        if (run.status !== 'cooldown') { engine.close(run, now); }
+        ends = Math.max(ends, run.cooldownEndsAt);
+      });
+      uniq(entryTiers(d).map(function (t) { return runKey(d, t); })).forEach(function (key) {
+        if (engine.runs.has(key)) { return; }
+        try { assertSources(d); } catch (e) { dlog(d.name, 'lets nobody in as it is:', String(e && e.message || e)); return; }
+        var tier = entryTiers(d).filter(function (t) { return runKey(d, t) === key; });
+        ends = Math.max(ends, engine.create(inRooms(d, tier.indexOf(d.tier) >= 0 ? d.tier : tier[0]), now, true).cooldownEndsAt);
+      });
+      return ends;
+    });
+  }
+  /* Ends the cooldown of every tier, so the next pass opens it, with people inside too. */
+  function staffOpen(id, now) {
+    return mutate(function () {
+      runsOf(definitionOf(id).id).forEach(function (run) {
+        if (run.status !== 'cooldown') { return; }
+        var ends = run.cooldownEndsAt;
+        run.cooldownEndsAt = Math.min(ends, now); run.openNow = true;
+        try { engine.save(run); } catch (e) { run.cooldownEndsAt = ends; delete run.openNow; throw e; }
+      });
     });
   }
   function where(actorId) {
@@ -2013,7 +2107,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
   function selectEntryTier(cell,tier) {
     var def=entryDefinition(cell);
-    if(!def||store.error)return null;
+    if(!def||store.error||shutByStaff(def))return null;
     // Each tier of a place with copies is its own run; anywhere else the one run is the tier.
     var run=engine.runs.get(runKey(def,tier));
     if(run)return run.definition.tier===tier&&run.status!=='faulted'&&run.status!=='cooldown'?run:null;
@@ -2026,20 +2120,21 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     entryState: function (cell) {
       var def=entryDefinition(cell);
       if (!def) return null;
-      var run = engine.runs.get(def.id);
+      var run = engine.runs.get(def.id), off = shutByStaff(def);
+      var stands = function (r) { return { runId: r && r.id, status: off ? 'cooldown' : r.status, cooldownEndsAt: off ? 0 : r.cooldownEndsAt }; };
       if (!tierPlaceOf(def)) {
-        return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, status: run ? run.status : 'ready', cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+        return { offered:run?[run.definition.tier]:offeredTiers(def), runId:run&&run.id, tier: run ? run.definition.tier : def.tier, shut: off, status: off ? 'cooldown' : run ? run.status : 'ready', cooldownEndsAt: run && !off ? run.cooldownEndsAt : 0 };
       }
       // A place with copies offers every tier at once; each tier's run, if it has one, says how that tier stands.
       var tiers = entryTiers(def), runs = {};
       tiers.forEach(function (t) {
         var r = engine.runs.get(runKey(def, t));
-        if (r) { runs[t] = { runId: r.id, status: r.status, cooldownEndsAt: r.cooldownEndsAt }; }
+        if (r || off) { runs[t] = stands(r); }
       });
-      return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], status: run ? run.status : 'ready',
-        cooldownEndsAt: run ? run.cooldownEndsAt : 0 };
+      return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], shut: off, status: off ? 'cooldown' : run ? run.status : 'ready',
+        cooldownEndsAt: run && !off ? run.cooldownEndsAt : 0 };
     },
-    selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
+    staffBuilt:staffBuilt,staffClose:staffClose,staffOpen:staffOpen,selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },
     validateDefinition: validateDefinition, validateContent: validateContent, monsterAllowed: monsterAllowed, layoutHash: layoutHash,
     createGrants: createGrants, resolveCombat: resolveCombat, seededRandom: seededRandom, ENGINE: ENGINE, MONSTERS: MONSTERS,

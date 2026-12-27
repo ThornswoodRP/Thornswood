@@ -97,7 +97,24 @@ once, so what a release added to it rests with the others. A dungeon an
 admin built and turned on keeps its own
 cooldown. The numbers are staff settings, "rest" in
 game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
-Esc menu under Staff, Content, Dungeons.
+Esc menu under Staff, Content, Dungeons, the built ones too.
+
+An admin may close or open any of them there, built or not (Patrick,
+27 December 2026). It happens at once, whoever is inside: what fights is gone
+or back, and nobody is moved.
+
+- **Close Now** puts one to rest. A built one goes on its own cooldown, and a
+  reward nobody has taken yet goes with it.
+- **Open Now** opens one. For an hour no turn closes it to get back to 30.
+- **Shut Down** closes one until an admin opens that one again. No clock, no
+  turn, no Open All and no restart opens it. Another dungeon of its hold has
+  its place among the 30, and no guild work or rumour sends anybody there.
+  Work somebody already holds there waits. A Legend that is shut down keeps
+  its place among the ten.
+- **Close All** closes every one, and none opens for half an hour. Then the
+  turns go on. A built one opens again after its own cooldown.
+- **Open All** opens every one that is not shut down, over the 30. After an
+  hour the turns bring it back to 30, a few at a time.
 
 ## A pick of tiers
 

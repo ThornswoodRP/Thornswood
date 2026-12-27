@@ -31,6 +31,7 @@
        cooldown with nobody inside the run ends and the chests are emptied.
     T  the tier copies (#8100): a dungeon over a place of the tier table runs
        each tier in its own rooms, the copy's for a higher one, at once.
+    O  closed and opened by staff (#10484), and one they shut down.
     P  persistence: a restart reads the file back, a live enemy becomes a
        suspended one and its body is taken away, a dead one counts as
        defeated; a file that does not read turns the block off and is kept.
@@ -550,6 +551,45 @@ if (r && r.D) {
     back.say(ADMIN, '/dungeons recover ' + id + ' ' + back.def(id).revision + ' yes');
     yes('T10 an admin closes a failed run in a copy as in the place', !back.run(id + '@tier2') && !back.def(id).enabled);
     back.D.shutdown();
+  }
+
+  // ------------------------------------------------------------ O: closed and opened by staff
+  // Patrick, 27 Dec 2026: a dungeon made with the builder is openable and closable too (dungeon-rest.ts asks this).
+  {
+    const doc = JSON.parse(r.files[FILE]);
+    doc.runs = [];
+    doc.definitions.forEach((d) => { if (d.id === id) { d.enabled = true; d.offeredTiers = [1]; } });
+    const o = rig({ [FILE]: JSON.stringify(doc) }, { props: {}, placed: 0 });
+    const S = o.D, line = () => S.staffBuilt().find((b) => b.id === id);
+    o.at(OTHER, CAVE, [0, 0, 0]);
+    S.tick(now += 1000); S.tick(now += 1000); S.tick(now += 1000);
+    Object.keys(o.run(id).slots).forEach((k) => { o.props[o.run(id).slots[k].actorId + ':isDead'] = true; });
+    S.tick(now += 1000);
+    yes('O1 cleared with its reward not taken, it is open yet', o.run(id).grants.length === 1 && o.run(id).grants[0].opened && !line().closed);
+    const kept = JSON.stringify(o.run(id)), status = o.run(id).status;
+    o.box.failWrite = true;
+    let why = '';
+    try { S.staffClose(id, now); } catch (e) { why = String(e.message || e); }
+    o.box.failWrite = false;
+    yes('O2 a write that fails closes nothing', /disk full/.test(why) && JSON.stringify(o.run(id)) === kept);
+    const ends = S.staffClose(id, now);
+    yes('O3 closed: on its own cooldown, the reward taken back and its chest shut', status === 'cooldown' || o.run(id).status === 'cooldown' && ends === o.run(id).cooldownEndsAt &&
+      ends >= now + 1000 * o.def(id).cooldownMinSeconds && ends <= now + 1000 * o.def(id).cooldownMaxSeconds && line().closed && o.run(id).grants.length === 0 &&
+      o.props[CHEST + ':' + S.REWARD_MARK].ready === false && S.pressed(ACTOR[OTHER], CHEST) === 'held');
+    S.staffOpen(id, now);
+    S.tick(now += 1000); S.tick(now += 1000);
+    yes('O4 opened with somebody inside: a new run, and the cooldown behind it', !line().closed && o.run(id).status === 'active' && o.run(id).startedAt === now);
+    let off = true;
+    o.box.__thornswoodDungeonRest = { builtShut: (d, rooms) => off && d === id && rooms.join() === CAVE.toLowerCase(), builtOpened: () => {} };
+    S.staffClose(id, now);
+    S.tick(now += 24 * 3600 * 1000);
+    o.at(OTHER, OUTSIDE, [0, 0, 0]);
+    S.tick(now += 1000);
+    yes('O5 shut down, no cooldown ends', o.run(id).status === 'cooldown' && line().closed && line().until === 0 && S.entryState(CAVE).shut === true && !S.selectEntryTier(CAVE, 1));
+    off = false;
+    S.tick(now += 1000);
+    yes('O6 and it ends once it is not', !o.run(id) && !line().closed && S.entryState(CAVE).status === 'ready');
+    o.D.shutdown();
   }
 
   // ------------------------------------------------------------ admins, and E: the engine natives
