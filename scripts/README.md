@@ -242,7 +242,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [release/Install-Launcher.ps1](release/Install-Launcher.ps1) | Puts a launcher that Build-Launcher.ps1 has already built into an install, and does the things around it that only an install should do. |
 | [release/Install-NexusRevision.ps1](release/Install-NexusRevision.ps1) | Lays out one revision of the Thornswood collection on Nexus Mods (slug 7essxf) into a game folder, the way Vortex installs and deploys it, without Vortex (#2754). |
 | [release/Invoke-Said.ps1](release/Invoke-Said.ps1) | Runs a command and, when it fails, writes its own reason into one ::error annotation (#5765). |
-| [release/LauncherVersion.ps1](release/LauncherVersion.ps1) | Works out the launcher's number from git, so it is never committed. |
+| [release/LauncherVersion.ps1](release/LauncherVersion.ps1) | Computes the launcher source identifier from git. |
 | [release/LogHandBack.ps1](release/LogHandBack.ps1) | A file handed back from a workflow run in its job's log rather than as an artifact. |
 | [release/MergeRelease.ps1](release/MergeRelease.ps1) | What .github/workflows/merge-release.yml works out between steps (#5179): the release's names, the newest Release before it, and which parts the merge changed. |
 | [release/New-ClientBuildRecord.ps1](release/New-ClientBuildRecord.ps1) | Records what the client runtime is and which fork commit it was built from, into records\client-build.json. |
@@ -370,6 +370,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [vps/Read-CursorLines.ps1](vps/Read-CursorLines.ps1) | Says where the cursor came up when the game's page took focus, in the sessions people really played. |
 | [vps/Read-LauncherStarts.ps1](vps/Read-LauncherStarts.ps1) | Says how long the launcher took to start on the machines of the people who played, per launcher version: how many starts, the middle one, the one slower than nine in ten, the slowest, and how much of the middle start the mod check took. |
 | [vps/Read-Load.ps1](vps/Read-Load.ps1) | Says which service is using the box, from the record vps-load.ps1 keeps on it. |
+| [vps/Read-LogRules.ps1](vps/Read-LogRules.ps1) | Says who may change and delete each log in a game server's folder, read from the file's own rules, so why the log roller cannot delete one is a measurement and not a guess. |
 | [vps/Read-MiningLines.ps1](vps/Read-MiningLines.ps1) | Prints what thornswood-front.js wrote about mining in the sessions people really played. |
 | [vps/Read-Online.ps1](vps/Read-Online.ps1) | Says how many people are on each game server, live and dev, from the online.json each server announces on its resources port (3000 live, 7788 dev), the same file Restart-Server.ps1 and the launcher read. |
 | [vps/Read-PostFiles.ps1](vps/Read-PostFiles.ps1) | Brings down the pictures and files the Discord bot kept from the forum posts behind one issue. |

@@ -8659,10 +8659,9 @@ function depositBackMs(name) {
  * How many are left in this deposit right now, refilling it when its time is up.
  *
  * Reading is what refills it, the same choice the property lapse and the farm
- * claims made: there is no tick that would notice sooner and nothing in the
- * world changes until somebody asks.
+ * claims made. The rock itself comes back on the engine clock (#9001).
  */
-function depositLeft(refrId, backMs) {
+function depositLeft(refrId, backMs, striking = false) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
@@ -8671,18 +8670,41 @@ function depositLeft(refrId, backMs) {
   if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) {
+    if (striking) { showDepositStage(refrId, false); }
+    return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE;
+  }
   return 0;
+}
+
+/*
+  #9001. MineOreScript normally changes the rock with DamageObject and
+  ClearDestruction. We block that script and keep the count on the server.
+  Skyrim's 556 ore bases all have 100 health and one capped stage at half
+  health that ignores weapon damage. Script damage reaches that stage and
+  the engine sends it to people nearby and to anyone entering later.
+  The first strike after a refill also mends a rock if the saved state
+  outlasted its timer. Furniture and other bases with no stage ignore damage.
+*/
+function showDepositStage(refrId, empty) {
+  try {
+    const ref = { type: 'form', desc: mp.getDescFromId(refrId) };
+    mp.callPapyrusFunction('method', 'ObjectReference', empty ? 'DamageObject' : 'ClearDestruction',
+      ref, empty ? [100] : []);
+  } catch (e) {
+    log('could not show the seam at', refrId.toString(16), 'empty=' + empty, e);
+  }
 }
 
 /** Take one out, and stamp the moment it ran dry. */
 function takeFromDeposit(refrId, backMs) {
-  const left = depositLeft(refrId, backMs);
+  const left = depositLeft(refrId, backMs, true);
   if (left <= 0) { return 0; }
   const now = left - 1;
   try {
     mp.set(refrId, DEPOSIT_PROPERTY, { left: now, at: now === 0 ? Date.now() : 0 });
     delete DEPOSIT_UNWRITABLE[refrId];
+    if (now === 0) { showDepositStage(refrId, true); }
   } catch (e) {
     /*
       ONCE PER SEAM, NOT ONCE PER SWING, AND NEVER SILENTLY.
@@ -16144,7 +16166,8 @@ function createFishing(env) {
         '      var pc = sp.Game.getPlayer();',
         '      if (pc && (hold || !pc.isDead())) {',
         '        st.thornswoodFishingHeld = hold;',
-        '        var held = sp.storage.thornswoodControlsHeld || {};',
+        '        var held = sp.storage.thornswoodControlsHeld;',
+        '        if (!held || typeof held !== "object") { held = {}; }',
         '        var f = ["movement", "fighting", "camera", "looking", "sneaking", "", "activate", ""].map(function (c) {',
         '          if (!c) { return false; }',
         '          var why = String(held[c] || "").split(",").filter(function (r) { return !!r && r !== "fishing"; });',
@@ -21857,7 +21880,7 @@ log('gamemode loaded:',
   fields.forEach(function (f) { known[f[0]] = f; });
   var commandKeys = {
     '/give':'items','/spawn':'world','/spawnat':'world','/despawn':'world','/killall':'world',
-    '/tp':'movement','/goto':'movement','/to':'movement','/tpto':'movement','/bring':'movement','/where':'movement',
+    '/testroom':'movement','/tp':'movement','/goto':'movement','/to':'movement','/tpto':'movement','/bring':'movement','/where':'movement',
     '/freeze':'movement','/unfreeze':'movement','/fly':'movement','/phase':'movement','/godmode':'movement',
     '/invisible':'visibility','/spectate':'visibility','/kick':'kick','/watchtrade':'trade',
     '/ban':'ban','/unban':'ban','/banaccount':'ban','/unbanaccount':'ban','/pk':'ban','/unpk':'ban',
@@ -33803,7 +33826,7 @@ module.exports = {
     var world = '';
     try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
     if (!world) { return false; }
-    gateInDungeon[building] = loot.tierOf(world) > 0;
+    gateInDungeon[building] = isPublicDungeonSpace(world);
     return gateInDungeon[building];
   }
 
@@ -43316,11 +43339,13 @@ module.exports = {
     return dungeonRooms[String(cell || '').toLowerCase()] === true;
   }
 
-  function isPublicDungeonStorage(cell) {
+  function isPublicDungeonSpace(cell) {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    return isDungeonRoom(cell);
+    // The Tribune is shared beyond the tier-five door (#10189). It has no
+    // loot tier and the population table lists only interiors, not worlds.
+    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -43330,7 +43355,7 @@ module.exports = {
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonSpace(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -43388,7 +43413,7 @@ module.exports = {
       out.why = CREATION_ROOM_CLAIM;
       return out;
     }
-    if (isPublicDungeonStorage(cell)) {
+    if (isPublicDungeonSpace(cell)) {
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -43722,7 +43747,7 @@ module.exports = {
     var claimed = storageHolder(at.desc), house = holderOf(at.cell);
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
-    if (!ours || isPublicDungeonStorage(at.cell)) {
+    if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
     return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
@@ -48879,17 +48904,16 @@ module.exports = {
     var dungeonTier = tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
-    var next = JSON.parse(JSON.stringify(ledger));
-    next.entries[reference] = {
+    var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
       left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
     };
-    try { storage.save(next); } catch (error) {
+    try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       return;
     }
-    ledger = next;
+    ledger.entries[reference] = body;
   }
 
   function onStand(actorId) {
@@ -48898,13 +48922,11 @@ module.exports = {
     if (!reference) return;
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
-    var next = JSON.parse(JSON.stringify(ledger));
-    delete next.entries[reference];
-    try { storage.save(next); } catch (error) {
+    try { storage.saveBody(reference,null); } catch (error) {
       console.log('[dungeon] body clear failed: ' + error);
       return;
     }
-    ledger = next;
+    delete ledger.entries[reference];
   }
 
   function onBody(actorId, refrId) {
@@ -48975,6 +48997,14 @@ module.exports = {
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
     var seconds = trapRestSeconds(cell);
+    // A worked-out ore seam changes stage too (#9001). Its own clock
+    // governs the new rock even in a room whose traps rest for longer.
+    var base = '';
+    try { base = String(mp.get(refrId, 'baseDesc') || ''); }
+    catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
+    if (typeof isVein === 'function' && isVein(base)) {
+      seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
+    }
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {
@@ -49127,9 +49157,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // Patrick, 6 Dec 2026: "we also need a gui popup or whatever when you try to
 // enter a dungeon that warns you that it is active and which tier". E on a
 // door into a cave, a dungeon or a sewer that has a dungeon tier does not open
-// it. It opens a panel that names the place, says its tier and what that tier
-// means for its enemies and its chests, and how many people are inside now
-// (and how many of them are in your party). Enter goes in; Turn back, or
+// it. It opens a panel that names the place, says its tier, possible enemies
+// and the remaining tier 1 runs. Enter goes in; Turn back, or
 // Escape, leaves the door shut. Nobody types a line (Patrick, 4 Oct: buttons,
 // not commands).
 //
@@ -49161,7 +49190,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // only while somebody is in it. A door that is one of a place's ways in, in
 // game/data/dungeon-tiers.json (read through the dungeon loot block's
 // TIER_PLACES), offers every tier the place has: a button for each, the
-// picked tier's enemies, chests and who is inside its rooms, and one Enter. The
+// picked tier's possible enemies, and one Enter. The
 // lowest tier is the place as Skyrim has it and is entered by the door, as
 // above. A higher tier is its copy in Thornswood-Content.esp
 // (scripts/mods/dungeon_copies.py): Enter puts the person in that tier's copy
@@ -49213,19 +49242,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   'use strict';
   var g = globalThis;
 
-  /*
-    What a tier does to the enemies there, from the fork's
-    MpActor::GetNpcHealthMultiplier and GetNpcDamageMultiplier (health
-    1, 1.25, 1.5, 2, 2.5; damage 1, 1.1, 1.2, 1.35, 1.5 for tiers 1 to 5),
-    in words. Tier 5 is the Legend tier (#8102).
-  */
-  var ENEMIES = {
-    1: 'Its enemies have the health and hits Skyrim gives them.',
-    2: 'Its enemies have a quarter more health and hit a tenth harder.',
-    3: 'Its enemies have half again as much health and hit a fifth harder.',
-    4: 'Its enemies have twice the health and hit about a third harder.',
-    5: 'Its enemies have two and a half times the health and hit half again as hard.'
-  };
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
   // The fewest people of a party going in together, by tier (#8107).
   var GROUP_MIN = { 4: 3 };
@@ -49323,29 +49339,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     try { return lower(mp.get(actorId, 'worldOrCellDesc')); } catch (e) { return ''; }
   }
 
-  /* Who is inside the place now, and how many of them are in this person's party. */
-  function inside(place, actorId) {
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    var mine = {};
-    var soc = g.__thornswoodSocial;
-    var pid = profileOf(actorId);
-    if (soc && soc.partyOf && pid) {
-      var party = soc.partyOf(pid);
-      var members = (party && party.members) || [];
-      for (var m = 0; m < members.length; m++) mine[members[m]] = true;
-    }
-    var out = { people: 0, party: 0 };
-    for (var i = 0; i < online.length; i++) {
-      if (online[i] === actorId) continue;
-      if (!place[cellOfActor(online[i])]) continue;
-      out.people++;
-      var other = profileOf(online[i]);
-      if (other && mine[other]) out.party++;
-    }
-    return out;
-  }
-
   /*
     The places with a pick of tiers, by each of their ways in: lower-case door
     desc to { place, way }. Read once from the dungeon loot block's table.
@@ -49410,25 +49403,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return name || 'This place';
   }
 
-  function chestLine(tier) {
-    var l = loot();
-    var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
-    if (!rest) return '';
-    var again = ', and each fills again ' + rest + ' minutes after it is opened.';
-    // Every tier pays the designer's piles (#8854).
-    var piles = l && l.PILES ? l.PILES[tier] : null;
-    if (!piles) return '';
-    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
-      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
-  }
-
-  /*
-    WHO STANDS THERE (#8854, Patrick's answer A on q-dungeon-15-boss-on-door,
-    13 Dec 2026): the kinds a tier holds, the boss that guards its end chest
-    and that chest's lock, as game/data/dungeon-tiers.json gives them to the
-    content build that places them. A place the table gives none says nothing.
-  */
-  var LOCK_WORD = { 1: 'a Novice', 25: 'an Apprentice', 50: 'an Adept', 75: 'an Expert', 100: 'a Master' };
   function listed(words) {
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
@@ -49443,23 +49417,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var base = table.bases && table.bases[kinds[i]];
       if (base && base.word) words.push(base.word);
     }
-    var out = [];
-    if (words.length) {
-      var who = listed(words);
-      out.push(who.charAt(0).toUpperCase() + who.slice(1) + ' stand here.');
-    }
-    var boss = (place.bosses || {})[tier];
-    if (boss && boss.word) out.push(boss.word.charAt(0).toUpperCase() + boss.word.slice(1) + ' guards the end chest.');
-    // The build locks the boss chest of every tier the table gives a boss,
-    // from tier 2; a tier with no boss has no boss chest to lock.
-    var lock = boss && table.endChestLock && table.endChestLock[tier];
-    if (lock && LOCK_WORD[lock]) out.push('The end chest has ' + LOCK_WORD[lock] + ' lock, so bring a lockpick.');
-    return out.join(' ');
-  }
-
-  function insideLine(who) {
-    if (!who.people) return 'Nobody else is inside now.';
-    return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
+    return words.length ? 'Possible enemies: ' + listed(words) + '.' : '';
   }
 
   /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
@@ -49520,7 +49478,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   var WAITING = 'Your party\'s leader picks the tier and takes the party in. Press Ready and wait for them at the door.';
   function followLine(tier) {
-    return 'Your party\'s leader is inside, in ' + TIER_WORD[tier] + '. Enter takes you to them.';
+    return 'Your party chose ' + TIER_WORD[tier] + '. Press Enter to join.';
   }
 
   function isReady(actorId, ask) {
@@ -49581,23 +49539,21 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   function standingOn(out, legend) {
     if (!legend) return;
+    if (legend.state === 'cleared' || legend.state === 'waiting') out.enemyKinds = '';
     if (legend.state === 'waiting') {
-      out.enemies = SEALED;
-      out.chests = '';
+      out.access = SEALED;
       out.canEnter = false;
       out.status = 'This place is sealed';
     } else if (legend.state === 'cleared') {
-      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
+      out.access = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
         (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
-      out.chests = 'Its chests do not fill again.';
       out.status = 'This place is cleared';
     } else if (legend.factions && legend.factions.length && !legend.member) {
-      out.enemies = factionOnly(legend.factions);
-      out.chests = '';
+      out.access = factionOnly(legend.factions);
       out.canEnter = false;
       out.status = 'This place is for its factions';
     } else if (legend.factions && legend.factions.length) {
-      out.chests = (out.chests ? out.chests + ' ' : '') + 'Whichever of ' + eitherWords(legend.factions) +
+      out.access = 'Whichever of ' + eitherWords(legend.factions) +
         ' clears it takes it as its base.';
     }
   }
@@ -49637,9 +49593,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   /*
     What the panel shows for this door: a button for each tier it offers,
-    and the picked tier's enemies, chests and who is inside its rooms. A
-    table place counts the picked tier's own rooms, its copy for a higher
-    tier; anywhere else the whole place.
+    the possible enemy types, remaining runs and party controls.
   */
   function view(building, actorId, note, doorDesc) {
     var cell = lower(building);
@@ -49656,34 +49610,42 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
     if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
-    var copies = found && (!engine || engine.copies);
-    var rooms = copies ? roomsOfTier(found.place, tier) : placeOf(cell);
-    var who = inside(rooms, actorId);
+    var place = found && (!engine || engine.copies) ? found.place : null;
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
-    var room = found && !engine ? Object.keys(rooms)[0] : cell;
-    var runs = tier === 1 && room && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, room) : '';
     var members = partyAtDoor(actorId, ask);
     // Ready counts the members the leader takes in: everybody but the leader.
     var leadAsk = rule && rule.leader ? ask : member ? rule.leaderAsk : ask;
     var others = members.filter(function (id) { var r = partyRule(id, state.asked[id]); return !(r && r.leader); });
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
+    function refusal(t) {
+      if (coolingDown(engine, t)) return 'This tier is resting.';
+      if (engine && engine.runs && engine.runs[t] && engine.runs[t].status === 'faulted') return 'This run needs a staff reset.';
+      if (t === 1 && engine && l && l.canEnterManaged && !l.canEnterManaged(actorId, cell, engine.runId)) {
+        return 'No tier 1 runs left.';
+      }
+      return '';
+    }
+    var selectedReason = refusal(tier);
     var out = {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemies: ENEMIES[tier], foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier,
+      offered: (member ? choices.filter(function (t) { return t === tier; }) : choices).map(function (t) {
+        var reason = t === tier ? selectedReason : refusal(t);
+        return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
+      }), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      enemyKinds: foesLine(place, tier),
+      runsLeft: limit, note: note || selectedReason || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
+      canEnter: !selectedReason && (!member || !!rule.follow)
     };
     if (tier === TOP_TIER && !engine) {
       var legendHere = found ? String(found.place.name) : legendName(cell);
       standingOn(out, legendOf(legendHere, actorId));
       if (baseShut(legendHere, actorId)) {
-        out.enemies = baseShutLine(legendHere);
-        out.chests = '';
+        out.access = baseShutLine(legendHere);
         out.canEnter = false;
         out.status = 'This base is locked';
       }
@@ -49999,7 +49961,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
-    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
@@ -51814,7 +51776,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return next;
   }
   function offeredTiers(def) {
-    return (def.offeredTiers||[def.tier]).filter(function(tier){
+    // Older builds saved only the starting tier. Honour explicit staff choices,
+    // otherwise use the approved copies for this place (#9535).
+    var place = !def.offeredTiers && tierPlaceOf(def);
+    var choices = def.offeredTiers || (place ? place.tiers.map(Number) : [def.tier]);
+    return choices.filter(function(tier){
       try { definitionForTier(def,tier);return true; } catch(e){return false;}
     });
   }
@@ -71210,11 +71176,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
                             town: 'the Soul Cairn' };
     }
+    // Staff travel only (#9175). REALMS is also the list of places a
+    // sentence can send someone to. These destinations have no such rule.
+    // The two player markers are DLC2BlackBook01PlayerStartMarker and
+    // DLC1VQ08PlayerQuickStartMarkerRef. The arena lobby door points back
+    // at 23e6 on the fighting floor. Read their winning DATA and XTEL.
+    var visits = [
+      { key: 'apocrypha', name: 'Apocrypha', desc: '1c0b2:Dragonborn.esm', marker: '16e2e:Dragonborn.esm' },
+      { key: 'forgotten vale', name: 'the Forgotten Vale', desc: 'bb5:Dawnguard.esm', marker: '1a18d:Dawnguard.esm' },
+      { key: 'solitude arena floor', name: 'Solitude Arena floor', desc: '1a654:Solitude Arena.esp', door: '16f0:Solitude Arena.esp' }
+    ];
     // The realms only a quest carries somebody into (#9767).
-    for (var q = 0; q < REALMS.length; q++) {
-      var spot = realmSpot(REALMS[q]);
+    var destinations = REALMS.concat(visits);
+    for (var q = 0; q < destinations.length; q++) {
+      var spot = realmSpot(destinations[q]);
       if (!spot) { continue; }
-      out[REALMS[q].key] = { desc: REALMS[q].desc, pos: spot.pos, rot: spot.rot, town: REALMS[q].name, part: true };
+      out[destinations[q].key] = { desc: destinations[q].desc, pos: spot.pos, rot: spot.rot, town: destinations[q].name, part: true };
     }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
@@ -71254,10 +71231,18 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     Pelagius' Mind the heading marker made with the quest's teleport trigger
     (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
     staff send. Nothing opens a door to either.
+
+    SOVNGARDE (#9175). It is a world of its own (2ee41) that the game enters
+    only through the end of the main quest, so `/tp sovngarde` found no
+    place: no town, ride stop or building is called that. Its one building,
+    the Hall of Valor, is entered from it, and the hall's door 227c9 leads
+    out onto the steps in front of the hall (its XTEL: door bd061 in 2ee41,
+    measured on the box 26 Dec 2026), so that is where /tp stands people.
   */
   var REALMS = [
     { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
-    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' },
+    { key: 'sovngarde', name: 'Sovngarde', desc: '2ee41:Skyrim.esm', door: '227c9:Skyrim.esm' }
   ];
 
   /** Where somebody arrives in a realm, or null when the records do not say. */
@@ -75017,7 +75002,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       '      }',
       '      st.thornswoodCuffBound = true;',
       '      st.thornswoodCuffWhere = where;',
-      '      step("name fighting held", function () { var held = sp.storage.thornswoodControlsHeld || {}; var r = String(held.fighting || "").split(",").filter(function (x) { return !!x; }); if (r.indexOf("cuffed") < 0) { r.push("cuffed"); } held.fighting = r.join(","); sp.storage.thornswoodControlsHeld = held; });',
+      '      step("name fighting held", function () {',
+      '        var held = sp.storage.thornswoodControlsHeld;',
+      '        if (!held || typeof held !== "object") { held = {}; }',
+      '        var r = String(held.fighting || "").split(",").filter(function (x) { return !!x; });',
+      '        if (r.indexOf("cuffed") < 0) { r.push("cuffed"); }',
+      '        held.fighting = r.join(",");',
+      '        sp.storage.thornswoodControlsHeld = held;',
+      '      });',
       '      step("turn fighting off", function () { sp.Game.disablePlayerControls(false, true, false, false, false, false, false, false, 0); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
       '      step("lock the cuffs on", function () { if (cuffs && pc.getItemCount(cuffs) > 0) { pc.equipItem(cuffs, true, true); } });',
@@ -88776,12 +88768,18 @@ module.exports = {
       '    }',
       '  }',
       '  var HELD = ["fighting", "sneaking", "activate"];',
+      // An unset storage key returns a function. The front and talking
+      // plugins both need a record, even when this is the first hold (#10237).
+      '  function heldControls() {',
+      '    var held = sp.storage.thornswoodControlsHeld;',
+      '    return held && typeof held === "object" ? held : {};',
+      '  }',
       '  function reasons(c) {',
-      '    var held = sp.storage.thornswoodControlsHeld || {};',
+      '    var held = heldControls();',
       '    return String(held[c] || "").split(",").filter(function (r) { return !!r; });',
       '  }',
       '  function name(c, list) {',
-      '    var held = sp.storage.thornswoodControlsHeld || {};',
+      '    var held = heldControls();',
       '    if (list.length) { held[c] = list.join(","); } else { delete held[c]; }',
       '    sp.storage.thornswoodControlsHeld = held;',
       '  }',
@@ -94565,6 +94563,7 @@ module.exports = {
     { role: 'staff', syntax: '/silence <person> [length] [why], /unsilence <person>', text: 'Silence or restore speech.' },
     { role: 'staff', syntax: '/freeze <person> [why], /unfreeze <person>', text: 'Hold someone in place or release them.' },
     { role: 'staff', syntax: '/to <place or person>, /to <person> <place, person or here>', text: 'Move yourself or someone else. Use their name or #number, for example /to #123456789 Whiterun.' },
+    { role: 'staff', syntax: '/testroom, /testroom back', text: 'On Dev, visit the crafting room or return to the spot you left.' },
     { role: 'staff', syntax: '/goto <person>, /bring <person>, /tp <person> <place or person>', text: 'Move yourself to someone, bring them to you, or send them somewhere.' },
     { role: 'staff', syntax: '/give <person> <item> [count], /spawnat <person> <creature> [count]', text: 'Give items or spawn nearby.' },
     { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
@@ -94787,7 +94786,7 @@ module.exports = {
   var fs = null, path = null, http = null;
   try { fs = require('fs'); path = require('path'); http = require('http'); } catch (e) { }
 
-  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
+  var WORDS_STAFF = ['/testroom', '/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
@@ -96351,6 +96350,40 @@ module.exports = {
     lookups (findThing, findBeast, byFormId, findPlace). True when this
     answered the line, false to let handle() carry on.
   */
+  // #4302. Skyrim's own test room has no return door. Keep the origin
+  // on the character so a second visit or server restart cannot strand them.
+  function testRoom(pid, actorId, words) {
+    if (serverName() !== 'dev') { tell(pid, 'The test room is only on Dev.'); return; }
+    if (!actorId || !canMoveSelf(pid, actorId)) { return; }
+    var room = '32ae7:Skyrim.esm', key = 'private.thornswoodTestRoomReturn';
+    var here = placeOf(actorId);
+    if (!here) { tell(pid, 'Your current location could not be read.'); return; }
+    var inside = here.desc.toLowerCase() === room.toLowerCase();
+    var back = words.length === 1 && String(words[0]).toLowerCase() === 'back';
+    if (words.length && !back) { tell(pid, 'Use /testroom or /testroom back.'); return; }
+    if (inside !== back) {
+      tell(pid, inside ? 'You are already here. Use /testroom back.' : 'You are outside the test room.');
+      return;
+    }
+    // Skyrim.esm 32afb, the XMarkerHeading in QASmoke. Face the benches.
+    var dest = { desc: room, pos: [2496, 2304, 6976], rot: [0, 0, 180] };
+    try {
+      if (back) {
+        dest = mp.get(actorId, key);
+        if (!dest || typeof dest.desc !== 'string' || !dest.desc || !vector(dest.pos) || !vector(dest.rot)) {
+          tell(pid, 'There is no return spot. Use /tp to leave.');
+          return;
+        }
+      } else {
+        mp.set(actorId, key, here);
+        if (!samePlace(mp.get(actorId, key), here)) { tell(pid, 'Could not save your return spot.'); return; }
+      }
+    } catch (error) { tell(pid, 'The return spot is unavailable.'); return; }
+    if (!moveStaffPerson(actorId, pid, dest, pid)) { return; }
+    tell(pid, back ? 'Back where you left.' : 'In the test room. Use /testroom back to return.');
+    record('testroom', pid, nameOf(actorId), pid, nameOf(actorId), back ? 'back' : 'enter', 0);
+  }
+
   function command(cmd, word, parts, pid, actorId, isStaff, look) {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
     if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
@@ -96424,6 +96457,7 @@ module.exports = {
       return true;
     }
 
+    if (word === '/testroom') { testRoom(pid, actorId, words); return true; }
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
     if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');
@@ -100866,7 +100900,68 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   }
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
-  const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
+  const digest=value=>require('crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const checksum=doc=>doc.bodyJournal===undefined ? digest([doc.version,doc.entries]) : digest([doc.version,doc.entries,doc.bodyJournal]);
+  // The existing private marker travels with the snapshot on backups and wipes.
+  // Its legacy first byte is followed by one synced line per death or stand.
+  const journal=name==='dungeon-rewards' && !engine && typeof durableWriter!=='function';
+  let size=1,base='',tip='',blocked=false;
+  function replace(target,bytes) {
+    const tmp=target+'.tmp';
+    fs.writeFileSync(tmp,bytes);
+    const fd=fs.openSync(tmp,'r+');
+    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    fs.renameSync(tmp,target);
+  }
+  function resetJournal() {
+    blocked=true;
+    replace(marker,'1');
+    size=1;
+    tip='';
+    blocked=false;
+  }
+  function replay(doc) {
+    const raw=fs.readFileSync(marker);
+    const bytes=raw.toString('utf8');
+    base=doc.sha256;
+    size=raw.length;
+    tip='';
+    if(bytes==='1') return;
+    if(!bytes.startsWith('1\n') || !bytes.endsWith('\n')) throw new Error('Incomplete dungeon journal');
+    const lines=bytes.slice(2,-1).split('\n');
+    // A crash after installing the snapshot can leave its already applied
+    // journal in place. Never replay that over a paid or cleared body.
+    const last=JSON.parse(lines[lines.length-1]);
+    if(doc.bodyJournal && doc.bodyJournal===last.hash) {
+      resetJournal();
+      return;
+    }
+    for(const line of lines) {
+      const {key,body,hash}=JSON.parse(line);
+      if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+         hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
+      if(body===null) delete doc.entries[key];
+      else doc.entries[key]=body;
+      tip=hash;
+    }
+  }
+  function saveBody(key,body) {
+    checkPrivate();
+    if(!base || blocked || !fs.existsSync(file)) throw new Error('Dungeon ledger unavailable');
+    const hash=digest([tip || base,key,body]);
+    const line=(size===1?'\n':'')+JSON.stringify({key,body,hash})+'\n';
+    const fd=fs.openSync(marker,'r+');
+    try {
+      if(fs.fstatSync(fd).size!==size) throw new Error('Dungeon journal changed');
+      blocked=true;
+      const written=fs.writeSync(fd,line,size,'utf8');
+      if(written!==require('buffer').Buffer.byteLength(line)) throw new Error('Incomplete dungeon write');
+      fs.fsyncSync(fd);
+      size+=written;
+      tip=hash;
+      blocked=false;
+    } finally {fs.closeSync(fd);}
+  }
   const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
   const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
@@ -100876,18 +100971,27 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   function save(state) {
     checkPrivate();
     const doc=kept(state);
-    const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
+    if(blocked) throw new Error('Dungeon journal needs recovery');
+    const snapshot={version:doc.version,entries:doc.entries};
+    if(journal) snapshot.bodyJournal=tip || null;
+    const hash=checksum(snapshot);
+    const bytes=JSON.stringify({...snapshot,sha256:hash});
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
       if(durableWriter(name,bytes)!==true) throw new Error('Durable merchant save acknowledgement is missing');
       return true;
     }
     fs.mkdirSync(dir,{recursive:true});
-    const tmp=file+'.tmp';
-    fs.writeFileSync(tmp,bytes);
-    const fd=fs.openSync(tmp,'r+');
-    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
-    fs.renameSync(tmp,file);
+    replace(file,bytes);
+    if(journal) {
+      base=hash;
+      // The snapshot is now committed. A failed rotation must not tell
+      // the caller that payment failed and leave the old balance live.
+      if(tip) {
+        try { resetJournal(); }
+        catch(error) { console.log('[dungeon] journal needs recovery on restart: '+error); }
+      }
+    }
     return true;
   }
   function load() {
@@ -100899,6 +101003,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         throw new Error('Merchant initialization manifest is required');
       const entries=Object.create(null);
       for(const reference of references) entries[reference]=null;
+      if(journal) {
+        fs.mkdirSync(dir,{recursive:true});
+        replace(marker,'1');
+      }
       save({version:1,entries});
     }
     const stored=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -100912,7 +101020,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     // Made with 'wx', so the file system says whether it was there: no look
     // first and write after, which another start could slip between
     // (CodeQL js/file-system-race, alerts 190 and 191).
-    if(name!=='merchant') {
+    if(journal && stored.bodyJournal!==undefined && !fs.existsSync(marker)) throw new Error('Missing dungeon journal');
+    if(name!=='merchant' && stored.bodyJournal===undefined) {
       let fd=-1;
       try {fd=fs.openSync(marker,'wx');}
       catch(e) {if(!e || e.code!=='EEXIST') throw e;}
@@ -100920,9 +101029,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         try {fs.writeSync(fd,'1'); fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
       }
     }
+    if(journal) replay(doc);
     return doc;
   }
-  return {load,save,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
+  return {load,save,saveBody:journal ? saveBody : undefined,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
 }
 function npcMerchantManifest(data) {
   const kept=data.keep.filter(row=>row[6]==='trader');
@@ -101832,6 +101942,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // place it was set to trade from, and the runtime walks it back there
     // when the hours start.
     if(rule.row[6]==='trader') policy.work={from:SHOP_HOURS.from,to:SHOP_HOURS.to,radius:SHOP_HOURS.post};
+    // Madena's placed heading looks west into the end wall. Look east
+    // into the White Hall when she stops at her post (#9511).
+    if(rule.row[0]==='1a6c3:Skyrim.esm' && rule.row[2]==='13a80:Skyrim.esm' && policy.work)
+      policy.work.facing=90;
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.
@@ -103463,7 +103577,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
-    const rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot;
+    let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot;
+    if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
+      rot=[0,0,a.policy.work.facing];
     nativeCall('updateNpcMovement',a.id,pos,rot,speed);
     if(speed) moved++;
     a.pos=pos;a.node=node;indexActor(a);
@@ -104599,7 +104715,7 @@ const publication=Object.freeze({
  'q-whiterun-woodworker-orcish-bow-kit':'7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c',
  'q-whiterun-woodworker-briquette-tools':'40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507',
  'q-whiterun-tailor-hunt-feast-ribbons':'ebc1fece8c87c358e29c25945d428355036fd4bfe89d2c220c4f630d78b9ad89',
- 'q-whiterun-tailor-white-fur-trimmings':'c914eff5b96246ef00a834b319b63d4289ba6f8c925c85220d732a0ca083f4f4',
+ 'q-whiterun-tailor-outfit-trade':'bedab68b9b15561e69ffc3099dd03cacef2ddecdec350b83a9275223d185aad5',
  'q-whiterun-enchanter-glass-blade-supplies':'9b7585d22ff171b69fdd036ac4a72b191f34797d92350b77dde6c766d24eab37',
  'q-whiterun-cook-field-meal-parcel':'2ea942805da47f530b5bacfac762e1d6fa70c4c2f8d04603e0d06b266c977d79',
  'q-whiterun-cook-tomato-bread-order':'cc4f4f0682b62ef1b3029f500cf17baa8aa0fe689e93bbeaaf7e58260adcff63',
@@ -104614,13 +104730,13 @@ const publication=Object.freeze({
  'q-solitude-woodworker-advanced-pack':'920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364',
  'q-solitude-woodworker-expert-pack':'155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3',
  'q-solitude-woodworker-master-pack':'8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630',
- 'q-solitude-tailor-novice-pack':'7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98',
+ 'q-solitude-tailor-novice-pack-trade':'7bfef26fa1acff44841e9e5dcb56eb2f87a4ee97e5960988a3568fac1c149440',
  'q-solitude-tailor-advanced-pack':'4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c',
  'q-solitude-tailor-expert-pack':'b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab',
  'q-solitude-tailor-master-pack':'0afdecc7f55595ea49f377477daaad18609c84bc162d208e350332ba48d7ae85',
  'q-solitude-enchanter-novice-pack':'f176b7ab619dc5149b5348f0d355eef1b52d8b62a74a4f8e9f9e47d37c3296ec',
  'q-solitude-enchanter-advanced-steel-pack':'460ec02ba2b629d6636c4c7844e25f6e5bc8b4fcab226ca48b87e987cb9ba3c8',
- 'q-solitude-enchanter-expert-pack':'93316d3e74fa981cd490d09b3f6ca675e9d0b6d34a43e9c161385a8770cac855',
+ 'q-solitude-enchanter-expert-pack-trade':'40c520e3c1dccb0b56fe7d261d7b80cc53d86a8f7436edefa18abde724e44595',
  'q-solitude-enchanter-master-pack':'c69f0424248733c58294f733ed2849dd04fd831ab2f58244ec28f9e86ce8138d',
  'q-solitude-cook-advanced-pack':'15da70c79cea603be1e6264e5e809f1a0967a0d38d88d498d64e5ddaf5abf673',
  'q-solitude-cook-expert-pack':'d57361b182bfdcf7a8f577b608bd51f5a1c71b52594498feccd964d204d98721',
@@ -104636,10 +104752,10 @@ const publication=Object.freeze({
  'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
  'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
  'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
- 'q-riften-tailor-novice-goods':'207c9a06f9c24bbe1c670677c3aa03d9e437c3faff954b0be569667d3e62b568',
+ 'q-riften-tailor-novice-goods-trade':'04cc60ea54d4cb11c84868dcf65f2a74a73191fb73ad8f1aabe9459884c3c840',
  'q-riften-tailor-expert-goods':'f93c21a1cf050def9aa50445a88a2a518c6bba30f18ba07a2d1f7d76c5659ff5',
  'q-riften-tailor-master-goods':'9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc',
- 'q-riften-enchanter-novice-pack':'6b874792636bcedf0e365e94cd1189330dc366637bd03f3cd91f755cb2ec0772',
+ 'q-riften-enchanter-novice-pack-trade':'d28066c7ec8bd388a07dd5d79bd13fce43e8ed83f2e750d6f58cd122a0d33129',
  'q-riften-enchanter-advanced-pack':'b94f4b366d32f2ff6cb95eeb778af567220860720521cce33f17c17ae681435c',
  'q-riften-enchanter-expert-pack':'55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b',
  'q-riften-enchanter-master-pack':'c1b8ed16db43d1c9c7aa796f26b2bc1a79dbc9e2b35e3711d599bef0e71a4dd6',
@@ -104659,13 +104775,13 @@ const publication=Object.freeze({
  'q-markarth-woodworker-advanced-charcoal-pack':'39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db',
  'q-markarth-woodworker-expert-pack':'a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9',
  'q-markarth-woodworker-master-pack':'36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f',
- 'q-markarth-tailor-novice-pack':'55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519',
- 'q-markarth-tailor-advanced-pack':'7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398',
- 'q-markarth-tailor-expert-pack':'c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df',
- 'q-markarth-tailor-master-pack':'0bd8898f42487179962af5c359df1e8a0ff9467b5e32e0193851d2e9bb4ede6f',
+ 'q-markarth-tailor-novice-pack-trade':'d10405bebb5304de43afe8cc8ca436ed73e617eb807b1bff1106275c772d06c7',
+ 'q-markarth-tailor-advanced-pack-trade':'4562af88a133ac0dd20922febac5d96bae27b018b2ce5fe1f003a07d01df7b27',
+ 'q-markarth-tailor-expert-pack-trade':'9f6c4998aa12746d11d8ec9dba1d70ee14e4ce44e40838812703fe64822aedc0',
+ 'q-markarth-tailor-master-pack-trade':'4c6e14133431a78c31d5a1d6a148e6c508ac230cc5b68ed316e9ad03e4c30735',
  'q-markarth-enchanter-novice-pack':'7b0e0bdd4ace558e647a4fa1e86078a58698f9c8ca4a495099ece7d9070b0973',
  'q-markarth-enchanter-advanced-pack':'944914188c3920df58f311761601348e747e40ad2f97a1c4fb63541645c722d4',
- 'q-markarth-enchanter-expert-pack':'02b5bc3254d57015d11656eab964321a39a142051c70478841b7d277f307ebad',
+ 'q-markarth-enchanter-expert-pack-trade':'a843431c36fb539d72c4b49fad6b04901dc184d2f3225c4c3d244b4903039926',
  'q-markarth-enchanter-master-pack':'db6457cdd67b6a1f586e0e38eebc6b6c6fcff389b6707b9742224b9af53a41de',
  'q-markarth-cook-novice-pack':'23eded2742c443a8c3dec9b88fc821a8d8151ee1748c578ad46257e8108a6dbd',
  'q-markarth-cook-advanced-pack':'c4bbfa633029712074f935f9a4994f5de2e8091b01245c6f5b261f0749d6835a',
@@ -104683,9 +104799,9 @@ const publication=Object.freeze({
  'q-windhelm-woodworker-advanced-pack':'bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87',
  'q-windhelm-woodworker-expert-pack':'6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1',
  'q-windhelm-woodworker-master-pack':'2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53',
- 'q-windhelm-tailor-novice-pack':'1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819',
- 'q-windhelm-tailor-advanced-pack':'9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1',
- 'q-windhelm-tailor-expert-pack':'474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf',
+ 'q-windhelm-tailor-novice-pack-trade':'0bf2c8cb873b821598560b00bee30e711891466556d13c9f24b4cb89acc5e82e',
+ 'q-windhelm-tailor-advanced-pack-trade':'75c40ac022c00648c602b57c57e7211a7e66b4f54d00a48cd0f2f43ba5440b3b',
+ 'q-windhelm-tailor-expert-pack-trade':'40336faa940615e526730094f6ee9d6803a397c1779450f0bcd17ebe4f5dd31e',
  'q-windhelm-tailor-master-pack':'3045fad265b9988b7a8074ede5691d67fee37a25879717a3b3fbb373faf2c49e',
  'q-windhelm-enchanter-novice-pack':'0974a299c1c6a3afd8a1cbba2b421e06fabaf3bf7e26504bc80a930b8b8d75ef',
  'q-windhelm-enchanter-advanced-pack':'dd33c45e9a91d5fff627ff1dc7248e9d0598ae2287bd3747fcdbd22fb3ac3798',
@@ -104707,11 +104823,11 @@ const publication=Object.freeze({
  'q-morthal-woodworker-advanced-charcoal-goods':'7b378ba3f703263621072b3ed01fb2618f0f30b17dab4f51bc3b82fc28070572',
  'q-morthal-woodworker-expert-goods':'48859a90b751e0e7b4f910f1889d75a088034d9dd46e11a3360a602e6add65c3',
  'q-morthal-woodworker-master-goods':'5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0',
- 'q-morthal-tailor-novice-goods':'64151b4041d4a9b3b3a0c7d9a5448edf819353cd59cc8d9f428fd2771c515c61',
- 'q-morthal-tailor-advanced-goods':'8a0dd65c4edabae19c79ec3078c6b8a87498d12840a32886e87037c441cddf24',
- 'q-morthal-tailor-expert-goods':'e33040cb25f4381f6eb5b4bded0cc4c490ef8d3db42ca4965775ce02c3e10880',
+ 'q-morthal-tailor-novice-goods-trade':'e4e224ce38bc4e489137d66631b1276193ed8b46034223e5b16dc13fbaf1bf19',
+ 'q-morthal-tailor-advanced-goods-trade':'811c2f58e636be8ec254790198469602d13112931601b0086685c6e3d1acadf9',
+ 'q-morthal-tailor-expert-goods-trade':'5a0b7039d896262f0ebb807386321fc9ff09f627a398cfa0e3d54406c7e8ce9c',
  'q-morthal-tailor-master-goods':'a317d925bbb613b2fe6e3f592daadf5ae71f9fe3011dc722d34ef168343b4492',
- 'q-morthal-enchanter-novice-pack':'a9c3f53a515cb275add65cbabe711dbddc367b862dbf5e330a94984a10300182',
+ 'q-morthal-enchanter-novice-pack-trade':'49d95184d8e76fb1eaae35645b5b3553dbd9c1a7f38c4c67e34781080bfa7a19',
  'q-morthal-enchanter-advanced-pack':'8e107cf288967c7374d5a24db5e18321d371cc8f6af01b6abaefe00cf6aa9b30',
  'q-morthal-enchanter-expert-pack':'f1302d398c51cb7609cfde6e1e6d599913dd67fb2d38ec7db67286549e3dc546',
  'q-morthal-enchanter-master-pack':'d19c719f88ea1e031f2431448ab1b4430979a570f3f0b32e30eb8a22a2464329',
@@ -104730,9 +104846,9 @@ const publication=Object.freeze({
  'q-dawnstar-woodworker-advanced-goods':'85aa55c785f7e0e5c7c7594158b2d320900ffb239f4af2c454ea9af0d0e26caa',
  'q-dawnstar-woodworker-expert-goods':'c92ed2e8783c43ce264cd3747ace7a9cf5d7097136cc40a8b738d6b3264de791',
  'q-dawnstar-woodworker-master-goods':'f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7',
- 'q-dawnstar-tailor-novice-pack':'744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5',
- 'q-dawnstar-tailor-advanced-pack':'568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e',
- 'q-dawnstar-tailor-expert-pack':'c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56',
+ 'q-dawnstar-tailor-novice-pack-trade':'b8ac62692e0875df0391386712bb59b60e19567bbb1bd539671042d3185219d7',
+ 'q-dawnstar-tailor-advanced-pack-trade':'6758957baf3b41a9eae896739823f766af0ecd1a2fc6609cf7f4b0e2a3f258db',
+ 'q-dawnstar-tailor-expert-pack-trade':'0f7d7ed4a4d48cd9e3d504f415eaac9e897657c2e372a64632c188a7819a25c1',
  'q-dawnstar-tailor-master-pack':'dd41f356b1115f862898421cb895b0083a17f34b3e2c934300cac774ec9de1fe',
  'q-dawnstar-enchanter-novice-pack':'41b7bcd55c91fea8d6f2c26e3aaeccfe19e64599f8181133c21b7883fd8df626',
  'q-dawnstar-enchanter-advanced-pack':'ca5cbfdfe7a970d95a6a00499c35490dc33c285cdf7fbc36101e58d95b8dde0c',
@@ -104756,11 +104872,11 @@ const publication=Object.freeze({
  'q-winterhold-woodworker-master-charcoal-goods':'8c06453cfc2aff8614f0cd0468d31d5de0759caa94ee74cba3ed8451dac88f4f',
  'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
  'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
- 'q-winterhold-tailor-expert-pack':'fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096',
+ 'q-winterhold-tailor-expert-pack-trade':'4bdf7fb3f78f0c8b30ed47d20e786a73b5dac5c56f5efc05eb8f305d8b061d30',
  'q-winterhold-tailor-master-pack':'06e29bbf62ae227975e12eea67d0847e8b8f13ef881b3415b0d6d95e753f23ac',
  'q-winterhold-enchanter-advanced-pack':'f31b32a54a98503b7215d7a95fcd16ef1d3d6e3f6ecfe6941ced6840b8a7724e',
  'q-winterhold-enchanter-expert-pack':'1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4',
- 'q-winterhold-enchanter-master-pack':'66c371a85eed7b0b6c46027e54aa307c0b64ef0facd4a66baf981155b4aaa16d',
+ 'q-winterhold-enchanter-master-pack-trade':'ebd8cb9eeb224bd74501bd3e08ce056d388dc01f7f237e73ed0f15f28d14efc0',
  'q-winterhold-cook-novice-pack':'4b9231bfde8cd98aefff58a27a69b07eae2d9b59300e1dd0aa6bf2af72210d31',
  'q-winterhold-cook-advanced-pack':'6c755a1e33179b35b18130cd9346e44f368489284b31ad76a4011177e05d8de7',
  'q-winterhold-cook-expert-pack':'bf9f8b538bbbfe9b0bc559b5527dfcf7b49ea8c04667de5f828465ec1db47432',
@@ -104777,11 +104893,11 @@ const publication=Object.freeze({
  'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
  'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
  'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
- 'q-falkreath-tailor-advanced-goods':'1fc7c35512af2e33f58946a6a6ea04312ee525b4027d9e610370887c078c698f',
- 'q-falkreath-tailor-expert-goods':'d1ec3917ebe987c57899813a54c4dfeb5caf3a9b48b92323b338bcc2d469ffdb',
+ 'q-falkreath-tailor-advanced-goods-trade':'9e6de8f911f9608d5f7cbd08771607acf9ae6b1d23a4654a979faeddb48cdea4',
+ 'q-falkreath-tailor-expert-goods-trade':'88024464bed1a15025f21036429a28138436cbaf0ecdf8862e60870c0d2adf6f',
  'q-falkreath-tailor-master-goods':'ea989e8a8099db53ba652e59c78678cd10f33f2c09275a06c007787061c1964e',
  'q-falkreath-enchanter-novice-goods':'856ccce95371b205af3c11274acbee62b71f00200cad9ac07fb2188cb4074888',
- 'q-falkreath-enchanter-advanced-goods':'71447f5fd087cd420b29a50d776dcdc3f5f0c4d3247b46252ce90ec99dc3d05d',
+ 'q-falkreath-enchanter-advanced-goods-trade':'aa0d65b2b700c5cb912f452fcb418687fc09bbc06d9199e10ac8fea51cf020b1',
  'q-falkreath-enchanter-expert-goods':'1aca8ebbbabfa20f923637f1683fbf156bb35d6e02ae029e1103a31075fcb7bb',
  'q-falkreath-enchanter-master-goods':'35288d64809ead85f8208dfc297f978bbe0eb39424dece3aa852320b76c3560f',
  'q-falkreath-cook-novice-pack':'e2588576d3f16d6beb3c6974f9597cb89f5bb8e15c97fdf68c7da89e28746c6b',
@@ -104802,9 +104918,9 @@ const publication=Object.freeze({
  'q-ravenrock-woodworker-master-pack':'c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15',
  'q-ravenrock-tailor-novice-pack':'4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4',
  'q-ravenrock-tailor-advanced-pack':'085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0',
- 'q-ravenrock-tailor-expert-pack':'57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8',
- 'q-ravenrock-tailor-master-pack':'5b9b823d1560afa14b6dee191f410b7248a35a4d34af82f1e259a8fecbfe045e',
- 'q-ravenrock-enchanter-novice-pack':'ad45603f0c53c5d142e1aa683026d8859dfcb50e2c994b5b72079adb40e2b33c',
+ 'q-ravenrock-tailor-expert-pack-trade':'15255fbb8c82000fb0bb6263ffb69c35d2d15bf2fe51ad0849bf166b3e35c72f',
+ 'q-ravenrock-tailor-master-pack-trade':'a2195473ab93caa9e0507c99c2ed7be76bed26d8f05c89cc133de4f96d04ad62',
+ 'q-ravenrock-enchanter-novice-pack-trade':'d75a2062781558e4ce4498ba38f8d80f0ceb2a1364c6809d64bd990565812d7c',
  'q-ravenrock-enchanter-advanced-pack':'e74192de82e7d08ec916c7e5f811f4f89ac7276926acc8f7f09a3462500f5ce3',
  'q-ravenrock-enchanter-expert-pack':'899bf31506fdf53c095821bfc849b8c19c6bacbdc5307c48dcc1f20a5d07f33d',
  'q-ravenrock-enchanter-master-pack':'81b109b69748d5295a7caca0de6b217d26feb9927b5eaa294454564a5d9b5a01',

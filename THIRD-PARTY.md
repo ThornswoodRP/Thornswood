@@ -140,10 +140,10 @@ names the ones in the first table, and the others come with them.
 |---|---|---|---|---|
 | Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.15 | The .NET class libraries, compiled into the exe | MIT, the package's `LICENSE.TXT` | `5766f5e49e1061c8eec9222ad09cd68be2794fd562a4b79663db6ae8751660a7` |
 | runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | The Native AOT compiler and the runtime it links into the exe (the garbage collector, threads, exceptions) | MIT | `bd00ed65980895f3503c7f21cd9aaa9d8412e195860a34800001fec2a7d25b04` |
-| System.Security.Cryptography.ProtectedData | 11.0.0 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `2645d1106c62c9fb0147e8b9ec7472689aa7a804c5e6560d957dacf31f5bb37e` |
-| Avalonia | 12.2.0 | The window, its controls and the compiled markup | MIT | `96fa028b631d1fc9f64933be2c1995ff0c2407ddffd0e115ab4e7760d9b377bf` |
-| Avalonia.Desktop | 12.2.0 | Picks the Windows platform at start | MIT | `381805cba27ff17fd0632f8f12e3628601cbe7696f614cc2be8af0433bf7f7fc` |
-| Avalonia.Themes.Fluent | 12.2.0 | The controls' base look (App.axaml) | MIT | `f4f2d7554ba3c45858d3a5d7ce1e3bcd1bf5820a475983b9b52f2fcf11c3aa15` |
+| System.Security.Cryptography.ProtectedData | 11.0.1 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `0048f4590d6b83d5ba844bbfb70f0debb58816b9e9d1d674e68c0cd9e088059f` |
+| Avalonia | 12.2.1 | The window, its controls and the compiled markup | MIT | `5eafe18d86b8577ee23d9e5b12cb91dc205c07d80cf0df2d07400270cae3847e` |
+| Avalonia.Desktop | 12.2.1 | Picks the Windows platform at start | MIT | `c2a035d193b391188a8b3b3a1d941059826af2e00f9a1f22d561612db44f3f87` |
+| Avalonia.Themes.Fluent | 12.2.1 | The controls' base look (App.axaml) | MIT | `36373679b4543bdec20a9059193755bd58d5986c514810e13077461d899e097a` |
 | Avalonia.Controls.WebView | 12.1.2 | Gallery video playback on demand using the installed Windows WebView2 Runtime | [MIT](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/blob/3df9183123403dfb0d079f876bed03f8c8c78353/LICENSE) | `4a6f722decc41a68174239e08f97583dbeaadd1413c517be74853ac3ddb86fce` |
 | Velopack | 1.2.161 | The install's hand over at the first start, the update check, download and apply (Velo*.cs) | MIT | `d57275692b299751a12ee3e18283b5f7fe3e55339f96b1623345da095dc484ed` |
 
@@ -151,14 +151,14 @@ Brought in by those:
 
 | Package | Version | What it is | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
-| Avalonia.Win32 | 12.2.0 | Avalonia on Windows | MIT | `9a537aa56e12a33b794d8d90eac2e265b8a550e8a96db147370a8e59e035dc09` |
-| Avalonia.Skia | 12.2.0 | Avalonia's drawing, on Skia | MIT | `9504320faee2cb384ed9bd7829df266e2eda15f75d6b7f417c90cd40a54a308a` |
-| Avalonia.HarfBuzz | 12.2.0 | Avalonia's text shaping, on HarfBuzz | MIT | `e7bbe69d823cc810574ae696ff00cee5b2228109e8685f32627433783c7970fa` |
-| Avalonia.Remote.Protocol | 12.2.0 | Avalonia's designer protocol, which Avalonia names; the launcher never opens it | MIT | `75157323a54fba079474d4aac70e19f162f9c6020ea673e44fd7a7c68af22f53` |
-| Avalonia.FreeDesktop | 12.2.0 | Avalonia on Linux desktops, which Avalonia.Desktop names; the launcher runs on Windows only | MIT | `24a831bfe5595f152bbce01d490bd274dc1754df9e8c58a89cd10ce28e960b32` |
-| Avalonia.FreeDesktop.AtSpi | 12.2.0 | Accessibility on Linux, the same | MIT | `1ea8f162047ccc7222e73459dbdbaf493c743a7d6b0347d1df07151c3f96c118` |
-| Avalonia.X11 | 12.2.0 | Avalonia on X11, the same | MIT | `d4f5ea0f77ff7a2b1e5e25cc425052dc70782c4cff62b29706ab4fda3d47b9f4` |
-| Avalonia.Native | 12.2.0 | Avalonia on macOS, the same | MIT | `cde8dff7b0370af19a7f3232c7ba3e085487b977a97db952ff32dfb74259c8fe` |
+| Avalonia.Win32 | 12.2.1 | Avalonia on Windows | MIT | `ac62b49751fec9808491bf7a56aaed8b767911bea2d77301e7f2bfed99ce6699` |
+| Avalonia.Skia | 12.2.1 | Avalonia's drawing, on Skia | MIT | `f2d073253c67f76ebbc4cee7490e2b0644ac76d8a4808e92b17ec5bc027baf30` |
+| Avalonia.HarfBuzz | 12.2.1 | Avalonia's text shaping, on HarfBuzz | MIT | `3aa6fef22b6c77b1b0b1aa7e97db1864615d6259bee55acb44943cfbf6af0a26` |
+| Avalonia.Remote.Protocol | 12.2.1 | Avalonia's designer protocol, which Avalonia names; the launcher never opens it | MIT | `af26e8857d6bb130f81c9d84f9a8f1ccb46aaeea736c68694334535171384281` |
+| Avalonia.FreeDesktop | 12.2.1 | Avalonia on Linux desktops, which Avalonia.Desktop names; the launcher runs on Windows only | MIT | `184e8c111431d05d19a4c3e95f009d3ee9ae1cbc901eff47e486598e4cbaddb4` |
+| Avalonia.FreeDesktop.AtSpi | 12.2.1 | Accessibility on Linux, the same | MIT | `5dfbedf28b576ff0fbc76eea375639d4f539eca9d22cbf39e480eb39f82cc25c` |
+| Avalonia.X11 | 12.2.1 | Avalonia on X11, the same | MIT | `310560ab67a9adfd79753c1e2732a5e12925e61db8a0d25e0463c10977cd5c31` |
+| Avalonia.Native | 12.2.1 | Avalonia on macOS, the same | MIT | `b2e80fdfa1e56b51b0871a9e0d6b530007814a644e79a697d13905d25c83346a` |
 | Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | ANGLE, OpenGL ES on Direct3D, which Avalonia draws through on Windows (`av_libglesv2.dll`) | ANGLE's three-clause BSD licence, the package's `LICENSE` file | `76d67901097e9173d155efc4c2b7d2c8e3122f2c2e0415028eb0c88478a386f9` |
 | SkiaSharp | 3.119.4 | Skia for .NET: Avalonia's drawing, the header strip's WebP frames (Art.cs) and the gallery's smaller copies (Gallery.cs) | MIT | `e32a449d31945c0b9d169eb5bc676e1e3f589aab69888e49d703fdc1c384c176` |
 | SkiaSharp.NativeAssets.Win32 | 3.119.4 | Skia itself, built for Windows (`libSkiaSharp.dll`) | MIT, with Skia's three-clause BSD licence and the others in its `THIRD-PARTY-NOTICES.txt` | `5a5698b1b4e1fdc9ffe9868df6874db5fa69f21a4de76ba71a01a542e9b43391` |
@@ -206,12 +206,12 @@ The sources from the packages’ nuspec files:
 
 - .NET (the runtime packages), by Microsoft and the .NET Foundation:
   https://github.com/dotnet/dotnet at commit `8e0f8ed2` (in full,
-  `8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`). ProtectedData 11.0.0 is from
-  the same repository at commit `297acf93` (in full,
-  `297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f`).
-- Avalonia (every Avalonia package at 12.2.0), by the AvaloniaUI project:
-  https://github.com/AvaloniaUI/Avalonia at commit `5d9e6d1b` (in full,
-  `5d9e6d1b0e87337f74f233bead580db186412357`). Its ANGLE build:
+  `8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`). ProtectedData 11.0.1 is from
+  the same repository at commit `d203efbc` (in full,
+  `d203efbcc95e6e682202de9bfe890a1bfd20a3f9`).
+- Avalonia (every Avalonia package at 12.2.1), by the AvaloniaUI project:
+  https://github.com/AvaloniaUI/Avalonia at commit `f82550b9` (in full,
+  `f82550b9cd828c89a362de308cf57e433b6f147f`). Its ANGLE build:
   https://github.com/AvaloniaUI/angle at commit `1c898059` (in full,
   `1c89805903c1482166356d3b950d474973180e61`).
 - SkiaSharp 3.119.4, by Microsoft: https://github.com/mono/SkiaSharp at
@@ -2139,7 +2139,7 @@ SOFTWARE.
 
 ## Avalonia licence
 
-The text of `licence.md` in https://github.com/AvaloniaUI/Avalonia at commit `5d9e6d1b`, the commit every Avalonia 12.2.0 package names.
+The text of `licence.md` in https://github.com/AvaloniaUI/Avalonia at commit `f82550b9`, the commit every Avalonia 12.2.1 package names.
 
 ```
 The MIT License (MIT)

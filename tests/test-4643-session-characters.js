@@ -97,6 +97,18 @@ async function main() {
   yes('and keeps both characters the run played, in the order picked (' + JSON.stringify(row.profiles) + ')',
       Array.isArray(row.profiles) && row.profiles.join(',') === '1001,1002');
 
+  yes('an ordinary close stays a quit', row.why === 'quit');
+
+  // #9556. The launcher can report a Windows exception even if the crash
+  // report never arrives. Keep this on both paths through the end handler.
+  for (const [index, reason] of ['crash', 'update', 'anything else'].entries()) {
+    const id = String(index + 1).repeat(32);
+    if (reason !== 'crash') await post('/api/play/start', { ticket: 'good', session: id, channel: 'main' });
+    await post('/api/play/end', { ticket: 'good', session: id, why: reason, minutes: 4 });
+    const ended = ROWS.find(x => x.session === id);
+    yes('end reason ' + reason + ' is recorded safely', ended && ended.why === (reason === 'anything else' ? 'quit' : reason));
+  }
+
   const LATE = 'b4643b4643b4643b4643b4643b4643b4';
   r = await post('/api/play/end', { ticket: 'good', session: LATE, profileId: 2002, profiles: [2001, 2002, 'x', -4, 2001], minutes: 3, why: 'quit' });
   const late = ROWS.filter((x) => x.session === LATE)[0] || {};
@@ -112,6 +124,12 @@ async function main() {
   // ------------------------------------------------------------------ B --
   console.log('\nB. the staff session sheet names them:');
   const hub = fs.readFileSync(path.join(ROOT, 'site', 'public', 'hub.js'), 'utf8');
+  const sessionTable = hubPage({ run: true }).win.sessionTable;
+  const history = sessionTable(ROWS);
+  for (const reason of ['crash', 'update', 'quit']) {
+    yes('the staff table flags ' + reason + ' only for exceptional endings',
+        history.includes('class="pill">' + reason + '</span>') === (reason !== 'quit'));
+  }
   const chars = grab(hub, 'sessionNames');
   yes('hub.js says a session\'s characters in one place', chars.length > 0);
   // eslint-disable-next-line no-new-func
@@ -137,6 +155,7 @@ async function main() {
   const newSession = cs(discord, 'public static string NewSession(');
   yes('a new session starts the list empty', /played\.Clear\(\)/.test(newSession));
   const end = cs(discord, 'public static string SessionEndBody(');
+  yes('the launcher keeps a known crash as the reason for the end', end.includes('why == "crash"'));
   yes('the end captures the list beside the last one', /Head\(session, profileId\) \+ PlayedJson\(\)/.test(end));
   yes('and an end with no session of its own keeps the list it has', end.length > 0 && !/NewSession\(\)/.test(end));
   const json = cs(discord, 'static string PlayedJson()');

@@ -175,6 +175,28 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
     }
 
+    sealed class RecordFile
+    {
+        [JsonPropertyName("type")] public string? Type { get; set; }
+        [JsonPropertyName("path")] public string? Path { get; set; }
+        [JsonPropertyName("sha")] public string? Sha { get; set; }
+    }
+
+    /// <summary>Read the blob ids at a pinned commit in a single request.
+    /// A missing, repeated or unreadable input cannot prove equality.</summary>
+    public async Task<Dictionary<string, string>> RecordBlobs(string commit, CancellationToken ct)
+    {
+        var files = await Call<List<RecordFile>>(HttpMethod.Get,
+            $"{RepoPath}/contents/records?ref={Uri.EscapeDataString(commit)}", null, ct);
+        var blobs = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            if (file.Type != "file" || file.Path == null || file.Sha is not { Length: 40 }) continue;
+            if (!blobs.TryAdd(file.Path, file.Sha)) return [];
+        }
+        return blobs;
+    }
+
     /// <summary>The newest commit two commits both stand on, or null when
     /// GitHub knows no such commit or they share none.</summary>
     public async Task<string?> MergeBase(string a, string b, CancellationToken ct)

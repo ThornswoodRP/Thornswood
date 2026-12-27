@@ -6,16 +6,11 @@
     "Copy-NexusRevision": {
       "script": "scripts/release/Copy-NexusRevision.ps1",
       "reads": [
-        "scripts/release/Build-Launcher.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/Read-JsonFile.ps1",
-        "scripts/release/RecordShape.ps1",
         "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1",
         "scripts/release/collection-page.js",
         "scripts/release/collection-permissions.js",
         "scripts/release/nexus-collection.js"
@@ -36,16 +31,9 @@
     "Set-NexusKey": {
       "script": "scripts/release/Set-NexusKey.ps1",
       "reads": [
-        "scripts/release/Build-Launcher.ps1",
-        "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/Nexus.ps1",
-        "scripts/release/Read-JsonFile.ps1",
-        "scripts/release/RecordShape.ps1",
         "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Send-Secret.ps1",
         "scripts/vps/Vps.ps1"
@@ -57,16 +45,9 @@
     "Send-NexusFile": {
       "script": "scripts/release/Send-NexusFile.ps1",
       "reads": [
-        "scripts/release/Build-Launcher.ps1",
-        "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/Nexus.ps1",
-        "scripts/release/Read-JsonFile.ps1",
-        "scripts/release/RecordShape.ps1",
-        "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1"
+        "scripts/release/SevenZip.ps1"
       ],
       "timeoutMinutes": 40,
       "fixed": ["-NoPause"],
@@ -92,18 +73,14 @@
       "script": "scripts/release/New-NexusRevision.ps1",
       "reads": [
         "scripts/mods/PluginRuleLoops.ps1",
-        "scripts/release/Build-Launcher.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/NexusLayout.cs",
         "scripts/release/NexusModPlan.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/release/RecordShape.ps1",
         "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1",
         "scripts/release/collection-page.js",
         "scripts/release/collection-permissions.js",
         "scripts/release/nexus-collection.js"
@@ -139,19 +116,13 @@
         "scripts/mods/Check-SkyUIMenus.js",
         "scripts/mods/PluginRuleLoops.ps1",
         "scripts/mods/Read-PexCalls.js",
-        "scripts/release/Build-Launcher.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/NexusLayout.cs",
-        "scripts/release/Read-JsonFile.ps1",
-        "scripts/release/RecordShape.ps1",
         "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
         "scripts/release/SliderSets.ps1",
-        "scripts/release/WabbajackModlist.cs",
-        "scripts/release/Where.ps1"
+        "scripts/release/WabbajackModlist.cs"
       ],
       "timeoutMinutes": 150,
       "fixed": ["-NoPause"],
@@ -170,16 +141,10 @@
     "Set-NexusDescription": {
       "script": "scripts/release/Set-NexusDescription.ps1",
       "reads": [
-        "scripts/release/Build-Launcher.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/Nexus.ps1",
-        "scripts/release/Read-JsonFile.ps1",
-        "scripts/release/RecordShape.ps1",
-        "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1"
+        "scripts/release/SevenZip.ps1"
       ],
       "timeoutMinutes": 10,
       "fixed": ["-NoPause"],
@@ -189,6 +154,7 @@
         "Game": "^[a-z0-9]{1,40}$",
         "AddLine": "text",
         "AfterLine": "^[0-9]{1,3}$",
+        "ClientRuntimeRecord": "switch",
         "WhatIf": "switch"
       }
     },
@@ -219,25 +185,21 @@
         "scripts/mods/cistern_passage.py",
         "scripts/mods/content_ids.py",
         "scripts/mods/dawnstar_sanctuary.py",
-        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
-        "scripts/release/Build-Launcher.ps1",
         "scripts/release/CollectionRecord.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
-        "scripts/release/LauncherVersion.ps1",
         "scripts/release/MergeRelease.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/NexusLayout.cs",
         "scripts/release/NexusModPlan.ps1",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/release/RecordShape.ps1",
-        "scripts/release/SevenZip.ps1",
-        "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1"
+        "scripts/release/SevenZip.ps1"
       ],
       "timeoutMinutes": 20,
       "fixed": ["-NoPause"],
