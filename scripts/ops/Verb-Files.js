@@ -18,6 +18,8 @@
 // .bat) of this repository that the file names as a path of its own:
 //   - a string that is wholly that path ('Nexus.ps1', '..\mods\X.ps1',
 //     'scripts/vps/Vps.ps1'), from the file's folder or the repository's;
+//   - a verb's literal $send array: the whole bundle, including any inputs
+//     beside the code, since those exact bytes run on the box (#9769);
 //   - the parts of one Join-Path on a line ('..' 'release' 'X.ps1');
 //   - a require('./x') of JavaScript (.js left off), an import of a Python
 //     file beside it.
@@ -63,11 +65,20 @@ function strings(text, kind) {
   const out = [];
   const n = text.length;
   let i = 0, line = 1;
+  let sendDepth = 0;
   const skipTo = (end) => { line += lines(text.slice(i, end)); i = end; };
   while (i < n) {
     const c = text[i];
     if (c === '\n') { line++; i++; continue; }
     if (kind === 'ps') {
+      // Track a literal transfer list here so neither comments nor quoted
+      // examples can start or end one. Apply-Discord spans several lines.
+      if (c === '(') {
+        const before = text.slice(text.lastIndexOf('\n', i) + 1, i);
+        if (sendDepth || /\$send\s*=\s*@$/i.test(before)) sendDepth++;
+      } else if (c === ')' && sendDepth) {
+        sendDepth--;
+      }
       if (c === '<' && text[i + 1] === '#') { const e = text.indexOf('#>', i + 2); skipTo(e < 0 ? n : e + 2); continue; }
       if (c === '#') { while (i < n && text[i] !== '\n') i++; continue; }
       if (c === '@' && (text[i + 1] === "'" || text[i + 1] === '"') && text[i + 2] === '\n') {
@@ -82,7 +93,9 @@ function strings(text, kind) {
           if (text[j] === '\n') line++;
           s += text[j++];
         }
-        out.push({ s, line: at }); i = j + 1; continue;
+        const prefix = text.slice(text.lastIndexOf('\n', i) + 1, i);
+        const fromParent = /\bJoin-Path\s+\(\s*Split-Path\s+-Parent\s+\$PSScriptRoot\s*\)\s*$/i.test(prefix);
+        out.push({ s, line: at, sent: sendDepth > 0, fromParent }); i = j + 1; continue;
       }
       i++; continue;
     }
@@ -131,7 +144,23 @@ function named(f, text, have) {
   for (let k = 0; k < lits.length; k++) {
     if (!WHOLE.test(lits[k].s)) continue;
     const t = lits[k].s.split('\\').join('/');
-    let hit = at(path.posix.join(dir, t)) || at(t);
+    // A path based on the parent wins over a same-named file beside this
+    // script. Match its literal components before trying the usual guesses.
+    let hit = null;
+    if (kind === 'ps') {
+      let first = k;
+      while (first > 0 && !lits[first].fromParent &&
+             lits[first - 1].line === lits[k].line && PART.test(lits[first - 1].s)) {
+        first--;
+      }
+      if (lits[first].fromParent) {
+        const parts = lits.slice(first, k + 1).map((x) => x.s.split('\\').join('/'));
+        hit = at(path.posix.join(path.posix.dirname(dir), ...parts));
+        if (hit && !out.has(hit)) out.set(hit, 'line ' + lits[k].line + ' joins from the parent');
+        continue;
+      }
+    }
+    hit = at(path.posix.join(dir, t)) || at(t);
     for (let b = k - 1; !hit && b >= 0 && lits[b].line === lits[k].line && PART.test(lits[b].s); b--) {
       const j = lits.slice(b, k + 1).map((x) => x.s.split('\\').join('/')).join('/');
       hit = at(path.posix.join(dir, j)) || at(j);
@@ -161,6 +190,13 @@ function named(f, text, have) {
   }
   for (const p of [...out.keys()]) {
     if (!CODE.test(p) || !(FOLLOWED.some((d) => p.indexOf(d) === 0) || /\.cs$/i.test(p))) out.delete(p);
+  }
+  // Keep the code and data sent together even outside scripts and tools.
+  // A service path mentioned elsewhere still goes through the usual filter.
+  for (const literal of lits) {
+    if (!literal.sent) continue;
+    const sent = at(literal.s.split('\\').join('/'));
+    if (sent) out.set(sent, 'line ' + literal.line + ' sends ' + literal.s);
   }
   return out;
 }
@@ -205,7 +241,7 @@ function compare(root) {
       const v = verbs[name];
       const r = runs(v.script, read, have);
       const reads = (v.reads || []).filter((x) => typeof x === 'string');
-      const own = reads.filter((x) => x.slice(-1) === '/' || !CODE.test(x));
+      const own = reads.filter((x) => x.slice(-1) === '/' || (!CODE.test(x) && !r.why.has(x)));
       const missing = r.files.filter((x) => reads.indexOf(x) < 0);
       const stale = reads.filter((x) => own.indexOf(x) < 0 && r.files.indexOf(x) < 0);
       out.push({ list, name, script: v.script, runs: r.files, why: r.why, reads, own, missing, stale, want: own.concat(r.files) });

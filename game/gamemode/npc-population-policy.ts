@@ -431,6 +431,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // place it was set to trade from, and the runtime walks it back there
     // when the hours start.
     if(rule.row[6]==='trader') policy.work={from:SHOP_HOURS.from,to:SHOP_HOURS.to,radius:SHOP_HOURS.post};
+    // Madena's placed heading looks west into the end wall. Look east
+    // into the White Hall when she stops at her post (#9511).
+    if(rule.row[0]==='1a6c3:Skyrim.esm' && rule.row[2]==='13a80:Skyrim.esm' && policy.work)
+      policy.work.facing=90;
     // A coach driver sits on his carriage's seat, where each game's AI
     // package sits him, and is never walked (#6620; carriages.ts says how the
     // seat was read). One with no seat stops here, in the runtime's report.

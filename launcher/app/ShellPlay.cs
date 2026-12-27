@@ -150,23 +150,39 @@ namespace Thornswood
         {
             try
             {
-                if (SkyMp.Up(cfg)) return true;
+                // Off the window's thread, since the name is looked up on its
+                // own wait first (#8908): the game connects by the same name, so
+                // a name this PC cannot look up stops the game too, and that is
+                // said, not "the server is not answering".
+                Reach.Result reach = null;
+                bool up = false;
+                await OffThread(delegate { up = SkyMp.Up(cfg, out reach); });
+                if (up) return true;
 
                 if (!SkyMp.IsLocal(cfg))
                 {
-                    Log("The server is not answering.");
-                    // Asked again on each Try again, off the window's thread,
-                    // until it answers or the person closes the box.
-                    while (await Ask.YesNoAsync(
-                        "Checked " + DateTime.Now.ToString("h:mm tt", CultureInfo.InvariantCulture) + ". Nothing starts until it answers.",
-                        (cfg.IsDev ? "Dev" : "Main") + " is not answering", Ask.Icon.Warning, yes: "Try again", no: "Close"))
+                    // What the check says is the box's words: a name this PC
+                    // could not look up is not a server that did not answer
+                    // (#8908). Asked again on each Try again, off the window's
+                    // thread, until it answers or the person closes the box.
+                    int port = SkyMp.ResourcePortFor(cfg);
+                    string track = cfg.IsDev ? "Dev" : "Main";
+                    string still = "";
+                    while (true)
                     {
-                        bool up = false;
-                        await OffThread(delegate { up = SkyMp.Up(cfg); });
+                        bool noName = reach.At(port) == Reach.Where.NoName;
+                        string said = Reach.Line(reach, port);
+                        Log((noName ? "This PC " + still + "could not look up the server's name. " : "The server is " + still + "not answering. ") + said);
+                        if (!await Ask.YesNoAsync(
+                            said + "\n\nChecked " + DateTime.Now.ToString("h:mm tt", CultureInfo.InvariantCulture) + ". Nothing starts until it answers.",
+                            noName ? "This PC could not look up " + track + "'s name" : track + " is not answering", Ask.Icon.Warning, yes: "Try again", no: "Close"))
+                        {
+                            return false;
+                        }
+                        await OffThread(delegate { up = SkyMp.Up(cfg, out reach); });
                         if (up) return true;
-                        Log("The server is still not answering.");
+                        still = "still ";
                     }
-                    return false;
                 }
 
                 // Up to forty eight seconds of waiting on the server to answer,
@@ -410,8 +426,13 @@ namespace Thornswood
 
                 // Written fresh every launch so the address and port the client
                 // reads are whatever the launcher is showing. SkyMP has no join
-                // screen: this file is the whole of joining.
-                string join = AutoJoin.Apply(cfg);
+                // screen: this file is the whole of joining. The address is the
+                // one the server's name looks up to now, asked of this PC and
+                // Cloudflare's resolver at once, so the game needs no lookup of
+                // its own (#8908).
+                Reach.Resolved joinName = null;
+                await OffThread(delegate { joinName = Reach.Lookup(cfg.ServerAddress, Reach.LookupWaitMs); });
+                string join = AutoJoin.Apply(cfg, Reach.ForGame(joinName), joinName == null ? null : joinName.By);
                 if (join != null) Log(join);
 
                 // Same idea, for the microphone. The game's browser opens the

@@ -18,12 +18,15 @@
 //
 // WHAT IT CHECKS. records/front-build.json's platformCalls, which
 // Build-Front.ps1 -Record writes from the pinned fork commit with
-// scripts/dev/Build-PlatformCalls.js (the typings, the .psc natives, the
-// names the platform's C++ sets as functions, and the client's WorldView),
-// and which Build-Front.ps1 holds the record to on every build. Every
+// scripts/dev/Read-ClientPlatform.js: calls, the typings' methods
+// (#7202), and others, what those leave out (the classes made with new, the
+// .psc natives, the names the platform's C++ sets as functions, and the
+// client's WorldView). Every
 // method call in game/plugins/*.js (x.name(...)) must be one of those
 // names, a name the JavaScript runtime itself gives values, or a name a
 // plugin declares itself. Red on any other, with the file and line.
+// tests/test-7202-platform-scripts.js does the same for the scripts the
+// gamemode sends.
 //
 // The record and not engine/skymp: the gate's checkouts do not fetch the
 // fork, and this reads no git, so it runs only when a plugin or the record
@@ -51,15 +54,13 @@ function yes(what, cond) {
 const front = JSON.parse(fs.readFileSync(path.join(REPO, 'records', 'front-build.json'), 'utf8'));
 const server = JSON.parse(fs.readFileSync(path.join(REPO, 'records', 'server-build.json'), 'utf8'));
 const pc = front.platformCalls || {};
-const platform = new Set(Array.isArray(pc.names) ? pc.names : []);
+const words = (list) => String(list || '').split(' ').filter(Boolean);
+const others = words(pc.others);
+const platform = new Set(Object.values(pc.calls || {}).flatMap(words).concat(others));
 const runtime = builtins();
 
-yes('records/front-build.json has platformCalls, written by Build-Front.ps1 -Record', platform.size > 0);
-yes('  read from the typings, the .psc natives, the platform\'s C++ and the WorldView',
-    !!(pc.sources && Object.keys(pc.sources).some((f) => /skyrimPlatform\.ts$/.test(f)) &&
-       Object.keys(pc.sources).some((f) => /\.psc$/i.test(f)) &&
-       Object.keys(pc.sources).some((f) => /skyrim_platform\/[^/]+\.cpp$/.test(f)) &&
-       Object.keys(pc.sources).some((f) => /^skymp5-client\/src\/view\//.test(f))));
+yes('records/front-build.json has platformCalls, written by Build-Front.ps1 -Record', !!pc.calls && platform.size > 0);
+yes('  with the names the typings\' methods leave out', others.length > 0);
 yes('  of the commit the server is built from', front.forkCommit === (server.source && server.source.commit));
 // A pin move merged into a branch that already had platformCalls moves
 // forkCommit and leaves the names of the older commit, which the gate cannot
@@ -109,12 +110,12 @@ function misses(files) {
   yes('  and nothing else: not a comment, a string, template text, a regex, the plugin\'s own, the platform\'s or the runtime\'s',
       planted.length === 3);
   yes('getActorBase, the one that threw in the game, is not a platform call', !platform.has('getActorBase'));
-  yes('closeMenu (a .psc native), getBackend (set by the C++) and getNthFormView (the WorldView) are',
-      platform.has('closeMenu') && platform.has('getBackend') && platform.has('getNthFormView'));
+  yes('HttpClient (a class), closeMenu (a .psc native), getBackend (set by the C++) and getNthFormView (the WorldView) are',
+      platform.has('HttpClient') && platform.has('closeMenu') && platform.has('getBackend') && platform.has('getNthFormView'));
   // DevApi.h, not a .cpp, sets blockConsoleMenus, right after
   // setMenuOpenKeyBlocked, whose look ahead once swallowed it.
   yes('blockConsoleMenus, set in a header right after another .Set, is too',
-      platform.has('blockConsoleMenus') && Object.keys(pc.sources || {}).some((f) => /skyrim_platform\/DevApi\.h$/.test(f)));
+      platform.has('blockConsoleMenus'));
 }
 
 // This tree.

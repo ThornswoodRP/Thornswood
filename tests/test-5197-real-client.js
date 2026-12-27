@@ -1660,6 +1660,24 @@ foreach ($scan in @(1,23,36)) {
   yes('  a click the runner could not deliver fails the step with its reason',
       st.length === 2 && st[1].ok === false && /not in front/.test(st[1].note));
 
+  const swings = JSON.parse(read(path.join('tests', 'real-client', 'claw.json'))).steps.filter(x => x.do === 'click');
+  yes('three unarmed trials per button and movement condition',
+      ['left', 'right'].every(b => [true, false].every(f =>
+        swings.filter(x => x.button === b && x.forward === f && x.clawTrace).length === 3)));
+  const trial = game({ steps: [swings[7], { do: 'end' }] });
+  arm(trial);
+  trial.box.skyrimPlatform.Game.getPlayer = () => ({
+    getRace: () => ({ getFormID: () => 0x13745 }),
+    getEquippedItemType: () => 0,
+    getAnimationVariableBool: n => n === 'IsBeastRace',
+    getAnimationVariableFloat: () => 90,
+    getAnimationVariableInt: () => 1
+  });
+  trial.frame();
+  yes('claw trace records beast selector and speed and asks for a moving right swing',
+      trial.lines().some(l => l.t === 'claw' && l.state.IsBeastRace && l.state.Speed === 90) &&
+      trial.lines().some(l => l.t === 'ask' && l.arg.button === 'right' && l.arg.forward === true));
+
   const g2 = game({ steps: [
     { do: 'face', what: 'actor', name: 'Werewolf' },
     { do: 'click', hold: 1800 },
@@ -1795,6 +1813,10 @@ namespace ThornswoodRealClient {
     public static bool SetForegroundWindow(IntPtr h) { NativeCalls++; if (Activate) Foreground = h; return Activate; }
     public static IntPtr GetForegroundWindow() { NativeCalls++; return Foreground; }
     public static string ForegroundWho() { return "notepad"; }
+    public static uint SendScan(ushort scan, bool up) {
+      Events += scan + (up ? "U" : "D") + ";";
+      return 1u;
+    }
     public static uint SendMouseButton(bool right, bool up) {
       NativeCalls++; Events += (right ? "R" : "L") + (up ? "U" : "D") + ";";
       return up ? 1u : DownSent;
@@ -1806,14 +1828,14 @@ namespace ThornswoodRealClient {
 ${clickFunction[0]}
 ${matchFunction[0]}
 function Start-Sleep([int]$Milliseconds) { [ThornswoodRealClient.Win]::Hold($Milliseconds) }
-function Case($name, $handle, $foreground, $activate, $down, $lose, $button='left', $hold=150) {
+function Case($name, $handle, $foreground, $activate, $down, $lose, $button='left', $hold=150, $forward=$false) {
   [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground
   [ThornswoodRealClient.Win]::Activate = $activate
   [ThornswoodRealClient.Win]::DownSent = $down
   [ThornswoodRealClient.Win]::LoseOnHold = $lose
   [ThornswoodRealClient.Win]::NativeCalls = 0
   [ThornswoodRealClient.Win]::Events = ''
-  $r = Invoke-GameClick ([IntPtr]$handle) $button $hold
+  $r = Invoke-GameClick ([IntPtr]$handle) $button $hold $forward
   @{name=$name; ok=$r.ok; note=$r.note; native=[ThornswoodRealClient.Win]::NativeCalls; events=[ThornswoodRealClient.Win]::Events} | ConvertTo-Json -Compress
 }
 Case 'button' 42 42 $true 1 $false 'middle'
@@ -1823,6 +1845,8 @@ Case 'denied' 42 99 $false 1 $false
 Case 'zero-down' 42 42 $true 0 $false
 Case 'lost' 42 42 $true 1 $true
 Case 'swing' 42 99 $true 1 $false
+Case 'forward' 42 42 $true 1 $false 'right' 150 $true
+Case 'interrupted' 42 42 $true 1 $true 'right' 150 $true
 Case 'draw' 42 42 $true 1 $false 'left' 1800
 $plans = @(
   [pscustomobject]@{ do = 'face' },
@@ -1844,7 +1868,10 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
     const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
     const cases = (r.stdout || '').split('\n').filter(function (l) { return l.trim().startsWith('{'); }).map(JSON.parse);
     const c = function (n) { return cases.find(function (x) { return x.name === n; }) || {}; };
-    yes('click delivery cases run without real Windows calls', r.status === 0 && cases.length === 8);
+    yes('click delivery cases run without real Windows calls', r.status === 0 && cases.length === 10);
+    yes('W spans a right click and releases even when focus is lost during the lead-in',
+        c('forward').ok && c('forward').events === '17D;H300;RD;H150;RU;17U;' &&
+        !c('interrupted').ok && c('interrupted').events === '17D;H300;RU;17U;');
     yes('  a button other than left or right, or a hold past 10 s, is refused before any Windows call',
         c('button').ok === false && c('button').native === 0 && c('hold').ok === false && c('hold').native === 0);
     yes('  no game window, or Windows refusing it focus, sends nothing',

@@ -177,11 +177,28 @@ try {
     function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited, [string]$Hotfix = '', [string]$Branch = '') {
         foreach ($f in @($calls, ($calls + '.store'), ($calls + '.from'))) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
         if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
-        $more = @(); if ($Stations) { $more += '-Stations' }; if ($WithoutLast) { $more += '-WithoutLast' }
-        if ($Queued) { $more += @('-Queued', $Queued) }; if ($Limited) { $more += '-Limited' }; if ($Hotfix) { $more += @('-Hotfix', $Hotfix) }
-        if ($Branch) { $more += @('-Branch', $Branch) }
-        $o = @(& pwsh -NoProfile -File $build -Server $Server -Out $out -Cache $cache -Keep $Keep -Runner $runner -Store $store @more 2>&1 | ForEach-Object { "$_" })
-        $code = $LASTEXITCODE
+        # Give each checkout its own session without launching pwsh for
+        # every case. Keep progress, STOP lines and the script exit code.
+        $params = @{ Server = $Server; Out = $out; Cache = $cache; Keep = $Keep; Runner = $runner; Store = $store }
+        foreach ($name in 'Stations', 'WithoutLast', 'Queued', 'Limited', 'Hotfix', 'Branch') {
+            if ($PSBoundParameters.ContainsKey($name)) { $params[$name] = $PSBoundParameters[$name] }
+        }
+        $shell = [PowerShell]::Create()
+        try {
+            $null = $shell.AddScript('param($file,$options)
+                try { & $file @options 6>&1 2>&1 }
+                catch [System.Management.Automation.ParameterBindingException] {
+                    # The retired -WithoutLast switch is refused at binding.
+                    $_.Exception.Message
+                    return 1
+                }
+                $LASTEXITCODE
+            ').AddArgument($build).AddArgument($params)
+            $result = $shell.Invoke()
+            if ($shell.Streams.Error.Count) { throw ($shell.Streams.Error | Out-String) }
+            $code = $result[-1]
+            $o = @($result | Select-Object -SkipLast 1 | ForEach-Object { "$_" })
+        } finally { $shell.Dispose() }
         $asked = $(if (Test-Path -LiteralPath $calls) { @(Get-Content -LiteralPath $calls) } else { @() })
         $script:stores = $(if (Test-Path -LiteralPath ($calls + '.store')) { @(Get-Content -LiteralPath ($calls + '.store')) } else { @() })
         $script:froms = $(if (Test-Path -LiteralPath ($calls + '.from')) { @(Get-Content -LiteralPath ($calls + '.from')) } else { @() })
@@ -258,7 +275,7 @@ try {
     # ---- 12. the measurement is the build now -------------------------------
     Fresh $v2
     $r12 = Run -WithoutLast
-    Yes '12 -WithoutLast is not a switch any more, and stops before any tool runs' ($r12.Code -ne 0 -and $r12.Calls.Count -eq 0)
+    Yes '12 -WithoutLast is not a switch any more, and stops before any tool runs' ($r12.Code -ne 0 -and $r12.Text -match 'WithoutLast' -and $r12.Calls.Count -eq 0)
 
     # ---- 5. a failing tool, and an uncommitted change -----------------------
     Fresh $v2

@@ -32,6 +32,7 @@
     });
     var last = [K.twice('Leave', 'Press again to leave', function () { net('/party leave'); })];
     if (lead && intent) last.push(K.twice('Disband', 'Press again to disband', function () { net('/party-action-v1 disband ' + intent.id + ' ' + intent.version); }));
+    last.forEach(function (b) { b.classList.remove('small'); });
     K.show(K.beside(
       {wide: 1.4, parts: party.length ? [
         K.heading(['Party \u00b7 ' + party.length + ' of ' + v.partyMost + ' \u00b7 ', el('span', v.together ? 'ok' : 'faint', '+' + v.bonus + '% experience')]),

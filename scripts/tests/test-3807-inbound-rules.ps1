@@ -94,12 +94,14 @@ try {
         'scripts/deploy/Setup-Domain.ps1' = @('Thornswood Web ')
         'scripts/deploy/Install-Voice.ps1' = @('Thornswood Voice')
         'scripts/deploy/Deploy-Docs.ps1' = @('Thornswood Docs')
+        # 'Thornswood-' + the role + '-TURN-UDP' (#10224).
+        'scripts/turn/Install-PionRelay.ps1' = @("Thornswood-'+`$Role+'-TURN-UDP'")
     }
     foreach ($rel in $makers.Keys) {
         $t = [IO.File]::ReadAllText((P ($rel -split '/')))
         foreach ($n in $makers[$rel]) { Yes ("  $rel still makes '$n'") ($t.Contains("'" + $n)) }
     }
-    $made.AddRange([string[]]@('Thornswood game (UDP)', 'Thornswood game (TCP)', 'Thornswood resources (TCP)', 'Thornswood Dev game (UDP)', 'Thornswood Dev game (TCP)', 'Thornswood Dev resources (TCP)', 'Thornswood Web 80', 'Thornswood Web 443', 'Thornswood Voice', 'Thornswood Dev Voice', 'Thornswood Docs'))
+    $made.AddRange([string[]]@('Thornswood game (UDP)', 'Thornswood game (TCP)', 'Thornswood resources (TCP)', 'Thornswood Dev game (UDP)', 'Thornswood Dev game (TCP)', 'Thornswood Dev resources (TCP)', 'Thornswood Web 80', 'Thornswood Web 443', 'Thornswood Voice', 'Thornswood Dev Voice', 'Thornswood Docs', 'Thornswood-dev-TURN-UDP', 'Thornswood-main-TURN-UDP'))
     Yes '  every one of those is on the list' (@($made | Where-Object { $names -notcontains $_ }).Count -eq 0)
     Yes '  and every Thornswood name on the list is one of those' (@($names | Where-Object { $_ -like 'Thornswood*' -and $made -notcontains $_ }).Count -eq 0)
     $voice = [IO.File]::ReadAllText((P 'scripts', 'vps', 'vps-dev-instance.ps1'))
