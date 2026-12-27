@@ -150,9 +150,11 @@ function open(dir, opt) {
   const box = { require: require, Buffer: Buffer, console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
                 log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } };
   // The world the release block asks whether a listed id is held now: the
-  // listed characters' forms are gone, which the engine says in its own words
-  // (WorldState::GetFormAt, #5036).
-  box.mp = standInEngine({ get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } });
+  // listed characters' forms are gone (#5036), and a get for one would throw.
+  box.mp = standInEngine({
+    hasForm: function () { return false; },
+    get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); }
+  });
   box.globalThis = box;
   vm.createContext(box);
   vm.runInContext(purseSrc, box, { filename: 'gamemode.js (purses)' });
@@ -168,6 +170,7 @@ function open(dir, opt) {
   const api = standInEngine({
     makeProperty: function () { }, getIdFromDesc: function (d) { return { '9:Skyrim.esm': 9, '8:Skyrim.esm': 8, '7:Skyrim.esm': 7, '6:Skyrim.esm': 6 }[d] || 0; },
     getNpcAIState: function () { return { isHuman: false }; },
+    hasForm: function (id) { return id >= 6 && id <= 9; },
     get: function (id, k) { return k === 'baseDesc' ? BASE : mirror.get(id); },
     set: function (id, k, v) {
       if (opt.failSet === id) { throw new Error('the copy could not be written'); }
