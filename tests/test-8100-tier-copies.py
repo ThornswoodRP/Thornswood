@@ -1860,7 +1860,7 @@ class TheCatalogue(unittest.TestCase):
                 rows.append({'ref': ref + ':' + cell.split(':')[1], 'base': base, 'cell': cell,
                              'keep': True, 'habitat': 'cave', 'role': 'animal' if tier == 2 else 'enemy',
                              'location': '46bac:Skyrim.esm', 'boss': True, 'tier': tier,
-                             'dungeonTier': tier, 'species': species})
+                             'dungeonTier': tier, 'dungeonPlace': 'Bronze Water Cave', 'species': species})
         self.pop.assign_caps(rows)
         self.assertEqual([r['ref'] for r in rows if r['keep']],
                          ['54615:Skyrim.esm', '54616:Skyrim.esm', '2a405d:Thornswood-Content.esp'])
@@ -1874,10 +1874,23 @@ class TheCatalogue(unittest.TestCase):
             for i in range(self.pop.TIERS[tier]['cap']):
                 rows.append({'ref': '%x:%s' % (0x100 + i, cell.split(':')[1]) if tier == 1 else '%x:%s' % (0x218100 + i, 'Thornswood-Content.esp'),
                              'keep': True, 'habitat': 'cave', 'role': 'enemy', 'species': 'vampire',
-                             'location': '1918f:Skyrim.esm', 'cell': cell, 'tier': tier, 'dungeonTier': tier})
+                             'location': '1918f:Skyrim.esm', 'cell': cell, 'tier': tier, 'dungeonTier': tier,
+                             'dungeonPlace': 'Haemar\'s Shame'})
         self.pop.assign_caps(rows)
         self.assertTrue(all(r['keep'] for r in rows), 'a copy takes no share of its original\'s cap')
         self.assertEqual(len({r['populationBucket'] for r in rows}), 2)
+
+    def test_two_places_at_one_location_take_none_of_each_others_enemies(self):
+        # Labyrinthian and Lost Valkygg stand at one location of Skyrim's, and
+        # shared one cap: 14 enemies at tier 2 where each has 28 (#10368).
+        rows = [{'ref': '%x:Skyrim.esm' % (0x100 + i), 'keep': True, 'habitat': 'dungeon', 'role': 'enemy',
+                 'species': 'draugr', 'location': '19262:Skyrim.esm', 'cell': place, 'tier': 2, 'dungeonTier': 2,
+                 'dungeonPlace': place} for i in range(56) for place in [('Labyrinthian', 'Lost Valkygg')[i % 2]]]
+        self.pop.assign_caps(rows)
+        self.assertTrue(all(r['keep'] for r in rows))
+        table = DC.load()['places']
+        at = self.pop.dungeon_room_places()
+        self.assertEqual({at[c.lower()][0] for p in table for c in p['cells']}, {p['name'] for p in table})
 
     def test_an_authored_habitat_holds_in_the_copies(self):
         class Context(object):

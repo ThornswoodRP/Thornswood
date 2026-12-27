@@ -40,7 +40,7 @@ CITY_ANIMALS = {'chicken', 'dog', 'goat'}
 PREDATORS = {'wolf', 'bear', 'sabre-cat'}
 ENEMY_FACTIONS = re.compile(r'bandit|forsworn|warlock|necromancer|vampire|draugr|skeleton|'
                             r'falmer|hagraven|werewolf|dwarven|dragon|giant|riekling|'
-                            r'hostile|daedra|thalmor', re.I)
+                            r'hostile|daedra|dremora|thalmor', re.I)
 # The game's test worldspaces and interiors, and the interiors it keeps actors
 # in until a script moves them (CWTestHold, WerewolfPreload, DLC2HoldingCellBard;
 # #2067). Only worldspaces and interiors: Tamriel, Blackreach, the Soul Cairn and
@@ -474,6 +474,15 @@ def dungeon_tier_rooms(path=DUNGEON_TIERS):
     return rooms, copies
 
 
+def dungeon_room_places(path=DUNGEON_TIERS):
+    """{room, lower case: (its place's name, its place's own location)}, the
+    copies' rooms too."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    return {cell.lower(): (place['name'], place['location']) for place in table['places'] for cell in
+            place['cells'] + [c for copy_ in (place.get('copies') or {}).values() for c in copy_['cells'].values()]}
+
+
 def dungeon_ways_in(path=DUNGEON_TIERS):
     """[(door from outside, the copy's room it enters)], lower case, for every
     way into every tier copy (#8100). No door in the game's files leads into a
@@ -556,16 +565,22 @@ def copy_habitat_annotations(context, copies):
                                       location=there if row['location'] == row['form'] else row['location'])
 
 
-def tier_rooms_are_dungeons(context, rooms):
-    """A room the dungeon tier table names is part of a dungeon, also where
-    nothing in Skyrim's own location says so (#8100). Fort Dunstad's location
-    is a military fort and no dungeon, so its rooms read as ordinary
-    buildings, where no enemy stays, and all four of its tiers stood empty.
-    An authored habitat, or one the location gives, stands as it is."""
+def tier_rooms_are_dungeons(context, rooms, locations=None):
+    """A room the dungeon tier table names is part of a dungeon, whatever
+    Skyrim's own location says of it (#8100). Fort Dunstad's location is a
+    military fort, so its rooms read as ordinary buildings, where no enemy
+    stays, and all four of its tiers stood empty. Dawnstar Sanctuary's is a
+    town, with the same end; Ustengrav's is a bandit camp, which holds 7 at any
+    tier; and the open ground of Ancestor Glade is the wilds, 4 to a square
+    (#10368). Only another underground habitat stands: a cave stays a cave.
+
+    locations is {room: its place's location} out of the table."""
     for cell, row in context.cells.items():
-        if cell.lower() in rooms and row.get('interior') and habitat_at(context, {'cell': cell})[0] == 'interior':
+        room = (cell if row.get('interior') else row.get('world') or '').lower()
+        if room in rooms and habitat_at(context, {'cell': cell, 'world': row.get('world')})[0] not in DUNGEON_HABITATS:
             context.habitat_annotations[cell] = {
-                'form': cell, 'recordType': 'CELL', 'habitat': 'dungeon', 'location': row.get('location') or cell,
+                'form': cell, 'recordType': 'CELL', 'habitat': 'dungeon',
+                'location': (locations or {}).get(room) or row.get('location') or cell,
                 'reason': 'A room of a dungeon game/data/dungeon-tiers.json names'}
 
 
@@ -697,10 +712,11 @@ def cap_bucket(row):
     """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
     habitat, role, species = row['habitat'], row['role'], row.get('species')
     place = row.get('location') or row.get('cell')
-    # A tier copy keeps its place's location, so its rows count against a
-    # cap of the copy's own (#8100).
+    # Each tier of a place has a cap of its own (#8100), by the place and never
+    # by its location: Labyrinthian and Lost Valkygg stand at one location of
+    # Skyrim's, and took each other's enemies (#10368).
     if row.get('dungeonTier'):
-        place = (place, 'tier', row['dungeonTier'])
+        place = (row['dungeonPlace'], 'tier', row['dungeonTier'])
     def tile():
         pos = row['pos']
         return (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
@@ -893,14 +909,15 @@ def reachable_places(context, rows, ways_in=()):
     switch one on. The far door's record says which place it opens into, and
     ways_in the tier copies the server opens it into as well: a copy has no
     door of its own from outside, and without them every enemy of every tier
-    copy was cut.
+    copy was cut. A copy's room is an interior or a worldspace of its own
+    (Bloated Man's Grotto): it is the place itself either way.
     """
     refs = context.t[b'REFR']
-    cells = {cell.lower(): cell for cell in context.cells}
+    rooms = {form.lower(): form for form in [*context.cells, *context.t[b'WRLD']]}
     copies = collections.defaultdict(list)
     for way, room in ways_in:
-        if room in cells:
-            copies[way].append(cells[room])
+        if room in rooms:
+            copies[way].append(rooms[room])
     leads = collections.defaultdict(set)
     for ref, door in refs.items():
         far = door.get('teleport')
@@ -911,7 +928,7 @@ def reachable_places(context, rows, ways_in=()):
             continue
         here = place_of(context, door.get('cell'), door.get('world'))
         leads[here].add(place_of(context, there.get('cell'), there.get('world')))
-        leads[here].update(place_of(context, room, None) for room in copies.get(ref.lower(), ()))
+        leads[here].update(copies.get(ref.lower(), ()))
     places = {world for world, row in context.t[b'WRLD'].items() if row.get('edid') in ROOT_WORLDS}
     places |= {row['world'] or row['cell'] for row in rows if row['keep'] and row['role'] == 'transport'}
     waiting = list(places)
@@ -988,7 +1005,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     rooms, copies = dungeon_tier_rooms(dungeon_tiers)
     boss_kinds = dungeon_boss_kinds(dungeon_tiers)
     copy_habitat_annotations(context, copies)
-    tier_rooms_are_dungeons(context, rooms)
+    places = dungeon_room_places(dungeon_tiers)
+    tier_rooms_are_dungeons(context, rooms, {room: location for room, (_, location) in places.items()})
     rows = []
     targets = published_target_kinds()
     village, givers = {}, {}
@@ -1060,6 +1078,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         room = (r['world'] or r['cell'] or '').lower()
         if room in rooms:
             r['tier'] = r['dungeonTier'] = rooms[room]
+            r['dungeonPlace'] = places[room][0]
         if r['role'] == 'trader':
             minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':

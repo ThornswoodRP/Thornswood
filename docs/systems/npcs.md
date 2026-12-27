@@ -179,6 +179,12 @@ giant-camp baseline. A giant camp can be harder than a bandit camp, but
 neither kind has a ladder of tiers between its camps. Road ambushes have
 small limits and a shared wait before another can pay out.
 
+A place in the dungeon tier table is a dungeon whatever its location says,
+in every room and worldspace the table names. Dawnstar Sanctuary's location
+is a town, Ustengrav's a bandit camp and Ancestor Glade is open ground, and
+each holds as many enemies as its tier does anywhere else. The limit is the
+place's own, also where two places stand at one location (#10368).
+
 The caps count living actors and bodies waiting to return. They do not
 grow with each connection or create a second wave for each person. A
 return replaces a dead identity at its home; it does not stack another

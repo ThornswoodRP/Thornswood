@@ -468,6 +468,19 @@ class PopulationTests(unittest.TestCase):
                 self.population.cut_unreachable(CAST.Cast(cat.tables), rows, given)
                 self.assertEqual([row["keep"] for row in rows], expected)
 
+    def test_a_tier_copy_that_is_a_worldspace_is_reached_the_same_way(self):
+        # Bloated Man's Grotto is a worldspace and so are its copies. Only
+        # interiors were looked up, so every enemy above its lowest tier was
+        # cut, in five places (#10368).
+        cat = self.catalogue
+        copied = desc(0x7fa)
+        cat.tables[b"WRLD"][copied] = {"edid": "GrottoTier3"}
+        self.door_pair(0x7000, "wild", "dungeon")
+        rows = self.kept_rows([("bandit", "wild")])
+        rows[0].update(cell=desc(0x7fb), world=copied)
+        self.population.cut_unreachable(CAST.Cast(cat.tables), rows, [(desc(0x7000).lower(), copied.lower())])
+        self.assertTrue(rows[0]["keep"])
+
     def test_every_way_in_leads_into_each_tiers_copy_of_its_room(self):
         table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
         ways = self.population.dungeon_ways_in()
@@ -492,6 +505,38 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual((policy["keep"], policy["habitat"], policy["location"]),
                          (True, "dungeon", cat.locations["fort"]))
         self.assertEqual(set(context.habitat_annotations), {cat.cells["fort"]}, "a cave stays a cave")
+
+    def test_a_tier_room_is_a_dungeon_in_a_town_a_bandit_camp_and_a_worldspace(self):
+        # Dawnstar Sanctuary's location is a town, where no enemy stays;
+        # Ustengrav's is a bandit camp, which holds 7 at any tier; and Ancestor
+        # Glade is open ground, 4 to a square (#10368).
+        for keyword in ("LocTypeTown", "LocTypeBanditCamp", None):
+            with self.subTest(keyword=keyword):
+                self.setUp()
+                cat = self.catalogue
+                if keyword:
+                    cat.location("fort", "SomeLocation", keyword, "hold")
+                    cat.tables[b"CELL"][cat.cells["fort"]]["interior"] = True
+                    room, where = cat.cells["fort"], "fort"
+                else:
+                    room, where = desc(0x7fa), "wild"
+                    cat.tables[b"WRLD"][room] = {"edid": "Glade"}
+                    cat.tables[b"CELL"][cat.cells["wild"]]["world"] = room
+                context = CAST.Cast(cat.tables)
+                context.habitat_annotations = {}
+                ref, actor = cat.placement("bandit", where, 0x3700)
+                if not keyword:
+                    actor["world"] = room
+                self.assertNotEqual(self.population.classify(context, ref, actor)["habitat"], "dungeon")
+                self.population.tier_rooms_are_dungeons(context, {room.lower(): 2}, {room.lower(): "19429:Skyrim.esm"})
+                policy = self.population.classify(context, ref, actor)
+                self.assertEqual((policy["keep"], policy["habitat"], policy["location"]),
+                                 (True, "dungeon", "19429:Skyrim.esm"))
+
+    def test_a_dremora_is_an_enemy(self):
+        # Its race is a person's and its faction is its own, so the Shrine of
+        # Mehrunes Dagon kept none of its Dremora and no Dremora lord (#9584).
+        self.assertTrue(self.population.ENEMY_FACTIONS.search("DremoraFaction"))
 
     def test_white_river_watch_cave_does_not_share_the_camp_budget(self):
         # Seven enemies in the cave and three on the road share Skyrim's
