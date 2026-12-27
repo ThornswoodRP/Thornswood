@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const root=path.join(__dirname,'..','..'),read=name=>JSON.parse(fs.readFileSync(path.join(root,'game/data',name+'.json'),'utf8'));
 const copy=value=>JSON.parse(JSON.stringify(value));
 const {prepareMerchantRoleStage}=require('../../game/merchant-role-stage');
@@ -12,7 +13,7 @@ vm.runInContext(source.slice(source.indexOf('// NPC POPULATION DATA BEGIN'),sour
 const currentPopulation=copy(context.data),population=copy(currentPopulation);
 delete population.merchantRoster;delete population.merchantHistory;delete population.merchantRoles;
 const sourceRows=read('npc-population').npcs.filter(row=>row.role==='trader');
-const catalog={version:1,count:249,byRef:{}};
+const catalog={version:1,count:roster.history.length,byRef:{}};
 for(const row of sourceRows) {
  if(!population.keep.some(kept=>kept[0]===row.ref))population.keep.push([row.ref,row.base,row.world||row.cell,row.pos,row.leash,row.returnMinutes,row.role,row.habitat,row.tier,row.cap||null,row.populationBucket||null,0,row.species]);
  catalog.byRef[row.ref]={name:row.name,hold:row.hold,bookHold:roster.merchants.find(m=>m.hold===row.hold)?.bookHold || 'whiterun',locationName:row.locationName,cell:row.cell,world:row.world,pos:row.pos};
@@ -27,7 +28,7 @@ function prepare(f) {return prepareMerchantRoleStage(f.population,f.catalog,f.st
 const f=fixture(),before=JSON.stringify([f.population,f.catalog,f.stage]),result=prepare(f);
 assert.equal(JSON.stringify([f.population,f.catalog,f.stage]),before,'stage must not mutate its source');
 assert.equal(result.population.keep.length,population.keep.length);
-assert.equal(result.population.keep.filter(row=>row[6]==='trader').length,249,'roles do not retire anyone');
+assert.equal(result.population.keep.filter(row=>row[6]==='trader').length,roster.history.length,'roles do not retire anyone');
 assert.equal(Object.keys(result.population.merchantRoles).length,60);
 assert.equal(result.population.merchantRoster,undefined,'role admission is not retirement admission');
 for(const merchant of roster.merchants) {
@@ -63,8 +64,8 @@ for(const id of [0,15,-1,0xff000001,NaN,1.5,undefined]) {
 {const f=fixture(),resolve=f.resolve;let once=false;f.resolve=desc=>{
   if(!once){once=true;f.stage.tables.Smith.buy.length=0;f.catalog.byRef={};f.population.keep.length=0;}
   return resolve(desc);
-};const detached=prepare(f);assert.equal(Object.keys(detached.catalog.byRef).length,249);assert.ok(detached.roleTables.Smith.buy.length>0);}
-console.log('PASS staged sixty merchant roles preserve all249 NPCs and validate source and native identities');
+};const detached=prepare(f);assert.equal(Object.keys(detached.catalog.byRef).length,roster.history.length);assert.ok(detached.roleTables.Smith.buy.length>0);}
+console.log('PASS staged sixty merchant roles preserve all '+roster.history.length+' NPCs and validate source and native identities');
 
 // Use the generated bundle and its production installer, not a second wiring.
 const {createRequire}=require('node:module');
@@ -92,13 +93,14 @@ for(const merchant of roster.merchants.filter(row=>row.bookHold==='whiterun')) {
   for(const [desc,type] of Object.entries(stage.types)){const value=id(desc);records.set(value,{id:value,type,flags:0,fields:[]});}
   const box=fixtureContext.worldOf({on:true}),merchantId=id(merchant.reference);
   box.actors[character]=box.actors[10];delete box.actors[10];
-  const native={getIdFromDesc:id,getDescFromId:value=>value===character?characterDesc:descs.get(value) || value.toString(16)+':Skyrim.esm',
+  const native=standInEngine({getIdFromDesc:id,getDescFromId:value=>value===character?characterDesc:descs.get(value) || value.toString(16)+':Skyrim.esm',
     lookupEspmRecordById:value=>({record:records.get(value),toGlobalRecordId:raw=>raw}),
     validateInventoryTransaction:()=>true,makeProperty(){},getActorRuntimeIdentity:()=> '100',
     getNpcAIState:value=>box.actor(value===merchantId?1:value),
     get:(value,key)=>key==='inventory'?box.transfer.inventory(value):undefined,
     getInventoryReceipt:value=>box.transfer.receipt(value),getSavedInventoryReceipt:value=>box.transfer.saved(value),
-    compareAndSetInventory:(...args)=>box.transfer.cas(...args)};
+    compareAndSetInventory:(...args)=>box.transfer.cas(...args),
+    compareAndSetInventoryAndProperty:(...args)=>box.transfer.cas(...args.slice(0,6))});
   const prepared=bundleContext.bundle.prepareRoles(currentPopulation,native);
   const allowed=tables[merchant.role].supply[0],forbidden=Object.values(tables).flatMap(row=>row.buy)
     .find(desc=>!tables[merchant.role].buy.includes(desc));
@@ -139,10 +141,10 @@ console.log('PASS production bundled installer enforces all six role tables for 
   const ctx={require,Buffer,Uint8Array,setTimeout,clearTimeout,NPC_POPULATION_DATA:currentPopulation,
     MERCHANT_TRADING:bundleContext.bundle,log(){},
     createNpcMerchantPurses(){writers++;},createPrivateMerchantLedger(){writers++;},
-    mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:currentPopulation.plugins}),prepareNpcLoad(){},
+    mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:currentPopulation.plugins}),prepareNpcLoad(){},
       getIdFromDesc(){reads++;ctx.__thornswoodNpcStartupOwner={};return 100;},
       getDescFromId(){throw Error('revoked native read');},lookupEspmRecordById(){throw Error('revoked native read');},
-      validateInventoryTransaction:()=>true}};
+      validateInventoryTransaction:()=>true})};
   vm.createContext(ctx);vm.runInContext(startup,ctx);
   assert.equal(reads,1);assert.equal(writers,0,'native role lookup revocation stops before any private writer construction');
 }

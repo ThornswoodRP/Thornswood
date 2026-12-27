@@ -167,7 +167,7 @@ try {
   $writes = 'Set-Content', 'Add-Content', 'Out-File', 'Remove-Item', 'New-Item', 'Move-Item', 'Copy-Item', 'WriteAll', 'AppendAll', 'Invoke-WebRequest', 'Invoke-RestMethod', 'ssh', 'scp', 'schtasks'
   $found = @($writes | Where-Object { $code -match ('(?i)\b' + [regex]::Escape($_)) })
   T ($found.Count -eq 0) ('the script has no command that writes, deletes or connects' ) ($found -join ', ')
-  T ($src -match [regex]::Escape("[string]`$Path = 'C:\Thornswood-Watch\alerts.jsonl'")) 'it reads the watchdog''s outbox by default'
+  T ($src -match [regex]::Escape("[string]`$Path = 'C:\Thornswood-Watch\availability.jsonl'")) 'it reads the watchdog''s history by default'
 }
 finally {
   Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue

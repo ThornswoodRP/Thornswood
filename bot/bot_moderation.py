@@ -10,10 +10,12 @@ import traceback
 
 from bot_core import DATA_DIR, TROUBLE_FILE, _int_env, _state_write, as_typed, client, log
 from bot_offices import office_text
-from bot_reports import (copy_key, copy_state, forget_copies,
-    copy_notice, reconcile_copies, report_say, send_copy, source_key)
+from bot_reports import (copy_key, copy_state, copies_looked, forget_copies, forget_old_copies,
+    copy_notice, look_for_old_copies, old_copy_key, reconcile_copies, report_say, send_copy, source_key)
 
 MODERATION_POSTS = os.path.join(DATA_DIR, 'moderation-posts.json')
+# Which logs have had their copies from before #6803 looked for (#4308).
+MODERATION_LOOKED = os.path.join(DATA_DIR, 'moderation-copies-looked.json')
 
 
 # What a moderator did in the game (#412): /kick, /freeze, /silence, /warn and
@@ -37,6 +39,14 @@ MODERATION_LOGS = [
     ('site', os.environ.get('MODERATION_LOG_SITE',
                             os.path.join(os.path.dirname(TROUBLE_FILE), 'moderation.log'))),
 ]
+# Where a staff action is said in Discord (#8627, Patrick's note on q-8627,
+# 13 Dec 2026): on the live (Main) server and the site only. The dev server is
+# where staff and testers run these commands all day, so a copy of each one is
+# a ping nobody needs; from dev he wants only crashes and real trouble, which
+# reach Discord through the watchdog and watch_trouble, not this. The dev log
+# is still read, so the copies said before this are still taken down when
+# their lines expire, and every line stays in moderation.log on the box.
+MODERATION_SAID = ('live', 'site')
 MODERATION_EVERY = _int_env('MODERATION_EVERY', 30)
 # More than this in one look from one server is said as a count, not a wall.
 MODERATION_AT_ONCE = 10
@@ -47,9 +57,29 @@ _MOD_DID = {
     'unfreeze': 'let %s move again',
     'bring': 'brought %s to them',
     'goto': 'went to %s',
+    'testroom': 'used Dev test room travel for %s',
+    'boardmove': 'moved the notice board in %s',
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',
+    'watchtrade': 'watched a trade %s was in',
+    # From the site's live page (#9079): a line to one person, and one to
+    # everybody in the world, said in why. Kick, warn, silence and unsilence
+    # from there are the rows above, marked from the site.
+    'message': 'sent a message to %s',
+    'announce': 'announced to everybody in the world',
+    'announceschedule': 'scheduled an in-game announcement',
+    'announcecancel': 'cancelled a scheduled announcement',
+    'season': 'changed the seasonal calendar',
+    'weather': 'changed the hold weather',
+    'gameclock': 'changed the realm game clock',
+    'worldnpcrules': 'changed a World NPC rule',
+    'habitat': 'changed an outdoor habitat rule',
+    'trader': 'changed a guild trader',
+    'quest': 'changed a staff quest',
+    'dungeonpopulation': 'changed a dungeon population',
+    'dungeonrest': 'opened a dungeon or started its cooldown',
+    'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.
@@ -69,13 +99,17 @@ _MOD_DID = {
     'pk': 'killed %s for good (PK), quietly',
     # An admin undoing a PK made by mistake (#1010, 29 September).
     'unpk': 'undid the PK of %s, so the character can be played again',
+    # Held in a realm for a set time (#9812); the why names the realm, until
+    # when and the reason.
+    'banish': 'banished %s',
+    'unbanish': 'ended the banishment of %s',
     'note': 'wrote a note on %s',
     'docsave': 'saved page %s',
-    'inboxdismiss': 'marked inbox report not doing this: %s',
+    'inboxdone': 'marked inbox report %s done',
     'inboxreopen': 'reopened inbox report %s',
     'inboxdelete': 'deleted inbox report %s',
     'uploaddelete': 'deleted upload %s',
-    # Staff at a building's door, from the Office page of K (#2551, Patrick,
+    # Staff at a building's door, from the Office tab of the Esc menu (#2551, Patrick,
     # 17 Oct): the why names the building and its hold, and the rent set.
     'evict': 'ended the claim of %s',
     # Staff ending one claim somebody holds with /unclaim (#7471): the why
@@ -88,23 +122,41 @@ _MOD_DID = {
     'roadbedroll': 'picked up a bedroll %s laid on the road',
     # A free building granted to somebody (#6894): the who is who got it.
     'grant': 'granted a building to %s',
-    # Rent handed over in person, marked paid on the Office page (#3895).
+    # Rent handed over in person, marked paid on the Office tab (#3895).
     'rentpaid': 'marked rent paid by %s',
-    # Staff on the world's card, the Office page of K (#513): the stage is
+    # Staff on the world's card, the Office tab of the Esc menu (#513): the stage is
     # the who, and the why says from where, to where, and the force.
     'worldpropose': 'proposed moving the world to %s',
     'worldconfirm': 'confirmed moving the world to %s',
     'worlddrop': 'dropped the proposal to move the world to %s',
+    'worldcatalogue': 'changed the world stage catalogue for %s',
     # The subject is the company's terms, and why describes the changes.
     'companypropose': 'proposed changes to %s',
     'companydrop': 'dropped proposed changes to %s',
     'companyconfirm': 'confirmed changes to %s',
-    # Staff on the crafting card, the Office page of K (#3167): the why says
+    # Staff on the crafting card, the Office tab of the Esc menu (#3167): the why says
     # which rank from what to what, or what was given back and why.
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
-    # Staff on Who is down, the Office page of K (#6409): the why says where
+    # Staff on Staff, People in the Esc menu (#9837): the why names the claim,
+    # the board, the plot or the gift, with what it was and what it is now.
+    'rename claim': 'renamed a claim of %s',
+    'assign claim': 'gave a claim to %s',
+    'extend claim': 'gave more days to a claim of %s',
+    'change locks': 'changed the locks on a claim of %s',
+    'forgive rent': 'forgave rent owed by %s',
+    'ripen plot': 'ripened a farm plot of %s',
+    'clear plot': 'cleared a farm plot of %s',
+    'change progression': 'changed the progression of %s',
+    'refuse gift': 'said no to a gift for %s',
+    'board post': 'posted on the notice boards',
+    'board takedown': 'took a notice down from a board',
+    'event': 'managed a roleplay event',
+    'resetprogression': 'reset progression settings for %s',
+    'shiproutes': 'confirmed changes to the ship routes',
+    'cartroads': 'confirmed changes to the cart roads',
+    # Staff on Who is down, the Office tab of the Esc menu (#6409): the why says where
     # the person lay, and for a held or run clock the time it had; the
     # downed minutes name nobody, and the why says from what to what.
     'downup': 'stood up %s, who was down',
@@ -112,6 +164,10 @@ _MOD_DID = {
     'downhold': 'held the downed clock of %s',
     'downrun': 'let the downed clock of %s run again',
     'downminutes': 'changed the downed clock',
+    # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
+    # package, 14 Dec 2026): names nobody, and the why lists each change.
+    'settings': 'changed the game settings',
+    'furniture': 'changed furniture rules',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',
@@ -139,6 +195,10 @@ _MOD_DID = {
     # Not staff: 1000 gold or more handed to somebody, flagged by the gold
     # and trade log (#6270), said as its why reads.
     'gold': 'was flagged for gold',
+    # Not staff: somebody who is neither staff nor a named tester tried
+    # /give, /spawn, /tp, /goto or /where and was refused (#8232). The row
+    # names the tool, and whether the chat line had proved whose it was.
+    'refusedtool': 'was refused a tester tool',
 }
 
 
@@ -185,6 +245,18 @@ def moderation_text(where, row):
         why = clean(row.get('why'), 600) or 'a big move of gold.'
         return ('**Gold flagged on the %s server:** %s' % (where, why))[:1900]
 
+    # A tester tool refused (#8232): the person did nothing to anybody, so it
+    # reads as what they tried. The profile on a chat line is the page's own
+    # claim until the line is proved (#410), and the refusal comes before
+    # that proof, so the line says whether it was proved: one that was not
+    # may name somebody who never typed it. Only a proven of true counts.
+    if row['did'] == 'refusedtool':
+        tool = clean(row.get('tool'), 20) or 'a tester tool'
+        proved = (' The line was proved to be theirs.' if row.get('proven') is True else
+                  ' The line was not proved to be theirs, so it may name somebody who never typed it.')
+        return ('**Tester tool refused on the %s server:** %s tried %s, which is for staff and named testers only.%s'
+                % (where, person(row.get('byName'), row.get('by')), tool, proved))[:1900]
+
     if row['did'] == 'uploaddelete':
         subject = clean(row.get('whoName'), 240) or 'an unnamed upload'
         if row.get('phase') == 'metadata':
@@ -219,11 +291,68 @@ def moderation_text(where, row):
     if row['did'] == 'silence' and minutes > 0:
         did += ' for %d minute%s' % (minutes, '' if minutes == 1 else 's')
     why = clean(row.get('why'), 300)
-    head = ('**Staff on the site:**' if where == 'site'
-            else '**Staff on the %s server:**' % where)
+    # A game server's row with from 'site' was asked on the site's live page
+    # (#9079): the game server did it and wrote it, so it is said as that
+    # server's, and as asked from the site, by the staff member's Discord name.
+    if where == 'site':
+        head = '**Staff on the site:**'
+    elif row.get('from') == 'site':
+        head = '**Staff on the %s server, from the site:**' % where
+    else:
+        head = '**Staff on the %s server:**' % where
     return ('%s %s %s%s'
             % (head, person(row.get('byName'), row.get('by')), did,
                (': ' + why) if why else '.'))[:1900]
+
+
+
+# The headings moderation_text has written for one log since it was first
+# written (read from the history of bot.py and bot_moderation.py with git log
+# -L), for the look at the copies made before #6803 (#4308, bot_reports.py).
+# Office posts, summaries and the bot's notices begin otherwise.
+def old_action_head(where):
+    if where == 'site':
+        heads = ('**Staff on the site:** ',)
+    else:
+        heads = ('**Staff on the %s server, from the site:** ' % where,) + tuple(
+            '**%s on the %s server:** ' % (head, where)
+            for head in ('Staff', '/stuck', 'Idle', 'Gold flagged'))
+    return lambda content: content.startswith(heads)
+
+
+def _old_action_matches(content, where, row):
+    """
+    True when a staff-action copy the bot made before #6803 is a copy of this
+    line. The wording around it has changed since the first copies, so the
+    line's own words are looked for: its why, and the names in it, each as
+    typed or as escaped.
+    """
+    if content == (moderation_text(where, row) or ''):
+        return True
+    why = str(row.get('why') or '').strip()
+    marks = {why[:300], why[:600], as_typed(why, 300), as_typed(why, 600)} - {''}
+    names = set()
+    for field in ('byName', 'whoName'):
+        name = str(row.get(field) or '').strip()
+        names |= {name[:40], as_typed(name, 40)}
+    names -= {''}
+    return (any(mark in content for mark in marks)
+            and (not names or any(name in content for name in names)))
+
+
+def old_action_key(where, lines):
+    """The copy_key of the line a staff-action copy is of, or None (#4308)."""
+    rows = []
+    for line in dict.fromkeys(lines):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append((copy_key(line), row))
+
+    return old_copy_key(rows, lambda row: moderation_text(where, row),
+                        lambda text, row: _old_action_matches(text, where, row))
 
 
 def _moderation_lines(path):
@@ -285,12 +414,14 @@ async def watch_moderation():
     await client.wait_until_ready()
     loop = asyncio.get_running_loop()
     unread = {}
+    looked = set()  # Logs whose old copies were looked for since this start.
     log('moderation: reading %s every %ds'
         % (', '.join(p for _, p in MODERATION_LOGS), MODERATION_EVERY))
 
     while not client.is_closed():
         try:
             state = copy_state(MODERATION_POSTS)
+            look = []
             for where, path in MODERATION_LOGS:
                 lines, why, complete = await loop.run_in_executor(None, _moderation_lines, path)
                 _moderation_unreadable(unread, where, path, why)
@@ -300,9 +431,18 @@ async def watch_moderation():
                 if state is not None:
                     if await reconcile_copies(state, source, client):
                         _state_write(MODERATION_POSTS, state)
-                    if complete and await forget_copies(state, source,
-                                                       {copy_key(line) for line in lines}, client):
-                        _state_write(MODERATION_POSTS, state)
+                    if complete:
+                        present = {copy_key(line) for line in lines}
+                        changed = await forget_copies(state, source, present, client)
+                        if await forget_old_copies(state, source, present, client):
+                            changed = True
+                        if changed:
+                            _state_write(MODERATION_POSTS, state)
+                        if source not in looked:
+                            looked.add(source)
+                            look.append((source, old_action_head(where), old_action_key(where, lines)))
+                if where not in MODERATION_SAID:
+                    continue
                 posts = state.get(source, {}) if state is not None else {}
                 texts = []
                 for line in dict.fromkeys(lines):
@@ -333,6 +473,16 @@ async def watch_moderation():
                             if not await send_copy(MODERATION_POSTS, state, source,
                                                    [copy_key(line)], text, client):
                                 break
+            if look:
+                done = copies_looked(MODERATION_LOOKED)
+                look = [w for w in look if w[0] not in done]
+                if look and not (await look_for_old_copies(MODERATION_POSTS, state, look, client,
+                                                           what='staff action'))[2]:
+                    try:
+                        _state_write(MODERATION_LOOKED, sorted(done | {w[0] for w in look}))
+                    except Exception as e:
+                        log('moderation: could not write %s, so the look for old copies '
+                            'runs again (%s)' % (MODERATION_LOOKED, type(e).__name__))
         except Exception:
             log('moderation: the check itself failed, carrying on:\n'
                 + traceback.format_exc())

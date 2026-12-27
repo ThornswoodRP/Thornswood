@@ -29,6 +29,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
@@ -154,7 +155,7 @@ function world() {
   const store = {};
   const said = [];
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -170,7 +171,7 @@ function world() {
       store[id][key] = v;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   function run(block) {
     new Function('require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',

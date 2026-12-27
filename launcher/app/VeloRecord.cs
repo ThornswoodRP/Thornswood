@@ -114,6 +114,13 @@ namespace Thornswood
             [JsonPropertyName("files")] public GameFile[] Files { get; set; }
             /// <summary>game-files.json only: what the release no longer ships. Null in a setup list.</summary>
             [JsonPropertyName("gone")] public GoneFile[] Gone { get; set; }
+            /// <summary>
+            /// game-files.json only, since #4571: the files the package does
+            /// not carry, which only thornswood.net sends, to a launcher it
+            /// lets in (LockedFiles.cs). Null in a setup list and in a list
+            /// from before #4571.
+            /// </summary>
+            [JsonPropertyName("locked")] public GameFile[] Locked { get; set; }
         }
 
         /// <summary>
@@ -180,7 +187,7 @@ namespace Thornswood
             {
                 File.WriteAllBytes(catPath, cat);
                 string signedSaid;
-                string why = Signature.Refusal(catPath, Updater.ExpectedSigner, out signedSaid);
+                string why = SignatureSaid.Refusal(catPath, Updater.ExpectedSigner, "the catalog of " + tag, out signedSaid);
                 if (why.Length > 0) throw new Exception("The release record of " + tag + ": its catalog " + why);
                 string jsonSha = Sha256(json);
                 if (!ReleaseManifest.CatalogDigests(catPath).Contains(jsonSha))
@@ -285,7 +292,7 @@ namespace Thornswood
         /// records, among that channel's Velopack files, held to the sha256
         /// the record gives it: the files beside Game the install reads on the
         /// first start (Build-SetupFiles.ps1), which differ by channel in
-        /// config.json and applied.txt. Fetched from the build's own Release
+        /// config.json. Fetched from the build's own Release
         /// for dev; main's sits on main's Release, which serves its package.
         /// Throws with the reason.
         /// </summary>

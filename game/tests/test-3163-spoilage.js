@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -86,8 +87,8 @@ if (block) {
   vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
   // The form ids by plugin block reads mp by name when a view is written,
   // after the block has looked for it.
-  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
+  box.mp = standInEngine({ getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } });
 }
 const create = box.__thornswoodSpoilageCreate;
 yes('B the block hands over its factory', typeof create === 'function');
@@ -164,6 +165,7 @@ function world() {
     stateOf: function (id) { return { id: id }; },
     canWork: function (state, half) { return !!(w.cooks[state.id] && w.cooks[state.id] === half); },
     fireNear: function () { return w.fire; },
+    preservingHeat: function () { return {fire:w.fire, pot:!!w.pot}; },
     setLine: function (id, on) { w.lines[id] = on; },
     show: function (id, v) { w.shown.push({ id: id, v: v }); },
     say: function (id, line) { w.said.push({ id: id, line: line }); },
@@ -417,14 +419,22 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H5 smoking away from a fire is refused, and nothing is used',
       !w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 2, name: 'Venison' }).ok &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; })[0].count === 1);
+  w.pot = true;
+  yes('H5 a cold pot cannot start smoking', w.rot.view(COOK).pot && !w.rot.view(COOK).fire && !w.rot.preserve(COOK,'smoke',{baseId:VENISON,left:4,name:'Venison'}).ok);
   w.fire = true;
+  yes('H6 the hot pot view permits smoke', w.rot.view(COOK).pot && w.rot.view(COOK).fire);
   w.inv[COOK].push(e(VENISON, 7, 'Venison (4 days left)'));
   const k = w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 4, name: 'Venison' });
-  yes('H6 one Firewood smokes 5 pieces at a lit fire',
-      k.ok && w.inv[COOK].filter(function (x) { return x.name === 'Venison (smoked)'; })[0].count === 5 &&
+  const pendingSmoke = w.inv[COOK].find(function (x) { return /Venison \(smoking until \d+\)$/.test(x.name || ''); });
+  const deadline = pendingSmoke ? Number(/(\d+)\)$/.exec(pendingSmoke.name)[1]) : 0;
+  yes('H6 one Firewood starts smoking 5 pieces at a lit fire',
+      k.ok && pendingSmoke && pendingSmoke.count === 5 && deadline > Date.now() &&
       w.inv[COOK].filter(function (x) { return x.name === 'Venison (4 days left)'; })[0].count === 2 &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; }).length === 0 &&
-      k.line === '5 of your Venison are smoked and will not spoil. You used a Firewood.');
+      /smoking for 90 seconds/.test(k.line));
+  yes('H6 the server view exposes the pending smoking stack', w.rot.view(COOK).smoking.some(function (row) { return row.count === 5; }));
+  yes('H6 before the deadline the stack is still smoking', w.rot.aged([pendingSmoke],0,deadline-1).entries[0].name===pendingSmoke.name);
+  yes('H6 after the deadline the same stack is preserved without spending more wood', w.rot.aged([pendingSmoke],0,deadline).entries[0].name==='Venison (smoked)');
   yes('H7 a cooked dish is not preserved', !w.rot.preserve(COOK, 'salt', { baseId: BEEF_STEW, left: 9, name: S.names[DESC[BEEF_STEW]] }).ok);
   yes('H7 nor food that is not in the pack any more', w.rot.preserve(COOK, 'salt', { baseId: VENISON, left: 6, name: 'Venison' }).line ===
       'That food is not in your pack any more.');
@@ -447,11 +457,39 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H10 a cook carrying raw food has the inventory line', w.lines[COOK] === true);
   w.inv[COOK] = [e(VENISON, 1, 'Venison (smoked)')];
   w.rot.pass(COOK, 2e12 + 1000);
-  yes('H10 and loses it once all of it is preserved', w.lines[COOK] === false);
+  yes('H10 preserved food keeps the inventory line to open the Preserved view', w.lines[COOK] === true && w.rot.view(COOK).kept.length === 1);
   delete w.cooks[STRANGER];
   w.inv[STRANGER] = [e(VENISON, 1, 'Venison (5 days left)')];
   w.rot.pass(STRANGER, 2e12);
   yes('H10 somebody who is not a cook never has it', w.lines[STRANGER] === false);
+})();
+
+// A countdown refresh commits the pack before revealing completion or
+// accepting a stale raw row. It uses the same idempotent spoilage clock.
+(function () {
+  const w = world();
+  const now = Date.now();
+  w.cooks[COOK] = 'hearthcook';
+  w.inv[COOK] = [e(VENISON, 2, 'Venison (smoking until ' + (now - 1000) + ')'), e(SALT, 3)];
+  yes('H11 an expired smoke remains pending in a read-only view until the pack commits',
+      w.rot.view(COOK).smoking.length === 1 && w.rot.view(COOK).kept.length === 0);
+  w.failWrite = true;
+  w.rot.panel(COOK, []);
+  yes('H11 a refused pack update cannot announce completed smoke',
+      w.shown.at(-1).v.smoking.length === 1 && w.shown.at(-1).v.kept.length === 0 && !!w.shown.at(-1).v.note);
+  w.failWrite = false;
+  w.rot.panel(COOK, []);
+  yes('H11 the next refresh commits the smoked food before reporting it',
+      w.inv[COOK].some(x=>x.name === 'Venison (smoked)') && w.shown.at(-1).v.kept.length === 1);
+  const writes=w.writes;
+  w.rot.panel(COOK, []);
+  yes('H11 repeated refresh cannot replace the food or consume another resource', w.writes === writes && w.inv[COOK].find(x=>x.baseId===SALT).count===3);
+  w.inv[COOK] = [e(VENISON, 1, 'Venison (1 day left)'), e(SALT, 1)];
+  w.packClock[COOK]={at:Date.now()-1000,ms:DAY-500};
+  const answer=w.rot.panel(COOK,['salt',encodeURIComponent(DESC[VENISON]),'1','Venison']);
+  yes('H11 a stale action cannot salt food which has reached the spoil date',
+      /not in your pack/.test(answer) && w.inv[COOK].find(x=>x.baseId===SALT).count===1 &&
+      w.shown.at(-1).v.spoiled.length===1);
 })();
 
 // ------------------------------------------------- I. the wiring --
@@ -471,7 +509,7 @@ yes('I2 a craft with a named input that is not food is refused before anything e
 const pieceSrc = slice(gm, 'function enchantedPiece(', '\n  }\n');
 const keepSrc = slice(gm, 'function keepPieceName(', '\n  }\n');
 const set = [];
-const box = { mp: { set: function (id, prop, value) { set.push([id, prop, value]); } }, log: function () {} };
+const box = { mp: standInEngine({ set: function (id, prop, value) { set.push([id, prop, value]); } }), log: function () {} };
 vm.createContext(box);
 vm.runInContext(pieceSrc + '\n' + keepSrc + '\nthis.enchantedPiece = enchantedPiece; this.keepPieceName = keepPieceName;', box);
 const GEM = 0x2e4e3;
@@ -508,17 +546,17 @@ yes('I6 cold storage is the season block\'s snowy climates and its high mountain
 
 const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
 yes('I7 the client loads the preserving page', !!overlays && overlays[1].indexOf('\'thornswood-preserve.js\'') >= 0);
-yes('I7 the key is the friend key, read again with it from the settings (#3126), and asked before the friend key\'s own work',
+yes('I7 the key is FriendKey, read again from the settings (#3126), and Add friend has its own',
     /\n  let PRESERVE_KEY = FRIEND_KEY;/.test(front) &&
     /function readKeys\(text\) \{[\s\S]*\n    PRESERVE_KEY = FRIEND_KEY;[\s\S]*\n    PRESERVE_NAME = keyName\(PRESERVE_KEY\);[\s\S]*?\n  \}/.test(front) &&
-    front.indexOf('e.code === PRESERVE_KEY && preservePress()') >= 0 &&
-    front.indexOf('e.code === PRESERVE_KEY && preservePress()') < front.indexOf('if (e.code === FRIEND_KEY) { lookVerb(\'friend\'); return; }'));
+    front.indexOf('code === PRESERVE_KEY && preservePress()') >= 0 &&
+    front.indexOf("if (lookMatches('Friend',e)) return lookVerb('friend');") >= 0);
 yes('I7 the key only works in the inventory with something to preserve, and asks for the panel',
     /function preservePress\(\) \{[\s\S]{0,600}isMenuOpen\(INVENTORY_MENU\)[\s\S]{0,300}preserveCan\(\)[\s\S]{0,400}tellServer\('\/preserve'\)/.test(front));
 yes('I7 the inventory line reads "Salt or smoke your food" above the furniture line',
     front.indexOf('\'Salt or smoke your food\'') >= 0 && /PRESERVE_CSS = REPAIR_CSS\.replace\('bottom:12%', 'bottom:27%'\)/.test(front));
 yes('I8 the panel\'s buttons send /preserve salt and /preserve smoke with the row, and nothing tells anyone to type them',
-    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' ' \+ row\.name\)/.test(ui) &&
+    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' @' \+ count \+ ' ' \+ row\.name\)/.test(ui) &&
     !/type \/preserve/i.test(ui) && !/type \/preserve/i.test(front));
 yes('I9 the server\'s view reaches the page through its property', /window\.thornswoodPreserve\.setData\(d\)/.test(block));
 

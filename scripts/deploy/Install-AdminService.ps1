@@ -311,7 +311,8 @@ function StopIt {
     `$ids = @()
     foreach (`$p in `$mine) {
         `$ids += [int]`$p.ProcessId
-        `$ids += @(`$all | Where-Object { `$_.ParentProcessId -eq `$p.ProcessId } | ForEach-Object { [int]`$_.ProcessId })
+        # A child started after its parent: a parent id outlives its process (#8384).
+        `$ids += @(`$all | Where-Object { `$_.ParentProcessId -eq `$p.ProcessId -and `$_.CreationDate -ge `$p.CreationDate } | ForEach-Object { [int]`$_.ProcessId })
     }
     `$held = @(Get-ThornswoodProcessHeld `$ids)
     `$ThornswoodNotHeld

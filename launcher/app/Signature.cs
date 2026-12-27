@@ -93,21 +93,41 @@ namespace Thornswood
         /// Empty when the file at path is signed by Thornswood; otherwise the
         /// rest of a sentence that starts with the file's name, saying which
         /// check it failed. said is the line for the log when it passed.
+        ///
+        /// unopened is the exception when the file could not be opened at
+        /// all, and the sentence then only says so (#6168). The sentence never
+        /// carries the exception's Message: that is Windows' own words, which
+        /// the launcher never shows a person (#4633). Each caller says the
+        /// exception its own way: the launcher through Failure
+        /// (SignatureSaid.cs), the publish and deploy agent scripts and
+        /// the deploy agent itself as their logs always did. This file is
+        /// compiled outside the launcher too, so it cannot reach Failure.
         /// </summary>
-        public static string Refusal(string path, string expectedSigner, out string said)
+        const string Unopened = "could not be opened to check its signature.";
+
+        public static string Refusal(string path, string expectedSigner, out string said, out Exception unopened)
         {
-            return Refusal(path, expectedSigner, Identities, out said);
+            return Refusal(path, expectedSigner, Identities, out said, out unopened);
         }
 
-        public static string Refusal(string path, string expectedSigner, string[] identities, out string said)
+        public static string Refusal(string path, string expectedSigner, string[] identities, out string said, out Exception unopened)
         {
             said = "";
+            unopened = null;
             if (String.IsNullOrEmpty(expectedSigner) || identities == null || identities.Length == 0)
                 return "cannot be checked, because this build names no signer to expect.";
 
             FileStream fs;
             try { fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
-            catch (Exception ex) { return "could not be opened to check its signature: " + ex.Message; }
+            // What opening a path for reading throws, each by name; anything
+            // else is not a file that would not open, and goes to the caller.
+            // Separate clauses, not a filter: Windows PowerShell 5.1's
+            // Add-Type (Install-DeployAgent.ps1) compiles this as C# 5.
+            catch (IOException ex) { unopened = ex; return Unopened; }
+            catch (UnauthorizedAccessException ex) { unopened = ex; return Unopened; }
+            catch (ArgumentException ex) { unopened = ex; return Unopened; }
+            catch (NotSupportedException ex) { unopened = ex; return Unopened; }
+            catch (System.Security.SecurityException ex) { unopened = ex; return Unopened; }
 
             // Held open, sharing only reads, from the first check to the last,
             // so the file checked is the file the chain was read from.

@@ -91,9 +91,26 @@ if (-not $Url) {
 $Url = "$Url".Trim().Trim('"')
 
 if (-not $Url) { Die 'Nothing given. Nothing has been changed.' }
-if ($Url -notmatch '^https?://') { Die "That is not a web address: $Url" }
-if ($Url -notmatch 'nexusmods\.com') {
-  Say '  That is not a nexusmods.com address. Carrying on, but check it.' 'Yellow'
+# The same test the launcher puts its own config.json through when it loads
+# (Config.IsCollectionAddress, launcher\app\Config.cs, #4729): https, on
+# nexusmods.com or one of its own names, no user or port, and a game then
+# /collections/ and a slug of letters and digits. Until #4729 an address off
+# nexusmods.com was warned about and written anyway, and reached every new
+# install through the setup package.
+function Test-CollectionAddress([string]$u) {
+  $uri = $null
+  if (-not [Uri]::TryCreate($u, [UriKind]::Absolute, [ref]$uri)) { return $false }
+  if ($uri.Scheme -cne 'https' -or $uri.UserInfo -or -not $uri.IsDefaultPort) { return $false }
+  $h = $uri.Host.ToLowerInvariant()
+  if ($h -ne 'nexusmods.com' -and -not $h.EndsWith('.nexusmods.com')) { return $false }
+  $parts = @($uri.AbsolutePath.Split('/') | Where-Object { $_ })
+  $at = [Array]::IndexOf([string[]]$parts, 'collections')
+  if ($at -lt 1 -or $at + 1 -ge $parts.Count) { return $false }
+  return ($parts[$at - 1] -cmatch '^[A-Za-z0-9]+$' -and $parts[$at + 1] -cmatch '^[A-Za-z0-9]+$')
+}
+if (-not (Test-CollectionAddress $Url)) {
+  Die ("That is not a Nexus collection page: $Url. It must be the https address of the collection on nexusmods.com, like " +
+       "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf. Nothing has been changed.")
 }
 
 # ------------------------------------------------------- read both first ---

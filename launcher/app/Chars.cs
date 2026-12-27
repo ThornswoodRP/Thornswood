@@ -98,6 +98,9 @@ namespace Thornswood
         // How many slots the menu draws: two, three for a Gamemaster, or what
         // a Patreon tier gives (the site's slotsFor). 0 until the site has answered.
         static int slotCount;
+        // The Patreon tier those slots come with, by its name, or empty: the
+        // menu tags the slots past the usual two and the waiting line with it.
+        static string slotTier = "";
         static readonly object heldGate = new object();
 
         /// <summary>A copy of the last answer's characters, safe to walk off the lock.</summary>
@@ -108,7 +111,7 @@ namespace Thornswood
 
         /// <summary>
         /// One call to /api/play/characters: op is "" for the list, or
-        /// "chose", "played" or "forget" with the character. On an answer the
+        /// "chose", "played" or "delete" with the character. On an answer the
         /// list held here is replaced with the site's, and the lines it said
         /// (the dead, the revived, the slots tidied) come back in said.
         /// Throws with the site's own words, or what the request ran into, when
@@ -117,7 +120,7 @@ namespace Thornswood
         /// character that is not this account's) still carries the list,
         /// which is kept, and is thrown after.
         /// </summary>
-        static void Ask(string op, int profileId, long seconds, out string said)
+        static void Ask(string op, int profileId, long seconds, out string said, string name = null)
         {
             said = null;
             if (!Discord.Linked)
@@ -131,6 +134,7 @@ namespace Thornswood
             if (op.Length > 0) json.Append(",\"op\":\"").Append(op).Append('"');
             if (profileId > 0) json.Append(",\"profileId\":").Append(profileId);
             if (seconds > 0) json.Append(",\"seconds\":").Append(seconds);
+            if (name != null) json.Append(",\"name\":\"").Append(Discord.Escape(name)).Append('"');
             json.Append('}');
 
             string reply;
@@ -167,6 +171,7 @@ namespace Thornswood
                 held = rows;
                 spareId = Int(o["spare"]);
                 slotCount = Int(o["slots"]);
+                slotTier = o["tier"] is JsonValue t && t.TryGetValue(out string tier) ? tier : "";
             }
             var lines = o["said"] as JsonArray;
             if (lines != null && lines.Count > 0)
@@ -216,32 +221,42 @@ namespace Thornswood
         /// line in the forget file, in order. Read by Shell's poll while the
         /// game runs; Shell keeps its own note of which it has acted on.
         /// </summary>
-        public static List<int> ReadForgets()
+        public sealed class Deletion
         {
-            var l = new List<int>();
+            public int Id;
+            public string Name;
+            public long At;
+            public string Key { get { return Id + ":" + At; } }
+        }
+
+        public static List<Deletion> ReadForgets()
+        {
+            var rows = new List<Deletion>();
             try
             {
-                if (!File.Exists(ForgetFile)) return l;
+                if (!File.Exists(ForgetFile)) return rows;
                 foreach (string line in File.ReadAllLines(ForgetFile))
                 {
-                    int id;
-                    if (int.TryParse(line.Trim(), out id) && id > 0 && !l.Contains(id)) l.Add(id);
+                    try
+                    {
+                        var item = JsonNode.Parse(line) as JsonObject;
+                        int id = Int(item?["id"]);
+                        string name = item?["name"]?.GetValue<string>();
+                        long at = Long(item?["at"]);
+                        if (id > 0 && at > 0 && !string.IsNullOrEmpty(name)) rows.Add(new Deletion { Id = id, Name = name, At = at });
+                    }
+                    catch (Exception ex) { Swallow.Note("Chars.ReadForgets, invalid deletion line", ex); }
                 }
             }
             catch (Exception ex) { Swallow.Note("Chars.ReadForgets", ex); }
-            return l;
+            return rows;
         }
 
-        /// <summary>
-        /// Forget a character: the site takes it off the account and never
-        /// mints or lets it be picked again; the character itself stays on the
-        /// server. Throws with the site's words when it could not.
-        /// </summary>
-        public static void Forget(int profileId)
+        /// <summary>Requests permanent, owner-confirmed deletion on the selected server.</summary>
+        public static void Forget(Deletion deletion)
         {
-            if (profileId <= 0) return;
             string said;
-            Ask("forget", profileId, 0, out said);
+            Ask("delete", deletion.Id, 0, out said, deletion.Name);
         }
 
         /// <summary>The id played most recently, or 0 when nothing has been.</summary>
@@ -360,7 +375,8 @@ namespace Thornswood
         /// the server's roster when it has the character and are empty when
         /// it does not; the played text, the seconds and the date are the
         /// site's count for the account, and slots is how many the menu draws (the site's
-        /// answer: two, or three for a Patreon tier or a Gamemaster). Throws
+        /// answer: two, or three for a Patreon tier or a Gamemaster), with
+        /// that tier's name beside it as tier when there is one. Throws
         /// when the file cannot be written, because a menu drawn from a stale
         /// list offers last session's spare and misses whoever was made since.
         /// </summary>
@@ -441,8 +457,10 @@ namespace Thornswood
             var sb = new StringBuilder();
             sb.Append("{\"v\":1,\"last\":").Append(last)
               .Append(",\"spare\":").Append(spare)
-              .Append(",\"slots\":").Append(slots)
-              .Append(",\"characters\":[");
+              .Append(",\"slots\":").Append(slots);
+            string tier = Tier();
+            if (tier.Length > 0) sb.Append(",\"tier\":\"").Append(Json(tier)).Append('"');
+            sb.Append(",\"characters\":[");
             bool first = true;
             // The characters in slot order, then the dead, in no slot (#1010).
             var all = Characters(rows);
@@ -480,6 +498,8 @@ namespace Thornswood
                 bool isBarred = false;
                 try { isBarred = !isDead && Roster.Barred(r.Id); } catch { isBarred = false; }
                 if (isBarred) sb.Append(",\"banned\":true");
+                if (!isGone && !isDead && !isBarred && who != null && who.Preview.Length > 0)
+                    sb.Append(",\"preview\":\"").Append(Json(who.Preview)).Append('"');
                 sb.Append("}");
             }
             sb.Append("]}");
@@ -536,6 +556,12 @@ namespace Thornswood
         static int Slots()
         {
             lock (heldGate) { return slotCount > 0 ? slotCount : 2; }
+        }
+
+        /// <summary>The Patreon tier the slots come with, or empty when the site named none.</summary>
+        static string Tier()
+        {
+            lock (heldGate) { return slotTier; }
         }
 
         /// <summary>ISO 8601 in UTC, or empty for a date that was never set.</summary>

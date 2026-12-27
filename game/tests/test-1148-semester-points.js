@@ -83,7 +83,7 @@ yes("somebody nobody taught studies nothing and is not given a school (" + lone.
   !lone.ok && /magic is not yours/.test(lone.why) && P.schoolsOf(smith).length === 0);
 yes("the pages say why: anybody else casts nothing until a master mage takes them on",
   /Anybody else casts nothing until a master mage apprentices them/.test(flat(read("docs/systems/magic.md"))) &&
-  /They do not pick schools on K/.test(flat(read("docs/systems/apprenticeship.md"))));
+  /They do not pick schools in the Esc menu/.test(flat(read("docs/systems/apprenticeship.md"))));
 
 const master = P.pickProfession(P.fresh(), "mage", ["destruction", "illusion"]).state;
 master.ranks.destruction = "master";

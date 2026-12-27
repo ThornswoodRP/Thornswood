@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Threading;
 
 namespace Thornswood
@@ -34,9 +35,9 @@ namespace Thornswood
             string upd = SteamUpdates.Report(target);
             if (upd != null) Log(upd);
             if (what != SteamUpdates.Ask) return;
-            Dispatcher.UIThread.Post(delegate
+            Dispatcher.UIThread.Post(async delegate
             {
-                try { AskToHoldSteamUpdates(); }
+                try { await AskToHoldSteamUpdates(); }
                 catch (Exception ex) { Swallow.Note("Shell.HoldSteamUpdatesOnStart, the question", ex); }
             }, DispatcherPriority.ApplicationIdle);
         }
@@ -62,7 +63,7 @@ namespace Thornswood
         /// writes it with Steam closed or asks again with Steam open. Play is
         /// never held on this.
         /// </summary>
-        static void AskToHoldSteamUpdates()
+        static async Task AskToHoldSteamUpdates()
         {
             string manifest = "";
             try { manifest = SteamUpdates.ManifestFor(OwnGame.Source(cfg)); } catch (Exception ex) { Swallow.Note("Shell.AskToHoldSteamUpdates, finding Steam's file for Skyrim", ex); }
@@ -71,7 +72,7 @@ namespace Thornswood
             // Steam closed since the start looked: nothing to close, so nothing to ask.
             if (!SteamUpdates.SteamRunning()) { Log(SteamUpdates.Hold(manifest)); return; }
 
-            if (!Ask.YesNo(SteamUpdates.Question(manifest), "Thornswood", Ask.Icon.Question))
+            if (!await Ask.YesNoAsync(SteamUpdates.Question(manifest), "Stop Steam updating Skyrim?", Ask.Icon.Question, yes: "Close Steam and change it", no: "Not now"))
             {
                 Log(SteamUpdates.NotNow + " " + SteamUpdates.How);
                 return;

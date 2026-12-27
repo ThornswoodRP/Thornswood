@@ -29,6 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -113,7 +114,7 @@ const MOVED = {};
 function server(store) {
   const sets = [];
   const rolls = { embassy: [] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -124,7 +125,7 @@ function server(store) {
       if (key === PROPERTY) { sets.push(id); }
       (store[id] = store[id] || {})[key] = JSON.stringify(value);
     }
-  };
+  });
   const ctx = {
     mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     isFinite: isFinite, parseInt: parseInt,
@@ -254,6 +255,19 @@ const COOK = person(0xff000205, 0x13746, 'cook', 'hearthcook');
   } finally {
     srv.C.stateOf = stateOf;
   }
+
+  // The menu asks for a list of ids, not thousands of refusal messages.
+  const nameOf = srv.C.nameOf;
+  const named = [];
+  srv.C.nameOf = function (key) { named.push(key); return nameOf(key); };
+  try {
+    srv.gate.recipesRefused(NONE);
+    srv.gate.recipesRefused(PLATE);
+    yes('B4: a menu skips profession name lookups even for a trained smith',
+        !named.includes('platewright') && !named.includes('edgewright'));
+    const denied = srv.gate.craftAnswer(COOK, ALL[ROW.plateAdvanced]);
+    yes('B4: a direct attempt still looks up the half by name', named.includes('platewright') && /Platewright/.test(denied.refusal));
+  } finally { srv.C.nameOf = nameOf; }
 
   // The processor time this process spent, not the wall clock: the gate runs
   // several harnesses to a core, and a wall clock there counts the time this
