@@ -195,7 +195,7 @@ if (ENTRY) {
   W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const v = W.view();
   yes('B: somebody of neither faction sees the faction\'s Legend shut, with the words and no Enter',
-    v.status === 'This place is for its factions' && v.tier === 5 && v.canEnter === false && v.enemies === ONLY);
+    v.status === 'This place is for its factions' && v.tier === 5 && v.canEnter === false && v.access === ONLY);
   const said = [];
   W.api.command(['/dungeon', 'enter', '5'], ME, 99, (p, line) => said.push(line));
   yes('B: and Enter is refused with the same words', !W.calls.length && said[0] === ONLY);
@@ -203,14 +203,14 @@ if (ENTRY) {
   M.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const m = M.view();
   yes('B: a member sees it open, and who takes it',
-    !m.status && m.canEnter !== false && /Whichever of the Volkihar Clan or the Dawnguard clears it takes it as its base\.$/.test(m.chests));
+    !m.status && m.canEnter !== false && /Whichever of the Volkihar Clan or the Dawnguard clears it takes it as its base\.$/.test(m.access));
   M.api.command(['/dungeon', 'enter'], ME, 11, () => { });
   yes('B: and goes in', M.calls.length === 1 && M.calls[0].self.desc === 'd1:Skyrim.esm');
   W.api.pressed(ME, 0xd3, 'd3:Skyrim.esm');
   const c = W.view();
   yes('B: a cleared one says whose base it is, and lets anybody to the door (its locks are the claim\'s)',
     c.status === 'This place is cleared' && c.canEnter !== false &&
-    c.enemies === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it. It is the base of the Silver Hand.');
+    c.access === 'It was cleared on the 7th of Evening Star, 4E 205. Nothing that fights is left in it. It is the base of the Silver Hand.');
 }
 
 // ===================================================================== C. the whole gamemode
@@ -355,8 +355,15 @@ if (ENTRY) {
   const short = { 'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions' };
   const roles = JSON.parse(read('bot/factions.json')).map(n => short[n] || n);
   const withFactions = tiers.places.filter(p => p.factions);
-  yes('E1 the faction rows are tier 5 only and name factions by their member roles',
-    withFactions.length >= 1 && withFactions.every(p => JSON.stringify(p.tiers) === '[5]' && p.factions.length >= 2 && p.factions.every(f => roles.indexOf(f) >= 0)));
+  // A faction row offers its Legend as tier 5. It is that alone, or (since
+  // Dustman's Cairn kept the designer's tiers, #9587) lower tiers open to
+  // everybody with the Legend a tier 5 copy of its own, the base behind it.
+  const legendOnly = p => JSON.stringify(p.tiers) === '[5]';
+  const legendCopy = p => p.tiers[p.tiers.length - 1] === 5 && p.tiers.every(t => t >= 1 && t <= 5) && !!(p.copies && p.copies['5']);
+  yes('E1 the faction rows offer the Legend as tier 5, alone or as a copy beside open tiers, and name factions by their member roles',
+    withFactions.length >= 1 && withFactions.every(p => (legendOnly(p) || legendCopy(p)) && p.factions.length >= 2 && p.factions.every(f => roles.indexOf(f) >= 0)));
+  yes('E1 Dustman\'s Cairn keeps tiers 1 to 3 open with its Legend a tier 5 copy',
+    withFactions.some(p => p.name === "Dustman's Cairn" && JSON.stringify(p.tiers) === '[1,2,3,5]' && legendCopy(p)));
   yes('E1 the short names match the bot\'s', /FACTION_SHORT = \{'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions'\}/.test(read('bot/bot_tickets.py')));
   if (RUMOURS) {
     const places = [

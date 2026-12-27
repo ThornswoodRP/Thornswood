@@ -157,6 +157,17 @@
 // plugins' headers (PluginRuleLoops.ps1) and stops on one.
 // On stdout: <plugin>\trule\tafter <old names>\tafter <new names>.
 //
+// A FRESH TAG FOR EVERY ENTRY THAT CHANGES (#10138). Vortex writes an entry's
+// reference tag on the mod it installs from it, and finds the mod for an
+// entry by that tag first. So a tag names one set of installed files, and an
+// entry this run leaves installing something else (another file, file list,
+// installer answers or patches) gets a new one, with every mod rule that
+// names it by its tag. Until then only a move did (#6449): Dev revision 6
+// took a plugin off Immersive Armors' file list and kept its tag, Vortex
+// installed the new copy beside the old one, and showed the collection as
+// incomplete because the first copy with the tag was the old one, switched off.
+// On stdout: <entry name>\tsource.tag\t<was>\t<now>.
+//
 // PLUGINS OFF THE LIST (#4603). An entry with "unlisted" names the plugins
 // the revision installs that its plugin list leaves out, so Vortex installs
 // them switched off:
@@ -503,6 +514,7 @@ function applySwaps(collection, swaps) {
   setMasters(collection, swaps);
   setMasterFlags(collection, swaps);
   setGoing(collection, swaps);
+  const installed = installedByTag(collection);
   for (const sw of swaps) {
     if (onlyContext(sw)) continue;
     if (sw.dropPlugin === true) { applyDropPlugin(collection, sw, lines); continue; }
@@ -571,7 +583,36 @@ function applySwaps(collection, swaps) {
     set(e.source, 'logicalFilename', String(sw.logicalFilename), 'source.logicalFilename');
     set(e.source, 'tag', tag, 'source.tag');
   }
+  renewTags(collection, installed, lines);
   return lines;
+}
+
+// A FRESH TAG FOR EVERY ENTRY THAT CHANGES, above: what Vortex puts in a mod's
+// folder for this entry.
+function installs(e) {
+  const s = e.source || {};
+  return JSON.stringify([s.modId, s.fileId, s.md5, e.choices, e.hashes, e.fileOverrides, e.patches]);
+}
+
+// Each tag of the revision with what its entry installs, before the swaps.
+function installedByTag(collection) {
+  const by = new Map();
+  for (const m of collection.mods) {
+    const tag = m.source && m.source.tag;
+    if (!tag) continue;
+    if (!by.has(tag)) by.set(tag, []);
+    by.get(tag).push(installs(m));
+  }
+  return by;
+}
+
+// By the tag and not by the object: an entry given a file list or a patch is
+// a new object, and one taken out moves the rest up the list.
+function renewTags(collection, installed, lines) {
+  for (const e of collection.mods.slice()) {
+    const tag = e.source && e.source.tag;
+    if (tag && installed.has(tag) && !installed.get(tag).includes(installs(e))) giveTag(collection, e, uniqueTag(collection), lines);
+  }
 }
 
 // PATCHES AND MOD RULES ON A MOVED ENTRY, above.
@@ -674,7 +715,13 @@ function applyTagRefresh(collection, modId, lines, chosenTag) {
   if (!/^[1-9][0-9]{0,8}$/.test(String(modId))) stop('An identity refresh has no valid mod number.');
   const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(modId));
   if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for mod ' + modId + ', so there is no one entry to refresh.');
-  const e = hits[0], was = e.source.tag, tag = chosenTag || uniqueTag(collection);
+  giveTag(collection, hits[0], chosenTag || uniqueTag(collection), lines);
+}
+
+// A new tag for an entry, and for every side of a mod rule that names it by
+// the old one.
+function giveTag(collection, e, tag, lines) {
+  const was = e.source.tag;
   if (typeof was !== 'string' || !was || collection.mods.some(m => m !== e && m.source && m.source.tag === was)) {
     stop(e.name + ' has no unique existing reference tag to refresh.');
   }
@@ -685,6 +732,14 @@ function applyTagRefresh(collection, modId, lines, chosenTag) {
   }
   e.source.tag = tag;
   lines.push([e.name, 'source.tag', was, tag].join('\t'));
+}
+
+// The draft entry's tag, held to be one the published revision does not use.
+function freshTag(e, who, oldTags, fresh) {
+  const tag = e.source.tag;
+  if (!/^[A-Za-z0-9_-]{10}$/.test(String(tag)) || oldTags.has(tag) || fresh.has(tag)) stop(who + ' has no fresh unique reference tag in the draft.');
+  fresh.add(tag);
+  return tag;
 }
 
 // The publisher checks the actual draft archive before publishing a repair.
@@ -700,10 +755,7 @@ function checkRefreshedTags(before, after, ids) {
     const matches = c => c.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(id));
     const old = matches(expected), next = matches(after);
     if (old.length !== 1 || next.length !== 1) stop('The tag check has no one entry for mod ' + id + '.');
-    const tag = next[0].source.tag;
-    if (!/^[A-Za-z0-9_-]{10}$/.test(String(tag)) || oldTags.has(tag) || fresh.has(tag)) stop('Mod ' + id + ' has no fresh unique reference tag in the draft.');
-    applyTagRefresh(expected, id, [], tag);
-    fresh.add(tag);
+    applyTagRefresh(expected, id, [], freshTag(next[0], 'Mod ' + id, oldTags, fresh));
   }
   // The page text is independently supplied by the page record.
   if (expected.info && after.info) {
@@ -902,14 +954,16 @@ function applyReplicate(collection, rp, lines) {
 
 // The publisher reads the draft archive before it publishes: against the
 // published revision, only the named entries may differ, and each only by its
-// file hashes in place of its FOMOD answers; the archive's other files are the
-// same (checkRepairFiles).
+// file hashes in place of its FOMOD answers and by the fresh tag that goes with
+// them; the archive's other files are the same (checkRepairFiles).
 // ids are the Nexus file ids of the entries, which a mod with two entries
 // (More Craftable Equipment) needs: its number names neither alone.
 function checkReplicated(before, after, ids) {
   if (!Array.isArray(ids) || !ids.length || new Set(ids.map(String)).size !== ids.length) stop('Say distinct file ids to check.');
   const expected = JSON.parse(JSON.stringify(before));
   if (!Array.isArray(expected.mods) || !Array.isArray(after.mods)) stop('A file hash check needs two collection mod lists.');
+  const oldTags = new Set(expected.mods.map(m => m.source && m.source.tag).filter(Boolean));
+  const fresh = new Set();
   for (const id of ids) {
     if (!/^[1-9][0-9]{0,11}$/.test(String(id))) stop('A file hash check has an invalid file id.');
     const matches = c => c.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.fileId) === String(id));
@@ -918,7 +972,9 @@ function checkReplicated(before, after, ids) {
     if (Array.isArray(old[0].hashes) && old[0].hashes.length) stop(old[0].name + ' carried file hashes already.');
     const bad = hashesProblem(old[0], next[0].hashes);
     if (bad) stop('The draft\'s file hashes for ' + old[0].name + ' have ' + bad + '.');
-    expected.mods[expected.mods.indexOf(old[0])] = replicated(old[0], next[0].hashes);
+    const entry = replicated(old[0], next[0].hashes);
+    expected.mods[expected.mods.indexOf(old[0])] = entry;
+    giveTag(expected, entry, freshTag(next[0], 'Nexus file ' + id, oldTags, fresh), []);
   }
   if (expected.info && after.info) {
     for (const key of ['summary', 'description', 'installInstructions']) {

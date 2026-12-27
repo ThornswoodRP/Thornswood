@@ -35,9 +35,13 @@
   // ours: this file does nothing at all. Unreadable: carry on, as before.
   //
   // Ours is the address in Thornswood.ini's ServerAddress line when there is
-  // one, and the game's own name below when there is not: the launcher writes
-  // that name into server-ip, never the box's address (#3690), so a server
-  // move is a DNS record and nothing here.
+  // one, and the game's own name below when there is not. Since #8908 the
+  // launcher writes the address it looked that name up to into server-ip, so
+  // the game needs no lookup of its own, with the name beside it as
+  // thornswood-name and the address it wrote as thornswood-address. A
+  // server-ip that is still that address is read as the name; one another
+  // launcher wrote over it is not. The launcher looks the name up at every
+  // Play, so a server move is still a DNS record and nothing here (#3690).
   //
   // This is the one copy (issue #485). The other plugins in game/plugins hold
   // no check of their own: this file publishes it below as
@@ -57,7 +61,11 @@
       } catch (e) { }
       let raw = fs.readFileSync('Data/Platform/Plugins/skymp5-client-settings.txt', 'utf8');
       if (raw.charCodeAt(0) === 0xFEFF) { raw = raw.slice(1); }
-      ip = String((JSON.parse(raw) || {})['server-ip'] || '').trim();
+      const doc = JSON.parse(raw) || {};
+      ip = String(doc['server-ip'] || '').trim();
+      const wrote = String(doc['thornswood-address'] || '').trim();
+      const named = String(doc['thornswood-name'] || '').trim();
+      if (ip && named && ip === wrote) { ip = named; }
     } catch (e) { return true; }
     if (ip && ours.indexOf(ip) < 0) {
       try { skyrimPlatform.printConsole('[thornswood] the client points at ' + ip + ', not this server. Every Thornswood plugin idle.'); } catch (e) { }
@@ -101,7 +109,7 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rule-tables.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
                     'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
                     'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
@@ -116,7 +124,8 @@
                     'thornswood-menu-masters.js', 'thornswood-menu-dye.js', 'thornswood-menu-claims.js',
                     'thornswood-menu-online.js', 'thornswood-menu-party.js', 'thornswood-menu-friends.js',
                     'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-world-time.js', 'thornswood-menu-world-spawns.js',
-                    'thornswood-menu-world-announce.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
+                    'thornswood-menu-world-announce.js', 'thornswood-menu-world-patrols.js',
+                    'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
                     'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
                     'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js',
@@ -938,7 +947,14 @@
   const client = (function () {
     try { return JSON.parse(readText(CLIENT_SETTINGS)) || {}; } catch (e) { return {}; }
   })();
-  const HOST = String(client['server-ip'] || '');
+  // ADDRESS is where the game connects, server-ip, which the launcher writes
+  // as the address it looked the server's name up to (#8908), so nothing here
+  // asks this PC's own lookup (DNS). HOST is the server's name, which says
+  // which server this is: the chat's secure address and the favourites key go
+  // by it. A server-ip somebody else wrote is both.
+  const ADDRESS = String(client['server-ip'] || '');
+  const HOST = (ADDRESS && client['thornswood-name'] && ADDRESS === String(client['thornswood-address'] || ''))
+    ? String(client['thornswood-name']) : ADDRESS;
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
@@ -956,7 +972,7 @@
   */
   const SERVER_PORT = Number(client['server-port']) || 7777;
   const RESOURCE_PORT = SERVER_PORT === 7777 ? 3000 : SERVER_PORT + 1;
-  const RESOURCE_URL = HOST ? 'http://' + HOST + ':' + RESOURCE_PORT : '';
+  const RESOURCE_URL = ADDRESS ? 'http://' + ADDRESS + ':' + RESOURCE_PORT : '';
 
   /*
     The token that says which profile may join the voice room.
@@ -1639,7 +1655,7 @@
     try {
       sp.storage.authGameData = { local: { profileId: id } };
       const ip = sp.storage.targetIp;
-      const host = String((typeof ip === 'string' && ip) || HOST || '');
+      const host = String((typeof ip === 'string' && ip) || ADDRESS || '');
       const port = (typeof sp.storage.targetPort === 'number' && sp.storage.targetPort) ||
                    Number(client['server-port']) || 7777;
       sp.mpClientPlugin.createClient(host, port);
@@ -1894,6 +1910,9 @@
     AFK_ACTIVE_EVERY_MS at most, so the server's own watch (the idle block in
     gamemode.js) knows somebody is there while the character stands still.
 
+    AFTER AFK_AWAY_MS with none, a small clock in the top right corner counts
+    from the last input, and the next input takes it away.
+
     AFTER AFK_MS with none, thornswood-afk.js puts up "Are you still here?"
     with its countdown and the keyboard (the 'afk' claim, so the button can be
     clicked). "I am still here" says "/afk here" and starts the 15 minutes
@@ -1911,6 +1930,7 @@
     again (relogAs).
   */
   const AFK_MS = 15 * 60000;
+  const AFK_AWAY_MS = 5 * 60000;   // idle from here on: the clock in the corner shows
   const AFK_WINDOW_S = 60;
   const AFK_SAMPLE_MS = 500;
   const AFK_ACTIVE_EVERY_MS = 120000;
@@ -1987,8 +2007,10 @@
     T.claimFocus('afk', false);
   }
 
-  // The front owns the idle clock. The browser renders its timestamp locally,
-  // so a still character needs no per-frame bridge messages.
+  // The front owns the idle clock and says when somebody is idle: since is
+  // their last input once that is AFK_AWAY_MS ago, and 0 until then, which
+  // shows nothing (#10160). The browser renders its timestamp locally, so a
+  // still character needs no per-frame bridge messages.
   function afkBadge(since) {
     const now = Date.now();
     if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
@@ -2010,7 +2032,7 @@
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
-    afkBadge(afkLastInput);
+    afkBadge(0);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -2284,7 +2306,7 @@
       afkLastInput = now;
       afkSince = true;
     }
-    afkBadge(afkLastInput);
+    afkBadge(now - afkLastInput >= AFK_AWAY_MS ? afkLastInput : 0);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
@@ -3337,6 +3359,88 @@
     }
     return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
   }
+  // #10158. The server owns the trap. This local reference draws only the
+  // mark. No placed projectile, even for a moment (#10157). A copy can be
+  // an interior or a world. In the latter, wait for the rune's own cell.
+  function createDungeonRune() {
+    const file = 'Thornswood-Content.esp';
+    let held = null, checkAt = 0;
+    function clear() {
+      const old = held;
+      held = null;
+      if (!old) return;
+      const ref = sp.ObjectReference.from(sp.Game.getFormEx(old.id));
+      if (ref && ref.getBaseObject()?.getFormID() === old.model) {
+        ref.disableNoWait(false);
+        ref.delete().catch(e => log('dungeon rune: could not remove the mark', e));
+      }
+    }
+    function draw() {
+      const now = Date.now();
+      if (now < checkAt) return;
+      checkAt = now + 200;
+      const view = sp.storage.thornswoodDungeonRune;
+      const v = view && now - view.seen < 2000 && view.value;
+      if (!v || !v.room || !sp.mpClientPlugin.isConnected()) { clear(); return; }
+      const pc = sp.Game.getPlayer();
+      const cell = pc && pc.getParentCell();
+      const world = cell && !cell.isInterior() ? pc.getWorldSpace() : null;
+      const at = world || cell;
+      const room = sp.Game.getFormFromFile(v.room, file);
+      if (!at || !room || at.getFormID() !== room.getFormID() ||
+          !cell.isAttached() || !pc.is3DLoaded() || sp.Ui.isMenuOpen('Loading Menu')) {
+        clear();
+        return;
+      }
+      const [x, y, z] = v.xyz;
+      const dx = pc.getPositionX() - x, dy = pc.getPositionY() - y, dz = pc.getPositionZ() - z;
+      if (Math.hypot(dx, dy, dz) > 1800 ||
+          (world && (Math.floor(pc.getPositionX() / 4096) !== Math.floor(x / 4096) ||
+                     Math.floor(pc.getPositionY() / 4096) !== Math.floor(y / 4096)))) {
+        clear();
+        return;
+      }
+      if (held && held.room === v.room) {
+        const same = sp.ObjectReference.from(sp.Game.getFormEx(held.id));
+        if (same && same.getBaseObject()?.getFormID() === held.model) {
+          // The stock art includes a Havok box. Only the server tests steps.
+          if (!held.quiet && same.is3DLoaded()) {
+            sp.setCollision(held.id, false);
+            held.quiet = true;
+          }
+          return;
+        }
+      }
+      clear();
+      const base = sp.Game.getFormFromFile(v.model, file);
+      if (!base || base.getType() !== 34 /* STAT */) return;
+      const ref = pc.placeAtMe(base, 1, false, true);
+      if (!ref) return;
+      const mark = { id: ref.getFormID(), room: v.room, model: base.getFormID(), quiet: false };
+      held = mark;
+      try {
+        sp.TESModPlatform.moveRefrToPosition(ref, cell, world, x, y, z, ...v.angles);
+      } catch (e) {
+        clear();
+        throw e;
+      }
+      // A delayed native call must not turn a mark back on after the blast.
+      Promise.resolve(ref.setScale(v.scale)).then(() => {
+        if (held !== mark) return;
+        if (sp.storage.thornswoodDungeonRune?.value?.room !== mark.room) { clear(); return; }
+        const same = sp.ObjectReference.from(sp.Game.getFormEx(mark.id));
+        if (same && same.getBaseObject()?.getFormID() === mark.model) same.enableNoWait(false);
+      }).catch(e => {
+        if (held === mark) clear();
+        log('dungeon rune: could not show the mark', e);
+      });
+    }
+    return { clear, draw };
+  }
+  const dungeonRune = createDungeonRune();
+  sp.on('update', guard('dungeon rune', dungeonRune.draw));
+  sp.on('preLoadGame', guard('dungeon rune before load', dungeonRune.clear));
+
   const localTorchbugs = createLocalTorchbugGate();
   T.localCritterGate = localTorchbugs;
   T.localCritterClass = guard('torchbug class', value => localTorchbugs.setClass(value));
@@ -4572,20 +4676,43 @@
   function previewLightRef(light) {
     return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
   }
+  function previewLightBase() { return sp.Game.getFormFromFile(0x803, 'RaceMenu.esp'); }
+  /*
+    Puts light, made switched off, at the height of the person's head and that
+    far ahead of them (behind them below 0), on this machine alone. light.id is
+    its reference: SkyrimPlatform's Papyrus wrappers belong to the current
+    update, so placed and failed are called in one of their own and look it up
+    again. The You page's picture stands in two of these (portraitLights).
+  */
+  function placePreviewLight(light, player, base, ahead, placed, failed) {
+    const ref = player.placeAtMe(base, 1, false, true);
+    if (!ref) { return false; }
+    light.id = ref.getFormID();
+    const heading = player.getAngleZ() * Math.PI / 180;
+    try {
+      void ref.moveTo(player, ahead * Math.sin(heading), ahead * Math.cos(heading), player.getHeight(), false).then(
+        () => sp.once('update', guard('preview light placed', placed)),
+        e => sp.once('update', guard('preview light placement failed', () => failed(e))),
+      );
+    } catch (e) { failed(e); }
+    return true;
+  }
+  function deletePreviewLight(light) {
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete a preview light:', e));
+  }
   function clearPreviewLight() {
     const light = previewLight;
     previewLight = null;
     previewLightWanted = true;
-    if (!light || !light.owned) { return; }
-    const ref = previewLightRef(light);
-    if (!ref) { return; }
-    ref.disableNoWait(false);
-    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+    if (light && light.owned) { deletePreviewLight(light); }
   }
 
   function startPreviewLight() {
     const player = sp.Game.getPlayer();
-    const base = sp.Game.getFormFromFile(0x803, 'RaceMenu.esp');
+    const base = previewLightBase();
     if (!player || !base) { return; }
     // The initialized event comes after the menu opens. Reuse the stock
     // light if RaceMenu already made one, and leave ownership with its script.
@@ -4609,28 +4736,18 @@
       if (!previewLightWanted) { existing.disableNoWait(false); }
       return;
     }
-    const ref = player.placeAtMe(base, 1, false, true);
-    if (!ref) { return; }
-    // SkyrimPlatform's Papyrus wrappers belong to the current update.
-    const light = { id: ref.getFormID(), owned: true, ready: false };
+    const light = { id: 0, owned: true, ready: false };
     previewLight = light;
-    const heading = player.getAngleZ() * Math.PI / 180;
-    const onMoveFailed = e => {
+    if (!placePreviewLight(light, player, base, 60, () => {
+      if (previewLight !== light || !raceMenuOpen()) { return; }
+      const placed = previewLightRef(light);
+      if (!placed) { previewLight = null; return; }
+      light.ready = true;
+      if (previewLightWanted) { placed.enableNoWait(false); }
+    }, e => {
       if (previewLight === light) { clearPreviewLight(); }
       log('could not position the RaceMenu preview light:', e);
-    };
-    try {
-      void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
-        () => sp.once('update', guard('race menu preview light placed', () => {
-          if (previewLight !== light || !raceMenuOpen()) { return; }
-          const placed = previewLightRef(light);
-          if (!placed) { previewLight = null; return; }
-          light.ready = true;
-          if (previewLightWanted) { placed.enableNoWait(false); }
-        })),
-        e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
-      );
-    } catch (e) { onMoveFailed(e); }
+    })) { previewLight = null; }
   }
 
   sp.on('modEvent', guard('race menu preview light', e => {
@@ -8426,15 +8543,22 @@
     for (const key in tags) {
       if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
       const id = Number(key);
-      const ac = sp.Actor.from(sp.Game.getFormEx(id));
+      // Name tags carry server ids. As for the voice mark, read the
+      // copy actually drawn here, or there is no movement to measure.
+      const ref = localRef(id);
+      if (!ref) { continue; }
+      const ac = sp.Actor.from(ref);
       if (!ac) { continue; }
       const hex = id.toString(16);
       seen[hex] = true;
       const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
       const was = floatLast[hex];
-      floatLast[hex] = at;
-      if (!was) { continue; }
-      const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
+      const localId = ac.getFormID();
+      floatLast[hex] = { localId, at };
+      // A teleport can replace the copy between samples. It did not
+      // glide from the old copy's last spot to the new one's first.
+      if (!was || was.localId !== localId) { delete floatSaid[hex]; continue; }
+      const moved = Math.hypot(at[0] - was.at[0], at[1] - was.at[1], at[2] - was.at[2]);
       if (!(moved > 100)) { continue; }
       const speedRead = readFloat(ac, 'Speed');
       const speed = speedRead.value;
@@ -8584,11 +8708,8 @@
     a small table and no calls at all.
   */
   sp.on('update', guard('name tags', () => {
-    const tags = nameTags();
-    if (!tags) {
-      clearCharacterNumberTags();
-      return;
-    }
+    // No list yet means nobody else has been drawn. Your own name still can be.
+    const tags = nameTags() || {};
     const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
@@ -8625,6 +8746,17 @@
         }
       }
       tagWrote[hex] = { id: textId, colour: colour };
+    }
+    /*
+      YOUR OWN NUMBER, UNDER YOUR OWN NAME (#10240). Your own name is not in the
+      table above (ownNameTag.ts in the engine fork says why), so the loop
+      never reached it and it stood with no number. The client says here which
+      text it is for as long as it draws it: the number comes and goes with it.
+    */
+    const ownText = globalThis.__thornswoodOwnNameText;
+    if (ownText && PROFILE > 0) {
+      seen.self = true;
+      drawCharacterNumberTag('self', ownText, PROFILE);
     }
     // A tag the client threw away is forgotten, so its next one is new.
     for (const hex in tagWrote) {
@@ -10229,6 +10361,43 @@
   let portraitStatus = '';
   let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
   let portraitKept = false;    // the picture of this opening is on this machine
+  let portraitLights = null;   // while the character is live: one before them and one behind, { id, on, gone }
+  /*
+    A light of their own, so they show at night and in a cave as they do by
+    day. One before them and one behind, since dragging walks the camera around
+    them. The race menu's light, on this machine alone (placePreviewLight).
+  */
+  function lightPortrait() {
+    const player = sp.Game.getPlayer(), base = previewLightBase();
+    portraitLights = [];
+    if (!player || !base) { return; }
+    const lights = portraitLights;
+    for (const ahead of [60, -60]) {
+      const light = { id: 0, on: false, gone: false };
+      if (!placePreviewLight(light, player, base, ahead, () => {
+        if (portraitLights !== lights) { return; }
+        const placed = previewLightRef(light);
+        if (placed) { placed.enableNoWait(false); light.on = true; } else { light.gone = true; }
+      }, e => {
+        light.gone = true;
+        if (portraitLights === lights) { deletePreviewLight(light); }
+        log('could not position a light of the character portrait:', e);
+      })) { continue; }
+      lights.push(light);
+    }
+  }
+  function darkenPortrait() {
+    const lights = portraitLights;
+    portraitLights = null;
+    if (lights) { lights.forEach(light => { if (!light.gone) { deletePreviewLight(light); } }); }
+  }
+  /* Whether every light that could be placed is lit, for the picture that is kept. */
+  function portraitLit() {
+    return portraitLights.every(light => {
+      const ref = light.on && !light.gone && previewLightRef(light);
+      return light.gone || !!ref && !ref.isDisabled();
+    });
+  }
   /* The picture kept from the last time, to the page: nothing here until the first one is. */
   function sendPortraitPicture(profile) {
     let picture = null;
@@ -10278,6 +10447,7 @@
       return;
     }
     if(!portraitProfile){
+      darkenPortrait();
       if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
       return;
     }
@@ -10290,10 +10460,13 @@
       portraitNative=false;state='unavailable';
     }
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
-    // Kept once an opening, facing the camera; the engine answers true once they stand in the hole.
-    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI)portraitKept=sp.saveCharacterPortrait(portraitProfile);
+    if(state!=='live')darkenPortrait();
+    else if(!portraitLights)lightPortrait();
+    // Kept once an opening, facing the camera and lit; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
-  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  // The old world owns the lights, and this event has no VM to take them away with.
+  sp.on('preLoadGame',guard('portrait before load',()=>{portraitLights=null;stopPortrait();}));
   sp.on('loadGame',guard('portrait after load',stopPortrait));
   sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
   // <<< character portrait: end <<<
@@ -10585,7 +10758,6 @@
   let rideDriverServerId = 0;
   let rideServerDriver = 0;
   let rideResponseAt = 0;
-  let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
@@ -10613,7 +10785,6 @@
   }
 
   function rideInReach() {
-    if (rideControl) return true;
     if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
@@ -10734,7 +10905,6 @@
       if (serverId) { hex = serverId.toString(16); }
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
-    rideControl = false;
     rideServerDriver = 0;
     rideDriver = localId;
     rideDriverServerId = parseInt(hex,16) >>> 0;
@@ -11927,9 +12097,7 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
     if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
-      rideControl = false;
       rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
       rideResponseAt = Date.now();
       say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));

@@ -149,13 +149,16 @@ namespace Thornswood
             if (!Equals(ToolTip.GetTip(action), tip)) ToolTip.SetTip(action, tip);
         }
 
+        /// <summary>What a row's button does for its issue. ActOnIssue does what this says.</summary>
         static string IssueAction(Issue issue)
         {
             if (issue.Kind == IssueKind.Steam) return "Open Steam";
             if (issue.Fixable && !triedByFix.Contains(FixKey(issue))) return "Fix";
             if (issue.Kind == IssueKind.UpdateCheck) return "Check now";
-            if (!issue.Fixable && issue.FileMissing && issue.Kind == IssueKind.Plugins && (issue.WhatWill ?? "").Contains("Vortex"))
-                return "Open collection";
+            // What is put right in Vortex, once Fix has nothing left to do for
+            // it (Issue.InVortex). Mods that come from the launcher's own
+            // Mod Organizer 2 are put right by its install instead.
+            if (issue.InVortex) return OwnGame.FromMods ? "Open collection" : "Open Vortex";
             return "What to do";
         }
 
@@ -167,6 +170,7 @@ namespace Thornswood
                 case "Open Steam": OpenSteam(); break;
                 case "Fix": RunFix(); break;
                 case "Check now": CheckUpdatesBackground(true); break;
+                case "Open Vortex":
                 case "Open collection": OpenCollection(); break;
                 default: Ask.Tell(Says(issue), "What to do", Ask.Icon.Info); break;
             }

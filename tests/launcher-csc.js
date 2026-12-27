@@ -169,6 +169,10 @@ function build(opts) {
     '    <SelfContained>false</SelfContained>',
     '    <GenerateDocumentationFile>false</GenerateDocumentationFile>',
     '    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>',
+    // No question to git about the checkout (#5292), as tests\Launcher-Csc.ps1
+    // says: the SDK's Source Link would read .git/info/exclude, and the gate
+    // map runs a harness that does on Windows for every change.
+    '    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>',
     ...(opts.main ? ['    <StartupObject>' + esc(opts.main) + '</StartupObject>'] : []),
     ...Object.keys(opts.properties || {}).sort(byOrdinal).map((n) => {
       if (!/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(n)) throw new Error('launcher-csc build: ' + n + ' is not a name MSBuild takes for a property.');
@@ -273,6 +277,7 @@ function buildProject() {
       '-p:BaseIntermediateOutputPath=' + path.join(work, 'obj') + path.sep,
       '-p:BaseOutputPath=' + path.join(work, 'out') + path.sep,
       '-p:CreateHardLinksForCopyLocalIfPossible=' + !onWindows,
+      '-p:EnableSourceControlManagerQueries=false',
       '-nologo', '-v:q', '-clp:NoSummary;ErrorsOnly', '--disable-build-servers'], { encoding: 'utf8' });
     if (r.status !== 0 || !fs.existsSync(path.join(bin, 'Thornswood.dll'))) {
       throw new Error('launcher-csc buildProject: the .NET SDK refused launcher/app/Thornswood.csproj:\n' + ((r.stdout || '') + (r.stderr || '')).trim());

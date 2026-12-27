@@ -15,7 +15,7 @@
   fields.forEach(function (f) { known[f[0]] = f; });
   var commandKeys = {
     '/give':'items','/spawn':'world','/spawnat':'world','/despawn':'world','/killall':'world',
-    '/tp':'movement','/goto':'movement','/to':'movement','/tpto':'movement','/bring':'movement','/where':'movement',
+    '/testroom':'movement','/tp':'movement','/goto':'movement','/to':'movement','/tpto':'movement','/bring':'movement','/where':'movement',
     '/freeze':'movement','/unfreeze':'movement','/fly':'movement','/phase':'movement','/godmode':'movement',
     '/invisible':'visibility','/spectate':'visibility','/kick':'kick','/watchtrade':'trade',
     '/ban':'ban','/unban':'ban','/banaccount':'ban','/unbanaccount':'ban','/pk':'ban','/unpk':'ban',

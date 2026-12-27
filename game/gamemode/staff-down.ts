@@ -149,7 +149,7 @@
     var by = nameOfActor(killerId);
     var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
     var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
-               'Who is down, on the Office tab of the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
+               'Who is down, under Staff in the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
                'Silence is the temple in ' + mins + '.';
     var downed = profileOf(actorId), killer = profileOf(killerId);
     var all = online();
@@ -192,7 +192,7 @@
     if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
     var name = nameOfActor(them);
     if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
-      tell(pid, 'Who is down, on the Office tab of the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
+      tell(pid, 'Who is down, under Staff in the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
                 'clock. Nothing changed.');
       return true;
     }

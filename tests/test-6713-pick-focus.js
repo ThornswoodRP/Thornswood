@@ -97,7 +97,7 @@ function world() {
     Ui: { isMenuOpen: (n) => !!G.menus[n] },
     Utility: { isInMenuMode: () => false },
     Input: { getNumKeysPressed: () => 0 },
-    storage: {},
+    storage: require('./fixtures/engine-storage')(),
   };
   const T = { js: () => { } };
   const ctx = {

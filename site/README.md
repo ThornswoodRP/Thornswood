@@ -41,6 +41,14 @@ later metadata save fails. A successful retry that only removes the file's
 listing has its own action. A refused write or unchanged retry adds no
 success record.
 
+A row in the hub's Inbox is `new`, `taken` (somebody in the game has it) or
+`closed`, which the hub shows on its Done tab (#10140). Staff press Done, or
+the row is done by itself when what it follows closes: a ticket's Discord
+thread (`thread`) or a problem's issue on the board (`issue`). It moves only
+when that opens or closes, so a row staff put back stays new. Not doing
+deletes the row. A line about the Member role is a record and is closed from
+the start.
+
 | Route | Method | Asked by |
 | --- | --- | --- |
 | `/api/play/join` | POST | the launcher, before every launch (`launcher\app\Discord.cs`) |
@@ -65,6 +73,7 @@ success record.
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
 | `/api/support/launcher` | POST | nothing in the repo asks it now. The launcher and installer will send an explicit, reviewed diagnostic with a signed Discord session or Authorization Ticket header; accepts `consent`, `subject` and `details`, returns the private saved ticket id |
 | `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
+| `/api/inbox/follow` | POST | the Discord bot, with its key in the same header, to say which inbox rows' tickets or issues opened or closed: `{changes:[{id,open,thread?,issue?}]}`, 500 at most (`bot\bot_inbox.py`, #10140) |
 | `/api/public` | GET | the front page and the launchers, for the news and the files; the Discord bot, for the open switch and the hints and lore lines it shows as its status, from `data\site\lines.md` (#3147, `bot\bot_ticket_panels.py`) |
 | `/api/report/game`, `/dev/api/report/game` | POST | each game server, with the bot's key in a header, when somebody types /helpme or /report; the row goes into the inbox and the bot says it in the staff channel (`game\gamemode.js`, the asking staff block) |
 | `/api/play/who` | POST | nothing in the repo asks it now. It says who a ticket belongs to and writes nothing, which makes it the one to try by hand |
@@ -224,10 +233,16 @@ site only when one of them changed, and `-Site` also sends the public pages. A
 plain deploy never overwrites a
 document somebody has typed into on the site; `-Docs` and
 `-SeedDocs` do, after a `.bak` of each. The
-public Known Issues page (`/known`) and the roadmap (`/roadmap`) are not
-boards: the bot writes both from the issue board into `data\from-bot\lists.json`,
-which the site makes and reads (#3140; bot/README.md, "The site's known
-issues and roadmap"). `-Password` asks for the new member
+public Known Issues page (`/known`) is not a board: the bot writes it from
+the issue board into `data\from-bot\lists.json`, which the site makes and
+reads (#3140; bot/README.md, "The site's known issues"). The roadmap
+(`/roadmap`) is the team's own list (#10150): what is worked on now and what
+comes later, in the order it is planned. It is written in
+`data\site\roadmap.md`, a numbered list under each heading with the name in
+bold, the kind of work it is in italics and a few words about it, and an admin changes it at once on the
+hub's Roadmap page, which keeps its list in `data\roadmap.json`. The page
+shows whichever was changed last (`lib\roadmap.js`), so a change to the file
+starts from the list on the page, `md` in `/api/page/roadmap`. `-Password` asks for the new member
 password without showing it, never typed on the command line, where the
 shell's history would keep it. `-Password` reads the `config.json`
 on the VPS, changes the member password in it and keeps every other setting.

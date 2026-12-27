@@ -140,10 +140,10 @@ names the ones in the first table, and the others come with them.
 |---|---|---|---|---|
 | Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 10.0.15 | The .NET class libraries, compiled into the exe | MIT, the package's `LICENSE.TXT` | `5766f5e49e1061c8eec9222ad09cd68be2794fd562a4b79663db6ae8751660a7` |
 | runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.15 | The Native AOT compiler and the runtime it links into the exe (the garbage collector, threads, exceptions) | MIT | `bd00ed65980895f3503c7f21cd9aaa9d8412e195860a34800001fec2a7d25b04` |
-| System.Security.Cryptography.ProtectedData | 11.0.0 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `2645d1106c62c9fb0147e8b9ec7472689aa7a804c5e6560d957dacf31f5bb37e` |
-| Avalonia | 12.2.0 | The window, its controls and the compiled markup | MIT | `96fa028b631d1fc9f64933be2c1995ff0c2407ddffd0e115ab4e7760d9b377bf` |
-| Avalonia.Desktop | 12.2.0 | Picks the Windows platform at start | MIT | `381805cba27ff17fd0632f8f12e3628601cbe7696f614cc2be8af0433bf7f7fc` |
-| Avalonia.Themes.Fluent | 12.2.0 | The controls' base look (App.axaml) | MIT | `f4f2d7554ba3c45858d3a5d7ce1e3bcd1bf5820a475983b9b52f2fcf11c3aa15` |
+| System.Security.Cryptography.ProtectedData | 11.0.1 | DPAPI, for the keys the launcher keeps on the PC (Secrets.cs); part of the framework on .NET Framework | MIT | `0048f4590d6b83d5ba844bbfb70f0debb58816b9e9d1d674e68c0cd9e088059f` |
+| Avalonia | 12.2.1 | The window, its controls and the compiled markup | MIT | `5eafe18d86b8577ee23d9e5b12cb91dc205c07d80cf0df2d07400270cae3847e` |
+| Avalonia.Desktop | 12.2.1 | Picks the Windows platform at start | MIT | `c2a035d193b391188a8b3b3a1d941059826af2e00f9a1f22d561612db44f3f87` |
+| Avalonia.Themes.Fluent | 12.2.1 | The controls' base look (App.axaml) | MIT | `36373679b4543bdec20a9059193755bd58d5986c514810e13077461d899e097a` |
 | Avalonia.Controls.WebView | 12.1.2 | Gallery video playback on demand using the installed Windows WebView2 Runtime | [MIT](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/blob/3df9183123403dfb0d079f876bed03f8c8c78353/LICENSE) | `4a6f722decc41a68174239e08f97583dbeaadd1413c517be74853ac3ddb86fce` |
 | Velopack | 1.2.161 | The install's hand over at the first start, the update check, download and apply (Velo*.cs) | MIT | `d57275692b299751a12ee3e18283b5f7fe3e55339f96b1623345da095dc484ed` |
 
@@ -151,14 +151,14 @@ Brought in by those:
 
 | Package | Version | What it is | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
-| Avalonia.Win32 | 12.2.0 | Avalonia on Windows | MIT | `9a537aa56e12a33b794d8d90eac2e265b8a550e8a96db147370a8e59e035dc09` |
-| Avalonia.Skia | 12.2.0 | Avalonia's drawing, on Skia | MIT | `9504320faee2cb384ed9bd7829df266e2eda15f75d6b7f417c90cd40a54a308a` |
-| Avalonia.HarfBuzz | 12.2.0 | Avalonia's text shaping, on HarfBuzz | MIT | `e7bbe69d823cc810574ae696ff00cee5b2228109e8685f32627433783c7970fa` |
-| Avalonia.Remote.Protocol | 12.2.0 | Avalonia's designer protocol, which Avalonia names; the launcher never opens it | MIT | `75157323a54fba079474d4aac70e19f162f9c6020ea673e44fd7a7c68af22f53` |
-| Avalonia.FreeDesktop | 12.2.0 | Avalonia on Linux desktops, which Avalonia.Desktop names; the launcher runs on Windows only | MIT | `24a831bfe5595f152bbce01d490bd274dc1754df9e8c58a89cd10ce28e960b32` |
-| Avalonia.FreeDesktop.AtSpi | 12.2.0 | Accessibility on Linux, the same | MIT | `1ea8f162047ccc7222e73459dbdbaf493c743a7d6b0347d1df07151c3f96c118` |
-| Avalonia.X11 | 12.2.0 | Avalonia on X11, the same | MIT | `d4f5ea0f77ff7a2b1e5e25cc425052dc70782c4cff62b29706ab4fda3d47b9f4` |
-| Avalonia.Native | 12.2.0 | Avalonia on macOS, the same | MIT | `cde8dff7b0370af19a7f3232c7ba3e085487b977a97db952ff32dfb74259c8fe` |
+| Avalonia.Win32 | 12.2.1 | Avalonia on Windows | MIT | `ac62b49751fec9808491bf7a56aaed8b767911bea2d77301e7f2bfed99ce6699` |
+| Avalonia.Skia | 12.2.1 | Avalonia's drawing, on Skia | MIT | `f2d073253c67f76ebbc4cee7490e2b0644ac76d8a4808e92b17ec5bc027baf30` |
+| Avalonia.HarfBuzz | 12.2.1 | Avalonia's text shaping, on HarfBuzz | MIT | `3aa6fef22b6c77b1b0b1aa7e97db1864615d6259bee55acb44943cfbf6af0a26` |
+| Avalonia.Remote.Protocol | 12.2.1 | Avalonia's designer protocol, which Avalonia names; the launcher never opens it | MIT | `af26e8857d6bb130f81c9d84f9a8f1ccb46aaeea736c68694334535171384281` |
+| Avalonia.FreeDesktop | 12.2.1 | Avalonia on Linux desktops, which Avalonia.Desktop names; the launcher runs on Windows only | MIT | `184e8c111431d05d19a4c3e95f009d3ee9ae1cbc901eff47e486598e4cbaddb4` |
+| Avalonia.FreeDesktop.AtSpi | 12.2.1 | Accessibility on Linux, the same | MIT | `5dfbedf28b576ff0fbc76eea375639d4f539eca9d22cbf39e480eb39f82cc25c` |
+| Avalonia.X11 | 12.2.1 | Avalonia on X11, the same | MIT | `310560ab67a9adfd79753c1e2732a5e12925e61db8a0d25e0463c10977cd5c31` |
+| Avalonia.Native | 12.2.1 | Avalonia on macOS, the same | MIT | `b2e80fdfa1e56b51b0871a9e0d6b530007814a644e79a697d13905d25c83346a` |
 | Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | ANGLE, OpenGL ES on Direct3D, which Avalonia draws through on Windows (`av_libglesv2.dll`) | ANGLE's three-clause BSD licence, the package's `LICENSE` file | `76d67901097e9173d155efc4c2b7d2c8e3122f2c2e0415028eb0c88478a386f9` |
 | SkiaSharp | 3.119.4 | Skia for .NET: Avalonia's drawing, the header strip's WebP frames (Art.cs) and the gallery's smaller copies (Gallery.cs) | MIT | `e32a449d31945c0b9d169eb5bc676e1e3f589aab69888e49d703fdc1c384c176` |
 | SkiaSharp.NativeAssets.Win32 | 3.119.4 | Skia itself, built for Windows (`libSkiaSharp.dll`) | MIT, with Skia's three-clause BSD licence and the others in its `THIRD-PARTY-NOTICES.txt` | `5a5698b1b4e1fdc9ffe9868df6874db5fa69f21a4de76ba71a01a542e9b43391` |
@@ -206,12 +206,12 @@ The sources from the packages’ nuspec files:
 
 - .NET (the runtime packages), by Microsoft and the .NET Foundation:
   https://github.com/dotnet/dotnet at commit `8e0f8ed2` (in full,
-  `8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`). ProtectedData 11.0.0 is from
-  the same repository at commit `297acf93` (in full,
-  `297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f`).
-- Avalonia (every Avalonia package at 12.2.0), by the AvaloniaUI project:
-  https://github.com/AvaloniaUI/Avalonia at commit `5d9e6d1b` (in full,
-  `5d9e6d1b0e87337f74f233bead580db186412357`). Its ANGLE build:
+  `8e0f8ed2312954727f8919d7d1c2f78b483b4ee7`). ProtectedData 11.0.1 is from
+  the same repository at commit `d203efbc` (in full,
+  `d203efbcc95e6e682202de9bfe890a1bfd20a3f9`).
+- Avalonia (every Avalonia package at 12.2.1), by the AvaloniaUI project:
+  https://github.com/AvaloniaUI/Avalonia at commit `f82550b9` (in full,
+  `f82550b9cd828c89a362de308cf57e433b6f147f`). Its ANGLE build:
   https://github.com/AvaloniaUI/angle at commit `1c898059` (in full,
   `1c89805903c1482166356d3b950d474973180e61`).
 - SkiaSharp 3.119.4, by Microsoft: https://github.com/mono/SkiaSharp at
@@ -267,8 +267,8 @@ needs no WebView2 Runtime on the machine.
 | Package | Version | What voice uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
 | Concentus | 2.2.3 | Opus, the voice codec, written in C# | Opus's three-clause BSD licence, the package's `LICENSE` file | `48a1a1201fac2d277c3bb7f2c1be360b4183b8cc02b9d0c99bda6a93b6492907` |
-| SharpSRTP | 0.6.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `e90c6b2649ed71f6e0f09c6ee62bb7e4b9c260b187133af06a70f8bf5d42fc28` |
-| SharpDTLS | 0.0.2 | A DTLS dependency of SharpSRTP | MIT | `b257e9af8939e7ce7175b8aa2b79d564df28c4b2f78ec7fec87b49b24e867a68` |
+| SharpSRTP | 0.7.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `88c16e007d5c05245db14b5b9f9ff3a3ecb1d531e09cce5181da807ce46d15cb` |
+| SharpDTLS | 0.1.0 | A DTLS dependency of SharpSRTP | MIT | `4e4e3a5b77d2216ca7867547dc3b2445e54a69f49ed3e330855284ad4b6cd23a` |
 | BouncyCastle.Cryptography | 2.7.0 | The DTLS and cipher code SharpSRTP is built on | MIT | `f091ffccab4d03993e660bace277659a79dee0972f54d7f1f4bd46d680966241` |
 
 The build takes these assemblies out of them:
@@ -276,8 +276,8 @@ The build takes these assemblies out of them:
 | File | Where it sits in the package | sha256 |
 |---|---|---|
 | `Concentus.dll` | `lib\net8.0` | `67e934432758c6418de02463cd2a582f788efd460f2aaa60d5ee08c706fd7915` |
-| `SharpSRTP.dll` | `lib\net10.0` | `5bed555309453dccec0398b7499f3bc158001d2fe515d556ab06aa2ccfe040e5` |
-| `SharpDTLS.dll` | `lib\net10.0` | `8d93adf1c2d00d53b89a4c6b502ee8b309d283c4f31a955d9d2994f55e8bcb87` |
+| `SharpSRTP.dll` | `lib\net10.0` | `8d1b178c974fa8d87cc8279959df2fc25597990e21849100a2061cae58d91035` |
+| `SharpDTLS.dll` | `lib\net10.0` | `728aefb370d7e4d688d7680f6ba6a1dd3582df277a8b1bb0e42d44a9f422b35c` |
 | `BouncyCastle.Cryptography.dll` | `lib\net6.0` | `ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5` |
 
 The sources from the packages’ nuspec files:
@@ -290,9 +290,9 @@ The sources from the packages’ nuspec files:
   `VoicePeer.cs` and `VoiceSession.cs` turn off Concentus's search for a
   native Opus on the machine, so the launcher runs no Opus but this one.
 - SharpSRTP, by Lukas Volf: https://github.com/jimm98y/SharpSRTP at commit
-  `4a7015bc` (in full, `4a7015bc8b1fa198bf0f25a4f46651d0022af899`).
+  `342c74c9` (in full, `342c74c95b6d1b6e4d087057adde783a4f7c9e7d`).
 - SharpDTLS, by Lukas Volf: https://github.com/jimm98y/SharpDTLS at commit
-  `2d9ce3c5` (in full, `2d9ce3c5a849f3d79fdce5545a31af9c6a996e58`).
+  `d99c5bf7` (in full, `d99c5bf78abe47057dc639df72e1c980ec142a9a`).
 - BouncyCastle.Cryptography, by the Legion of the Bouncy Castle:
   https://github.com/bcgit/bc-csharp at commit `4007498b` (in full,
   `4007498b13582d90ee1eda5d9920c324428b98b3`). SharpSRTP and SharpDTLS require
@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `bf0a71d9` (in full, `bf0a71d97b41ab52ea9d35717b95f1dd2e5476da`). That
+commit `4520f2dc` (in full, `4520f2dc8ced4e1b297163fe61aaed91a8d5f577`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...bf0a71d9.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...4520f2dc.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -711,11 +711,11 @@ and the fonts, sounds and pictures beside it from the fork's `skymp5-front`
 at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
-67 files, 8,672,783 bytes, from commit
-`bf0a71d9`, the commit the client record names.
-Its build.js is 2,441,338
+67 files, 8,672,722 bytes, from commit
+`4520f2dc`, the commit the client record names.
+Its build.js is 2,441,277
 bytes, sha256
-`aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b`, and every
+`57ab3d6a699024565bfff8e6e5694feed2a336b300244f744da76037ee512663`, and every
 <!-- /engine-pin:front -->
 font in it is one the record names. From `b21c4eb9` to `befb8364` the one
 change in what webpack builds is fork pull request 41: Big Shoulders in
@@ -1593,16 +1593,16 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `bf0a71d97b41ab52ea9d35717b95f1dd2e5476da` on the public fork. The
+  name `4520f2dc8ced4e1b297163fe61aaed91a8d5f577` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...bf0a71d9. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...4520f2dc. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `04c56cf61df925b9df7c6bdf57ca551d5be93d3314d2d1e37427f0f4402bdfb1`, built
-  2026-12-23T15:26:58Z. This is the recorded next release, not a deployment
-  claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
+  is `32c3ddc22e068cb5da9eba64761694638f936d435ec4afa3b3c7d2e9221ccdec`, built
+  2026-12-27T02:14:39Z. This is the recorded next release, not a deployment
+  claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
   out.
   <!-- /engine-pin:servers -->
   It goes to the dev server (Publish-Server -Channel dev) and to the dev
@@ -1679,11 +1679,11 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/bf0a71d97b41ab52ea9d35717b95f1dd2e5476da
+https://github.com/ThornswoodRP/skymp/tree/4520f2dc8ced4e1b297163fe61aaed91a8d5f577
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b
+https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch
@@ -1882,7 +1882,7 @@ redistributed to you under the same terms of the general Opus license dictated a
 ## SharpSRTP licence
 
 The text of `LICENSE` in https://github.com/jimm98y/SharpSRTP at commit
-`4a7015bc`, the commit SharpSRTP 0.6.0's nuspec names.
+`342c74c9`, the commit SharpSRTP 0.7.0's nuspec names.
 
 ```
 MIT License
@@ -1910,7 +1910,8 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The text of `LICENSE` in https://github.com/jimm98y/SharpDTLS at commit
+`d99c5bf7`, the commit SharpDTLS 0.1.0's nuspec names.
 
 ```text
 MIT License
@@ -2138,7 +2139,7 @@ SOFTWARE.
 
 ## Avalonia licence
 
-The text of `licence.md` in https://github.com/AvaloniaUI/Avalonia at commit `5d9e6d1b`, the commit every Avalonia 12.2.0 package names.
+The text of `licence.md` in https://github.com/AvaloniaUI/Avalonia at commit `f82550b9`, the commit every Avalonia 12.2.1 package names.
 
 ```
 The MIT License (MIT)
