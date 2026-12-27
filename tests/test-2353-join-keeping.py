@@ -103,7 +103,10 @@ empty = {'902': {'last': 3, 'members': {'9': 3}}}
 joins_age(empty, NOW, {'902': {'9'}})
 yes('a server with nobody gone gets no left field at all', 'left' not in empty['902'])
 
-watch = lift('watch_join_numbers')
+wrapper = lift('watch_join_numbers')
+yes('the watch awaits the indexed welcome cleanup loop',
+    'await _watch_indexed_welcomes()' in wrapper)
+watch = lift('_watch_indexed_welcomes')
 yes('the hourly watch marks only servers whose member list is whole',
     'gd.chunked' in watch and 'joins_age(rec,' in watch and '_joins_write(rec)' in watch)
 yes('and sleeps JOIN_KEEP_EVERY between passes', 'asyncio.sleep(JOIN_KEEP_EVERY)' in watch)

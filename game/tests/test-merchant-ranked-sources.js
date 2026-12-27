@@ -30,11 +30,12 @@ assert.equal(validateRankedQuests(doc,source).length,232);
  assert.equal(needsVanillaQuest([{function:629,or:false}]),true);
  const row=doc.quests.find(row=>row.goods.some(good=>good.recipe));
  const good=row.goods.find(good=>good.recipe),reference=good.recipe.reference;
- const blocked=doc.quests.find(job=>job.goods.some(g=>g.recipe?.reference==='9d1:MoreCraftableEquipment.esp'));
- const offered={...doc,quests:[{...blocked,id:'q-new-wedding-wreath'}]};
- assert.throws(()=>validateRankedQuests(offered,source),/Only a vanilla quest/,
-  'an existing impossible parcel cannot be copied under another name');
+ // The wedding wreath lost its quest condition in #10323. Give one recipe
+ // a required quest here so the test survives the repair of any live parcel.
  const recipes={...source.recipes,[reference]:{...source.recipes[reference],needs:[stage]}};
+ const offered={...doc,quests:[{...row,id:'q-new-quest-only-parcel'}]};
+ assert.throws(()=>validateRankedQuests(offered,{...source,recipes}),/Only a vanilla quest/,
+  'an impossible parcel cannot be copied under another name');
  assert.throws(()=>validateRankedQuests(doc,{...source,recipes}),/Only a vanilla quest/,
   'a published parcel cannot lose its last accessible recipe');
  const alternative='123456:Skyrim.esm';
