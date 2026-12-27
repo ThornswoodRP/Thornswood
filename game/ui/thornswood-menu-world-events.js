@@ -38,7 +38,7 @@
   }
 
   K.worldPage('worldevents', function (d, me) {
-    var v = d.events;
+    var v = d.worldevents;
     if (!v || v.error) { K.show(K.none(v && v.error || 'World events are not running on this server')); return; }
     var on = v.rows.filter(function (r) { return r.on; }).length;
     K.show(

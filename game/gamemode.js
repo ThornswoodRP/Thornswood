@@ -114103,7 +114103,7 @@ function questItemBlocked(baseId) {
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
-    if(tab==='worldevents'){var events=g.__thornswoodWorldEvents;r.events=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
+    if(tab==='worldevents'){var events=g.__thornswoodWorldEvents;r.worldevents=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
     return r;
   }
   /*

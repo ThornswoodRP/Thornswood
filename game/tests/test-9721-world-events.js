@@ -18,7 +18,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
 // The Esc menu's files: the tabs are listed in -tabs.js and Staff World's pages drawn in -world.js.
-const menu = ['thornswood-menu.js', 'thornswood-menu-tabs.js', 'thornswood-menu-world.js']
+const menu = ['thornswood-menu.js', 'thornswood-menu-tabs.js', 'thornswood-menu-world.js', 'thornswood-menu-world-events.js']
   .map((f) => fs.readFileSync(path.join(ROOT, 'game', 'ui', f), 'utf8')).join('\n');
 
 let pass = 0, fail = 0;
@@ -52,19 +52,22 @@ const claimFn = between('  function claim(actorId, profileId, toProfile) {', '\n
 yes('W2 a claim is refused while an event locks the building', !!claimFn && /var locked = eventLock\(building\);\s*if \(locked\) \{\s*toProfile\(profileId, locked\);\s*return true;/.test(claimFn));
 yes('W2 a steward\'s grant is refused the same way', /var lockedGrant = eventLock\(building\);\s*if \(lockedGrant\) \{\s*toProfile\(profileId, lockedGrant\);\s*return true;/.test(gm));
 const world = between('// ==== thornswood staff world controls ====', '// ==== end thornswood staff world controls ====');
-yes('W2 Staff World has an Events tab, and only an admin may switch', !!world && /'patrols','events'\]\.indexOf\(tab\)<0/.test(world) &&
-    /tab==='events'&&action==='switch'[\s\S]{0,120}if\(!permit\(pid,'admin',tab\)\)said='Only an authorized admin may switch a world event\.'/.test(world));
+yes('W2 Staff World has a World events tab, and only an admin may switch', !!world && /'dungeons','worldevents'\]\.indexOf\(tab\)<0/.test(world) &&
+    /tab==='worldevents'&&action==='switch'[\s\S]{0,200}if\(!permit\(pid,'admin',tab\)\)said=\{no:'Only an authorized admin may switch a world event\.'\}/.test(world) &&
+    /typeof flip\[2\]!=='boolean'[\s\S]{0,120}worldEvents\.setOn\(flip\[0\],flip\[1\],flip\[2\]\)/.test(world));
 yes('W2 every switch is in the staff log', /staff\.record\('worldevent',pid/.test(world));
-yes('W2 the menu lists the Events tab and its switch button sends the view\'s revision',
-    /\['patrols','Patrols'\],\['events','Events'\]/.test(menu) && /net\('\/staffworld events switch '\+ev\.revision\+' '\+r\.id\+' '\+\(r\.on\?'off':'on'\)\)/.test(menu));
+yes('W2 the menu lists the World events tab, placed under World, and its switch sends the view\'s revision',
+    /\['dungeons','Dungeons'\],\['worldevents','World events'\]/.test(menu) && /'staff-patrols', 'staff-worldevents'/.test(menu) &&
+    /K\.worldPage\('worldevents'/.test(menu) && /me\.send\('switch', \[v\.revision, r\.id, false\]\)/.test(menu) && /me\.send\('switch', \[v\.revision, r\.id, true\]\)/.test(menu));
+yes('W2 the menu file is loaded with the others', /'thornswood-menu-world-dungeons\.js', 'thornswood-menu-world-events\.js'/.test(fs.readFileSync(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'), 'utf8')));
 
 yes('W2 an admin can switch every event at once and bring a freed city\'s people back, each in the staff log',
-    /tab==='events'&&action==='all'[\s\S]{0,140}if\(!permit\(pid,'admin',tab\)\)/.test(world) && /allEvents\.setAll\(Number\(parts\[3\]\),allOn\)/.test(world) &&
-    /tab==='events'&&action==='people'[\s\S]{0,140}if\(!permit\(pid,'admin',tab\)\)/.test(world) && /peopleEvents\.bringBack\(Number\(parts\[3\]\),peopleId\)/.test(world) &&
-    /'every event '\+\(allOn\?'on':'off'\)/.test(world) && /peopleId\+' people back'/.test(world));
+    /tab==='worldevents'&&action==='all'[\s\S]{0,200}if\(!permit\(pid,'admin',tab\)\)/.test(world) && /allEvents\.setAll\(every\[0\],every\[1\]\)/.test(world) &&
+    /tab==='worldevents'&&action==='people'[\s\S]{0,200}if\(!permit\(pid,'admin',tab\)\)/.test(world) && /peopleEvents\.bringBack\(back\[0\],back\[1\]\)/.test(world) &&
+    /'every event '\+\(every\[1\]\?'on':'off'\)/.test(world) && /back\[1\]\+' people back'/.test(world));
 yes('W2 the menu has the two all-at-once buttons and brings people back only for a freed city',
-    /net\('\/staffworld events all '\+ev\.revision\+' on'\)/.test(menu) && /net\('\/staffworld events all '\+ev\.revision\+' off'\)/.test(menu) &&
-    /if\(!r\.on&&r\.peopleGone\)[\s\S]{0,300}net\('\/staffworld events people '\+ev\.revision\+' '\+r\.id\)/.test(menu));
+    /me\.send\('all', \[v\.revision, true\]\)/.test(menu) && /me\.send\('all', \[v\.revision, false\]\)/.test(menu) &&
+    /!r\.on && r\.peopleGone[\s\S]{0,200}me\.send\('people', \[v\.revision, r\.id\]\)/.test(menu));
 
 // ------------------------------------------------ the creation cellar (#9722) --
 
