@@ -155,6 +155,27 @@ foreach ($mutation in @(
     Yes 'unexpected ACL setup statements are rejected before execution' $rejected
 }
 
+function Test-StageTrustees([string]$accountSid, [string[]]$groupSids, [string[]]$trustees) {
+    $ownerSid = $accountSid
+    if ($accountSid -eq 'S-1-5-19') {
+        if ($trustees -contains $accountSid) { return $false }
+        $ownerSid = $groupSids | Where-Object { $_ -like 'S-1-5-87-*' } | Select-Object -First 1
+        if (-not $ownerSid) { return $false }
+    }
+    $expected = @($ownerSid, 'S-1-5-18', 'S-1-5-32-544') | Sort-Object -Unique
+    return (($trustees | Sort-Object -Unique) -join ',') -eq ($expected -join ',')
+}
+
+# Exercise the expectation even when CI runs as an ordinary account.
+$sharedSid = 'S-1-5-19'
+$fixtureTaskSid = 'S-1-5-87-101-102-103-104-105'
+$fixtureGroups = @('S-1-5-11', $fixtureTaskSid)
+$fixtureTrustees = @($fixtureTaskSid, 'S-1-5-18', 'S-1-5-32-544')
+Yes 'LOCAL SERVICE expects the task SID rather than the account SID' (Test-StageTrustees $sharedSid $fixtureGroups $fixtureTrustees)
+Yes 'LOCAL SERVICE rejects an ACL that also grants the shared account' (-not (Test-StageTrustees $sharedSid $fixtureGroups ($fixtureTrustees + $sharedSid)))
+Yes 'LOCAL SERVICE rejects an ACL missing the task SID' (-not (Test-StageTrustees $sharedSid $fixtureGroups @('S-1-5-18', 'S-1-5-32-544')))
+Yes 'LOCAL SERVICE cannot use the shared account when no task SID is present' (-not (Test-StageTrustees $sharedSid @('S-1-5-11') $fixtureTrustees))
+
 if ($OnWindows) {
     $root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'ts-4309-' + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($root)
@@ -165,14 +186,22 @@ if ($OnWindows) {
         $got = [IO.FileSystemAclExtensions]::GetAccessControl([IO.DirectoryInfo]::new($ownedStage))
         $rules = @($got.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
         $who = @($rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        $expected = @($me, 'S-1-5-18', 'S-1-5-32-544') | Sort-Object -Unique
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        try {
+            $accountSid = $identity.User.Value
+            $groupSids = @($identity.Groups | ForEach-Object { $_.Value })
+        } finally {
+            $identity.Dispose()
+        }
+        if ($accountSid -eq 'S-1-5-19') {
+            Yes 'the Windows stage grants no rule to the shared LOCAL SERVICE SID' ($who -notcontains $accountSid)
+        }
         $wrong = @($rules | Where-Object {
             $_.IsInherited -or $_.AccessControlType -ne 'Allow' -or $_.FileSystemRights -ne 'FullControl' -or
             $_.InheritanceFlags -ne 'ContainerInherit, ObjectInherit' -or $_.PropagationFlags -ne 'None'
         })
         Yes 'the actual backup stage starts with only the expected explicit inheritable rules' (
-            $got.AreAccessRulesProtected -and $wrong.Count -eq 0 -and (($who -join ',') -eq ($expected -join ',')))
+            $got.AreAccessRulesProtected -and $wrong.Count -eq 0 -and (Test-StageTrustees $accountSid $groupSids $who))
     } finally {
         Remove-Item -LiteralPath $root -Recurse -Force
     }
