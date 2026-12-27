@@ -1244,6 +1244,10 @@ issue where the card did.
   record still exists, and deletes each one whose record is already gone.**
   (dec_imjwBIMBoc1w7JwvFph14A) 26 Nov 2026,
   [#7025](https://github.com/ThornswoodRP/Thornswood/issues/7025#issuecomment-7205034500).
+- **The bot's index of the laws takes the one pinned slot in the laws forum;
+  the post pinned there before is not deleted.** (dec_nHss1o3OFQCQz_BkrqYJcw)
+  25 Dec 2026,
+  [#10329](https://github.com/ThornswoodRP/Thornswood/issues/10329#issuecomment-8128873194).
 
 ### Test tasks and testing
 
