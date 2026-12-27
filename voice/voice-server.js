@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1-audio-reach-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -1132,8 +1132,8 @@ function tellMode(me, now) {
     - a voice place on both sides, and a connection that carries voice
       (not a game page whose launcher holds the audio, #1925);
     - each on the other's roster (hears, #5516);
-    - the same cell, within the speaker's mode reach: 7, 30 or 85 metres,
-      the reach captions and the speaking marks use (headlines.captionReach);
+    - the same cell, strictly inside the launcher's audible distance for
+      the speaker's mode. Captions and speaking marks reach farther (#10143);
     - a listener who has not muted the speaker's voice (/voicemute, #4605).
   Nothing goes from a speaker staff have silenced. A listener's launcher
   still sets the level and the direction from the positions, as before; it
@@ -1156,10 +1156,15 @@ const AUDIO_REFILL_MS = 18;
 const audioLimit = limiter(AUDIO_BURST, AUDIO_REFILL_MS);
 const audioCounts = { in: 0, out: 0, silenced: 0, tooFast: 0, bad: 0, backed: 0, nobody: 0 };
 
+// VoiceSession.LevelFor returns zero at Quiet, including the edge itself.
+// test-4665-voice-forward reads the launcher's table and checks both sides.
+const AUDIO_METRES = { whisper: 1.7, local: 6, yell: 30 };
+
 /* The connections a packet from me goes to, now. */
 function audioTargets(me) {
   const pid = Number(me.profileId) || 0;
-  const reach = headlines.captionReach(voiceOf(pid).mode);
+  const mode = voiceOf(pid).mode;
+  const reach = (AUDIO_METRES[mode] || AUDIO_METRES.local) * UNITS_PER_METRE;
   const to = [];
   for (const [, p] of peers) {
     const them = Number(p.profileId) || 0;
@@ -1167,7 +1172,7 @@ function audioTargets(me) {
     if (!hasVoice(p) || p.voice === false) continue;
     if (!hears(p, me) || !hears(me, p)) continue;
     if (voiceBlocked(them, pid)) continue;
-    if (!inSpeech(pid, them, reach)) continue;
+    if (!inSpeech(pid, them, reach, false)) continue;
     to.push(p);
   }
   return to;
@@ -1936,7 +1941,7 @@ class Sock {
       if (op === 0x9) {
         if (!this.backed) {
           try {
-            // §5.5.3: the reply carries identical application bytes.
+            // Â§5.5.3: the reply carries identical application bytes.
             const pong = Buffer.allocUnsafe(2 + body.length);
             pong[0] = 0x8a; pong[1] = body.length;
             body.copy(pong, 2);
@@ -2368,13 +2373,13 @@ function actorOf(profileId) {
 
 /* Same cell, then a straight line. The speaker is always inside their own
    reach, so they see the line above their own head. */
-function inSpeech(aPid, bPid, reach) {
+function inSpeech(aPid, bPid, reach, includeEdge = true) {
   if (Number(aPid) && Number(aPid) === Number(bPid)) return true;
   const now = Date.now();
   const a = positions.get(Number(aPid) || 0);
   const b = positions.get(Number(bPid) || 0);
   if (!a || !b || now - a.at > STALE_MS || now - b.at > STALE_MS) return false;
-  return headlines.sameCellWithin(a, b, reach);
+  return headlines.sameCellWithin(a, b, reach, includeEdge);
 }
 
 function snapshot() {

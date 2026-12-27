@@ -34,7 +34,7 @@ function yes(what, cond) {
 }
 
 const NAMES = { home: 'Hub', uploads: 'Gallery', live: 'Live', linked: 'Linked accounts', sessions: 'Play sessions',
-  inbox: 'Inbox', economy: 'Hold economy', ledger: 'Gold and trades' };
+  inbox: 'Inbox', economy: 'Hold economy', ledger: 'Gold and trades', roadmap: 'Roadmap' };
 
 (async () => {
   const hub = await hubPage({ path: '/hub', answer: () => undefined }).ready();

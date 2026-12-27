@@ -175,8 +175,8 @@ function Invoke-RestMethod {
     param([string]$Method = 'Get', [string]$Uri, [hashtable]$Headers, $Body, [string]$ContentType)
     $key = $Method.ToUpperInvariant() + ' ' + ($Uri -replace '^https://api\.github\.com/', '')
     $text = if ($Body -is [byte[]]) { [Text.Encoding]::UTF8.GetString($Body) } else { [string]$Body }
-    [IO.File]::AppendAllText($env:TS_CALLS, ($key + ' ' + $Headers['Authorization'] + ' ' + $text).Trim() + "`n", [Text.Encoding]::UTF8)
-    $t = Get-Content -LiteralPath $env:TS_ROUTES -Raw -Encoding UTF8 | ConvertFrom-Json
+    [IO.File]::AppendAllText($callsFile, ($key + ' ' + $Headers['Authorization'] + ' ' + $text).Trim() + "`n", [Text.Encoding]::UTF8)
+    $t = Get-Content -LiteralPath $routesFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if (@($t.refuse) -contains $key) { throw 'Response status code does not indicate success: 403 (Forbidden).' }
     if ($key -eq 'POST graphql') { return (Answer-Issues $t ($text | ConvertFrom-Json)) }
     if ($t.answers.PSObject.Properties[$key]) { $v = $t.answers.$key; if ($v -is [array]) { return ,$v }; return $v }
@@ -189,17 +189,29 @@ function Invoke-RestMethod {
 function Run([string[]]$extra, [hashtable]$answers, [string[]]$refuse = @(), [string]$commit = $script:shipped, [string]$repoDir = $git) {
     Remove-Item -LiteralPath $calls -Force -ErrorAction SilentlyContinue
     [IO.File]::WriteAllText($routes, (@{ answers = $answers; refuse = $refuse } | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding($false)))
-    $runner = Join-Path $work 'run.ps1'
-    [IO.File]::WriteAllText($runner, $standIn + "& '" + $Script.Replace("'", "''") + "' @args`nexit `$LASTEXITCODE`n")
-    $keep = @{ TS_CALLS = $env:TS_CALLS; TS_ROUTES = $env:TS_ROUTES }
-    $env:TS_CALLS = $calls; $env:TS_ROUTES = $routes
+    # #6088: keep each case in a fresh PowerShell session so the stand-ins,
+    # exit status and script state cannot leak. A separate pwsh process per
+    # case put this test at 261 seconds of its 300 on a busy Windows runner.
+    $shell = [PowerShell]::Create()
     try {
-        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        try {
-            $out = & $pwsh.Source -NoProfile -NonInteractive -File $runner -Commit $commit -RepoDir $repoDir -BoardFile $script:boardFile -NoPause @extra 2>&1 | Out-String
-            $code = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $old }
-    } finally { $env:TS_CALLS = $keep.TS_CALLS; $env:TS_ROUTES = $keep.TS_ROUTES }
+        $shell.Runspace.SessionStateProxy.SetVariable('callsFile', $calls)
+        $shell.Runspace.SessionStateProxy.SetVariable('routesFile', $routes)
+        $null = $shell.AddScript($standIn).Invoke()
+        $shell.Commands.Clear()
+        $null = $shell.AddCommand($Script).AddParameter('Commit', $commit).AddParameter('RepoDir', $repoDir)
+        $null = $shell.AddParameter('BoardFile', $script:boardFile).AddParameter('NoPause')
+        for ($i = 0; $i -lt $extra.Count; $i++) {
+            $key = $extra[$i].TrimStart('-')
+            if ($i + 1 -lt $extra.Count -and $extra[$i + 1] -notlike '-*') {
+                $null = $shell.AddParameter($key, $extra[++$i])
+            } else { $null = $shell.AddParameter($key) }
+        }
+        $null = $shell.AddStatement().AddScript('$LASTEXITCODE')
+        $result = $shell.Invoke()
+        if ($shell.HadErrors) { throw ($shell.Streams.Error | Out-String) }
+        $code = $result[-1]
+        $out = $shell.Streams.Information | Out-String
+    } finally { $shell.Dispose() }
     $all = @()
     if (Test-Path -LiteralPath $calls) { $all = @(Get-Content -LiteralPath $calls -Encoding UTF8 | Where-Object { $_ }) }
     return [pscustomobject]@{ Code = $code; Out = $out; Calls = $all; Writes = @($all | Where-Object { $_ -notmatch '^(?:GET |POST graphql )' }) }

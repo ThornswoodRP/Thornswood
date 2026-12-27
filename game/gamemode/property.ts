@@ -269,8 +269,9 @@
     try {
       var decoded = packIds(mp, [entry], 'in', 'property register')[0];
       if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       var complete = PACK_ID_KEYS.every(function (key) {
-        return entry[key] === undefined || decoded[key] !== undefined;
+        return key === 'owner' || entry[key] === undefined || decoded[key] !== undefined;
       });
       return complete ? decoded : null;
     } catch (e) { /* A missing plugin means this entry stays in the register. */ }
@@ -1534,7 +1535,7 @@
     var world = '';
     try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
     if (!world) { return false; }
-    gateInDungeon[building] = loot.tierOf(world) > 0;
+    gateInDungeon[building] = isPublicDungeonSpace(world);
     return gateInDungeon[building];
   }
 
@@ -1672,6 +1673,19 @@
     var unproven = st.unproven(cmd, profileId);
     if (unproven) { return { why: unproven }; }
     return { as: 'staff' };
+  }
+
+  /*
+    NEVER YOUR OWN RENT (#4866). A rent press changes what somebody pays, so
+    the one pressing is never the one who pays: not the same character, and
+    not another character of the same Discord account. Rent paid on your own
+    row would clear a debt with no gold handed to anybody, and No rent or Set
+    rent on a place you hold would let you decide your own. The hold's other
+    officer (its Steward or its Jarl) or staff does it, so two people are
+    named, as the staff crafting card refuses a change on yourself.
+  */
+  function ownRent(profileId, payer) {
+    return !!payer && officeAccountOf(profileId) === officeAccountOf(payer);
   }
 
   /* The building and its hold, as the staff log and the staff member read them. */
@@ -5452,7 +5466,7 @@
     for what they still owe from then (#3893). A holder who also owes from
     an earlier time here is one row with both together.
   */
-  function rentOwing(building,settled) {
+  function rentOwing(building,settled,viewer) {
     if(!settled) rentDue();
     var out = [];
     var held = holderOf(building);
@@ -5465,6 +5479,7 @@
       if (mineToo) { mineToo.owed += list[i].owed; continue; }
       out.push({ pid: list[i].by, name: list[i].name, owed: list[i].owed, holds: !!held && held.by === list[i].by });
     }
+    if (viewer) out.forEach(function (row) { row.mine = ownRent(viewer, row.pid); });
     return out;
   }
 
@@ -5492,6 +5507,11 @@
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0];
     if (!row) {
       toProfile(profileId, 'Nobody by that name owes rent on ' + nameOf(building) + '.');
+      return true;
+    }
+    if (ownRent(profileId, pid)) {
+      toProfile(profileId, 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, ' +
+                'or staff. Nothing changed.');
       return true;
     }
     if (n > row.owed) {
@@ -5596,6 +5616,11 @@
     }
     if (!held) {
       toProfile(profileId, 'Nobody holds ' + nameOf(building) + ', so there is nobody to pay.');
+      return true;
+    }
+    if (ownRent(profileId, held.by)) {
+      toProfile(profileId, 'You hold ' + nameOf(building) + ', so somebody else sets its rent: the hold\'s Steward ' +
+                'or Jarl, or staff. Nothing changed.');
       return true;
     }
     if (arg === '-') {
@@ -11047,11 +11072,13 @@
     return dungeonRooms[String(cell || '').toLowerCase()] === true;
   }
 
-  function isPublicDungeonStorage(cell) {
+  function isPublicDungeonSpace(cell) {
     if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
-    return isDungeonRoom(cell);
+    // The Tribune is shared beyond the tier-five door (#10189). It has no
+    // loot tier and the population table lists only interiors, not worlds.
+    return String(cell).toLowerCase() === '21edb:skyrim.esm' || isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -11061,7 +11088,7 @@
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonSpace(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -11119,7 +11146,7 @@
       out.why = CREATION_ROOM_CLAIM;
       return out;
     }
-    if (isPublicDungeonStorage(cell)) {
+    if (isPublicDungeonSpace(cell)) {
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -11453,7 +11480,7 @@
     var claimed = storageHolder(at.desc), house = holderOf(at.cell);
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
-    if (!ours || isPublicDungeonStorage(at.cell)) {
+    if (!ours || isPublicDungeonSpace(at.cell)) {
       return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
     }
     return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
@@ -11488,6 +11515,46 @@
     if (!kept) { turnLock(desc, false); }
     plog('the chest', desc, 'is a coffer no longer', kept ? 'and its owner\'s storage again' : 'and is unlocked');
     pushAll();
+  }
+
+  /*
+    WHOSE WHAT LIES HERE IS (#9080). Patrick, 13 Dec 2026: "sometimes Items
+    are listed wrongly as stolen or not listed as stolen". The engine marks
+    an item stolen when it is taken from somebody, and asks the reference
+    whose it is (fork MpObjectReference::OwnerOfThis): who the gamemode says,
+    else the owner the plugins write on the reference or its room. The
+    plugins know nothing of claims, so a held house's own chests were its
+    old NPC owner's, and taking from them stole from somebody who is not
+    there. This says who it is: the holder of storage claimed at the chest,
+    else the holder of the building the reference is in, as the character
+    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    plugins' owner stands. A press on a container or an item asks it, and
+    onActivate writes the answer on the reference before anything is taken
+    (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
+    anybody else who takes it steals it from them. What a person dropped is
+    theirs wherever it lies: the engine asks that before this.
+
+    A group's coffer is 0, nobody's own: its members put in and take out by
+    their role, so neither the house's holder nor whoever put a thing in is
+    robbed by one of them. Somebody the group does not let at its storage is
+    a thief there, and the office block says so (robbed).
+  */
+  function characterOf(profileId) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId) || 0) || []; } catch (e) { actors = []; }
+    return actors.length ? (Number(actors[0]) >>> 0) || null : null;
+  }
+
+  function ownerOfPlace(refrId) {
+    var desc = containerDesc(refrId);
+    if (desc && cofferOf(desc)) { return 0; }
+    var held = desc && Object.prototype.hasOwnProperty.call(storage, desc) ? storageHolder(desc) : null;
+    if (!held) {
+      var cell = '';
+      try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      held = cell ? holderOf(cell) : null;
+    }
+    return held ? characterOf(held.by) : null;
   }
 
   /*
@@ -11876,18 +11943,19 @@
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
   /* Every building with a holder or a debt, for Doors and rent. */
-  function staffRents() {
+  function staffRents(viewer) {
     rentDue();
     var ids = Object.keys(claims).concat(Object.keys(arrears)).filter(function (b, i, all) { return all.indexOf(b) === i; });
     return ids.map(function (b) {
-      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true);
+      var c = holderOf(b), hold = holdOfBuilding(b), owing = rentOwing(b, true, viewer);
       if (!c && !owing.length) { return null; }
       var r = c && c.rent;
-      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0,
+      return { id: b, name: nameOf(b), hold: hold || '', where: HOLD_TOWN[hold] || '', by: c ? c.name : '', pid: c ? c.by : 0, mine: !!c && ownRent(viewer, c.by),
                rent: r ? r.amount : 0, due: r ? r.since + (r.everyDays || 7) * 86400000 : 0, owing: owing };
     }).filter(Boolean).sort(function (a, b) { return a.name.localeCompare(b.name) || a.id.localeCompare(b.id); });
   }
-  function staffForgive(building, pid) {
+  function staffForgive(building, pid, viewer) {
+    if (ownRent(viewer, pid)) return { ok: false, said: 'Somebody else must forgive your rent.' };
     var row = rentOwing(building).filter(function (x) { return x.pid === pid; })[0], held = holderOf(building);
     if (!row) { return { ok: false, said: 'They owe nothing there now.' }; }
     var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null, owed = held && held.rent ? held.rent.owed : 0;
@@ -12011,7 +12079,7 @@
       return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc')), facing: Math.round(Number(turn && turn[2]) || 0) };
     } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
   }
-  function officeBuildings(actorId,holds) {
+  function officeBuildings(actorId,holds,viewer) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
     Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
@@ -12023,7 +12091,7 @@
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
-        owing:rentOwing(id,true),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
+        mine:!!c && ownRent(viewer,c.by),owing:rentOwing(id,true,viewer),free:!c&&!isStewardsClaim(id),kind:isPalace(id)?'palace':isCityEntrance(id)?'gate':'building'});
     });
     // The hold's market stalls with them: the Steward gives those too (Patrick, 17 Dec).
     var market=g.__thornswoodStalls;
@@ -12085,7 +12153,7 @@
                  // The people pages under Staff this person may open (staff-people.ts).
                  pages: anyStaff && g.__thornswoodStaffPeople ? g.__thornswoodStaffPeople.pagesFor(pid) : [],
                  steward: keeps.length > 0, staff: anyStaff, door: null, boards: [],
-                 buildings: keeps.length?officeBuildings(actorId,keeps):[],
+                 buildings: keeps.length?officeBuildings(actorId,keeps,pid):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: permitted('world') && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
@@ -12136,8 +12204,9 @@
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
-                    // each with Rent paid beside them (#3895).
-                    owing: (ours || staff) ? rentOwing(building) : [] };
+                    // Only officers see debts. Another account handles their own rent (#4866).
+                    owing: (ours || staff) ? rentOwing(building, false, pid) : [],
+                    mine: !!(ours || staff) && !!held && ownRent(pid, held.by) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
       if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
@@ -12440,7 +12509,7 @@
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
-    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.

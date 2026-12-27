@@ -85,7 +85,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // What nobody may hold (#10188).
-               'nobodysPlace', 'isCreationRoom', 'isDungeonGate',
+               'nobodysPlace', 'isCreationRoom', 'isDungeonGate', 'isPublicDungeonSpace', 'isDungeonRoom',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
                'isPalace', 'isStewardsClaim',
                // Staff at any door (#2551, Patrick, 17 Oct).
@@ -93,7 +93,7 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                // Who owes rent at the door, and Rent paid (#3893, #3895).
                'rentOwing', 'rentPaid', 'arrearsRow', 'arrearsAdd', 'arrearsPay', 'boxLog', 'dropboxOf',
                // A claim ending keeps what was owed (#3950).
-               'countRent', 'keepOwed',
+               'countRent', 'keepOwed', 'ownRent',
                // Where each board and the one looking stands, and what a post costs, on the Notice boards page.
                'storagePlace', 'boardFacing', 'standsNow', 'boardFeeNow', 'boardFee', 'settledByName'];
 const lifted = {};
@@ -116,6 +116,7 @@ const VARS = [
   line(/  var HOLD_TOWN = \{[^}]*\};/),
   line(/  var JAIL_NAME = \{[^\n]*\};/),
   line(/  var BOX_LOG_KEEP = \d+;/),
+  line(/  var dungeonRooms = null;/),
   line(/  var gateInDungeon = \{\};/),
   line(/  var PUBLIC_DUNGEON_CLAIM = '[^\n]*';/),
   line(/  var CREATION_ROOM_CLAIM = '[^\n]*';/)

@@ -17,14 +17,15 @@ const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
 const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
   fillPage, LEVEL, MD_PAGES, pageMarkdown, PUBLIC_EDGE_SECONDS,
-  PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
+  PUBLIC_PAGES, readLines, supporterRoles } = require('./pages');
 const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
 const { creditsFacts, findPageVersion, pageBodyHtml, PAGES, pageSha256, PUBLIC_ORIGIN,
   publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
 const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
-  readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
+  RESULTS, RULES_OK, writeDoc } = require('./store');
+const { checkRoadmap, roadmapNow, roadmapVersion, saveRoadmap } = require('./roadmap');
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
@@ -416,7 +417,7 @@ async function handle(req, res) {
       'text/plain; charset=utf-8');
   }
 
-  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
+  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|launcher\/releases)$/.test(route) ||
       /^\/api\/page\/[a-z-]+$/.test(route) || /^\/release\//.test(route))) {
     const retry = publicApiWait(req, Date.now());
     if (retry) return send(res, 429, JSON.stringify({error:'Too many requests. Try again shortly.'}),
@@ -1581,11 +1582,6 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, changed });
   }
 
-  if (route === '/api/roadmap' && req.method === 'GET') {
-    // Built from the issue board by the bot (#3140).
-    return sendJson(res, 200, roadmapBoard(readLists()));
-  }
-
   if (route === '/api/releases' && req.method === 'GET') {
     const feed = publicJson(NEWS, { launcher:'', news: [] });
     // PowerShell writes a one item list as a bare string, so entries with a
@@ -2182,7 +2178,13 @@ async function handle(req, res) {
         'one account can. Send more once staff have looked at them.' });
     }
 
-    const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
+    /* Only the kind of file is read off the name it was sent with (#7890).
+       The name itself, such as a phone's IMG_20261130_154212.jpg, says when
+       the picture was taken, and it became the saved file, the public link
+       and the orig on uploads.json. Every picture is shot plus its
+       extension, from the site's form and the launcher alike. */
+    const sentName = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
+    const asked = 'shot' + ((/\.[A-Za-z0-9]{1,10}$/.exec(sentName) || [''])[0].toLowerCase());
     const strictCredit = from === 'web' || url.searchParams.get('credit') === '1';
     let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
     if (discordId && strictCredit) {
@@ -2196,13 +2198,13 @@ async function handle(req, res) {
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
-      // file in the uploads listing (the orig name, who by, the note). With
-      // the account that sent it (#2351): gallery.json keeps no account for a
-      // shot once it is approved, because /api/public hands that file out, so
-      // this note is how a deletion request finds an approved picture. It is
-      // never in the listing (listUploads names its own fields).
+      // file in the uploads listing (who by, the note; no orig, see above).
+      // With the account that sent it (#2351): gallery.json keeps no account
+      // for a shot once it is approved, because /api/public hands that file
+      // out, so this note is how a deletion request finds an approved
+      // picture. It is never in the listing (listUploads names its own fields).
       const meta = jsonFile(UPMETA, {});
-      meta[name] = { orig: asked, by: by, note: note, alt: alt, at: Date.now() };
+      meta[name] = { by: by, note: note, alt: alt, at: Date.now() };
       if (discordId) meta[name].discordId = discordId;
       // Neither write was looked at (#2736): a queue that could not be
       // written answered ok, and the shot never reached staff. The note that
@@ -3098,7 +3100,7 @@ async function handle(req, res) {
       let m = Number(o.minutes);
       if (!isFinite(m) || m < 0) m = 0;
       m = Math.round(m * 10) / 10;
-      const why = String(o.why || '') === 'update' ? 'update' : 'quit';
+      const why = o.why === 'update' || o.why === 'crash' ? o.why : 'quit';
       /* Every character played in the run, in the order first picked
          (#4643). Change character brings the menu back without closing the
          game, so profile alone, the last one, filed the whole run under it
@@ -4389,10 +4391,32 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true, was: docVersion(text) });
     }
 
+    /* The hub's Roadmap page (#10150): the list /roadmap shows, and a save of
+       the whole of it, which is on the page at once. Admins, as Patrick
+       answered. Only over the list the page was opened on, as a document is
+       saved (#4418). */
+    if (p === '/api/roadmap' && (req.method === 'GET' || req.method === 'PUT')) {
+      const have = roadmapNow();
+      if (!have) return sendJson(res, 500, { error: 'the roadmap could not be read' });
+      const was = roadmapVersion(have);
+      if (req.method === 'GET') return sendJson(res, 200, { was, list: have });
+      let o;
+      try { o = await bodyObject(req, 65536); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      if (String(o.was || '') !== was) {
+        return sendJson(res, 409, { ok: false, error: 'changed', was, list: have,
+          message: 'Somebody changed the roadmap after you opened it, so yours was not saved.' });
+      }
+      const next = checkRoadmap(o.list);
+      if (next.why) return sendJson(res, 400, { ok: false, message: next.why });
+      if (!saveRoadmap(next.list, Date.now())) return sendJson(res, 500, { ok: false, message: 'The site could not save the roadmap.' });
+      modLog({ did: 'docsave', byId: w.id, byName: w.name || w.id, whoName: 'roadmap' });
+      return sendJson(res, 200, { ok: true, was: roadmapVersion(next.list), list: next.list });
+    }
+
     /* The hub's board save (a PUT per board, #2188) was here. It went
        with the board editor in #4359: nothing on the hub edits a board, and
-       the known issues and the roadmap are written from the issue board
-       (#3140). */
+       the known issues are written from the issue board (#3140). */
 
     /* Everything from one session, for the View more button on /sessions.
        Admins only, like everything below the line above.

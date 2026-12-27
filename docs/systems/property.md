@@ -90,7 +90,8 @@ holds is refused, and says whose it is.
 
 Nobody claims the cellar where new characters are made, or a chest in it
 (Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
-either, or a gate standing inside one. Those doors offer no Claim, a
+either, or a gate standing inside one. This includes the gates and storage
+in the shared Tribune at the end of Labyrinthian. Those doors offer no Claim, a
 claim sent anyway is refused, and a steward or staff cannot grant them.
 
 ## City entrances
@@ -387,6 +388,13 @@ down by it, never below nothing. It is one line in the hold's drop box
 record, beside the box's own payments: who was handed it, by whom, how
 much and for which building. Staff who press it at a door are in the
 staff log too.
+
+Nobody settles their own rent (#4866). Rent paid is not offered beside
+your own name, nor beside another character of your Discord account, and
+Set rent and No rent are not offered at a building you hold: the hold's
+other officer, its Steward or its Jarl, or staff does it, so two people
+are named. A steward who forgives a debt marks somebody else's paid,
+never their own.
 
 Paying never moves the rent clock (#3891, #3895). The next rent falls
 due 7 days after the last one did, however early or late it was paid,

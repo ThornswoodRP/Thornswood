@@ -24,7 +24,68 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   }
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
-  const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
+  const digest=value=>require('crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const checksum=doc=>doc.bodyJournal===undefined ? digest([doc.version,doc.entries]) : digest([doc.version,doc.entries,doc.bodyJournal]);
+  // The existing private marker travels with the snapshot on backups and wipes.
+  // Its legacy first byte is followed by one synced line per death or stand.
+  const journal=name==='dungeon-rewards' && !engine && typeof durableWriter!=='function';
+  let size=1,base='',tip='',blocked=false;
+  function replace(target,bytes) {
+    const tmp=target+'.tmp';
+    fs.writeFileSync(tmp,bytes);
+    const fd=fs.openSync(tmp,'r+');
+    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    fs.renameSync(tmp,target);
+  }
+  function resetJournal() {
+    blocked=true;
+    replace(marker,'1');
+    size=1;
+    tip='';
+    blocked=false;
+  }
+  function replay(doc) {
+    const raw=fs.readFileSync(marker);
+    const bytes=raw.toString('utf8');
+    base=doc.sha256;
+    size=raw.length;
+    tip='';
+    if(bytes==='1') return;
+    if(!bytes.startsWith('1\n') || !bytes.endsWith('\n')) throw new Error('Incomplete dungeon journal');
+    const lines=bytes.slice(2,-1).split('\n');
+    // A crash after installing the snapshot can leave its already applied
+    // journal in place. Never replay that over a paid or cleared body.
+    const last=JSON.parse(lines[lines.length-1]);
+    if(doc.bodyJournal && doc.bodyJournal===last.hash) {
+      resetJournal();
+      return;
+    }
+    for(const line of lines) {
+      const {key,body,hash}=JSON.parse(line);
+      if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+         hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
+      if(body===null) delete doc.entries[key];
+      else doc.entries[key]=body;
+      tip=hash;
+    }
+  }
+  function saveBody(key,body) {
+    checkPrivate();
+    if(!base || blocked || !fs.existsSync(file)) throw new Error('Dungeon ledger unavailable');
+    const hash=digest([tip || base,key,body]);
+    const line=(size===1?'\n':'')+JSON.stringify({key,body,hash})+'\n';
+    const fd=fs.openSync(marker,'r+');
+    try {
+      if(fs.fstatSync(fd).size!==size) throw new Error('Dungeon journal changed');
+      blocked=true;
+      const written=fs.writeSync(fd,line,size,'utf8');
+      if(written!==require('buffer').Buffer.byteLength(line)) throw new Error('Incomplete dungeon write');
+      fs.fsyncSync(fd);
+      size+=written;
+      tip=hash;
+      blocked=false;
+    } finally {fs.closeSync(fd);}
+  }
   const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
   const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
@@ -34,18 +95,27 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   function save(state) {
     checkPrivate();
     const doc=kept(state);
-    const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
+    if(blocked) throw new Error('Dungeon journal needs recovery');
+    const snapshot={version:doc.version,entries:doc.entries};
+    if(journal) snapshot.bodyJournal=tip || null;
+    const hash=checksum(snapshot);
+    const bytes=JSON.stringify({...snapshot,sha256:hash});
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
       if(durableWriter(name,bytes)!==true) throw new Error('Durable merchant save acknowledgement is missing');
       return true;
     }
     fs.mkdirSync(dir,{recursive:true});
-    const tmp=file+'.tmp';
-    fs.writeFileSync(tmp,bytes);
-    const fd=fs.openSync(tmp,'r+');
-    try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
-    fs.renameSync(tmp,file);
+    replace(file,bytes);
+    if(journal) {
+      base=hash;
+      // The snapshot is now committed. A failed rotation must not tell
+      // the caller that payment failed and leave the old balance live.
+      if(tip) {
+        try { resetJournal(); }
+        catch(error) { console.log('[dungeon] journal needs recovery on restart: '+error); }
+      }
+    }
     return true;
   }
   function load() {
@@ -57,6 +127,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         throw new Error('Merchant initialization manifest is required');
       const entries=Object.create(null);
       for(const reference of references) entries[reference]=null;
+      if(journal) {
+        fs.mkdirSync(dir,{recursive:true});
+        replace(marker,'1');
+      }
       save({version:1,entries});
     }
     const stored=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -70,7 +144,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     // Made with 'wx', so the file system says whether it was there: no look
     // first and write after, which another start could slip between
     // (CodeQL js/file-system-race, alerts 190 and 191).
-    if(name!=='merchant') {
+    if(journal && stored.bodyJournal!==undefined && !fs.existsSync(marker)) throw new Error('Missing dungeon journal');
+    if(name!=='merchant' && stored.bodyJournal===undefined) {
       let fd=-1;
       try {fd=fs.openSync(marker,'wx');}
       catch(e) {if(!e || e.code!=='EEXIST') throw e;}
@@ -78,9 +153,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
         try {fs.writeSync(fd,'1'); fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
       }
     }
+    if(journal) replay(doc);
     return doc;
   }
-  return {load,save,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
+  return {load,save,saveBody:journal ? saveBody : undefined,durable:typeof durableWriter==='function',namespace:String(settings.thornswoodServer || 'main').toLowerCase()+':'+(path.sep==='\\' ? realPath(file).toLowerCase() : realPath(file))};
 }
 function npcMerchantManifest(data) {
   const kept=data.keep.filter(row=>row[6]==='trader');

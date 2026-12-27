@@ -402,7 +402,7 @@ game\ui\thornswood-party.js 5
 game\ui\thornswood-preserve.js 2
 game\ui\thornswood-repair.js 2
 game\ui\thornswood-ride.js 2
-game\ui\thornswood-select.js 8
+game\ui\thornswood-select.js 7
 game\ui\thornswood-settings.js 1
 game\ui\thornswood-ship.js 2
 game\ui\thornswood-stall.js 2

@@ -3359,6 +3359,88 @@
     }
     return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
   }
+  // #10158. The server owns the trap. This local reference draws only the
+  // mark. No placed projectile, even for a moment (#10157). A copy can be
+  // an interior or a world. In the latter, wait for the rune's own cell.
+  function createDungeonRune() {
+    const file = 'Thornswood-Content.esp';
+    let held = null, checkAt = 0;
+    function clear() {
+      const old = held;
+      held = null;
+      if (!old) return;
+      const ref = sp.ObjectReference.from(sp.Game.getFormEx(old.id));
+      if (ref && ref.getBaseObject()?.getFormID() === old.model) {
+        ref.disableNoWait(false);
+        ref.delete().catch(e => log('dungeon rune: could not remove the mark', e));
+      }
+    }
+    function draw() {
+      const now = Date.now();
+      if (now < checkAt) return;
+      checkAt = now + 200;
+      const view = sp.storage.thornswoodDungeonRune;
+      const v = view && now - view.seen < 2000 && view.value;
+      if (!v || !v.room || !sp.mpClientPlugin.isConnected()) { clear(); return; }
+      const pc = sp.Game.getPlayer();
+      const cell = pc && pc.getParentCell();
+      const world = cell && !cell.isInterior() ? pc.getWorldSpace() : null;
+      const at = world || cell;
+      const room = sp.Game.getFormFromFile(v.room, file);
+      if (!at || !room || at.getFormID() !== room.getFormID() ||
+          !cell.isAttached() || !pc.is3DLoaded() || sp.Ui.isMenuOpen('Loading Menu')) {
+        clear();
+        return;
+      }
+      const [x, y, z] = v.xyz;
+      const dx = pc.getPositionX() - x, dy = pc.getPositionY() - y, dz = pc.getPositionZ() - z;
+      if (Math.hypot(dx, dy, dz) > 1800 ||
+          (world && (Math.floor(pc.getPositionX() / 4096) !== Math.floor(x / 4096) ||
+                     Math.floor(pc.getPositionY() / 4096) !== Math.floor(y / 4096)))) {
+        clear();
+        return;
+      }
+      if (held && held.room === v.room) {
+        const same = sp.ObjectReference.from(sp.Game.getFormEx(held.id));
+        if (same && same.getBaseObject()?.getFormID() === held.model) {
+          // The stock art includes a Havok box. Only the server tests steps.
+          if (!held.quiet && same.is3DLoaded()) {
+            sp.setCollision(held.id, false);
+            held.quiet = true;
+          }
+          return;
+        }
+      }
+      clear();
+      const base = sp.Game.getFormFromFile(v.model, file);
+      if (!base || base.getType() !== 34 /* STAT */) return;
+      const ref = pc.placeAtMe(base, 1, false, true);
+      if (!ref) return;
+      const mark = { id: ref.getFormID(), room: v.room, model: base.getFormID(), quiet: false };
+      held = mark;
+      try {
+        sp.TESModPlatform.moveRefrToPosition(ref, cell, world, x, y, z, ...v.angles);
+      } catch (e) {
+        clear();
+        throw e;
+      }
+      // A delayed native call must not turn a mark back on after the blast.
+      Promise.resolve(ref.setScale(v.scale)).then(() => {
+        if (held !== mark) return;
+        if (sp.storage.thornswoodDungeonRune?.value?.room !== mark.room) { clear(); return; }
+        const same = sp.ObjectReference.from(sp.Game.getFormEx(mark.id));
+        if (same && same.getBaseObject()?.getFormID() === mark.model) same.enableNoWait(false);
+      }).catch(e => {
+        if (held === mark) clear();
+        log('dungeon rune: could not show the mark', e);
+      });
+    }
+    return { clear, draw };
+  }
+  const dungeonRune = createDungeonRune();
+  sp.on('update', guard('dungeon rune', dungeonRune.draw));
+  sp.on('preLoadGame', guard('dungeon rune before load', dungeonRune.clear));
+
   const localTorchbugs = createLocalTorchbugGate();
   T.localCritterGate = localTorchbugs;
   T.localCritterClass = guard('torchbug class', value => localTorchbugs.setClass(value));
@@ -8461,15 +8543,22 @@
     for (const key in tags) {
       if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
       const id = Number(key);
-      const ac = sp.Actor.from(sp.Game.getFormEx(id));
+      // Name tags carry server ids. As for the voice mark, read the
+      // copy actually drawn here, or there is no movement to measure.
+      const ref = localRef(id);
+      if (!ref) { continue; }
+      const ac = sp.Actor.from(ref);
       if (!ac) { continue; }
       const hex = id.toString(16);
       seen[hex] = true;
       const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
       const was = floatLast[hex];
-      floatLast[hex] = at;
-      if (!was) { continue; }
-      const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
+      const localId = ac.getFormID();
+      floatLast[hex] = { localId, at };
+      // A teleport can replace the copy between samples. It did not
+      // glide from the old copy's last spot to the new one's first.
+      if (!was || was.localId !== localId) { delete floatSaid[hex]; continue; }
+      const moved = Math.hypot(at[0] - was.at[0], at[1] - was.at[1], at[2] - was.at[2]);
       if (!(moved > 100)) { continue; }
       const speedRead = readFloat(ac, 'Speed');
       const speed = speedRead.value;
@@ -8619,11 +8708,8 @@
     a small table and no calls at all.
   */
   sp.on('update', guard('name tags', () => {
-    const tags = nameTags();
-    if (!tags) {
-      clearCharacterNumberTags();
-      return;
-    }
+    // No list yet means nobody else has been drawn. Your own name still can be.
+    const tags = nameTags() || {};
     const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
@@ -8660,6 +8746,17 @@
         }
       }
       tagWrote[hex] = { id: textId, colour: colour };
+    }
+    /*
+      YOUR OWN NUMBER, UNDER YOUR OWN NAME (#10240). Your own name is not in the
+      table above (ownNameTag.ts in the engine fork says why), so the loop
+      never reached it and it stood with no number. The client says here which
+      text it is for as long as it draws it: the number comes and goes with it.
+    */
+    const ownText = globalThis.__thornswoodOwnNameText;
+    if (ownText && PROFILE > 0) {
+      seen.self = true;
+      drawCharacterNumberTag('self', ownText, PROFILE);
     }
     // A tag the client threw away is forgotten, so its next one is new.
     for (const hex in tagWrote) {

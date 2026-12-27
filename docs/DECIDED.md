@@ -91,6 +91,9 @@ link, and the old line goes.
   have a home or shop, and with none, of the hold they were in when they
   last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
   [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
+
+### Homes, shops and upkeep
+
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -160,6 +163,10 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **One staff member may propose a change to the Trading Company's terms and
+  confirm it themselves; the staff log records who pressed each, and the
+  company page says so.** (dec_YCRqW8w6Z8UV-VrWpgEBGw) 6 Dec 2026,
+  [#4857](https://github.com/ThornswoodRP/Thornswood/issues/4857#issuecomment-7473795930).
 - **The Dawnstar Sanctuary is open to everyone;** nobody has to be in the
   Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
   B on his report page,
@@ -658,6 +665,13 @@ link, and the old line goes.
 - **Every site page and the roadmap get a full rewrite**, not only fixes. 22
   Oct 2026,
   [#3138](https://github.com/EvilPatrick06/Thornswood/issues/3138#issuecomment-6335269668).
+- **The Roadmap page is the team's own list, never made from GitHub**, in two
+  parts, Working on now and Later, in the order the work is planned, with
+  Mages right after Combat. There is no Done part, and the UI and the website
+  stay on it until their full reworks are done. Admins change it on the hub's
+  Roadmap page, or tell the team, who change it. (q-roadmap-now,
+  q-roadmap-finished, q-roadmap-editor) 23 Dec 2026,
+  [#10150](https://github.com/ThornswoodRP/Thornswood/issues/10150).
 - **Signing out of the site ends that sign-in everywhere, and the privacy
   page says the site keeps the sign-out time for 30 days, as #5800 at
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)

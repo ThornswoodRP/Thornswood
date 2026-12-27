@@ -39,6 +39,21 @@
   either (Install-NexusRevision -KeepPlugins says which). Each is held to the
   sha256 the layout's files.txt names for its path before it goes in.
 
+  AND THE REVISION'S SCRIPTS (#9908). A server runs the scripts its load
+  order's mods carry (Server's game-scripts, laid out by the deploy agent's
+  ServerScripts.cs). Until 23 Dec 2026 those came from one pack on the box,
+  made only on a PC with the game and sent by hand, so a revision reached
+  the servers with the scripts of the one before: dev ran the pack of 26 Oct
+  through every revision since, without PapyrusUtil and five more scripts
+  the collection had placed. So the store keeps the script pack's
+  collection part of its own revision, papyrus-scripts-collection.zip and
+  its record, in scripts\: made on the runner from the same layout
+  (Install-NexusRevision -Modlist -KeepScripts, New-ScriptPack.py
+  --collection), held to the modlist's size and xxHash64 there and here to
+  its record's revision, size and sha256. A store without it is fetched
+  again. The game's own scripts are the base part, in the box's store of the
+  game's files, which changes only with the game build.
+
   WHERE IT GOES. C:\Thornswood-Deploys\collection\<slug>-<revision>, beside
   the store of server builds, written into a folder of its own first and
   moved into place whole, with store.json saying what is there. A store that
@@ -50,6 +65,10 @@
 . (Join-Path $PSScriptRoot 'CollectionPlugins.ps1')
 
 $ThornswoodCollectionStoreRoot = 'C:\Thornswood-Deploys\collection'
+# The script pack's collection part, as New-ScriptPack.py --collection names
+# it, and the store's folder for it.
+$ThornswoodCollectionScriptPart = 'papyrus-scripts-collection.zip'
+$ThornswoodCollectionScriptDir = 'scripts'
 
 # The record's collection and revision, and its rows by name.
 function Read-ThornswoodCollectionRecordHead([string]$RecordPath) {
@@ -123,6 +142,37 @@ function Get-ThornswoodCollectionStoreMenuProblems([string]$Dir) {
     return @(Get-ThornswoodCollectionMenuProblems (Join-Path $Dir 'menus') $rows -Whole)
 }
 
+# Why the script pack's collection part in $Dir (the zip and its record
+# beside it) is not the revision's ($Head), one line each; none when it is.
+# With $Doc (the store's store.json, read) the part is also the one it lists.
+function Get-ThornswoodCollectionScriptPartProblems($Head, [string]$Dir, $Doc = $null) {
+    $zip = Join-Path $Dir $ThornswoodCollectionScriptPart
+    $json = [IO.Path]::ChangeExtension($zip, '.json')
+    if (-not (Test-Path -LiteralPath $zip -PathType Leaf) -or -not (Test-Path -LiteralPath $json -PathType Leaf)) { return @("there is no $ThornswoodCollectionScriptPart with its record in $Dir") }
+    $rec = $null
+    try { $rec = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($json)) $json } catch { return @('the script part''s record does not read: ' + $_.Exception.Message) }
+    $out = @()
+    if ([string]$rec.part -ne 'collection' -or [string]$rec.file -ne $ThornswoodCollectionScriptPart) { $out += ('its record is not the collection part''s (part ' + [string]$rec.part + ', file ' + [string]$rec.file + ')') }
+    if ([string]$rec.revision -ne [string]$Head.Revision) { $out += ('the script part is of revision ' + [string]$rec.revision + ', and the record is revision ' + $Head.Revision) }
+    $size = (Get-Item -LiteralPath $zip).Length
+    $sha = Get-ThornswoodPluginSha256 $zip
+    if ([int64]$rec.bytes -ne $size -or ([string]$rec.sha256).ToLowerInvariant() -ne $sha) { $out += ('the script part is ' + $size + ' bytes, sha256 ' + $sha.Substring(0, 12) + ', and its record names ' + [string]$rec.bytes + ' bytes, sha256 ' + ([string]$rec.sha256 + '000000000000').Substring(0, 12)) }
+    if ($null -ne $Doc) {
+        $listed = $Doc.PSObject.Properties['scripts']
+        if (-not $listed -or ([string]$listed.Value.sha256).ToLowerInvariant() -ne $sha) { $out += 'store.json does not list this script part' }
+    }
+    return $out
+}
+
+# Why the store at $Dir does not hold its revision's script part as its
+# store.json lists it; none when it does.
+function Get-ThornswoodCollectionStoreScriptProblems($Head, [string]$Dir) {
+    $doc = $null
+    try { $doc = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText((Join-Path $Dir 'store.json'))) (Join-Path $Dir 'store.json') } catch { return @('its store.json does not read: ' + $_.Exception.Message) }
+    if ([int]$doc.version -lt 3 -or -not $doc.PSObject.Properties['scripts']) { return @('it was made before the store held the revision''s scripts') }
+    return @(Get-ThornswoodCollectionScriptPartProblems $Head (Join-Path $Dir $ThornswoodCollectionScriptDir) $doc)
+}
+
 # Why the plugins in $Dir are not the store for the record ($Head), one line
 # each; none when they are. With $Layout (layout.json, read) the layout is
 # held to the record's collection and revision too.
@@ -160,10 +210,11 @@ function Get-ThornswoodCollectionStore {
     if (Test-Path -LiteralPath (Join-Path $dir 'store.json') -PathType Leaf) {
         $bad = @(Get-ThornswoodCollectionStoreProblems $head $dir)
         if (-not $bad.Count) { $bad = @(Get-ThornswoodCollectionStoreMenuProblems $dir) }
+        if (-not $bad.Count) { $bad = @(Get-ThornswoodCollectionStoreScriptProblems $head $dir) }
         if (-not $bad.Count) {
             $n = @(Get-ThornswoodCollectionStoreFiles $dir).Count
-            & $Say ('  the box holds collection ' + $head.Slug + ' revision ' + $head.Revision + '''s ' + $n + ' plugins, each the record''s bytes, and what SkyUI''s menu check reads (' + $dir + ')')
-            return [pscustomobject]@{ Dir = $dir; Slug = $head.Slug; Revision = $head.Revision; Count = $n; Menus = (Join-Path $dir 'menus') }
+            & $Say ('  the box holds collection ' + $head.Slug + ' revision ' + $head.Revision + '''s ' + $n + ' plugins, each the record''s bytes, what SkyUI''s menu check reads, and its scripts (' + $dir + ')')
+            return [pscustomobject]@{ Dir = $dir; Slug = $head.Slug; Revision = $head.Revision; Count = $n; Menus = (Join-Path $dir 'menus'); Scripts = (Join-Path (Join-Path $dir $ThornswoodCollectionScriptDir) $ThornswoodCollectionScriptPart) }
         }
         & $Say ('  the store for revision ' + $head.Revision + ' is not the record''s, so it is fetched again: ' + ($bad -join '; '))
     }
@@ -184,6 +235,11 @@ function Get-ThornswoodCollectionStore {
         if (-not (Test-Path -LiteralPath $menus -PathType Container) -or -not (Test-Path -LiteralPath $filesTxt -PathType Leaf)) { throw "the fetch brought back no menus folder or no files.txt, so what SkyUI's menu check reads is not here. Nothing went into the store." }
         $bad = @(Get-ThornswoodCollectionMenuProblems $menus (Read-ThornswoodLayoutFiles $filesTxt))
         if ($bad.Count) { throw ("what SkyUI's menu check reads, as fetched, is not the layout's, so nothing went into the store:`n    " + ($bad -join "`n    ")) }
+        $scriptsIn = Join-Path $record $ThornswoodCollectionScriptDir
+        $bad = @(Get-ThornswoodCollectionScriptPartProblems $head $scriptsIn)
+        if ($bad.Count) { throw ("the fetch brought back no script part of this revision, so nothing went into the store (the layout makes it with -Modlist -KeepScripts):`n    " + ($bad -join "`n    ")) }
+        $partZip = Join-Path $scriptsIn $ThornswoodCollectionScriptPart
+        $partRec = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText([IO.Path]::ChangeExtension($partZip, '.json'))) $partZip
         $menuFiles = @(Get-ThornswoodCollectionMenuFiles $menus)
         $files = @(Get-ThornswoodCollectionStoreFiles $plugins)
         $stage = $dir + '.new'
@@ -196,8 +252,12 @@ function Get-ThornswoodCollectionStore {
             [IO.File]::Copy($m.Full, $to, $true)
         }
         New-Item -ItemType Directory -Path (Join-Path $stage 'menus') -Force | Out-Null
+        $sdir = Join-Path $stage $ThornswoodCollectionScriptDir
+        New-Item -ItemType Directory -Path $sdir -Force | Out-Null
+        [IO.File]::Copy($partZip, (Join-Path $sdir $ThornswoodCollectionScriptPart), $true)
+        [IO.File]::Copy([IO.Path]::ChangeExtension($partZip, '.json'), (Join-Path $sdir ([IO.Path]::ChangeExtension($ThornswoodCollectionScriptPart, '.json'))), $true)
         $doc = [ordered]@{
-            version    = 2
+            version    = 3
             builtBy    = 'scripts/deploy/CollectionStore.ps1'
             issue      = 4069
             collection = $head.Slug
@@ -205,14 +265,15 @@ function Get-ThornswoodCollectionStore {
             layoutMade = [string]$layout.made
             plugins    = @($files | Sort-Object Name | ForEach-Object { [ordered]@{ name = $_.Name; size = $_.Length; sha256 = (Get-ThornswoodPluginSha256 $_.FullName) } })
             menus      = @($menuFiles | ForEach-Object { [ordered]@{ path = $_.Path; size = $_.Size; sha256 = $_.Sha256 } })
+            scripts    = [ordered]@{ file = ($ThornswoodCollectionScriptDir + '\' + $ThornswoodCollectionScriptPart); size = [int64]$partRec.bytes; sha256 = ([string]$partRec.sha256).ToLowerInvariant(); scripts = [int]$partRec.scripts; modlist = [string]$partRec.modlist }
         }
         [IO.File]::WriteAllText((Join-Path $stage 'store.json'), ($doc | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
-        $bad = @(Get-ThornswoodCollectionStoreProblems $head $stage) + @(Get-ThornswoodCollectionStoreMenuProblems $stage)
+        $bad = @(Get-ThornswoodCollectionStoreProblems $head $stage) + @(Get-ThornswoodCollectionStoreMenuProblems $stage) + @(Get-ThornswoodCollectionStoreScriptProblems $head $stage)
         if ($bad.Count) { throw ("what was copied into $stage is not what was fetched: " + ($bad -join '; ')) }
         if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
         Move-Item -LiteralPath $stage -Destination $dir
-        & $Say ('  ' + $files.Count + ' plugins of revision ' + $head.Revision + ' are in the store, each the record''s bytes, and ' + $menuFiles.Count + ' files SkyUI''s menu check reads (' + $dir + ')')
-        return [pscustomobject]@{ Dir = $dir; Slug = $head.Slug; Revision = $head.Revision; Count = $files.Count; Menus = (Join-Path $dir 'menus') }
+        & $Say ('  ' + $files.Count + ' plugins of revision ' + $head.Revision + ' are in the store, each the record''s bytes, its ' + [int]$partRec.scripts + ' scripts, and ' + $menuFiles.Count + ' files SkyUI''s menu check reads (' + $dir + ')')
+        return [pscustomobject]@{ Dir = $dir; Slug = $head.Slug; Revision = $head.Revision; Count = $files.Count; Menus = (Join-Path $dir 'menus'); Scripts = (Join-Path (Join-Path $dir $ThornswoodCollectionScriptDir) $ThornswoodCollectionScriptPart) }
     }
     finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
@@ -230,9 +291,9 @@ function Get-ThornswoodCollectionFetchLine($Head, [string]$Repo) {
     . (Join-Path $PSScriptRoot '..\release\CollectionRevision.ps1')
     $dev = Get-DevCollection $Repo
     if ($dev -and $Head.Revision -gt $dev.Offset) {
-        return ('Install-NexusRevision -Revision ' + ($Head.Revision - $dev.Offset) + ' -Slug ' + $dev.Slug + ' -RecordSlug ' + $Head.Slug + ' -RecordRevision ' + $Head.Revision + ' -KeepPlugins')
+        return ('Install-NexusRevision -Revision ' + ($Head.Revision - $dev.Offset) + ' -Slug ' + $dev.Slug + ' -RecordSlug ' + $Head.Slug + ' -RecordRevision ' + $Head.Revision + ' -KeepPlugins -Modlist -KeepScripts')
     }
-    return ('Install-NexusRevision -Revision ' + $Head.Revision + ' -Slug ' + $Head.Slug + ' -KeepPlugins')
+    return ('Install-NexusRevision -Revision ' + $Head.Revision + ' -Slug ' + $Head.Slug + ' -KeepPlugins -Modlist -KeepScripts')
 }
 
 # The fetch on the box: Nexus-Run's Install-NexusRevision -KeepPlugins for

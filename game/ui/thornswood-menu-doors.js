@@ -83,10 +83,10 @@
       top,
       K.pairs([['Held by', b.by || nobody()], ['Rent', b.rent ? gold(b.rent.amount) + ' every ' + b.rent.every + ' days' : el('span', 'faint', 'none')],
         b.by && b.rent ? ['Next due in', K.left(b.rent.due, 'due now')] : null, ['Owed', el('span', owed ? 'bad' : '', gold(owed))]]),
-      b.by || stall ? K.line(field, el('span', 'unit', 'gold every 7 days'), K.press('Set rent', set, 'primary'), b.rent ? K.press('No rent', function () { K.officeSay(lines.rent + b.id + lines.none); }) : '',
-        holder ? K.press('Rent paid', function () { paid(b, holder); }) : '') : null,
+      b.mine ? el('span', 'dim', 'Another officer sets your rent.') : b.by || stall ? K.line(field, el('span', 'unit', 'gold every 7 days'), K.press('Set rent', set, 'primary'), b.rent ? K.press('No rent', function () { K.officeSay(lines.rent + b.id + lines.none); }) : '',
+        holder && !holder.mine ? K.press('Rent paid', function () { paid(b, holder); }) : '') : null,
       owing.filter(function (x) { return !x.holds; }).map(function (x) {
-        return K.line(el('span', '', x.name + ' owes ' + gold(x.owed)), el('span', 'dim', 'from when they held it'), null, K.press('Rent paid', function () { paid(b, x); }));
+        return K.line(el('span', '', x.name + ' owes ' + gold(x.owed)), el('span', 'dim', 'from when they held it'), null, x.mine ? el('span', 'dim', 'Another officer marks yours paid.') : K.press('Rent paid', function () { paid(b, x); }));
       }),
       b.free ? giveTo(b.name, people, function (pid) { return lines.give(b.id, pid); }) : null
     ]);
