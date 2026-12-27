@@ -1261,12 +1261,14 @@ class KilkreathsShape(unittest.TestCase):
                 build_two_sets(t)
 
     def test_the_plugins_harnesses_hold_the_one_outdoors_to_its_lock(self):
-        said = subprocess.run(['node', '-e',
-            'const p = require("./tests/dungeon-tier-placements.js");'
-            'const t = p.placements(".", d => parseInt(d, 16));'
-            'const chest = {fid: 0xf8b48, flags: 0, groups: [[0x92a1, 9]]};'
-            'const wrong = lock => t.wrongOutside([chest], () => lock).includes(0xf8b48);'
-            'console.log(JSON.stringify([t.declares(chest), wrong(undefined), wrong(p.SHUT)]))'],
+        script = '\n'.join([
+            'const p = require("./tests/dungeon-tier-placements.js");',
+            'const t = p.placements(".", d => parseInt(d, 16));',
+            'const chest = {fid: 0xf8b48, flags: 0, groups: [[0x92a1, 9]]};',
+            'const wrong = lock => t.wrongOutside([chest], () => lock).includes(0xf8b48);',
+            'console.log(JSON.stringify([t.declares(chest), wrong(undefined), wrong(p.SHUT)]))',
+        ])
+        said = subprocess.run(['node', '-e', script],
             cwd=ROOT, capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(said), [True, False, True])
 
