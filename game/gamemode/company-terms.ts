@@ -479,7 +479,8 @@ module.exports = {
     return changes.map(function (c) { return labelOf(c.term) + ' from ' + c.from + ' to ' + c.to; }).join('; ');
   }
 
-  /** What the staff card on the Office tab draws, or null for anybody who is not staff. */
+  var HISTORY_SHOWN = 10;
+  /** What staff's Trading company page draws, or null for anybody who is not staff. */
   function staffView(profileId) {
     if (!isStaffNow(profileId)) { return null; }
     var t = state.terms;
@@ -493,7 +494,7 @@ module.exports = {
       pending: p ? { at: p.at, by: proposedBy, openHaulsKeepTerms: p.openHaulsKeepTerms,
                      changes: p.changes.map(function (c) { return { term: c.term, label: labelOf(c.term), from: c.from, to: c.to }; }) } : null,
       openHauls: openHauls().length,
-      changed: state.history.length ? { at: state.history[state.history.length - 1].at } : null
+      history: state.history.slice(-HISTORY_SHOWN).reverse().map(function (h) { return { at: h.at, changes: h.changes.map(function (c) { return { term: c.term, from: c.from, to: c.to }; }) }; })
     };
   }
 
@@ -597,7 +598,7 @@ module.exports = {
       return true;
     }
 
-    toProfile(profileId, 'The company\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'Trading company, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 

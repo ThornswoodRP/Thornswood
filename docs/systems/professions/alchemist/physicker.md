@@ -1,8 +1,7 @@
 # Physicker
 
 Medicine. The half that closes a cut, breaks a fever, and sets a
-bone. The half places 1 in Clarity. The profession also places 1 in
-Clarity, so a Physicker starts at 2: +20% magicka recovery.
+bone.
 
 ## What you can do
 

@@ -110,7 +110,10 @@ function stamp() {
 }
 
 function log() {
-  const args = Array.prototype.slice.call(arguments);
+  // Each part on one line (#10052): a name, a site's answer or an error with
+  // a line break in it cannot start an entry of its own in thornswood.log or
+  // on the console.
+  const args = Array.prototype.slice.call(arguments).map((a) => (a == null ? '' : String(a)).replace(/[\u0000-\u001f\u007f]/g, ' '));
   const line = '[thornswood] ' + args.join(' ');
   console.log(line);
   if (logBroken) { return; }
