@@ -47,7 +47,7 @@ function Done {
 }
 
 $src = [IO.File]::ReadAllText((Join-Path $root 'launcher/app/CrashDump.cs'))
-Yes 'CrashDump.cs has NotWritten' ($src.Contains('internal static string NotWritten(string crashLogText, long dmpBytes)'))
+Yes 'CrashDump.cs has NotWritten' ($src.Contains('internal static string NotWritten(string crashLogText, long? dmpBytes)'))
 Yes '  and AfterSession asks it before a snapshot is said as saved' ($src.IndexOf('NotWritten(ReadShared(log.FullName), dmpBytes)') -ge 0 -and
     $src.IndexOf('NotWritten(ReadShared(log.FullName), dmpBytes)') -lt $src.IndexOf('" A full crash snapshot was saved: "'))
 
@@ -142,6 +142,10 @@ try {
     $d = New-Crash 'none' $fine -1
     $line, $snap = Split-After ($api::After($d, $true))
     Yes 'no snapshot: the crash line alone' ($line -eq ('The game crashed. Its crash log is crash-2026-11-29-10-48-14.log in ' + $d + '.') -and $snap -eq '')
+
+    $d = New-Crash 'failed-without-file' $failedText -1
+    $line, $snap = Split-After ($api::After($d, $true))
+    Yes 'a reported failure with no file still explains the failed write' ($line.Contains('says the write failed') -and $snap -eq '' -and -not $line.Contains('deleted'))
 
     $d = New-Crash 'off' $failedText 0
     $line, $snap = Split-After ($api::After($d, $false))

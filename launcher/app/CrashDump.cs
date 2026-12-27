@@ -404,7 +404,14 @@ namespace Thornswood
 
                 string line = "The game crashed. Its crash log is " + log.Name + " in " + Folder + ".";
                 string dmp = Beside(log.FullName);
-                if (dmp == null || !want) return line;
+                if (!want) return line;
+                if (dmp == null)
+                {
+                    // A failed write can also leave just the log. With no
+                    // failure line there is no evidence a snapshot was tried.
+                    string reason = NotWritten(ReadShared(log.FullName), null);
+                    return reason == null ? line : line + " " + reason + FreeLine(log.FullName);
+                }
 
                 // #7582: Crash Logger makes the snapshot's file before it
                 // writes it, so a write that fails leaves the file there,
@@ -457,14 +464,14 @@ namespace Thornswood
         /// snapshot, or null when it is one. Crash Logger writes "Failed to
         /// write minidump" into its crash log when the write fails, and the
         /// file it began is left behind; on 29 Nov a tester's was 0 bytes and
-        /// the launcher said a snapshot was saved. dmpBytes is -1 when the
+        /// the launcher said a snapshot was saved. dmpBytes is null for a missing file and -1 when the
         /// file could not be read.
         /// </summary>
-        internal static string NotWritten(string crashLogText, long dmpBytes)
+        internal static string NotWritten(string crashLogText, long? dmpBytes)
         {
             bool said = crashLogText != null &&
                         crashLogText.IndexOf("Failed to write minidump", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!said && dmpBytes > 0) return null;
+            if (!said && (!dmpBytes.HasValue || dmpBytes > 0)) return null;
             string why = said ? "its crash log says the write failed" :
                          dmpBytes == 0 ? "the file it began is empty" : "the file it began could not be read";
             return "Crash Logger could not write the full crash snapshot (" + why + "), so there is no snapshot of this crash.";
