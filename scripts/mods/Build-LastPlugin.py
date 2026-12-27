@@ -311,10 +311,10 @@ WHAT IT PUTS IN THE PLUGIN
       hung over the statue. kept_switch_offs.py carries the winning copy
       switched off, and stops when the reference is no longer what was read.
 
-  10i. A gate only a quest opens stands open (#9953). In six dungeons the way
-      on is shut by a gate that no lever, key or fight opens, only a quest
-      step 2 stops, such as the door to Geirmund's Hall's end chest.
-      quest_gates.py carries each switched off.
+  10i. A gate only a quest opens stands open (#9953). In a dozen dungeons the
+      way on is shut by a gate that no lever, key or fight opens, only a
+      quest step 2 stops, such as the door to Geirmund's Hall's end chest.
+      quest_gates.py carries each so that its way is open.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -3994,7 +3994,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides += [e for e, _ in kolbjorn_copies]
     placed_overrides += [e for e, _ in sanctuary_copies]
     placed_overrides += kept_off_copies
-    placed_overrides += quest_gate_copies
+    placed_overrides += [e for e, _ in quest_gate_copies]
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -4247,11 +4247,11 @@ def build(data_dir, tables_dir=None):
             what = 'kept switched off %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kept_switch_offs.flags(e),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
-        for e in quest_gate_copies:
+        for e, how in quest_gate_copies:
             src = plugins[e.pi]
             what = 'quest gate %x' % e.fid
-            out['refr'].append((rn.one(src, e.fid, what), quest_gates.flags(e),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+            flags, pairs = quest_gates.changed(how, e.flags, copy_record(src, e, rn, strings, what))
+            out['refr'].append((rn.one(src, e.fid, what), flags, pack_subrecords(pairs), e))
         for e in claimable_entries:
             src = plugins[e.pi]
             pairs = claimable_doors.copy_pairs(src, subrecords(src.data(e)), rn)

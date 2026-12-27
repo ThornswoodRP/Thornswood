@@ -687,10 +687,16 @@ between the boss and the entrance, opens that wall, and it stays open.
 Some gates in Skyrim open only when a quest says so, and no quest of
 Skyrim's runs here. Those stand open for good (#9953): the door behind the
 boss in Geirmund's Hall and in Reachwater Rock, the door into Valthume, the
-pole gates into Potema's Catacombs, the door past the dig in Saarthal, and
-the three gates in Ustengrav that ask for a shout.
-In Kilkreath the door to the last chamber no longer shuts and locks itself
-behind whoever walks through first (#8628).
+pole gates into Potema's Catacombs, the door past the dig in Saarthal, the
+three gates in Ustengrav that ask for a shout, the carved front over the
+last door in Volunruud, the two gates past the last fight in High Gate
+Ruins, the wall behind the statue and the two barriers below it in
+Nightcaller Temple, the gate and boulders out of the first cave in Dimhollow
+Crypt, and the rocks where a door belongs between the two halves of
+Ilinalta's Deep.
+Two ways no longer shut behind whoever walks through first: the door to the
+last chamber in Kilkreath (#8628), and the gate behind the last fight in
+Halldir's Cairn.
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
 gate behind it open (#8589). Skyrim's own script for the plate runs on the

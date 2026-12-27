@@ -29,7 +29,7 @@ would stand outside its hold (#3150). The last plugin switches those off in
 the original, and in this plugin a copy of one would be our own placement,
 which stops it (#9651: every content build stopped on the first one once the
 copies reached main). A gate only a stopped quest opens (quest_gates.py) is
-copied, switched off as the last plugin has it. The plugin's masters are
+copied, changed as the last plugin has it. The plugin's masters are
 those five in their order. Dragonborn.esm and HearthFires.esm name only
 Skyrim.esm and Update.esm, so each calls its own records 02, which is
 Dawnguard.esm's number here: a record of theirs is read in this plugin's
@@ -805,10 +805,10 @@ def kept_off(last, w, policy):
 
 
 def open_gates(last, w, policy):
-    """The placed things of the masters the last plugin switches off because
-    only a stopped quest opens them (quest_gates.py, #9953). A copy keeps
-    each, switched off as in the original, so no id of a copy moves."""
-    return {(w.names.index(owner) << 24) | fid for owner, fid in last.quest_gates.refs(policy)}
+    """{placed thing of the masters: what the last plugin does to it} for the
+    gates only a stopped quest opens (quest_gates.py, #9953). A copy keeps
+    each, changed as in the original, so no id of a copy moves."""
+    return {(w.names.index(owner) << 24) | fid: how for (owner, fid), how in last.quest_gates.refs(policy).items()}
 
 
 def names_left_out(w, src, e, off, last):
@@ -1124,21 +1124,22 @@ def numbered(w, at, step, cellmap, own_index, what, off):
     return moved, navms, [f for f in refs if w.refs[f][1].tag not in PROJECTILES]
 
 
-def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what, gates=frozenset()):
+def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what, gates=None):
     """One copy's placed things as the copier writes them, in form id order:
     [(original, tag, cell, child, flags, data)], each with its tier's base,
     switch and lock (Cast). build writes these, and ref_map reads its copy
     map's bases from them, so both say what the plugin holds. gates: what the
-    last plugin switches off in the original because only a stopped quest
-    opens it (open_gates), which starts switched off in a copy too."""
+    last plugin does to the original of a gate only a stopped quest opens
+    (open_gates), which is done to its copy too."""
     cast = Cast(table, place, tier, w.npcs, fid_of)
     on = standing_in(w, [c for r in cellmap for c in w.members(r)])
     out = []
     for f in refs:
         src, e, cell, child = w.refs[f]
         data, flags = copy_ref(w, src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
-        if f in gates:
-            flags |= INITIALLY_DISABLED
+        if gates and f in gates:
+            flags, pairs = last.quest_gates.changed(gates[f], flags, subrecords(data))
+            data = pack(pairs)
         out.append((f, e.tag, cell, child, flags, data))
     return out
 
