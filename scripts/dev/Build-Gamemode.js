@@ -53,7 +53,9 @@ function firstDifference(a, b) {
 // neither is a step of the content chain, so a content build never writes
 // gamemode code, and a build laid over a newer checkout never puts older
 // code back. Each splices its game/*.js sources into its part.
-const BUNDLES = ['Build-MerchantGamemode.js', 'Build-MarketStallsGamemode.js'];
+// Staff tables also come from tracked files. A change to the JSON alone
+// used to pass --check until the release read it beside the built game (#10344).
+const BUNDLES = ['Build-MerchantGamemode.js', 'Build-MarketStallsGamemode.js', 'Build-StaffData.js'];
 function bundles(words) {
   for (const bundle of BUNDLES) {
     const r = spawnSync(process.execPath, [path.join(__dirname, bundle)].concat(words), { cwd: source.ROOT, encoding: 'utf8' });

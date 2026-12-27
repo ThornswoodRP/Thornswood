@@ -73,4 +73,13 @@ function placements(root, toId) {
   };
 }
 
-module.exports = { OUTSIDE, SHUT, placements };
+// #9643 places exactly one marker outside the tier rooms. Its form ID comes
+// from content_ids.py. Keep the placement checks strict about its identity
+// and cell, even when the content build on the runner predates the marker.
+function embassyMarker(r, editorId) {
+  return r.fid === 0x056870bd && r.flags === 0x400 &&
+    r.groups.some(([id, type]) => id === 0xd74 && type === 8) &&
+    editorId(r) === 'ThornswoodImperialEmbassyMapMarker';
+}
+
+module.exports = { OUTSIDE, SHUT, placements, embassyMarker };
