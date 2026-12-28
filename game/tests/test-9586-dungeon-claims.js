@@ -28,8 +28,9 @@
        the Companions'.
     B  Held: it is one claim for all its rooms, its people pass its doors, its
        enemies are off, its door opens with no panel, a chest in its prison is
-       theirs. The Steward grants it to nobody.
-    C  Given up: its enemies come back, and it has to be cleared again.
+       theirs. The Steward grants it to nobody, staff cannot open it, and
+       nobody is sent there.
+    C  Given up: its enemies come back when its turn comes, and it has to be cleared again.
     D  Halted Stream Camp (three Bandits), where one bandit killed twice is no
        clear. Cleared, it is refused to a party of no Bandits.
     E  Rockwallow Mine: an Expert Miner and nobody else. Silent Moons Camp: a
@@ -180,13 +181,22 @@ yes('B6 its people take from that chest and rob nobody; anybody else robs the Co
     P().ownerOfPlace(C.prison) === 0 && P().robbedFaction(C.prison, 1001) === '' && P().robbedFaction(C.prison, 1007) === 'the Companions');
 w.run(HOUR / 20);
 yes('B6 and minutes later they are off still', off(low) === low.length);
+const rested = () => w.box().__thornswoodDungeonRest, FORT = rested().placeFor(DUNSTAD).key;
+const fort = () => rested().staffRows().rows.filter(x => x.key === FORT)[0];
+const told = act => { try { return act(); } catch (e) { return e.message; } };
+const one = told(() => rested().staffTurn(FORT, true)), every = told(() => rested().staffAll(true));
+w.run(HOUR / 60);
+yes('B7 staff see it is claimed and cannot open it, and Open All leaves it closed (' + one + ' / ' + every + ')',
+    fort().held && !fort().waiting && /^Somebody holds /.test(one) && /1 (is )?claimed/.test(every) && off(low) === low.length);
+yes('B8 nobody is sent there for guild work or by a rumour', rested().isShut(DUNSTAD) && rested().isShut(copyOf(rule('Fort Dunstad'), 4)[0]));
 
 // --------------------------------------------------------- C. given up --
 w.say(ADA, '/giveup property ' + DUNSTAD);
 yes('C1 given up (' + last(ADA) + ')', !holder(DUNSTAD));
 at(GRO, D.dunstad);
-w.run(HOUR * 0.55);
-yes('C2 its enemies are back (' + off(low) + ' off)', off(low) === 0);
+yes('C2 it takes its turn among the active dungeons again', !fort().held && !rested().isShut(DUNSTAD));
+for (let h = 0; h < 12 && !fort().active; h++) { w.run(HOUR / 2); }
+yes('C2 and its enemies are back once it opens (' + off(low) + ' off)', fort().active && off(low) === 0);
 yes('C3 and it has to be cleared again (' + claim(ADA, D.dunstad) + ')', last(ADA) === BEFORE);
 look(IDA, '/doorlook', D.dunstad); w.say(IDA, '/office grant 1007');
 yes('C4 the Steward grants it to nobody (' + last(IDA) + ')', !holder(DUNSTAD) && last(IDA) === BEFORE);

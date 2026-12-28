@@ -170,8 +170,9 @@ Fort Greymoor is the Skyrim Army's, so nobody claims it.
 - **It is one claim**, whatever number of rooms and doors it has, and the
   storage in its rooms and on its ground goes with it.
 - **While it is held** nothing fights there and its doors open like a house's.
-  When the claim ends its enemies come back, and it has to be cleared again
-  before the next claim.
+  When the claim ends it waits for its turn among the active dungeons
+  (docs/systems/dungeon-loot.md), its enemies come back with that, and it has
+  to be cleared again before the next claim. A camp's come back at once.
 - **A camp outdoors** has no door, so it has no deed and no lock. Opening a
   chest there is what keeps it.
 

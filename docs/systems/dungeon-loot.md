@@ -88,6 +88,10 @@ other door, with no panel.
   however long somebody stays inside.
 - Guild work that names a resting dungeon can be taken all the same. It
   says the place is quiet now, has no last day, and waits for its turn.
+- One that somebody claimed (docs/systems/property.md, "Dungeons and camps that
+  may be claimed") rests for as long as they hold it. It is not one of the 30,
+  nobody on staff can open it, and no guild work or rumour sends anybody
+  there. Once the claim ends it waits for its turn like any other.
 
 All of a place's rooms rest together, its tier copies too. A place that is
 tier 5 only is not one of the 30: ten Legends are open at a time, and one

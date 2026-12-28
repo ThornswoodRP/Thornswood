@@ -2616,9 +2616,9 @@
       toProfile(profileId, whoName + ' is not near you. Whoever you give a place to has to be there with you.');
       return true;
     }
-    var locked = eventLock(building);
-    if (locked) {
-      toProfile(profileId, locked);
+    var lockedGrant = eventLock(building);
+    if (lockedGrant) {
+      toProfile(profileId, lockedGrant);
       return true;
     }
     if (held && held.by === pid) {

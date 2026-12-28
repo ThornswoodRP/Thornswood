@@ -764,8 +764,10 @@
   }
   function staffAll(opens) {
     var all = findAll(), now = Date.now(), off = all.filter(function (t) { return isOff(t.key); }).length;
+    var kept = opens ? all.filter(function (t) { return !isOff(t.key) && t.place && isHeld(t.place); }).length : 0;
     var turn = all.filter(function (t) { return !isOff(t.key) && isOpen(t) !== opens && !(opens && t.place && isHeld(t.place)); });
-    if (!turn.length) throw new Error('Every dungeon is ' + (opens ? 'open already' : 'closed already') + (opens && off ? ', apart from ' + off + ' shut down.' : '.'));
+    if (!turn.length) throw new Error('Every dungeon is ' + (opens ? 'open already' : 'closed already') +
+      (opens && off + kept ? ', apart from ' + [off ? off + ' shut down' : '', kept ? kept + ' claimed' : ''].filter(Boolean).join(' and ') + '.' : '.'));
     all.forEach(function (t) {
       if (!t.place || isOff(t.key)) return;
       var s = stateOf(t.place);
@@ -776,6 +778,7 @@
     giveOrder(opens ? 'open' : 'closed', turn);
     var many = turn.length + (turn.length === 1 ? ' dungeon is ' : ' dungeons are ');
     return many + (opens ? 'opening.' : 'closing.') + (opens && off ? ' ' + off + (off === 1 ? ' stays' : ' stay') + ' shut down.' : '') +
+      (kept ? ' ' + kept + (kept === 1 ? ' is claimed and stays' : ' are claimed and stay') + ' closed.' : '') +
       (opens ? ' In ' + SETTINGS.activeMs / 60000 + ' minutes the turns bring it back to ' + SETTINGS.activeAtOnce + '.'
         : ' They open again by their turns, from ' + SETTINGS.restMs / 60000 + ' minutes on.');
   }

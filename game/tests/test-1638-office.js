@@ -820,14 +820,14 @@ function told(d) {
   function tabs(name) { return d[name].tabs.join(); }
   function buttons(name, words) { return d[name].buttons.filter(function (b) { return b === words; }).length; }
   yes('H1 with no office there is no Office page (' + tabs('none') + ')', tabs('none') === '');
-  yes('H2 the Steward of Whiterun has Door and Notice board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
+  yes('H2 the Steward of Whiterun has Places and Notice Board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
       tabs('steward').indexOf('office-door,office-board') === 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
-  yes('H7 the Door page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
+  yes('H7 the Places page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
       has('steward', /Steward of Whiterun/) && has('steward', /Breezehome/) && has('steward', /you opened its door/) && has('steward', /Held byAlice/) && has('steward', /30 gold every 7 days/));
-  yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set rent') === 1 && buttons('steward', 'No rent') === 1);
-  yes('H10 Rent paid is for the holder, and for who held it before (#3893, #3895)',
-      buttons('steward', 'Rent paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /from when they held it/) && has('steward', /45 gold/));
-  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Move it here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
+  yes('H8 with Evict, Set Rent and No Rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set Rent') === 1 && buttons('steward', 'No Rent') === 1);
+  yes('H10 Rent Paid is for the holder, and for who held it before (#3893, #3895)',
+      buttons('steward', 'Rent Paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /from when they held it/) && has('steward', /45 gold/));
+  yes('H11 the Notice Board page has the Steward\'s own hold only', buttons('board', 'Move it here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
   yes('H13 the Steward of Riften at a Whiterun door is told whose it is, and Breezehome is not in their list (' + d.riften.said.slice(0, 200) + ')',
       has('riften', /Breezehome, which you opened last, answers to Whiterun/) && !has('riften', /Held byAlice/) && buttons('riften', 'Evict') === 0);
   yes('H13 a steward whose role is taken loses the pages (' + tabs('taken') + ')', tabs('taken') === '');
