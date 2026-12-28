@@ -202,6 +202,37 @@ def read_collection_plugins(path):
     return doc
 
 
+def collection_drops(plugins_path, record):
+    """Only this collection's drop list for this revision changes the order.
+    The server can stop using a plugin before the next publish removes its
+    bytes from the collection store (Get-ThornswoodContentOrder, #10781).
+    """
+    path = os.path.join(os.path.dirname(plugins_path), 'collection-dropped.json')
+    if not os.path.isfile(path):
+        return set()
+    try:
+        with io.open(path, encoding='utf-8-sig') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise ValueError('cannot read %s: %s' % (path, exc)) from exc
+    if not isinstance(doc, dict):
+        raise ValueError('%s is not a JSON object' % path)
+    if (not record.get('collection') or not _whole(record.get('revision'), 1) or
+            doc.get('collection') != record['collection'] or
+            not _whole(doc.get('revision'), 1) or doc['revision'] != record['revision']):
+        return set()
+    rows = doc.get('dropped')
+    if not _whole(doc.get('version'), 1) or doc['version'] != 1 or not isinstance(rows, list):
+        raise ValueError('%s must be a version 1 drop list' % path)
+    dropped = set()
+    for row in rows:
+        name = row.get('name') if isinstance(row, dict) else None
+        if not isinstance(name, str) or not name.strip() or name.lower() in dropped:
+            raise ValueError('%s has an empty or repeated plugin name' % path)
+        dropped.add(name.lower())
+    return dropped
+
+
 def load_order_name(order):
     """What a table says it was read from: how many plugins and the first
     twelve hex of the sha256 of their names in order, one per line. Never the

@@ -92,6 +92,10 @@ try {
   if (!lines || lines[0] !== 'MATCH') console.log(proof ? proof.stdout + proof.stderr : 'no Python');
   yes('changed bytes still stop the build', lines && /^STOP\..*collection's bytes/.test(lines[1]));
 
+  const { collectionDifferences } = require('../../tests/last-plugin-made.js');
+  const recorded = JSON.parse(fs.readFileSync(actual, 'utf8'));
+  const order = JSON.parse(fs.readFileSync(path.join(records, 'load-order.json'), 'utf8')).loadOrder;
+  yes('the last plugin check accepts the recorded order', !collectionDifferences(actual, recorded, order.map(name => ({ name }))).length);
   const dropPath = path.join(T, 'collection-dropped.json');
   function drops(name, revision = 99, collection = '7essxf') {
     fs.writeFileSync(dropPath, JSON.stringify({ version: 1, collection, revision, dropped: [{ name, why: 'retired' }] }));
@@ -116,13 +120,18 @@ try {
     yes(b + ': a named drop for this revision is the same build as the exact list',
       c.code === allowed.code && c.said === allowed.said && !/Traceback/.test(allowed.said));
     if (b !== BUILDERS[0]) continue;
+    const compare = () => collectionDifferences(withExtra, JSON.parse(fs.readFileSync(withExtra, 'utf8')), rows);
+    yes('both release checks accept the named drop', !compare().length);
     drops(EXTRA, 98);
+    yes('a stale release drop cannot hide a missing plugin', compare().includes(EXTRA));
     yes('an earlier revision cannot excuse an omission', read().said.includes(EXTRA));
     drops(EXTRA, 99, 'another');
     yes('another collection cannot excuse an omission', read().said.includes(EXTRA));
     drops('Different.esp');
     yes('a different drop cannot excuse an omission', read().said.includes(EXTRA));
     drops(rows[0].name);
+    yes('the release check catches a retained drop and an unrelated omission together',
+      compare().includes('still loaded: ' + rows[0].name) && compare().includes(EXTRA));
     const retained = out({ THORNSWOOD_COLLECTION_PLUGINS: exact, THORNSWOOD_DATA: data });
     yes('a dropped plugin still in the build is named', retained.code !== 0 &&
       retained.said.split(/\r?\n/).some(l => /^STOP\..*dropped/.test(l) && l.includes(rows[0].name)));

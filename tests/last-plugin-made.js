@@ -116,4 +116,17 @@ function declaredReferenceEdits(manifest) {
   return refs;
 }
 
-module.exports = { NAME, made, want, doorReferenceOverrides, declaredReferenceEdits };
+// #4176, #10781. The collection still has the files the server stops
+// loading before the next publish. Only this revision can name those drops.
+function collectionDifferences(file, record, order) {
+  const sibling = path.join(path.dirname(file), 'collection-dropped.json');
+  const drops = fs.existsSync(sibling) ? JSON.parse(fs.readFileSync(sibling, 'utf8').replace(/^\ufeff/, '')) : null;
+  const same = drops && drops.version === 1 && record.collection && record.revision &&
+    drops.collection === record.collection && drops.revision === record.revision;
+  const off = new Set(same ? drops.dropped.map(r => r.name.toLowerCase()) : []);
+  const names = new Set(order.map(r => r.name.toLowerCase()));
+  return record.plugins.filter(r => !names.has(r.name.toLowerCase()) && !off.has(r.name.toLowerCase()))
+    .map(r => r.name).concat(order.filter(r => off.has(r.name.toLowerCase())).map(r => 'still loaded: ' + r.name));
+}
+
+module.exports = { NAME, made, want, doorReferenceOverrides, declaredReferenceEdits, collectionDifferences };
