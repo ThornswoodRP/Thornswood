@@ -270,7 +270,10 @@ def main(argv):
     loop = False
     for name, data in build().items():
         path = os.path.join(out, name)
-        have = open(path, 'rb').read() if os.path.exists(path) else None
+        have = None
+        if os.path.exists(path):
+            with open(path, 'rb') as f:
+                have = f.read()
         if have == data:
             print('same   ' + name)
         elif check:

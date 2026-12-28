@@ -311,7 +311,15 @@ namespace Thornswood
             }
             throw new IOException(path + " could not be replaced by " + next + ": " +
                                   new System.ComponentModel.Win32Exception(err).Message +
-                                  (err == 32 || err == 5 ? " (" + HeldBy(path) + ")" : ""));
+                                  (err == 32 || err == 5 ? " (" + RenameHolders(next, path) + ")" : ""));
+        }
+
+        // A rename can fail because either file is held. A player who
+        // sends only the final error still needs the owner of the staged
+        // file, even when the destination does not exist yet (#8512).
+        static string RenameHolders(string next, string path)
+        {
+            return path + " held by " + HeldBy(path) + "; " + next + " held by " + HeldBy(next);
         }
 
         /// <summary>One MoveFileEx over path, tried again while a lock refuses it. 0, or the last Win32 error.</summary>
@@ -338,7 +346,8 @@ namespace Thornswood
                 }
                 if (tries >= MoveTries)
                 {
-                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + held.ElapsedMilliseconds + " ms, held by " + HeldBy(path));
+                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + held.ElapsedMilliseconds + " ms, held by " + HeldBy(path) +
+                                     "; " + next + " held by " + HeldBy(next));
                     return err;
                 }
                 System.Threading.Thread.Sleep(40 * tries);

@@ -1303,17 +1303,8 @@
   }
 
   /* The hold a spot outdoors is in, by the name on the map, for the list of bedrolls staff read. */
-  var HOLD_ON_THE_MAP = {
-    WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift',
-    ReachHoldLocation: 'The Reach', EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
-    HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold',
-    DLC2SolstheimLocation: 'Solstheim'
-  };
   function whereIs(world, pos) {
-    if (String(world).toLowerCase() === '800:dragonborn.esm') { return 'Solstheim'; }
-    var at = null;
-    try { at = holdAt({ desc: world, pos: pos }); } catch (e) { at = null; }
-    return at && own(HOLD_ON_THE_MAP, at) ? HOLD_ON_THE_MAP[at] : 'The wilds';
+    return HOLD_WORDS[groundOf(world, pos).hold] || 'The wilds';
   }
 
   /* A worldspace, and so out of doors, by its own record. Asked once per place. */

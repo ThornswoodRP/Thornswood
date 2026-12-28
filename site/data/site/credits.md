@@ -63,10 +63,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`4520f2dc`](https://github.com/ThornswoodRP/skymp/tree/4520f2dc8ced4e1b297163fe61aaed91a8d5f577).
+[`f6ba44d8`](https://github.com/ThornswoodRP/skymp/tree/f6ba44d8c3b2d2a67bc61afa72348d5d6b7c081c).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...4520f2dc)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...f6ba44d8)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -169,6 +169,15 @@ filters each voice with impulse responses derived by Chris Rogers from the
 by IRCAM (Institut de Recherche et Coordination Acoustique/Musique), which
 is public and available for any use. The notices and terms are at the bottom
 of this page.
+
+The words over your head when you talk are made on your own PC by
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.6, by Georgi
+Gerganov and the ggml authors, under the MIT licence. It listens with
+[FUTO's English model for short audio](https://huggingface.co/futo-org/acft-whisper-base.en),
+under the Apache 2.0 licence, which FUTO made from
+[OpenAI's Whisper](https://github.com/openai/whisper), under the MIT licence.
+The launcher downloads both the first time you talk with your voice as words
+on, with their licences beside them.
 
 **The launcher is built on** .NET 10 by Microsoft and the .NET Foundation,
 compiled into it so you need nothing installed, under the MIT licence;

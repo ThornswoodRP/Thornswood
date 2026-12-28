@@ -1266,20 +1266,9 @@
       } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
-  /*
-    A place in words, for the party's list and a journal's pin: the building
-    indoors, the town within its walls and fields, the hold beyond them.
-  */
-  var HOLDS_AT_LARGE = { WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
-    EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold', HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold' };
-  var TOWN_REACH = 14000;
+  /* A place in words, for the party's list, a journal's pin and a farm. */
   function placeWords(cell, pos) {
-    if (!cell) { return ''; }
-    if (!WORLDSPACES.has(cell)) { return g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
-    if (ownWorldOf(cell)) { return cell.toLowerCase() === '800:dragonborn.esm' ? 'Solstheim' : g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
-    if (!Array.isArray(pos)) { return ''; }
-    var hold = nearestCapital({ x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }), town = DATA.capitals[hold];
-    return dist2(town.pos[0], town.pos[1], pos[0], pos[1]) < TOWN_REACH * TOWN_REACH ? town.town : HOLDS_AT_LARGE[hold];
+    return g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell, pos) : '';
   }
   function together(a, b) {
     var x = whereIs(a), y = whereIs(b);

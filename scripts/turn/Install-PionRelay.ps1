@@ -1,9 +1,10 @@
 <# Run locally on the Windows game VPS only, after reviewed cutover proof.
    Stage creates a disabled isolated task/package. Main activation requires
    the exact protected Main deployment, after Dev media acceptance.
+   MoveLauncher puts a stopped relay's task on the current service launcher.
    It does not change the voice issuer. That is a separate drained transaction. #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Stage','Verify','Activate','Stop')][string]$Step,
+param([Parameter(Mandatory)][ValidateSet('Stage','Verify','Activate','Stop','MoveLauncher')][string]$Step,
       [ValidateSet('dev','main')][string]$Role='dev',
       [Parameter(Mandatory)][string]$RelayIPv4,
       [string]$PackageDirectory='',
@@ -87,6 +88,14 @@ if($state.role -cne $Role -or $state.relayIPv4 -cne $RelayIPv4 -or $state.taskSi
 Assert-PionInstalledFiles $root
 Assert-PionSecretAcl (Join-Path $root 'private/shared-key.txt') $state.taskSid
 Assert-PionSecretAcl (Join-Path $root 'private/relay-config.json') $state.taskSid
+if($Step -eq 'MoveLauncher'){
+ if(Test-Path -LiteralPath (Get-ThornswoodHoldFile -Target $r.taskName)){throw 'The relay already has a hold; coordinate its owner.'}
+ if(Get-NetFirewallRule -PolicyStore localhost -Name $ruleName -ErrorAction SilentlyContinue){throw 'The relay still has its ingress rule. Run -Step Stop first.'}
+ if(Get-NetUDPEndpoint -LocalPort $r.udpPort -ErrorAction SilentlyContinue){throw 'The relay port still has a listener. Run -Step Stop first.'}
+ $move=Move-PionRelayLauncher $r.taskName $root $state.taskSid
+ @{role=$Role;moved=$move.moved;from=$move.from;to=$move.to;ownerSha256=$move.ownerSha256;disabled=$true;issuerChanged=$false} | ConvertTo-Json -Compress
+ exit
+}
 $task=Get-ScheduledTask -TaskName $r.taskName
 $owner=Assert-PionRelayTask $task $root $state.taskSid
 if($Step -eq 'Verify'){

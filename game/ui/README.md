@@ -109,6 +109,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-world.js` | No page: the banner, and what the World pages below share |
 | `thornswood-menu-world-activity.js` | Economy, Activity: what each hold sold, bought and was taxed |
 | `thornswood-menu-world-patrols.js` | World, Patrols |
+| `thornswood-menu-world-events.js` | World, World events: the undead uprising and the occupied cities, switched on and off |
 | `thornswood-menu-world-npcs.js` | Rules, World NPCs |
 | `thornswood-menu-world-dungeons.js` | Content, Dungeons: the ones people walk into, their cooldowns and chests |
 | `thornswood-menu-world-time.js` | World, Time and weather |

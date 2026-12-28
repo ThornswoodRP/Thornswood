@@ -36,9 +36,7 @@ def yes(what, cond):
     print(('PASS  ' if cond else 'FAIL  ') + what)
 
 
-try:
-    import discord  # noqa: F401
-except ImportError:
+if importlib.util.find_spec('discord') is None:
     print('SKIP  all of it: discord.py is not on this machine')
     sys.exit(0)
 
