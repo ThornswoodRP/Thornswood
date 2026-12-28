@@ -232,13 +232,15 @@ const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, 
 w.arrive(ADA);
 w.run(1000);
 const page = function () { return (w.row(ADA).thornswoodStaffWorld || {}).dungeons; };
-// The answer to a line, with its words: the page is sent again without them when something on it changes.
+// The answer to a line, with its words: read as it is sent, since the page is sent again without them when something on it changes.
 let answer = {};
 const told = function () { return answer; };
+const sends = w.box().mp, send = sends.set;
+sends.set = function (id, key, value) { if (key === 'thornswoodStaffWorld' && id === ADA && value && value.said) { answer = value; } return send.apply(sends, arguments); };
 function ask(who, line) {
   answer = {};
   w.say(who, line);
-  for (let i = 0; i < 6; i++) { w.run(50); const v = w.row(ADA).thornswoodStaffWorld; if (v && v.said) { answer = v; } }
+  w.run(300);
 }
 const wire = function (v) { return encodeURIComponent(JSON.stringify(v)); };
 const key = R().placeFor(ROOM).key;
