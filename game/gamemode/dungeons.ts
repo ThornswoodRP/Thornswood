@@ -41,12 +41,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         at a time, and the game's dungeonValidationService (the fork's
         client) answers for it in ownerPanelDungeonProbeResult: an enemy
         point has room when Skyrim Platform's checkDungeonGeometry finds
-        floor, support and headroom for the biggest monster the pool can
-        put there (MONSTERS' sizes, each the BBX box of its skeleton.nif),
-        and a chest when somebody can stand at one of its sides. A point
-        with no room is left out of the dungeon. These two packets are the
-        only ones the block uses: the panel and the zone title go to the
-        page as owner-only properties.
+        floor, support and headroom for the monster that waits there
+        (MONSTERS' sizes), and a chest when somebody can stand at one of
+        its sides. A point with no room is left out of the dungeon and the
+        panel says why. These two packets are the only ones the block uses:
+        the panel and the zone title go to the page as owner-only
+        properties.
     vanilla.ts                       ported: placed enemies of the world
         near a point, found on the walk, are switched off while the dungeon
         runs and back on when it stops, each with a marker saying whose.
@@ -139,18 +139,28 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     skeleton_swordsman have no separate records there, so the undead pool
     takes Draugr, Restless Draugr and Skeleton; draugr_boss is the Draugr
     Overlord.
+
+    radius and height are the room each one takes up, in game units: the BBX
+    box of its skeleton.nif, which the game sizes a creature by, as
+    scripts/dev/List-ModelNodes.py prints it (read 28 Dec 2026 from the game
+    with the mod collection in it). radius is the longer of the box's two
+    half sides, since a creature turns; both are times the race's height and
+    rounded up. A record that is a list has the biggest of what it gives:
+    the large frostbite spider (1.2 times), a draugr woman, a dragon priest
+    for the Overlord's height. scripts/dev/List-ModelNodes.py --models
+    "Actors\Troll\Character Assets\skeleton.nif" reads one again.
   */
   var MONSTERS = {
-    frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 64 },
-    skeever: { name: 'Skeever', base: '23ab7:Skyrim.esm', family: 'beast', radius: 48 },
-    troll: { name: 'Troll', base: '23aba:Skyrim.esm', family: 'beast', radius: 80 },
-    draugr: { name: 'Draugr', base: '567c8:Skyrim.esm', family: 'undead', radius: 48 },
-    restless_draugr: { name: 'Restless Draugr', base: '1e7ac:Skyrim.esm', family: 'undead', radius: 48 },
-    skeleton: { name: 'Skeleton', base: 'bccc7:Skyrim.esm', family: 'undead', radius: 48 },
-    draugr_boss: { name: 'Draugr Overlord', base: 'b7988:Skyrim.esm', family: 'undead', radius: 56 },
-    dwarven_spider: { name: 'Dwarven Spider', base: '10ee4d:Skyrim.esm', family: 'dwemer', radius: 48 },
-    dwarven_sphere: { name: 'Dwarven Sphere', base: '10ee51:Skyrim.esm', family: 'dwemer', radius: 64 },
-    dwarven_centurion: { name: 'Dwarven Centurion', base: '10fce7:Skyrim.esm', family: 'dwemer', radius: 128 }
+    frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 98, height: 129 },
+    skeever: { name: 'Skeever', base: '23ab7:Skyrim.esm', family: 'beast', radius: 63, height: 57 },
+    troll: { name: 'Troll', base: '23aba:Skyrim.esm', family: 'beast', radius: 40, height: 128 },
+    draugr: { name: 'Draugr', base: '567c8:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    restless_draugr: { name: 'Restless Draugr', base: '1e7ac:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    skeleton: { name: 'Skeleton', base: 'bccc7:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    draugr_boss: { name: 'Draugr Overlord', base: 'b7988:Skyrim.esm', family: 'undead', radius: 35, height: 150 },
+    dwarven_spider: { name: 'Dwarven Spider', base: '10ee4d:Skyrim.esm', family: 'dwemer', radius: 45, height: 60 },
+    dwarven_sphere: { name: 'Dwarven Sphere', base: '10ee51:Skyrim.esm', family: 'dwemer', radius: 40, height: 128 },
+    dwarven_centurion: { name: 'Dwarven Centurion', base: '10fce7:Skyrim.esm', family: 'dwemer', radius: 64, height: 224 }
   };
   var DEFAULT_POOLS = {
     dwemer: ['dwarven_spider', 'dwarven_sphere', 'dwarven_centurion'],
@@ -180,11 +190,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var ENGINE = {
     reward: function () { return hasNative('configureDungeonReward'); },
     combat: function () { return hasNative('setNpcCombatStats'); },
-    fences: function () { return hasNative('getPersistenceCapabilities'); },
-    // sp.checkDungeonGeometry is a client native the server cannot see: the
-    // pinned engine has it (DungeonGeometryApi, version 4), and a game
-    // without it says so in its answer, which stops the walk with that.
-    geometry: function () { return true; }
+    fences: function () { return hasNative('getPersistenceCapabilities'); }
+    // sp.checkDungeonGeometry is a client native, so it is not in this list:
+    // a game without it says so in its answer, which stops the walk.
   };
 
   if (g.__thornswoodDungeons && g.__thornswoodDungeons.shutdown) { try { g.__thornswoodDungeons.shutdown(); } catch (e) { try { log('[dungeons] the last load did not stop cleanly:', e); } catch (eLog) { /* no log to say it in */ } } }
@@ -1107,25 +1115,34 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   // ------------------------------------------------------------ the walk (validation.ts) --
   var walks = g.__thornswoodDungeonWalks || new Map();
   g.__thornswoodDungeonWalks = walks;
-  /* The room an enemy point needs: the biggest monster its pool can put there. */
-  function roomFor(d) {
-    var radius = 0, height = 0;
-    (d.monsters || []).forEach(function (k) {
-      var m = own(MONSTERS, k) ? MONSTERS[k] : null;
-      if (m) { radius = Math.max(radius, m.radius); height = Math.max(height, m.height); }
-    });
-    if (!radius || !height) { throw new Error('The dungeon\'s pool names no monster the server knows the size of'); }
-    return { radius: radius, height: height };
-  }
+  /* Why the game refused a point or a chest (checkDungeonGeometry and the
+     client's dungeonValidationService), in the panel's words. */
+  var NO_ROOM = {
+    no_stable_ground: 'there is no level floor under it',
+    insufficient_ground_support: 'the floor is not wide enough for it',
+    insufficient_headroom: 'the ceiling is too low for it',
+    blocked_body_space: 'a wall or a thing is in its way',
+    owned_or_quest_chest: 'it belongs to somebody, or to a quest',
+    no_clear_chest_approach: 'there is no room to stand beside it',
+    chest_gone: 'it is not in the world any more'
+  };
+  var GROUND_REACH = 64;        // checkDungeonGeometry looks this far up and down for the floor
   function Walk(pid, actorId, d, now) {
     this.pid = pid; this.actorId = actorId; this.definition = clone(d); this.startedAt = now;
     this.tasks = []; this.results = {}; this.rejected = {}; this.status = 'checking';
     this.message = 'Walk through the dungeon. The game checks each enemy point and chest as you come near it.';
     if (d.enabled || !d.slots.length || !d.chests.length) { throw new Error('A walk needs a dungeon that is off, with enemy points and a chest'); }
-    this.room = roomFor(d);
     var self = this;
-    d.slots.forEach(function (s) { self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos }); });
-    d.chests.forEach(function (c) { self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos, ref: idOfDesc(c.id) }); });
+    // The monster of a point is settled when its pool is (applyPool), and a
+    // new pool needs a new walk, so each point needs the room of its own.
+    d.slots.forEach(function (s) {
+      var m = MONSTERS[s.monsterKey];
+      self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos, radius: m.radius, height: m.height, what: s.id + ' (' + m.name + ')' });
+    });
+    // A chest's own size is not asked about: the client checks for a person beside it.
+    d.chests.forEach(function (c) {
+      self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos, radius: 32, height: 128, ref: idOfDesc(c.id), what: 'Chest ' + c.id });
+    });
     this.actors = {};
     // The challenge the game has not answered yet, and where the builder
     // stood when a point came back not loaded: it is asked again once they
@@ -1138,7 +1155,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (this.tasks.some(function (t) { return !self.done(t.id); })) { return; }
     var left = Object.keys(this.rejected).length;
     this.status = 'complete';
-    this.message = left ? 'The walk is done, and ' + left + ' with no room ' + (left === 1 ? 'is' : 'are') + ' left out. Leave the dungeon, then turn it on.'
+    this.message = left ? 'The walk is done. ' + left + (left === 1 ? ' has no room and is' : ' have no room and are') + ' left out. Leave the dungeon, then turn it on.'
       : 'The walk is done. Leave the dungeon, then turn it on.';
   };
   /* The game's answer to the challenge in flight (ownerPanelDungeonProbeResult). */
@@ -1150,9 +1167,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var self = this;
     results.forEach(function (r) {
       if (!r || typeof r.id !== 'string' || asked.ids.indexOf(r.id) < 0 || self.done(r.id)) { return; }
-      var reason = text(r.reason, 80) ? r.reason : r.status;
-      if (r.status === 'valid') {
-        self.results[r.id] = { status: 'valid', reason: reason, groundZ: r.id.indexOf('slot:') === 0 && typeof r.groundZ === 'number' && isFinite(r.groundZ) ? r.groundZ : undefined };
+      var task = self.tasks.filter(function (t) { return t.id === r.id; })[0];
+      var reason = text(r.reason, 80) ? r.reason : 'blocked';
+      if (r.status === 'valid' && task.kind === 'chest') {
+        self.results[r.id] = { status: 'valid', reason: reason };
+      } else if (r.status === 'valid' && typeof r.groundZ === 'number' && Math.abs(r.groundZ - task.pos[2]) <= GROUND_REACH) {
+        self.results[r.id] = { status: 'valid', reason: reason, groundZ: r.groundZ };
+      } else if (r.status === 'valid') {
+        // A floor the check could not have found is no floor.
+        self.rejected[r.id] = 'no_stable_ground';
       } else if (r.status === 'blocked') {
         self.rejected[r.id] = reason;
       } else if (r.status === 'unloaded') {
@@ -1178,7 +1201,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         var was = self.unloadedAt[t.id];
         if (was && was.cell === cell && dist2(was.pos, pos) < MOVED * MOVED) { return; }
         if (t.kind === 'chest' && !t.ref) { self.rejected[t.id] = 'chest_gone'; return; }
-        var p = { id: t.id, kind: t.kind, cell: t.cell, pos: t.pos.slice(), radius: self.room.radius, height: self.room.height };
+        var p = { id: t.id, kind: t.kind, cell: t.cell, pos: t.pos.slice(), radius: t.radius, height: t.height };
         if (t.kind === 'chest') { p.referenceId = t.ref; }
         probes.push(p); ids.push(t.id);
       });
@@ -1217,14 +1240,16 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return { status: this.status, checked: accepted + rejected, total: this.tasks.length, accepted: accepted, rejected: rejected,
       remainingCells: uniq(left.map(function (t) { return t.cell; })).slice(0, 32),
       remaining: left.slice(0, 12).map(function (t) { return t.id; }),
-      noRoom: Object.keys(this.rejected).slice(0, 12).map(function (id) { return { id: id, reason: self.rejected[id] }; }),
+      noRoom: this.tasks.filter(function (t) { return own(self.rejected, t.id); }).map(function (t) {
+        return { what: t.what, why: own(NO_ROOM, self.rejected[t.id]) ? NO_ROOM[self.rejected[t.id]] : 'the game refused it: ' + self.rejected[t.id] };
+      }),
       message: this.message };
   };
   Walk.prototype.finish = function (now) {
     if (this.status !== 'complete') { throw new Error('The walk is not finished'); }
     var next = clone(this.definition), self = this;
     next.slots = next.slots.filter(function (s) { return own(self.results, 'slot:' + s.id); })
-      .map(function (s) { var r = self.results['slot:' + s.id]; var o = clone(s); o.pos = [s.pos[0], s.pos[1], r.groundZ === undefined ? s.pos[2] : r.groundZ]; return o; });
+      .map(function (s) { var r = self.results['slot:' + s.id]; var o = clone(s); o.pos = [s.pos[0], s.pos[1], r.groundZ]; return o; });
     next.chests = next.chests.filter(function (c) { return own(self.results, 'chest:' + c.id); });
     if (!next.slots.some(function (s) { return s.required; }) || !next.chests.length) { throw new Error('No enemy point or chest is left after the walk'); }
     next.nativeActors = Object.keys(this.actors).map(function (k) { return self.actors[k]; }).slice(0, 4096);
@@ -1922,7 +1947,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       monsterChoices: Object.keys(MONSTERS).filter(function (k) { return monsterAllowed(k, 'dwarven_ruin'); })
         .map(function (k) { return { key: k, name: MONSTERS[k].name, dwarvenOnly: !monsterAllowed(k, 'cave') }; }),
       settings: Object.keys(SETTINGS).map(function (k) { var s = SETTINGS[k]; return { key: k, label: s.label, min: s.min, max: s.max, integer: s.integer }; }),
-      engine: { reward: ENGINE.reward(), combat: ENGINE.combat(), geometry: ENGINE.geometry() },
+      engine: { reward: ENGINE.reward(), combat: ENGINE.combat() },
       max: { own: MAX_OWN, points: MAX_POINTS, chests: MAX_CHESTS } };
   }
   function showTo(actorId, pid, said, ok) {
@@ -2139,6 +2164,6 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   };
   dlog('ready:', engine.definitions.size, 'dungeons,', engine.enabledCount, 'on,', engine.runs.size, 'runs' +
        (store.error ? '; off: ' + store.error : '') +
-       '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
+       '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences());
 })();
 // ==== end thornswood dungeons ====

@@ -203,6 +203,7 @@
     if (x.walk) {
       out += '<p>The walk: ' + esc(x.walk.status) + ', ' + x.walk.checked + ' of ' + x.walk.total + ' checked. ' + esc(x.walk.message) + '</p>';
       if (x.walk.remaining && x.walk.remaining.length) { out += '<p>Still to reach: ' + esc(x.walk.remaining.join(', ')) + '</p>'; }
+      (x.walk.noRoom || []).forEach(function (p) { out += '<p class="warn">Left out: ' + esc(p.what) + ', because ' + esc(p.why) + '.</p>'; });
     }
     out += '<h3>Enemy points (' + x.points.length + ')</h3>';
     if (draft) {
