@@ -50,25 +50,22 @@
   #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
-  FREEING. A guard facing the cuffed person puts a pair on the same way: the
-  cuffs come off the prisoner, the idle ends, fighting comes back, and the
-  prisoner's pair goes into that guard's pack. WHICH guard: any guard of any
-  hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a hold, the
-  hold that cuffed them or the one they stand in; being a guard is the whole
-  of it. Anybody else is told that any guard of any hold can take them off,
-  and the prisoner is told the same as the cuffs go on.
+  FREEING. The look prompt on a cuffed person has Take the cuffs off, for a
+  guard only (LOOK_ACTIONS in the front plugin, cf on the near list from
+  canFree()), and its key asks takeOff(): the cuffs come off the prisoner,
+  the idle ends and fighting comes back. It takes no pair, since the pair is
+  a made thing that putting it on uses up (#10365). WHICH guard: any guard
+  of any hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a
+  hold, the hold that cuffed them or the one they stand in; being a guard is
+  the whole of it, and the prisoner is told so as the cuffs go on. A pair
+  put on facing somebody already in cuffs does nothing and stays in the pack.
 
-  WHERE A GUARD'S CUFFS COME FROM. A guard of any hold who carries no cuffs
-  and is not cuffed is issued one pair, at most once a real day per
-  character, at the three moments that can make somebody such a guard in the
-  world, and at no other time: they arrive (the per-session hook in the
-  chargen tick, cameIn()), their join pass is shown (passShown(), for
-  somebody who arrived still waiting on it), and they take a guard office on
-  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
-  nothing changes in between. Cuffing moves the pair to the prisoner and
-  freeing gives it back, so the issue only covers a pair that went away, and
-  a guard whose pair went away is issued the next one when they next arrive
-  a day or more later.
+  WHERE CUFFS COME FROM (#10365, Patrick, 23 Dec 2026: "a crafted item, not
+  infinite and used up upon each use, and not given a free pair when you
+  become a guard"). A smith forges them (scripts/mods/content_records/
+  prisoner_cuffs.py) and a guard gets them from one. Each use is one pair:
+  it goes from the guard's pack onto the prisoner's wrists, and is gone when
+  a guard takes the cuffs off. Nothing here makes a pair.
 
   THE CLIENT SCRIPTS ACT ONCE, ON A CHANGE. updateOwner and updateNeighbor
   run every frame (see SWING_PROPERTY). What the prisoner's game is told to
@@ -94,8 +91,6 @@
   var g = globalThis;
   var CUFFS_DESC = '10e039:Skyrim.esm';
   var CUFF_PROPERTY = 'thornswoodCuffed';
-  var ISSUED_PROPERTY = 'thornswoodCuffsIssued';
-  var ISSUE_EVERY_MS = 24 * 3600 * 1000;
   var USE_PROPERTY = 'thornswoodCuffsUsed';
   // Arm's reach, in game units (about 2.8 m), and in front: within 60 degrees
   // either side of the way the guard faces.
@@ -104,6 +99,12 @@
   var stamp = 0;
   // actorId -> whether their pair was worn at the last look this session.
   var wornWas = {};
+  /*
+    actorId -> whether they are in cuffs, for the near list, which asks about
+    every pair of people near each other each pass. Their record is read once
+    a session and followed by write(), the only thing that changes it.
+  */
+  var boundNow = {};
 
   function clog() {
     var a = Array.prototype.slice.call(arguments);
@@ -117,7 +118,7 @@
     Somebody still waiting on their join pass (#410), or with no profile on
     them yet, has no character this server may act on: the number they are
     in the world under is one their client picked. Nothing they do counts
-    yet, so they cuff nobody, free nobody and are issued nothing, and on
+    yet, so they cuff nobody and free nobody, and on
     onEquipItemAttempt (which guard() does not hold back, it is not in its
     ACTS_AS list) the cuffs give no answer at all rather than a refusal.
   */
@@ -171,6 +172,7 @@
     delete wornWas[id];
     // The pair by its plugin, never the raw id (#6245).
     mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: CUFFS_DESC });
+    boundNow[id] = !!bound;
   }
 
   /*
@@ -188,6 +190,13 @@
     17 Oct): no hold rule at all.
   */
   function mayFree(guardPid) { return guardHolds(guardPid).length > 0; }
+
+  /* How far apart two places are, squared; Infinity in two cells or with no place. */
+  function distance2(a, b) {
+    if (!a || !b || !a.pos || !b.pos || !a.cellOrWorldDesc || a.cellOrWorldDesc !== b.cellOrWorldDesc) { return Infinity; }
+    var dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], dz = b.pos[2] - a.pos[2];
+    return dx * dx + dy * dy + dz * dz;
+  }
 
   /*
     The person actorId faces within arm's reach in the same cell, the nearest
@@ -207,10 +216,9 @@
       // still waiting is answered by used(), not looked past.
       if (id === actorId) { continue; }
       var l = read(id, 'locationalData');
-      if (!l || !l.pos || l.cellOrWorldDesc !== me.cellOrWorldDesc) { continue; }
-      var dx = l.pos[0] - me.pos[0], dy = l.pos[1] - me.pos[1], dz = l.pos[2] - me.pos[2];
-      var d = dx * dx + dy * dy + dz * dz;
+      var d = distance2(me, l);
       if (d > bestD) { continue; }
+      var dx = l.pos[0] - me.pos[0], dy = l.pos[1] - me.pos[1];
       var flat = Math.sqrt(dx * dx + dy * dy);
       if (flat > 1 && (dx * fx + dy * fy) / flat < FRONT_COS) { continue; }
       best = id; bestD = d;
@@ -235,24 +243,43 @@
     addItem(targetId, CUFFS_DESC, 1);
     write(targetId, true, hold);
     tell(casterId, 'You put the cuffs on them in the name of ' + town(hold) +
-                   '. Facing them, put on a pair again to take the cuffs off.');
+                   ', and the pair is used up. To free them, look at them and use Take the cuffs off.');
     tell(targetId, 'A guard of ' + town(hold) + ' puts you in cuffs. Any guard of any hold can take them off.');
     clog(hex(casterId), '(profile ' + cp + ') cuffed', hex(targetId), '(profile ' + tp + ') for', hold);
     return true;
   }
 
-  function free(casterId, cp, targetId, tp, on) {
-    if (!mayFree(cp)) {
-      tell(casterId, 'They are in the cuffs of ' + town(on.hold) + '. Any guard of any hold can take them off, and you are not a guard.');
-      return true;
+  /* May actorId take the cuffs off targetId? What the look prompt offers it on. */
+  function canFree(actorId, targetId) {
+    if (boundNow[targetId] === undefined) { boundNow[targetId] = !!cuffedBy(targetId); }
+    return boundNow[targetId] && !cuffedBy(actorId) && mayFree(pidOf(actorId));
+  }
+
+  /*
+    Take the cuffs off, on the look prompt: actorId's key on targetId. Every
+    rule is asked again here. The pair is used up: it leaves the prisoner's
+    pack and nobody gets it. Answers whether they were freed.
+  */
+  function takeOff(actorId, targetId) {
+    if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
+    var on = cuffedBy(targetId);
+    if (!on) { tell(actorId, 'They are not in cuffs.'); return false; }
+    if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
+    var cp = pidOf(actorId);
+    if (!mayFree(cp)) { tell(actorId, notAGuard(on)); return false; }
+    if (!(distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH)) {
+      tell(actorId, 'Stand within arm\'s reach to take the cuffs off.');
+      return false;
     }
-    var back = takeItemById(targetId, cuffsId(), 1);
-    if (back) { addItem(casterId, CUFFS_DESC, 1); }
+    takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(casterId, 'You take the cuffs off. ' + (back ? 'Their pair is in your pack.' : ''));
+    tell(actorId, 'You take the cuffs off.');
     tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
-    clog(hex(casterId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + tp + ') from the cuffs of', on.hold);
+    clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
+  }
+  function notAGuard(on) {
+    return 'They are in the cuffs of ' + town(on.hold) + '. Any guard of any hold can take them off, and you are not a guard.';
   }
 
   /*
@@ -267,7 +294,7 @@
     var targetId = facing(actorId);
     if (!targetId) {
       if (guardHolds(cp).length) {
-        tell(actorId, 'Face the person you mean to cuff or free, within arm\'s reach, and put the cuffs on again.');
+        tell(actorId, 'Face the person you mean to cuff, within arm\'s reach, and put the cuffs on again.');
         return true;
       }
       return false;
@@ -275,11 +302,13 @@
     // The person in front still waiting on their pass, or with no profile on
     // them yet, has no state of their own loaded: a cuffed record written now
     // would land on a profile that is not yet theirs. Nothing happens, no
-    // cuff, no free and no refusal; the pair stays on the wearer as clothing.
+    // cuff and no refusal; the pair stays on the wearer as clothing.
     if (waiting(targetId)) { return false; }
     var tp = pidOf(targetId);
     var on = cuffedBy(targetId);
-    return on ? free(actorId, cp, targetId, tp, on) : bind(actorId, cp, targetId, tp);
+    if (!on) { return bind(actorId, cp, targetId, tp); }
+    tell(actorId, mayFree(cp) ? 'They are in cuffs already. To free them, look at them and use Take the cuffs off.' : notAGuard(on));
+    return true;
   }
 
   function isWeapon(baseId) {
@@ -340,56 +369,19 @@
     return false;
   }
 
-  /* One pair for a guard who has none, at most once a real day. */
-  function issue(actorId) {
-    if (waiting(actorId)) { return false; }
-    var pid = pidOf(actorId);
-    var holds = guardHolds(pid);
-    if (!holds.length || cuffedBy(actorId) || carried(actorId) > 0) { return false; }
-    var last = Number(read(actorId, ISSUED_PROPERTY)) || 0;
-    if (Date.now() - last < ISSUE_EVERY_MS) { return false; }
-    if (!addItem(actorId, CUFFS_DESC, 1)) { return false; }
-    try { mp.set(actorId, ISSUED_PROPERTY, Date.now()); } catch (e) { clog('could not write the issue of', hex(actorId) + ':', e); }
-    tell(actorId, 'As Guard of ' + town(holds[0]) + ' you are issued a pair of Prisoner\'s Cuffs. ' +
-                  'Facing somebody within arm\'s reach, put the cuffs on from your pack to cuff them, and again to free them.');
-    clog('issued a pair of cuffs to', hex(actorId), '(profile ' + pid + ')');
-    return true;
-  }
-
   /*
-    THE PER-SESSION HOOK (the chargen tick's first sight of somebody, #1642).
-    A new session starts with no look at their pair yet, and a guard who is
-    not still waiting on their pass is issued theirs now; one who is waiting
-    is issued it when the pass is shown (passShown).
+    THE PER-SESSION HOOK (the chargen tick's first sight of somebody, #1642):
+    a new session starts with no look at their pair or their record yet.
   */
   function cameIn(actorId) {
     delete wornWas[actorId];
-    if (waiting(actorId)) { return false; }
-    return issue(actorId);
+    delete boundNow[actorId];
   }
   /* Gone from the world (the same tick's offline pass): nothing kept on them. */
   function wentOut(actorId) {
     delete wornWas[actorId];
+    delete boundNow[actorId];
   }
-  /*
-    Their join pass was shown (the dispatcher's /joinpass, on the change from
-    held to shown only, so the launcher's later passes do nothing here).
-  */
-  function passShown(pid) {
-    pid = Number(pid) || 0;
-    if (!pid) { return false; }
-    var on = [];
-    try { on = mp.get(0, 'onlinePlayers') || []; } catch (e) { clog('could not list who is online for the pass of profile', pid + ':', e); return false; }
-    for (var i = 0; i < on.length; i++) {
-      if (pidOf(on[i]) === pid) { return issue(on[i]); }
-    }
-    return false;
-  }
-  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
-  function guardOffice(actorId) {
-    return issue(actorId);
-  }
-
   /*
     The lines every client script starts with: step(what, f) runs one thing
     the game is asked to do, and one that throws is written to the game's
@@ -519,14 +511,6 @@
   } catch (e) {
     clog('the', USE_PROPERTY, 'property was made already, so its script is the last load\'s until a restart:', e);
   }
-  try {
-    mp.makeProperty(ISSUED_PROPERTY, {
-      isVisibleByOwner: false, isVisibleByNeighbors: false,
-      updateOwner: '', updateNeighbor: ''
-    });
-  } catch (e) {
-    clog('the', ISSUED_PROPERTY, 'property was made already (a reload):', e);
-  }
 
   /*
     ONE ENGINE EVENT, MORE THAN ONE GATE. A cuffed person's weapon, and a
@@ -571,10 +555,10 @@
   g.__thornswoodCuffs = {
     used: used, facing: facing, mayEquip: mayEquip, equipped: equipped, mayFree: mayFree,
     useScript: useScript, USE_PROPERTY: USE_PROPERTY, equipBefore: equipBefore, REACH: REACH,
-    mayLetGo: mayLetGo, issue: issue, cameIn: cameIn, wentOut: wentOut, passShown: passShown,
-    guardOffice: guardOffice, cuffedBy: cuffedBy,
+    mayLetGo: mayLetGo, cameIn: cameIn, wentOut: wentOut, cuffedBy: cuffedBy,
+    canFree: canFree, takeOff: takeOff,
     bindingHold: bindingHold, ownerScript: ownerScript, neighborScript: neighborScript,
-    CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY, ISSUE_EVERY_MS: ISSUE_EVERY_MS
+    CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY
   };
 })();
 // ==== end thornswood cuffs ====
@@ -656,13 +640,13 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   undefined and true let it through, false refuses it (except in the Papyrus
   family, where it refuses nothing), and a throw is logged and lets it
   through. So a handler with no opinion returns nothing at all.
-  Fifteen events have a fixed name, and they come first. Two families build
+  Some events have a fixed name, and they come first. Two families build
   their name when they fire: the Papyrus family, onPapyrusEvent:<Name>, which
   is the one that hears hits and spells and has its own heading below, and
   custom events, whose name is whatever the client sent (CUSTOM EVENTS AND
   PACKETS).
 
-  THE FIFTEEN WITH A FIXED NAME.
+  THE ONES WITH A FIXED NAME.
 
     onActivate    Pressing E on anything. mp.onActivate refuses on named paths
                   only: a bench that is not theirs, a locked door whose client
@@ -723,6 +707,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   EffectBanishEvent, #9919): the creature, who cast it and
                   the effect. It cannot refuse; mp.onEffectBanish in the
                   summons block sends the creature away.
+    onLockOpened  A lock the server keeps, opened by its key, a lockpick or a
+                  spell (fork LockOpenedEvent, #9062), once it is open for
+                  everybody: the thing, who opened it, and "key", "lockpick"
+                  or "spell". It cannot refuse; mp.onLockOpened in the
+                  property block hears it.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -786,7 +775,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the sixteen above are fired, under
+  PapyrusEventEvent and fires it the way the ones above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -829,6 +818,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     OnInit, OnCellLoad, OnLoad
                   A reference the first time a person comes near it: (the
                   reference).
+    OnCellAttach  A reference when a person comes near it and nobody was: (the
+                  reference). Sent each time, not the first time only.
+    OnCellDetach  The same reference once the last person near it is gone:
+                  (the reference).
+    OnDying, OnDeath
+                  An actor dying, and then dead
+                  (MpActor::SendDeathToScripts, #9953): (the actor, who did
+                  it or null). mp.onDying and mp.onDeath above are the
+                  gamemode's own events, and neither of these is one of them.
     OnUpdate      A form's registered update coming due: (the form).
     OnContainerChanged
                   A placed item moving from one holder to another, or out of
@@ -994,6 +992,36 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
+/*
+  A THEFT (#9080), said in thornswood.log and the gold and trade log. The
+  engine works out whose an item is when it is taken (fork
+  MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
+  when it is no theft. The item keeps the stolen mark in the taker's pack.
+  A group's coffer has no one owner for the engine to name, so the office
+  block says when it is the group that is robbed.
+*/
+function auditOwner(owner) {
+  var id = Number(owner) || 0;
+  if (auditProfile(id)) { return auditPerson(id); }
+  var desc = '';
+  try { desc = String(mp.getDescFromId(id) || ''); } catch (e) { desc = ''; }
+  return desc || '0x' + id.toString(16);
+}
+
+function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
+  var officeTheft = globalThis.__thornswoodOffice;
+  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId, baseId) : '';
+  if (!(Number(owner) > 0) && !group) { return; }
+  log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
+      'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),
+      'in', auditCell(actorId));
+  var ledgerTheft = globalThis.__thornswoodLedger;
+  if (ledgerTheft && typeof ledgerTheft.theft === 'function') {
+    try { ledgerTheft.theft(how, actorId, baseId, count, sourceRefrId, owner, group); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a theft: ' + String((e && e.message) || e)); }
+  }
+}
+
 mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner, entry, shown) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
@@ -1040,6 +1068,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     try { ledgerTake.gold('take', actorId, baseId, count, sourceRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a take: ' + String((e && e.message) || e)); }
   }
+  noteTheft('take', actorId, baseId, count, sourceRefrId, owner);
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
@@ -1087,20 +1116,22 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
   PickUpItemEvent) says what a pickup gave and to whom, once it is in the
   pack: (the reference picked up, who took it, what, how many, the character
-  who dropped it there or 0). onActivate, raised before, has no item or
+  who dropped it there or 0, and who it was stolen from or 0, #9080).
+  onActivate, raised before, has no item or
   count, so until it gold picked up off the ground never reached the gold
   and trade log. It reports and cannot refuse: the items are already given,
   so this never answers false, and a pickup is refused at onActivate. Not in
   guard()'s ACTS_AS for the same reason: a session still waiting on its
   join pass is refused the activation, so it never gets here.
 */
-mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy, owner) {
   // Gold into the gold and trade log (#6270), as a take from the ground.
   var ledgerPick = globalThis.__thornswoodLedger;
   if (ledgerPick && typeof ledgerPick.gold === 'function') {
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  noteTheft('pickup', actorId, baseId, count, refrId, owner);
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
@@ -1204,6 +1235,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     const st = chargenOf(actorId);
     if (st && st.stage === 'appearance') {
       beginChoosing(actorId, st, 'the face arrived');
+    } else {
+      // The face a finished character's menu closed on: Alter Body's (#10549).
+      globalThis.__thornswoodDisguise.chosen(actorId, mp.get(actorId, 'appearance'));
     }
   }
   return true;

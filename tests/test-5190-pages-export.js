@@ -10,7 +10,7 @@
 // and checks:
 //   - each page is what the site sends, as <page>.html, with the wording
 //     switch and the invite the live site says;
-//   - Known Issues, News, the hub, the APIs and the feeds go to thornswood.net
+//   - Known Issues, the Roadmap, News, the hub, the APIs and the feeds go to thornswood.net
 //     by _redirects, and the hub's files and the page template are left out;
 //   - _headers gives each page the site's own security headers and asks
 //     search engines not to index the copy;
@@ -60,14 +60,14 @@ function run(live, out) {
     yes('it asked the live site for its wording and invite', asked.some((u) => u.startsWith('/api/public')));
     const html = (n) => { try { return fs.readFileSync(path.join(out, n), 'utf8'); } catch (e) { return ''; } };
     const src = siteFiles.source();
-    const md = (/const MD_PAGES = \[([^\]]*)\]/.exec(src)[1].match(/'\/[a-z-]+'/g) || []).map((s) => s.slice(2, -1)).filter((p) => p !== 'known');
+    const md = (/const MD_PAGES = \[([^\]]*)\]/.exec(src)[1].match(/'\/[a-z-]+'/g) || []).map((s) => s.slice(2, -1)).filter((p) => p !== 'known' && p !== 'roadmap');
     // The pages behind the age gate, which the site sends by the browser's
     // cookie and a plain file cannot (#5624).
     const gated = (/const AGE_PAGES = \[([^\]]*)\]/.exec(src)[1].match(/'\/[a-z-]+'/g) || []).map((s) => s.slice(2, -1));
     yes('the age gate covers How to join', gated.indexOf('join') >= 0);
     yes('the front page and every written page but Known Issues and the gated ones are there as <page>.html',
         html('index.html').length > 0 && md.filter((p) => gated.indexOf(p) < 0).every((p) => html(p + '.html').includes('<title>')) &&
-        !fs.existsSync(path.join(out, 'known.html')) && gated.every((p) => !fs.existsSync(path.join(out, p + '.html'))));
+        !fs.existsSync(path.join(out, 'known.html')) && !fs.existsSync(path.join(out, 'roadmap.html')) && gated.every((p) => !fs.existsSync(path.join(out, p + '.html'))));
     yes('each is the site\'s own page, its words in it', /<title>Rules · Thornswood<\/title>/.test(html('rules.html')) &&
         html('rules.html').includes('</h1>'));
     // Each link of the page, held whole to the invite: a link is the invite

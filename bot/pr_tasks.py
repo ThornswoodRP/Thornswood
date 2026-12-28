@@ -47,7 +47,8 @@ would notice names its issue, and also how a pull request names work it only
 touches, so Refs alone moved nothing. Each open issue the body names with
 Refs, and does not close, says which it is: a "Test task for #N" block; "No
 test task for #N: nobody would notice this fix.", for which the merge writes
-the Fixed by line the main release closes the issue with; or "More to come
+the Fixed by line the main release closes the issue with (on one that closed
+meanwhile there is nothing to close, and the line passes); or "More to come
 on #N: <what is left>", and it stays open. Seven pull requests merged 27 to
 30 Nov 2026 said Refs with the test task written by hand somewhere else, and
 no main release closed their issues. refs_problems says the rest.
@@ -292,6 +293,14 @@ def refs_problems(body, read_issue=None, head_ref=''):
            issue with (done-on-merge.yml, Close-ShippedIssues.ps1);
          - "More to come on #N: <what is left>": the issue stays open for it.
 
+       An issue that is closed already is past all of this: the Fixed by line
+       is only how a main release closes the issue, so with "No test task"
+       nothing is lost, as with a bare Refs. The issue often closes after the
+       body was written: a stopped release's issue closes itself once any
+       release reaches Dev, and the merge queue then threw out the fix, #10511
+       (27 Dec 2026). A test task for a closed issue would be lost, so
+       problems() still refuses that.
+
        A line for an issue the body does not name with Refs, two of them for
        one issue, or one beside its test task, is refused too. The engine
        pin's own pull request is not asked, as in known_problems."""
@@ -320,9 +329,6 @@ def refs_problems(body, read_issue=None, head_ref=''):
             issue = read_issue(n)
             if issue is None or issue.get('pull_request'):
                 rules.append('Issue: %d is not an issue of this repository.' % n)
-            elif str(issue.get('state')) != 'open':
-                rules.append('Issue: issue %d is closed, and the merge writes nothing on a closed '
-                             'issue.' % n)
         out.append((what, rules))
     if str(head_ref or '').startswith(PIN_HEAD):
         return out, skipped

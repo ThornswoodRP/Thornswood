@@ -256,6 +256,18 @@ function thornswoodOffice(env) {
     else { note(key, 'Gold missing', '', 0, -count); }
     refresh(key);
   }
+  /*
+    A member at an unlocked coffer may take goods. refuseTake has already
+    refused gold if their role lacks Gold. After a break-in, check the right
+    for the item taken: Storage never grants Gold or the other way round.
+  */
+  function robbed(refrId, actorId, baseId) {
+    var key = chestKey(refrId);
+    if (!key) { return ''; }
+    var pid = env.pidOf(actorId);
+    if (inGroup(key, pid) && !forced[rowOf(key).coffer.desc]) { return ''; }
+    return can(key, pid, Number(baseId) === GOLD ? 'Gold' : 'Storage') ? '' : nameOf(key);
+  }
   function lockOpened(refrId, how) {
     var key = chestKey(refrId);
     if (key && String(how) === 'lockpick') { forced[rowOf(key).coffer.desc] = true; }
@@ -606,7 +618,7 @@ function thornswoodOffice(env) {
 
   return {
     provide: provide, nameOf: nameOf, command: command, sayTo: sayTo, view: view, refresh: refresh, forget: forget, release: release,
-    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, robbed: robbed, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }

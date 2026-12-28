@@ -8,41 +8,65 @@
 # close without a merge moved nothing on main, so without this the pin would
 # wait for the next fork build.
 #
-# A DEQUEUE frees the rolling pin branch for the next recorded revision.
-# A CLOSE of engine-pin/next without a merge still means a person said
-# "not this pin"; looking again would open it once more.
+# LEAVING THE QUEUE frees the rolling pin branch for the next recorded
+# revision. A CLOSE of engine-pin/next without a merge still means a person
+# said "not this pin"; looking again would open it once more.
 #
-# ON pull_request, NEVER pull_request_target, which no workflow here runs on
-# (tests\test-1306-pr-workflow.js). It checks out nothing: one gh line that
-# starts engine-pin.yml on main, whose jobs check out main, with a token
-# that may start a workflow and do nothing else. A pull request from another
+# WHY delete AS WELL AS dequeued (#8796). When the queue itself lets a pull
+# request go (a red check, or no answer in time), GitHub starts the dequeued
+# run as github-merge-queue[bot] and holds it for a person's approval, so it
+# never woke anything: runs 50589092239 and 50651869823, 20 Dec 2026. The
+# queue also deletes the branch it built that pull request on,
+# gh-readonly-queue/main/pr-<number>-<commit>, and a delete event runs main's
+# copy of this file with nobody asked. The queue deletes that branch when it
+# merges or builds a group again too: a merged pull request is passed over
+# here, and a pin that is still queued is engine-pin.yml's own look to leave
+# alone. dequeued stays for a person who takes the pin out before the queue
+# made it a branch.
+#
+# Never on pull_request_target, which only the two bells may use
+# (tests\test-1306-pr-workflow.js). It checks out nothing: it reads which
+# pull request the queue's branch was for, and one gh line starts
+# engine-pin.yml on main, whose jobs check out main. Its token may read pull
+# requests and start a workflow, nothing else. A pull request from another
 # repository gets a token that only reads, so its close is passed over here
 # and the next fork build or pin merge looks instead.
-# tests\test-5148-engine-pin.ps1 holds this file's shape.
+# tests\test-5148-engine-pin.ps1 holds this file's shape and runs its step.
 name: Engine pin, a pull request stood aside for closed
 on:
   pull_request:
     types: [closed, dequeued]
     branches: [main]
     paths: [engine/skymp]
+  delete:
 permissions: {}
 jobs:
   wake:
     name: Wake the engine pin
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'gh-readonly-queue/main/pr-')) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event.action == 'closed' && github.event.pull_request.merged == false && github.event.pull_request.head.ref != 'engine-pin/next') ||
-      (github.event.action == 'dequeued' && github.event.pull_request.state == 'open' && github.event.pull_request.head.ref == 'engine-pin/next'))
+      (github.event.action == 'dequeued' && github.event.pull_request.state == 'open' && github.event.pull_request.head.ref == 'engine-pin/next')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: write
+      pull-requests: read
     steps:
       - name: Start engine-pin.yml
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          QUEUE_BRANCH: ${{ github.event_name == 'delete' && github.event.ref || '' }}
         run: |
+          if ($env:QUEUE_BRANCH) {
+            if ($env:QUEUE_BRANCH -notmatch '^gh-readonly-queue/main/pr-(\d+)-[0-9a-f]{40}$') { Write-Host "::error::the merge queue's branch names no pull request: $env:QUEUE_BRANCH"; exit 1 }
+            $number = $Matches[1]
+            $said = gh api "repos/$env:GITHUB_REPOSITORY/pulls/$number" --jq '[.state, .head.repo.full_name, .head.ref] | join(" ")'
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::pull request #$number could not be read, so the pin waits for the next fork build or pin merge; gh says why above"; exit 1 }
+            if ($said -cne "open $env:GITHUB_REPOSITORY engine-pin/next") { Write-Host "The queue's branch was for #$number, which is not the open rolling pin. Nothing to wake."; exit 0 }
+          }
           gh workflow run engine-pin.yml --repo $env:GITHUB_REPOSITORY --ref main
           if ($LASTEXITCODE -ne 0) { Write-Host '::error::engine-pin.yml could not be started, so the pin waits for the next fork build or pin merge; gh says why above'; exit 1 }
           Write-Host 'engine-pin.yml started to check whether a revision is ready to pin'

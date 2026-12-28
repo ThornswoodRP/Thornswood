@@ -320,7 +320,7 @@ yes('the Hold economy page has its own address and is a staff page',
     /'\/economy':\s*'economy'/.test(SERVER) && /economy: 'admin'/.test(SERVER) &&
     /'\/economy':'economy'/.test(HUB));
 yes('it is in the hub\'s tabs, on its home cards and drawn by its own function',
-    /keys:\['live','uploads','sessions','linked','inbox','economy','ledger'\]/.test(HUB) && /GROUPS\[1\]\.keys\.map\(card\)/.test(HUB) &&
+    /keys:\['live','uploads','sessions','linked','inbox','economy','ledger','roadmap'\]/.test(HUB) && /GROUPS\[1\]\.keys\.map\(card\)/.test(HUB) &&
     /if \(S\.at === 'economy'\)\s+return drawEconomy\(\);/.test(HUB));
 yes('it reads the counts when it opens, and a read that fails is said rather than shown as nothing counted',
     /readJson\('\/api\/economy'\)/.test(HUB) && /The counts could not be read: /.test(HUB));

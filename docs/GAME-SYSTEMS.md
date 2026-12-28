@@ -69,7 +69,9 @@ Getting help stays a command too. Decided by Patrick later on 4 Oct:
 "change it to except the /stuck and the ones for getting help from
 GMs". `/stuck`, and the lines that reach staff, `/helpme` (and
 `/help-me`) and `/report`, are typed in the chat, and the help in the
-game, the launcher's Help and the site name them.
+game, the launcher's Help and the site name them. `/help` lists every
+command a person can type, and the chat box suggests them as one is typed
+(Patrick, 23 Dec, #10369).
 
 Talking stays a command as well. Decided by Patrick later on 4 Oct,
 about the ways of saying a line and the dice (#1639): "Allow those
@@ -236,6 +238,9 @@ are on the school pages above.
 
 [The Thalmor](systems/thalmor.md). A hostile life, not a profession.
 Patrols on the roads. No coin from them.
+
+[World events](systems/world-events.md). The undead uprising and the six
+held cities, each off until an admin switches it on in Staff World.
 
 [The Imperial Embassy](systems/embassy.md). One house in Solitude.
 20 on the roll, 6 of them armed, and only inside the walls.

@@ -42,25 +42,6 @@ namespace Thornswood
             });
         }
 
-        /// <summary>What the frame limit list calls 0, which is no limit.</summary>
-        const string NoFrameLimit = "None";
-
-        static void FillDisplayChoices(string savedResolution, int savedLimit)
-        {
-            var resolutions = Display.Modes();
-            // Auto leaves it to the screen: Play sets the game to whatever the
-            // screen is running at until Lock resolution is on.
-            resolutions.Insert(0, "Auto");
-            if (!string.IsNullOrEmpty(savedResolution) && !resolutions.Contains(savedResolution)) resolutions.Add(savedResolution);
-            boxResolution.ItemsSource = resolutions;
-            boxResolution.SelectedItem = string.IsNullOrEmpty(savedResolution) ? "Auto" : savedResolution;
-            var limits = new List<string> { NoFrameLimit, "30", "60", "90", "120", "144", "165", "240" };
-            string limit = savedLimit <= 0 ? NoFrameLimit : savedLimit.ToString();
-            if (!limits.Contains(limit)) limits.Add(limit);
-            boxFrameLimit.ItemsSource = limits;
-            boxFrameLimit.SelectedItem = limit;
-        }
-
         /// <summary>
         /// The line under Play: the first thing holding it, in the words of its
         /// row in the Ready card, and how many more stand there. Nothing while

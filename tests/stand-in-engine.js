@@ -68,7 +68,8 @@ const ENGINE = {
   getLoadedFormCount: none,
   getLocalizedString: asGiven,
   getPrometheusMetrics: noText,
-  getRealmClock: function () { return { realMs: Date.now(), gameMs: Date.now(), rate: 1 }; },
+  // one reading of the clock for both, as the engine takes it
+  getRealmClock: function () { const now = Date.now(); return { realMs: now, gameMs: now, rate: 1 }; },
   getServerSettings: function () { return {}; },
   getUnreadableChangeForms: empty,
   on: nothing,
@@ -117,6 +118,7 @@ const ENGINE = {
   getEspmLoadOrder: empty,
   getIdFromDesc: none,
   getNeighborsByPosition: empty,
+  hasForm: no,
   lookupEspmRecordById: function () { return {}; },
   place: none,
   placeDisabledFurniture: none,

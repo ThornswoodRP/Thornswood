@@ -113,7 +113,7 @@ Object.keys(PEOPLE).forEach(function (p, i) {
   ids[PEOPLE[p].name] = w.person(0xff001700 + i, Object.assign({ profileId: Number(p), name: PEOPLE[p].name, cell: HALL, pos: [60 + 20 * i, 0, 0] }, purse(500)));
 });
 const { Balgruuf: JARL, Proventus: PRO, Irileth: IRI, Farengar: FAR, Hrothmar: HRO, Nazeem: NAZ, Sam: SAM } = ids;
-const ALL = Object.values(ids);
+let ALL = Object.values(ids);
 function fed() { ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() }; }); }
 fed();
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
@@ -370,7 +370,12 @@ yes('K2 and once it can, it does', send(JARL, 'rank', KEY, 1005, 'Recruit') !== 
 const kept = function () { const b = w.readPrivate('courts.json').holds.whiterun; return [Object.keys(b.titles).map(function (t) { return b.titles[t].pid; }), Object.keys(b.ranks).map(Number)]; };
 const before = kept();
 w.writePrivate('deleted-characters.json', { profiles: [1004, 1005], actors: [], done: {} });
+// The two are taken out of the world at this start, so they don't come in.
+const gone = ALL.filter(function (a) { return [1004, 1005].indexOf(w.prop(a, 'profileId')) >= 0; });
+ALL = ALL.filter(function (a) { return gone.indexOf(a) < 0; });
 restart();
+yes('L0 the two deleted are out of the world, with every part of the release done', gone.length === 2 &&
+    gone.every(function (a) { return !w.mp().hasForm(a); }) && w.logged(/release: every part is done/).length === 1);
 yes('L1 the title and the rank go with the two deleted, and the Housecarl stays (' + JSON.stringify([before, kept()]) + ')',
     before[0].indexOf(1004) >= 0 && before[0].indexOf(1003) >= 0 && before[1].indexOf(1005) >= 0 &&
     kept()[0].indexOf(1004) < 0 && kept()[0].indexOf(1003) >= 0 && kept()[1].indexOf(1005) < 0);

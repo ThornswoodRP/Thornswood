@@ -60,7 +60,14 @@ const boots = (RECIPES.recipes || {})[BOOTS_R];
 yes('P0 the server\'s recipe table has Leather Boots, at the forge', !!boots && boots.bench === '88105:Skyrim.esm');
 if (!boots) { t.done(); }
 
-const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] }, tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+/*
+  The water is the server's too (#8318): a placed pool in the city, a metre
+  deep, just wide enough for Aldis where she stands (near(5), below) and
+  nobody else.
+*/
+const POOL = { snow: {}, water: { worlds: {}, cells: {}, rooms: {} },
+  placed: { '1691d:Skyrim.esm': [[2250, 0, 100, 0, 0, 0, 1, -15, -50, 15, 50]] } };
+const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] }, tables: { GROUND: POOL, FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
 // The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
 // far from everybody, and fireAt walks somebody to it, that far from it, or
 // back home with null, and says the client's /place as they arrive.
@@ -185,6 +192,11 @@ w.activate(BUCKET, CORVIN);
 eatAt(CORVIN, RIVER, 0.13);
 yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(RIVER)) === 0);
 
+// Corvin and Dagny have finished the resistance cases. They can log out
+// before the long waits for Brenna and Aldis (#6088).
+w.leave(CORVIN);
+w.leave(DAGNY);
+
 // ----------------------------------------------------------- C. caught, ill --
 // Indoors, out of the held snow, so the cold costs her nothing the sickness
 // is measured against. The server takes the room from her cell (#7805).
@@ -270,6 +282,8 @@ eatAt(FINN, RAW, 0.15);
 yes('F3 after its 10 minutes the guard is gone, and the same roll catches it (' + ills(FINN).join() + ')',
   ills(FINN).join() === 'food' && w.count(FINN, id(RAW)) === 0);
 
+w.leave(FINN);
+
 // --------------------------------------------------------------- G. chill --
 const coldFrom = rec(ALDIS).cold;
 yes('G1 Aldis has been at spent cold in the water, and the hour is counting (' + N().view(ALDIS).tempBand + ')',
@@ -291,12 +305,15 @@ yes('G4 a fire shakes it off (' + w.heardSince(ALDIS, heardAt).join(' | ') + ', 
 
 // ------------------------------------------------------------- H. restart --
 say(EIRIK, '/hurt Brenna fever');
+w.leave(EIRIK);
+w.leave(ALDIS);
 const fever2 = ill(BRENNA, 'fever');
 until(fever2.at + 30 * MIN + 15000);
 const r = w.restart();
 yes('H1 the server comes back up', r.loaded);
 steadySky();
-EVERYONE.forEach(w.arrive);
+// Only Brenna needs to sign back in for the two hours of fever ticks.
+w.arrive(BRENNA);
 w.run(30000);
 yes('H2 Brenna\'s bad fever is still on her and still bad (' + JSON.stringify(shown(BRENNA)) + ')',
   !!ill(BRENNA, 'fever') && ill(BRENNA, 'fever').at === fever2.at && shown(BRENNA).indexOf('Wound fever, bad') >= 0);

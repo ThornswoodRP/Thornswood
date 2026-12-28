@@ -17,14 +17,15 @@ const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
 const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
   fillPage, LEVEL, MD_PAGES, pageMarkdown, PUBLIC_EDGE_SECONDS,
-  PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
-const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
+  PUBLIC_PAGES, readLines, supporterRoles } = require('./pages');
+const { assetLocation, feedFile, feedSettings, feedView, launcherStanding, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
 const { creditsFacts, findPageVersion, pageBodyHtml, PAGES, pageSha256, PUBLIC_ORIGIN,
   publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
 const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
-  readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
+  RESULTS, RULES_OK, writeDoc } = require('./store');
+const { checkRoadmap, roadmapNow, roadmapVersion, saveRoadmap } = require('./roadmap');
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
@@ -268,13 +269,16 @@ process.on('uncaughtException', (e) => {
   the channel's Velopack feed on it (nativePublished, #4825), and a launcher
   from before Velopack only while the channel has no Velopack setup program
   out, inside the update feed's minLauncher to launcherVersion as before.
-  So an old launcher cannot get in, and neither can a request that simply
-  claims to be a new one. THE ACCOUNT is one in the Thornswood Discord, not
+  A published number that is not the one the channel is on now
+  (launcherStanding, #10247) comes back as behind, the number it needs: the
+  locked files are refused to it, and its pass only keeps a session that is
+  already in the world. THE ACCOUNT is one in the Thornswood Discord, not
   banned, with a role that plays, and on dev one of the dev build's roles.
 */
 async function launcherLetIn(t, server, said, by) {
   const have = versionParts(said);
   const setup = newestSetup(server);
+  let behind = '';
   if (nativeTag(server, said)) {
     const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
     if (out === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
@@ -282,6 +286,10 @@ async function launcherLetIn(t, server, said, by) {
     if (out !== 'yes') return { refuse: [403, { ok: false, why: 'unknown launcher', message:
       'This launcher says it is ' + said + ', which Thornswood never published. ' +
       'Install the launcher from thornswood.net/downloads, then press Play again.' }] };
+    const on = await within(launcherStanding(server, said), by - Date.now(), () => ({ is: 'unknown' }));
+    if (on.is === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
+      'Thornswood could not check with GitHub which launcher the server needs just now. Try again in a minute.' }] };
+    if (on.is === 'off') behind = on.need;
   } else if (setup) {
     return { refuse: [403, { ok: false, why: 'update', message:
       'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
@@ -312,7 +320,7 @@ async function launcherLetIn(t, server, said, by) {
     notAcceptedYet() }] };
   if (server === 'dev' && !st.devBuild) return { refuse: [403, { ok: false, why: 'dev', message:
     'The dev build is for the ' + andList(cfg.access.devBuild) + ' roles. Play on the main build.' }] };
-  return { st: st };
+  return { st: st, behind: behind };
 }
 
 const REPORT_UNREAD = 'The site could not read that report, so nothing was sent. Reload the page and send it again.';
@@ -416,7 +424,7 @@ async function handle(req, res) {
       'text/plain; charset=utf-8');
   }
 
-  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
+  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|launcher\/releases)$/.test(route) ||
       /^\/api\/page\/[a-z-]+$/.test(route) || /^\/release\//.test(route))) {
     const retry = publicApiWait(req, Date.now());
     if (retry) return send(res, 429, JSON.stringify({error:'Too many requests. Try again shortly.'}),
@@ -781,7 +789,7 @@ async function handle(req, res) {
       const blurb = BLURB[route];
       let pageTitle = null;
       if (blurb) {
-        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' · Thornswood';
+        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' Â· Thornswood';
         html = html.replace(
           /(<meta property="og:title" id="ogTitle" content=")[^"]*(")/,
           '$1' + escAttr(pageTitle) + '$2');
@@ -1579,11 +1587,6 @@ async function handle(req, res) {
     const changed = followRows(list, o.changes);
     if (changed && !putJson(INBOX, list)) return sendJson(res, 500, { error: 'could not save' });
     return sendJson(res, 200, { ok: true, changed });
-  }
-
-  if (route === '/api/roadmap' && req.method === 'GET') {
-    // Built from the issue board by the bot (#3140).
-    return sendJson(res, 200, roadmapBoard(readLists()));
   }
 
   if (route === '/api/releases' && req.method === 'GET') {
@@ -3599,10 +3602,8 @@ async function handle(req, res) {
       if (st.front) {
         for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
       }
-      // retired: the characters this server's list forgot, and slots: how
-      // many characters the account may have, which the game reads for the
-      // starting purse, paid to as many of the account's characters as it has
-      // slots, forgotten ones counted (#4670, #8982).
+      // Keep retired profiles and the character limit in the door list for
+      // older servers. The starting purse no longer depends on either (#10370).
       out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st),
         roleCheckedAt: Number.isSafeInteger(st.roleCheckedAt) && st.roleCheckedAt > 0 ? st.roleCheckedAt : 0,
         roles: Array.isArray(st.roles) ? st.roles.filter((r) => typeof r === 'string' && r.length <= 100).slice(0,250) : [],
@@ -3835,8 +3836,10 @@ async function handle(req, res) {
     the channel's Velopack feed on it (nativePublished, #4825), and a launcher
     from before Velopack only while the channel has no Velopack setup program
     out, inside the update feed's minLauncher to launcherVersion as before.
-    So an old launcher cannot get in, and neither can a request that simply
-    claims to be a new one. A person who writes their own request with their own ticket gets a
+    A LAUNCHER BEHIND ITS CHANNEL (#10247) gets a pass marked keep: the game
+    server lets it go on proving the session it already proved, so a release
+    puts nobody out of the world, and starts no session on it. The answer
+    says behind and what to do. A person who writes their own request with their own ticket gets a
     pass only for their own characters, which is all the game server lets it
     prove.
 
@@ -3902,8 +3905,10 @@ async function handle(req, res) {
         !Object.keys(current).some((d) => chars.doorIds(current[d], server).includes(pid)))
       return sendJson(res, 403, { ok: false, why: 'deleted character', message:
         'That character was deleted. Pick another character at the menu.' });
-    const pass = makePass(cfg.passKey, { p: pid, s: server, v: said, d: String(t.d), i: now, x: now + PASS_MS });
-    return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server });
+    const pass = makePass(cfg.passKey, { p: pid, s: server, v: said, d: String(t.d), i: now, x: now + PASS_MS, keep: !!door.behind });
+    return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server,
+      ...(door.behind ? { behind: door.behind, message: 'The ' + server + ' server is on launcher ' + door.behind + ' and this one is ' + said +
+        '. Close the game, let the launcher update, then press Play again.' } : {}) });
   }
 
   /*
@@ -3936,6 +3941,8 @@ async function handle(req, res) {
     const said = String(o.version == null ? '' : o.version).trim().slice(0, 40);
     const door = await launcherLetIn(t, server, said, by);
     if (door.refuse) return sendJson(res, door.refuse[0], door.refuse[1]);
+    if (door.behind) return sendJson(res, 403, { ok: false, why: 'update', need: door.behind, message:
+      'This launcher is ' + said + ' and the server is on ' + door.behind + '. Update the launcher, then press Play again.' });
     for (const ch of ['feed', 'feed-dev']) {
       const dir = path.join(ROOT, ch, 'locked');
       const file = path.join(dir, sha);
@@ -4395,10 +4402,32 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true, was: docVersion(text) });
     }
 
+    /* The hub's Roadmap page (#10150): the list /roadmap shows, and a save of
+       the whole of it, which is on the page at once. Admins, as Patrick
+       answered. Only over the list the page was opened on, as a document is
+       saved (#4418). */
+    if (p === '/api/roadmap' && (req.method === 'GET' || req.method === 'PUT')) {
+      const have = roadmapNow();
+      if (!have) return sendJson(res, 500, { error: 'the roadmap could not be read' });
+      const was = roadmapVersion(have);
+      if (req.method === 'GET') return sendJson(res, 200, { was, list: have });
+      let o;
+      try { o = await bodyObject(req, 65536); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      if (String(o.was || '') !== was) {
+        return sendJson(res, 409, { ok: false, error: 'changed', was, list: have,
+          message: 'Somebody changed the roadmap after you opened it, so yours was not saved.' });
+      }
+      const next = checkRoadmap(o.list);
+      if (next.why) return sendJson(res, 400, { ok: false, message: next.why });
+      if (!saveRoadmap(next.list, Date.now())) return sendJson(res, 500, { ok: false, message: 'The site could not save the roadmap.' });
+      modLog({ did: 'docsave', byId: w.id, byName: w.name || w.id, whoName: 'roadmap' });
+      return sendJson(res, 200, { ok: true, was: roadmapVersion(next.list), list: next.list });
+    }
+
     /* The hub's board save (a PUT per board, #2188) was here. It went
        with the board editor in #4359: nothing on the hub edits a board, and
-       the known issues and the roadmap are written from the issue board
-       (#3140). */
+       the known issues are written from the issue board (#3140). */
 
     /* Everything from one session, for the View more button on /sessions.
        Admins only, like everything below the line above.

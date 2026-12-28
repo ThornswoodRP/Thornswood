@@ -1417,22 +1417,27 @@
   function tookFrom(entry, actorId) {
     return !!entry && Array.isArray(entry.takers) && entry.takers.indexOf(Number(actorId) >>> 0) >= 0;
   }
+  /* Everything left of a roll, gold first, each { desc, count }. */
+  function goodsIn(left) {
+    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; });
+    if (left.gold > 0) goods.unshift({ desc: GOLD_DESC, count: left.gold });
+    return goods;
+  }
   /*
     What is left, as pack-window.ts shows it: gold and each item as a stack,
     and the hook that answers a take of one. The engine moves only what
     reserve wrote down as theirs.
   */
   function shownFor(actorId, look, left) {
-    var goods = left.items.map(function (it) { return { desc: it.desc, count: it.count }; }), descs = {};
-    if (left.gold > 0) { goods.unshift({ desc: GOLD_DESC, count: left.gold }); }
+    var descs = {};
     return {
-      stacks: goods.map(function (it) {
+      stacks: goodsIn(left).map(function (it) {
         var baseId = idOf(it.desc);
         descs[baseId] = it.desc;
         return { baseId: baseId, count: it.count };
       }).filter(function (stack) { return stack.baseId; }),
       take: function (entry, count) {
-        var done = reserve(actorId, look, descs[entry.baseId], count);
+        var done = reserve(actorId, look, [{ desc: descs[entry.baseId], count: count }]);
         if (done.line) say(actorId, done.line);
         return done.ok ? undefined : false;
       }
@@ -1440,12 +1445,12 @@
   }
 
   /*
-    May this person have this many of this thing out of what they have open,
-    and if so it is written as theirs. look is what the press made: which
-    entry of the ledger, its roll (at), its tier, room and run. Answers
-    { ok, line }: ok lets the engine move it.
+    May this person have these goods, each { desc, count }, out of this chest
+    or body, and if so they are written as theirs. look is what the press
+    made: which entry of the ledger, its roll (at), its tier, room and run.
+    Answers { ok, line }: ok lets the engine move them, or greed hand them over.
   */
-  function reserve(actorId, look, desc, count) {
+  function reserve(actorId, look, goods) {
     if (!active || !ledger) return { ok: false, line: 'That is not running on this server.' };
     var entry = ledger.entries[look.key];
     if (!entry || entry.at !== look.at) {
@@ -1466,21 +1471,25 @@
     var next = alone ? null : JSON.parse(JSON.stringify(ledger));
     var kept = alone ? JSON.parse(JSON.stringify(entry)) : next.entries[look.key];
     var keptLeft = leftOf(kept);
-    var want = count, unique = null;
-    if (desc === GOLD_DESC) {
-      want -= Math.min(want, keptLeft.gold);
-      keptLeft.gold -= count - want;
-    } else {
-      keptLeft.items.forEach(function (it) {
-        if (it.desc !== desc || !want) return;
-        var n = Math.min(want, it.count);
-        it.count -= n;
-        want -= n;
-        if (it.unique) unique = it;
-      });
-      keptLeft.items = keptLeft.items.filter(function (it) { return it.count > 0; });
-    }
-    if (want) return { ok: false, line: 'What was in this ' + look.word + ' has changed. Open it again.' };
+    var unique = null, short = 0;
+    goods.forEach(function (good) {
+      var want = good.count;
+      if (good.desc === GOLD_DESC) {
+        want -= Math.min(want, keptLeft.gold);
+        keptLeft.gold -= good.count - want;
+      } else {
+        keptLeft.items.forEach(function (it) {
+          if (it.desc !== good.desc || !want) return;
+          var n = Math.min(want, it.count);
+          it.count -= n;
+          want -= n;
+          if (it.unique) unique = it;
+        });
+      }
+      short += want;
+    });
+    keptLeft.items = keptLeft.items.filter(function (it) { return it.count > 0; });
+    if (short) return { ok: false, line: 'What was in this ' + look.word + ' has changed. Open it again.' };
     kept.left = keptLeft;
     if (look.kind === 'body') {
       kept.taken = isEmpty(keptLeft);
@@ -1508,7 +1517,8 @@
       if (page) lines.push(page);
     }
     if (unique) lines.push('There is only one ' + unique.name + ' in the world, and nobody will find another.');
-    console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + count + ' of ' + (unique ? unique.name + ' (' + desc + ')' : desc) + ' from ' + look.key);
+    console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' +
+      goods.map(function (good) { return good.count + ' of ' + good.desc; }).join(', ') + (unique ? ' (' + unique.name + ')' : '') + ' from ' + look.key);
     return { ok: true, line: lines.join(' ') };
   }
 
@@ -1936,7 +1946,7 @@
     return reference;
   }
 
-  function onDeath(actorId) {
+  function onDeath(actorId, killerId) {
     if (!active || !ledger || !actorId) return;
     var baseDesc = '';
     try { baseDesc = String(mp.get(actorId, 'baseDesc') || ''); } catch (e) { return; }
@@ -1966,12 +1976,15 @@
       return;
     }
     ledger.entries[reference] = body;
+    var killer = killerId ? killerProfile(killerId) : 0;
+    if (killer) killedBy.set(reference, killer);
   }
 
   function onStand(actorId) {
     if (!active || !ledger || !actorId) return;
     var reference = bodyKey(actorId);
     if (!reference) return;
+    killedBy.delete(reference);
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
     try { storage.saveBody(reference,null); } catch (error) {
@@ -2007,16 +2020,10 @@
     if (!prior || prior.kind !== 'body') return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
-    var bodyCell = '';
-    try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
-    var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
-    var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
-    var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
-    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
-    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
+    var look = bodyLook(actorId, refrId, reference, prior);
+    if (!look) return SPENT_LINE;
     // It could not be placed (pack-window.ts said why in the log).
     if (!packWindow().isWindow(idOf(prior.window))) return 'That did not work. Tell staff with /helpme.';
-    var look = { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', word: 'body', at: prior.at };
     var shown = shownFor(actorId, look, leftOf(prior));
     packWindow().openWindow(idOf(prior.window), refrId, actorId, shown.stacks, {
       take: shown.take,
@@ -2025,6 +2032,122 @@
     // The window is the answer: nothing is said, and the press on the body
     // itself goes on to the engine, which opens nothing there.
     return '';
+  }
+
+  /* What a take from this body is held to, or null when the place has no runs left for them. */
+  function bodyLook(actorId, refrId, reference, prior) {
+    var bodyCell = '';
+    try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
+    var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
+    var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
+    var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
+    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
+    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return null;
+    return { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', word: 'body', at: prior.at };
+  }
+
+  /*
+    GONAR'S GREED (#10549). Odin's spell empties every body near its caster
+    into their pack, from a script nobody's game runs here. Patrick, 27 Dec
+    2026, page answer A: it takes only from enemies you or your party killed.
+
+    So the server does it, on the cast (greedCast): each body within the
+    spell's 60 feet that the caster, or somebody in their party now, brought
+    down gives what is left of its roll, under the rules a hand's take from
+    a body is held to (bodyLook, reserve). Whose kill a body is is known from
+    its death until it stands, in this process's memory: one killed before a
+    restart is searched by hand. A summoned creature's kill is its caster's.
+  */
+  var GREED = 'dd9e7:Odin - Skyrim Magic Overhaul.esp';
+  var GREED_REACH = 60 * 64 / 3; // 60 feet: 64 units are 3 feet.
+  var killedBy = g.__thornswoodBodyKillers || new Map();
+  g.__thornswoodBodyKillers = killedBy;
+
+  function killerProfile(killerId) {
+    var summons = g.__thornswoodSummons;
+    var who = (summons && summons.casterOf(killerId)) || killerId;
+    if (!who) return 0;
+    try { return Number(mp.get(who, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+
+  function greed(casterId) {
+    if (!active || !ledger) return 'That is not running on this server.';
+    var mine = Number(mp.get(casterId, 'profileId')) || 0;
+    if (!mine) return '';
+    var social = g.__thornswoodSocial, party = social && social.partyOf(mine);
+    var ours = party ? party.members : [mine];
+    var from = mp.get(casterId, 'locationalData');
+    var gold = 0, items = [], bodies = 0, spent = false, wrong = '';
+    Array.from(killedBy.entries()).forEach(function (row) {
+      var reference = row[0], prior = ledger.entries[reference];
+      if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
+      var refrId = 0, state = null, at = null;
+      try {
+        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        state = mp.getNpcAIState(refrId);
+        at = mp.get(refrId, 'locationalData');
+      } catch (e) { return; } // a body the world no longer has
+      if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
+      if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      var look = bodyLook(casterId, refrId, reference, prior);
+      if (!look) { spent = true; return; }
+      var left = leftOf(prior), done = reserve(casterId, look, goodsIn(left));
+      if (!done.ok) { wrong = done.line; return; }
+      if (!give(casterId, left)) { wrong = 'That did not reach your pack. Tell staff with /helpme.'; return; }
+      gold += left.gold;
+      items = items.concat(left.items);
+      bodies++;
+    });
+    if (bodies) return 'Greed draws ' + tookLine(gold, stacked(items)) + ' out of ' + (bodies === 1 ? 'one body.' : bodies + ' bodies.') + (wrong ? ' ' + wrong : '');
+    if (wrong) return wrong;
+    return spent ? SPENT_LINE : 'Nothing you or your party killed lies near with anything left on it.';
+  }
+
+  /* Every accepted cast, from mp.onSpellCast (skill-perks.ts). */
+  function greedCast(casterId, spellId) {
+    if (Number(spellId) !== Number(idOf(GREED))) return;
+    var line = greed(casterId), pid = Number(mp.get(casterId, 'profileId')) || 0;
+    if (line && pid && g.__thornswoodToProfile) g.__thornswoodToProfile(pid, line);
+  }
+
+  function article(label, plural) {
+    if (/^[0-9]/.test(label)) return label;
+    if (plural && plural === label) return 'some ' + label;
+    return (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label;
+  }
+  function give(actorId, rolled) {
+    var goods=[];
+    if(rolled.gold>0) goods.push({item:GOLD_DESC,count:rolled.gold});
+    for(var item of rolled.items) {
+      if(item && item.count>0) goods.push({item:item.desc,count:item.count});
+    }
+    if(!goods.length) return true;
+    try {return addItemsAtomic(actorId,goods);} catch(error) {
+      console.log('[dungeon] reserved reward inventory write failed: '+error);return false;
+    }
+  }
+  function tookLine(gold, items) {
+    var bits = [];
+    if (gold) bits.push(gold + ' gold');
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      else if (it.say) bits.push(it.say);
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
+    }
+    if (!bits.length) return '';
+    return bits.length === 1 ? bits[0] : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
+  }
+
+  /* The same item off several bodies, said once with how many. */
+  function stacked(items) {
+    var by = {}, out = [];
+    items.forEach(function (it) {
+      if (by[it.desc]) { by[it.desc].count += it.count; return; }
+      by[it.desc] = Object.assign({}, it);
+      out.push(by[it.desc]);
+    });
+    return out;
   }
 
   /*
@@ -2273,6 +2396,7 @@
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
+    greed: greed, greedCast: greedCast,
     onStand: onStand,
     forgetChests: forgetChests,
     tieredCells: tieredCells,
