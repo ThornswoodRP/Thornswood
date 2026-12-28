@@ -361,6 +361,22 @@ WHAT IT PUTS IN THE PLUGIN
       to one that never runs (SILENT_QUEST), so the quest's roars stay. A
       topic there with both kinds of line stops the build, to be decided.
 
+  15. A mage's summons last, and a new mage can cast every Novice spell
+      (#10542; Patrick's page, 27 Dec 2026). A familiar went after a
+      minute and cost 107 of a new mage's 100 magicka, so nobody could
+      cast it at all. Read here are the spells a tome teaches (a book
+      with the Teaches Spell flag): those are the ones people learn. In
+      each, an effect that summons a creature, raises the dead or binds a
+      weapon and that ends before SUMMON_SECONDS lasts that long; one with
+      no end, or a later one, is left. A Novice spell (its half cost perk,
+      or failing that its effects' skill level, as spell-tomes.ts ranks
+      it) that costs over NOVICE_COST is brought down to it. The game
+      works a spell's price out from its effects' lengths unless the
+      spell carries the Manual Cost flag, so every spell changed here
+      carries it, with the price it had or the new one: three minutes of
+      familiar never costs more than one did. The game's own spell text
+      fills in the time itself.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
   them but for a room's location (4) and its Public Area flag (13), form ids
@@ -620,6 +636,20 @@ MGEF_ASSOCIATED = 0x08
 MGEF_ARCHETYPE = 0x40
 SUMMON_CREATURE = 18
 SCRIPT_EFFECT = 1
+# What item 15 reads and writes (#10542): the two archetypes beside a summon
+# that end with their spell, the length each lasts, half of a new mage's 100
+# magicka, where an effect keeps its base cost and its skill level, a spell's
+# Manual Cost flag, and a book's Teaches Spell flag.
+BOUND_WEAPON = 17
+REANIMATE = 22
+SUMMON_SECONDS = 180
+NOVICE_COST = 50
+MGEF_BASE_COST = 0x04
+MGEF_SKILL_LEVEL = 0x28
+SPELL_MANUAL_COST = 0x1
+BOOK_TEACHES_SPELL = 0x04
+SCHOOL_PERK = re.compile(r'(?:Alteration|Conjuration|Destruction|Illusion|Restoration)'
+                         r'(Novice|Apprentice|Adept|Expert|Master)', re.I)
 RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
 RIEKLING_PASSIVE_SPEED = 5.0
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
@@ -1199,9 +1229,9 @@ FIELDS = {
         'drop': set(),
     },
     b'SPEL': {
-        'fid': {b'ETYP', b'EFID'},
-        'array': set(),
-        'plain': {b'EDID', b'OBND', b'EFIT'},
+        'fid': {b'ETYP', b'EFID', b'MDOB'},
+        'array': {b'KWDA'},
+        'plain': {b'EDID', b'OBND', b'EFIT', b'KSIZ', b'CIS1', b'CIS2'},
         'strings': {b'FULL'},
         'dlstrings': {b'DESC'},
         'drop': set(),
@@ -2823,6 +2853,80 @@ def summon_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
 
 
+def game_cost(effects):
+    """What the game charges for a spell without the Manual Cost flag, from
+    its effects' [(base cost, magnitude, seconds)]."""
+    return int(sum(base * (max(magnitude, 1.0) * (seconds or 10) / 10.0) ** 1.1 for base, magnitude, seconds in effects))
+
+
+def learned_spells(plugins, win, spells):
+    """Every spell a tome teaches that item 15 changes, sorted by its id:
+    [{entry, pairs (its own fields, changed), cost, was, lasts}], lasts being
+    the seconds each lengthened effect had."""
+    taught = set()
+    for (tag, _), e in win.items():
+        if tag != b'BOOK' or e.flags & DELETED:
+            continue
+        data = dict(subrecords(plugins[e.pi].data(e))).get(b'DATA', b'')
+        if len(data) >= 8 and data[0] & BOOK_TEACHES_SPELL:
+            taught.add(plugins[e.pi].gid(struct.unpack_from('<I', data, 4)[0]))
+    out = []
+    for gid in sorted(taught):
+        e = spells.get((b'SPEL', gid))
+        if e is None or e.flags & DELETED:
+            continue
+        src = plugins[e.pi]
+        what = 'SPEL %x:%s' % (e.fid & 0xFFFFFF, src.name)
+        pairs = subrecords(src.data(e))
+        at = [i for i, (t, _) in enumerate(pairs) if t == b'SPIT']
+        if len(at) != 1 or len(pairs[at[0]][1]) != 36:
+            raise SystemExit('STOP. %s has unexpected spell data. Nothing was written.' % what)
+        spit = bytearray(pairs[at[0]][1])
+        cost, flags = struct.unpack_from('<II', spit, 0)
+        priced, level, lasts, effect = [], 0, [], None
+        for i, (t, b) in enumerate(pairs):
+            if t == b'EFID':
+                effect = win.get((b'MGEF', src.gid(struct.unpack('<I', b)[0])))
+                continue
+            if t != b'EFIT' or effect is None:
+                continue
+            data = dict(subrecords(plugins[effect.pi].data(effect))).get(b'DATA', b'')
+            if len(b) != 12 or len(data) < MGEF_ARCHETYPE + 4:
+                raise SystemExit('STOP. %s has an effect this cannot read. Nothing was written.' % what)
+            magnitude, area, seconds = struct.unpack('<fII', b)
+            priced.append((struct.unpack_from('<f', data, MGEF_BASE_COST)[0], magnitude, seconds))
+            level = max(level, struct.unpack_from('<I', data, MGEF_SKILL_LEVEL)[0])
+            kind, named = (struct.unpack_from('<I', data, o)[0] for o in (MGEF_ARCHETYPE, MGEF_ASSOCIATED))
+            summons = kind == SUMMON_CREATURE or (
+                kind == SCRIPT_EFFECT and named and (b'NPC_', plugins[effect.pi].gid(named)) in win)
+            if (summons or kind in (BOUND_WEAPON, REANIMATE)) and 0 < seconds < SUMMON_SECONDS:
+                pairs[i] = (t, struct.pack('<fII', magnitude, area, SUMMON_SECONDS))
+                lasts.append(seconds)
+            effect = None
+        was = cost if flags & SPELL_MANUAL_COST else game_cost(priced)
+        perk = struct.unpack_from('<I', spit, 32)[0]
+        perk = spells.get((b'PERK', src.gid(perk))) if perk else None
+        named = SCHOOL_PERK.search(edid_of(plugins, perk)) if perk else None
+        novice = named.group(1).lower() == 'novice' if named else level == 0
+        now = min(was, NOVICE_COST) if novice else was
+        if not lasts and now == was:
+            continue
+        struct.pack_into('<II', spit, 0, now, flags | SPELL_MANUAL_COST)
+        pairs[at[0]] = (b'SPIT', bytes(spit))
+        out.append({'entry': e, 'pairs': pairs, 'cost': now, 'was': was, 'lasts': lasts})
+    return out
+
+
+def learned_spell_override(plugins, row, rn, strings):
+    """The spell's winning record with item 15's lengths and price, every
+    other field as it was."""
+    entry = row['entry']
+    src = plugins[entry.pi]
+    what = 'SPEL %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
+            pack_subrecords(copy_record(src, entry, rn, strings, what, row['pairs'])), entry)
+
+
 def riekling_ability_override(plugins, wins, rn, strings):
     entry = wins.get((b'SPEL', RIEKLING_ABILITY))
     if entry is None or entry.flags & DELETED:
@@ -3359,7 +3463,7 @@ def build(data_dir, tables_dir=None):
         return tables[key]
 
     colors = color_variants(plugins, policy)
-    race_records = winners(plugins, {b'RACE', b'SPEL'})
+    race_records = winners(plugins, {b'RACE', b'SPEL', b'PERK'})
     rieklings = [race_records.get((b'RACE', identity)) for identity in PLAYABLE_RIEKLING_RACES]
     if any(race is None or race.flags & DELETED for race in rieklings):
         raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
@@ -3369,6 +3473,8 @@ def build(data_dir, tables_dir=None):
     child_beds = child_bed_sources(plugins, win)
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
+    # 15. The spells a tome teaches (#10542).
+    learned = learned_spells(plugins, win, race_records)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -4130,7 +4236,8 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons + [e for e, _, _ in silent_topics]
+                  [e for e, _, _ in hold_locs] + summons + [row['entry'] for row in learned] +
+                  [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -4156,7 +4263,8 @@ def build(data_dir, tables_dir=None):
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
                'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
-               'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
+               'spel': [riekling_ability_override(plugins, race_records, rn, strings)] +
+                       [learned_spell_override(plugins, row, rn, strings) for row in learned],
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
@@ -4713,6 +4821,14 @@ def build(data_dir, tables_dir=None):
                     for e in summons],
     }
     manifest['counts']['summonsMadeScript'] = len(summons)
+    # The learned spells made to last or brought down in price (#10542).
+    manifest['learnedSpells'] = {
+        'issue': 10542, 'seconds': SUMMON_SECONDS, 'noviceCost': NOVICE_COST,
+        'spells': [{'spell': desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon),
+                    'editorId': edid_of(plugins, row['entry']), 'wonBy': plugins[row['entry'].pi].name,
+                    'cost': row['cost'], 'costWas': row['was'], 'secondsWere': row['lasts']} for row in learned],
+    }
+    manifest['counts']['learnedSpells'] = len(learned)
     return plugin, manifest, recipe
 
 
@@ -5386,7 +5502,7 @@ def verify(data_dir, plugin_bytes, manifest):
             lambda src, kind: string_table(data_dir, src.name, kind), 'CreatureDialogueWerewolf'))
         if subrecords(last.data(voice_after)) != expected or voice_after.flags != (voice_before.flags & ~COMPRESSED):
             fails.append('The werewolf voice quest does not preserve exactly its dialogue data')
-    source_races = winners(source_plugins, {b'RACE', b'SPEL'})
+    source_races = winners(source_plugins, {b'RACE', b'SPEL', b'PERK'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
     race_spells = racial_starting_spells([source_races[(b'RACE', race)] for race in playable], source_races, source_plugins)
@@ -5528,6 +5644,23 @@ def verify(data_dir, plugin_bytes, manifest):
     if left:
         fails.append('%d effects still summon a creature in the caster\'s own game: %s'
                      % (len(left), ', '.join(desc_of(plugins[e.pi].gid(e.fid), canon) for e in left[:5])))
+    # 15. Every learned spell is the one this made, and none is left that
+    # ends too soon or that a new mage cannot cast (#10542).
+    everything = {b'BOOK', b'MGEF', b'NPC_', b'SPEL', b'PERK'}
+    before = winners(source_plugins, everything)
+    for row in learned_spells(source_plugins, before, before):
+        fid, flags, data, entry = learned_spell_override(
+            source_plugins, row, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        made = [e for e in last.walk({b'SPEL'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the learned spell %s must differ only in its length and price'
+                         % desc_of(source_plugins[entry.pi].gid(entry.fid), canon))
+    after = winners(plugins, everything)
+    left = learned_spells(plugins, after, after)
+    if left:
+        fails.append('%d learned spells still end too soon or cost a new mage too much: %s'
+                     % (len(left), ', '.join(desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon)
+                                             for row in left[:5])))
     for entry, edid in throne_sources(source_plugins, source_win):
         fid, flags, data, _ = throne_override(
             source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))

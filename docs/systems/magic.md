@@ -62,6 +62,16 @@ stronger: 10% less magicka at Advanced, 20% at Expert, 30% at Master.
 The price the game shows and the magicka it takes both go down
 (issue 10540).
 
+## Summons, the raised dead and bound weapons
+
+Each one lasts 3 minutes, unless the spell already gave it longer. The
+time is on the spell's own text, and Conjuration in the skill tree adds
+to it (issue 10542).
+
+No Novice spell costs more than 50 magicka, half of what a new mage
+has. Conjure Familiar, Raise Zombie, Bound Sword and Oakflesh each cost
+about 100 before.
+
 ## What counts as work
 
 - A spell you learn: 5 work in its school.
