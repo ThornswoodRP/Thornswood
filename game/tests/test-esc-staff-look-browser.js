@@ -94,7 +94,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
     if (tab === 'staff-carts') window.thornswoodRide.setData(copy(D.rides));
     if (tab === 'staff-ships') { window.thornswoodShip.setData(copy(D.ships)); window.thornswoodShip.setData(copy(D.carts)); }
     if (tab === 'staff-dungeon-builder') window.thornswoodDungeons.setData(copy(D.builder));
-    ['npcs', 'patrols', 'economy', 'dungeons'].forEach(function (kind) { if (tab === 'staff-' + kind) world(kind); });
+    ['npcs', 'patrols', 'economy', 'dungeons', 'worldevents'].forEach(function (kind) { if (tab === 'staff-' + kind) world(kind); });
   }
   function go(tab) { menu.openTab(tab); answer(tab); }
 
@@ -135,7 +135,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
       [own === menuFont ? '' : 'search ' + own, 'font: ' + names(other), 'white: ' + names(bright), 'small: ' + names(small), 'wide: ' + names(wide)].join(', '));
   }
   var staff = menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).map(function (t) { return t.key; });
-  ['staff-world', 'staff-company', 'staff-down', 'staff-carts', 'staff-ships', 'staff-npcs', 'staff-patrols', 'staff-economy', 'staff-dungeons', 'staff-dungeon-builder', 'player-base', 'combat-rules', 'fee-rules', 'roles', 'server-health', 'gameplay']
+  ['staff-world', 'staff-company', 'staff-down', 'staff-carts', 'staff-ships', 'staff-npcs', 'staff-patrols', 'staff-economy', 'staff-dungeons', 'staff-worldevents', 'staff-dungeon-builder', 'player-base', 'combat-rules', 'fee-rules', 'roles', 'server-health', 'gameplay']
     .forEach(function (tab) { if (staff.indexOf(tab) < 0) { yes('Staff has ' + tab, false, staff.join(' ')); return; } go(tab); look(tab); });
   go('player-base');
   yes('Player base says what a point in the tree adds on top', /What comes on top \(not base\)/.test(text()) && /Vitality, a point/.test(text()) && !/Toughness, a point/.test(text()));
@@ -216,6 +216,22 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   yes('and a place by name', last() === '/staffworld dungeons query ' + wire(['barrow', 0]), last());
   world('dungeons', {admin: false});
   yes('who is not an admin only reads', !button('Open now') && !button('Start the cooldown') && /Bleak Falls Barrow/.test(text()));
+
+  // The world events (#9721, #9722)
+  go('staff-worldevents');
+  yes('each world event says whether it is on, what stands and what it holds', /1 of 2 on/.test(text()) && /The undead uprising/.test(text()) && /61 standing, 19 fallen, of 80/.test(text()) &&
+    /31 buildings, the cities of Whiterun/.test(text()) && /74 gone/.test(text()), text().slice(0, 400));
+  silent('switching one off asks a second press first', /Press again: its enemies go/, function () { inRow('The undead uprising', 'Switch off'); });
+  sends('and goes on the second press, with the view\'s revision', '/staffworld worldevents switch ' + wire([12, 'undead-uprising', false]), function () { inRow('The undead uprising', 'Press again: its enemies go'); });
+  press('Switch on', 0);
+  sends('one that is off is switched on', '/staffworld worldevents switch ' + wire([12, 'held-whiterun', true]), function () { inRow('Whiterun held', 'Press again: its enemies stand'); });
+  press('Bring its people back');
+  sends('a freed city\'s people are brought back', '/staffworld worldevents people ' + wire([12, 'held-whiterun']), function () { inRow('Whiterun held', 'Press again'); });
+  press('Switch every event on');
+  sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press again: every one stands'); });
+  yes('the uprising, on, has no Bring its people back', !all('tr').filter(function (r) { return /The undead uprising/.test(r.textContent); })[0].textContent.includes('Bring its people back'));
+  world('worldevents', {admin: false});
+  yes('who is not an admin only reads the events', !button('Switch on') && !button('Switch off') && !button('Switch every event on') && /Whiterun held/.test(text()));
 
   // ------------------------------------------------------------------- C --
   menu.setCharacter({creating: false, identity: {name: 'Brynja Ice-Veil', profile: 2155}});

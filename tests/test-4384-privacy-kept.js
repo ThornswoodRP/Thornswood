@@ -69,6 +69,8 @@ const KEPT = {
   thornswoodFishingView: { not: 'a session view of the rod, never saved' },
   thornswoodNpcSummon: { not: 'a summoned actor and its caster' },
   thornswoodNpcPet: { not: 'the spawned animal, removed when the server restarts' },
+  thornswoodWorldEvent: { not: 'a world event\'s enemy and the group it stands for (#9721)' },
+  thornswoodWorldEventGone: { not: 'a held city\'s own NPC, out of the world while its occupiers hold it (#9722)' },
   thornswoodPet: { page: 'your pet' },
   thornswoodPetView: { page: PANELS },
   thornswoodOwnCells: { page: 'the buildings you can enter' },

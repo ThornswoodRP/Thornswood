@@ -17,9 +17,10 @@
 //      held to the release's own copy by size and crc32;
 //   2. AskForServersRelease asks the channel at once, off the window's
 //      thread, and hands the answer to LauncherAnswer like every check;
-//   3. Play asks before it refuses, and takes the waiting update (or says
-//      Install now when automatic updates are off) instead of sending
-//      anybody to Fix;
+//   3. Play asks at every press, before anything is judged, and takes the
+//      waiting update (or says Install now when automatic updates are off).
+//      Until #10247 it asked only when a plugin of ours differed, so a
+//      launcher behind its server on anything else started the game;
 //   4. Fix asks after its own rescan and before it judges the update it
 //      takes last;
 //   5. NotInRelease says what that ask found, not "the latest release",
@@ -68,20 +69,27 @@ yes('1. a launcher setup did not install has no channel to ask', /if \(issues ==
 // 2. The ask.
 const ask = body(upd, 'static async Task AskForServersRelease(string plugin)');
 yes('2. AskForServersRelease is there', ask !== '');
-yes('2. it asks the channel off the window\'s thread', /await OffThread\(delegate[\s\S]*Updater\.CheckLauncher\(cfg\)/.test(ask));
-yes('2. it hands the answer to LauncherAnswer', /LauncherAnswer\(asked, launcher, note, why, false\);/.test(ask));
-yes('2. it counts as the last ask, so the clock does not ask again at once', /launcherAskedAt = DateTime\.UtcNow;/.test(ask));
+yes('2. it asks the channel as Play does', /await AskChannelNow\(\);/.test(ask));
+const now = body(upd, 'static async Task AskChannelNow()');
+yes('2. off the window\'s thread, with the kept Deployments let go first',
+  /await OffThread\(delegate[\s\S]*Updater\.AskDeploymentsAgain\(\); launcher = Updater\.CheckLauncher\(cfg\)/.test(now));
+yes('2. it hands the answer to LauncherAnswer', /LauncherAnswer\(asked, launcher, note, why, false\);/.test(now));
+yes('2. it counts as the last ask, so the clock does not ask again at once', /launcherAskedAt = DateTime\.UtcNow;/.test(now));
 yes('2. it says in the log why it asks', /Log\("The server runs a " \+ plugin/.test(ask));
 
-// 3. Play asks before it refuses.
-const blockAt = play.indexOf('if (blockers > 0)');
-const notLaunching = play.indexOf('Log("Not launching. " + blockers', blockAt);
-const block = play.slice(blockAt, notLaunching);
-yes('3. Play asks before its refusal', blockAt >= 0 && notLaunching > blockAt &&
-  /Verify\.ServerAheadOfRelease\(found, Updater\.ReleaseCopy\(cfg\)\)/.test(block) && /await AskForServersRelease\(ahead\);/.test(block));
-yes('3. and takes the waiting update when updates go in by themselves', /if \(cfg\.AutoUpdate\) UpdateBySelf\(\);/.test(block));
-yes('3. or offers Install now when they do not', /yes: "Install now", no: "Close"\)\) AfterThisPlay\(InstallNowPressed\);/.test(block));
-yes('3. and does not then send anybody to Fix', /return;\s*\}\s*\}\s*$/.test(block.trimEnd()) && !/Press Fix/.test(block));
+// 3. Play asks at every press (#10247).
+const clearAt = play.indexOf('if (!await ClearStuckGame(true)) return;');
+const holdAt = play.indexOf('if (await PlayWaitsForUpdate()) return;');
+const deployAt = play.indexOf('Verify.DeployPersonal');
+const readsAt = play.indexOf('Verify.Run(');
+yes('3. Play asks the channel at every press, once no game is left running', clearAt >= 0 && holdAt > clearAt);
+yes('3. and before it judges the mods or changes the game folder', readsAt > holdAt && deployAt > holdAt);
+yes('3. once, with no second ask further on', play.split('PlayWaitsForUpdate(').length === 2 && !/AskForServersRelease\(/.test(play));
+const hold = body(upd, 'static async Task<bool> PlayWaitsForUpdate()');
+yes('3. a launcher behind its channel does not start the game', /await AskChannelNow\(\);\s*if \(pendingLauncher == null\) return false;/.test(hold) && /return true;\s*\}$/.test(hold));
+yes('3. it takes the waiting update when updates go in by themselves', /if \(cfg\.AutoUpdate\) UpdateBySelf\(\);/.test(hold));
+yes('3. or offers Install now when they do not', /yes: "Install now", no: "Close"\)\) AfterThisPlay\(InstallNowPressed\);/.test(hold));
+yes('3. and does not send anybody to Fix', hold !== '' && !/Press Fix/.test(hold));
 
 // 4. Fix asks before it judges the update.
 const rest = body(scanfix, 'static async Task FixRest(bool afterUpdate, bool afterVortex)');

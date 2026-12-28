@@ -22,6 +22,8 @@
 //   C  a list without Use All hands over one of its entries
 //   D  a base that can be a deer or a boar is the deer, which gives every time
 //   E  a body that gives only treasure is left out and says why
+//   G  a werewolf is an expert's body and gives its pelt (#5038; Patrick,
+//      27 December 2026); a summoned or unstrikable one is left out
 //
 // and then runs the carcass block out of the built gamemode:
 //
@@ -79,7 +81,7 @@ function acbs(flags, tmpl) {
 function npc(fid, edid, o) {
   const subs = [sub("EDID", z(edid))];
   if (o.full) { subs.push(sub("FULL", z(o.full))); }
-  subs.push(sub("ACBS", acbs(0, o.tmpl || 0)));
+  subs.push(sub("ACBS", acbs(o.flags || 0, o.tmpl || 0)));
   if (o.inam) { subs.push(sub("INAM", u32(o.inam))); }
   subs.push(sub("RNAM", u32(o.race)));
   if (o.tplt) { subs.push(sub("TPLT", u32(o.tplt))); }
@@ -146,7 +148,9 @@ try {
     grup("KYWD", kywd),
     grup("SPEL", spells),
     grup("RACE", [race(R_DEER, "DeerRace", "Deer", [K_ANIMAL]), race(R_BOAR, "BoarRace", "Boar", [K_ANIMAL]),
-      race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL]), race(0x204, "C06WolfSpiritRace", "Wolf", [K_ANIMAL])]
+      race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL]), race(0x204, "C06WolfSpiritRace", "Wolf", [K_ANIMAL]),
+      // the race WORKED_RACES names (#5038), which a run stops without
+      race(0x220, "WerewolfBeastRace", "Werewolf", [])]
       // the races BODY_EXTRAS names (#9760), which a run stops without
       .concat(["TrollRace", "TrollFrostRace", "DLC1TrollRaceArmored", "DLC1TrollFrostRaceArmored", "ChickenRace"]
         .map(function (r, i) { return race(0x210 + i, r, r, [K_ANIMAL]); }))),
@@ -157,7 +161,8 @@ try {
     grup("INGR", [ingr(I_ANTLERS, "AntlersSmall", "Small Antlers", 8, []), ingr(I_TUSK, "BoarTusk", "Boar Tusk", 20, []),
       ingr(0x310, "HawkFeathers", "Hawk Feathers", 15, [])]),
     grup("MISC", [misc(I_HIDE, "DeerHide", "Deer Hide", 10, [K_HIDE]), misc(I_GEM, "GemRuby", "Ruby", 200, [K_GEM]),
-      misc(I_HORN, "HornGoat", "Goat Horn", 5, []), misc(0x311, "BoneTrollSkull01", "Troll Skull", 0, [])]),
+      misc(I_HORN, "HornGoat", "Goat Horn", 5, []), misc(0x311, "BoneTrollSkull01", "Troll Skull", 0, []),
+      misc(0xfe6a9, "TestWerewolfPelt", "Werewolf Pelt", 100, [K_HIDE])]),
     grup("ALCH", [alch(I_MEAT, "BoarMeat", "Boar Meat", 6, [K_FOOD_RAW])]),
     grup("LVLI", [
       lvl("LVLI", L_TREASURE, "LootSmallTreasure10", 90, 0, [[I_GEM], [I_ANTLERS]]),
@@ -177,7 +182,10 @@ try {
       npc(0x502, "TestBoarOnce", { race: R_BOAR, inam: D_BOAR_ONCE }),
       npc(0x503, "TestPickOne", { race: R_DEER, inam: D_PICK_ONE }),
       npc(0x504, "TestTreasure", { race: R_DEER, inam: D_TREASURE }),
-      npc(0x505, "TestDeerOrBoar", { race: R_DEER, inam: D_DEER, tmpl: USE_TRAITS, tplt: 0x700 })])]));
+      npc(0x505, "TestDeerOrBoar", { race: R_DEER, inam: D_DEER, tmpl: USE_TRAITS, tplt: 0x700 }),
+      npc(0x506, "TestWerewolf", { race: 0x220, inam: D_TREASURE }),
+      npc(0x507, "TestSummonedWerewolf", { race: 0x220, flags: 0x4000 }),
+      npc(0x508, "TestGhostWerewolf", { race: 0x220, flags: 0x20000000 })])]));
   ["Update.esm", "Dawnguard.esm", "HearthFires.esm"].forEach(function (m) { fs.writeFileSync(path.join(data, m), header()); });
   // DLC2EncNetchTest (LEFT_OUT), DeathItemGhost (GHOST_DEATH_ITEM) and
   // C06WolfSpiritRace (SPIRIT_RACES) are named in the builder's knobs, and a
@@ -248,6 +256,13 @@ try {
 
       yes("E1 a body that gives only treasure is left out, and says so (" + (why["504:Skyrim.esm"] || "") + ")",
         !doc.hunts["504:Skyrim.esm"] && /treasure/.test(why["504:Skyrim.esm"] || ""));
+      const were = row(0x506);
+      yes("G1 a werewolf, which is no animal, is an expert's body and gives its pelt and nothing else (" + JSON.stringify(were) + ")",
+        were.rank === "expert" && were.name === "Werewolf" && were.gives.length === 1 && !!give(0x506, 0xfe6a9) &&
+        JSON.stringify(were.yield.slice(0, 2)) === "[[0,0],[0,0]]" && were.yield[2][0] === 1);
+      yes("G2 a werewolf a spell brings, and one nothing can strike, are not in the table, and the run names them",
+        !doc.hunts["507:Skyrim.esm"] && !doc.hunts["508:Skyrim.esm"] &&
+        /never lie as a body[^\n]*TestGhostWerewolf, TestSummonedWerewolf/.test(said));
       yes("E2 the table says how it reads a yield", /chance/.test(doc.yieldIs) && bodyWords.every(function (w) { return doc.yieldIs.indexOf(w) >= 0; }));
     }
   }

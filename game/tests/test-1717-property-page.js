@@ -257,6 +257,24 @@ function send(p, text) {
   delete W.arrears()[HOME];
 }
 
+// The Claims page is the first thing to read an unused house after two weeks (#5058).
+{
+  clock.t += 15 * DAY;
+  write(CAROL, true);
+  const rows = (refs[CAROL.a][C.PROPERTY].panel || {}).property || [];
+  const home = rows.find(r => r.b === HOME);
+  yes('F4 the first look after a lapse shows all three weeks of rent as past rent',
+      home && !home.mine && !home.by && home.owes === 150 && !W.claims()[HOME]);
+  yes('F5 the page shows the old balance without having to open it twice',
+      /Rent you still owePlaceOwedHeld byHoneyside150 gold/.test(carol.text()));
+  W.claims()[HOME] = { by: CAROL.pid, name: 'Carol', at: clock.t, touched: clock.t };
+  write(CAROL, true);
+  const reclaimed = (refs[CAROL.a][C.PROPERTY].panel || {}).property || [];
+  const homes = reclaimed.filter(r => r.b === HOME);
+  yes('F6 claiming the house again keeps the earlier rent on the one home row',
+      homes.length === 1 && homes[0].mine && homes[0].before === 150 && !homes[0].owes);
+}
+
 // --------------------------------------------------------- E. the source --
 {
   const writer = between(gm, '  function writeState(', '\n  }\n') || '';

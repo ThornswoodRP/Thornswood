@@ -48,7 +48,9 @@ namespace Thornswood
     /// RaceMenu's creation menu (racesex_menu.swf) is made with one page of
     /// sliders: no tabs, no ALL, MAKEUP or overlay paints, Height alone of the
     /// sliders Papyrus adds (#7087), and each color slider in one category
-    /// (#8018, #9531). Those are their authors' files, so they
+    /// (#8018, #9531), and its list of extra face sliders (human.ini) is made
+    /// without those that have no shape and the one listed twice (#10406).
+    /// Those are their authors' files, so they
     /// are not handed on either: the edits (MenuRecipe.Mods, FromGameModMenus.cs,
     /// written by scripts\mods\Build-ModMenus.py) are made here against the
     /// person's own copy of each mod, out of its archive. A loose file at the

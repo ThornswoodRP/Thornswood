@@ -71,8 +71,8 @@ function Done {
 
 $utf8 = New-Object Text.UTF8Encoding($false)
 $shell = (Get-Process -Id $PID).Path
-$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-4688-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Force -Path $T | Out-Null
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-4688-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 
 function Put([string]$file, [string]$text) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
@@ -205,7 +205,7 @@ try {
     # rule puts it back as a new plugin, on the end of its kind, so every
     # full plugin after it is a slot earlier and the light order is kept.
     . (Join-Path $Repo 'scripts\deploy\ServerOrder.ps1')
-    $rd = Join-Path $T 'rehearsal\data'
+    $rd = Join-Path $scratch 'rehearsal\data'
     foreach ($m in 'Skyrim.esm', 'Update.esm') { New-Plugin $rd $m 0x1 }
     New-Plugin $rd 'Fish.esm' 0x1
     New-Plugin $rd 'Moves.esp' 0x0 @('Skyrim.esm')
@@ -242,7 +242,7 @@ try {
     # it dot-sources, the real LoadOrder.ps1 with a collection that is
     # current, a game folder with Skyrim.ccc and plugins, and a build folder.
     function New-Tree([string]$name, [bool]$light, [string[]]$list) {
-        $t = Join-Path $T $name
+        $t = Join-Path $scratch $name
         foreach ($rel in 'scripts\deploy\Deploy-Gamemode.ps1', 'scripts\deploy\MaxOnline.ps1', 'scripts\deploy\ServerOrder.ps1', 'scripts\deploy\LastPluginRecipe.ps1',
                          'scripts\release\BuildStamp.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1',
                          'scripts\mods\LoadOrder.ps1', 'scripts\release\SevenZip.ps1', 'records\most-online.json') {
@@ -345,6 +345,6 @@ try {
     Same '  into the order' $r.Order ($masters5 + @('_ResourcePack.esl', 'A.esp'))
 }
 finally {
-    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }
 Done
