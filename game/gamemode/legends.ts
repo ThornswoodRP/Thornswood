@@ -308,18 +308,29 @@
   function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
 
   /*
+    Whether staff shut its dungeon down (dungeon-rest.ts). It takes no slot
+    then: an open one gives its slot to the next in the line, and one that
+    waits is passed over. Opened again, it is open beside the others, and the
+    next clear opens nothing while there are ten without it.
+  */
+  function shutDown(name) {
+    var rest = g.__thornswoodDungeonRest;
+    return !!(rest && rest.isShut && Object.keys(PLACES[name].rooms).some(function (room) { return rest.isShut(room); }));
+  }
+
+  /*
     Opens the next places in the line into the free slots of next, at now.
     Answers the names it opened.
   */
   function fillOpen(next, now) {
     var open = 0, i;
     for (i = 0; i < LINE.length; i++) {
-      if (next.opened[LINE[i]] && !next.cleared[LINE[i]]) { open++; }
+      if (next.opened[LINE[i]] && !next.cleared[LINE[i]] && !shutDown(LINE[i])) { open++; }
     }
     var added = [];
     for (i = 0; i < LINE.length && open < LEGEND_OPEN; i++) {
       var name = LINE[i];
-      if (next.opened[name] || next.cleared[name]) { continue; }
+      if (next.opened[name] || next.cleared[name] || shutDown(name)) { continue; }
       next.opened[name] = { at: now };
       next.timeline.push({ at: now, what: 'opened', place: name, hold: PLACES[name].hold });
       added.push(name);
@@ -341,6 +352,15 @@
   function openedLine(names) {
     return names.map(function (n) { return n + (PLACES[n].hold ? ' in ' + PLACES[n].hold : ''); })
       .join(', ') + (names.length === 1 ? ' has' : ' have') + ' opened as ' + (names.length === 1 ? 'a Legend.' : 'Legends.');
+  }
+
+  /* Staff shut a dungeon down (dungeon-rest.ts): the slots that frees go to the next in the line. */
+  function fillSlots() {
+    if (!readable) { return; }
+    var next = JSON.parse(JSON.stringify(record)), opened = fillOpen(next, Date.now());
+    if (!opened.length || !writeRecord(next)) { return; }
+    tellEveryone('Word spreads: ' + openedLine(opened));
+    llog('opened', opened.join(', '), 'for one that is shut down');
   }
 
   // At load: the open slots the line can fill are filled, and the timeline
@@ -674,7 +694,7 @@
   }
 
   g.__thornswoodLegends = {
-    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf,
+    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, fillSlots: fillSlots,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },

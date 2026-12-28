@@ -13,6 +13,7 @@ link, and the old line goes.
 
 - [The world is run by people](#the-world-is-run-by-people)
 - [Items and coin](#items-and-coin)
+- [Dungeons](#dungeons)
 - [Buttons, not commands](#buttons-not-commands)
 - [Voice and the in-game UI](#voice-and-the-in-game-ui)
 - [The box](#the-box)
@@ -295,6 +296,98 @@ link, and the old line goes.
   is a Hunter's to work and no longer anybody's to search.**
   (dec_jZf48-EYtx2aomUpbTUjxQ) 27 Dec 2026,
   [#10479](https://github.com/ThornswoodRP/Thornswood/issues/10479#issuecomment-8132736020).
+
+## Dungeons
+
+### Settled for every dungeon
+
+- **A dungeon has up to five tiers, and the leader of the party picks one at
+  the door.** Tier 1 is for scavenging alone, 2 for delving, 3 an expedition, 4
+  a storyline, 5 a Legend. Each tier is one copy of the dungeon, live only
+  while somebody is inside. 6 Dec 2026,
+  [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100),
+  [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **About 100 dungeons near towns and roads offer tiers 1 and 2, and about 50
+  of them tier 3 too. About 50 far and hidden ones are the hard ones.** 6 Dec
+  2026, [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **A character gets three tier 1 runs in a dungeon.** It counts for the
+  character, not the person. After that its chests pay that character nothing
+  at tier 1. 6 and 13 Dec 2026,
+  [#8103](https://github.com/ThornswoodRP/Thornswood/issues/8103).
+- **From tier 2 the end chest is locked and stays shut until the boss is
+  dead.** A boss of the same kind stands in where Skyrim has none, and the door
+  names it. 6 and 13 Dec 2026,
+  [#8105](https://github.com/ThornswoodRP/Thornswood/issues/8105),
+  [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
+- **Tier 3 has no minimum party, and says 2 to 4 people are best. Tier 4 needs
+  3 or more.** Anybody may join a tier 4 fight while 3 or more are fighting. 13
+  and 27 Dec 2026,
+  [#8107](https://github.com/ThornswoodRP/Thornswood/issues/8107),
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **What is in a dungeon fits the place.** Burial goods lie in a barrow and
+  hunting gear in a den, each body has one thing that fits it, and the
+  designer's tables for Bleak Falls Barrow are the template for every dungeon.
+  6 and 13 Dec 2026,
+  [#8104](https://github.com/ThornswoodRP/Thornswood/issues/8104),
+  [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
+- **A chest or a body shows a list to take from, first come, first served.** It
+  replaced shares and rolls. 13 Dec 2026,
+  [#8989](https://github.com/ThornswoodRP/Thornswood/issues/8989).
+- **A room holds as many enemies as its tier allows: 14, 28, 35, 42 and 49.**
+  13 Dec 2026, [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
+- **Thirty dungeons are active at once over tiers 1 to 4, and they take
+  turns.** A dungeon that is not active is empty and its door shows no panel.
+  The ten Legends are counted apart. 27 Dec 2026,
+  [#10367](https://github.com/ThornswoodRP/Thornswood/issues/10367).
+- **An active dungeon stays open an hour, and the clock stops while somebody is
+  inside. It rests 5 minutes after the last person leaves, for 30 minutes.** 21
+  Dec 2026, [#9570](https://github.com/ThornswoodRP/Thornswood/issues/9570).
+- **Chests and enemies come back only when the dungeon opens again,** never on
+  a clock of their own. 27 Dec 2026,
+  [#10484](https://github.com/ThornswoodRP/Thornswood/issues/10484).
+- **Whoever is inside when a dungeon is cleared keeps the loot until they
+  leave.** To anybody who comes later it is not active. 27 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Staff can open or close one dungeon or all of them, and shut one or all
+  down until staff open them again.** 27 Dec 2026,
+  [#10484](https://github.com/ThornswoodRP/Thornswood/issues/10484).
+- **An outdoor camp follows the dungeons' rules with no copies.** Coming near
+  one that is active opens the same panel. The easiest tier's enemies stand
+  there, and a harder tier brings more and makes the ones standing stronger. 27
+  Dec 2026, [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+
+### Legends, clues and quests
+
+- **Ten Legends are open at once. Each is cleared once, and then another
+  opens.** Whoever clears one is its champion, and the lore timeline says so. 6
+  Dec 2026, [#8111](https://github.com/ThornswoodRP/Thornswood/issues/8111),
+  [#8112](https://github.com/ThornswoodRP/Thornswood/issues/8112).
+- **A faction's Legend is its winner's to keep as a base.** 6 Dec 2026,
+  [#8110](https://github.com/ThornswoodRP/Thornswood/issues/8110).
+- **Tiers 4 and 5 give things there is one of in the world, made once and never
+  again.** Wuuthrad, at Ysgramor's Tomb, is the first. 6 Dec 2026,
+  [#8114](https://github.com/ThornswoodRP/Thornswood/issues/8114).
+- **A place that is a Legend keeps its lower tiers.** Labyrinthian has tiers 1
+  to 5, and Morokei's chamber is its tier 5. 13, 20 and 23 Dec 2026,
+  [#9540](https://github.com/ThornswoodRP/Thornswood/issues/9540),
+  [#9583](https://github.com/ThornswoodRP/Thornswood/issues/9583).
+- **Clues lead up: tier 1 to tier 3, tier 3 to tier 4, tier 4 to a Legend.** A
+  clue only points, and the guild's traders tell rumours. Some tier 4 places
+  ask for a key, a clue or an earlier quest. 6 and 7 Dec 2026,
+  [#8113](https://github.com/ThornswoodRP/Thornswood/issues/8113).
+- **Dungeon quests come from the Merchant's Guild's traders.** Tier 3 has short
+  ones and tier 4 bigger ones. No new kind of NPC is made for them, and no NPC
+  follows anybody. 6 Dec 2026,
+  [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
+- **Pets are found in dungeons.** 6 Dec 2026,
+  [#8109](https://github.com/ThornswoodRP/Thornswood/issues/8109).
+- **The Golden Claw is a guild quest for warriors, once for each character, and
+  others can buy it.** The top door of Bleak Falls Barrow only leads out. 10
+  and 13 Dec 2026,
+  [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
+- **Somebody the designer did not list by name is not in the designer's
+  dungeons.** 20 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
 
 ## Buttons, not commands
 
