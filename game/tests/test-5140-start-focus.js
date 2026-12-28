@@ -21,7 +21,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
-const page = read('game/ui/thornswood-select.js');
+// Its colours come from thornswood-theme.js, which index.html loads before it.
+const page = read('game/ui/thornswood-theme.js') + '\n' + read('game/ui/thornswood-select.js');
 const front = read('game/plugins/thornswood-front.js');
 
 let pass = 0, fail = 0;
@@ -120,7 +121,8 @@ function pageRun(list) {
   return { threw: threw, sent: sent, win: win, status: holder ? holder.kids['.status'] : null,
            quit: holder ? holder.kids['.quit'] : null,
            bins: function () { return made.filter(function (n) { return n.title === 'Forget this character'; }); },
-           get cards() { return made.filter(function (n) { return typeof n.onclick === 'function' && typeof n.onmousedown === 'function' && n.title !== 'Forget this character'; }); } };
+           // Each card's own button, the only thing that picks it. draw() makes them again, the newest last.
+           get plays() { return made.filter(function (n) { return /^btn2( main)?$/.test(n.className) && typeof n.onclick === 'function'; }); } };
 }
 function wants(r) {
   return r.sent.filter(function (m) { return m[0] === 'thornswood-front' && /^select:want /.test(String(m[1])); }).length;
@@ -129,7 +131,6 @@ function wanted(r) {
   return r.sent.filter(function (m) { return m[0] === 'thornswood-front' && /^select:want /.test(String(m[1])); })
     .map(function (m) { return Number(String(m[1]).slice(12)); });
 }
-function click(card) { card.onmousedown(); card.onclick(); }
 const CHARS = [{ profileId: 858917097, name: 'Bjorn', slot: 1 }];
 const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
 
@@ -138,19 +139,19 @@ const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
   const P = pageRun({ characters: CHARS, intro: false });
   yes('the launcher\'s page runs' + (P.threw ? ': ' + P.threw : ''), !P.threw);
   yes('it says the game is still loading under the slots', !!P.status && P.status.textContent === words);
-  const card = P.cards[0];
-  yes('a character to click is drawn', !!card);
+  const play = P.plays[0];
+  yes('a character\'s Play button is drawn', !!play);
   // The front's first word, its once a second keys().
   P.win.thornswoodSelect.keys(true);
   yes('the front\'s first keys() takes the still-loading line away', P.status.textContent === '');
   yes('and picks nobody by itself', wants(P) === 0);
-  if (card) click(card);
+  if (play) { play.onclick(); }
   yes('and then a click picks, through the seat check', wants(P) === 1);
 }
 {
   // A pick made while the game loads (#10410).
   const P = pageRun({ characters: TWO, intro: false });
-  click(P.cards[1]);
+  P.plays[1].onclick();
   yes('a click before the front is in is not sent, since nobody is there to take it', wants(P) === 0);
   yes("the line says who will join ('" + P.status.textContent + "')",
       P.status.textContent === 'Joining as Runa once the game has loaded.');
@@ -164,9 +165,9 @@ const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
 {
   // A second thought before the game has loaded.
   const P = pageRun({ characters: TWO, intro: false });
-  click(P.cards[1]);
+  P.plays[1].onclick();
   // draw() builds the slots again, so the newest two are the ones up.
-  click(P.cards[P.cards.length - 2]);
+  P.plays[P.plays.length - 2].onclick();
   yes('another slot can be picked instead', P.status.textContent === 'Joining as Bjorn once the game has loaded.');
   P.win.thornswoodSelect.keys(true);
   yes('and only the last pick goes', JSON.stringify(wanted(P)) === '[858917097]');
@@ -174,7 +175,7 @@ const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
 {
   // Asking to close the game takes the pick back.
   const P = pageRun({ characters: TWO, intro: false });
-  click(P.cards[0]);
+  P.plays[0].onclick();
   P.quit.onclick();
   yes('asking to close the game takes the pick back', P.status.textContent === words);
   P.win.thornswoodSelect.keys(true);
@@ -183,7 +184,7 @@ const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
 {
   // So does asking to forget somebody.
   const P = pageRun({ characters: TWO, intro: false });
-  click(P.cards[0]);
+  P.plays[0].onclick();
   const bin = P.bins()[P.bins().length - 1];
   bin.onmousedown({}); bin.onclick({});
   yes('asking to forget somebody takes the pick back', P.status.textContent === words);
@@ -193,7 +194,7 @@ const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
 {
   // A character staff banned is refused at once, loaded or not.
   const P = pageRun({ characters: [{ profileId: 858917097, name: 'Bjorn', slot: 1, banned: true }], intro: false });
-  click(P.cards[0]);
+  P.plays[0].onclick();
   yes('a banned character is refused while the game loads too', /Banned by staff/.test(P.status.textContent));
   P.win.thornswoodSelect.keys(true);
   yes('and is never sent', wants(P) === 0);
@@ -203,7 +204,7 @@ const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
   const Q = pageRun({ characters: CHARS, intro: false, front: true });
   yes('a page the front wrote runs' + (Q.threw ? ': ' + Q.threw : ''), !Q.threw);
   yes('it never says still loading', !!Q.status && Q.status.textContent !== words);
-  if (Q.cards[0]) { Q.cards[0].onmousedown(); Q.cards[0].onclick(); }
+  if (Q.plays[0]) { Q.plays[0].onclick(); }
   yes('and a click picks at once', wants(Q) === 1);
 }
 

@@ -311,14 +311,14 @@ Nothing to run: the merge's Release carries the bot's code and the join card art
 pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Environment discord -Tag <tag>'
 ```
 
-The bot's avatar is uploaded by hand in the Discord developer portal. No script sends that file. The token and the door key are in [P. Secrets, by name and place, never by value](secrets.md).
+The bot's avatar and the server's icon, banner and invite background go up with `scripts\deploy\Apply-Discord.ps1 -OnBox -Pictures`. The token and the door key are in [P. Secrets, by name and place, never by value](secrets.md).
 
 ### Learn more about Bot
 
 - discord.py, the library the bot uses: https://discordpy.readthedocs.io/en/stable/
 - The library's repository: https://github.com/Rapptz/discord.py
 - Discord's developer docs: https://discord.com/developers/docs/intro
-- The developer portal, where the bot token and the avatar are set: https://discord.com/developers/applications
+- The developer portal, where the bot token is set: https://discord.com/developers/applications
 
 ## J. Node
 

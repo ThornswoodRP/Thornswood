@@ -188,6 +188,64 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     }
     public string ServerLogPath => Path.Combine(ServerDir, "bot-pass-server.log");
 
+    /// <summary>What a running server writes at the top of its data folder,
+    /// beside AgentOrServerMade: who is on, its log's state, the timeline, a
+    /// restart, stop or profile asked for. It changes with every minute dev
+    /// runs, and the copy's own server writes its own over it.</summary>
+    static readonly string[] RunningServerMade = ["online.json", "thornswood-log.json", "lore-timeline.json", "restart.json", "stop.json", "profile.json", "profiles", "api"];
+
+    /// <summary>Everything the made copy will run, each file by its path with
+    /// its sha256: the engine, the gamemode and its tables, the settings, the
+    /// data folder, the plugins and archives in the order the settings name
+    /// them, and the bot. Left out is what differs between two copies of the
+    /// same Release on the same dev and is not what a pass is about: the
+    /// copy's own ports and password, dev's merchant ledger, which a trade on
+    /// dev changes, and what a running server writes in its data folder.</summary>
+    public SortedDictionary<string, string> Listing()
+    {
+        var all = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        void Add(string root, string under)
+        {
+            foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                var parts = Path.GetRelativePath(root, f).Replace('\\', '/').Split('/');
+                if (under == "server" && (parts[0] == "private" || parts is ["server-settings.json"])) continue;
+                if (under == "server" && parts[0] == "data" && parts.Length > 1 &&
+                    (RunningServerMade.Contains(parts[1], StringComparer.OrdinalIgnoreCase) || parts[1].EndsWith(".after.json", StringComparison.OrdinalIgnoreCase))) continue;
+                all[under + "/" + string.Join('/', parts)] = ReleaseFetch.FileSha256(f);
+            }
+        }
+        Add(ServerDir, "server");
+        Add(BotDir, "bot");
+        var settings = JsonNode.Parse(File.ReadAllText(Path.Combine(ServerDir, "server-settings.json")))!.AsObject();
+        foreach (var k in new[] { "loadOrder", "archives" })
+            if (settings[k] is JsonArray a)
+                foreach (var p in a.Select(x => x!.GetValue<string>())) all["plugins/" + Path.GetFileName(p)] = ReleaseFetch.FileSha256(p);
+        foreach (var k in new[] { "port", "thornswoodVoicePort", "password" }) settings.Remove(k);
+        all["server/server-settings.json"] = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(settings)));
+        return all;
+    }
+
+    /// <summary>The copy that last passed: which pass it was, what it said,
+    /// and its Listing.</summary>
+    sealed class Passed
+    {
+        public string By { get; set; } = "";
+        public string Summary { get; set; } = "";
+        public Dictionary<string, string> Files { get; set; } = new();
+    }
+
+    static Passed? ReadPassed(string at, Action<string> log)
+    {
+        if (!File.Exists(at)) return null;
+        try { return JsonSerializer.Deserialize<Passed>(File.ReadAllBytes(at)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            log($"what last passed could not be read, so the pass is played: {e.Message}");
+            return null;
+        }
+    }
+
     /// <summary>For a pass that wrote no result: where Bot-Pass.js had got to
     /// (bot-pass.log, which it writes as each step starts and ends), in the
     /// Deployment's log, and what the copy's server said last, quoted (#5268):
@@ -229,9 +287,14 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// folder, every one of them.
     /// serverZip, when given, is the server build the Deployment swaps dev
     /// onto (#5219), held to the signed manifest too: the copy runs that
-    /// engine and not dev's, so the pass checks what dev will run.</summary>
+    /// engine and not dev's, so the pass checks what dev will run.
+    /// passedAt, when given, is the file the last copy that passed is written
+    /// down in, and a copy that is that one, file for file, has its answer
+    /// already: a merge's Release is tried before it is published, and its
+    /// Deployment to Dev a minute later plays the same pass again only when
+    /// something in the copy is another (#10109).</summary>
     public async Task<Outcome> Run(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, Quote quote, CancellationToken ct, string? serverZip = null, string name = "",
-        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null)
+        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null, string passedAt = "")
     {
         if (!bot.Contains(Runs)) return new Outcome("failure", $"not applied: the Release's bot part has no {Runs}, and dev's deploys wait on the bot pass");
         foreach (var n in bot.Concat(Server.ReloadFiles))
@@ -244,6 +307,24 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { why = e.Message; }
         }
         if (why != "") return new Outcome("failure", "not applied: the bot pass copy could not be made: " + why);
+
+        // Read before the task starts, which may write in the copy.
+        SortedDictionary<string, string>? made = null;
+        if (passedAt != "")
+        {
+            try { made = Listing(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Outcome("failure", "not applied: the bot pass copy could not be read back: " + e.Message); }
+            if (ReadPassed(passedAt, log) is { } last)
+            {
+                var other = made.Where(kv => last.Files.GetValueOrDefault(kv.Key) != kv.Value).Select(kv => kv.Key).Concat(last.Files.Keys.Where(k => !made.ContainsKey(k))).ToList();
+                if (other.Count == 0)
+                {
+                    log($"this copy is the one {last.By} passed on, all {made.Count} files the same, so the pass is not played again");
+                    return new Outcome("success", $"{last.Summary}, by {last.By} on this same copy");
+                }
+                log($"the copy is not the one that last passed ({last.By}): {other.Count} file(s) differ, {string.Join(", ", other.Take(5))}{(other.Count > 5 ? " and others" : "")}");
+            }
+        }
 
         // The task takes one instance at a time and ignores a start while one
         // runs (MultipleInstances IgnoreNew), so a pass still running from
@@ -312,7 +393,15 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         foreach (var l in r.Lines) log($"  {(l.Ok ? "PASS" : "FAIL")}  {l.Step}: {l.Detail}");
         var bad = r.Lines.FirstOrDefault(l => !l.Ok);
         if (r.Ok && bad == null && r.Lines.Count > 0)
-            return new Outcome("success", $"bot pass: {r.Lines.Count} of {r.Lines.Count} passed");
+        {
+            var ok = new Outcome("success", $"bot pass: {r.Lines.Count} of {r.Lines.Count} passed");
+            if (made != null)
+            {
+                try { Files.WriteWhole(passedAt, JsonSerializer.SerializeToUtf8Bytes(new Passed { By = PlainName(name), Summary = ok.Summary, Files = new(made) })); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"that this copy passed could not be written down, so the next pass is played whatever it is on: {e.Message}"); }
+            }
+            return ok;
+        }
         quote("the copy's server said, last lines", r.Tail);
         return new Outcome("failure", bad != null ? $"not applied: the bot pass failed at {bad.Step}: {bad.Detail}" : "not applied: the bot pass says it failed and names no step");
     }

@@ -41,7 +41,7 @@ release, launcher, game files and server together, are in How work moves.
 | Voice | `C:\Thornswood-Voice` 7778 and `C:\Thornswood-Voice-Dev` 7789 | node, `voice\voice-server.js`; the launcher holds the microphone, the game plugin relays state through files in `Data\Platform` |
 | Site | `site`, on the VPS at `C:\Thornswood-Docs`, node on 127.0.0.1:3001 behind Caddy, https://thornswood.net | Public pages from `data\site\*.md`, admin hub, Discord login, the door API, uploads, news |
 | Bot | `bot`, on the VPS at `C:\Thornswood-Bot`, the Windows service `ThornswoodBot` under its own account, `NT SERVICE\ThornswoodBot` | discord.py: tickets, join cards, staff tools |
-| Watchdog | `C:\Thornswood-Watch\watch.ps1`, every five minutes | Restarts any service that stops answering, three tries an hour, and tells #staff-updates (the id in `bot\staff-channel.txt`) once when anything dies and once when it is back: the servers, voice, the site, the bot, the nightly backup, the build runner and the disk. Through the bot, or its own webhook when the bot is down. A server stopped on purpose is held (`C:\Thornswood-Watch\holds`, #5155): left alone until its hold runs out, 30 minutes unless the stop says, 2 hours at most, then told once and started. Every script that stops a server writes and removes its own hold; a stop by hand is held with `.\scripts\vps\Hold-Server.ps1 -Service <name> -Why "<why>"` first and `-Clear` after, or from a cloud thread `pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service <name> -Why "<why>"'`. Its install is the gate verb `Watch-Services -Install` |
+| Watchdog | `C:\Thornswood-Watch\watch.ps1`, every five minutes | Restarts any service that stops answering, three tries an hour, and tells #staff-updates (the id in `bot\staff-channel.txt`) once when anything dies and once when it is back: the servers, voice, the site, the bot, the nightly backup, the build runner and the disk. Through the bot, or its own webhook when the bot is down. A server stopped on purpose is held (`C:\Thornswood-Watch\holds`, #5155): left alone until its hold runs out, 30 minutes unless the stop says, 2 hours at most, then told once and started. Every script that stops a server writes and removes its own hold; a stop by hand is held with `.\scripts\vps\Hold-Server.ps1 -Service <name> -Why "<why>"` first and `-Clear` after, or from a cloud thread `pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service <name> -Why "<why>"'`. Its install is the gate verb `Watch-Services -Install`, and its log further back than the report's 25 lines is `Read-WatchLog -Lines 18000` (20000 at most, reads only) |
 
 The server's SkyMP fork is on GitHub (github.com/ThornswoodRP/skymp, branch
 `thornswood/engine-changes`), so its source survives any one machine, and since
@@ -201,7 +201,9 @@ go out on his decision, only from thornswood.net (docs\DECIDED.md).
 
 The launcher only checks: Play does not start on a body in the folder that is
 not covered (`GeneratedHere.Problem`, launcher\app\GeneratedHere.cs), and
-Scan shows it as a card whose Fix puts the release's files back.
+Scan shows it as a card. Fix fetches missing and changed locked files the way
+Play does, and is offered for a body only when the release names a covered one
+that is not in the folder (#10587).
 `scripts\mods\Build-Generated.ps1` runs the build (`launcher\app\GeneratedBuild.cs`,
 compiled by `scripts\mods\Generated.ps1`), so a developer can build or check
 a folder by hand. With the game and the launcher closed:
@@ -337,17 +339,17 @@ it per session and ignores which profile Vortex has on.
 - `docs\OWNERSHIP.md` (in the private ops repo): who holds each credential, account and build, and who
   the second holder is.
 - `lore\`: history and the Accord. `site\data\site\*.md`: the public
-  pages (join, rules, classes, world, credits, privacy, terms), also live on
+  pages (join, rules, classes, world, roadmap, credits, privacy, terms), also live on
   the site.
 - The site's hub boards (Active Issues, Suggestions, Archive, the Patrick
   runbook) are gone (issues #433 and #4359): the board is the one record of
   work, and the words pasted into Patreon are in `docs\PATREON.md`. The
-  public Known Issues page and roadmap are not boards: the bot writes both
-  from the issue board into the site's `data\from-bot\lists.json`, the
-  known list from the `Known issue:` comments on the findings and the
-  roadmap from the `roadmap:` labels and `Roadmap:` comments, and `/known`
-  and `/roadmap` show that file (issue #3140; bot README, "The site's known
-  issues and roadmap"). Change their words on the issue, never in a site
-  file.
+  public Known Issues page is not a board: the bot writes it from the
+  `Known issue:` comments on the findings into the site's
+  `data\from-bot\lists.json`, and `/known` shows that file (issue #3140; bot
+  README, "The site's known issues"). Change its words on the issue, never in
+  a site file. The roadmap is the team's own list, in
+  `site\data\site\roadmap.md` and on the hub's Roadmap page, whichever was
+  changed last (issue #10150; `site\lib\roadmap.js`).
 - `docs\archive` (in the private ops repo): dated snapshots (HANDOFF, the 17 September audit,
   WORKING-NOTES and the old To Do List), history only.

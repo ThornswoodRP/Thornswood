@@ -55,6 +55,7 @@ $cfg = Src (Join-Path $App 'Config.cs')
 $upd = Src (Join-Path $App 'ShellUpdate.cs')
 $shell = Src (Join-Path $App 'Shell.cs')
 $sf = Src (Join-Path $App 'ShellScanFix.cs')
+$play = Src (Join-Path $App 'ShellPlay.cs')
 $xaml = Src (Join-Path $Repo 'launcher\app\MainWindow.axaml')
 $example = Src (Join-Path $Repo 'launcher\config.example.json')
 
@@ -70,7 +71,14 @@ Yes 'launcher\config.example.json has it on' ($example -match '"AutoUpdate":\s*t
 # ---- 2: who asks ------------------------------------------------------------------
 $check = Body $upd 'static void CheckUpdatesBackground(bool loud)'
 Yes 'every update check''s answer is followed by UpdateBySelf' ($check -match 'LauncherAnswer\(asked, launcher, launcherNote, launcherWhy, loud\);\s*UpdateBySelf\(\);')
-Yes 'and nothing else calls it: not Scan''s or Fix''s reading of the feed' (([regex]::Matches(($upd + $shell + $sf), 'UpdateBySelf\(\);')).Count -eq 1)
+# Play held on a launcher behind its channel takes the update too (#10247).
+$hold = Body $upd 'static async Task<bool> PlayWaitsForUpdate()'
+Yes 'and so is Play on a launcher behind its channel' ($hold -match 'if \(cfg\.AutoUpdate\) UpdateBySelf\(\);')
+Yes 'and nothing else calls it: not Scan''s or Fix''s reading of the feed' (([regex]::Matches(($upd + $shell + $sf + $play), 'UpdateBySelf\(\);')).Count -eq 2)
+
+# ---- which channel an answer is about (#10475)
+$shown = Body $upd 'static void ShowUpdate(bool sayUpToDate)'
+Yes 'an answer with nothing to install names the channel it asked, in Settings and in the log' ($shown -match 'string on = cfg\.IsDev \? "Dev" : "Main";' -and $shown -match 'SayUpdateState\("Up to date with " \+ on' -and $shown -match 'Log\("Up to date with " \+ on')
 
 # ---- 3: what it does --------------------------------------------------------------
 $self = Body $upd 'static void UpdateBySelf()'

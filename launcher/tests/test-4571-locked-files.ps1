@@ -36,13 +36,16 @@
   HOW. The whole launcher and a driver are built the way the project builds
   them (tests\Launcher-Csc.ps1). The driver sets Paths' folders itself, never
   through Paths.Init, so the real Steam copy is never looked at. Nothing
-  outside its scratch folder is written and nothing is sent anywhere.
+  outside its scratch folder is written and nothing is sent anywhere. Off
+  Windows the driver is built and not run, and says SKIP: a SKIP is not a
+  pass.
 #>
 [CmdletBinding()]
 param([string]$Repo, [string]$Scratch)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')   # builds launcher code the way the project does (#4823)
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')        # $OnWindows (#2957)
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Repo) { $Repo = Split-Path -Parent (Split-Path -Parent $Here) }
@@ -224,6 +227,11 @@ try { $dll = Build-LauncherCode -Launcher -Source $driver -Exe -Main 'Thornswood
 catch { ($_.Exception.Message -split "`n") | Where-Object { $_ -match 'error' } | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
 Yes 'the whole launcher and the driver build the way the project does' ($null -ne $dll)
 if ($null -eq $dll) { Done }
+if (-not $OnWindows) {
+    Write-Host 'SKIP  1 and 2, the driver run: LockedList.Record renames through kernel32, which only Windows has'
+    Remove-Item -LiteralPath $T -Recurse -Force
+    Done
+}
 
 $out = Invoke-LauncherExe $dll $T 2>&1 | ForEach-Object { "$_" }
 foreach ($l in $out) {

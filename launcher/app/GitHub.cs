@@ -243,6 +243,20 @@ namespace Thornswood
             }
         }
 
+        /// <summary>
+        /// Lets go of a kept list that has no Release <paramref name="tag"/>,
+        /// one known to be out, so the next read asks GitHub (#10247).
+        /// </summary>
+        internal static void ListWith(string tag)
+        {
+            lock (listGate)
+            {
+                if (pages.Count == 0 || Published().Any(r => r.TagName == tag)) return;
+                pages.Clear();
+                listAt = DateTime.MinValue;
+            }
+        }
+
         static List<Release> Published()
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);

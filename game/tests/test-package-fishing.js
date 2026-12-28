@@ -152,14 +152,30 @@ function world(opts) {
   w.fishing.pressed(BEN, WATER, SPOT);
   yes('B4 one person at a spot (' + w.said[BEN][0] + ')', /already fishing here/.test(w.said[BEN][0]) && !w.fishing.casts[BEN]);
   const token = w.view[ANN].token;
-  w.send(ANN, 'cast', 'nope'); w.run(14000);
+  w.send(ANN, 'cast', 'nope'); w.run(10000);
   yes('B5 another cast\'s word does not put this line in', w.view[ANN].stage === 'waiting');
   w.run(1001);
-  yes('B6 a rod that never casts ends after 15 seconds', w.view[ANN].open === false && !w.fishing.casts[ANN]);
+  yes('B6 a rod that never casts ends after 11 seconds', w.view[ANN].open === false && !w.fishing.casts[ANN]);
   w.fishing.pressed(ANN, WATER, SPOT); w.send(ANN, 'cast', w.view[ANN].token); w.run(5999);
   yes('B7 no bite before 6 seconds', w.view[ANN].stage === 'waiting' && w.view[ANN].token !== token);
   w.run(5001);
-  yes('B8 a bite by 11 seconds, with the game', w.view[ANN].stage === 'playing' && w.view[ANN].game.barSize === 0.17);
+  yes('B8 a bite by 11 seconds, with the game', w.view[ANN].stage === 'playing' && w.view[ANN].game.barSize === 0.20);
+  const late = world();
+  late.roll = 0.999999;
+  late.fishing.pressed(ANN, WATER, SPOT);
+  late.run(9000);
+  late.send(ANN, 'cast', late.view[ANN].token);
+  late.run(1999);
+  yes('B8a the longest wait still runs to 11 seconds', late.view[ANN].stage === 'waiting');
+  late.run(1);
+  yes('B8b loading the rod counts toward those 11 seconds', late.view[ANN].stage === 'playing');
+  const quick = world();
+  quick.roll = 0;
+  quick.fishing.pressed(ANN, WATER, SPOT);
+  quick.run(9000);
+  quick.send(ANN, 'cast', quick.view[ANN].token);
+  quick.run(0);
+  yes('B8c a bite already due starts as soon as the rod is ready', quick.view[ANN].stage === 'playing');
   w.run(60001);
   yes('B9 a game nobody finishes ends after a minute', w.view[ANN].open === false && w.timers.length === 0);
 }
@@ -218,10 +234,10 @@ function world(opts) {
 {
   const all = ['fisher_1', 'fisher_2', 'fisher_3', 'fisher_4', 'fisher_5', 'fisher_6', 'fisher_7', 'fisher_8'];
   const wide = world(); wide.skills[ANN] = ['fisher_1', 'fisher_3'];
-  yes('C1 Wide Net widens the zone', wide.bite(ANN).game.barSize === 0.23);
+  yes('C1 Wide Net widens the zone', wide.bite(ANN).game.barSize === 0.26);
   const still = world(); still.skills[ANN] = all;
   const g = still.bite(ANN).game;
-  yes('C2 Still Waters widens it more and slows the fish', g.barSize === 0.31 && Math.abs(g.speed - 0.8) < 1e-9);
+  yes('C2 Still Waters widens it more and slows the fish', g.barSize === 0.34 && Math.abs(g.speed - 0.8) < 1e-9);
   const rich = world(); rich.skills[ANN] = all; rich.roll = 0;
   const v = rich.land(ANN), goods = rich.given[0];
   yes('C3 all of them, every roll won: ' + v.text, goods[0].count === 2 && goods.some((x) => x.item === 'f:Skyrim.esm') && /×2/.test(v.text) && /gold/.test(v.text) && rich.learnt === Math.round(30 * 1.25));
@@ -294,19 +310,26 @@ function spots(file, opts) {
 // ------------------------------------------------------------ E. the rod --
 function rig(opts) {
   opts = opts || {};
-  const r = { said: [], notes: [], next: [], played: [], deleted: 0, moves: [], first: 0, third: 0, time: 1000, loaded: true };
-  const rod = { getFormID: () => 0xff0000aa, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); }, enableNoWait() { r.shown = true; }, disableNoWait() {}, is3DLoaded: () => r.loaded,
-    setAnimationVariableFloat() {}, playAnimation(n) { r.played.push(n); return true; }, delete() { r.deleted++; return Promise.resolve(); } };
-  const marker = { placeAtMe: () => rod, getAngleZ: () => 90 };
-  const supplies = Object.assign({ getLinkedRef: () => (opts.noMarker ? null : marker) }, marker);
-  const pc = { isInCombat: () => !!opts.fight, isOnMount: () => false, getSitState: () => 0, getAnimationVariableBool: () => false, sheatheWeapon() {}, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); } };
+  const r = { said: [], notes: [], next: [], played: [], failed: [], deleted: 0, moves: [], first: 0, third: 0, time: 1000, loaded: true, live: true };
+  // The engine answers a game call in an update alone (CallNativeApi.cpp); anywhere else it throws.
+  const game = (o) => new Proxy(o, { get: (t, k) => (typeof t[k] !== 'function' ? t[k] : (...a) => {
+    if (!r.live) { throw new Error("'" + String(k) + "' can't be called in this context"); }
+    return t[k](...a);
+  }) });
+  const rod = game({ getFormID: () => 0xff0000aa, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); }, enableNoWait() { r.shown = true; }, disableNoWait() { r.hidden = true; }, is3DLoaded: () => r.loaded,
+    setAnimationVariableFloat() {}, playAnimation(n) { r.played.push(n); return true; }, delete() { r.deleted++; return Promise.resolve(); } });
+  const marker = game({ placeAtMe: () => rod, getAngleZ: () => 90 });
+  const supplies = game({ getLinkedRef: () => (opts.noMarker ? null : marker), placeAtMe: () => rod, getAngleZ: () => 90 });
+  const pc = game({ isInCombat: () => !!opts.fight, isOnMount: () => false, getSitState: () => 0, getAnimationVariableBool: () => false, sheatheWeapon() {}, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); } });
   const sp = { ObjectReference: { from: (x) => x }, once: (e, fn) => r.next.push(fn),
-    Game: { getPlayer: () => pc, getFormEx: (id) => (id === 0xff0000aa ? rod : supplies), getFormFromFile: (id) => ({ getFormID: () => 0x5000000 + id }),
-      forceFirstPerson() { r.first++; }, forceThirdPerson() { r.third++; } } };
+    Game: game({ getPlayer: () => pc, getFormEx: (id) => (id === 0xff0000aa ? (r.missing ? null : rod) : supplies), getFormFromFile: (id) => ({ getFormID: () => 0x5000000 + id }),
+      forceFirstPerson() { r.first++; }, forceThirdPerson() { r.third++; } }) };
   const front = read('game/plugins/thornswood-front.js');
   const ctx = vm.createContext({ sp, T: {}, guard: (n, fn) => fn, log: (...a) => r.notes.push(a.join(' ')), note: (t) => r.notes.push(t), tellServer: (l) => r.said.push(l), Date: { now: () => r.time }, Promise, Math, parseInt, String });
   vm.runInContext(cut(front, '// >>> fishing rod: begin >>>', '// <<< fishing rod: end <<<') + '\nthis.rod = fishingRod;', ctx);
   r.rod = ctx.rod;
+  // What the page sends: a tick task, outside any update.
+  r.message = (fn) => { r.live = false; try { fn(); } catch (e) { r.failed.push(e.message); } finally { r.live = true; } };
   r.frame = async () => { await null; await null; const now = r.next.splice(0); now.forEach((fn) => fn()); await null; };
   return r;
 }
@@ -326,6 +349,31 @@ function rig(opts) {
   yes('E6 the bite and the catch are played', r.played.slice(2).join() === 'BiteFish,CatchSuccess' && !r.deleted);
   await r.frame(); r.time += 1000; await r.frame();
   yes('E7 a second later the rod is gone and the camera is back', r.deleted === 1 && r.third === 1 && r.next.length === 0);
+  const lost = rig();
+  lost.rod.pressed(WATER, 0x5000806); lost.rod.view(WAIT);
+  await lost.frame();
+  lost.missing = true;
+  lost.rod.view({ open: false });
+  yes('E7a a rod that is already gone does not keep the camera', lost.third === 1 && !lost.deleted);
+  // Close, in the engine's order: the page's message on a tick, an update, the server's view.
+  const shut = rig();
+  shut.rod.pressed(WATER, 0x5000806); shut.rod.view(WAIT);
+  await shut.frame(); await shut.frame(); await shut.frame();
+  shut.message(() => shut.rod.closed());
+  yes('E7b the page\'s close makes no game call on its tick (' + shut.failed.join() + ')', shut.shown && !shut.failed.length && !shut.deleted);
+  await shut.frame();
+  yes('E7c the next update takes the rod away and gives the camera back', shut.hidden && shut.deleted === 1 && shut.third === 1);
+  shut.rod.view({ open: false }); await shut.frame();
+  yes('E7d the server\'s own close after it does nothing more', shut.deleted === 1 && shut.third === 1 && !shut.next.length);
+  const recast = rig();
+  recast.rod.pressed(WATER, 0x5000806); recast.rod.view(WAIT);
+  recast.message(() => recast.rod.closed());
+  recast.rod.view({ ...WAIT, token: 'cd' });
+  const before = recast.deleted;
+  await recast.frame();
+  yes('E8 a close before a new cast ends the old one only', before === 1 && recast.deleted === 1 && recast.shown);
+  yes('E8a the panel\'s closed message is the one that waits for the update',
+    /what === 'fishing:closed'\) \{[^\n]*fishingRod\.closed\(\);/.test(read('game/plugins/thornswood-front.js')) && !shut.rod.stop);
   const slow = rig(); slow.loaded = false; slow.rod.pressed(WATER, 0x5000806); slow.rod.view(WAIT);
   await slow.frame(); slow.time += 10001; await slow.frame();
   yes('E9 a rod that never loads is given up, and the server told', slow.said.join() === '/fishing cancel' && slow.deleted === 1);
@@ -339,11 +387,11 @@ function rig(opts) {
   // The view's owner script holds the body, by name.
   {
     const calls = [], state = {}, storage = require('../../tests/fixtures/engine-storage')();
-    let dead = false, seen = 0;
+    let dead = false, seen = 0, closed = 0, pages = 0;
     const made = world().props.thornswoodFishingView;
-    const sp = { storage, browser: { executeJavaScript() {} }, Game: { getPlayer: () => ({ isDead: () => dead }),
+    const sp = { storage, browser: { executeJavaScript() { pages++; } }, Game: { getPlayer: () => ({ isDead: () => dead }),
       disablePlayerControls: (...a) => calls.push('off ' + a.map(Number).join('')), enablePlayerControls: (...a) => calls.push('on ' + a.map(Number).join('')) } };
-    const c = vm.createContext({ Thornswood: { fishingView() { seen++; } } });
+    const c = vm.createContext({ Thornswood: { fishingView(v) { seen++; if (!v.open) { closed++; } } } });
     const run = (value) => { c.ctx = { sp, state, value }; vm.runInContext(made.updateOwner, c); };
     run({ at: 1, open: true, stage: 'waiting' });
     yes('E13 casting first creates a record the plugins read', typeof storage.thornswoodControlsHeld === 'object' &&
@@ -357,6 +405,14 @@ function rig(opts) {
     yes('E15 the end gives back all but what the cuffs still hold (' + calls[1] + ')', calls[1] === 'on 101110100' && JSON.stringify(storage.thornswoodControlsHeld) === '{"fighting":"cuffed"}');
     run({ at: 4, open: true, stage: 'waiting' }); run(undefined);
     yes('E16 so does a view that is gone', calls.length === 4 && calls[3] === 'on 101110100');
+    run(undefined);
+    yes('E16a losing the view closes the rod and page once, even without a close packet',
+      seen === 5 && pages === 5 && closed === 2);
+    run({ at: 4, open: true, stage: 'waiting' });
+    yes('E16b a new session can reuse the old timestamp', seen === 6 && pages === 6);
+    run({ at: 5, open: true, stage: 'result' });
+    run(null);
+    yes('E16c a lost result closes even though the controls were already free', closed === 3 && pages === 8);
     yes('E17 the view is one session\'s and is never saved', made.isSession === true);
   }
 

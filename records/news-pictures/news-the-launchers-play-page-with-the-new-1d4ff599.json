@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-launchers-play-page-with-the-new-1d4ff599.webp",
+  "sha256": "1d4ff599f70795358380c6a35c9e65063fab36ec626b490e04469fa27c63d07c",
+  "what": "The launcher's Play page with the new banner",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "A window of Thornswood's own launcher or installer.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

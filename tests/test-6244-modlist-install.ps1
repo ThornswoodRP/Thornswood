@@ -77,6 +77,17 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-6244i-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 $utf8 = New-Object Text.UTF8Encoding($false)
 
+# Compare each destination once, ignoring case as ModlistSetup.Deployment
+# does. Select-Object -Unique compared each file with all earlier ones (#6088).
+function Test-UniquePaths([string[]]$lines) {
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    for ($i = 1; $i -lt $lines.Length; $i++) {
+        $path = $lines[$i].Split('|', 2)[0]
+        if (-not $seen.Add($path)) { return $false }
+    }
+    return $true
+}
+
 # A zip archive holding the named entries, its bytes as given.
 function New-Zip([string]$path, [hashtable]$files) {
     $fs = [IO.File]::Create($path)
@@ -279,8 +290,13 @@ try {
     # once, the script extender's loader beside the game, the plugins in Data.
     $recLines = @($deployment.Invoke($null, [object[]]@([Thornswood.CollectionModlist]::Read((Join-Path $Repo 'records/collection-modlist.wabbajack')), 'abc')))
     $beside = @($recLines | Select-Object -Skip 1 | Where-Object { -not $_.StartsWith('Data\') })
-    $paths = @($recLines | Select-Object -Skip 1 | ForEach-Object { $_.Split('|')[0].ToLowerInvariant() })
-    Yes ("D5 records/collection-modlist.wabbajack makes a record of $($recLines.Count - 1) files, $($beside.Count) beside the game, the loader among them, each path once") ($recLines.Count -gt 1000 -and ($beside | Where-Object { $_.StartsWith('skse64_loader.exe|') }).Count -eq 1 -and @($paths | Select-Object -Unique).Count -eq $paths.Count -and ($recLines -match '^Data\\[^\\|]+\.esm\|').Count -gt 0)
+    Yes 'D5a two rows with the same path still clash when the case and the mod differ' (-not (Test-UniquePaths @(
+        'modlist=abc revision=8', 'Data\A.esp|High|A.esp', 'Data\B.esp|Other|B.esp', 'data\a.ESP|Low|a.ESP')))
+    Yes 'D5b a file beside the game and one under Data are different paths' (Test-UniquePaths @(
+        'modlist=abc revision=8', 'A.esp|High|A.esp', 'Data\A.esp|Low|A.esp'))
+    $oneLoader = @($beside | Where-Object { $_.StartsWith('skse64_loader.exe|') }).Count -eq 1
+    Yes ("D5 records/collection-modlist.wabbajack makes a record of $($recLines.Count - 1) files, $($beside.Count) beside the game, the loader among them, each path once") ($recLines.Count -gt 1000 -and $oneLoader -and
+        (Test-UniquePaths $recLines) -and ($recLines -match '^Data\\[^\\|]+\.esm\|').Count -gt 0)
     $expectedRevision = (Get-Content -Raw -LiteralPath (Join-Path $Repo 'records/collection-plugins.json') | ConvertFrom-Json).revision
     Yes "D6 and its first line names the modlist and its revision, $expectedRevision" ($recLines[0] -ceq "modlist=abc revision=$expectedRevision") $recLines[0]
 

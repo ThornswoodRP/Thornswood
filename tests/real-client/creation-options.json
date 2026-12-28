@@ -1,0 +1,377 @@
+{
+  "about": "Every option of character creation, in the real game (#9531, #10405, #10406, #10411), and the numbers over other people's heads (#10240). A new character, Menu Check, goes through every race, both sexes, every tab and every row of the creation menu; each row must change the character. The finished face is then read again after creation and after logging in again, with pictures of the character as other people see it, two war paints are put on at once, and Menu Check is forgotten. The slot named Adventurer is never touched. The results lines option, tab, race and look hold it all.",
+  "minutes": 60,
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots"
+    },
+    {
+      "do": "page",
+      "why": "a new character of the run's own, Menu Check, in an empty slot. One an earlier run left is forgotten first; with no slot empty, a character a run left behind under the name box's default and a number (Adventurer2) is. Adventurer itself, which the other runs play, and every character somebody named are never touched",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;function forget(c,name){c.querySelector('.bin').onclick({});var i=document.querySelector('#ts-select .forgetname');i.value=name;i.oninput();document.querySelector('#ts-select .forgetyes').onclick();}var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){forget(cs[i],'Menu Check');return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].querySelector('.btn2').click();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)){forget(cs[k],m.textContent);return '';}}return '!no slot is empty to make Menu Check in, and none holds a character a run left behind: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 13,
+      "why": "the race menu opens in the hall. Without it there is nothing to go through, and the look steps after it fail and say so"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "racemenu",
+      "what": "all",
+      "last": {
+        "race": "Nord",
+        "sex": 1
+      },
+      "shots": [
+        "Nord",
+        "High Elf",
+        "Orc",
+        "Khajiit",
+        "Argonian"
+      ],
+      "timeout": 1750000,
+      "task": 10406,
+      "why": "every race the menu lists, both sexes: every row of every tab moved, and the character's look read before and after. A picture of every tab for the races named, one at the end for the rest. The face is left as the walk leaves it, a female Nord's, with every option moved"
+    },
+    {
+      "do": "look",
+      "as": "made",
+      "why": "what the finished face is, as the game and RaceMenu's own save hold it"
+    },
+    {
+      "do": "shot",
+      "name": "made-in-the-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "racemenu",
+      "what": "name",
+      "name": "Menu Check",
+      "why": "the name box after Done, which is inside the race menu"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the creation panel; until its answer comes the page still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "why": "a character still in the creation cellar, new or made in an earlier run, goes through creation as a person does: profession and class left for later, every skill point placed, then Go to the doors on Review; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 8,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/);if(later)later.click();return '';})()"
+    },
+    {
+      "do": "look",
+      "what": "others",
+      "timeout": 240000,
+      "task": 10405,
+      "name": "others-after-creation",
+      "load": true,
+      "why": "the character as everybody else sees it, beside the character itself, in the cellar's light. Then with RaceMenu's own save put on the copy: whether that save can be drawn on somebody else"
+    },
+    {
+      "do": "shot",
+      "name": "after-creation"
+    },
+    {
+      "do": "look",
+      "same": "made",
+      "label": "after creation",
+      "task": 9531,
+      "why": "nothing chosen is lost when the menu closes"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings creation back on Review with Whiterun and asks whether they are ready"
+    },
+    {
+      "do": "page",
+      "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
+    },
+    {
+      "do": "shot",
+      "name": "home-chosen"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "in-world"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "standing still a moment, so the 10 s wait in place starts from rest"
+    },
+    {
+      "do": "key",
+      "code": 37,
+      "why": "K, the Character page of the Esc menu, which has Change character"
+    },
+    {
+      "do": "page",
+      "timeout": 10000,
+      "why": "the Character page is up and nobody is being made, then its Change character button is pressed as a person does",
+      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change character';})[0];if(!b)return '';b.click();return 'pressed';})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 13000,
+      "why": "the 10 s wait in place, a line a second, and the leave at its end"
+    },
+    {
+      "do": "page",
+      "why": "the choice page is up again",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 60000
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots-back"
+    },
+    {
+      "do": "page",
+      "why": "the same character again",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){cs[i].querySelector('.btn2').click();return '';}if(n)names.push(n.textContent);}return '!Menu Check is in no slot: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 180000,
+      "why": "in the world again"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 5000,
+      "why": "the front's arrival checks run on update after the world is drawn"
+    },
+    {
+      "do": "page",
+      "js": "(function(){if(window.__tsSeatTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp bannered',{quiet:true});window.__tsSeatTp=1;return 'sent';})()",
+      "why": "to an inn, once: /tp bannered, which the run's account may run as a dev",
+      "timeout": 30000
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 30000,
+      "skip": 1,
+      "why": "the trip into the inn, whose light is the same at every hour"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 5000,
+      "why": "the people of the inn come in, and the face is drawn"
+    },
+    {
+      "do": "look",
+      "what": "others",
+      "timeout": 240000,
+      "task": 10405,
+      "name": "others-after-rejoining",
+      "why": "the same after logging in again"
+    },
+    {
+      "do": "shot",
+      "name": "after-rejoining"
+    },
+    {
+      "do": "look",
+      "same": "made",
+      "label": "after rejoining",
+      "task": 10405,
+      "why": "nothing chosen is lost by logging in again"
+    },
+    {
+      "do": "look",
+      "what": "people",
+      "timeout": 120000,
+      "task": 10240,
+      "name": "ids",
+      "why": "the number over other people's heads, which somebody reports a stranger by: a stranger and a friend, put in front of the character as the server puts them there, each with their number under their name"
+    },
+    {
+      "do": "look",
+      "what": "paints",
+      "timeout": 240000,
+      "task": 10411,
+      "why": "two war paints at once, which the client leaves off everybody because its note says Skyrim crashes. Last of the looks: a crash here ends the run with every other answer written, and leaves Menu Check in its slot for the next run to forget"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "standing still a moment, so the 10 s wait in place starts from rest"
+    },
+    {
+      "do": "key",
+      "code": 37,
+      "why": "K, the Character page of the Esc menu, which has Change character"
+    },
+    {
+      "do": "page",
+      "timeout": 10000,
+      "why": "the Character page is up and nobody is being made, then its Change character button is pressed as a person does",
+      "js": "(function(){var k=window.thornswoodSkills,m=document.getElementById('ts-menu');if(!m||!k||!k.isCreating||k.isCreating()!==false)return '';var b=[].slice.call(m.querySelectorAll('button')).filter(function(x){return x.textContent==='Change character';})[0];if(!b)return '';b.click();return 'pressed';})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 13000,
+      "why": "the 10 s wait in place, a line a second, and the leave at its end"
+    },
+    {
+      "do": "page",
+      "why": "the choice page is up again",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 60000
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots-end"
+    },
+    {
+      "do": "page",
+      "why": "Menu Check is forgotten, so the slot is free again and the run leaves nothing behind",
+      "timeout": 30000,
+      "js": "(function(){function forget(c,name){c.querySelector('.bin').onclick({});var i=document.querySelector('#ts-select .forgetname');i.value=name;i.oninput();document.querySelector('#ts-select .forgetyes').onclick();}var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Check'){forget(cs[i],'Menu Check');window.__ts9531gone=1;return '';}if(n)names.push(n.textContent);}return window.__ts9531gone?'forgotten':'!Menu Check is in no slot: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 5000,
+      "why": "the launcher takes the request and tells the site"
+    },
+    {
+      "do": "end"
+    }
+  ]
+}

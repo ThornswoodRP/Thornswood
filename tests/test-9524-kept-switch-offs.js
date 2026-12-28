@@ -30,8 +30,8 @@ const policy = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-
 assert.deepEqual(policy.keptSwitchOffs, { enabled: true });
 console.log('PASS the policy has it on');
 
-const manifest = { keptSwitchOffs: { disabled: ['93a93:Skyrim.esm'] } };
+const manifest = { keptSwitchOffs: { disabled: ['93a93:Skyrim.esm', 'fcc:Update.esm'] } };
 for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(manifest)]) {
-  assert.deepEqual([...refs], ['93a93:Skyrim.esm']);
+  assert.deepEqual([...refs], ['93a93:Skyrim.esm', 'fcc:Update.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count it');

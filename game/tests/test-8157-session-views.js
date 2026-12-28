@@ -121,7 +121,7 @@ if (!(S && S.tick)) { done(); } else {
 function pass1() { sent.length = 0; S.tick(); clock += S.SOCIAL.nearEvery; return sent.slice(); }
 
 // A: what is a session property.
-const VIEWS = ['thornswoodNear', 'thornswoodPartyAt', 'thornswoodSocialView', 'thornswoodSocialJournals'];
+const VIEWS = ['thornswoodNear', 'thornswoodPartyAt', 'thornswoodSocialView', 'thornswoodSocialJournals', 'thornswoodSocialCommands'];
 for (const name of VIEWS) {
   yes('A  ' + name + ' is a session property its owner sees, and nobody else',
     !!made[name] && made[name].isSession === true && made[name].isVisibleByOwner === true &&

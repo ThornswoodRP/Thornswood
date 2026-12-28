@@ -115,12 +115,14 @@ function createKillContracts(deps) {
       if(own(seen,key))return false;seen[key]=true;return true;
     });
   }
-  function snapshot(id) {
+  // Switched off while its dungeon is away between turns (dungeon-rest.ts, #10367): it comes back with the dungeon.
+  function away(id) {return typeof deps.away==='function' && deps.away(id)===true;}
+  function snapshot(id,orAway) {
     try {
       var ref=mp.getDescFromId(id),source=sources[ref];
       if(!source)return null;
       var ai=mp.getNpcAIState(id),token=identityTools.targetIdentity(mp,id);
-      if(!ai || ai.isHuman!==false || ai.isServerControlled!==true || ai.isDisabled===true ||
+      if(!ai || ai.isHuman!==false || ai.isServerControlled!==true || ai.isDisabled===true && !(orAway && away(id)) ||
           !generation(ai.lifeGeneration) || !point(ai.pos) || typeof token!=='string' ||
           mp.get(id,'baseDesc')!==source.base || mp.get(id,'worldOrCellDesc')!==source.row.world ||
           typeof deps.raceOf!=='function' || speciesOf(deps.raceOf(id))!==source.species)return null;
@@ -132,9 +134,10 @@ function createKillContracts(deps) {
       return {ref:ref,life:ai.lifeGeneration,dead:ai.isDead===true,row:source.row};
     } catch(error){return null;}
   }
+  // The work may be taken while its dungeon is away, and waits for it. A kill is only ever of one that is there.
   function bodies(row) {
     try {
-      var result=row.refs.map(function(ref){return snapshot(mp.getIdFromDesc(ref));});
+      var result=row.refs.map(function(ref){return snapshot(mp.getIdFromDesc(ref),true);});
       return result.every(Boolean)?result:null;
     } catch(error){return null;}
   }
@@ -186,6 +189,7 @@ function createKillContracts(deps) {
     b.killUncertain=doubt;delete b.open[id];return {ok:true};
   }
   return {rows:rows,available:function(id){return own(byId,id) && !!bodies(byId[id]);},
+    away:function(id){return own(byId,id) && byId[id].refs.some(function(ref){return away(mp.getIdFromDesc(ref));});},
     take:take,credit:credit,ready:ready,verified:verified,abandon:abandon};
 }
 module.exports={createKillContracts:createKillContracts};

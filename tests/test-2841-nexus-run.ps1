@@ -80,7 +80,7 @@ Yes 'Nexus-Run.ps1 parses' (-not $err.Count)
 . (Join-Path $Repo 'scripts/vps/gate/GateRules.ps1')
 . (Join-Path $Repo 'scripts/ops/Sealed.ps1')
 $OwnParams = @('PackRoot', 'Pack', 'PackName')
-Invoke-Expression (Import-Functions $nr @('Test-NexusRunLine', 'ConvertTo-NexusRunParams', 'Test-NexusRunPath', 'Get-NexusRunTracked', 'Get-NexusRunLaid', 'New-NexusRunPack'))
+Invoke-Expression (Import-Functions $nr @('Test-NexusRunLine', 'ConvertTo-NexusRunParams', 'Test-NexusRunPath', 'Resolve-NexusRunGit', 'Get-NexusRunGit', 'Get-NexusRunTracked', 'Get-NexusRunLaid', 'New-NexusRunPack'))
 $verbs = Read-ThornswoodGateVerbs (Join-Path $Repo 'scripts/release/nexus-verbs.json')
 
 # ---- 1. nexus-verbs.json against the scripts --------------------------------------
@@ -189,7 +189,6 @@ Yes '  and so is a path out of -PackRoot' $threw
 
 # ---- 4. the runner's half against the stand-in ------------------------------------
 $node = Get-Command node -ErrorAction SilentlyContinue
-$shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
 $pwshExe = (Get-Process -Id $PID).Path
 $key = New-ThornswoodSealKey
 function RunnerHalf([string]$line, [hashtable]$envs) {
@@ -226,7 +225,6 @@ $r = RunnerHalf 'Ship -Channel main' @{ THORNSWOOD_NEXUS_API_KEY = 'not-a-real-k
 Yes 'a line outside the file is refused on the runner too' ($r.Code -eq 1 -and $r.Log -match 'STOP' -and -not $r.Sealed)
 
 if (-not $node) { Skip 'the runs against the stand-in Nexus need node' }
-elseif ($shallow) { Skip "the runs against the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)" }
 else {
     $standinKey = 'standin-' + [Guid]::NewGuid().ToString('N')
     $psi = New-Object Diagnostics.ProcessStartInfo

@@ -125,7 +125,7 @@
                     'thornswood-menu-online.js', 'thornswood-menu-party.js', 'thornswood-menu-friends.js',
                     'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-world-time.js', 'thornswood-menu-world-spawns.js',
                     'thornswood-menu-world-announce.js', 'thornswood-menu-world-patrols.js',
-                    'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
+                    'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-world-events.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
                     'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
                     'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js',
@@ -6396,12 +6396,14 @@
   // A key each for what is done to the person, or the lock, under the crosshair.
   const LOOK_ACTIONS = {
     Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
-    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
+    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046,
+    Cuffs:1069
   };
   const LOOK_LABELS = {
     Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
     Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
-    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here'
+    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here',
+    Cuffs: 'Take the cuffs off'
   };
   let lookActionsIni = null, lookActionsCache = null;
   function lookActionState() {
@@ -6445,7 +6447,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6497,7 +6499,8 @@
       (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', LOOK_LABELS.Apprentice, false) : '') +
       (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
-      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '');
+      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '') +
+      (row.cf ? keyRow('Cuffs', LOOK_LABELS.Cuffs, false) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -6671,7 +6674,19 @@
       arrived = dx * dx + dy * dy + dz * dz > LAND_JUMP * LAND_JUMP;
     }
     landWas = { key: key, x: x, y: y, z: z };
-    if (arrived) { landAt = now; landNext = 0; wheelSaid = 0; cameraSaid = 0; return; }
+    if (arrived) {
+      landAt = now;
+      landNext = 0;
+      wheelSaid = cameraSaid = 0;
+      firstZoomOut = null;
+      return;
+    }
+    if (firstZoomOut && !firstZoomOut.done && now - firstZoomOut.at >= 500) {
+      const elapsed = now - firstZoomOut.at;
+      firstZoomOut.done = true;
+      log('landing zoom: ' + elapsed + 'ms after the first wheel down, ' + sinceArrival(now) +
+          ', before: ' + firstZoomOut.before + ', now: ' + wheelNow());
+    }
     if (landNext < LAND_AFTER.length && now - landAt >= LAND_AFTER[landNext]) {
       log('landing: ' + LAND_AFTER[landNext] + 'ms after arriving in ' + key + ', ' + landingSaid(pc));
       landNext++;
@@ -6688,19 +6703,17 @@
     tester's wheel doing nothing at first. The input log has the wheel only
     for the first 40 reads after the game's data loads, at the main menu.
 
-    So for a minute after each arrival this writes every turn of the wheel
-    the game itself turned into an input event (buttonEvent comes from the
-    game's own input events, so a turn the game never got has no line), with
-    the user event the control map gave it, and every camera change. A turn
-    with no camera change after it, in first person with the camera switch
-    on and no menu up, is the game taking the wheel and not acting on it; no
-    line at all while the person says they turned it is the wheel never
-    reaching the game. Twelve lines of each at most per arrival. Reads only.
+    One turn comes as a press and a release. The saved 24 Dec log used
+    all twelve lines on six turns, all already in third person. Count only
+    presses. Read the camera again half a second after the first zoom out,
+    even if no camera event came. A new arrival cancels that read. This
+    observes the controls without changing them.
   */
   const WHEEL_FOR = 60000;
   const WHEEL_MOST = 12;
   let wheelSaid = 0;
   let cameraSaid = 0;
+  let firstZoomOut = null;
   function wheelNow() {
     const bits = [];
     let cam;
@@ -6725,12 +6738,17 @@
   }
   // device 1 is the mouse; codes 8 and 9 are its wheel up and down.
   sp.on('buttonEvent', guard('landing wheel', (e) => {
-    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9)) { return; }
+    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9) || !(e.value > 0)) { return; }
     const now = Date.now();
-    if (!wheelWindow(now) || wheelSaid >= WHEEL_MOST) { return; }
+    if (!wheelWindow(now)) { return; }
+    const firstDown = e.code === 9 && !firstZoomOut;
+    if (!firstDown && wheelSaid >= WHEEL_MOST) { return; }
+    const controls = wheelNow();
+    if (firstDown) { firstZoomOut = { at: now, before: controls, done: false }; }
+    if (wheelSaid >= WHEEL_MOST) { return; }
     wheelSaid++;
     log('landing wheel: ' + (e.code === 8 ? 'up' : 'down') + ', the game\'s user event "' +
-        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + wheelNow());
+        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + controls);
   }));
   sp.on('cameraStateChanged', guard('landing camera', (e) => {
     const now = Date.now();
@@ -7045,6 +7063,22 @@
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
     if (!row || !row.t) { return false; }
     return lookVerb('treat');
+  }
+
+  /*
+    Take the cuffs off the person under the crosshair (#10365). Only while
+    the prompt offers it: the server's near list saying they are in cuffs and
+    you are a guard. It sends /uncuff with their form id, and the server asks
+    every rule again, the reach among them. Answers whether it was used.
+  */
+  function uncuffPress() {
+    if (!lookingAt) { return false; }
+    if (claims.chat) { return false; }
+    if (busyMenuOpenNow()) { return false; }
+    const near = nearList();
+    const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
+    if (!row || !row.cf) { return false; }
+    return lookVerb('uncuff');
   }
 
   /*
@@ -8708,11 +8742,8 @@
     a small table and no calls at all.
   */
   sp.on('update', guard('name tags', () => {
-    const tags = nameTags();
-    if (!tags) {
-      clearCharacterNumberTags();
-      return;
-    }
+    // No list yet means nobody else has been drawn. Your own name still can be.
+    const tags = nameTags() || {};
     const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
@@ -8749,6 +8780,17 @@
         }
       }
       tagWrote[hex] = { id: textId, colour: colour };
+    }
+    /*
+      YOUR OWN NUMBER, UNDER YOUR OWN NAME (#10240). Your own name is not in the
+      table above (ownNameTag.ts in the engine fork says why), so the loop
+      never reached it and it stood with no number. The client says here which
+      text it is for as long as it draws it: the number comes and goes with it.
+    */
+    const ownText = globalThis.__thornswoodOwnNameText;
+    if (ownText && PROFILE > 0) {
+      seen.self = true;
+      drawCharacterNumberTag('self', ownText, PROFILE);
     }
     // A tag the client threw away is forgotten, so its next one is new.
     for (const hex in tagWrote) {
@@ -10031,10 +10073,11 @@
     }
 
     function finish(caught) {
-      const mine = scene, rod = refOf(mine.rod);
-      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      const mine = scene;
       mine.endAt = Date.now() + 1000;
       sp.once('update', guard('fishing rod', () => step(mine)));
+      const rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
     }
 
     function stop() {
@@ -10043,11 +10086,20 @@
       scene = null;
       const rod = refOf(was.rod);
       if (rod) {
-        rod.playAnimation('FastExit');
         rod.disableNoWait(false);
         rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
       }
       if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    /*
+      The page closed. Its message comes as a tick task, where the engine
+      refuses every game call ("can't be called in this context"), so the
+      cast that was closed is ended in the next update (#10366).
+    */
+    function closed() {
+      const was = scene;
+      if (was) { sp.once('update', guard('fishing rod', () => { if (scene === was) { stop(); } })); }
     }
 
     function view(v) {
@@ -10058,7 +10110,7 @@
       else if (v.stage === 'result') { finish(v.caught === true); }
     }
 
-    return { pressed: pressed, view: view, stop: stop };
+    return { pressed: pressed, view: view, closed: closed };
   })();
   T.fishingRod = fishingRod;
   T.fishingView = guard('fishing view', fishingRod.view);
@@ -11029,6 +11081,7 @@
     if (lookMatches('Invite',e) && partyPress()) return true;
     if (lookMatches('Sleep',e) && sleepPress()) return true;
     if (lookMatches('Treat',e) && treatPress()) return true;
+    if (lookMatches('Cuffs',e) && uncuffPress()) return true;
     if (lookMatches('Apprentice',e) && apprenticePress()) return true;
     if (lookMatches('Hair',e) && hairDyePress()) return true;
     return lookMatches('Contract',e) && contractPress();
@@ -11996,7 +12049,7 @@
     // Fishing (the Server Mechanics package): the server's view opens it; the
     // rod goes away with it, however it closed.
     if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
-    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.stop(); return; }
+    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.closed(); return; }
     if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);

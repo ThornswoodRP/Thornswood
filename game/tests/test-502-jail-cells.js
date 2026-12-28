@@ -24,7 +24,12 @@
     - a claim on the jail building never turns a cell;
     - the people at the door hear it, and the server log records who did it;
     - onActivate refuses nothing itself: the engine does;
-    - all of it survives a restart.
+    - all of it survives a restart;
+    - a cell with a loose grate is one cell (#10363): its gate and its grate
+      turn together from either of them and from the Office, and the Office
+      lists it once;
+    - a cell a guard locks is an Apprentice lock (#10364), set before it is
+      locked.
 */
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
@@ -192,6 +197,12 @@ function boot() {
       }
       if (!refs[id]) { refs[id] = {}; }
       refs[id][key] = JSON.parse(JSON.stringify(v));
+    },
+    callPapyrusFunction: function (kind, cls, name, self, args) {
+      if (kind !== 'method' || cls !== 'ObjectReference' || name !== 'SetLockLevel') { throw new Error('not asked for here: ' + name); }
+      const d = doors[idOf(self.desc)];
+      d.level = args[0];
+      d.levelBeforeLock = d.isLocked !== true;
     },
     getDescFromId: function (id) { return descOf(id); },
     lookupEspmRecordById: function () { return null; },
@@ -369,6 +380,46 @@ S.online.splice(S.online.indexOf(PRISONER.a), 1);
 yes('J5 and the ledger is the same after a restart', ledger().by === GUARD_W.name && ledger().in.join() === PRISONER.name);
 word(GUARD_W, '/jailoffice', ['unlock', hex(CELL)]);
 yes('J6 an open cell names nobody', !ledger().locked && ledger().by === '' && ledger().in.length === 0 && ledger().lockedAt === 0);
+// ------------------------------------------------ the loose grates (#10363)
+const GRATES = { 'a577d:Skyrim.esm': 'a7618:Skyrim.esm', '337d2:Dragonborn.esm': '19b09:Dragonborn.esm' };
+yes('G1 each grate and its gate are doors of one jail', Object.keys(GRATES).every(function (d) {
+  return JAIL_DOOR[d] && JAIL_DOOR[d] === JAIL_DOOR[GRATES[d]];
+}));
+const GRATE = 'a577d:Skyrim.esm', GATE = GRATES[GRATE];
+// Where the plugins place them: the gate faces along X, the grate behind it.
+doors[idOf(GATE)] = { worldOrCellDesc: DUNGEON, pos: [412, -512, -120], angle: [0, 0, 90], isLocked: false };
+doors[idOf(GRATE)] = { worldOrCellDesc: DUNGEON, pos: [796, -516, -252], angle: [0, 0, 90], isLocked: false };
+S.refs[GUARD_W.a].pos = [340, -512, -200];
+S.refs[PRISONER.a].pos = [760, -516, -240];
+S.online.push(PRISONER.a);
+const both = function (on) { return lockedHere(GATE) === on && lockedHere(GRATE) === on; };
+const row = function (d) {
+  return W.officeView(GUARD_W.a, GUARD_W.pid).jails[0].cells.filter(function (c) { return c.id === hex(d); })[0];
+};
+open(GUARD_W, GATE);
+r = word(GUARD_W, '/lock', [hex(GATE)]);
+yes('G2 locking the gate locks the grate with it: "' + r.mine + '"', both(true) && /^You lock the cell, for everyone\./.test(r.mine));
+yes('G3 both are Apprentice locks, set before they were locked (#10364)', [GATE, GRATE].every(function (d) {
+  return doors[idOf(d)].level === 25 && doors[idOf(d)].levelBeforeLock;
+}));
+yes('G4 the Office lists the cell once, by its gate, with who is in it, somebody at the grate too',
+    row(GATE).locked && row(GATE).in.join() === PRISONER.name && !row(GRATE));
+yes('G5 /stuck stays put in it', W.lockedJailHere(PRISONER.a, PRISONER.pid) === JAIL_NAME.whiterun);
+doors[idOf(GRATE)].isLocked = false;   // picked, from inside
+yes('G6 the grate picked open, the cell is not locked any more', !row(GATE).locked && lockedHere(GATE) &&
+    W.lockedJailHere(PRISONER.a, PRISONER.pid) === null);
+open(GUARD_W, GRATE);
+yes('G7 at the open grate the lock key says Lock', lineOf(GUARD_W).x === 'lock' && lineOf(GUARD_W).n === 'the cell');
+word(GUARD_W, '/lock', [hex(GRATE)]);
+yes('G8 and locks the whole cell again, kept by its gate', both(true) && row(GATE).locked && row(GATE).in.join() === PRISONER.name);
+word(GUARD_W, '/unlock', [hex(GRATE)]);
+yes('G9 unlocking at the grate unlocks the gate too', both(false) && !row(GATE).locked);
+word(GUARD_W, '/jailoffice', ['lock', hex(GATE)]);
+yes('G10 the Office locks both', both(true));
+word(GUARD_W, '/jailoffice', ['unlock', hex(GATE)]);
+yes('G11 and unlocks both', both(false));
+const kept = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
+yes('G12 the register names the cell by its gate alone', GATE in kept.cells && !(GRATE in kept.cells));
 yes('S3 property.json was not touched by any of it', !JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).guards);
 
 done();

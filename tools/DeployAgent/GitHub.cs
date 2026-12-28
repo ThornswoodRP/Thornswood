@@ -26,8 +26,6 @@ public sealed class DeploymentStatus
     [JsonPropertyName("description")] public string Description { get; set; } = "";
 }
 
-/// <summary>A published Release. The tag lookup never returns a draft, so a
-/// draft can never be deployed.</summary>
 public sealed class WorkflowRun
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -46,6 +44,9 @@ public sealed class RunApproval
     public sealed class Named { [JsonPropertyName("name")] public string Name { get; set; } = ""; }
 }
 
+/// <summary>A Release. The tag lookup never returns a draft, so a draft can
+/// never be deployed; it is only ever read by its id, to be tried on a copy
+/// before it is published (#10109, Agent.PassTrial).</summary>
 public sealed class Release
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -163,39 +164,10 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     public Task<Release> ReleaseByTag(string tag, CancellationToken ct) =>
         Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/tags/{Uri.EscapeDataString(tag)}", null, ct);
 
-    /// <summary>The paths a compare of two commits names, or null when GitHub
-    /// says it cut the list short (300 files) or knows no such commit, so the
-    /// caller treats every path as changed.</summary>
-    public async Task<List<string>?> ChangedPaths(string from, string to, CancellationToken ct)
-    {
-        Compare c;
-        try { c = await Call<Compare>(HttpMethod.Get, $"{RepoPath}/compare/{Uri.EscapeDataString(from)}...{Uri.EscapeDataString(to)}", null, ct); }
-        catch (GitHubException e) when (e.Status is 404 or 422) { return null; }
-        if (c.Files == null || c.Files.Count >= 300) return null;
-        return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
-    }
-
-    sealed class RecordFile
-    {
-        [JsonPropertyName("type")] public string? Type { get; set; }
-        [JsonPropertyName("path")] public string? Path { get; set; }
-        [JsonPropertyName("sha")] public string? Sha { get; set; }
-    }
-
-    /// <summary>Read the blob ids at a pinned commit in a single request.
-    /// A missing, repeated or unreadable input cannot prove equality.</summary>
-    public async Task<Dictionary<string, string>> RecordBlobs(string commit, CancellationToken ct)
-    {
-        var files = await Call<List<RecordFile>>(HttpMethod.Get,
-            $"{RepoPath}/contents/records?ref={Uri.EscapeDataString(commit)}", null, ct);
-        var blobs = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            if (file.Type != "file" || file.Path == null || file.Sha is not { Length: 40 }) continue;
-            if (!blobs.TryAdd(file.Path, file.Sha)) return [];
-        }
-        return blobs;
-    }
+    /// <summary>One Release by its id, a draft too, which only a token that may
+    /// write Contents is shown.</summary>
+    public Task<Release> ReleaseById(long id, CancellationToken ct) =>
+        Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/{id}", null, ct);
 
     /// <summary>The newest commit two commits both stand on, or null when
     /// GitHub knows no such commit or they share none.</summary>
@@ -222,15 +194,9 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     sealed class Compare
     {
-        [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; }
         [JsonPropertyName("merge_base_commit")] public CompareCommit? Base { get; set; }
     }
     sealed class CompareCommit { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
-    sealed class CompareFile
-    {
-        [JsonPropertyName("filename")] public string Name { get; set; } = "";
-        [JsonPropertyName("previous_filename")] public string? Previous { get; set; }
-    }
 
     /// <summary>The open issues that carry a label.</summary>
     public Task<List<Issue>> OpenIssues(string label, CancellationToken ct) =>
@@ -369,10 +335,11 @@ public sealed class AppTokens(string api, string repo, string stateDir, HttpClie
     public static readonly IReadOnlyDictionary<string, string> IssuesWrite =
         new SortedDictionary<string, string> { ["issues"] = "write" };
 
-    /// <summary>What putting a content build on a draft Release asks (#5191):
-    /// Contents to write, and nothing else, minted apart from the service's
-    /// own token and only when the agent looks after the content build.
-    /// Patrick's B on q-5191-box-build-upload (12 Nov 2026).</summary>
+    /// <summary>What a draft Release asks: Contents to write, and nothing else,
+    /// minted apart from the service's own token. The content build puts its
+    /// drafts up with it (#5191, Patrick's B on q-5191-box-build-upload, 12 Nov
+    /// 2026), and a merge's Release is read with it while it is a draft
+    /// (#10109): GitHub shows a draft to nobody who may only read.</summary>
     public static readonly IReadOnlyDictionary<string, string> ContentsWrite =
         new SortedDictionary<string, string> { ["contents"] = "write" };
 

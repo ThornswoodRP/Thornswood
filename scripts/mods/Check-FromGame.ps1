@@ -20,7 +20,8 @@
   with no saving, loading, help or Creation Club since #3127 and no Mod Configuration since #9209, from the recipes
   in FromGameModMenus.cs that scripts\mods\Build-ModMenus.py writes. SkyUI's
   inventory recipe uses the same process to close with its mapped key (#7008),
-  and RaceMenu's racesex_menu.swf has one page of sliders (#7087). They are
+  RaceMenu's racesex_menu.swf has one page of sliders (#7087), and its
+  human.ini no slider that does nothing (#10406). They are
   their authors' files, made from the mods' own archives in -Data.
 
   And Skyrim's one-handed weapons' models with a belt loop for the left hip

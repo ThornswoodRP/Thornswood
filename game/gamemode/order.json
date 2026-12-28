@@ -81,6 +81,7 @@
     "hair-dye.ts",
     "injury-and-disease.ts",
     "social.ts",
+    "disguise.ts",
     "contracts.ts",
     "trade.ts",
     "mod-settings.ts",
@@ -121,12 +122,14 @@
     "events-register.ts",
     "npc-server-startup.ts",
     "summons.ts",
+    "rituals.ts",
     "custom-quests.ts",
     "dungeon-quests.ts",
     "written-quests.ts",
     "staff-guild.ts",
     "staff-quests.ts",
     "thalmor-patrols.ts",
-    "pets.ts"
+    "pets.ts",
+    "world-events.ts"
   ]
 }
