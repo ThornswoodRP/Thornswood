@@ -168,8 +168,8 @@ yes('E4 /b from Vilkas reaches The Bee and nobody outside it but staff, who read
     readers === '1000,1002,1009' && lines.every(function (l) { return l.channel === 'business' && l.text.indexOf('[The Bee] ') === 0 && / Honey is short\.$/.test(l.text); }));
 yes('E4 he is told nothing more than the line itself (' + w.heardSince(VILKAS, heardAt).join(' | ') + ')', w.heardSince(VILKAS, heardAt).length === 1);
 yes('E4 and it is kept in the book', storedBook('The Bee').chat.some(function (c) { return c.name === 'Vilkas' && c.text === 'Honey is short.'; }));
-yes('E5 the group may be named (' + say(VILKAS, '/b the bee And mead.') + ')',
-    group().length === 3 && storedBook('The Bee').chat.some(function (c) { return c.text === 'And mead.'; }));
+yes('E5 in his one business, a line that starts with its name is said whole (' + say(VILKAS, '/b the bee And mead.') + ')',
+    group().length === 3 && storedBook('The Bee').chat.some(function (c) { return c.text === 'the bee And mead.'; }));
 yes('E6 /b alone says what it needs (' + say(VILKAS, '/b') + ')', last(VILKAS) === '/b and what to say.' && !group().length);
 yes('E7 /f from somebody in no faction goes nowhere (' + say(VILKAS, '/f hello') + ')', last(VILKAS) === 'You are not in a faction.' && !group().length);
 yes('E7 nor does one from staff, who are in none (' + say(SAM, '/f ' + COMP + ' hello') + ')', last(SAM) === 'You are not in a faction.' && !group().length);

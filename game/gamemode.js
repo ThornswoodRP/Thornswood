@@ -76073,7 +76073,9 @@ function thornswoodOffice(env) {
     }
     if (!mine.length) { return 'You are not in a ' + kind + '.'; }
     var text = clip(words, 4000), low = text.toLowerCase();
-    var named = mine.filter(function (m) { var n = m.name.toLowerCase(); return low === n || low.indexOf(n + ' ') === 0; })
+    // A name picks only between groups: in just one, a line that starts with
+    // its name ("The Bannered Mare is open tonight") is said whole (#10663).
+    var named = mine.length < 2 ? null : mine.filter(function (m) { var n = m.name.toLowerCase(); return low === n || low.indexOf(n + ' ') === 0; })
       .sort(function (a, b) { return b.name.length - a.name.length; })[0];
     if (named) { text = text.slice(named.name.length).trim(); }
     var able = named ? [named] : mine.filter(function (m) { return m.speaks; });
