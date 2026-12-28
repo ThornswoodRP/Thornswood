@@ -24,6 +24,8 @@
                what somebody ate or drank, which is the meal and drink work
                (#1382). It calls exposed() with what it was, and the chances
                are here, beside the disease they start.
+    A leg break from a fall
+               onFallDamage says how much health one fall took (#8899).
     A cut, a break, a bite
                the blow that lands, by Patrick's answer on #1383 (blow, below):
                a power or sneak attack with a blade or an axe, or an arrow or a
@@ -96,6 +98,7 @@
     feverAfter: 10,
     fever: { open: 0.40, bandage: 0.10, poultice: 0.05 },
     bite: { closed: 0.25, open: 0.60 },
+    fallBreak: 0.5, // share of maximum health lost in one fall
     breakDays: 3,
     /*
       The broken limb and the crooked one, as the engine actor values the
@@ -1060,9 +1063,9 @@
 
   /* A cut, a bite or a break, opened now. A light bite does not bleed.
      Answers what to tell them, or '' when the record is full. */
-  function wound(actorId, k, limb, now, light) {
+  function wound(actorId, k, limb, now, light, rec) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
-    var rec = read(actorId);
+    rec = rec || read(actorId);
     now = now || Date.now();
     if (rec.wounds.length >= HURT.most) { return ''; }
     var w = blank(k, limb, now);
@@ -1075,6 +1078,21 @@
     redraw(actorId);
     return line;
   }
+
+  /*
+    ONE FALL (#8899). The server has accepted this fall's share of maximum
+    health after protections, before onDying can keep the person at DOWN.keep.
+    Ordinary health updates and landing animations carry no such receipt.
+  */
+  mp.onFallDamage = guard('onFallDamage', function (actorId, acceptedLossFraction) {
+    if (!Number.isFinite(acceptedLossFraction) || acceptedLossFraction < HURT.fallBreak || acceptedLossFraction > 1) { return; }
+    if (!Number.isInteger(actorId) || actorId <= 0 || actorId > 0xffffffff || !personal(actorId)) { return; }
+    if (mp.get(actorId, 'isDead') || mp.get(actorId, 'isGodMode')) { return; }
+    var rec = read(actorId);
+    // Leave a splint and the time the bone was set alone.
+    if (rec.down || rec.wake || limbsOf(rec).leg) { return; }
+    tell(actorId, wound(actorId, 'break', 'leg', Date.now(), false, rec));
+  });
 
   /*
     THE FIRE, TIMED. The client reports /burn 1 when it catches and every few

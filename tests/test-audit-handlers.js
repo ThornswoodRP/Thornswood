@@ -86,8 +86,9 @@ function liftThrough(from, anchor, to) {
 // one holds and what a ward stopped (#10541, #10534, #10535), and
 // onWeaponPoisoned, which it added to say a poison went on a weapon (#10529).
 // onCraftWork and onEquipItemAttempt came with the pin at c5e01b53 (#4896).
+// onFallDamage reports one accepted fall (#8899).
 const EVENTS = ['onActivate', 'onBlow', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
-                'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
+                'onEquipItemAttempt', 'onFallDamage', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
                 'onSpellHealed', 'onSpellHold', 'onTakeItem', 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt', 'onWardHit',
                 'onWeaponPoisoned'];
 const ROBBERY_EVENT = 'onRobberyCompleted';

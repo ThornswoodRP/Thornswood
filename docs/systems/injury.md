@@ -67,6 +67,11 @@ open 10 minutes, the chance of wound fever is 40%. A bandage makes
 that 10%. A poultice makes it 5%. Torn cloth does not change the
 chance. See [Disease](disease.md).
 
+**Falls.** A single fall that costs at least half your maximum health
+breaks your leg, even if the fall puts you down. Smaller falls never add
+up. If your leg is already broken, the splint and healing time stay as
+they were (#8899).
+
 **Break.** An arm: -0.15 melee damage, a block costs twice the stamina,
 and crafting that needs both hands is refused. A leg: -8 speed, and
 sprint is refused. Sleep does not set it. A splint holds it. A
