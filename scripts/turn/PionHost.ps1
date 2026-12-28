@@ -63,14 +63,46 @@ function Assert-PionRelayTask {
  if($action.Execute -ine $owner.path){throw 'Relay task does not start through the current launcher. A relay installed before the launcher changed moves with -Step MoveLauncher.'}
  return $owner
 }
-# Puts a stopped relay's task on the launcher this checkout builds (#10428).
+# The relay's own scripts: each one's name in the relay's ops folder and its
+# place in the checkout. The one list Stage, MoveLauncher and the check use.
+function Get-PionOperationsFiles {
+ $files=[ordered]@{}
+ foreach($name in 'PionHost.ps1','PionPolicy.ps1','PionPackage.ps1','Run-Pion.ps1','Run-Pion.js'){$files[$name]='scripts/turn/'+$name}
+ $files['server-log.js']='scripts/vps/Server-Log.js'
+ return $files
+}
+# The names of the relay's scripts that are missing or are not this checkout's.
+function Get-PionOperationsDrift {
+ param([string]$Repo,[string]$Root)
+ $files=Get-PionOperationsFiles
+ foreach($name in $files.Keys){
+  $installed=Join-Path $Root ('ops/'+$name)
+  if(-not (Test-Path -LiteralPath $installed -PathType Leaf) -or (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath (Join-Path $Repo $files[$name]) -Algorithm SHA256).Hash){$name}
+ }
+}
+# Puts this checkout's copy over each one that differs, and returns their names.
+function Copy-PionOperations {
+ param([string]$Repo,[string]$Root)
+ $files=Get-PionOperationsFiles
+ $differ=@(Get-PionOperationsDrift $Repo $Root)
+ foreach($name in $differ){Copy-Item -LiteralPath (Join-Path $Repo $files[$name]) -Destination (Join-Path $Root ('ops/'+$name)) -Force -ErrorAction Stop}
+ Assert-PionOperations $Repo $Root
+ return $differ
+}
+function Assert-PionOperations {
+ param([string]$Repo,[string]$Root)
+ $differ=@(Get-PionOperationsDrift $Repo $Root)
+ if($differ.Count){throw ('The relay''s installed scripts are not this checkout''s ('+($differ -join ', ')+'). Run -Step Stop, then -Step MoveLauncher.')}
+}
+# Puts a stopped relay's task on the launcher this checkout builds (#10428),
+# and this checkout's scripts in its ops folder (#10467).
 # The launcher's file is named by its source's hash, so a changed launcher is a
 # new file and the installed task still names the old one. Only the task's
 # program changes, and only from another launcher of ours in the same folder:
 # the relay's key, package, configuration and record are not written. A failure
 # leaves the task disabled, and the step can be run again.
 function Move-PionRelayLauncher {
- param([string]$TaskName,[string]$Root,[string]$TaskSid)
+ param([string]$TaskName,[string]$Root,[string]$TaskSid,[string]$Repo)
  $task=Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
  $action=Assert-PionRelayAction $task $Root $TaskSid
  if($task.Settings.Enabled -or [string]$task.State -cne 'Disabled'){throw 'The relay is not stopped. Run -Step Stop first.'}
@@ -79,12 +111,13 @@ function Move-PionRelayLauncher {
  $launcher=Install-ThornswoodOwnerLaunch
  $owner=Get-PionOwnerIdentity
  if($launcher -ine $owner.path){throw 'The launcher that was built is not the one this checkout names; nothing was changed.'}
+ $scripts=@(Copy-PionOperations $Repo $Root)
  $moved=$was -ine $owner.path
  if($moved){$null=Set-ThornswoodTaskOwner -TaskName $TaskName -Sid $TaskSid -Launcher $launcher}
  $task=Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
  $null=Assert-PionRelayTask $task $Root $TaskSid
  if($task.Settings.Enabled){Disable-ScheduledTask -TaskName $TaskName | Out-Null;throw 'The moved relay task was not disabled.'}
- return @{moved=$moved;from=(Split-Path -Leaf $was);to=(Split-Path -Leaf $owner.path);ownerSha256=$owner.sha256}
+ return @{moved=$moved;scripts=$scripts;from=(Split-Path -Leaf $was);to=(Split-Path -Leaf $owner.path);ownerSha256=$owner.sha256}
 }
 function Set-PionDirectoryAcl {
  param([string]$Path,[string]$TaskSid,[switch]$Writable)
