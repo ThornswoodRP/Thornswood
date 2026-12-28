@@ -187,8 +187,8 @@ yes('and it still waits its ten minutes, so a second press cannot take the quart
   stamped[0] === 11 && pick(11) === 'This one has already been picked.' && given.length === 0);
 units([0.1]);
 line = pick(12);
-yes('a winter plant that gives, gives its one: "' + line + '"',
-  line === 'You pick the Blue Mountain Flower.' && given[0] === 1 && work[0] === 'harvest');
+yes('a winter plant that gives, gives its one and says nothing, the pack shows it: "' + line + '"',
+  line === '' && given[0] === 1 && work[0] === 'harvest');
 season('summer');
 units([0.1]);
 line = pick(13);
@@ -197,7 +197,7 @@ yes('a summer plant gives a second a quarter of the time: "' + line + '"',
 yes('  and the hold economy counts the two it gave', counted.length === 1 && counted[0] === 2);
 season('spring');
 line = pick(14);
-yes('a spring plant gives its one', line === 'You pick the Blue Mountain Flower.' && given[0] === 1);
+yes('a spring plant gives its one', line === '' && given[0] === 1);
 
 // ---- a fish trap taken up, run --------------------------------------------------
 // A pole's catch is one fish from a fishing spot, whose count the season moves

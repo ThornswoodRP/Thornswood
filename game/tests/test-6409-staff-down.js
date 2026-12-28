@@ -310,7 +310,7 @@ w.H.goDown(A_BJORN, 0);
 got = run(w, STAFFER, '/downstaff up ' + SERA);
 yes('U1 Stand up stands her up at a quarter, and she is told (' + to(got, SERA) + ')',
     !w.H.read(A_SERA).down && !w.dead[A_SERA] && w.health[A_SERA] >= 0.25 &&
-    to(got, SERA) === 'Staff stood you up. You are back on your feet, still hurt.' &&
+    to(got, SERA) === 'Staff stood you up.' &&
     w.records.some(function (r) { return r.did === 'downup' && r.who === SERA; }));
 w.health[A_SERA] = 0.2;
 w.H.goDown(A_SERA, A_BJORN);

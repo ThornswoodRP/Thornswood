@@ -529,11 +529,7 @@ const CRAFT_QUALITY = {
     { crude: 0.10, masterwork: 0.15 },
     { crude: 0.05, masterwork: 0.25 },
     { crude: 0, masterwork: 0.35 }
-  ],
-  lines: {
-    crude: 'It comes out rough. This one is crude work, a tenth worse than a sound piece.',
-    masterwork: 'It comes out true. This one is masterwork, a tenth better than a sound piece.'
-  }
+  ]
 };
 // The weapon families that strike: a staff casts, an instrument plays and a
 // woodcutter's axe is a tool, so none of those is rolled.
@@ -587,8 +583,6 @@ function qualityOutput(actorId, row, margin) {
   const name = String(row.name || 'Piece') + CRAFT_QUALITY.marks[tier];
   mp.set(actorId, 'craftOutput', { name: name });
   log(actorId.toString(16), 'made', out.count, name, 'standing', margin, 'rank(s) above it');
-  notify(actorId, CRAFT_QUALITY.lines[tier]);
-  say(actorId, CRAFT_QUALITY.lines[tier]);
 }
 
 /*
