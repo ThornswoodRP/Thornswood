@@ -3156,7 +3156,7 @@ const DRAGON_CLAWS = {
     cell: '336fb:Skyrim.esm', pos: [-435.96, -4732.42, 6858.14], angle: [305.51, 319.25, 64.87], beside: 'e3909:Skyrim.esm',
     pedestal: 'e3909:Skyrim.esm' },
   ebony: { claw: '5af48:Skyrim.esm', name: 'Ebony Dragon Claw', base: '768816:Thornswood-Content.esp', kept: 'ebonyClaw',
-    cell: '2954d:Skyrim.esm', pos: [27.03, 3556.64, -669.26], angle: [63.29, 302.67, 29.03], beside: '5af4e:Skyrim.esm' },
+    cell: '2954d:Skyrim.esm', pos: [27.03, 3556.64, -669.26], angle: [63.29, 302.67, 29.03], beside: 'eacc4:Skyrim.esm' },
   ruby: { claw: '4b56c:Skyrim.esm', name: 'Ruby Dragon Claw', base: 'bfe5a3:Thornswood-Content.esp', kept: 'rubyClaw',
     cell: '1529d:Skyrim.esm', pos: [-2672.1, 8490.95, -155.5], angle: [295.9, 359.67, 92.26], beside: '5d690:Skyrim.esm',
     pedestal: '18328:Skyrim.esm', gate: '5d412:Skyrim.esm' },

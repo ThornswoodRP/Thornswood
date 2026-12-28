@@ -129,7 +129,7 @@ function boot(w, globals) {
     } }
   }, globals || {});
   const log = [];
-  const code = 'const benchRead = { doc: JSON.parse(JSON.stringify(saved)) }, WOODWORKING_BENCHES = {}, STATIONS_THE_SERVER_STANDS = {};\n' +
+  const code = 'const benchRead = { doc: JSON.parse(JSON.stringify(saved)) }, WOODWORKING_BENCHES = {}, STATIONS_THE_SERVER_STANDS = {}, roomStations = {};\n' +
     'function plog() { log.push([].slice.call(arguments).join(" ")); }\n' +
     'function saveBenchRefs() { Object.assign(saved, benchRefs); }\n' + STAND.join('\n') +
     '\nvar benchRefs = loadBenchRefs();\nglobalThis.__thornswoodProperty = { standStation: standStation };\n' + TABLE + '\n' + BLOCK;

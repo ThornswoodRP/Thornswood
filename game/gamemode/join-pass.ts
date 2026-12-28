@@ -294,23 +294,8 @@
     return 0;
   }
 
-  /*
-    A session this pass let in just now, that was held before it: the blocks
-    that wait for that moment are told here, once, and the launcher's later
-    passes for the same session tell nobody. Only the cuffs wait on it, so a
-    guard who arrived still waiting on their pass is issued their pair now
-    (#2573, passShown()).
-  */
-  function letIn(profileId) {
-    var cuffs = g.__thornswoodCuffs;
-    if (!cuffs || !cuffs.passShown) { return; }
-    try { cuffs.passShown(profileId); }
-    catch (e) { console.log('[thornswood] join pass: the cuffs issue for profile ' + profileId + ' failed: ' + e); }
-  }
-
   /* One "/joinpass <pass>" from the relay, sent under profileId. */
   function take(profileId, raw, now) {
-    var heldBefore = held(profileId, now);
     var r = readPass(raw, passKey(now), now, serverName());
     if (r.ok && r.p !== profileId) { r = { why: 'a pass for profile ' + r.p, p: r.p }; }
     // The character may be on a new connection the sweep has not seen yet
@@ -343,7 +328,6 @@
       console.log('[thornswood] join pass for profile ' + profileId + ', launcher ' + r.v);
     }
     seen.passes[profileId] = { at: now, x: r.x, v: r.v, d: r.d, i: r.i, id: r.id, s: r.s };
-    if (heldBefore && !held(profileId, now)) { letIn(profileId); }
     return r;
   }
 

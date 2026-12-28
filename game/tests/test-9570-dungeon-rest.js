@@ -37,15 +37,31 @@
        changes nothing.
     Z  Nothing threw.
 
+  How many are active at once is #10367's, and test-10367-active-dungeons.js
+  checks it. Here the number is set above how many there are, so each place
+  is on its own clock alone.
+
   Read only, apart from its temp folders, which it removes.
 
       node game\tests\test-9570-dungeon-rest.js
 */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'dungeon-rest', settings: { thornswoodAdmins: [1101] } });
+const own = fs.mkdtempSync(path.join(os.tmpdir(), 'dungeon-rest-gm-'));
+process.on('exit', function () { fs.rmSync(own, { recursive: true, force: true }); });
+const NUMBER = /"activeAtOnce": \d+/g;
+const GM = path.resolve(process.env.GM || path.join(__dirname, '..', 'gamemode.js'));
+const whole = fs.readFileSync(GM, 'utf8');
+fs.cpSync(path.join(path.dirname(GM), 'gamemode-tables'), path.join(own, 'gamemode-tables'), { recursive: true });
+yes('0 the number active at once is one setting in the gamemode', (whole.match(NUMBER) || []).length === 1);
+fs.writeFileSync(path.join(own, 'gamemode.js'), whole.replace(NUMBER, '"activeAtOnce": 1000'));
+
+const w = standIn.world({ name: 'dungeon-rest', gm: path.join(own, 'gamemode.js'), settings: { thornswoodAdmins: [1101] } });
 const MIN = 60 * 1000;
 
 function cont(desc, edid) {
