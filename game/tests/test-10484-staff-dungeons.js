@@ -21,6 +21,7 @@
     D  Shut Down, a mine: closed, its door asks nothing, and six hours of turns
        does not open it. Its hold's share goes to another place.
     E  Shut Down on a Legend, on a built one, and over a restart: closed yet.
+       The Legend's place among the ten goes to the first that waits.
     F  Guild work and rumours send nobody to a place that is shut down.
     G  Open All: every place but the shut ones, over the number. For its hour
        no turn closes one; then it is back to the number.
@@ -167,8 +168,15 @@ yes('D3 six hours of turns do not open it', opened === 0 && row(watch).shut);
 yes('D4 its share goes to the others: ' + least + ' to ' + most + ' open of ' + NUMBER, most <= NUMBER && least >= NUMBER * 0.7 && open().some(function (r) { return r.hold === hold; }));
 
 // ----------------------------------------------------------------- E --
-const legend = rows().find(function (r) { return legendOnly(r) && !r.built; });
+const L = function () { return w.box().__thornswoodLegends; };
+const legends = function () { return L().places().filter(function (n) { return L().standing(n).state === 'open'; }); };
+const waiting = L().places().filter(function (n) { return L().standing(n).state === 'waiting'; });
+const legend = rows().find(function (r) { return legendOnly(r) && !r.built && L().standing(r.name).state === 'open'; });
+const tenBefore = legends();
 R().staffShut(legend.key);
+const added = legends().filter(function (n) { return tenBefore.indexOf(n) < 0; });
+yes('E0 a Legend shut down gives its place among the ten to the first that waits (' + legend.name + ', ' + added.join() + ')',
+    tenBefore.length === 10 && added.length === 1 && added[0] === waiting[0] && L().timeline().slice(-1)[0].place === waiting[0]);
 R().staffShut(cellar);
 R().staffShut(keyOf(MINE));
 w.moveTo(BOB, HOUSE, [0, 0, 0]);
@@ -228,6 +236,12 @@ R().staffTurn(cellar, true);
 w.run(5 * SEC);
 yes('I2 Open Now opens each and ends its shut down', [watch, keyOf(MINE), cellar].every(function (k) { return row(k).active && !row(k).shut; }) && row(legend.key).shut);
 yes('I3 its work is on offer and its door asks', work().state === 'available' && E().pressed(BOB, DOOR_REF, DOOR) === 'asked');
+yes('I3b no more Legends opened over the restart or by Open All (' + legends().length + ')', legends().length === 11);
+R().staffTurn(legend.key, true);
+R().staffShut(rows().find(function (r) { return r.name === added[0]; }).key);
+yes('I3c opened again the first is an extra: with another shut, ten are left and none is added (' + legends().length + ')', legends().length === 11 && row(legend.key).active);
+R().staffTurn(rows().find(function (r) { return r.name === added[0]; }).key, true);
+R().staffShut(legend.key);
 yes('I4 a rumour names Redbelly Mine again, and none did while it was shut (' + quiet + ', ' + told('Redbelly Mine') + ')', quiet === 0 && told('Redbelly Mine') > 0);
 yes('I5 what is not on the list is refused in words', /not on the list/.test(refused(function () { R().staffShut('nowhere'); })));
 

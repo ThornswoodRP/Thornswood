@@ -80,8 +80,9 @@
     OPEN   it is open now, over the number if need be. What staff opened keeps
            its hour before the turns count it as one too many.
     SHUT   closed until staff open that one: no clock, no turn, no Open All and
-           no restart opens it, its hold's share goes to the others, and no
-           guild work or rumour sends anybody there.
+           no restart opens it, its place among those active goes to another,
+           a Legend's too (legends.ts), and no guild work or rumour sends
+           anybody there.
 
   Its state is private/dungeon-rest.json, written whole on every change and
   every few minutes while a clock runs, so a restart carries on.
@@ -176,6 +177,8 @@
     }
     return tierPlaceOf[lower(room)] || null;
   }
+  /* A place is called by the first of its rooms, all its tiers' together. */
+  function keyOf(parts) { return [].concat.apply([], parts.map(function (part) { return Object.keys(part); })).sort()[0]; }
   function placeFor(room) {
     room = lower(room);
     if (Object.prototype.hasOwnProperty.call(placeOfRoom, room)) return placeOfRoom[room];
@@ -183,7 +186,7 @@
     if (!parts && e && typeof e.tierOfCell === 'function' && e.tierOfCell(room)) parts = [e.placeOf(room)];
     (parts || []).forEach(function (part) { Object.keys(part).forEach(function (c) { rooms[c] = true; }); });
     if (!Object.keys(rooms).length) { placeOfRoom[room] = null; return null; }
-    var place = { key: Object.keys(rooms).sort()[0], rooms: rooms, parts: parts,
+    var place = { key: keyOf(parts), rooms: rooms, parts: parts,
       plain: !Object.keys(rooms).some(function (c) { return fightersIn(c).length > 0; }) };
     Object.keys(rooms).forEach(function (c) { placeOfRoom[c] = place; });
     return place;
@@ -517,10 +520,15 @@
     }
     return s.active;
   }
-  /* Whether staff shut down a room's dungeon: nobody is sent there (custom-quests.ts, dungeon-rumours.ts). */
+  /*
+    Whether staff shut down a room's dungeon: nobody is sent there
+    (custom-quests.ts, dungeon-rumours.ts). legends.ts asks as it loads, when
+    the placed cast is not read yet, so a place of the tier table is known by
+    its rooms alone and nothing is kept of it here.
+  */
   function isShut(cell) {
-    var place = placeFor(cell);
-    return !!(place && shut[place.key]);
+    var parts = tierPlaceParts(cell), place = parts ? null : placeFor(cell);
+    return shut[parts ? keyOf(parts) : place ? place.key : ''] === true;
   }
   function isShutFor(id) { var room = roomOfFighter(id); return !!room && isShut(room); }
   /* The same for a built dungeon, by its id and its rooms: dungeons.ts opens none that is. */
@@ -692,6 +700,8 @@
     shut[key] = true;
     save(now);
     dlog(key, 'is shut down until staff open it');
+    var l = g.__thornswoodLegends;
+    if (l && l.fillSlots) l.fillSlots();
     return name;
   }
   /*

@@ -109,8 +109,9 @@ or back, and nobody is moved.
 - **Shut Down** closes one until an admin opens that one again. No clock, no
   turn, no Open All and no restart opens it. Another dungeon of its hold has
   its place among the 30, and no guild work or rumour sends anybody there.
-  Work somebody already holds there waits. A Legend that is shut down keeps
-  its place among the ten.
+  Work somebody already holds there waits. A Legend that is shut down gives
+  its place among the ten to the next in the line. Opened again, either is
+  open beside the others.
 - **Close All** closes every one, and none opens for half an hour. Then the
   turns go on. A built one opens again after its own cooldown.
 - **Open All** opens every one that is not shut down, over the 30. After an
@@ -429,6 +430,9 @@ added to the table later waits its turn.
 - **Open.** Its door offers tier 5 as any other tier.
 - **Waiting.** Its door says its way in is sealed, and has no Enter. A
   death there clears nothing.
+- **Shut down.** Staff closed it for now, so the next in the line opens. It
+  is open again when they open it, beside the ten, and the next clear then
+  opens none in its place.
 - **Cleared.** It stays cleared, a restart too. Nothing that fights
   stands up again in its tier 5 rooms, and its chests do not fill again.
   One nobody had opened still pays, so its champions find what it held,
