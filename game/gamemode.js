@@ -80853,6 +80853,19 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   the blow is). mp.onBlow, after the warrior maneuvers, writes
                   blowDamage, the health points that land. What it answers is
                   not read.
+    onSpellHealed A spell gave health back to somebody other than its caster
+                  (fork SpellHealedEvent, #10541): (target, caster, spell,
+                  health given back). It cannot refuse; nothing here hears it.
+    onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
+                  rallies somebody (fork SpellHoldEvent, #10534): (target,
+                  who caused it, which of the five, seconds, the spell,
+                  enchantment or weapon). A handler changes the seconds by
+                  writing the target's spellHoldSeconds; what it answers is
+                  not read. mp.onSpellHold is in the spell holds block.
+    onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
+                  #10535): (holder, caster, spell, how much was stopped, how
+                  much is left). It cannot refuse; mp.onWardHit is in the
+                  spell holds block.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -80880,18 +80893,6 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   everybody else's machine (Overcharge, #2848); it is 1, the
                   game's own, until a handler sets it. A false refuses
                   nothing: the cast was made on the caster's own machine.
-    onSpellHealed What a spell gave back to somebody else (fork
-                  SpellHealedEvent, #10541): the healed, who cast it, the
-                  spell and the health points. It cannot refuse.
-    onSpellHold   A spell is about to hold somebody (fork SpellHoldEvent,
-                  #10534): whom, who cast it, which of frozen, calm, fear,
-                  frenzy and rally, the seconds and the spell. mp.onSpellHold
-                  in the spell holds block writes spellHoldSeconds, how long
-                  it lasts, 0 for not at all. What it answers is not read.
-    onWardHit     A spell came at somebody's ward (fork WardHitEvent, #10535):
-                  who holds it, who cast the spell, the spell, how much the
-                  ward stopped and how much it still can, 0 when it broke. It
-                  cannot refuse.
     onReadBook    Reading a book. A spell tome teaches only under the Mage
                   rules (a spell point, the rank, a spell of the rank below),
                   and mp.onReadBook refuses it otherwise, keeping the tome
