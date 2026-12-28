@@ -380,8 +380,13 @@
     desk.error = '';
     // Chat ordinarily keeps offline presses for later. Never queue an
     // order for a desk the writer may have left before reconnecting.
-    var channel = window.thornswoodNet;
-    if ((channel && channel.state && !channel.state().joined) || !net(line)) {
+    var channel = window.thornswoodNet, sentNow = false;
+    try {
+      if (channel && (!channel.state || channel.state().joined)) {
+        sentNow = window.thornswoodNet.say(line);
+      }
+    } catch (e) { /* the connection closed while sending */ }
+    if (!sentNow) {
       desk.pending = '';
       desk.error = 'Could not reach the server. Check your connection and press Refresh.';
     }

@@ -172,6 +172,16 @@ const fold = (s) => s.replace(/\s+/g, ' ').trim();
       c.net.say(line) === true && c.chat().length === 1 && c.chat()[0].text === line && c.chat()[0].press === true);
 }
 
+{
+  const c = chatPage();
+  const orders = ['/journal desk ask1', '/journal bind j1 req2 oldtoken', '/journal copy 17 req3 oldtoken'];
+  yes('a disconnected writing desk rejects every order immediately', orders.every(line => !c.net.say(line)));
+  c.up();
+  yes('reconnecting cannot spend writing supplies for an old desk press', c.chat().length === 0);
+  yes('a new press reaches the desk exactly once', c.net.say(orders[1]) === true &&
+      c.chat().length === 1 && c.chat()[0].text === orders[1] && c.chat()[0].press === true);
+}
+
 /* --------------------------------------------------------- B: the panels --- */
 /* Each file's calls, by kind. say: a key or a panel button. typed: the chat box. */
 const PANELS = {
@@ -183,6 +193,7 @@ const PANELS = {
   'thornswood-fishing.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
   'thornswood-menu-kit.js': { say: 2 },
+  'thornswood-menu-journal.js': { say: 1 },
   'thornswood-merchant.js': { say: 1 },
   'thornswood-party.js': { say: 1 },
   'thornswood-preserve.js': { say: 1 },

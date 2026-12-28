@@ -114,6 +114,33 @@ function run() {
   yes('a native pack limit is reported before writing or spending anything',
       !full.result.ok && full.result.message.includes('room') &&
       JSON.stringify(rows(author)) === before && !fs.existsSync(dir));
+  // A plugin can occupy a slot even before its BOOK is in that build.
+  const earlier = open(author);
+  const unspent = receipt(author);
+  w.record(record, '');
+  const absent = command(author, 'bind '+j.id+' missing '+earlier.token);
+  yes('a missing BOOK at payment leaves pages private, pack and receipt intact',
+      !absent.result.ok && !absent.token && !fs.existsSync(dir) &&
+      receipt(author) === unspent && JSON.stringify(rows(author)) === before);
+  for (const [type, editorId, flags] of [
+    ['MISC','ThornswoodWrittenBook',0], ['BOOK','OtherBook',0],
+    ['BOOK','ThornswoodWrittenBook',0x20], ['BOOK','ThornswoodWrittenBook',0x800]
+  ]) {
+    w.record(record, type, {editorId, flags});
+    const unusable = open(author);
+    yes('a different or unavailable book cannot issue a binding token '+type+' '+editorId+' '+flags,
+        !unusable.result.ok && !unusable.token);
+  }
+  w.record(record, 'BOOK', {editorId:'ThornswoodWrittenBook'});
+  const saved = JSON.stringify(w.prop(author,'thornswoodSocial'));
+  const nonDestructive = open(author);
+  const soc = social(), readState = soc.read;
+  soc.read = () => null;
+  const unavailable = command(author,'bind '+j.id+' unavailable '+nonDestructive.token);
+  soc.read = readState;
+  yes('an unavailable journal cannot be initialized or bound from the desk',
+      !unavailable.result.ok && !unavailable.token && JSON.stringify(w.prop(author,'thornswoodSocial')) === saved &&
+      !fs.existsSync(dir) && receipt(author) === unspent && JSON.stringify(rows(author)) === before);
   const reserved = open(author);
   yes('a desk request belongs to one character',
       !command(reader,'bind '+j.id+' wrong '+reserved.token).result.ok);
@@ -138,6 +165,9 @@ function run() {
   w.box().__thornswoodPassHeld = pid => pid === 1020;
   yes('a character waiting for the join pass cannot read a book', !read(author,written.name));
   w.box().__thornswoodPassHeld = heldPass;
+  w.record(record, 'BOOK', {editorId:'AnotherBook'});
+  yes('a reused form does not reveal a book by its old number', !read(author,written.name));
+  w.record(record, 'BOOK', {editorId:'ThornswoodWrittenBook'});
   const issued = receipt(author);
   command(author, bind);
   command(author, 'bind '+j.id+' forged '+snap.token);

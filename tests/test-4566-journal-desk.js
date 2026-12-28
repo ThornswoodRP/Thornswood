@@ -128,6 +128,15 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
 }
 {
   const p = menu();
+  const req = p.openDesk();
+  p.receive(req);
+  p.win.thornswoodNet.state = () => ({joined: true});
+  p.win.thornswoodNet.say = () => false;
+  yes('a socket that closes during a press never leaves the desk waiting',
+      p.press('Bind journal') && /connect/i.test(p.popupText()) && p.press('Refresh'));
+}
+{
+  const p = menu();
   p.win.thornswoodNet = null;
   yes('a missing connection never leaves an order in flight',
     p.press('Writing desk') && /could not|couldn.t|not connected/i.test(p.popupText()) && p.press('Refresh') && !p.lines.length);

@@ -131480,10 +131480,20 @@ function questItemBlocked(baseId) {
       return k === 'baseId' || k === 'count' || ((k === 'worn' || k === 'wornLeft') && row[k] === false);
     });
   }
+  function bookBase() {
+    // A slot alone resolves the descriptor even on an older content build.
+    // Check the winning record before reading words or spending materials.
+    var id = mp.getIdFromDesc(BOOK);
+    var found = id && mp.lookupEspmRecordById(id);
+    var record = found && found.record;
+    if (!record || record.type !== 'BOOK' || record.editorId !== 'ThornswoodWrittenBook' ||
+        (record.flags & 0x820)) throw new Error('Written book is unavailable');
+    return id;
+  }
   function pack(actor) {
     var inventory = mp.get(actor, 'inventory');
-    var book = mp.getIdFromDesc(BOOK), paper = mp.getIdFromDesc(PAPER), ink = mp.getIdFromDesc(INK);
-    if (!book || !ink || !paper || mp.validateInventoryTransaction(inventory) !== true) throw new Error('Unknown pack');
+    var book = bookBase(), paper = mp.getIdFromDesc(PAPER), ink = mp.getIdFromDesc(INK);
+    if (!ink || !paper || mp.validateInventoryTransaction(inventory) !== true) throw new Error('Unknown pack');
     var books = new Map(), supplies = { paper: 0, ink: 0 };
     for (var entry of inventory.entries) {
       if (entry.baseId === book) {
@@ -131545,7 +131555,8 @@ function questItemBlocked(baseId) {
     if (!Number.isSafeInteger(sequence)) return fail(WAIT);
     var before = pack(actor), row;
     if (verb === 'bind') {
-      var soc = g.__thornswoodSocial, journal = soc.findJournal(soc.stateOf(actor), id);
+      var soc = g.__thornswoodSocial, saved = soc.read(actor);
+      var journal = saved && soc.findJournal(saved, id);
       if (!journal || preview.editions.get(id) !== edition(journal)) {
         return fail('Check your own saved pages and refresh the desk before binding.');
       }
@@ -131618,7 +131629,9 @@ function questItemBlocked(baseId) {
       for (var held of items.held.values()) {
         view.books.push({id:held.row.id, title:held.row.title, count:held.count});
       }
-      for (var journal of g.__thornswoodSocial.stateOf(actor).journals) {
+      var state = g.__thornswoodSocial.read(actor);
+      if (!state) throw new Error('The journals could not be read');
+      for (var journal of state.journals) {
         snapshot.editions.set(journal.id, edition(journal));
       }
       view.token = crypto.randomBytes(16).toString('hex');
@@ -131633,7 +131646,7 @@ function questItemBlocked(baseId) {
     if (typeof requestId !== 'string' || !REQUEST.test(requestId) || !bookId(name)) return false;
     try {
       if (!owner(actor)) return false;
-      var base = mp.getIdFromDesc(BOOK);
+      var base = bookBase();
       var entry = mp.get(actor, 'inventory').entries.find(function (e) {
         return e.baseId === base && e.name === name && e.count > 0;
       });
