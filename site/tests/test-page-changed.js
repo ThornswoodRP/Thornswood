@@ -58,8 +58,11 @@ for (const name of PAGES) {
   const bySha = {};
   rows.forEach(function (row) { bySha[row.sha256] = row.changed; });
   [false, true].forEach(function (open) {
+    // A Windows checkout serves the page with CRLF line ends and any other
+    // with LF, so both are listed on every machine, not only on the one
+    // whose checkout has them.
     const lf = raw.replace(/\r\n/g, '\n');
-    [raw, lf].forEach(function (text) {
+    [lf, lf.replace(/\n/g, '\r\n')].forEach(function (text) {
       const digest = sha(forMode(text, open));
       const which = open ? 'open' : 'alpha';
       yes(name + ' as served (' + which + ') is listed as ' + day, bySha[digest] === day);
