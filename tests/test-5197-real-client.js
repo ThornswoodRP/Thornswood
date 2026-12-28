@@ -1572,6 +1572,36 @@ foreach ($scan in @(1,23,36)) {
   yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
       door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
       door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
+  // 28 Dec: pictures of the skirt standing, walking and fighting, so the
+  // cause can be named from them as well as from the bone lines.
+  const shotAt = function (n) { return list.findIndex(function (x) { return x.do === 'shot' && x.name === n; }); };
+  const faceFalmer = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.what === 'actor' && o.x.name === 'Falmer'; });
+  yes('  after the spawn the Falmer is faced and pictured standing and walking before the fight watch, and faced again for a picture in the fight after it',
+      sp.length === 1 && faceFalmer.length === 2 && faceFalmer[0].k > sp[0].k &&
+      shotAt('falmer-standing') > faceFalmer[0].k && shotAt('falmer-walking') > shotAt('falmer-standing') &&
+      list.indexOf(ws[1]) > shotAt('falmer-walking') && faceFalmer[1].k > list.indexOf(ws[1]) && shotAt('falmer-fighting') > faceFalmer[1].k &&
+      faceFalmer.every(function (o) { return o.x.task === undefined; }));
+}
+
+// #8589: the gates of Serpent's Bluff Redoubt. In by its door at the first
+// tier with god mode on, E on the wall button for gate 26401 and the altar
+// plate stood on for gate d2815, each gate's open state read after.
+{
+  let sb = [];
+  try { sb = JSON.parse(read(path.join('tests', 'real-client', 'serpents-bluff.json')) || '{}').steps || []; } catch (e) { sb = []; }
+  const at = function (f) { return sb.findIndex(f); };
+  const tp = sb.find(function (x) { return x.do === 'page' && /\/tp serpent's bluff redoubt/.test(x.js); });
+  const button = at(function (x) { return x.do === 'face' && x.ref === '26402:Skyrim.esm' && !x.stay; });
+  const press = at(function (x, k) { return k > button && x.do === 'key' && x.code === 18; });
+  const gateRead = at(function (x, k) { return k > press && x.do === 'refs' && x.refs.indexOf('26401:Skyrim.esm') >= 0; });
+  const plate = at(function (x) { return x.do === 'face' && x.ref === '26460:Skyrim.esm' && Number(x.out) > 0; });
+  const plateRead = at(function (x, k) { return k > plate && x.do === 'refs' && x.refs.indexOf('d2815:Skyrim.esm') >= 0; });
+  yes('serpents-bluff.json goes in by the dungeon panel with god mode on, presses the wall button and stands on the altar plate, and reads each gate after',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf('/tp ') &&
+      sb.some(function (x) { return x.do === 'page' && /ts-dungeon/.test(x.js) && /data-do=\\?"enter/.test(x.js); }) &&
+      button > 0 && press > button && gateRead > press && plate > gateRead && plateRead > plate &&
+      sb.some(function (x, k) { return k < button && x.do === 'refs' && ['26401', '26402', '26460', 'd2815'].every(function (r) { return x.refs.indexOf(r + ':Skyrim.esm') >= 0; }); }) &&
+      sb[sb.length - 1].do === 'end');
 }
 
 // Blows that take no health (#9552, #8592). An actor face step stands before
