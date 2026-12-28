@@ -123,6 +123,27 @@ r = pick([{ status: 'M', path: 'game/data/food.json' }]);
 yes('a change to a file a harness read runs it', runs(r, 'test-food.js') && !runs(r, 'test-list.ps1'));
 r = pick([{ status: 'M', path: 'GAME/Data/Food.json' }]);
 yes('names are compared without case', runs(r, 'test-food.js'));
+// #5348. The runner builds before the traces start. Even an old map with
+// just an open of the untracked output must see each input change.
+{
+  const files = baseFiles.filter(f => f !== 'game/gamemode.js').concat(['game/gamemode/a.ts', 'game/gamemode/order.json']);
+  for (const [status, path] of [['M', 'game/gamemode/a.ts'], ['A', 'game/gamemode/b.ts'], ['D', 'game/gamemode/a.ts'],
+    ['M', 'GAME/Gamemode/order.json'], ['M', 'scripts/dev/gamemode-source.js'], ['M', 'scripts/dev/Build-Gamemode.js']]) {
+    const after = status === 'D' ? files.filter(f => f !== path) : status === 'A' ? files.concat(path) : files;
+    const hit = pick([{ status, path }], { baseFiles: files, headFiles: after });
+    yes(status + ' ' + path + ' runs the built file reader alone among traced checks',
+      !hit.full && runs(hit, 'test-food.js') && !runs(hit, 'test-list.ps1'));
+  }
+  yes('a sibling table is not a gamemode part', !runs(pick([{ status: 'M', path: 'game/gamemode-tables/a.json' }]), 'test-food.js'));
+  yes('changing the shared builder used before every trace forces the whole gate', pick([{ status: 'M', path: 'tests/harness-gamemode.js' }]).full);
+  const folders = { format: 1, commit: BASE, platform: 'windows', listings: 'enumerated', harnesses: {
+    'test-list.ps1': { reads: ['game', 'tests/test-list.ps1'], lists: ['game'] },
+  } };
+  const opts = { map: folders, gate: ['test-list.ps1'], baseFiles: files, headFiles: files };
+  const part = [{ status: 'M', path: 'game/gamemode/a.ts' }];
+  yes('Windows sees the new bundle size in the game listing', runs(pick(part, opts), 'test-list.ps1'));
+  yes('checking file reads alone still ignores folder metadata', !runs(pick(part, { ...opts, restat: false }), 'test-list.ps1'));
+}
 r = pick([{ status: 'A', path: 'package.json' }]);
 yes('adding a file a harness looked for and did not find runs it', runs(r, 'test-food.js'));
 r = pick([{ status: 'A', path: 'scripts/vps/Y.ps1' }]);

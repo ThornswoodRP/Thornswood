@@ -365,6 +365,14 @@ function select(opts) {
   for (const c of changes) {
     const p = lower(c.path);
     touched.add(p);
+    // #5348. The runner builds before tracing individual harnesses. The
+    // map (including a map predating the switch) sees the output, even
+    // when neither git tree contains it. Count it as changed in place.
+    if (p === 'game/gamemode' || p.startsWith('game/gamemode/') ||
+        p === 'scripts/dev/gamemode-source.js' || p === 'scripts/dev/build-gamemode.js') {
+      touched.add('game/gamemode.js');
+      if (!restated.has('game')) { restated.set('game', 'game/gamemode.js'); }
+    }
     if (c.status === 'M') {
       const parent = p.split('/').slice(0, -1).join('/') || '.';
       if (!restated.has(parent)) { restated.set(parent, c.path); }

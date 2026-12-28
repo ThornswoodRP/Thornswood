@@ -1,0 +1,107 @@
+// node tests/test-5348-harness-build.js
+// #5348. A clean checkout has only the ordered parts. The selected
+// harnesses must share one checked build, even in an incremental checkout.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const cp = require('node:child_process');
+const exec = require('node:util').promisify(cp.execFile);
+const source = require('../scripts/dev/gamemode-source.js');
+const dev = path.resolve(__dirname, '../scripts/dev');
+const helper = path.join(__dirname, 'harness-gamemode.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), '5348 harness '));
+const root = path.join(tmp, 'checkout');
+const parts = path.join(root, 'game/gamemode');
+const compiler = path.join(root, 'scripts/dev/gamemode-source.js');
+const output = source.builtPath(parts);
+const order = path.join(parts, 'order.json');
+const tests = path.join(root, 'tests');
+const names = ['test-first.js', 'test-second.js'];
+function run(...args) {
+  const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', path.join(dev, 'Nightly-Harnesses.ps1'),
+    '-Root', root, '-OutDir', path.join(tmp, 'out'), '-Throttle', '2', ...args], { encoding: 'utf8' });
+  if (r.error) throw r.error;
+  return { status: r.status, log: r.stdout + r.stderr };
+}
+function prepare() {
+  const log = cp.execFileSync(process.execPath, [helper, root], { encoding: 'utf8' });
+  assert.equal(fs.readFileSync(output, 'utf8'), source.build(parts));
+  return key(log);
+}
+function key(log) {
+  const found = [...log.matchAll(/Harness gamemode ([a-f0-9]{64})/g)];
+  assert.equal(found.length, 1, log);
+  return found[0][1];
+}
+async function check() {
+  for (const dir of [parts, tests, path.dirname(compiler)]) fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(path.join(dev, 'gamemode-source.js'), compiler);
+  fs.writeFileSync(order, JSON.stringify({ parts: ['a.ts', 'b.ts'] }));
+  fs.writeFileSync(path.join(parts, 'a.ts'), 'const a: number = 1;\n');
+  fs.writeFileSync(path.join(parts, 'b.ts'), 'const b: number = 2;\n');
+  for (const name of names) {
+    fs.writeFileSync(path.join(tests, name), [
+      "const fs = require('fs');",
+      "fs.writeFileSync(__filename + '.saw', fs.readFileSync('game/gamemode.js'));",
+    ].join('\n'));
+  }
+  const first = run('-Only', names.join(','));
+  assert.equal(first.status, 0, first.log);
+  const original = key(first.log);
+  for (const name of names) {
+    const seen = path.join(tests, name + '.saw');
+    assert.equal(fs.readFileSync(seen, 'utf8'), source.build(parts));
+    fs.unlinkSync(seen);
+  }
+  console.log('PASS  one build before the two selected readers start');
+  fs.utimesSync(output, 900000000, 900000000);
+  const before = fs.statSync(output).mtimeMs;
+  assert.equal(prepare(), original);
+  assert.equal(fs.statSync(output).mtimeMs, before);
+  fs.writeFileSync(output, 'X'.repeat(fs.statSync(output).size));
+  fs.utimesSync(output, 900000000, 900000000);
+  assert.equal(prepare(), original);
+  console.log('PASS  untouched good output, replaced wrong bytes of the same size and time');
+  fs.writeFileSync(path.join(parts, 'a.ts'), 'const a: number = 3;\n');
+  const edited = prepare();
+  assert.notEqual(edited, original);
+  fs.writeFileSync(order, JSON.stringify({ parts: ['b.ts', 'a.ts'] }));
+  const reordered = prepare();
+  assert.notEqual(reordered, edited);
+  fs.appendFileSync(compiler, '\n// next compiler version\n');
+  assert.notEqual(prepare(), reordered);
+  console.log('PASS  exact source, order and builder changes have separate build keys');
+  fs.unlinkSync(output);
+  const writers = await Promise.all([1, 2].map(() => exec(process.execPath, [helper, root])));
+  assert.equal(key(writers[0].stdout), key(writers[1].stdout));
+  const good = source.build(parts);
+  assert.equal(fs.readFileSync(output, 'utf8'), good);
+  console.log('PASS  two concurrent publishers agree on the complete file');
+  // Change a part while the builder is running. It must not publish that
+  // result under the key measured at the start.
+  fs.appendFileSync(compiler, [
+    'const original = module.exports.build;',
+    'module.exports.build = dir => {',
+    '  const bytes = original(dir);',
+    "  fs.appendFileSync(path.join(dir, 'a.ts'), '// changed while building\\n');",
+    '  return bytes;',
+    '};',
+  ].join('\n'));
+  fs.writeFileSync(path.join(parts, 'a.ts'), 'const a: number = 4;\n');
+  const race = cp.spawnSync(process.execPath, [helper, root], { encoding: 'utf8' });
+  assert.equal(race.status, 1);
+  assert.match(race.stderr, /sources changed during the harness build/);
+  assert.equal(fs.readFileSync(output, 'utf8'), good);
+  console.log('PASS  concurrent source edits stop publication');
+  fs.copyFileSync(path.join(dev, 'gamemode-source.js'), compiler);
+  fs.unlinkSync(path.join(parts, 'a.ts'));
+  const broken = run('-Unjudged', names.join(','));
+  assert.equal(broken.status, 1, broken.log);
+  assert.match(broken.log, /listed but not there: a\.ts/);
+  assert.deepEqual(fs.readdirSync(tests).sort(), names);
+  assert.deepEqual(fs.readdirSync(path.dirname(output)).sort(), ['gamemode', 'gamemode.js']);
+  console.log('PASS  an incomplete source stops even an unjudged run before it reads a stale bundle');
+}
+check().finally(() => fs.rmSync(tmp, { recursive: true, force: true }));
