@@ -350,8 +350,19 @@ function world(opts) {
   }
   const gameClock = realmClock(function () { return clock; });
 
+  // Only readers of w.SRC need a file. Keep it in this world's temporary
+  // folder, so the bytes match the boot even if another build runs later.
+  let worldSource = SRC;
   const w = {
-    dir: dir, SRC: SRC,
+    dir: dir,
+    get SRC() {
+      if (!worldSource) {
+        const file = path.join(dir, 'gamemode.js');
+        fs.writeFileSync(file, builtText, { flag: 'wx' });
+        worldSource = file;
+      }
+      return worldSource;
+    },
     faults: [],      // what the engine would refuse or log as an error
     unmodeled: {},   // engine methods and Papyrus calls this does not model, with counts
     missing: {},     // names asked of the server object that the engine does not have, with counts

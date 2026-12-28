@@ -53,15 +53,21 @@ for (const stale of [false, true]) {
     delete process.env.GM;
     try {
       const w = standIn.world(opts);
+      let source;
       try {
         assert.ok(w.boot(), w.loadError());
         assert.deepEqual(w.logged(/^loaded/), ['loaded 42']);
+        source = w.SRC;
+        assert.equal(source, path.join(w.dir, 'gamemode.js'));
+        assert.match(fs.readFileSync(w.SRC, 'utf8'), /"mark":\s*"current"/);
       } finally { w.done(); }
+      assert.equal(fs.existsSync(source), false);
       assert.equal(stale ? fs.readFileSync(joined, 'utf8') : fs.existsSync(joined), stale ? before : false);
       if (stale) {
         const fixtureWorld = standIn.world({ ...opts, gm: joined });
         try {
           assert.ok(fixtureWorld.boot(), fixtureWorld.loadError());
+          assert.equal(fixtureWorld.SRC, joined);
           assert.deepEqual(fixtureWorld.logged(/^loaded/), ['loaded 3']);
         } finally { fixtureWorld.done(); }
       }
