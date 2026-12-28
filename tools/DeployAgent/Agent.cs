@@ -430,7 +430,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
                 ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
-                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(swapLine, l, c))
+                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, l, c))
                 : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
@@ -456,11 +456,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
 
     /// <summary>The one-time swap of a forgotten plugin's items in the saves
     /// (#9569), run by the gate while the Deployment has the server stopped:
-    /// "" when it is done, otherwise why not, which puts the old files back.</summary>
-    async Task<string> SwapSaves(string line, Action<string> logf, CancellationToken ct)
+    /// "" when it is done, otherwise why not, which puts the old files back.
+    /// The run is the gate's and goes on without this agent, so the swap's
+    /// note says it has begun until the gate has answered (#9605).</summary>
+    async Task<string> SwapSaves(Server srv, string line, Action<string> logf, CancellationToken ct)
     {
         logf("the saves first: " + line);
-        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), logf, ct);
+        var unsaid = srv.SavesBegin(line);
+        if (unsaid != "") return "the saves were not swapped: " + unsaid;
+        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), l => { srv.SavesHeard(l, logf); logf(l); }, ct);
+        if (run.Ended) srv.SavesEnded(logf);
         if (!run.Taken) return "the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line");
         if (run.Code != 0) return "the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason");
         if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return "the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE";

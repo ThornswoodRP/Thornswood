@@ -312,6 +312,61 @@ public sealed class Server(EnvConfig env, HttpClient http)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"{SwapNote.Name} could not be removed: {e.Message}"; }
     }
 
+    /// <summary>The gate's record of its runs (GateLog). A test names its own.</summary>
+    public string GateRecord { get; set; } = GateLog.Default;
+
+    static readonly Regex GateRunId = new(@"^\s*gate: gate run (\d{8}-\d{6}-[0-9a-f]+): ");
+
+    /// <summary>Writes in the note that the gate is about to be asked to swap
+    /// items in the saves. "" when it is written; without it the gate is not
+    /// asked.</summary>
+    public string SavesBegin(string line)
+    {
+        if (env.Approved) return "";
+        try
+        {
+            var note = SwapNote.Read(Root) ?? throw new InvalidDataException("there is no " + SwapNote.Name);
+            (note with { Saves = new(line, DateTime.UtcNow.ToString(GateLog.When, System.Globalization.CultureInfo.InvariantCulture), false, "") }).Write(Root);
+            return "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return "that the saves are being swapped could not be written down: " + e.Message; }
+    }
+
+    /// <summary>Keeps what the gate says of that run before the verb's own
+    /// lines: that it waits its turn, and its id.</summary>
+    public void SavesHeard(string said, Action<string> log)
+    {
+        var id = GateRunId.Match(said);
+        var waits = said.StartsWith("  gate: waits its turn: ", StringComparison.Ordinal);
+        if (id.Success || waits) SavesNote(s => s.Run != "" ? s : s with { Waited = s.Waited || waits, Run = id.Success ? id.Groups[1].Value : "" }, log);
+    }
+
+    /// <summary>The gate answered, so nothing of that run goes on.</summary>
+    public void SavesEnded(Action<string> log) => SavesNote(_ => null, log);
+
+    // Not written, the note says less than is known, and what decides is the
+    // gate's record, so the server is never started on a guess.
+    void SavesNote(Func<SwapNote.SaveSwap, SwapNote.SaveSwap?> change, Action<string> log)
+    {
+        if (env.Approved) return;
+        try { if (SwapNote.Read(Root) is { Saves: { } s } note) (note with { Saves = change(s) }).Write(Root); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { log($"what the gate said of the save swap could not be written in {SwapNote.Name}: {e.Message}"); }
+    }
+
+    /// <summary>"" when no swap of the saves can still be running; otherwise
+    /// why that cannot be said. The watchdog is then held back for as long as
+    /// it can be, since a server started now could write the same saves.</summary>
+    string SavesOpen(string who, Action<string> log)
+    {
+        if (env.Approved) return "";
+        string open;
+        try { open = SwapNote.Read(Root)?.Saves is { } s ? GateLog.NotEnded(GateRecord, s.Line, s.BegunUtc, s.Waited, s.Run) : ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { open = e.Message; }
+        if (open == "") return "";
+        Hold.Set(env.Watch, env.Task, "the gate may still be swapping items in the saves", who, 120, log);
+        return "the saves may still be being swapped, so the server stays stopped: " + open;
+    }
+
     /// <summary>Finishes a swap or reload that did not end, from its note: the
     /// server stopped, every old file back, and the old server started and
     /// asked. "" when there was nothing to finish or it is finished; otherwise
@@ -331,6 +386,9 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { note = SwapNote.Read(Root); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return e.Message; }
         if (note == null) return "";
+        // Before anything is moved or started: that run reads this folder.
+        var open = SavesOpen(who, log);
+        if (open != "") return open;
         if (note.Overtaken(Root))
         {
             log($"the swap that kept its old files in {note.Prev} did not end, and another was made since, so its files stay");
@@ -512,6 +570,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
         async Task<Outcome> SwapUnderHold(CancellationToken ct)
         {
+        var keepHold = false;
         Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
         try
         {
@@ -607,6 +666,15 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
             // The way back: stop what was started, the new files out, the old ones in, and the old server started.
             log(why);
+            // Not while the gate may still be writing the saves (#9605): the
+            // note stays, and the put-back is finished from it.
+            var open = beforeStart == null ? "" : SavesOpen(who, log);
+            if (open != "")
+            {
+                keepHold = true;
+                log(open);
+                return new Outcome("error", $"the saves may still be being swapped, so the server stays stopped; {FinishesLater}", Prev: prevName);
+            }
             log("putting the previous server build back");
             var clean = StopServer(port, log) == "";
             for (int i = want.Count + stale.Count - 1; i >= 0; i--)
@@ -656,7 +724,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             }
             return new Outcome("error", Trim(why) + $"; putting the old build back did not take either: what it replaced is in {prevName}, and {(env.Approved ? "dev needs Publish-Server -PutBack" : FinishesLater)}", Prev: prevName);
         }
-        finally { Hold.Clear(env.Watch, env.Task, log); }
+        finally { if (!keepHold) Hold.Clear(env.Watch, env.Task, log); }
         }
     }
 

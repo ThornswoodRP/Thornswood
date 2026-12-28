@@ -339,6 +339,13 @@ finished, the next Deployment says **error** and why, and nothing goes in. A
 `.prev-` or `.undone-` folder with a later stamp means somebody put files in
 by hand since, and then the note is dropped and those files stay.
 
+The one-time swap of items in the saves (step 5) is the gate's run and goes
+on when the agent ends, so the note also says that it was asked for, until
+the gate has answered. With no answer, nothing is put back and the server
+stays stopped, the watchdog held back for up to two hours, until the gate's
+own record (`C:\Thornswood-Gate\log\gate.log`) says that run has ended or
+never began. When the record does not say, the next Deployment says so.
+
 The live server gets no note: finishing restarts the server, and there that
 is Patrick's to say.
 

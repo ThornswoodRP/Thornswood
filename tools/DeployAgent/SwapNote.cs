@@ -15,8 +15,14 @@ namespace Thornswood.DeployAgent;
 /// already, and a file that was not there before has to go. PutBack can
 /// therefore be cut short and run again. Port is the server's own, since its
 /// settings can be one of the files that moved.</summary>
-public sealed record SwapNote(string Prev, string Stage, int Port, List<SwapNote.Item> Items)
+public sealed record SwapNote(string Prev, string Stage, int Port, List<SwapNote.Item> Items, SwapNote.SaveSwap? Saves = null)
 {
+    /// <summary>A swap of items in the saves (#9569) the gate was asked for
+    /// and has not answered: the line, when it was asked, whether the gate
+    /// said it waits its turn, and the id the gate gave the run ("" until it
+    /// did). It is the gate's run, so it goes on when the agent ends.</summary>
+    public sealed record SaveSwap(string Line, string BegunUtc, bool Waited, string Run);
+
     /// <summary>One file or folder of the swap: its place under the server's
     /// folder, its place under Prev, and whether it was there before.</summary>
     public sealed record Item(string At, string Kept, bool Had);
@@ -52,6 +58,7 @@ public sealed record SwapNote(string Prev, string Stage, int Port, List<SwapNote
     void Check(string root)
     {
         if (Port <= 0) throw new InvalidDataException($"{Name} names no port");
+        if (Saves != null && (string.IsNullOrEmpty(Saves.Line) || string.IsNullOrEmpty(Saves.BegunUtc) || Saves.Run == null)) throw new InvalidDataException($"{Name} does not say which swap of the saves was asked for");
         if (!Prev.StartsWith(".prev-", StringComparison.Ordinal)) throw new InvalidDataException($"{Name} names {Prev}, which is not a folder a swap keeps");
         foreach (var p in Items.SelectMany(i => new[] { i.At, Path.Join(Prev, i.Kept) }).Append(Prev).Append(Stage))
             if (!Inside(root, p)) throw new InvalidDataException($"{Name} names {p}, which is not in the server's folder");

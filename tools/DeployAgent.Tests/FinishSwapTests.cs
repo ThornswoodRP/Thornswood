@@ -100,6 +100,108 @@ public sealed partial class AgentTests
         RunsTheOldBuild(s, oldRec);
     }
 
+    // ---- the agent ending while the gate swaps items in the saves (#9569) ----
+
+    /// <summary>A gate that says these lines and then has the agent end.</summary>
+    sealed class GateTheAgentEndsIn(params string[] says) : IGate
+    {
+        public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
+        {
+            foreach (var l in says) log("  gate: " + l);
+            throw new AgentEnded();
+        }
+    }
+
+    const string SaveRun = "20261228-180000-abc123";
+    static string Hold9605(Server srv) => Hold.FileFor(srv.Env.Watch, srv.Env.Task);
+
+    /// <summary>Dev with a Release that swaps items in the saves, and the
+    /// gate's record, empty, at a place of the test's own.</summary>
+    (Agent a, FakeGitHub gh, FakeServer s, Server srv, long id) WithSaveSwap(IGate gate)
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var srv = made!;
+        srv.GateRecord = Path.Join(Temp(), "gate.log");
+        File.WriteAllText(srv.GateRecord, "");
+        a.Gate = gate;
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
+        BotRelease(gh, "build-57", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        return (a, gh, s, srv, gh.AddDeployment("Dev", Commit, "{\"release\":\"build-57\"}"));
+    }
+
+    static void GateWrites(Server srv, params string[] lines) =>
+        File.AppendAllText(srv.GateRecord, string.Concat(lines.Select(l => DateTime.UtcNow.ToString(GateLog.When) + " " + l + "\r\n")));
+
+    [Theory]
+    [InlineData("still going", false)]
+    [InlineData("ended", true)]
+    [InlineData("no record", false)]
+    [InlineData("a record that does not name it", false)]
+    [InlineData("ended, its id never heard", true)]
+    [InlineData("still going, its id never heard", false)]
+    [InlineData("an older run of the same line ended", false)]
+    [InlineData("in line, and passed over", true)]
+    [InlineData("in line still", false)]
+    public async Task TheServerIsStartedOnlyOnceTheSaveSwapHasEnded(string how, bool starts)
+    {
+        var begins = $"START {SaveRun} [{SwapLine}]";
+        var ends = $"END {SaveRun} 0 main {Commit} 60s, the caller went away before the end";
+        var (a, _, s, srv, _) = WithSaveSwap(new GateTheAgentEndsIn(
+            how.StartsWith("in line") ? ["waits its turn: the gate runs Build-Content"] : how.EndsWith("never heard") || how.StartsWith("an older") ? [] : [$"gate run {SaveRun}: {SwapLine}"]));
+        if (how.StartsWith("an older")) File.WriteAllText(srv.GateRecord, $"2026-12-01T00:00:00Z {begins}\r\n2026-12-01T00:01:00Z {ends}\r\n");
+        await Assert.ThrowsAsync<AgentEnded>(() => a.Pass("dev", default));
+        if (how.StartsWith("still going") || how.StartsWith("ended")) GateWrites(srv, begins);
+        if (how.StartsWith("ended")) GateWrites(srv, ends);
+        if (how == "no record") File.Delete(srv.GateRecord);
+        if (how == "in line, and passed over") GateWrites(srv, "GONE a caller went away while it waited its turn; nothing was run for it");
+        var ctl = (FakeControl)srv.Control;
+        var before = ctl.Starts;
+        await a.Start(default);
+        Assert.Equal(starts, s.Running);
+        Assert.Equal(starts ? before + 1 : before, ctl.Starts);
+        Assert.Equal(!starts, Noted(s));
+        // Held back too, so the watchdog does not start it either.
+        Assert.Equal(!starts, File.Exists(Hold9605(srv)));
+        Assert.Equal(starts ? "// old gamemode\r\n" : "// new gamemode\n", s.Read("gamemode.js"));
+        if (starts) return;
+        Assert.Contains(said, l => l.Contains("the saves may still be being swapped"));
+    }
+
+    [Fact]
+    public async Task ASaveSwapStillGoingHoldsTheNextReleaseUntilItEnds()
+    {
+        var (a, gh, s, srv, _) = WithSaveSwap(new GateTheAgentEndsIn($"gate run {SaveRun}: {SwapLine}"));
+        await Assert.ThrowsAsync<AgentEnded>(() => a.Pass("dev", default));
+        GateWrites(srv, $"START {SaveRun} [{SwapLine}]");
+        GamemodeRelease(gh, "build-58", "// after it\n");
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-58\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.False(s.Running);
+        GateWrites(srv, $"END {SaveRun} 1 main {Commit} 60s");
+        await a.Start(default);
+        Assert.True(s.Running);
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.False(Noted(s));
+        Assert.False(File.Exists(Hold9605(srv)));
+    }
+
+    /// <summary>The gate went away mid-run with the agent still there: what it
+    /// started may still run, so the put-back waits for the record as well.</summary>
+    [Fact]
+    public async Task AGateThatGoesAwayDuringTheSaveSwapLeavesTheServerStopped()
+    {
+        var gate = new FakeGate();
+        gate.Answers[SwapLine] = new GateRun(65, [$"gate run {SaveRun}: {SwapLine}", "the gate broker went away before it said how the verb ended"], Ended: false);
+        var (a, gh, s, srv, id) = WithSaveSwap(gate);
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Equal(0, ((FakeControl)srv.Control).Starts);
+        Assert.False(s.Running);
+        Assert.True(Noted(s));
+        Assert.True(File.Exists(Hold9605(srv)));
+    }
+
     [Fact]
     public async Task AReloadTheAgentEndedInIsPutBackWithARestart()
     {
