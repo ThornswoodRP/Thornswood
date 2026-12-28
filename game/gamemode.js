@@ -56456,8 +56456,9 @@ module.exports = {
     of the drop box. Deleting one takes its words out of the register.
 
     The social view carries letters: { list, open }. list is every one, newest
-    first: { id, from, by, at, parcel }, by being the courier's name, or ''
-    for one collected at a drop box, and parcel what came with it, or ''. open
+    first: { id, from, by, at, parcel }, by being the courier's name, "a
+    stranger" while the reader does not know it (#7476), or '' for one
+    collected at a drop box, and parcel what came with it, or ''. open
     is the one being read, { id, text }, so no words are sent until they are
     asked for. /board letter <id> opens one, with no id it closes, and
     /board forget <id> deletes one. Nobody types either.
@@ -56474,7 +56475,8 @@ module.exports = {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '', at: n.delivered,
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
       });
@@ -56488,9 +56490,14 @@ module.exports = {
     var at = String(id).split(':');
     return notices[at[0]][Number(at[1]) - 1];
   }
-  function lettersView(profileId) {
+  function lettersView(profileId, actorId) {
     var id = letterReads[profileId], n = id ? letterKept(profileId, id) : null;
-    return { list: lettersOf(profileId), open: n ? { id: id, text: n.text } : null };
+    var soc = g.__thornswoodSocial;
+    var list = lettersOf(profileId).map(function (l) {
+      return { id: l.id, from: l.from, at: l.at, parcel: l.parcel,
+               by: l.byPid && !(soc && soc.knowsProfile && soc.knowsProfile(actorId, l.byPid)) ? 'a stranger' : l.by };
+    });
+    return { list: list, open: n ? { id: id, text: n.text } : null };
   }
   function letterCmd(verb, id, actorId, profileId, toProfile) {
     var n = id ? letterKept(profileId, id) : null;
@@ -58704,7 +58711,7 @@ module.exports = {
     out: the stack is the one its notice holds, which landParcel took off the
     sender's pack. Answers the courier's line.
   */
-  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier) {
+  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, seen) {
     var c = null;
     for (var i = 0; i < parcels.length && !c; i++) {
       if (!parcelBusy(parcels[i].hold, parcels[i].at, parcels[i].n)) { c = parcels[i]; }
@@ -58721,7 +58728,7 @@ module.exports = {
       entries.push(give);
       return { entries: entries, taken: [] };
     }, 'parcel-hand', { hold: c.hold, at: c.at, stamp: c.n.at, courier: profileId, courierName: courier,
-                       toPid: theirPid, toName: theirName });
+                       courierIs: seen.first, courierBy: seen.mid, toPid: theirPid, toName: theirName });
     if (r.why) {
       plog('a parcel from', c.n.name, 'could not go into', theirName + '\'s pack:', r.why);
       return 'The parcel could not go into ' + theirName + '\'s pack just now. You still have it.';
@@ -58746,7 +58753,7 @@ module.exports = {
     var right = !!n && !!n.parcel && typeof n.parcel === 'object' && Number(n.at) === Number(d.stamp);
     if (!landed) {
       return 'The parcel ' + (right ? 'from ' + n.name + ' ' : '') + 'did not go into your pack. ' +
-             d.courierName + ' still has it.';
+             d.courierIs + ' still has it.';
     }
     if (!right || n.delivered) {
       plog('a parcel went into', d.toName + '\'s pack and its notice is not on', d.hold + '\'s board as it was:', d.at + 1);
@@ -58767,7 +58774,7 @@ module.exports = {
       n.owedFor = 'carried';
     }
     plog(d.courierName, 'handed', d.toName, 'a parcel from', n.name, 'off the board in', d.hold + ':', count, what);
-    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierName + '. ' +
+    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierBy + '. ' +
            (count > 1 ? count + ' ' : '') + what + ' is in your pack.' + (n.text ? ' With it:\n' + n.text : '');
   }
 
@@ -58812,7 +58819,7 @@ module.exports = {
       return true;
     }
     var soc = g.__thornswoodSocial;
-    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf) {
+    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf || !soc.nameInLine) {
       toProfile(profileId, 'That is not running on this server.');
       return true;
     }
@@ -58843,12 +58850,14 @@ module.exports = {
     }
     if (!mine.length) {
       // Their name only if the courier knows it (#7476): a refusal is not a way to learn a stranger's.
-      var seen = soc.nameInLine ? soc.nameInLine(actorId, them, true) : 'They';
-      toProfile(profileId, seen + (seen === 'They' ? ' are' : ' is') + ' not who it is for. What you carry is for ' +
+      var seen = soc.nameInLine(actorId, them, true);
+      toProfile(profileId, seen + ' is not who it is for. What you carry is for ' +
                 fors.join(', ') + '. Nothing was handed over.');
       return true;
     }
     var courier = soc.nameOfPerson(actorId);
+    // What the one handed it reads the courier as: their name only if they know it (#7476).
+    var courierSeen = { first: soc.nameInLine(them, actorId, true), mid: soc.nameInLine(them, actorId, false) };
     var paid = 0;
     var handed = 0;
     var parcels = [];
@@ -58868,14 +58877,14 @@ module.exports = {
       handed++;
       plog(courier, 'handed', theirName, 'a letter from', c.n.name, 'off the board in', c.hold,
            'and was paid', got);
-      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courier + ':\n' + c.n.text);
+      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courierSeen.mid + ':\n' + c.n.text);
     }
     if (handed) {
       toProfile(profileId, 'You hand ' + theirName + (handed === 1 ? ' the letter. ' : ' ' + handed +
                 ' letters. ') + paid + ' gold is yours.');
     }
     if (parcels.length) {
-      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier));
+      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, courierSeen));
     }
     if (handed || parcels.length) {
       refreshPanel(actorId);
@@ -112032,7 +112041,7 @@ module.exports = {
       // The letters they were handed, for the inbox: lettersView in the property block.
       letters: (function () {
         var prop = g.__thornswoodProperty;
-        return prop && prop.lettersView ? prop.lettersView(mine) : null;
+        return prop && prop.lettersView ? prop.lettersView(mine, actorId) : null;
       })()
     };
   }
