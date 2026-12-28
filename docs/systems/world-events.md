@@ -87,6 +87,9 @@ from `game/data/building-holds.json`:
   again.
 - While a city is held, its door in the creation cellar is shut and says so,
   and nobody new arrives there.
+- Nobody wakes in a held city either. A death in its hold wakes at the nearest
+  temple or Hall of the Dead in a city that is free, and `/stuck` picks its
+  temple the same way ([Death](death.md#the-temple)).
 - A member killed lies its body time and is then gone until the event is
   switched off and on again.
 - Switched off, every member is taken out of the world, and its buildings and

@@ -84,6 +84,7 @@ const STUCK = slice('// ==== thornswood stuck ====', '// ==== end thornswood stu
 const STAFF = slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====');
 const PLACE_ACTORS = slice('\nfunction placeActors(', '\n  return { made: made, why: why };\n}');
 const HOLD_OF_CELL = slice('\nfunction holdOfCell(', '\n}');
+const HELD_TOWN = slice('\nfunction heldTown(', '\n}');
 const DATA = constLine('DATA');
 const BUILDING_NAME = constLine('BUILDING_NAME');
 yes('the chat command block is in gamemode.js', !!COMMANDS);
@@ -215,7 +216,7 @@ function load() {
       return { actorId: 0, why: 'Nobody here by that name.' };
     }
   };
-  vm.runInContext(PLACE_ACTORS + '\n' + HOLD_OF_CELL + '\n' +
+  vm.runInContext(PLACE_ACTORS + '\n' + HOLD_OF_CELL + '\n' + HELD_TOWN + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
 '\n' + STUCK + '\n' + require('./fixtures/character-number-source')(src) + '\n' + STAFF, box, { filename: 'gamemode.js (commands, stuck and staff)' });
   w.box = box;
