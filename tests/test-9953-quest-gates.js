@@ -29,8 +29,8 @@ const policy = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-
 assert.deepEqual(policy.questGates, { enabled: true });
 console.log('PASS the policy has it on');
 
-const manifest = { questGates: { disabled: ['a5e6a:Skyrim.esm'], enabled: ['c6bad:Skyrim.esm'] } };
+const manifest = { questGates: { disabled: ['a5e6a:Skyrim.esm'], enabled: ['c6bad:Skyrim.esm'], changed: ['1ed31:Skyrim.esm'] } };
 for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(manifest)]) {
-  assert.deepEqual([...refs].sort(), ['a5e6a:Skyrim.esm', 'c6bad:Skyrim.esm']);
+  assert.deepEqual([...refs].sort(), ['1ed31:Skyrim.esm', 'a5e6a:Skyrim.esm', 'c6bad:Skyrim.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count them');

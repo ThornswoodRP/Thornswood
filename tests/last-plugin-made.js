@@ -101,7 +101,7 @@ function doorReferenceOverrides(manifest) {
   return new Set(['gatesUnlocked', 'riftwealdUnlocked', 'claimableDoorsUnlocked',
     'authoredDoorsUnlocked', 'authoredDoorsDirectActivation'].flatMap(key => manifest[key] || [])
     .concat(...['cisternPassage', 'kolbjornDig', 'keptSwitchOffs', 'questGates', 'unusedDoors'].flatMap(key =>
-      ['enabled', 'disabled', 'untied', 'stair'].map(how => manifest[key]?.[how] || []))));
+      ['enabled', 'disabled', 'changed', 'untied', 'stair'].map(how => manifest[key]?.[how] || []))));
 }
 
 function declaredReferenceEdits(manifest) {

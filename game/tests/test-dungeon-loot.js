@@ -213,7 +213,7 @@ if (block) {
   yes('Haemar’s Cavern and Haemar’s Shame share Tier 1',
       api.tierOf('15268:Skyrim.esm') === 1 && api.tierOf('216bb:Skyrim.esm') === 1);
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
-  yes('Temple of Miraak is tier 4', api.tierOf('142f0:Dragonborn.esm') === 4);
+  yes('Gyldenhul Barrow is tier 4', api.tierOf('142f6:Dragonborn.esm') === 4);
   yes('a town temple is not a dungeon', api.tierOf('165a7:Skyrim.esm') === 0);
   // #8100, #8101: the places with a pick of tiers pay by the tier table.
   yes('a place with a pick of tiers is its lowest tier as Skyrim has it (Kilkreath Ruins, 3 on the old list)',
@@ -516,7 +516,7 @@ if (block) {
     yes('#8105 the tier 3 copy\'s chest does not wait for the tier 2 copy\'s boss', !!other.onChest(1, 0x2603));
   }
 
-  bossRig.putActor(3, '142f0:Dragonborn.esm');
+  bossRig.putActor(3, '142f6:Dragonborn.esm');
   bossRig.putChest(0x2003, 'DLC2TreasRieklingChestBoss');
   const boss4 = bossRig.onChest(3, 0x2003);
   yes('#8854 a boss chest in a tier 4 place pays the tier 4 end pile',
@@ -585,7 +585,7 @@ if (block) {
   yes('an ordinary chest on the same rolls pays neither', !special(unluckyRig.onChest(1, 0x2101)));
 
   const luckyRig = rig(function () { return 0; });
-  luckyRig.putActor(3, '142f0:Dragonborn.esm');
+  luckyRig.putActor(3, '142f6:Dragonborn.esm');
   luckyRig.putChest(0x2200, 'TreasDraugrChestBoss');
   luckyRig.putChest(0x2201, 'TreasureChestLarge');
   const fromFour = luckyRig.onChest(3, 0x2200);
@@ -752,7 +752,7 @@ if (block) {
   const back = id => api.store(id).relootTime;
   yes('a pool set off in a dungeon waits for its dungeon to open again, in every tier',
     setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === undefined &&
-    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === undefined);
+    setOff(0x501, '142f6:Dragonborn.esm', 0) === true && back(0x501) === undefined);
   yes('one in a room that is no dungeon comes back after 30 minutes',
     setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
   api.box.__thornswoodDungeonRest.putsBack = () => true;
@@ -760,7 +760,7 @@ if (block) {
   api.store(0x10ea9e).baseDesc = '10db60:Skyrim.esm';
   yes('the ore vein in Chillwind Depths rests for its own iron clock, in a dungeon too',
     api.onDestructionStage(0x10ea9e, 0) && back(0x10ea9e) === 15 * 60);
-  api.putActor(0x504, '142f0:Dragonborn.esm');
+  api.putActor(0x504, '142f6:Dragonborn.esm');
   yes('a later stage is not timed again (the engine asks for the reloot once)',
     api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);
   const after = src.slice(b);

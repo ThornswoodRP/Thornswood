@@ -182,6 +182,14 @@ it for the sealed door before it (taken out, as above), so nobody could get
 in. The door is switched on, its lock and its enable parent taken off.
 outside() gives it with the things taken out.
 
+WHERE A PLACE ENDS (#10508). A place's rooms are every room its doors join, so
+a dungeon under a city brought the city with it: Nchuand-Zel opens into
+Markarth's Understone Keep, and Potema's Catacombs into Solitude's Temple of
+the Divines. A place names in endsAt each such room, with why, and the place
+stops at the door to it. That room is outside the place: its door in is a way
+in like any other, and a copy's door out leads to the one room Skyrim has. A
+room named that no door of the place leads to stops the build.
+
 A PLACED PROJECTILE IS LEFT OUT (#10157). Skyrim places its rune traps as
 projectiles that already lie there (PGRE), and this plugin's ran as soon as
 somebody came into the world, wherever they stood, before their cell was
@@ -194,6 +202,12 @@ copy moves, and a copied thing that names one stops the build. Placed hazards
 wait for their cell like everything else, so they are copied.
 Check-PluginClean.py, which every build of our plugins runs, refuses a plugin
 that places a projectile and is no master file.
+
+A MAP MARKER IS LEFT OUT (#10508). A worldspace room may hold its place's mark
+on the map (Hag's End's stands in Deepwood Redoubt's vale). The place has one
+mark, Skyrim's, and a copy's would be a second one on the same spot, found by
+everybody who walks past it in that tier. So its id stays its own and empty
+too, and a copied thing that names it stops the build.
 
 WHAT A PLACE IS GIVEN (#10368). A tier could only copy or swap what Skyrim
 placed, so a small place held the same few enemies and chests at every tier,
@@ -209,6 +223,12 @@ in. An enemy takes the tier's kinds in turn, as the base
 of its role, or in a tier that keeps everybody Skyrim placed (a Legend) the
 kinds the place names in joins; a boss is the tier's boss, marked as its room's; an end chest is
 marked as its room's boss chest and gets the tier's lock.
+
+NOT ITS BOSS (#10508). The end chest waits for every boss of its room, and each
+actor Skyrim marks as a boss becomes the tier's boss, so Shadowgreen Cavern's
+five spriggans were five bosses. A place names in notBoss each one that is not
+its boss, with why: the mark comes off in every tier, and it stands as any other
+enemy of the tier.
 
 PEOPLE OF ITS OWN (#9578). Skyrim has no Skyrim Army deserter in studded
 armour with an iron sword, so game/data/dungeon-people.json names each kind of
@@ -276,6 +296,7 @@ REF_FIELDS = {
     b'XMBR': (4, (0,)),      # multibound
     b'XLTW': (4, (0,)),      # lit water
     b'XPWR': (4, (0,)),      # water it reflects or refracts
+    b'XATR': (4, (0,)),      # what it is attached to and moves with (Nchardak's kind of lift, #10508)
 }
 # Subrecords that are copied as they are, after the check that they name
 # nothing of the place. Their sizes are the ones measured.
@@ -573,6 +594,27 @@ def own_pairs(last, src, e, names, what):
     return last.copy_record(src, e, rn, None, what, pairs)
 
 
+class Theirs(object):
+    """moved, asked in src's own numbering: a navmesh of Dragonborn.esm names
+    its things as 02, which here is Dawnguard.esm's (#10508). What is not moved
+    comes back in this plugin's numbering."""
+
+    def __init__(self, w, src, moved):
+        self.w, self.src, self.moved = w, src, moved
+
+    def here(self, v):
+        return v if v in (0, 0xFFFFFFFF) else self.w.ours(self.src, v)
+
+    def get(self, v, _):
+        return self.moved.get(self.here(v), self.here(v))
+
+    def __getitem__(self, v):
+        return self.moved[self.here(v)]
+
+    def __contains__(self, v):
+        return self.here(v) in self.moved
+
+
 def names_any(b, moved):
     """Whether any four bytes on a four byte boundary are a form id that moves."""
     n = len(b) // 4
@@ -672,7 +714,7 @@ class Walked(object):
                     self.navi_fid = ours(e.fid)
                     for t, b in pairs:
                         if t == b'NVMI':
-                            self.nvmi[ours(struct.unpack_from('<I', b)[0])] = b
+                            self.nvmi[ours(struct.unpack_from('<I', b)[0])] = (src, b)
         self.grid = grid
         # A world the table names that no master has is no worldspace room:
         # its cells and land are dropped (it is then an interior name, which
@@ -765,11 +807,11 @@ class Walked(object):
                 out.append(c)
         return sorted(out)
 
-    def rooms(self, first):
+    def rooms(self, first, ends=()):
         """Every room joined to first by doors, in form id order: interior
         cells, and the worldspaces the table names as rooms, each whole. A door
         that starts switched off joins nothing (Fellglow Keep's ring chamber,
-        #9582)."""
+        #9582), and nor does one into a room of ends (endsAt, #10508)."""
         seen, todo = {first}, [first]
         while todo:
             r = todo.pop()
@@ -779,7 +821,7 @@ class Walked(object):
                         continue
                     to = self.refs.get(self.tels[fid][0])
                     room = self.room_of(to[2]) if to is not None else None
-                    if room is not None and room not in seen:
+                    if room is not None and room not in seen and room not in ends:
                         seen.add(room)
                         todo.append(room)
         return sorted(seen)
@@ -803,6 +845,14 @@ class Cast(object):
                 raise ValueError('%s keeps %s as it is and does not say why' % (place['name'], desc))
             self.stays.add(fid_of(desc))
         self.boss_ref = fid_of(place['bossRef']) if place.get('bossRef') else None
+        # Whom Skyrim marks as a boss beside the place's one (NOT ITS BOSS).
+        self.not_boss = set()
+        for desc, why in sorted((place.get('notBoss') or {}).items()):
+            if not why:
+                raise ValueError('%s takes the boss mark off %s and does not say why' % (place['name'], desc))
+            self.not_boss.add(fid_of(desc))
+        if self.boss_ref in self.not_boss:
+            raise ValueError('%s names %s both as its boss and as not its boss' % (place['name'], place['bossRef']))
         self.boss_up = bool(place.get('bossUp'))
         chest = place.get('bossChest')
         if chest and not (chest.get('ref') and chest.get('base') and chest.get('why')):
@@ -901,6 +951,8 @@ class Cast(object):
             return [(t, struct.pack('<I', self.plain[fid]) if t == b'NAME' else b) for t, b in pairs], flags
         if self.kinds_here is None and self.lock is None and not self.boss or fid is not None and fid in self.stays:
             return pairs, flags
+        if tag == b'ACHR' and fid is not None and fid in self.not_boss:
+            pairs, switch_on = unmarked(pairs, BOSS_TYPE), False
         if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
             pairs = marked(pairs, BOSS_TYPE)
             switch_on = switch_on or self.boss_up
@@ -911,7 +963,11 @@ class Cast(object):
             pairs = marked(pairs, BOSS_CHEST_TYPE)
         types = types_of(pairs)
         if tag == b'REFR':
-            if self.lock is None or BOSS_CHEST_TYPE not in types:
+            # An end chest the table names that Skyrim calls one and does not
+            # mark is one in every tier, a tier with no boss too.
+            named = fid is not None and fid == self.chest_ref and \
+                dict(pairs)[b'NAME'] == struct.pack('<I', self.chest_base)
+            if self.lock is None or not (named or BOSS_CHEST_TYPE in types):
                 return pairs, flags
             return locked(pairs, self.lock), flags
         if tag != b'ACHR':
@@ -984,6 +1040,19 @@ def marked(pairs, kind):
             return pairs[:i] + [(t, b + struct.pack('<I', kind))] + pairs[i + 1:]
     at = next((i for i, (t, _) in enumerate(pairs) if t in AFTER_XLRT), len(pairs))
     return pairs[:at] + [(b'XLRT', struct.pack('<I', kind))] + pairs[at:]
+
+
+def unmarked(pairs, kind):
+    """pairs with the location ref type kind taken off its XLRT, and the XLRT
+    with it where it holds no other."""
+    out = []
+    for t, b in pairs:
+        if t == b'XLRT':
+            b = b''.join(b[i:i + 4] for i in range(0, len(b), 4) if b[i:i + 4] != struct.pack('<I', kind))
+            if not b:
+                continue
+        out.append((t, b))
+    return out
 
 
 def types_of(pairs):
@@ -1265,6 +1334,18 @@ def copy_nvmi(b, moved, what):
     return bytes(b)
 
 
+def ends_at(place, w, cells, fid_of):
+    """The rooms the place's doors lead into and it does not take (endsAt): each
+    an interior cell one of its own rooms has a door to, none of them its own."""
+    ends = {fid_of(c): c for c in place.get('endsAt') or {}}
+    own = {m for c in cells for m in w.members(c)}
+    to = {w.refs[t][2] for t, _, cell in w.tels.values() if cell in own and t in w.refs}
+    for f, named in sorted(ends.items()):
+        if f in own or f not in to or not w.interior(f):
+            raise ValueError('%s ends at %s, which is no room beside its own' % (place['name'], named))
+    return set(ends)
+
+
 def ways_in(w, rooms):
     """Every door from outside the rooms into one of them: {door: (room, the six
     floats of where it puts you)}, from the doors' teleports."""
@@ -1352,7 +1433,15 @@ def originals(table, w, fid_of, cell_records, worlds_out=None, added=None):
     for place in table['places']:
         tier = place['tiers'][0]
         cast = Cast(table, place, tier, w.npcs, fid_of)
-        cells = [fid_of(c) for c in place['cells']]
+        named = [fid_of(c) for c in place['cells']]
+        inside = [m for c in named for m in w.members(c)]
+        cells = set(inside)
+        for desc in sorted(place.get('notBoss') or {}):
+            got = w.refs.get(fid_of(desc))
+            if got is None or got[1].tag != b'ACHR' or got[2] not in cells or \
+                    BOSS_TYPE not in types_of(w.pairs(got[0], got[1])):
+                raise ValueError('%s says %s is not its boss, which is no boss of Skyrim\'s in its rooms'
+                                 % (place['name'], desc))
         if place.get('bossRef'):
             got = w.refs.get(fid_of(place['bossRef']))
             if got is None or got[1].tag != b'ACHR' or got[2] not in cells:
@@ -1365,14 +1454,13 @@ def originals(table, w, fid_of, cell_records, worlds_out=None, added=None):
                                  % (place['name'], place['bossChest']['ref']))
         for desc in sorted(place.get('plainChests') or {}):
             got = w.refs.get(fid_of(desc))
-            if got is None or got[1].tag != b'REFR' or got[2] not in {m for c in cells for m in w.members(c)} or fid_of(desc) in w.tels:
+            if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(desc) in w.tels:
                 raise ValueError('%s makes %s a plain chest, which is no chest standing in its rooms' % (place['name'], desc))
         for desc in sorted(place.get('doorsFor') or {}):
             got = w.refs.get(fid_of(desc))
             if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(desc) not in w.tels:
                 raise ValueError('%s opens %s to some tiers, which is no door standing in its rooms'
                                  % (place['name'], desc))
-        inside = [m for c in cells for m in w.members(c)]
         on = standing_in(w, inside) if cast.boss else set()
         kids = collections.defaultdict(list)
         for f in sorted(f for c in inside for f in w.by_cell[c] if f in w.refs):
@@ -1382,7 +1470,7 @@ def originals(table, w, fid_of, cell_records, worlds_out=None, added=None):
                 kids[cell].append((f, e.tag, got[0], got[1], child == 8))
         for room, f, tag, flags, data in added_things(place, (added or {}).get(place['name'], ()), tier, cast, fid_of, w.cell_at):
             kids[room].append((f, tag, flags, data, False))
-        rooms += [(c, kids[c]) for c in cells if c not in w.worlds and kids[c]]
+        rooms += [(c, kids[c]) for c in named if c not in w.worlds and kids[c]]
         # A worldspace room's things its lowest tier changes are written over
         # where they stand, cell by cell, the way things outside the rooms are.
         world_of = w.cell_world()
@@ -1471,14 +1559,25 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
     return [(w, c, p, kids) for (w, c, p), kids in sorted(groups.items())]
 
 
+def id_only(w, f):
+    """What a placed thing is that takes an id in a copy and is not copied, or
+    None for one that is."""
+    src, e, _, _ = w.refs[f]
+    if e.tag in PROJECTILES:
+        return 'a placed projectile'
+    if e.tag == b'REFR' and any(t == b'XMRK' for t, _ in w.pairs(src, e)):
+        return 'a map marker'
+    return None
+
+
 def numbered(w, at, step, cellmap, own_index, what, off, chest=None):
     """One copy's form ids: {original: copy} for its rooms, then the cells of
     its worldspace rooms, their land, its navmeshes and its placed things,
     each in form id order, and last its end chest outdoors (chest), from at (land before navmeshes, as a worldspace
     cell's children list them), and the navmeshes
     and placed things it copies, leaving out the placed things in off
-    (kept_off). A placed projectile takes its id and is not copied (A PLACED
-    PROJECTILE IS LEFT OUT). The copier and the copy map (ref_map) both number by this,
+    (kept_off). A placed projectile and a map marker take their ids and are not
+    copied (A PLACED PROJECTILE IS LEFT OUT, A MAP MARKER IS LEFT OUT). The copier and the copy map (ref_map) both number by this,
     so the map names the records the plugin holds."""
     moved = dict(cellmap)
     nxt = at + len(cellmap)
@@ -1496,7 +1595,7 @@ def numbered(w, at, step, cellmap, own_index, what, off, chest=None):
         nxt += 1
     if nxt - at > step:
         raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
-    return moved, navms, [f for f in refs if w.refs[f][1].tag not in PROJECTILES]
+    return moved, navms, [f for f in refs if not id_only(w, f)]
 
 
 def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what, gates=None):
@@ -1514,7 +1613,8 @@ def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what, gate
         src, e, cell, child = w.refs[f]
         data, flags = copy_ref(w, src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
         if gates and f in gates:
-            flags, pairs = last.quest_gates.changed(gates[f], flags, subrecords(data))
+            flags, pairs = last.quest_gates.changed(gates[f], flags, subrecords(data),
+                                                   lambda fid: moved[(f & 0xff000000) | fid])
             data = pack(pairs)
         out.append((f, e.tag, cell, child, flags, data))
     chest = place.get('endChest')
@@ -1683,10 +1783,11 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         # room the table names brings every room its doors join, and the
         # table names them all.
         cells = [fid_of(c) for c in place['cells']]
+        ends = ends_at(place, w, cells, fid_of)
         # Two places may stand at one location, and a room of it that another
         # place names is that place's.
         others = {fid_of(c) for p in table['places'] if p is not place for c in p['cells']}
-        found = sorted(set().union(*(w.rooms(c) for c in cells),
+        found = sorted(set().union(*(w.rooms(c, ends) for c in cells),
                                    set(w.rooms_of(fid_of(place['location']))) - others if place.get('location') else ()))
         if sorted(cells) != found:
             raise ValueError('%s has the rooms %s, and the table names %s'
@@ -1710,7 +1811,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         for door, way in sorted((place.get('waysOut') or {}).items()):
             if way.get('tier') == tier:
                 backs[fid_of(door)] = (place, door, way, moved)
-        projectiles = {f for f in moved if f in w.refs and w.refs[f][1].tag in PROJECTILES}
+        empty = {f: k for f, k in ((f, id_only(w, f)) for f in moved if f in w.refs) if k}
         for f in refs + ([chest] if chest is not None else []):
             src, e = w.thing(f)
             # A copy that names a floor item left out names the original,
@@ -1719,10 +1820,10 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             # soul gem pedestals and a script in Pinewatch). A hold-only plant
             # or ore left out of a copy may stand in the original, so a copy
             # naming one stops it.
-            named = names_left_out(w, src, e, projectiles, last)
+            named = names_left_out(w, src, e, empty, last)
             if named:
-                raise ValueError('%s %x names %s, a placed projectile, which no copy carries'
-                                 % (what, f, ', '.join('%x' % x for x in named)))
+                raise ValueError('%s %x names %s, %s, which no copy carries'
+                                 % (what, f, ', '.join('%x' % x for x in named), empty[named[0]]))
             named = [x for x in names_left_out(w, src, e, off, last) if off[x][0] == 'hold']
             if named:
                 raise ValueError('%s %x names %s, which this leaves out of the copy (%s), so its copy would '
@@ -1731,18 +1832,16 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         kids = collections.defaultdict(list)
         for f in navms:
             src, e = w.navms[f]
-            if not lines_up(src, w.names):
-                raise ValueError('%s navmesh %x is %s\'s, whose numbers are not this plugin\'s, and this does '
-                                 'not move a navmesh\'s' % (what, f, src.name))
             pairs = []
             for t, b in subrecords(src.data(e)):
                 if t != b'NVNM':
                     raise ValueError('%s navmesh %x carries %s' % (what, f, t.decode()))
-                pairs.append((t, copy_nvnm(b, moved, '%s navmesh %x' % (what, f))))
+                pairs.append((t, copy_nvnm(b, Theirs(w, src, moved), '%s navmesh %x' % (what, f))))
             kids[moved[w.navm_cell[f]]].append((moved[f], b'NAVM', e.flags & ~COMPRESSED, pack(pairs), False))
             if f not in w.nvmi:
                 raise ValueError('%s navmesh %x has no navmesh info' % (what, f))
-            nvmi.append((moved[f], copy_nvmi(w.nvmi[f], moved, '%s navmesh %x info' % (what, f))))
+            info, b = w.nvmi[f]
+            nvmi.append((moved[f], copy_nvmi(b, Theirs(w, info, moved), '%s navmesh %x info' % (what, f))))
         for f in sorted(f for f in moved if f in w.lands):
             # Land names its textures and nothing that is placed, so it is
             # copied as it is.

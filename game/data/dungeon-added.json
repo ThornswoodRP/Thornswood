@@ -1,5 +1,5 @@
 {
-  "about": "The enemies and chests a dungeon is given that Skyrim never placed there (#10368), because a tier could only copy or swap what stood in the rooms already. Each row stands in the tiers it names: in Skyrim's own room at the place's lowest tier, in that tier's copy above it (scripts/mods/dungeon_copies.py, WHAT A PLACE IS GIVEN). stands is an enemy's role, or boss for the tier's boss; chest is an ordinary chest or the end chest, and base what it looks like; pos and turn (degrees) were measured on the room's navmesh by scripts/dev/Place-DungeonThings.py, which adds rows and never moves one. The form id of a row comes from its key and tier, so a key is never changed and never used again.",
+  "about": "The enemies and chests a dungeon is given that Skyrim never placed there (#10368), because a tier could only copy or swap what stood in the rooms already. Each row stands in the tiers it names: in Skyrim's own room at the place's lowest tier, in that tier's copy above it (scripts/mods/dungeon_copies.py, WHAT A PLACE IS GIVEN). stands is an enemy's role, boss for the tier's boss, or with for a second boss beside one Skyrim placed (#10508); chest is an ordinary chest or the end chest, and base what it looks like; pos and turn (degrees) were measured on the room's navmesh by scripts/dev/Place-DungeonThings.py, which adds rows and never moves one. The form id of a row comes from its key and tier, so a key is never changed and never used again.",
   "places": {
     "Ancestor Glade": {"things": [
       {"key": "ancestor-glade-end-1", "room": "48c7:Dawnguard.esm", "pos": [-272.7, 2478.6, 648.5], "turn": 198.92, "tiers": [4, 5], "chest": "end", "base": "2064f:Skyrim.esm"},
@@ -53,6 +53,36 @@
       {"key": "ancestor-glade-enemy-44", "room": "48c7:Dawnguard.esm", "pos": [5444.7, 334.5, 294.7], "turn": 356.63, "tiers": [5], "stands": "melee2h"},
       {"key": "ancestor-glade-enemy-45", "room": "48c7:Dawnguard.esm", "pos": [4309.4, 4001.6, 1347.2], "turn": 114.49, "tiers": [5], "stands": "missile"}
     ]},
+    "Angarvunde": {"things": [
+      {"key": "angarvunde-boss-1", "room": "152c1:Skyrim.esm", "pos": [4211.4, -13526.1, -2517.6], "turn": 1.99, "tiers": [2, 3], "stands": "boss"}
+    ]},
+    "Ashfallow Citadel": {"things": [
+      {"key": "ashfallow-citadel-enemy-1", "room": "1be37:Dragonborn.esm", "pos": [381.8, -2754.7, -790.9], "turn": 111.55, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "ashfallow-citadel-enemy-2", "room": "1be37:Dragonborn.esm", "pos": [225.3, -4993.6, -696.7], "turn": 5.63, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "ashfallow-citadel-enemy-3", "room": "1be37:Dragonborn.esm", "pos": [605.2, -7829.9, -661.8], "turn": 125.64, "tiers": [2], "stands": "missile"},
+      {"key": "ashfallow-citadel-enemy-4", "room": "1be37:Dragonborn.esm", "pos": [92.0, -8474.8, -620.9], "turn": 78.96, "tiers": [2], "stands": "melee1h"},
+      {"key": "ashfallow-citadel-enemy-5", "room": "1be37:Dragonborn.esm", "pos": [404.8, -2968.8, -790.6], "turn": 82.73, "tiers": [2], "stands": "melee2h"},
+      {"key": "ashfallow-citadel-enemy-6", "room": "1be37:Dragonborn.esm", "pos": [208.7, -4120.8, -660.4], "turn": 172.24, "tiers": [2], "stands": "missile"},
+      {"key": "ashfallow-citadel-enemy-7", "room": "1be37:Dragonborn.esm", "pos": [1048.2, -7650.1, -661.0], "turn": 190.06, "tiers": [2], "stands": "melee1h"},
+      {"key": "ashfallow-citadel-enemy-8", "room": "1be37:Dragonborn.esm", "pos": [812.7, -8464.4, -623.7], "turn": 284.89, "tiers": [2], "stands": "melee2h"},
+      {"key": "ashfallow-citadel-enemy-9", "room": "1be37:Dragonborn.esm", "pos": [452.4, -4303.2, -660.8], "turn": 215.88, "tiers": [2], "stands": "missile"},
+      {"key": "ashfallow-citadel-enemy-10", "room": "1be37:Dragonborn.esm", "pos": [1259.3, -7897.1, -619.8], "turn": 236.12, "tiers": [2], "stands": "melee1h"},
+      {"key": "ashfallow-citadel-enemy-11", "room": "1be37:Dragonborn.esm", "pos": [726.3, -8227.9, -654.8], "turn": 230.53, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Avanchnzel": {"things": [
+      {"key": "avanchnzel-enemy-1", "room": "152be:Skyrim.esm", "pos": [-3228.4, 6696.8, -174.9], "turn": 138.3, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "avanchnzel-enemy-2", "room": "152be:Skyrim.esm", "pos": [-2300.5, 4715.5, -808.5], "turn": 234.27, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "avanchnzel-enemy-3", "room": "152be:Skyrim.esm", "pos": [-287.1, -1452.6, -584.5], "turn": 162.37, "tiers": [3, 4], "stands": "missile"},
+      {"key": "avanchnzel-enemy-4", "room": "152be:Skyrim.esm", "pos": [-1386.3, -2716.7, -840.5], "turn": 207.2, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "avanchnzel-enemy-5", "room": "152be:Skyrim.esm", "pos": [-445.8, -4666.3, -850.3], "turn": 97.12, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "avanchnzel-enemy-6", "room": "152be:Skyrim.esm", "pos": [1302.3, 831.7, -584.5], "turn": 63.57, "tiers": [4], "stands": "missile"},
+      {"key": "avanchnzel-enemy-7", "room": "152be:Skyrim.esm", "pos": [-716.2, 481.2, -125.1], "turn": 93.6, "tiers": [4], "stands": "melee1h"},
+      {"key": "avanchnzel-enemy-8", "room": "152be:Skyrim.esm", "pos": [-1986.8, -885.7, -72.5], "turn": 7.92, "tiers": [4], "stands": "melee2h"},
+      {"key": "avanchnzel-enemy-9", "room": "4c6dd:Skyrim.esm", "pos": [-2223.2, 5175.0, -1341.6], "turn": 90.49, "tiers": [4], "stands": "missile"},
+      {"key": "avanchnzel-enemy-10", "room": "152be:Skyrim.esm", "pos": [-4901.7, -4519.5, -892.7], "turn": 244.97, "tiers": [4], "stands": "melee1h"},
+      {"key": "avanchnzel-enemy-11", "room": "4c6dd:Skyrim.esm", "pos": [-2191.3, 3542.9, -1344.0], "turn": 104.91, "tiers": [4], "stands": "melee2h"},
+      {"key": "avanchnzel-enemy-12", "room": "4c6dd:Skyrim.esm", "pos": [221.9, 4378.2, -1298.6], "turn": 270.08, "tiers": [4], "stands": "missile"}
+    ]},
     "Bleak Falls Barrow": {"things": [
       {"key": "bleak-falls-barrow-enemy-1", "room": "371de:Skyrim.esm", "pos": [-6827.4, 1351.3, 574.6], "turn": 46.77, "tiers": [2, 3, 4], "stands": "melee1h"},
       {"key": "bleak-falls-barrow-enemy-2", "room": "371de:Skyrim.esm", "pos": [-5446.4, 194.0, 576.3], "turn": 278.98, "tiers": [2, 3, 4], "stands": "melee2h"},
@@ -71,6 +101,23 @@
       {"key": "bleak-falls-barrow-enemy-15", "room": "371de:Skyrim.esm", "pos": [242.8, -7698.1, -2892.7], "turn": 262.98, "tiers": [4], "stands": "missile"},
       {"key": "bleak-falls-barrow-enemy-16", "room": "371de:Skyrim.esm", "pos": [895.1, -9143.1, -2688.2], "turn": 190.39, "tiers": [4], "stands": "melee1h"},
       {"key": "bleak-falls-barrow-enemy-17", "room": "371dd:Skyrim.esm", "pos": [7284.2, 2448.2, -643.7], "turn": 319.15, "tiers": [4], "stands": "melee2h"}
+    ]},
+    "Bleakcoast Cave": {"things": [
+      {"key": "bleakcoast-cave-end-1", "room": "152ba:Skyrim.esm", "pos": [-3202.1, 1846.4, -1143.8], "turn": 119.29, "tiers": [1, 2], "chest": "end", "base": "2064f:Skyrim.esm"},
+      {"key": "bleakcoast-cave-chest-1", "room": "152ba:Skyrim.esm", "pos": [-2424.7, 1283.0, -1301.0], "turn": 222.71, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "bleakcoast-cave-chest-2", "room": "152ba:Skyrim.esm", "pos": [-610.3, 2737.9, -1296.4], "turn": 65.12, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "bleakcoast-cave-chest-3", "room": "152ba:Skyrim.esm", "pos": [-2221.5, 3238.3, -1285.9], "turn": 112.21, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "bleakcoast-cave-enemy-1", "room": "152ba:Skyrim.esm", "pos": [-2227.4, 2634.7, -1271.1], "turn": 4.32, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "bleakcoast-cave-enemy-2", "room": "152ba:Skyrim.esm", "pos": [-2528.8, 1817.0, -1298.7], "turn": 189.74, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "bleakcoast-cave-enemy-3", "room": "152ba:Skyrim.esm", "pos": [-463.6, 3157.7, -1295.5], "turn": 182.28, "tiers": [1, 2], "stands": "missile"},
+      {"key": "bleakcoast-cave-enemy-4", "room": "152ba:Skyrim.esm", "pos": [-1775.4, 3328.4, -1292.7], "turn": 269.42, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "bleakcoast-cave-enemy-5", "room": "152ba:Skyrim.esm", "pos": [-3411.1, 2246.2, -1143.6], "turn": 170.02, "tiers": [2], "stands": "melee2h"},
+      {"key": "bleakcoast-cave-enemy-6", "room": "152ba:Skyrim.esm", "pos": [-4631.6, 2769.9, -1140.0], "turn": 258.71, "tiers": [2], "stands": "missile"},
+      {"key": "bleakcoast-cave-enemy-7", "room": "152ba:Skyrim.esm", "pos": [-2721.3, 979.3, -1293.4], "turn": 16.38, "tiers": [2], "stands": "melee1h"},
+      {"key": "bleakcoast-cave-enemy-8", "room": "152ba:Skyrim.esm", "pos": [-323.1, 2298.6, -1293.4], "turn": 339.04, "tiers": [2], "stands": "melee2h"},
+      {"key": "bleakcoast-cave-enemy-9", "room": "152ba:Skyrim.esm", "pos": [-2356.7, 2899.3, -1257.5], "turn": 23.11, "tiers": [2], "stands": "missile"},
+      {"key": "bleakcoast-cave-enemy-10", "room": "152ba:Skyrim.esm", "pos": [-2965.3, 1592.8, -1134.2], "turn": 299.81, "tiers": [2], "stands": "melee1h"},
+      {"key": "bleakcoast-cave-enemy-11", "room": "152ba:Skyrim.esm", "pos": [-4879.4, 2927.1, -1155.7], "turn": 217.78, "tiers": [2], "stands": "melee2h"}
     ]},
     "Bloated Man's Grotto": {"things": [
       {"key": "bloated-man-s-grotto-boss-1", "room": "1fae2:Skyrim.esm", "pos": [-900.7, 4461.3, 2009.6], "turn": 158.35, "tiers": [2, 3, 4], "stands": "boss"},
@@ -182,6 +229,40 @@
       {"key": "broken-fang-cave-enemy-14", "room": "152b1:Skyrim.esm", "pos": [-9.7, 109.4, -40.0], "turn": 344.39, "tiers": [4], "stands": "melee2h"},
       {"key": "broken-fang-cave-enemy-15", "room": "152b1:Skyrim.esm", "pos": [-777.7, 230.9, 53.4], "turn": 261.81, "tiers": [4], "stands": "missile"}
     ]},
+    "Broken Helm Hollow": {"things": [
+      {"key": "broken-helm-hollow-chest-1", "room": "152b0:Skyrim.esm", "pos": [262.2, 1664.5, 363.5], "turn": 53.68, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "broken-helm-hollow-chest-2", "room": "152b0:Skyrim.esm", "pos": [524.4, 723.5, 662.1], "turn": 236.12, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "broken-helm-hollow-enemy-1", "room": "152b0:Skyrim.esm", "pos": [-1523.9, 1972.8, 82.8], "turn": 313.61, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "broken-helm-hollow-enemy-2", "room": "152b0:Skyrim.esm", "pos": [317.7, 922.5, 638.8], "turn": 147.23, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "broken-helm-hollow-enemy-3", "room": "152b0:Skyrim.esm", "pos": [710.6, 1509.0, 359.2], "turn": 305.75, "tiers": [2], "stands": "missile"},
+      {"key": "broken-helm-hollow-enemy-4", "room": "152b0:Skyrim.esm", "pos": [304.4, 688.7, 668.6], "turn": 117.84, "tiers": [2], "stands": "melee1h"},
+      {"key": "broken-helm-hollow-enemy-5", "room": "152b0:Skyrim.esm", "pos": [-171.4, 2082.0, 371.1], "turn": 117.5, "tiers": [2], "stands": "melee2h"},
+      {"key": "broken-helm-hollow-enemy-6", "room": "152b0:Skyrim.esm", "pos": [543.7, 906.6, 628.9], "turn": 178.55, "tiers": [2], "stands": "missile"}
+    ]},
+    "Broken Oar Grotto": {"things": [
+      {"key": "broken-oar-grotto-enemy-1", "room": "ba599:Skyrim.esm", "pos": [874.2, 2917.0, 7600.9], "turn": 5.64, "tiers": [1, 2, 3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-2", "room": "ba599:Skyrim.esm", "pos": [3436.2, 5150.3, 8786.8], "turn": 231.7, "tiers": [1, 2, 3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-3", "room": "ba599:Skyrim.esm", "pos": [4920.1, 5727.8, 7832.8], "turn": 169.42, "tiers": [2, 3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-4", "room": "ba599:Skyrim.esm", "pos": [3975.2, 8184.5, 8071.3], "turn": 65.74, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-5", "room": "ba599:Skyrim.esm", "pos": [1904.5, 8670.1, 7505.8], "turn": 302.39, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-6", "room": "ba599:Skyrim.esm", "pos": [5504.3, 9539.6, 7958.5], "turn": 97.17, "tiers": [2, 3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-7", "room": "ba599:Skyrim.esm", "pos": [8522.1, 8201.9, 8157.5], "turn": 129.99, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-8", "room": "ba599:Skyrim.esm", "pos": [1242.8, 3337.6, 7556.5], "turn": 279.27, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-9", "room": "ba599:Skyrim.esm", "pos": [2710.7, 4684.1, 8755.3], "turn": 58.58, "tiers": [2, 3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-10", "room": "ba599:Skyrim.esm", "pos": [4766.0, 5278.8, 7813.5], "turn": 116.56, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-11", "room": "ba599:Skyrim.esm", "pos": [2579.3, 6436.4, 8130.1], "turn": 324.01, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-12", "room": "ba599:Skyrim.esm", "pos": [4372.2, 7606.2, 8091.3], "turn": 328.74, "tiers": [2, 3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-13", "room": "ba599:Skyrim.esm", "pos": [6037.4, 8227.6, 8182.7], "turn": 167.23, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-14", "room": "ba599:Skyrim.esm", "pos": [6182.1, 9868.4, 7852.2], "turn": 241.21, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-15", "room": "ba599:Skyrim.esm", "pos": [6694.7, 8449.7, 8199.9], "turn": 179.18, "tiers": [2, 3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-16", "room": "ba599:Skyrim.esm", "pos": [8259.3, 12005.0, 8024.9], "turn": 82.67, "tiers": [3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-17", "room": "ba599:Skyrim.esm", "pos": [8191.0, 7589.7, 8200.1], "turn": 48.62, "tiers": [3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-18", "room": "ba599:Skyrim.esm", "pos": [7642.0, 12575.7, 8390.8], "turn": 85.55, "tiers": [3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-19", "room": "ba599:Skyrim.esm", "pos": [8818.6, 12458.9, 8386.3], "turn": 67.91, "tiers": [3], "stands": "melee1h"},
+      {"key": "broken-oar-grotto-enemy-20", "room": "ba599:Skyrim.esm", "pos": [6714.0, 10845.2, 8792.0], "turn": 290.7, "tiers": [3], "stands": "melee2h"},
+      {"key": "broken-oar-grotto-enemy-21", "room": "ba599:Skyrim.esm", "pos": [1370.4, 2943.2, 7585.8], "turn": 314.84, "tiers": [3], "stands": "missile"},
+      {"key": "broken-oar-grotto-enemy-22", "room": "ba599:Skyrim.esm", "pos": [3291.2, 3831.4, 8294.5], "turn": 214.23, "tiers": [3], "stands": "melee1h"}
+    ]},
     "Brood Cavern": {"things": [
       {"key": "brood-cavern-end-1", "room": "152ae:Skyrim.esm", "pos": [212.7, 1427.1, 47.7], "turn": 323.11, "tiers": [1, 2, 3, 4], "chest": "end", "base": "2064f:Skyrim.esm"},
       {"key": "brood-cavern-chest-1", "room": "152ae:Skyrim.esm", "pos": [220.6, 1232.6, 40.7], "turn": 8.36, "tiers": [1, 2, 3, 4], "chest": "chest", "base": "3ac21:Skyrim.esm"},
@@ -197,6 +278,25 @@
       {"key": "brood-cavern-enemy-10", "room": "152ae:Skyrim.esm", "pos": [758.6, 671.9, -18.3], "turn": 144.98, "tiers": [4], "stands": "melee1h"},
       {"key": "brood-cavern-enemy-11", "room": "152ae:Skyrim.esm", "pos": [256.5, 1740.0, 37.5], "turn": 232.21, "tiers": [4], "stands": "melee2h"},
       {"key": "brood-cavern-enemy-12", "room": "152ae:Skyrim.esm", "pos": [1442.8, 2102.7, -41.0], "turn": 342.54, "tiers": [4], "stands": "missile"}
+    ]},
+    "Bthardamz": {"things": [
+      {"key": "bthardamz-boss-1", "room": "30442:Skyrim.esm", "pos": [4083.9, 4226.6, -238.2], "turn": 70.62, "tiers": [3, 4], "stands": "boss"}
+    ]},
+    "Castle Karstaag Ruins": {"things": [
+      {"key": "castle-karstaag-ruins-enemy-1", "room": "142fb:Dragonborn.esm", "pos": [-6323.9, 1690.2, 2519.0], "turn": 119.94, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "castle-karstaag-ruins-enemy-2", "room": "142fb:Dragonborn.esm", "pos": [-1068.8, 6189.3, 1228.5], "turn": 82.36, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "castle-karstaag-ruins-enemy-3", "room": "142fb:Dragonborn.esm", "pos": [-4965.9, 5766.3, 2610.5], "turn": 28.33, "tiers": [2, 3], "stands": "missile"},
+      {"key": "castle-karstaag-ruins-enemy-4", "room": "142fb:Dragonborn.esm", "pos": [-3321.8, 707.3, 1411.1], "turn": 74.13, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "castle-karstaag-ruins-enemy-5", "room": "142fb:Dragonborn.esm", "pos": [-4926.4, 803.1, 864.9], "turn": 321.88, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "castle-karstaag-ruins-enemy-6", "room": "142fb:Dragonborn.esm", "pos": [-4886.8, 479.7, 893.3], "turn": 248.13, "tiers": [2, 3], "stands": "missile"},
+      {"key": "castle-karstaag-ruins-enemy-7", "room": "142fb:Dragonborn.esm", "pos": [-6091.5, 2073.4, 2514.4], "turn": 179.98, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "castle-karstaag-ruins-enemy-8", "room": "142fb:Dragonborn.esm", "pos": [-1590.3, 5843.6, 1202.1], "turn": 59.09, "tiers": [3], "stands": "melee2h"},
+      {"key": "castle-karstaag-ruins-enemy-9", "room": "142fb:Dragonborn.esm", "pos": [-5407.4, 5512.0, 2598.3], "turn": 56.68, "tiers": [3], "stands": "missile"},
+      {"key": "castle-karstaag-ruins-enemy-10", "room": "142fb:Dragonborn.esm", "pos": [-3098.4, 747.9, 1400.9], "turn": 68.26, "tiers": [3], "stands": "melee1h"},
+      {"key": "castle-karstaag-ruins-enemy-11", "room": "142fb:Dragonborn.esm", "pos": [-3501.9, 1709.5, 1417.9], "turn": 347.01, "tiers": [3], "stands": "melee2h"},
+      {"key": "castle-karstaag-ruins-enemy-12", "room": "142fb:Dragonborn.esm", "pos": [-4883.6, 1382.4, 845.1], "turn": 234.48, "tiers": [3], "stands": "missile"},
+      {"key": "castle-karstaag-ruins-enemy-13", "room": "142fb:Dragonborn.esm", "pos": [-4298.4, 3204.3, 1237.9], "turn": 206.07, "tiers": [3], "stands": "melee1h"},
+      {"key": "castle-karstaag-ruins-enemy-14", "room": "142fb:Dragonborn.esm", "pos": [-4579.0, -584.6, 2168.6], "turn": 350.52, "tiers": [3], "stands": "melee2h"}
     ]},
     "Chillwind Depths": {"things": [
       {"key": "chillwind-depths-enemy-1", "room": "3e908:Skyrim.esm", "pos": [-791.6, 2845.9, 6182.2], "turn": 359.75, "tiers": [2], "stands": "melee1h"},
@@ -257,6 +357,102 @@
       {"key": "cracked-tusk-keep-enemy-11", "room": "1526a:Skyrim.esm", "pos": [36.0, 540.0, 10.6], "turn": 213.62, "tiers": [4], "stands": "melee2h"},
       {"key": "cracked-tusk-keep-enemy-12", "room": "65ab6:Skyrim.esm", "pos": [-218.9, 1828.3, -57.6], "turn": 178.26, "tiers": [4], "stands": "missile"}
     ]},
+    "Cragslane Cavern": {"things": [
+      {"key": "cragslane-cavern-chest-1", "room": "152a5:Skyrim.esm", "pos": [1130.5, -4251.2, -3862.9], "turn": 336.57, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "cragslane-cavern-enemy-1", "room": "152a5:Skyrim.esm", "pos": [2875.3, -708.3, -3460.4], "turn": 190.07, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "cragslane-cavern-enemy-2", "room": "152a5:Skyrim.esm", "pos": [2865.4, -938.9, -3452.6], "turn": 198.1, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragslane-cavern-enemy-3", "room": "152a5:Skyrim.esm", "pos": [769.4, -4111.0, -3850.4], "turn": 134.97, "tiers": [2], "stands": "missile"},
+      {"key": "cragslane-cavern-enemy-4", "room": "152a5:Skyrim.esm", "pos": [589.9, -1163.2, -3821.0], "turn": 206.15, "tiers": [2], "stands": "melee1h"},
+      {"key": "cragslane-cavern-enemy-5", "room": "152a5:Skyrim.esm", "pos": [1406.9, -4132.7, -3828.3], "turn": 228.82, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragslane-cavern-enemy-6", "room": "152a5:Skyrim.esm", "pos": [728.8, -3681.1, -3860.4], "turn": 218.69, "tiers": [2], "stands": "missile"},
+      {"key": "cragslane-cavern-enemy-7", "room": "152a5:Skyrim.esm", "pos": [236.9, -2206.6, -3833.5], "turn": 101.58, "tiers": [2], "stands": "melee1h"},
+      {"key": "cragslane-cavern-enemy-8", "room": "152a5:Skyrim.esm", "pos": [892.6, -1787.5, -3870.4], "turn": 278.22, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Cragwallow Slope": {"things": [
+      {"key": "cragwallow-slope-enemy-1", "room": "152a8:Skyrim.esm", "pos": [-1739.9, 2401.4, 1316.5], "turn": 311.42, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "cragwallow-slope-enemy-2", "room": "152a8:Skyrim.esm", "pos": [-1302.3, 745.8, 1075.3], "turn": 88.05, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "cragwallow-slope-enemy-3", "room": "152a8:Skyrim.esm", "pos": [1573.0, 405.0, 1308.1], "turn": 286.28, "tiers": [1, 2], "stands": "missile"},
+      {"key": "cragwallow-slope-enemy-4", "room": "152a8:Skyrim.esm", "pos": [1908.2, 984.6, 1304.2], "turn": 180.45, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "cragwallow-slope-enemy-5", "room": "152a8:Skyrim.esm", "pos": [3612.0, 3244.6, 627.0], "turn": 266.95, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragwallow-slope-enemy-6", "room": "152a8:Skyrim.esm", "pos": [3724.8, 2183.9, 617.2], "turn": 340.55, "tiers": [2], "stands": "missile"},
+      {"key": "cragwallow-slope-enemy-7", "room": "152a8:Skyrim.esm", "pos": [1590.9, 2619.1, 265.6], "turn": 12.0, "tiers": [2], "stands": "melee1h"},
+      {"key": "cragwallow-slope-enemy-8", "room": "152a8:Skyrim.esm", "pos": [1290.3, 392.6, 595.8], "turn": 144.68, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragwallow-slope-enemy-9", "room": "152a8:Skyrim.esm", "pos": [-734.6, 3197.2, 759.5], "turn": 76.77, "tiers": [2], "stands": "missile"},
+      {"key": "cragwallow-slope-enemy-10", "room": "152a8:Skyrim.esm", "pos": [-1798.9, 3240.4, 1157.5], "turn": 190.98, "tiers": [2], "stands": "melee1h"},
+      {"key": "cragwallow-slope-enemy-11", "room": "152a8:Skyrim.esm", "pos": [-1029.3, 1045.5, 1073.1], "turn": 175.27, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragwallow-slope-enemy-12", "room": "152a8:Skyrim.esm", "pos": [1330.4, 343.6, 1293.6], "turn": 319.01, "tiers": [2], "stands": "missile"},
+      {"key": "cragwallow-slope-enemy-13", "room": "152a8:Skyrim.esm", "pos": [1488.4, 561.4, 1304.7], "turn": 80.49, "tiers": [2], "stands": "melee1h"},
+      {"key": "cragwallow-slope-enemy-14", "room": "152a8:Skyrim.esm", "pos": [2924.9, 2852.0, 784.9], "turn": 33.08, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragwallow-slope-enemy-15", "room": "152a8:Skyrim.esm", "pos": [3982.6, 2491.3, 636.3], "turn": 285.23, "tiers": [2], "stands": "missile"},
+      {"key": "cragwallow-slope-enemy-16", "room": "152a8:Skyrim.esm", "pos": [2041.4, 2802.0, 473.2], "turn": 305.55, "tiers": [2], "stands": "melee1h"},
+      {"key": "cragwallow-slope-enemy-17", "room": "152a8:Skyrim.esm", "pos": [-267.2, 1812.0, 264.0], "turn": 90.19, "tiers": [2], "stands": "melee2h"},
+      {"key": "cragwallow-slope-enemy-18", "room": "152a8:Skyrim.esm", "pos": [1730.2, 441.6, 587.0], "turn": 204.18, "tiers": [2], "stands": "missile"}
+    ]},
+    "Cronvangr Cave": {"things": [
+      {"key": "cronvangr-cave-enemy-1", "room": "152a7:Skyrim.esm", "pos": [-3247.3, -2331.2, -476.9], "turn": 174.37, "tiers": [2], "stands": "melee1h"},
+      {"key": "cronvangr-cave-enemy-2", "room": "152a7:Skyrim.esm", "pos": [-1671.6, 1006.5, -275.0], "turn": 282.99, "tiers": [2], "stands": "melee2h"},
+      {"key": "cronvangr-cave-enemy-3", "room": "152a7:Skyrim.esm", "pos": [-4354.9, -132.7, -587.5], "turn": 179.34, "tiers": [2], "stands": "missile"},
+      {"key": "cronvangr-cave-enemy-4", "room": "2d5d1:Skyrim.esm", "pos": [-1051.1, -29.1, -306.0], "turn": 52.55, "tiers": [2], "stands": "melee1h"},
+      {"key": "cronvangr-cave-enemy-5", "room": "152a7:Skyrim.esm", "pos": [-3820.1, -2737.2, -183.5], "turn": 67.66, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Damphall Mine": {"things": [
+      {"key": "damphall-mine-enemy-1", "room": "1c080:Dragonborn.esm", "pos": [-2236.7, 44.2, -590.2], "turn": 204.35, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "damphall-mine-enemy-2", "room": "1c080:Dragonborn.esm", "pos": [-6294.8, -226.8, -203.5], "turn": 186.84, "tiers": [2], "stands": "melee2h"},
+      {"key": "damphall-mine-enemy-3", "room": "1c080:Dragonborn.esm", "pos": [-166.5, 2479.9, 1923.6], "turn": 115.76, "tiers": [2], "stands": "missile"},
+      {"key": "damphall-mine-enemy-4", "room": "1c080:Dragonborn.esm", "pos": [-2701.0, 78.9, -507.3], "turn": 110.48, "tiers": [2], "stands": "melee1h"},
+      {"key": "damphall-mine-enemy-5", "room": "1c080:Dragonborn.esm", "pos": [-5671.0, -854.6, -226.3], "turn": 282.29, "tiers": [2], "stands": "melee2h"},
+      {"key": "damphall-mine-enemy-6", "room": "1c080:Dragonborn.esm", "pos": [-7063.7, 1474.8, -216.7], "turn": 200.03, "tiers": [2], "stands": "missile"},
+      {"key": "damphall-mine-enemy-7", "room": "1c080:Dragonborn.esm", "pos": [-6883.2, 1886.4, -217.1], "turn": 41.44, "tiers": [2], "stands": "melee1h"},
+      {"key": "damphall-mine-enemy-8", "room": "1c080:Dragonborn.esm", "pos": [-6453.0, 1639.3, -210.6], "turn": 53.52, "tiers": [2], "stands": "melee2h"},
+      {"key": "damphall-mine-enemy-9", "room": "1c080:Dragonborn.esm", "pos": [-4564.1, 3267.2, 832.0], "turn": 127.01, "tiers": [2], "stands": "missile"},
+      {"key": "damphall-mine-enemy-10", "room": "1c080:Dragonborn.esm", "pos": [-2437.2, 2195.2, 1683.4], "turn": 43.04, "tiers": [2], "stands": "melee1h"},
+      {"key": "damphall-mine-enemy-11", "room": "1c080:Dragonborn.esm", "pos": [-1723.8, 3711.9, 1675.9], "turn": 71.42, "tiers": [2], "stands": "melee2h"},
+      {"key": "damphall-mine-enemy-12", "room": "1c080:Dragonborn.esm", "pos": [-718.3, 2793.0, 1673.2], "turn": 119.23, "tiers": [2], "stands": "missile"},
+      {"key": "damphall-mine-enemy-13", "room": "1c080:Dragonborn.esm", "pos": [-2362.8, 5113.6, 14.6], "turn": 133.79, "tiers": [2], "stands": "melee1h"},
+      {"key": "damphall-mine-enemy-14", "room": "1c080:Dragonborn.esm", "pos": [-597.2, 1887.5, -78.9], "turn": 175.05, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Darkfall Cave": {"things": [
+      {"key": "darkfall-cave-end-1", "room": "4346:Dawnguard.esm", "pos": [10059.9, 5466.6, -2750.2], "turn": 353.34, "tiers": [1, 2], "chest": "end", "base": "2064f:Skyrim.esm"},
+      {"key": "darkfall-cave-boss-1", "room": "4346:Dawnguard.esm", "pos": [9518.8, 4801.6, -2801.1], "turn": 253.01, "tiers": [2], "stands": "boss"},
+      {"key": "darkfall-cave-enemy-1", "room": "4346:Dawnguard.esm", "pos": [884.9, 1060.0, -60.2], "turn": 184.35, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "darkfall-cave-enemy-2", "room": "4346:Dawnguard.esm", "pos": [-203.1, -276.2, -541.5], "turn": 189.72, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "darkfall-cave-enemy-3", "room": "4346:Dawnguard.esm", "pos": [-1679.6, -571.4, -351.5], "turn": 4.27, "tiers": [2], "stands": "missile"},
+      {"key": "darkfall-cave-enemy-4", "room": "4346:Dawnguard.esm", "pos": [-2296.4, -1897.1, -873.0], "turn": 95.09, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkfall-cave-enemy-5", "room": "4346:Dawnguard.esm", "pos": [-3577.4, -1880.7, -830.4], "turn": 334.83, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkfall-cave-enemy-6", "room": "4346:Dawnguard.esm", "pos": [1143.7, -2577.7, -1300.3], "turn": 203.89, "tiers": [2], "stands": "missile"},
+      {"key": "darkfall-cave-enemy-7", "room": "4346:Dawnguard.esm", "pos": [2163.2, -1602.2, -2074.7], "turn": 271.92, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkfall-cave-enemy-8", "room": "4346:Dawnguard.esm", "pos": [4071.2, -1639.7, -2781.7], "turn": 271.93, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkfall-cave-enemy-9", "room": "4346:Dawnguard.esm", "pos": [3067.9, -3787.5, -3421.9], "turn": 13.72, "tiers": [2], "stands": "missile"},
+      {"key": "darkfall-cave-enemy-10", "room": "4346:Dawnguard.esm", "pos": [5930.3, -1079.4, -3497.0], "turn": 225.91, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkfall-cave-enemy-11", "room": "4346:Dawnguard.esm", "pos": [4690.1, 596.6, -2738.9], "turn": 202.76, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkfall-cave-enemy-12", "room": "4346:Dawnguard.esm", "pos": [3676.5, -5339.3, -3939.4], "turn": 350.94, "tiers": [2], "stands": "missile"},
+      {"key": "darkfall-cave-enemy-13", "room": "4346:Dawnguard.esm", "pos": [7459.6, -1100.8, -3237.0], "turn": 266.3, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkfall-cave-enemy-14", "room": "4346:Dawnguard.esm", "pos": [5078.1, 2485.8, -2773.3], "turn": 189.18, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkfall-cave-enemy-15", "room": "4346:Dawnguard.esm", "pos": [3682.0, -6525.1, -3983.9], "turn": 314.65, "tiers": [2], "stands": "missile"}
+    ]},
+    "Darklight Tower": {"things": [
+      {"key": "darklight-tower-enemy-1", "room": "1529f:Skyrim.esm", "pos": [690.3, -800.1, -1015.5], "turn": 250.22, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-2", "room": "1529f:Skyrim.esm", "pos": [-14.7, 694.6, -209.9], "turn": 240.55, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-3", "room": "1529f:Skyrim.esm", "pos": [1110.1, -71.0, 3.7], "turn": 355.96, "tiers": [1, 2], "stands": "missile"},
+      {"key": "darklight-tower-enemy-4", "room": "1529f:Skyrim.esm", "pos": [-1144.6, -1703.0, 512.7], "turn": 192.37, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-5", "room": "1529f:Skyrim.esm", "pos": [358.5, -4713.5, 1053.7], "turn": 99.99, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-6", "room": "1529f:Skyrim.esm", "pos": [298.6, -967.8, 1542.2], "turn": 300.97, "tiers": [1, 2], "stands": "missile"},
+      {"key": "darklight-tower-enemy-7", "room": "3cbcb:Skyrim.esm", "pos": [1304.7, 2579.0, 5850.1], "turn": 41.73, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-8", "room": "3cbcb:Skyrim.esm", "pos": [2535.5, 702.2, 6259.5], "turn": 123.25, "tiers": [2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-9", "room": "3cbcb:Skyrim.esm", "pos": [3519.1, 1283.2, 6300.1], "turn": 97.8, "tiers": [2], "stands": "missile"},
+      {"key": "darklight-tower-enemy-10", "room": "3cbcb:Skyrim.esm", "pos": [1841.3, 2990.9, 7113.4], "turn": 245.49, "tiers": [2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-11", "room": "3cbcb:Skyrim.esm", "pos": [2840.8, 1885.8, 7561.9], "turn": 0.98, "tiers": [2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-12", "room": "3cbcb:Skyrim.esm", "pos": [2363.5, 1385.9, 7561.9], "turn": 159.76, "tiers": [2], "stands": "missile"},
+      {"key": "darklight-tower-enemy-13", "room": "1529f:Skyrim.esm", "pos": [-298.2, -724.8, -609.2], "turn": 123.56, "tiers": [2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-14", "room": "1529f:Skyrim.esm", "pos": [-616.4, 80.7, -481.7], "turn": 14.04, "tiers": [2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-15", "room": "1529f:Skyrim.esm", "pos": [614.5, 425.5, 2.5], "turn": 106.78, "tiers": [2], "stands": "missile"},
+      {"key": "darklight-tower-enemy-16", "room": "1529f:Skyrim.esm", "pos": [-1142.2, -969.2, 117.3], "turn": 296.22, "tiers": [2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-17", "room": "1529f:Skyrim.esm", "pos": [-593.9, -1935.5, 762.3], "turn": 275.97, "tiers": [2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-18", "room": "1529f:Skyrim.esm", "pos": [-314.8, -3271.4, 742.6], "turn": 304.65, "tiers": [2], "stands": "missile"},
+      {"key": "darklight-tower-enemy-19", "room": "1529f:Skyrim.esm", "pos": [-182.2, -2680.5, 781.8], "turn": 143.66, "tiers": [2], "stands": "melee1h"},
+      {"key": "darklight-tower-enemy-20", "room": "1529f:Skyrim.esm", "pos": [105.2, -4238.9, 1047.6], "turn": 137.26, "tiers": [2], "stands": "melee2h"},
+      {"key": "darklight-tower-enemy-21", "room": "1529f:Skyrim.esm", "pos": [-562.3, -347.3, 1568.8], "turn": 128.44, "tiers": [2], "stands": "missile"}
+    ]},
     "Darkshade": {"things": [
       {"key": "darkshade-enemy-1", "room": "15296:Skyrim.esm", "pos": [-2399.2, 2228.7, -1759.1], "turn": 68.54, "tiers": [1, 2, 3], "stands": "melee1h"},
       {"key": "darkshade-enemy-2", "room": "15296:Skyrim.esm", "pos": [-721.9, -1755.3, -1801.3], "turn": 11.91, "tiers": [1, 2, 3], "stands": "melee2h"},
@@ -288,6 +484,22 @@
       {"key": "darkshade-enemy-28", "room": "15296:Skyrim.esm", "pos": [-83.8, -3395.3, -2033.3], "turn": 303.81, "tiers": [3], "stands": "melee1h"},
       {"key": "darkshade-enemy-29", "room": "15296:Skyrim.esm", "pos": [-1431.3, -3766.3, -1965.6], "turn": 186.73, "tiers": [3], "stands": "melee2h"},
       {"key": "darkshade-enemy-30", "room": "15296:Skyrim.esm", "pos": [675.3, -4059.3, -1985.4], "turn": 131.26, "tiers": [3], "stands": "missile"}
+    ]},
+    "Darkwater Pass": {"things": [
+      {"key": "darkwater-pass-enemy-1", "room": "2c965:Skyrim.esm", "pos": [103382.6, -51036.0, -1831.4], "turn": 274.93, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkwater-pass-enemy-2", "room": "2c965:Skyrim.esm", "pos": [104265.1, -51718.8, -1554.6], "turn": 201.12, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkwater-pass-enemy-3", "room": "2c965:Skyrim.esm", "pos": [106004.2, -49794.3, -1071.7], "turn": 153.46, "tiers": [2], "stands": "missile"},
+      {"key": "darkwater-pass-enemy-4", "room": "2c965:Skyrim.esm", "pos": [107479.1, -47511.6, 9.4], "turn": 225.77, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkwater-pass-enemy-5", "room": "2c965:Skyrim.esm", "pos": [101927.8, -47159.7, -2299.8], "turn": 207.11, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkwater-pass-enemy-6", "room": "2c965:Skyrim.esm", "pos": [102947.4, -49748.3, -2093.6], "turn": 277.61, "tiers": [2], "stands": "missile"},
+      {"key": "darkwater-pass-enemy-7", "room": "2c965:Skyrim.esm", "pos": [103227.0, -50345.2, -1850.2], "turn": 192.73, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkwater-pass-enemy-8", "room": "2c965:Skyrim.esm", "pos": [106003.7, -50096.2, -1096.8], "turn": 128.33, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkwater-pass-enemy-9", "room": "2c965:Skyrim.esm", "pos": [105885.8, -48720.2, -648.4], "turn": 336.81, "tiers": [2], "stands": "missile"},
+      {"key": "darkwater-pass-enemy-10", "room": "2c965:Skyrim.esm", "pos": [107800.3, -47144.9, -223.6], "turn": 222.56, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkwater-pass-enemy-11", "room": "2c965:Skyrim.esm", "pos": [107939.2, -46690.0, -211.2], "turn": 16.08, "tiers": [2], "stands": "melee2h"},
+      {"key": "darkwater-pass-enemy-12", "room": "2c965:Skyrim.esm", "pos": [107110.0, -44047.5, 409.5], "turn": 251.43, "tiers": [2], "stands": "missile"},
+      {"key": "darkwater-pass-enemy-13", "room": "2c965:Skyrim.esm", "pos": [101517.7, -47209.5, -2230.8], "turn": 149.54, "tiers": [2], "stands": "melee1h"},
+      {"key": "darkwater-pass-enemy-14", "room": "2c965:Skyrim.esm", "pos": [103690.1, -47152.6, -2077.4], "turn": 46.17, "tiers": [2], "stands": "melee2h"}
     ]},
     "Dawnstar Sanctuary": {"things": [
       {"key": "dawnstar-sanctuary-boss-1", "room": "193ee:Skyrim.esm", "pos": [4928.7, 4398.8, 5662.3], "turn": 233.93, "tiers": [2, 3, 4, 5], "stands": "boss"},
@@ -367,6 +579,25 @@
       {"key": "dead-men-s-respite-enemy-24", "room": "1529d:Skyrim.esm", "pos": [-3013.0, 8629.8, -233.0], "turn": 349.16, "tiers": [5], "stands": "missile"},
       {"key": "dead-men-s-respite-enemy-25", "room": "1529d:Skyrim.esm", "pos": [-2082.0, 8319.9, -227.5], "turn": 167.08, "tiers": [5], "stands": "melee1h"}
     ]},
+    "Deepwood Redoubt and Hag's End": {"things": [
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-1", "room": "1529c:Skyrim.esm", "pos": [-2545.4, 2389.3, -688.0], "turn": 77.88, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-2", "room": "29ab7:Skyrim.esm", "pos": [-133963.7, 78595.3, -3394.6], "turn": 150.27, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-3", "room": "29ab7:Skyrim.esm", "pos": [-131490.8, 79569.3, -3849.2], "turn": 349.5, "tiers": [3, 4], "stands": "missile"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-4", "room": "29ab7:Skyrim.esm", "pos": [-130537.4, 78245.4, -4335.4], "turn": 18.43, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-5", "room": "29ab7:Skyrim.esm", "pos": [-130335.7, 76730.5, -4342.3], "turn": 335.11, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-6", "room": "29ab7:Skyrim.esm", "pos": [-130291.2, 80411.3, -4352.8], "turn": 346.31, "tiers": [3, 4], "stands": "missile"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-7", "room": "29ab7:Skyrim.esm", "pos": [-132543.7, 77258.0, -4445.6], "turn": 324.48, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-8", "room": "29ab7:Skyrim.esm", "pos": [-124558.1, 81079.0, -2991.1], "turn": 308.73, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-9", "room": "59398:Skyrim.esm", "pos": [866.3, -1375.9, -1841.5], "turn": 274.54, "tiers": [3, 4], "stands": "missile"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-10", "room": "59398:Skyrim.esm", "pos": [-1609.5, 1146.6, -1453.5], "turn": 53.02, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-11", "room": "29ab7:Skyrim.esm", "pos": [-123367.0, 80357.1, -2292.0], "turn": 6.32, "tiers": [4], "stands": "melee2h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-12", "room": "29ab7:Skyrim.esm", "pos": [-122995.9, 79340.1, -2291.7], "turn": 239.08, "tiers": [4], "stands": "missile"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-13", "room": "29ab7:Skyrim.esm", "pos": [-124376.3, 79825.8, -2232.0], "turn": 262.84, "tiers": [4], "stands": "melee1h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-14", "room": "1529c:Skyrim.esm", "pos": [-1253.6, 2367.1, -462.6], "turn": 283.65, "tiers": [4], "stands": "melee2h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-15", "room": "1529c:Skyrim.esm", "pos": [-136.7, -1503.3, 116.2], "turn": 6.16, "tiers": [4], "stands": "missile"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-16", "room": "1529c:Skyrim.esm", "pos": [1163.8, 2536.7, 680.4], "turn": 30.03, "tiers": [4], "stands": "melee1h"},
+      {"key": "deepwood-redoubt-and-hag-s-end-enemy-17", "room": "29ab7:Skyrim.esm", "pos": [-133196.2, 78545.3, -3418.4], "turn": 250.86, "tiers": [4], "stands": "melee2h"}
+    ]},
     "Dimhollow Crypt": {"things": [
       {"key": "dimhollow-crypt-enemy-1", "room": "eb8:Dawnguard.esm", "pos": [946.3, 84.5, 266.0], "turn": 275.51, "tiers": [2, 3, 4, 5], "stands": "melee1h"},
       {"key": "dimhollow-crypt-enemy-2", "room": "eb7:Dawnguard.esm", "pos": [9968.6, 10372.3, 1182.6], "turn": 185.14, "tiers": [2, 3, 4, 5], "stands": "melee2h"},
@@ -391,6 +622,37 @@
       {"key": "dimhollow-crypt-enemy-21", "room": "eb7:Dawnguard.esm", "pos": [6042.2, -890.1, -669.0], "turn": 59.14, "tiers": [5], "stands": "missile"},
       {"key": "dimhollow-crypt-enemy-22", "room": "eb7:Dawnguard.esm", "pos": [5492.2, 2366.6, -950.3], "turn": 79.26, "tiers": [5], "stands": "melee1h"},
       {"key": "dimhollow-crypt-enemy-23", "room": "eb8:Dawnguard.esm", "pos": [2744.7, 5961.4, -557.1], "turn": 255.14, "tiers": [5], "stands": "melee2h"}
+    ]},
+    "Driftshade Refuge": {"things": [
+      {"key": "driftshade-refuge-enemy-1", "room": "15288:Skyrim.esm", "pos": [1026.1, -1020.7, 994.7], "turn": 3.14, "tiers": [2], "stands": "melee1h"},
+      {"key": "driftshade-refuge-enemy-2", "room": "3dd34:Skyrim.esm", "pos": [3077.5, 6688.8, 7308.9], "turn": 352.93, "tiers": [2], "stands": "melee2h"},
+      {"key": "driftshade-refuge-enemy-3", "room": "15288:Skyrim.esm", "pos": [749.3, 13.1, 478.1], "turn": 148.96, "tiers": [2], "stands": "missile"},
+      {"key": "driftshade-refuge-enemy-4", "room": "15288:Skyrim.esm", "pos": [-1295.7, 2270.2, 13.0], "turn": 58.58, "tiers": [2], "stands": "melee1h"},
+      {"key": "driftshade-refuge-enemy-5", "room": "15288:Skyrim.esm", "pos": [461.3, 4196.0, 100.0], "turn": 141.73, "tiers": [2], "stands": "melee2h"},
+      {"key": "driftshade-refuge-enemy-6", "room": "15288:Skyrim.esm", "pos": [-3469.4, 3110.6, -70.4], "turn": 351.78, "tiers": [2], "stands": "missile"},
+      {"key": "driftshade-refuge-enemy-7", "room": "15288:Skyrim.esm", "pos": [-2705.3, 2743.1, 48.7], "turn": 356.19, "tiers": [2], "stands": "melee1h"},
+      {"key": "driftshade-refuge-enemy-8", "room": "15288:Skyrim.esm", "pos": [-3442.5, 5294.6, -241.6], "turn": 200.19, "tiers": [2], "stands": "melee2h"},
+      {"key": "driftshade-refuge-enemy-9", "room": "3dd34:Skyrim.esm", "pos": [3106.2, 8845.7, 7213.4], "turn": 17.39, "tiers": [2], "stands": "missile"},
+      {"key": "driftshade-refuge-enemy-10", "room": "3dd34:Skyrim.esm", "pos": [3887.7, 8610.6, 7465.2], "turn": 47.62, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Druadach Redoubt": {"things": [
+      {"key": "druadach-redoubt-chest-1", "room": "4401b:Skyrim.esm", "pos": [2751.9, 1741.5, 7510.0], "turn": 353.31, "tiers": [1, 2], "chest": "chest", "base": "20654:Skyrim.esm"},
+      {"key": "druadach-redoubt-chest-2", "room": "4401b:Skyrim.esm", "pos": [1325.0, 1739.7, 7728.8], "turn": 89.79, "tiers": [1, 2], "chest": "chest", "base": "20654:Skyrim.esm"},
+      {"key": "druadach-redoubt-enemy-1", "room": "4401b:Skyrim.esm", "pos": [4806.3, 2870.9, 7823.4], "turn": 282.79, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "druadach-redoubt-enemy-2", "room": "4401b:Skyrim.esm", "pos": [2784.0, 2308.6, 7542.7], "turn": 167.45, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "druadach-redoubt-enemy-3", "room": "4401b:Skyrim.esm", "pos": [2098.2, 2035.4, 7503.3], "turn": 5.56, "tiers": [1, 2], "stands": "missile"},
+      {"key": "druadach-redoubt-enemy-4", "room": "4401b:Skyrim.esm", "pos": [2191.7, 3352.2, 7463.0], "turn": 328.8, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "druadach-redoubt-enemy-5", "room": "4401b:Skyrim.esm", "pos": [1078.9, 2230.3, 7739.8], "turn": 142.67, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "druadach-redoubt-enemy-6", "room": "4401b:Skyrim.esm", "pos": [1140.3, 4317.1, 8014.3], "turn": 270.63, "tiers": [2], "stands": "missile"},
+      {"key": "druadach-redoubt-enemy-7", "room": "4401b:Skyrim.esm", "pos": [430.3, 3134.9, 8019.2], "turn": 344.11, "tiers": [2], "stands": "melee1h"},
+      {"key": "druadach-redoubt-enemy-8", "room": "4401b:Skyrim.esm", "pos": [2546.2, 2027.8, 7505.9], "turn": 115.26, "tiers": [2], "stands": "melee2h"},
+      {"key": "druadach-redoubt-enemy-9", "room": "4401b:Skyrim.esm", "pos": [2478.7, 2766.0, 7490.8], "turn": 229.16, "tiers": [2], "stands": "missile"},
+      {"key": "druadach-redoubt-enemy-10", "room": "4401b:Skyrim.esm", "pos": [1695.2, 3373.9, 7537.0], "turn": 36.4, "tiers": [2], "stands": "melee1h"},
+      {"key": "druadach-redoubt-enemy-11", "room": "4401b:Skyrim.esm", "pos": [1749.3, 1714.7, 7499.4], "turn": 291.76, "tiers": [2], "stands": "melee2h"},
+      {"key": "druadach-redoubt-enemy-12", "room": "4401b:Skyrim.esm", "pos": [759.7, 3879.1, 8008.5], "turn": 351.25, "tiers": [2], "stands": "missile"},
+      {"key": "druadach-redoubt-enemy-13", "room": "4401b:Skyrim.esm", "pos": [-136.3, 3593.1, 8039.7], "turn": 94.0, "tiers": [2], "stands": "melee1h"},
+      {"key": "druadach-redoubt-enemy-14", "room": "4401b:Skyrim.esm", "pos": [3075.2, 2225.1, 7507.6], "turn": 208.55, "tiers": [2], "stands": "melee2h"},
+      {"key": "druadach-redoubt-enemy-15", "room": "4401b:Skyrim.esm", "pos": [2336.9, 2253.1, 7506.2], "turn": 318.43, "tiers": [2], "stands": "missile"}
     ]},
     "Duskglow Crevice": {"things": [
       {"key": "duskglow-crevice-enemy-1", "room": "15290:Skyrim.esm", "pos": [286.8, -312.9, -196.4], "turn": 358.52, "tiers": [2], "stands": "melee1h"},
@@ -435,6 +697,35 @@
       {"key": "embershard-mine-enemy-20", "room": "b6be6:Skyrim.esm", "pos": [-2108.2, 1652.4, 8101.8], "turn": 4.14, "tiers": [2], "stands": "melee2h"},
       {"key": "embershard-mine-enemy-21", "room": "b6be6:Skyrim.esm", "pos": [590.8, 788.3, 8283.4], "turn": 8.5, "tiers": [2], "stands": "missile"},
       {"key": "embershard-mine-enemy-22", "room": "b6be6:Skyrim.esm", "pos": [1042.0, 2368.4, 8327.6], "turn": 42.06, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Fahlbtharz": {"things": [
+      {"key": "fahlbtharz-enemy-1", "room": "142fa:Dragonborn.esm", "pos": [1993.4, -2551.3, -994.5], "turn": 16.3, "tiers": [4], "stands": "melee1h"}
+    ]},
+    "Faldar's Tooth": {"things": [
+      {"key": "faldar-s-tooth-enemy-1", "room": "15286:Skyrim.esm", "pos": [1050.5, 1200.4, -747.6], "turn": 108.95, "tiers": [2], "stands": "melee1h"},
+      {"key": "faldar-s-tooth-enemy-2", "room": "15286:Skyrim.esm", "pos": [4960.7, -657.6, -582.7], "turn": 247.28, "tiers": [2], "stands": "melee2h"},
+      {"key": "faldar-s-tooth-enemy-3", "room": "15286:Skyrim.esm", "pos": [-98.4, 896.3, -526.0], "turn": 25.34, "tiers": [2], "stands": "missile"},
+      {"key": "faldar-s-tooth-enemy-4", "room": "15286:Skyrim.esm", "pos": [494.7, 2065.9, -756.4], "turn": 179.7, "tiers": [2], "stands": "melee1h"},
+      {"key": "faldar-s-tooth-enemy-5", "room": "15286:Skyrim.esm", "pos": [1199.1, 1486.8, -750.3], "turn": 136.1, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Fallowstone Cave": {"things": [
+      {"key": "fallowstone-cave-boss-1", "room": "204c7:Skyrim.esm", "pos": [194093.1, -75481.6, 474.6], "turn": 175.86, "tiers": [2], "stands": "boss"},
+      {"key": "fallowstone-cave-chest-1", "room": "243de:Skyrim.esm", "pos": [1104.4, 17054.9, 534.2], "turn": 332.0, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "fallowstone-cave-enemy-1", "room": "243de:Skyrim.esm", "pos": [1977.9, 5517.4, 2488.5], "turn": 40.92, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "fallowstone-cave-enemy-2", "room": "243de:Skyrim.esm", "pos": [2893.7, 7119.6, 2215.7], "turn": 87.29, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "fallowstone-cave-enemy-3", "room": "243de:Skyrim.esm", "pos": [5355.0, 5648.0, 2211.2], "turn": 51.24, "tiers": [2], "stands": "missile"},
+      {"key": "fallowstone-cave-enemy-4", "room": "243de:Skyrim.esm", "pos": [5489.7, 9569.2, 1862.6], "turn": 208.24, "tiers": [2], "stands": "melee1h"},
+      {"key": "fallowstone-cave-enemy-5", "room": "243de:Skyrim.esm", "pos": [6003.0, 7771.6, 2599.8], "turn": 174.96, "tiers": [2], "stands": "melee2h"},
+      {"key": "fallowstone-cave-enemy-6", "room": "243de:Skyrim.esm", "pos": [3966.3, 9260.9, 1659.8], "turn": 17.66, "tiers": [2], "stands": "missile"},
+      {"key": "fallowstone-cave-enemy-7", "room": "243de:Skyrim.esm", "pos": [5901.1, 9069.0, 2694.9], "turn": 15.27, "tiers": [2], "stands": "melee1h"},
+      {"key": "fallowstone-cave-enemy-8", "room": "243de:Skyrim.esm", "pos": [4967.1, 10359.5, 1493.3], "turn": 6.81, "tiers": [2], "stands": "melee2h"},
+      {"key": "fallowstone-cave-enemy-9", "room": "243de:Skyrim.esm", "pos": [5706.8, 10261.2, 1570.7], "turn": 153.39, "tiers": [2], "stands": "missile"},
+      {"key": "fallowstone-cave-enemy-10", "room": "243de:Skyrim.esm", "pos": [3491.9, 11242.3, 994.5], "turn": 296.28, "tiers": [2], "stands": "melee1h"},
+      {"key": "fallowstone-cave-enemy-11", "room": "243de:Skyrim.esm", "pos": [3198.4, 9791.7, 635.1], "turn": 170.3, "tiers": [2], "stands": "melee2h"},
+      {"key": "fallowstone-cave-enemy-12", "room": "243de:Skyrim.esm", "pos": [3358.2, 12420.6, 921.7], "turn": 48.33, "tiers": [2], "stands": "missile"},
+      {"key": "fallowstone-cave-enemy-13", "room": "243de:Skyrim.esm", "pos": [4247.4, 11475.4, 2375.9], "turn": 223.14, "tiers": [2], "stands": "melee1h"},
+      {"key": "fallowstone-cave-enemy-14", "room": "243de:Skyrim.esm", "pos": [149.6, 9849.9, 828.2], "turn": 192.64, "tiers": [2], "stands": "melee2h"},
+      {"key": "fallowstone-cave-enemy-15", "room": "243de:Skyrim.esm", "pos": [569.9, 13246.9, 824.1], "turn": 100.25, "tiers": [2], "stands": "missile"}
     ]},
     "Fellglow Keep": {"things": [
       {"key": "fellglow-keep-enemy-1", "room": "15283:Skyrim.esm", "pos": [-311.7, 413.3, -3.6], "turn": 71.62, "tiers": [1, 2, 3, 4], "stands": "melee1h"},
@@ -526,6 +817,27 @@
       {"key": "fort-fellhammer-enemy-9", "room": "446bf:Skyrim.esm", "pos": [2602.3, 38.1, -1047.4], "turn": 338.66, "tiers": [2], "stands": "missile"},
       {"key": "fort-fellhammer-enemy-10", "room": "446bf:Skyrim.esm", "pos": [593.6, 1222.1, -1073.9], "turn": 140.48, "tiers": [2], "stands": "melee1h"}
     ]},
+    "Frossel": {"things": [
+      {"key": "frossel-enemy-1", "room": "142f7:Dragonborn.esm", "pos": [-681.2, 289.1, 301.1], "turn": 82.37, "tiers": [2], "stands": "melee1h"},
+      {"key": "frossel-enemy-2", "room": "142f7:Dragonborn.esm", "pos": [-1606.7, -1948.1, -438.8], "turn": 55.88, "tiers": [2], "stands": "melee2h"},
+      {"key": "frossel-enemy-3", "room": "142f7:Dragonborn.esm", "pos": [-2514.0, -1347.6, -1140.4], "turn": 271.22, "tiers": [2], "stands": "missile"},
+      {"key": "frossel-enemy-4", "room": "142f7:Dragonborn.esm", "pos": [-17.4, -8218.2, -1607.6], "turn": 95.02, "tiers": [2], "stands": "melee1h"},
+      {"key": "frossel-enemy-5", "room": "142f7:Dragonborn.esm", "pos": [-602.1, -4423.1, -1929.1], "turn": 168.1, "tiers": [2], "stands": "melee2h"},
+      {"key": "frossel-enemy-6", "room": "142f7:Dragonborn.esm", "pos": [-1002.4, -6959.4, -1790.5], "turn": 137.43, "tiers": [2], "stands": "missile"},
+      {"key": "frossel-enemy-7", "room": "142f7:Dragonborn.esm", "pos": [-2938.3, -7021.1, -2022.2], "turn": 289.7, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Frostflow Lighthouse": {"things": [
+      {"key": "frostflow-lighthouse-enemy-1", "room": "15274:Skyrim.esm", "pos": [1683.3, -523.6, 1324.1], "turn": 340.16, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "frostflow-lighthouse-enemy-2", "room": "15274:Skyrim.esm", "pos": [802.9, -1138.7, 1696.0], "turn": 132.06, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "frostflow-lighthouse-enemy-3", "room": "471dc:Skyrim.esm", "pos": [-2138.5, -569.2, -1007.1], "turn": 274.26, "tiers": [2, 3], "stands": "missile"},
+      {"key": "frostflow-lighthouse-enemy-4", "room": "471dc:Skyrim.esm", "pos": [-5020.4, 2987.9, -838.0], "turn": 179.54, "tiers": [3], "stands": "melee1h"},
+      {"key": "frostflow-lighthouse-enemy-5", "room": "471dc:Skyrim.esm", "pos": [-3956.0, 3950.8, -896.4], "turn": 264.55, "tiers": [3], "stands": "melee2h"},
+      {"key": "frostflow-lighthouse-enemy-6", "room": "471dc:Skyrim.esm", "pos": [-2576.4, 3361.2, -1021.4], "turn": 355.42, "tiers": [3], "stands": "missile"},
+      {"key": "frostflow-lighthouse-enemy-7", "room": "471dc:Skyrim.esm", "pos": [-7144.0, 2915.8, -881.6], "turn": 312.58, "tiers": [3], "stands": "melee1h"},
+      {"key": "frostflow-lighthouse-enemy-8", "room": "471dc:Skyrim.esm", "pos": [-10640.5, 3636.6, -643.3], "turn": 255.72, "tiers": [3], "stands": "melee2h"},
+      {"key": "frostflow-lighthouse-enemy-9", "room": "471dc:Skyrim.esm", "pos": [-6412.9, 4918.8, -922.9], "turn": 263.42, "tiers": [3], "stands": "missile"},
+      {"key": "frostflow-lighthouse-enemy-10", "room": "471dc:Skyrim.esm", "pos": [-6128.0, 6076.0, -1270.6], "turn": 73.97, "tiers": [3], "stands": "melee1h"}
+    ]},
     "Frostmere Crypt": {"things": [
       {"key": "frostmere-crypt-enemy-1", "room": "abd31:Skyrim.esm", "pos": [-418.5, 1176.0, -746.4], "turn": 299.08, "tiers": [1, 2, 3, 4], "stands": "melee1h"},
       {"key": "frostmere-crypt-enemy-2", "room": "abd31:Skyrim.esm", "pos": [-1301.2, 2444.8, -765.5], "turn": 256.41, "tiers": [1, 2, 3, 4], "stands": "melee2h"},
@@ -557,6 +869,32 @@
       {"key": "frostmere-crypt-enemy-28", "room": "abd31:Skyrim.esm", "pos": [-271.2, 533.7, -384.2], "turn": 25.37, "tiers": [4], "stands": "melee1h"},
       {"key": "frostmere-crypt-enemy-29", "room": "abd31:Skyrim.esm", "pos": [-259.7, 3021.3, -1393.1], "turn": 62.94, "tiers": [4], "stands": "melee2h"}
     ]},
+    "Gallows Rock": {"things": [
+      {"key": "gallows-rock-enemy-1", "room": "15273:Skyrim.esm", "pos": [4620.2, 1960.7, 459.3], "turn": 56.84, "tiers": [1, 2, 3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-2", "room": "15273:Skyrim.esm", "pos": [3279.2, -544.4, 10.7], "turn": 67.71, "tiers": [1, 2, 3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-3", "room": "15273:Skyrim.esm", "pos": [2106.0, -1122.2, 3.5], "turn": 281.68, "tiers": [1, 2, 3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-4", "room": "15273:Skyrim.esm", "pos": [3174.0, -2725.4, 280.3], "turn": 298.36, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-5", "room": "15273:Skyrim.esm", "pos": [3736.7, -6125.1, 36.8], "turn": 237.97, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-6", "room": "15273:Skyrim.esm", "pos": [5339.2, -3364.3, 2.3], "turn": 320.63, "tiers": [2, 3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-7", "room": "15273:Skyrim.esm", "pos": [4577.2, 1522.5, 238.0], "turn": 8.1, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-8", "room": "15273:Skyrim.esm", "pos": [3241.1, -68.1, 0.0], "turn": 111.91, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-9", "room": "15273:Skyrim.esm", "pos": [6914.6, -2047.4, 173.5], "turn": 354.47, "tiers": [2, 3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-10", "room": "15273:Skyrim.esm", "pos": [7035.8, -3951.4, 520.1], "turn": 336.0, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-11", "room": "15273:Skyrim.esm", "pos": [1584.9, -454.9, 0.4], "turn": 154.11, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-12", "room": "15273:Skyrim.esm", "pos": [3008.0, -2733.2, 187.9], "turn": 308.22, "tiers": [2, 3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-13", "room": "15273:Skyrim.esm", "pos": [6363.3, -4743.6, 518.5], "turn": 229.49, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-14", "room": "15273:Skyrim.esm", "pos": [7021.8, -5167.3, 520.3], "turn": 210.33, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-15", "room": "15273:Skyrim.esm", "pos": [5810.4, -6065.8, 357.4], "turn": 104.77, "tiers": [2, 3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-16", "room": "15273:Skyrim.esm", "pos": [4298.7, -6063.8, 3.2], "turn": 259.33, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-17", "room": "15273:Skyrim.esm", "pos": [4803.7, -4401.6, 342.4], "turn": 245.84, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-18", "room": "15273:Skyrim.esm", "pos": [4710.4, -5300.3, -3.8], "turn": 45.71, "tiers": [3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-19", "room": "15273:Skyrim.esm", "pos": [4861.6, -3835.1, -10.1], "turn": 37.99, "tiers": [3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-20", "room": "15273:Skyrim.esm", "pos": [4601.4, 1747.4, 342.8], "turn": 10.01, "tiers": [3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-21", "room": "15273:Skyrim.esm", "pos": [5789.3, 844.2, 28.5], "turn": 206.88, "tiers": [3], "stands": "missile"},
+      {"key": "gallows-rock-enemy-22", "room": "15273:Skyrim.esm", "pos": [3148.5, -293.0, 14.5], "turn": 91.54, "tiers": [3], "stands": "melee1h"},
+      {"key": "gallows-rock-enemy-23", "room": "15273:Skyrim.esm", "pos": [6919.9, -1221.2, 7.7], "turn": 187.27, "tiers": [3], "stands": "melee2h"},
+      {"key": "gallows-rock-enemy-24", "room": "15273:Skyrim.esm", "pos": [1614.5, 166.1, 98.3], "turn": 71.76, "tiers": [3], "stands": "missile"}
+    ]},
     "Geirmund's Hall": {"things": [
       {"key": "geirmund-s-hall-enemy-1", "room": "a5a71:Skyrim.esm", "pos": [-3203.1, 1267.7, -677.8], "turn": 328.08, "tiers": [2, 3], "stands": "melee1h"},
       {"key": "geirmund-s-hall-enemy-2", "room": "a5a71:Skyrim.esm", "pos": [-2476.1, -3076.1, -602.4], "turn": 68.66, "tiers": [2, 3], "stands": "melee2h"},
@@ -575,6 +913,19 @@
       {"key": "geirmund-s-hall-enemy-15", "room": "a5a71:Skyrim.esm", "pos": [-326.3, 640.8, 124.6], "turn": 289.4, "tiers": [3], "stands": "missile"},
       {"key": "geirmund-s-hall-enemy-16", "room": "a5a71:Skyrim.esm", "pos": [-3037.1, 1619.3, -655.0], "turn": 274.07, "tiers": [3], "stands": "melee1h"},
       {"key": "geirmund-s-hall-enemy-17", "room": "a5a71:Skyrim.esm", "pos": [-3531.8, -2736.9, -974.4], "turn": 280.48, "tiers": [3], "stands": "melee2h"}
+    ]},
+    "Gloomreach": {"things": [
+      {"key": "gloomreach-enemy-1", "room": "1526d:Skyrim.esm", "pos": [-1690.3, 3940.9, -216.8], "turn": 348.45, "tiers": [2], "stands": "melee1h"},
+      {"key": "gloomreach-enemy-2", "room": "1526d:Skyrim.esm", "pos": [-1233.4, 5873.1, -293.9], "turn": 299.26, "tiers": [2], "stands": "melee2h"},
+      {"key": "gloomreach-enemy-3", "room": "1526d:Skyrim.esm", "pos": [-657.1, 5976.1, -281.6], "turn": 14.22, "tiers": [2], "stands": "missile"},
+      {"key": "gloomreach-enemy-4", "room": "1526d:Skyrim.esm", "pos": [-764.2, 6912.0, -293.9], "turn": 255.04, "tiers": [2], "stands": "melee1h"},
+      {"key": "gloomreach-enemy-5", "room": "1526d:Skyrim.esm", "pos": [632.7, 5750.3, -559.8], "turn": 309.8, "tiers": [2], "stands": "melee2h"},
+      {"key": "gloomreach-enemy-6", "room": "1526d:Skyrim.esm", "pos": [437.9, 6588.0, -594.6], "turn": 118.31, "tiers": [2], "stands": "missile"},
+      {"key": "gloomreach-enemy-7", "room": "1526d:Skyrim.esm", "pos": [1001.8, 5271.1, -599.0], "turn": 12.1, "tiers": [2], "stands": "melee1h"},
+      {"key": "gloomreach-enemy-8", "room": "1526d:Skyrim.esm", "pos": [2069.3, 6102.5, -297.0], "turn": 250.56, "tiers": [2], "stands": "melee2h"},
+      {"key": "gloomreach-enemy-9", "room": "33779:Skyrim.esm", "pos": [58.9, 3180.8, -201.6], "turn": 128.88, "tiers": [2], "stands": "missile"},
+      {"key": "gloomreach-enemy-10", "room": "33779:Skyrim.esm", "pos": [-491.8, 2094.2, -922.8], "turn": 338.72, "tiers": [2], "stands": "melee1h"},
+      {"key": "gloomreach-enemy-11", "room": "33779:Skyrim.esm", "pos": [2204.8, 1172.9, -566.7], "turn": 124.39, "tiers": [2], "stands": "melee2h"}
     ]},
     "Graywinter Watch": {"things": [
       {"key": "graywinter-watch-end-1", "room": "1526c:Skyrim.esm", "pos": [1671.0, -2054.2, 716.0], "turn": 93.2, "tiers": [1, 2, 3], "chest": "end", "base": "2064f:Skyrim.esm"},
@@ -717,6 +1068,18 @@
       {"key": "high-gate-ruins-enemy-14", "room": "15262:Skyrim.esm", "pos": [391.9, 401.1, -0.0], "turn": 107.19, "tiers": [3], "stands": "melee2h"},
       {"key": "high-gate-ruins-enemy-15", "room": "15262:Skyrim.esm", "pos": [-127.2, 4417.0, 320.0], "turn": 161.53, "tiers": [3], "stands": "missile"},
       {"key": "high-gate-ruins-enemy-16", "room": "15262:Skyrim.esm", "pos": [122.1, 5963.2, 638.5], "turn": 162.59, "tiers": [3], "stands": "melee1h"}
+    ]},
+    "Highpoint Tower": {"things": [
+      {"key": "highpoint-tower-boss-1", "room": "184f0:Dragonborn.esm", "pos": [6223.6, 1440.2, -9.1], "turn": 320.4, "tiers": [2], "stands": "boss"},
+      {"key": "highpoint-tower-enemy-1", "room": "184f0:Dragonborn.esm", "pos": [3524.1, 4687.3, 1327.4], "turn": 59.82, "tiers": [2], "stands": "melee1h"},
+      {"key": "highpoint-tower-enemy-2", "room": "184f0:Dragonborn.esm", "pos": [4019.9, 4290.5, -537.6], "turn": 183.1, "tiers": [2], "stands": "melee2h"},
+      {"key": "highpoint-tower-enemy-3", "room": "184f0:Dragonborn.esm", "pos": [6300.7, 3463.4, -180.3], "turn": 308.68, "tiers": [2], "stands": "missile"},
+      {"key": "highpoint-tower-enemy-4", "room": "184f0:Dragonborn.esm", "pos": [2693.7, -1139.8, -530.4], "turn": 23.12, "tiers": [2], "stands": "melee1h"},
+      {"key": "highpoint-tower-enemy-5", "room": "184f0:Dragonborn.esm", "pos": [1675.6, 1383.4, -856.7], "turn": 18.51, "tiers": [2], "stands": "melee2h"},
+      {"key": "highpoint-tower-enemy-6", "room": "184f0:Dragonborn.esm", "pos": [978.1, -348.5, -864.4], "turn": 39.3, "tiers": [2], "stands": "missile"},
+      {"key": "highpoint-tower-enemy-7", "room": "184f0:Dragonborn.esm", "pos": [-744.2, -1000.9, -1487.0], "turn": 355.36, "tiers": [2], "stands": "melee1h"},
+      {"key": "highpoint-tower-enemy-8", "room": "184f0:Dragonborn.esm", "pos": [-590.3, -2605.1, -1467.5], "turn": 289.96, "tiers": [2], "stands": "melee2h"},
+      {"key": "highpoint-tower-enemy-9", "room": "184f0:Dragonborn.esm", "pos": [4449.3, 4441.5, 1499.8], "turn": 327.82, "tiers": [2], "stands": "missile"}
     ]},
     "Hob's Fall Cave": {"things": [
       {"key": "hob-s-fall-cave-enemy-1", "room": "1525f:Skyrim.esm", "pos": [2548.3, 1834.6, 7582.3], "turn": 12.74, "tiers": [5], "stands": "melee1h"},
@@ -971,6 +1334,22 @@
       {"key": "labyrinthian-enemy-20", "room": "83559:Skyrim.esm", "pos": [244.8, 2313.5, -392.3], "turn": 293.93, "tiers": [5], "stands": "melee2h"},
       {"key": "labyrinthian-enemy-21", "room": "83559:Skyrim.esm", "pos": [1119.3, 230.2, -371.4], "turn": 264.86, "tiers": [5], "stands": "missile"}
     ]},
+    "Liar's Retreat": {"things": [
+      {"key": "liar-s-retreat-enemy-1", "room": "aa20c:Skyrim.esm", "pos": [-181.1, -1828.7, -372.8], "turn": 275.39, "tiers": [2], "stands": "melee1h"},
+      {"key": "liar-s-retreat-enemy-2", "room": "aa20c:Skyrim.esm", "pos": [1387.0, -137.9, -376.8], "turn": 95.44, "tiers": [2], "stands": "melee2h"},
+      {"key": "liar-s-retreat-enemy-3", "room": "aa20c:Skyrim.esm", "pos": [-105.1, -0.6, -389.2], "turn": 59.83, "tiers": [2], "stands": "missile"},
+      {"key": "liar-s-retreat-enemy-4", "room": "aa20c:Skyrim.esm", "pos": [-822.8, 78.7, -384.8], "turn": 125.2, "tiers": [2], "stands": "melee1h"},
+      {"key": "liar-s-retreat-enemy-5", "room": "aa20c:Skyrim.esm", "pos": [254.6, 2306.8, -489.0], "turn": 260.62, "tiers": [2], "stands": "melee2h"},
+      {"key": "liar-s-retreat-enemy-6", "room": "aa20c:Skyrim.esm", "pos": [1215.7, 2057.5, -476.6], "turn": 199.1, "tiers": [2], "stands": "missile"},
+      {"key": "liar-s-retreat-enemy-7", "room": "aa20c:Skyrim.esm", "pos": [2438.6, 3418.0, -1005.8], "turn": 287.32, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Lost Knife Cave": {"things": [
+      {"key": "lost-knife-cave-enemy-1", "room": "15251:Skyrim.esm", "pos": [3209.5, -1225.1, -1669.5], "turn": 29.92, "tiers": [2], "stands": "melee1h"},
+      {"key": "lost-knife-cave-enemy-2", "room": "15251:Skyrim.esm", "pos": [4323.7, -246.9, -1654.1], "turn": 8.9, "tiers": [2], "stands": "melee2h"},
+      {"key": "lost-knife-cave-enemy-3", "room": "15251:Skyrim.esm", "pos": [1409.9, 2071.0, -1867.4], "turn": 115.32, "tiers": [2], "stands": "missile"},
+      {"key": "lost-knife-cave-enemy-4", "room": "15251:Skyrim.esm", "pos": [949.6, 2174.6, -1348.9], "turn": 245.31, "tiers": [2], "stands": "melee1h"},
+      {"key": "lost-knife-cave-enemy-5", "room": "15251:Skyrim.esm", "pos": [27.7, 2780.8, -1790.9], "turn": 274.86, "tiers": [2], "stands": "melee2h"}
+    ]},
     "Lost Valkygg": {"things": [
       {"key": "lost-valkygg-enemy-1", "room": "1cdd3:Skyrim.esm", "pos": [-7022.6, 46212.5, 3955.5], "turn": 104.53, "tiers": [1, 2], "stands": "melee1h"},
       {"key": "lost-valkygg-enemy-2", "room": "1cdd3:Skyrim.esm", "pos": [-7684.6, 44398.3, 3583.9], "turn": 326.08, "tiers": [1, 2], "stands": "melee2h"},
@@ -1127,6 +1506,11 @@
       {"key": "mzinchaleft-enemy-22", "room": "1523d:Skyrim.esm", "pos": [-8106.2, 257.8, -1511.8], "turn": 312.8, "tiers": [4], "stands": "melee1h"},
       {"key": "mzinchaleft-enemy-23", "room": "1523d:Skyrim.esm", "pos": [-12759.9, 1788.0, -1778.5], "turn": 277.44, "tiers": [4], "stands": "melee2h"}
     ]},
+    "Mzulft": {"things": [
+      {"key": "mzulft-boss-1", "room": "54b70:Skyrim.esm", "pos": [-2410.8, 16654.6, -345.7], "turn": 357.43, "tiers": [3, 4], "stands": "boss"},
+      {"key": "mzulft-enemy-1", "room": "1523f:Skyrim.esm", "pos": [-12894.8, -11150.1, -2028.2], "turn": 113.18, "tiers": [4], "stands": "melee1h"},
+      {"key": "mzulft-enemy-2", "room": "1523f:Skyrim.esm", "pos": [-10961.7, -10665.0, -1788.2], "turn": 167.0, "tiers": [4], "stands": "melee2h"}
+    ]},
     "Nightcaller Temple": {"things": [
       {"key": "nightcaller-temple-enemy-1", "room": "9aa4a:Skyrim.esm", "pos": [4248.3, 279.5, -681.8], "turn": 51.7, "tiers": [5], "stands": "melee1h"},
       {"key": "nightcaller-temple-enemy-2", "room": "9aa4a:Skyrim.esm", "pos": [3270.8, 2463.2, -641.4], "turn": 147.12, "tiers": [5], "stands": "melee2h"},
@@ -1207,6 +1591,24 @@
       {"key": "north-skybound-watch-enemy-17", "room": "47817:Skyrim.esm", "pos": [-785.7, -2499.4, -774.7], "turn": 207.09, "tiers": [3], "stands": "melee2h"},
       {"key": "north-skybound-watch-enemy-18", "room": "47817:Skyrim.esm", "pos": [-42.2, -1180.7, -507.5], "turn": 349.19, "tiers": [3], "stands": "missile"}
     ]},
+    "Northwatch Keep": {"things": [
+      {"key": "northwatch-keep-enemy-1", "room": "15235:Skyrim.esm", "pos": [2192.2, -9802.4, 35.2], "turn": 91.13, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "northwatch-keep-enemy-2", "room": "15235:Skyrim.esm", "pos": [2434.6, -8810.4, 32.0], "turn": 183.49, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "northwatch-keep-enemy-3", "room": "15235:Skyrim.esm", "pos": [3977.4, -6779.8, -927.1], "turn": 105.14, "tiers": [2], "stands": "missile"},
+      {"key": "northwatch-keep-enemy-4", "room": "15235:Skyrim.esm", "pos": [4222.0, -5818.3, -982.3], "turn": 9.72, "tiers": [2], "stands": "melee1h"},
+      {"key": "northwatch-keep-enemy-5", "room": "15235:Skyrim.esm", "pos": [2862.0, -4183.6, -1021.8], "turn": 183.88, "tiers": [2], "stands": "melee2h"},
+      {"key": "northwatch-keep-enemy-6", "room": "15235:Skyrim.esm", "pos": [1875.8, -4164.5, -1021.0], "turn": 173.62, "tiers": [2], "stands": "missile"},
+      {"key": "northwatch-keep-enemy-7", "room": "15235:Skyrim.esm", "pos": [1938.4, -3653.6, -683.8], "turn": 195.7, "tiers": [2], "stands": "melee1h"},
+      {"key": "northwatch-keep-enemy-8", "room": "15235:Skyrim.esm", "pos": [715.9, -5662.3, -486.8], "turn": 320.85, "tiers": [2], "stands": "melee2h"},
+      {"key": "northwatch-keep-enemy-9", "room": "15235:Skyrim.esm", "pos": [499.3, -6321.8, -478.5], "turn": 221.96, "tiers": [2], "stands": "missile"},
+      {"key": "northwatch-keep-enemy-10", "room": "15235:Skyrim.esm", "pos": [662.4, -4093.6, -480.8], "turn": 357.12, "tiers": [2], "stands": "melee1h"},
+      {"key": "northwatch-keep-enemy-11", "room": "15235:Skyrim.esm", "pos": [666.9, -2627.3, -483.0], "turn": 191.44, "tiers": [2], "stands": "melee2h"},
+      {"key": "northwatch-keep-enemy-12", "room": "15235:Skyrim.esm", "pos": [2340.5, -10113.4, 37.3], "turn": 44.32, "tiers": [2], "stands": "missile"},
+      {"key": "northwatch-keep-enemy-13", "room": "15235:Skyrim.esm", "pos": [1998.2, -9439.4, 32.0], "turn": 66.07, "tiers": [2], "stands": "melee1h"},
+      {"key": "northwatch-keep-enemy-14", "room": "15235:Skyrim.esm", "pos": [4374.1, -6604.9, -989.7], "turn": 172.81, "tiers": [2], "stands": "melee2h"},
+      {"key": "northwatch-keep-enemy-15", "room": "15235:Skyrim.esm", "pos": [2431.0, -4491.9, -1026.8], "turn": 108.87, "tiers": [2], "stands": "missile"},
+      {"key": "northwatch-keep-enemy-16", "room": "15235:Skyrim.esm", "pos": [2166.6, -4429.9, -1018.9], "turn": 247.59, "tiers": [2], "stands": "melee1h"}
+    ]},
     "Orotheim": {"things": [
       {"key": "orotheim-chest-1", "room": "15233:Skyrim.esm", "pos": [-921.8, 2344.7, -198.0], "turn": 102.43, "tiers": [1, 2, 3, 4], "chest": "chest", "base": "3ac21:Skyrim.esm"},
       {"key": "orotheim-chest-2", "room": "15233:Skyrim.esm", "pos": [-2216.0, 811.3, -199.2], "turn": 151.48, "tiers": [1, 2, 3, 4], "chest": "chest", "base": "3ac21:Skyrim.esm"},
@@ -1226,6 +1628,23 @@
       {"key": "orotheim-enemy-14", "room": "15233:Skyrim.esm", "pos": [-1016.0, 1827.7, -199.7], "turn": 216.44, "tiers": [4], "stands": "melee2h"},
       {"key": "orotheim-enemy-15", "room": "15233:Skyrim.esm", "pos": [-2498.0, 1682.0, 98.3], "turn": 232.84, "tiers": [4], "stands": "missile"}
     ]},
+    "Pinemoon Cave": {"things": [
+      {"key": "pinemoon-cave-chest-1", "room": "15231:Skyrim.esm", "pos": [2544.7, -1078.2, 52.8], "turn": 152.78, "tiers": [1, 2], "chest": "chest", "base": "20662:Skyrim.esm"},
+      {"key": "pinemoon-cave-chest-2", "room": "15231:Skyrim.esm", "pos": [1389.2, 1501.1, -507.9], "turn": 270.0, "tiers": [1, 2], "chest": "chest", "base": "20662:Skyrim.esm"},
+      {"key": "pinemoon-cave-enemy-1", "room": "15231:Skyrim.esm", "pos": [-245.0, 2226.2, -518.3], "turn": 254.99, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "pinemoon-cave-enemy-2", "room": "15231:Skyrim.esm", "pos": [2505.8, 2096.4, -201.3], "turn": 180.89, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "pinemoon-cave-enemy-3", "room": "15231:Skyrim.esm", "pos": [1455.9, 3074.3, -480.4], "turn": 304.0, "tiers": [1, 2], "stands": "missile"},
+      {"key": "pinemoon-cave-enemy-4", "room": "15231:Skyrim.esm", "pos": [1168.9, 1738.2, -503.3], "turn": 138.54, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "pinemoon-cave-enemy-5", "room": "15231:Skyrim.esm", "pos": [1584.7, -1229.2, 68.7], "turn": 85.14, "tiers": [2], "stands": "melee2h"},
+      {"key": "pinemoon-cave-enemy-6", "room": "15231:Skyrim.esm", "pos": [2585.2, 1313.6, -153.8], "turn": 345.55, "tiers": [2], "stands": "missile"},
+      {"key": "pinemoon-cave-enemy-7", "room": "15231:Skyrim.esm", "pos": [671.0, 3492.3, -354.8], "turn": 112.04, "tiers": [2], "stands": "melee1h"},
+      {"key": "pinemoon-cave-enemy-8", "room": "15231:Skyrim.esm", "pos": [1635.5, 1672.8, -508.3], "turn": 212.57, "tiers": [2], "stands": "melee2h"},
+      {"key": "pinemoon-cave-enemy-9", "room": "15231:Skyrim.esm", "pos": [2043.5, -1871.4, 40.8], "turn": 23.61, "tiers": [2], "stands": "missile"},
+      {"key": "pinemoon-cave-enemy-10", "room": "15231:Skyrim.esm", "pos": [2465.8, 1856.0, -181.5], "turn": 170.92, "tiers": [2], "stands": "melee1h"},
+      {"key": "pinemoon-cave-enemy-11", "room": "15231:Skyrim.esm", "pos": [1093.3, 2880.2, -500.5], "turn": 358.83, "tiers": [2], "stands": "melee2h"},
+      {"key": "pinemoon-cave-enemy-12", "room": "15231:Skyrim.esm", "pos": [1521.3, 1125.4, -384.5], "turn": 348.37, "tiers": [2], "stands": "missile"},
+      {"key": "pinemoon-cave-enemy-13", "room": "15231:Skyrim.esm", "pos": [2547.2, -2497.1, 65.6], "turn": 176.2, "tiers": [2], "stands": "melee1h"}
+    ]},
     "Pinewatch": {"things": [
       {"key": "pinewatch-enemy-1", "room": "1522f:Skyrim.esm", "pos": [513.2, 194.5, -383.3], "turn": 76.05, "tiers": [2], "stands": "melee1h"},
       {"key": "pinewatch-enemy-2", "room": "1522f:Skyrim.esm", "pos": [-124.2, 1552.2, -384.0], "turn": 70.13, "tiers": [2], "stands": "melee2h"},
@@ -1236,6 +1655,36 @@
       {"key": "pinewatch-enemy-7", "room": "1522f:Skyrim.esm", "pos": [340.5, -145.8, -327.0], "turn": 35.13, "tiers": [2], "stands": "melee1h"},
       {"key": "pinewatch-enemy-8", "room": "1522f:Skyrim.esm", "pos": [282.1, 957.6, -381.7], "turn": 338.78, "tiers": [2], "stands": "melee2h"},
       {"key": "pinewatch-enemy-9", "room": "1522f:Skyrim.esm", "pos": [507.4, 2641.0, -322.8], "turn": 8.88, "tiers": [2], "stands": "missile"}
+    ]},
+    "Potema's Catacombs": {"things": [
+      {"key": "potema-s-catacombs-boss-1", "room": "263ef:Skyrim.esm", "pos": [-7950.9, 5506.4, 414.7], "turn": 118.21, "tiers": [2, 3], "stands": "boss"},
+      {"key": "potema-s-catacombs-enemy-1", "room": "68b99:Skyrim.esm", "pos": [-4809.8, 3474.8, -2732.9], "turn": 10.7, "tiers": [3], "stands": "melee1h"},
+      {"key": "potema-s-catacombs-enemy-2", "room": "68b99:Skyrim.esm", "pos": [-1317.9, 2483.3, -2931.4], "turn": 71.1, "tiers": [3], "stands": "melee2h"},
+      {"key": "potema-s-catacombs-enemy-3", "room": "68b99:Skyrim.esm", "pos": [-1872.7, 1992.4, -2944.9], "turn": 202.1, "tiers": [3], "stands": "missile"},
+      {"key": "potema-s-catacombs-enemy-4", "room": "68b99:Skyrim.esm", "pos": [2171.3, -2724.1, -3464.0], "turn": 212.99, "tiers": [3], "stands": "melee1h"}
+    ]},
+    "Ragnvald": {"things": [
+      {"key": "ragnvald-boss-1", "room": "1522a:Skyrim.esm", "pos": [1190.1, 8472.3, -57.0], "turn": 203.03, "tiers": [3, 4], "stands": "boss"},
+      {"key": "ragnvald-enemy-1", "room": "1522a:Skyrim.esm", "pos": [999.6, -2571.3, 962.1], "turn": 91.21, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-2", "room": "1522a:Skyrim.esm", "pos": [-2.0, -859.0, 871.3], "turn": 186.28, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "ragnvald-enemy-3", "room": "1522a:Skyrim.esm", "pos": [567.3, 253.0, 623.4], "turn": 226.53, "tiers": [3, 4], "stands": "missile"},
+      {"key": "ragnvald-enemy-4", "room": "1522a:Skyrim.esm", "pos": [1427.0, 113.2, 633.2], "turn": 203.19, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-5", "room": "1522a:Skyrim.esm", "pos": [1534.7, -1361.1, 127.5], "turn": 230.76, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "ragnvald-enemy-6", "room": "1522a:Skyrim.esm", "pos": [-24.5, 4706.8, -124.0], "turn": 257.99, "tiers": [3, 4], "stands": "missile"},
+      {"key": "ragnvald-enemy-7", "room": "1b7c0:Skyrim.esm", "pos": [2132.1, 398.9, 4893.4], "turn": 45.53, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-8", "room": "1522a:Skyrim.esm", "pos": [1064.5, 6483.3, -331.5], "turn": 94.39, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "ragnvald-enemy-9", "room": "1d09a:Skyrim.esm", "pos": [5886.8, -169.9, 7025.9], "turn": 159.73, "tiers": [3, 4], "stands": "missile"},
+      {"key": "ragnvald-enemy-10", "room": "1d09a:Skyrim.esm", "pos": [5895.5, 862.0, 7025.9], "turn": 53.79, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-11", "room": "1d09a:Skyrim.esm", "pos": [2305.5, 1047.9, 7168.0], "turn": 147.28, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "ragnvald-enemy-12", "room": "1d09a:Skyrim.esm", "pos": [976.2, 3378.7, 7168.0], "turn": 35.38, "tiers": [3, 4], "stands": "missile"},
+      {"key": "ragnvald-enemy-13", "room": "1d09a:Skyrim.esm", "pos": [751.0, 1585.0, 7168.0], "turn": 135.45, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-14", "room": "1d09a:Skyrim.esm", "pos": [43.2, 2625.5, 6784.0], "turn": 318.86, "tiers": [4], "stands": "melee2h"},
+      {"key": "ragnvald-enemy-15", "room": "1522a:Skyrim.esm", "pos": [1546.4, -2042.3, 906.6], "turn": 172.54, "tiers": [4], "stands": "missile"},
+      {"key": "ragnvald-enemy-16", "room": "1522a:Skyrim.esm", "pos": [551.3, -1684.2, 959.9], "turn": 282.26, "tiers": [4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-17", "room": "1522a:Skyrim.esm", "pos": [660.6, -463.7, 382.9], "turn": 291.89, "tiers": [4], "stands": "melee2h"},
+      {"key": "ragnvald-enemy-18", "room": "1522a:Skyrim.esm", "pos": [1079.5, 464.8, 635.9], "turn": 155.46, "tiers": [4], "stands": "missile"},
+      {"key": "ragnvald-enemy-19", "room": "1522a:Skyrim.esm", "pos": [834.2, -1177.8, 109.0], "turn": 109.64, "tiers": [4], "stands": "melee1h"},
+      {"key": "ragnvald-enemy-20", "room": "1522a:Skyrim.esm", "pos": [955.1, 4158.6, -127.3], "turn": 40.45, "tiers": [4], "stands": "melee2h"}
     ]},
     "Raldbthar": {"things": [
       {"key": "raldbthar-enemy-1", "room": "78124:Skyrim.esm", "pos": [-74.2, 10734.1, 13175.8], "turn": 237.68, "tiers": [5], "stands": "melee1h"},
@@ -1280,6 +1729,77 @@
       {"key": "rannveig-s-fast-enemy-36", "room": "15229:Skyrim.esm", "pos": [1058.1, 9223.9, -896.0], "turn": 219.33, "tiers": [4], "stands": "missile"},
       {"key": "rannveig-s-fast-enemy-37", "room": "15229:Skyrim.esm", "pos": [112.3, 9522.5, -876.5], "turn": 243.05, "tiers": [4], "stands": "melee1h"}
     ]},
+    "Ravenscar Hollow": {"things": [
+      {"key": "ravenscar-hollow-chest-1", "room": "a87c5:Skyrim.esm", "pos": [2791.9, 1757.1, 7995.8], "turn": 56.31, "tiers": [1, 2], "chest": "chest", "base": "20654:Skyrim.esm"},
+      {"key": "ravenscar-hollow-chest-2", "room": "a87c5:Skyrim.esm", "pos": [1498.7, 3955.2, 8038.0], "turn": 185.39, "tiers": [1, 2], "chest": "chest", "base": "20654:Skyrim.esm"},
+      {"key": "ravenscar-hollow-chest-3", "room": "a87c5:Skyrim.esm", "pos": [1618.9, 1398.5, 8459.1], "turn": 151.68, "tiers": [1, 2], "chest": "chest", "base": "20654:Skyrim.esm"},
+      {"key": "ravenscar-hollow-enemy-1", "room": "a87c5:Skyrim.esm", "pos": [3588.7, 274.5, 8075.1], "turn": 358.8, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-2", "room": "a87c5:Skyrim.esm", "pos": [2125.5, 2097.0, 7944.6], "turn": 117.06, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-3", "room": "a87c5:Skyrim.esm", "pos": [2652.6, 3246.5, 8033.2], "turn": 115.42, "tiers": [1, 2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-4", "room": "a87c5:Skyrim.esm", "pos": [1636.7, 2958.1, 7938.9], "turn": 165.1, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-5", "room": "a87c5:Skyrim.esm", "pos": [2163.1, 3761.0, 8089.1], "turn": 282.27, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-6", "room": "a87c5:Skyrim.esm", "pos": [3364.7, 1121.7, 8061.4], "turn": 155.43, "tiers": [1, 2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-7", "room": "a87c5:Skyrim.esm", "pos": [3023.6, 2408.3, 8048.8], "turn": 203.72, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-8", "room": "a87c5:Skyrim.esm", "pos": [2372.1, 2697.0, 7958.0], "turn": 53.06, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-9", "room": "a87c5:Skyrim.esm", "pos": [1445.1, 2268.5, 7940.9], "turn": 33.07, "tiers": [1, 2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-10", "room": "a87c5:Skyrim.esm", "pos": [1652.3, 3464.6, 7989.7], "turn": 8.88, "tiers": [2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-11", "room": "a87c5:Skyrim.esm", "pos": [-146.4, 2030.2, 8264.5], "turn": 214.01, "tiers": [2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-12", "room": "a87c5:Skyrim.esm", "pos": [1133.5, 1368.4, 8421.0], "turn": 104.78, "tiers": [2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-13", "room": "a87c5:Skyrim.esm", "pos": [745.5, 609.7, 8251.6], "turn": 91.35, "tiers": [2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-14", "room": "a87c5:Skyrim.esm", "pos": [2897.8, 547.9, 7935.5], "turn": 81.59, "tiers": [2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-15", "room": "a87c5:Skyrim.esm", "pos": [2402.3, 1196.8, 7955.3], "turn": 30.63, "tiers": [2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-16", "room": "a87c5:Skyrim.esm", "pos": [2979.5, 2864.9, 8044.7], "turn": 348.52, "tiers": [2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-17", "room": "a87c5:Skyrim.esm", "pos": [1928.5, 2535.7, 7948.9], "turn": 303.13, "tiers": [2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-18", "room": "a87c5:Skyrim.esm", "pos": [2131.5, 3331.1, 8034.1], "turn": 321.64, "tiers": [2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-19", "room": "a87c5:Skyrim.esm", "pos": [358.2, 3636.5, 8237.0], "turn": 150.96, "tiers": [2], "stands": "melee1h"},
+      {"key": "ravenscar-hollow-enemy-20", "room": "a87c5:Skyrim.esm", "pos": [-233.9, 1242.2, 8272.2], "turn": 338.52, "tiers": [2], "stands": "melee2h"},
+      {"key": "ravenscar-hollow-enemy-21", "room": "a87c5:Skyrim.esm", "pos": [1462.4, 819.9, 8285.3], "turn": 13.64, "tiers": [2], "stands": "missile"},
+      {"key": "ravenscar-hollow-enemy-22", "room": "a87c5:Skyrim.esm", "pos": [970.5, 428.9, 8288.1], "turn": 52.27, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Reachcliff Cave": {"things": [
+      {"key": "reachcliff-cave-enemy-1", "room": "15227:Skyrim.esm", "pos": [-781.2, -5416.0, -116.8], "turn": 319.12, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "reachcliff-cave-enemy-2", "room": "15227:Skyrim.esm", "pos": [-4591.5, -2245.3, 448.6], "turn": 272.24, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "reachcliff-cave-enemy-3", "room": "15227:Skyrim.esm", "pos": [-1606.4, 5500.6, 1038.1], "turn": 33.86, "tiers": [1, 2], "stands": "missile"},
+      {"key": "reachcliff-cave-enemy-4", "room": "15227:Skyrim.esm", "pos": [-1119.1, 5632.2, 1049.2], "turn": 160.97, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "reachcliff-cave-enemy-5", "room": "15227:Skyrim.esm", "pos": [527.9, 3467.4, 723.9], "turn": 51.59, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "reachcliff-cave-enemy-6", "room": "15227:Skyrim.esm", "pos": [228.0, 3107.7, 599.5], "turn": 259.04, "tiers": [1, 2], "stands": "missile"},
+      {"key": "reachcliff-cave-enemy-7", "room": "15227:Skyrim.esm", "pos": [-1855.1, 2783.6, 452.9], "turn": 63.48, "tiers": [2], "stands": "melee1h"},
+      {"key": "reachcliff-cave-enemy-8", "room": "15227:Skyrim.esm", "pos": [-1156.6, 1662.3, 42.5], "turn": 201.14, "tiers": [2], "stands": "melee2h"},
+      {"key": "reachcliff-cave-enemy-9", "room": "15227:Skyrim.esm", "pos": [-771.3, 1276.7, 33.8], "turn": 112.93, "tiers": [2], "stands": "missile"},
+      {"key": "reachcliff-cave-enemy-10", "room": "15227:Skyrim.esm", "pos": [-761.9, 244.2, 64.0], "turn": 122.87, "tiers": [2], "stands": "melee1h"},
+      {"key": "reachcliff-cave-enemy-11", "room": "15227:Skyrim.esm", "pos": [-1445.8, 6300.7, 1034.9], "turn": 168.21, "tiers": [2], "stands": "melee2h"},
+      {"key": "reachcliff-cave-enemy-12", "room": "15227:Skyrim.esm", "pos": [-1342.0, 5220.9, 1046.8], "turn": 74.66, "tiers": [2], "stands": "missile"},
+      {"key": "reachcliff-cave-enemy-13", "room": "15227:Skyrim.esm", "pos": [41.3, 2726.7, 479.2], "turn": 331.34, "tiers": [2], "stands": "melee1h"},
+      {"key": "reachcliff-cave-enemy-14", "room": "15227:Skyrim.esm", "pos": [-1417.6, 2659.0, 455.5], "turn": 351.22, "tiers": [2], "stands": "melee2h"},
+      {"key": "reachcliff-cave-enemy-15", "room": "15227:Skyrim.esm", "pos": [-1733.2, 1407.0, 48.9], "turn": 111.46, "tiers": [2], "stands": "missile"},
+      {"key": "reachcliff-cave-enemy-16", "room": "15227:Skyrim.esm", "pos": [-460.7, 1484.7, 36.4], "turn": 165.27, "tiers": [2], "stands": "melee1h"},
+      {"key": "reachcliff-cave-enemy-17", "room": "15227:Skyrim.esm", "pos": [-766.5, -119.7, 64.0], "turn": 72.62, "tiers": [2], "stands": "melee2h"},
+      {"key": "reachcliff-cave-enemy-18", "room": "15227:Skyrim.esm", "pos": [-1047.7, -5426.3, -122.5], "turn": 0.42, "tiers": [2], "stands": "missile"},
+      {"key": "reachcliff-cave-enemy-19", "room": "15227:Skyrim.esm", "pos": [-1347.8, 5521.3, 1038.8], "turn": 358.58, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Rebel's Cairn": {"things": [
+      {"key": "rebel-s-cairn-chest-1", "room": "a9194:Skyrim.esm", "pos": [4848.5, -5702.1, 647.6], "turn": 318.67, "tiers": [1, 2], "chest": "chest", "base": "20670:Skyrim.esm"},
+      {"key": "rebel-s-cairn-enemy-1", "room": "a9194:Skyrim.esm", "pos": [4193.2, -5823.5, 528.1], "turn": 124.89, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-2", "room": "a9194:Skyrim.esm", "pos": [3111.5, -4322.1, 354.9], "turn": 136.07, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "rebel-s-cairn-enemy-3", "room": "a9194:Skyrim.esm", "pos": [2145.2, -4697.3, 372.8], "turn": 203.69, "tiers": [1, 2], "stands": "missile"},
+      {"key": "rebel-s-cairn-enemy-4", "room": "a9194:Skyrim.esm", "pos": [1416.1, -2916.8, -14.2], "turn": 153.92, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-5", "room": "a9194:Skyrim.esm", "pos": [920.1, -1205.9, -37.7], "turn": 169.31, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "rebel-s-cairn-enemy-6", "room": "a9194:Skyrim.esm", "pos": [1651.9, 26.8, 96.0], "turn": 185.93, "tiers": [1, 2], "stands": "missile"},
+      {"key": "rebel-s-cairn-enemy-7", "room": "a9194:Skyrim.esm", "pos": [4583.5, -5949.1, 635.5], "turn": 224.0, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-8", "room": "a9194:Skyrim.esm", "pos": [3338.1, -5326.8, 339.3], "turn": 26.11, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "rebel-s-cairn-enemy-9", "room": "a9194:Skyrim.esm", "pos": [2757.7, -4745.6, 410.0], "turn": 266.1, "tiers": [1, 2], "stands": "missile"},
+      {"key": "rebel-s-cairn-enemy-10", "room": "a9194:Skyrim.esm", "pos": [1966.2, -3696.6, 419.7], "turn": 316.58, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-11", "room": "a9194:Skyrim.esm", "pos": [1042.7, -2092.3, -95.2], "turn": 1.95, "tiers": [2], "stands": "melee2h"},
+      {"key": "rebel-s-cairn-enemy-12", "room": "a9194:Skyrim.esm", "pos": [1861.4, -964.7, -32.1], "turn": 338.6, "tiers": [2], "stands": "missile"},
+      {"key": "rebel-s-cairn-enemy-13", "room": "a9194:Skyrim.esm", "pos": [382.4, 1242.3, 127.0], "turn": 93.05, "tiers": [2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-14", "room": "a9194:Skyrim.esm", "pos": [4359.2, -5967.9, 598.1], "turn": 116.21, "tiers": [2], "stands": "melee2h"},
+      {"key": "rebel-s-cairn-enemy-15", "room": "a9194:Skyrim.esm", "pos": [3377.1, -4776.5, 344.6], "turn": 100.82, "tiers": [2], "stands": "missile"},
+      {"key": "rebel-s-cairn-enemy-16", "room": "a9194:Skyrim.esm", "pos": [2504.0, -4292.6, 357.1], "turn": 218.77, "tiers": [2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-17", "room": "a9194:Skyrim.esm", "pos": [1598.5, -3217.5, 183.5], "turn": 170.32, "tiers": [2], "stands": "melee2h"},
+      {"key": "rebel-s-cairn-enemy-18", "room": "a9194:Skyrim.esm", "pos": [1482.2, -1452.9, -43.0], "turn": 224.63, "tiers": [2], "stands": "missile"},
+      {"key": "rebel-s-cairn-enemy-19", "room": "a9194:Skyrim.esm", "pos": [990.3, -360.6, 82.8], "turn": 87.59, "tiers": [2], "stands": "melee1h"},
+      {"key": "rebel-s-cairn-enemy-20", "room": "a9194:Skyrim.esm", "pos": [967.3, 792.6, 208.0], "turn": 341.75, "tiers": [2], "stands": "melee2h"}
+    ]},
     "Redbelly Mine": {"things": [
       {"key": "redbelly-mine-end-1", "room": "1382e:Skyrim.esm", "pos": [493.5, -294.9, -1018.4], "turn": 270.44, "tiers": [1, 2], "chest": "end", "base": "2064f:Skyrim.esm"},
       {"key": "redbelly-mine-boss-1", "room": "1382e:Skyrim.esm", "pos": [476.4, 7.5, -1017.6], "turn": 108.42, "tiers": [2], "stands": "boss"},
@@ -1314,6 +1834,19 @@
       {"key": "redoran-s-retreat-enemy-15", "room": "15224:Skyrim.esm", "pos": [48.2, 2697.2, -63.1], "turn": 302.34, "tiers": [4], "stands": "missile"},
       {"key": "redoran-s-retreat-enemy-16", "room": "15224:Skyrim.esm", "pos": [-1875.4, 1552.1, -188.1], "turn": 266.23, "tiers": [4], "stands": "melee1h"}
     ]},
+    "Redwater Den": {"things": [
+      {"key": "redwater-den-enemy-1", "room": "5eab:Dawnguard.esm", "pos": [3175.3, 1268.9, 6534.2], "turn": 265.47, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "redwater-den-enemy-2", "room": "5eaa:Dawnguard.esm", "pos": [-911.8, 3344.3, 6753.0], "turn": 21.88, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "redwater-den-enemy-3", "room": "5eaa:Dawnguard.esm", "pos": [732.6, 2247.0, 6744.0], "turn": 276.38, "tiers": [2, 3], "stands": "missile"},
+      {"key": "redwater-den-enemy-4", "room": "5eaa:Dawnguard.esm", "pos": [843.9, 3903.9, 6812.7], "turn": 69.45, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "redwater-den-enemy-5", "room": "5eaa:Dawnguard.esm", "pos": [6583.8, 2718.7, 6576.2], "turn": 61.78, "tiers": [3], "stands": "melee2h"},
+      {"key": "redwater-den-enemy-6", "room": "5eaa:Dawnguard.esm", "pos": [5520.9, 1660.2, 6580.4], "turn": 128.13, "tiers": [3], "stands": "missile"},
+      {"key": "redwater-den-enemy-7", "room": "5eab:Dawnguard.esm", "pos": [224.1, -2298.6, 6246.9], "turn": 74.99, "tiers": [3], "stands": "melee1h"},
+      {"key": "redwater-den-enemy-8", "room": "5eab:Dawnguard.esm", "pos": [-1883.7, -4295.3, 5700.6], "turn": 286.96, "tiers": [3], "stands": "melee2h"},
+      {"key": "redwater-den-enemy-9", "room": "5eaa:Dawnguard.esm", "pos": [3755.6, -2336.9, 6337.8], "turn": 95.61, "tiers": [3], "stands": "missile"},
+      {"key": "redwater-den-enemy-10", "room": "5eaa:Dawnguard.esm", "pos": [2659.3, -3294.7, 6065.3], "turn": 353.17, "tiers": [3], "stands": "melee1h"},
+      {"key": "redwater-den-enemy-11", "room": "5eaa:Dawnguard.esm", "pos": [2399.1, -6979.4, 6066.0], "turn": 181.25, "tiers": [3], "stands": "melee2h"}
+    ]},
     "Rockwallow Mine": {"things": [
       {"key": "rockwallow-mine-end-1", "room": "2e760:Skyrim.esm", "pos": [268.6, -82.7, -117.5], "turn": 122.2, "tiers": [1, 2], "chest": "end", "base": "2064f:Skyrim.esm"},
       {"key": "rockwallow-mine-chest-1", "room": "2e760:Skyrim.esm", "pos": [-228.9, -264.7, -70.2], "turn": 185.46, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
@@ -1327,6 +1860,44 @@
       {"key": "rockwallow-mine-enemy-7", "room": "2e760:Skyrim.esm", "pos": [-847.5, 1347.2, 349.2], "turn": 160.85, "tiers": [2], "stands": "melee1h"},
       {"key": "rockwallow-mine-enemy-8", "room": "2e760:Skyrim.esm", "pos": [475.7, -1397.8, -226.3], "turn": 332.87, "tiers": [2], "stands": "melee2h"},
       {"key": "rockwallow-mine-enemy-9", "room": "2e760:Skyrim.esm", "pos": [854.3, 282.6, -78.1], "turn": 290.18, "tiers": [2], "stands": "missile"}
+    ]},
+    "Ruunvald Excavation": {"things": [
+      {"key": "ruunvald-excavation-enemy-1", "room": "3bf0:Dawnguard.esm", "pos": [2331.6, 190.5, -1635.2], "turn": 68.47, "tiers": [2], "stands": "melee1h"},
+      {"key": "ruunvald-excavation-enemy-2", "room": "3bf0:Dawnguard.esm", "pos": [28.5, 1588.0, -2216.5], "turn": 342.76, "tiers": [2], "stands": "melee2h"},
+      {"key": "ruunvald-excavation-enemy-3", "room": "3bf0:Dawnguard.esm", "pos": [1099.8, 197.4, -3377.8], "turn": 81.37, "tiers": [2], "stands": "missile"},
+      {"key": "ruunvald-excavation-enemy-4", "room": "3bf0:Dawnguard.esm", "pos": [230.3, -3153.0, -3739.8], "turn": 344.66, "tiers": [2], "stands": "melee1h"},
+      {"key": "ruunvald-excavation-enemy-5", "room": "7066:Dawnguard.esm", "pos": [-572.3, -375.9, -6.6], "turn": 177.97, "tiers": [2], "stands": "melee2h"},
+      {"key": "ruunvald-excavation-enemy-6", "room": "7066:Dawnguard.esm", "pos": [-305.7, -2904.8, -254.8], "turn": 245.86, "tiers": [2], "stands": "missile"},
+      {"key": "ruunvald-excavation-enemy-7", "room": "7066:Dawnguard.esm", "pos": [120.8, -6480.0, -891.4], "turn": 95.05, "tiers": [2], "stands": "melee1h"},
+      {"key": "ruunvald-excavation-enemy-8", "room": "3bf0:Dawnguard.esm", "pos": [-192.9, 329.3, -212.7], "turn": 37.93, "tiers": [2], "stands": "melee2h"},
+      {"key": "ruunvald-excavation-enemy-9", "room": "3bf0:Dawnguard.esm", "pos": [333.6, 319.6, -155.6], "turn": 225.37, "tiers": [2], "stands": "missile"},
+      {"key": "ruunvald-excavation-enemy-10", "room": "3bf0:Dawnguard.esm", "pos": [-872.6, 1594.0, -182.9], "turn": 280.75, "tiers": [2], "stands": "melee1h"},
+      {"key": "ruunvald-excavation-enemy-11", "room": "3bf0:Dawnguard.esm", "pos": [-2175.8, 2456.6, -423.9], "turn": 322.31, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Saarthal": {"things": [
+      {"key": "saarthal-boss-1", "room": "1aec3:Skyrim.esm", "pos": [484.0, -5337.2, -661.3], "turn": 256.4, "tiers": [2, 3], "stands": "boss"},
+      {"key": "saarthal-enemy-1", "room": "1aec3:Skyrim.esm", "pos": [1188.1, -5852.5, -587.3], "turn": 356.67, "tiers": [1, 2, 3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-2", "room": "15220:Skyrim.esm", "pos": [1144.0, -210.7, 368.8], "turn": 307.0, "tiers": [1, 2, 3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-3", "room": "15220:Skyrim.esm", "pos": [1926.0, 2651.3, 113.9], "turn": 221.28, "tiers": [2, 3], "stands": "missile"},
+      {"key": "saarthal-enemy-4", "room": "1aec3:Skyrim.esm", "pos": [967.4, -7393.5, -385.5], "turn": 276.95, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-5", "room": "1aec3:Skyrim.esm", "pos": [2267.7, -6504.4, -378.3], "turn": 274.19, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-6", "room": "15220:Skyrim.esm", "pos": [952.0, 4072.0, -642.1], "turn": 160.97, "tiers": [2, 3], "stands": "missile"},
+      {"key": "saarthal-enemy-7", "room": "1aec3:Skyrim.esm", "pos": [3574.8, -6525.0, 6.5], "turn": 305.45, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-8", "room": "1aec3:Skyrim.esm", "pos": [5129.9, -7424.3, 260.8], "turn": 270.11, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-9", "room": "15220:Skyrim.esm", "pos": [-423.7, 4721.0, -256.0], "turn": 59.14, "tiers": [2, 3], "stands": "missile"},
+      {"key": "saarthal-enemy-10", "room": "15220:Skyrim.esm", "pos": [2156.3, 4214.3, -259.3], "turn": 328.98, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-11", "room": "15220:Skyrim.esm", "pos": [-887.3, 6287.7, -252.8], "turn": 212.98, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-12", "room": "1aec3:Skyrim.esm", "pos": [6550.8, -6233.4, 501.4], "turn": 203.65, "tiers": [2, 3], "stands": "missile"},
+      {"key": "saarthal-enemy-13", "room": "15220:Skyrim.esm", "pos": [-2206.5, 7409.5, -494.1], "turn": 225.96, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-14", "room": "1aec3:Skyrim.esm", "pos": [6196.4, -4444.2, 500.9], "turn": 196.66, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-15", "room": "1aec3:Skyrim.esm", "pos": [1416.1, -191.5, -0.1], "turn": 61.45, "tiers": [2, 3], "stands": "missile"},
+      {"key": "saarthal-enemy-16", "room": "1aec3:Skyrim.esm", "pos": [6111.4, -860.1, 263.9], "turn": 91.21, "tiers": [3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-17", "room": "1aec3:Skyrim.esm", "pos": [906.6, -2975.3, 512.0], "turn": 213.58, "tiers": [3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-18", "room": "15220:Skyrim.esm", "pos": [983.6, -143.3, 510.4], "turn": 313.53, "tiers": [3], "stands": "missile"},
+      {"key": "saarthal-enemy-19", "room": "15220:Skyrim.esm", "pos": [2177.9, 1954.3, 112.9], "turn": 294.36, "tiers": [3], "stands": "melee1h"},
+      {"key": "saarthal-enemy-20", "room": "1aec3:Skyrim.esm", "pos": [1729.5, -6750.9, -375.7], "turn": 338.99, "tiers": [3], "stands": "melee2h"},
+      {"key": "saarthal-enemy-21", "room": "1aec3:Skyrim.esm", "pos": [3024.9, -7782.7, -379.3], "turn": 298.89, "tiers": [3], "stands": "missile"},
+      {"key": "saarthal-enemy-22", "room": "15220:Skyrim.esm", "pos": [1337.8, 3728.9, -624.8], "turn": 213.76, "tiers": [3], "stands": "melee1h"}
     ]},
     "Serpent's Bluff Redoubt": {"things": [
       {"key": "serpent-s-bluff-redoubt-chest-1", "room": "151fa:Skyrim.esm", "pos": [2810.3, 813.7, 648.3], "turn": 0.19, "tiers": [1, 2, 3, 4], "chest": "chest", "base": "20654:Skyrim.esm"},
@@ -1342,6 +1913,20 @@
       {"key": "serpent-s-bluff-redoubt-enemy-9", "room": "151fa:Skyrim.esm", "pos": [2134.7, 1009.7, 643.1], "turn": 107.66, "tiers": [4], "stands": "missile"},
       {"key": "serpent-s-bluff-redoubt-enemy-10", "room": "151fa:Skyrim.esm", "pos": [3105.9, -556.8, 595.1], "turn": 113.08, "tiers": [4], "stands": "melee1h"},
       {"key": "serpent-s-bluff-redoubt-enemy-11", "room": "151fa:Skyrim.esm", "pos": [1702.3, -508.3, 579.8], "turn": 199.39, "tiers": [4], "stands": "melee2h"}
+    ]},
+    "Shadowgreen Cavern": {"things": [
+      {"key": "shadowgreen-cavern-enemy-1", "room": "2a9d8:Skyrim.esm", "pos": [953.8, 6169.4, 1290.3], "turn": 146.37, "tiers": [2], "stands": "melee1h"},
+      {"key": "shadowgreen-cavern-enemy-2", "room": "2a9d8:Skyrim.esm", "pos": [1334.8, 1472.4, 2139.4], "turn": 94.36, "tiers": [2], "stands": "melee2h"},
+      {"key": "shadowgreen-cavern-enemy-3", "room": "2a9d8:Skyrim.esm", "pos": [408.2, 3811.9, 3171.4], "turn": 29.73, "tiers": [2], "stands": "missile"},
+      {"key": "shadowgreen-cavern-enemy-4", "room": "2a9d8:Skyrim.esm", "pos": [2897.0, 6017.9, 1212.4], "turn": 140.64, "tiers": [2], "stands": "melee1h"},
+      {"key": "shadowgreen-cavern-enemy-5", "room": "2a9d8:Skyrim.esm", "pos": [2244.0, 5125.6, 1060.8], "turn": 140.02, "tiers": [2], "stands": "melee2h"},
+      {"key": "shadowgreen-cavern-enemy-6", "room": "2a9d8:Skyrim.esm", "pos": [3343.1, 5022.8, 1168.3], "turn": 304.59, "tiers": [2], "stands": "missile"},
+      {"key": "shadowgreen-cavern-enemy-7", "room": "2a9d8:Skyrim.esm", "pos": [1146.1, 4243.3, 1098.7], "turn": 144.01, "tiers": [2], "stands": "melee1h"},
+      {"key": "shadowgreen-cavern-enemy-8", "room": "2a9d8:Skyrim.esm", "pos": [314.7, 6031.2, 1310.3], "turn": 84.54, "tiers": [2], "stands": "melee2h"},
+      {"key": "shadowgreen-cavern-enemy-9", "room": "2a9d8:Skyrim.esm", "pos": [933.2, 1506.6, 2133.5], "turn": 94.67, "tiers": [2], "stands": "missile"},
+      {"key": "shadowgreen-cavern-enemy-10", "room": "2a9d8:Skyrim.esm", "pos": [-724.4, 5953.1, 1129.7], "turn": 230.28, "tiers": [2], "stands": "melee1h"},
+      {"key": "shadowgreen-cavern-enemy-11", "room": "2a9d8:Skyrim.esm", "pos": [-2808.8, 3061.3, 834.7], "turn": 316.44, "tiers": [2], "stands": "melee2h"},
+      {"key": "shadowgreen-cavern-enemy-12", "room": "2a9d8:Skyrim.esm", "pos": [192.7, 4516.2, 3001.9], "turn": 144.55, "tiers": [2], "stands": "missile"}
     ]},
     "Shriekwind Bastion": {"things": [
       {"key": "shriekwind-bastion-enemy-1", "room": "a1a61:Skyrim.esm", "pos": [-4144.8, 5640.7, 2129.7], "turn": 163.11, "tiers": [2, 3, 4], "stands": "melee1h"},
@@ -1392,6 +1977,11 @@
       {"key": "shrouded-grove-enemy-8", "room": "15215:Skyrim.esm", "pos": [1495.7, 1731.4, -591.9], "turn": 243.89, "tiers": [3], "stands": "melee2h"},
       {"key": "shrouded-grove-enemy-9", "room": "15215:Skyrim.esm", "pos": [2237.2, 1846.9, -588.1], "turn": 311.86, "tiers": [3], "stands": "missile"}
     ]},
+    "Sightless Pit": {"things": [
+      {"key": "sightless-pit-enemy-1", "room": "35299:Skyrim.esm", "pos": [1977.3, 1606.8, 249.1], "turn": 101.15, "tiers": [2], "stands": "melee1h"},
+      {"key": "sightless-pit-enemy-2", "room": "35299:Skyrim.esm", "pos": [1684.5, 3619.5, 55.7], "turn": 187.07, "tiers": [2], "stands": "melee2h"},
+      {"key": "sightless-pit-enemy-3", "room": "35299:Skyrim.esm", "pos": [1523.0, 4405.2, 32.1], "turn": 105.25, "tiers": [2], "stands": "missile"}
+    ]},
     "Silent Moons Camp": {"things": [
       {"key": "silent-moons-camp-chest-1", "room": "15211:Skyrim.esm", "pos": [1505.9, -1000.1, 65.9], "turn": 182.81, "tiers": [2, 3], "chest": "chest", "base": "3ac21:Skyrim.esm"},
       {"key": "silent-moons-camp-enemy-1", "room": "15211:Skyrim.esm", "pos": [735.0, -14.3, 224.7], "turn": 173.42, "tiers": [2, 3], "stands": "melee1h"},
@@ -1432,6 +2022,21 @@
       {"key": "silverdrift-lair-enemy-25", "room": "15210:Skyrim.esm", "pos": [2506.5, 8063.9, -1211.1], "turn": 86.56, "tiers": [4], "stands": "melee1h"},
       {"key": "silverdrift-lair-enemy-26", "room": "15210:Skyrim.esm", "pos": [-758.9, 5844.5, -1205.7], "turn": 342.08, "tiers": [4], "stands": "melee2h"}
     ]},
+    "Snapleg Cave": {"things": [
+      {"key": "snapleg-cave-enemy-1", "room": "67f2a:Skyrim.esm", "pos": [1555.8, 2031.9, -2314.0], "turn": 187.75, "tiers": [2], "stands": "melee1h"},
+      {"key": "snapleg-cave-enemy-2", "room": "67f2a:Skyrim.esm", "pos": [1979.4, 1613.3, -2318.0], "turn": 133.29, "tiers": [2], "stands": "melee2h"},
+      {"key": "snapleg-cave-enemy-3", "room": "67f2a:Skyrim.esm", "pos": [2274.8, 820.2, -2303.1], "turn": 74.0, "tiers": [2], "stands": "missile"},
+      {"key": "snapleg-cave-enemy-4", "room": "67f2a:Skyrim.esm", "pos": [3912.7, 382.4, -2241.1], "turn": 55.87, "tiers": [2], "stands": "melee1h"},
+      {"key": "snapleg-cave-enemy-5", "room": "67f2a:Skyrim.esm", "pos": [6133.1, 815.8, -2164.9], "turn": 289.96, "tiers": [2], "stands": "melee2h"},
+      {"key": "snapleg-cave-enemy-6", "room": "67f2a:Skyrim.esm", "pos": [5848.8, 2088.4, -2138.5], "turn": 241.21, "tiers": [2], "stands": "missile"},
+      {"key": "snapleg-cave-enemy-7", "room": "67f2a:Skyrim.esm", "pos": [8771.3, 942.9, -2128.4], "turn": 204.32, "tiers": [2], "stands": "melee1h"},
+      {"key": "snapleg-cave-enemy-8", "room": "67f2a:Skyrim.esm", "pos": [1338.1, 1172.0, -2314.1], "turn": 20.74, "tiers": [2], "stands": "melee2h"},
+      {"key": "snapleg-cave-enemy-9", "room": "67f2a:Skyrim.esm", "pos": [1882.9, 1169.6, -2322.6], "turn": 72.08, "tiers": [2], "stands": "missile"},
+      {"key": "snapleg-cave-enemy-10", "room": "67f2a:Skyrim.esm", "pos": [2523.7, 718.8, -2288.5], "turn": 38.07, "tiers": [2], "stands": "melee1h"},
+      {"key": "snapleg-cave-enemy-11", "room": "67f2a:Skyrim.esm", "pos": [4550.1, 714.3, -2092.6], "turn": 251.29, "tiers": [2], "stands": "melee2h"},
+      {"key": "snapleg-cave-enemy-12", "room": "67f2a:Skyrim.esm", "pos": [5573.6, 1391.9, -2159.2], "turn": 161.98, "tiers": [2], "stands": "missile"},
+      {"key": "snapleg-cave-enemy-13", "room": "67f2a:Skyrim.esm", "pos": [5800.2, 1704.3, -2164.5], "turn": 295.93, "tiers": [2], "stands": "melee1h"}
+    ]},
     "Snow Veil Sanctum": {"things": [
       {"key": "snow-veil-sanctum-enemy-1", "room": "15208:Skyrim.esm", "pos": [-876.4, 2601.2, -511.0], "turn": 171.59, "tiers": [5], "stands": "melee1h"},
       {"key": "snow-veil-sanctum-enemy-2", "room": "15208:Skyrim.esm", "pos": [-121.4, 2614.2, -496.9], "turn": 185.98, "tiers": [5], "stands": "melee2h"},
@@ -1445,6 +2050,25 @@
       {"key": "snow-veil-sanctum-enemy-10", "room": "15208:Skyrim.esm", "pos": [5146.8, 1200.7, -1286.1], "turn": 163.52, "tiers": [5], "stands": "melee1h"},
       {"key": "snow-veil-sanctum-enemy-11", "room": "15208:Skyrim.esm", "pos": [5385.8, -1894.7, -1659.1], "turn": 115.55, "tiers": [5], "stands": "melee2h"},
       {"key": "snow-veil-sanctum-enemy-12", "room": "15208:Skyrim.esm", "pos": [-491.2, 1970.4, -511.0], "turn": 301.63, "tiers": [5], "stands": "missile"}
+    ]},
+    "Soljund's Sinkhole": {"things": [
+      {"key": "soljund-s-sinkhole-enemy-1", "room": "151f3:Skyrim.esm", "pos": [1262.6, -940.1, 783.4], "turn": 164.53, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "soljund-s-sinkhole-enemy-2", "room": "151f3:Skyrim.esm", "pos": [-2358.3, 4321.8, 656.7], "turn": 291.48, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "soljund-s-sinkhole-enemy-3", "room": "151f3:Skyrim.esm", "pos": [616.1, -932.9, 776.9], "turn": 99.66, "tiers": [1, 2], "stands": "missile"},
+      {"key": "soljund-s-sinkhole-enemy-4", "room": "151f3:Skyrim.esm", "pos": [1075.4, 1928.7, 9.5], "turn": 295.8, "tiers": [2], "stands": "melee1h"},
+      {"key": "soljund-s-sinkhole-enemy-5", "room": "151f3:Skyrim.esm", "pos": [2269.9, 2798.4, 29.8], "turn": 192.3, "tiers": [2], "stands": "melee2h"},
+      {"key": "soljund-s-sinkhole-enemy-6", "room": "151f3:Skyrim.esm", "pos": [-1830.9, 1737.1, 676.6], "turn": 230.72, "tiers": [2], "stands": "missile"},
+      {"key": "soljund-s-sinkhole-enemy-7", "room": "151f3:Skyrim.esm", "pos": [648.3, 4258.0, 390.8], "turn": 186.95, "tiers": [2], "stands": "melee1h"},
+      {"key": "soljund-s-sinkhole-enemy-8", "room": "151f3:Skyrim.esm", "pos": [-2152.7, 3874.8, 637.4], "turn": 326.79, "tiers": [2], "stands": "melee2h"},
+      {"key": "soljund-s-sinkhole-enemy-9", "room": "151f3:Skyrim.esm", "pos": [1003.2, -418.6, 781.2], "turn": 155.32, "tiers": [2], "stands": "missile"},
+      {"key": "soljund-s-sinkhole-enemy-10", "room": "151f3:Skyrim.esm", "pos": [790.7, 1358.9, 17.0], "turn": 171.26, "tiers": [2], "stands": "melee1h"},
+      {"key": "soljund-s-sinkhole-enemy-11", "room": "151f3:Skyrim.esm", "pos": [2016.9, 2003.3, 1.3], "turn": 23.57, "tiers": [2], "stands": "melee2h"},
+      {"key": "soljund-s-sinkhole-enemy-12", "room": "151f3:Skyrim.esm", "pos": [-1771.5, 1268.4, 708.7], "turn": 294.46, "tiers": [2], "stands": "missile"},
+      {"key": "soljund-s-sinkhole-enemy-13", "room": "151f3:Skyrim.esm", "pos": [633.1, 3504.9, 380.4], "turn": 353.58, "tiers": [2], "stands": "melee1h"},
+      {"key": "soljund-s-sinkhole-enemy-14", "room": "151f3:Skyrim.esm", "pos": [-766.5, 3765.8, 584.1], "turn": 74.81, "tiers": [2], "stands": "melee2h"},
+      {"key": "soljund-s-sinkhole-enemy-15", "room": "151f3:Skyrim.esm", "pos": [-1909.9, 3959.0, 685.5], "turn": 305.87, "tiers": [2], "stands": "missile"},
+      {"key": "soljund-s-sinkhole-enemy-16", "room": "151f3:Skyrim.esm", "pos": [932.9, -1094.7, 789.5], "turn": 82.61, "tiers": [2], "stands": "melee1h"},
+      {"key": "soljund-s-sinkhole-enemy-17", "room": "151f3:Skyrim.esm", "pos": [-1224.4, -686.2, 1084.5], "turn": 106.98, "tiers": [2], "stands": "melee2h"}
     ]},
     "Southfringe Sanctum": {"things": [
       {"key": "southfringe-sanctum-enemy-1", "room": "20bfe:Skyrim.esm", "pos": [142116.4, -67644.0, 9590.8], "turn": 51.04, "tiers": [2, 3], "stands": "melee1h"},
@@ -1471,6 +2095,60 @@
       {"key": "southfringe-sanctum-enemy-22", "room": "20bfe:Skyrim.esm", "pos": [135570.9, -62403.2, 9892.2], "turn": 171.2, "tiers": [3], "stands": "melee1h"},
       {"key": "southfringe-sanctum-enemy-23", "room": "20bfe:Skyrim.esm", "pos": [143978.6, -68151.1, 9526.3], "turn": 238.52, "tiers": [3], "stands": "melee2h"}
     ]},
+    "Steepfall Burrow": {"things": [
+      {"key": "steepfall-burrow-chest-1", "room": "151f2:Skyrim.esm", "pos": [199.2, -3278.9, -4634.1], "turn": 346.2, "tiers": [1, 2], "chest": "chest", "base": "3ac21:Skyrim.esm"},
+      {"key": "steepfall-burrow-enemy-1", "room": "151f2:Skyrim.esm", "pos": [-34.5, 453.0, -1269.8], "turn": 35.22, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "steepfall-burrow-enemy-2", "room": "151f2:Skyrim.esm", "pos": [-314.2, -3546.6, -4625.7], "turn": 58.44, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "steepfall-burrow-enemy-3", "room": "151f2:Skyrim.esm", "pos": [1393.6, -4313.6, -4249.6], "turn": 5.16, "tiers": [1, 2], "stands": "missile"},
+      {"key": "steepfall-burrow-enemy-4", "room": "151f2:Skyrim.esm", "pos": [1274.3, -3602.3, -4248.6], "turn": 241.0, "tiers": [2], "stands": "melee1h"},
+      {"key": "steepfall-burrow-enemy-5", "room": "151f2:Skyrim.esm", "pos": [-54.2, 1097.4, -1106.5], "turn": 135.1, "tiers": [2], "stands": "melee2h"},
+      {"key": "steepfall-burrow-enemy-6", "room": "151f2:Skyrim.esm", "pos": [-54.9, -2890.2, -4602.3], "turn": 163.57, "tiers": [2], "stands": "missile"},
+      {"key": "steepfall-burrow-enemy-7", "room": "151f2:Skyrim.esm", "pos": [1183.5, -3837.8, -4248.1], "turn": 99.6, "tiers": [2], "stands": "melee1h"},
+      {"key": "steepfall-burrow-enemy-8", "room": "151f2:Skyrim.esm", "pos": [1073.0, -3710.9, -4242.0], "turn": 240.19, "tiers": [2], "stands": "melee2h"},
+      {"key": "steepfall-burrow-enemy-9", "room": "151f2:Skyrim.esm", "pos": [77.5, 966.6, -1119.6], "turn": 135.37, "tiers": [2], "stands": "missile"},
+      {"key": "steepfall-burrow-enemy-10", "room": "151f2:Skyrim.esm", "pos": [36.8, -3717.2, -4621.4], "turn": 4.56, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Stillborn Cave": {"things": [
+      {"key": "stillborn-cave-enemy-1", "room": "15206:Skyrim.esm", "pos": [1545.7, -1156.7, -13.3], "turn": 179.65, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "stillborn-cave-enemy-2", "room": "15206:Skyrim.esm", "pos": [-9521.4, -3432.9, -742.3], "turn": 10.21, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "stillborn-cave-enemy-3", "room": "15206:Skyrim.esm", "pos": [893.0, -1912.9, -31.8], "turn": 79.92, "tiers": [1, 2], "stands": "missile"},
+      {"key": "stillborn-cave-enemy-4", "room": "15206:Skyrim.esm", "pos": [-768.1, -2918.5, -263.9], "turn": 356.06, "tiers": [2], "stands": "melee1h"},
+      {"key": "stillborn-cave-enemy-5", "room": "15206:Skyrim.esm", "pos": [-4960.8, -1794.1, -581.1], "turn": 164.18, "tiers": [2], "stands": "melee2h"},
+      {"key": "stillborn-cave-enemy-6", "room": "15206:Skyrim.esm", "pos": [-4674.7, -1433.6, -501.3], "turn": 140.29, "tiers": [2], "stands": "missile"},
+      {"key": "stillborn-cave-enemy-7", "room": "15206:Skyrim.esm", "pos": [-6456.8, -4648.2, -665.4], "turn": 82.4, "tiers": [2], "stands": "melee1h"},
+      {"key": "stillborn-cave-enemy-8", "room": "15206:Skyrim.esm", "pos": [-6107.1, -2928.7, -654.2], "turn": 134.54, "tiers": [2], "stands": "melee2h"},
+      {"key": "stillborn-cave-enemy-9", "room": "15206:Skyrim.esm", "pos": [-8967.9, -3693.6, -752.3], "turn": 311.81, "tiers": [2], "stands": "missile"},
+      {"key": "stillborn-cave-enemy-10", "room": "15206:Skyrim.esm", "pos": [-9813.7, -6088.1, -799.9], "turn": 38.49, "tiers": [2], "stands": "melee1h"},
+      {"key": "stillborn-cave-enemy-11", "room": "15206:Skyrim.esm", "pos": [-10514.4, -5214.9, -975.7], "turn": 160.65, "tiers": [2], "stands": "melee2h"},
+      {"key": "stillborn-cave-enemy-12", "room": "15206:Skyrim.esm", "pos": [-10449.2, -6663.0, -669.8], "turn": 87.04, "tiers": [2], "stands": "missile"},
+      {"key": "stillborn-cave-enemy-13", "room": "15206:Skyrim.esm", "pos": [1502.2, -1641.6, -10.8], "turn": 162.94, "tiers": [2], "stands": "melee1h"},
+      {"key": "stillborn-cave-enemy-14", "room": "15206:Skyrim.esm", "pos": [-528.2, -2126.0, -267.6], "turn": 218.0, "tiers": [2], "stands": "melee2h"},
+      {"key": "stillborn-cave-enemy-15", "room": "15206:Skyrim.esm", "pos": [-4195.9, -3165.1, -679.2], "turn": 119.87, "tiers": [2], "stands": "missile"},
+      {"key": "stillborn-cave-enemy-16", "room": "15206:Skyrim.esm", "pos": [-4519.8, -2531.1, -666.1], "turn": 314.16, "tiers": [2], "stands": "melee1h"},
+      {"key": "stillborn-cave-enemy-17", "room": "15206:Skyrim.esm", "pos": [-4120.7, -1413.6, -535.2], "turn": 217.68, "tiers": [2], "stands": "melee2h"}
+    ]},
+    "Stony Creek Cave and Kagrenzel": {"things": [
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-1", "room": "52feb:Skyrim.esm", "pos": [-24.1, 1409.2, 23297.8], "turn": 6.69, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-2", "room": "4b8fb:Skyrim.esm", "pos": [-4639.2, 2170.5, -930.6], "turn": 178.43, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-3", "room": "52feb:Skyrim.esm", "pos": [497.1, -894.2, 23279.2], "turn": 91.85, "tiers": [1, 2], "stands": "missile"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-4", "room": "52feb:Skyrim.esm", "pos": [3607.9, 6097.2, -12541.3], "turn": 187.07, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-5", "room": "52feb:Skyrim.esm", "pos": [-177.6, -761.6, -12253.0], "turn": 295.67, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-6", "room": "52feb:Skyrim.esm", "pos": [-1211.3, -4073.8, -14287.6], "turn": 97.38, "tiers": [1, 2], "stands": "missile"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-7", "room": "52feb:Skyrim.esm", "pos": [-2081.5, -2942.4, -14999.6], "turn": 4.65, "tiers": [2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-8", "room": "52feb:Skyrim.esm", "pos": [19.9, 2720.7, 23049.6], "turn": 177.5, "tiers": [2], "stands": "melee2h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-9", "room": "52feb:Skyrim.esm", "pos": [874.9, -246.7, 23271.0], "turn": 175.93, "tiers": [2], "stands": "missile"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-10", "room": "4b8fb:Skyrim.esm", "pos": [-911.2, -74.2, -116.4], "turn": 330.26, "tiers": [2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-11", "room": "4b8fb:Skyrim.esm", "pos": [172.6, -410.6, 14.9], "turn": 85.26, "tiers": [2], "stands": "melee2h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-12", "room": "4b8fb:Skyrim.esm", "pos": [4936.2, 1257.5, -218.2], "turn": 314.06, "tiers": [2], "stands": "missile"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-13", "room": "52feb:Skyrim.esm", "pos": [1987.9, 1896.4, -12319.8], "turn": 21.21, "tiers": [2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-14", "room": "52feb:Skyrim.esm", "pos": [400.5, -421.6, -12314.0], "turn": 242.93, "tiers": [2], "stands": "melee2h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-15", "room": "52feb:Skyrim.esm", "pos": [1923.7, -1958.9, -12176.8], "turn": 105.49, "tiers": [2], "stands": "missile"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-16", "room": "52feb:Skyrim.esm", "pos": [1679.9, -4069.9, -12825.2], "turn": 275.76, "tiers": [2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-17", "room": "52feb:Skyrim.esm", "pos": [-205.3, -4160.9, -13778.9], "turn": 272.59, "tiers": [2], "stands": "melee2h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-18", "room": "52feb:Skyrim.esm", "pos": [-2041.7, -3370.7, -14802.4], "turn": 357.43, "tiers": [2], "stands": "missile"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-19", "room": "52feb:Skyrim.esm", "pos": [-7.4, 2064.9, 23195.0], "turn": 115.0, "tiers": [2], "stands": "melee1h"},
+      {"key": "stony-creek-cave-and-kagrenzel-enemy-20", "room": "52feb:Skyrim.esm", "pos": [487.3, -430.0, 23292.1], "turn": 137.71, "tiers": [2], "stands": "melee2h"}
+    ]},
     "Swindler's Den": {"things": [
       {"key": "swindler-s-den-chest-1", "room": "41777:Skyrim.esm", "pos": [7291.6, 1555.4, 1617.0], "turn": 351.94, "tiers": [2, 3], "chest": "chest", "base": "3ac21:Skyrim.esm"},
       {"key": "swindler-s-den-enemy-1", "room": "41777:Skyrim.esm", "pos": [1555.0, -58.4, 1650.8], "turn": 189.11, "tiers": [2, 3], "stands": "melee1h"},
@@ -1496,6 +2174,28 @@
       {"key": "swindler-s-den-enemy-21", "room": "41777:Skyrim.esm", "pos": [2605.1, 2379.0, 1186.6], "turn": 90.27, "tiers": [3], "stands": "missile"},
       {"key": "swindler-s-den-enemy-22", "room": "41777:Skyrim.esm", "pos": [4268.9, 1398.5, 1337.7], "turn": 41.07, "tiers": [3], "stands": "melee1h"},
       {"key": "swindler-s-den-enemy-23", "room": "41777:Skyrim.esm", "pos": [5071.7, 1080.1, 1314.2], "turn": 44.69, "tiers": [3], "stands": "melee2h"}
+    ]},
+    "Temple of Miraak": {"things": [
+      {"key": "temple-of-miraak-enemy-1", "room": "142f0:Dragonborn.esm", "pos": [8851.7, -5110.8, 266.1], "turn": 28.34, "tiers": [2, 3], "stands": "melee1h"},
+      {"key": "temple-of-miraak-enemy-2", "room": "142f0:Dragonborn.esm", "pos": [7303.9, -3820.1, 260.1], "turn": 0.69, "tiers": [2, 3], "stands": "melee2h"},
+      {"key": "temple-of-miraak-enemy-3", "room": "142f0:Dragonborn.esm", "pos": [5535.3, -2063.5, -241.5], "turn": 128.75, "tiers": [2, 3], "stands": "missile"},
+      {"key": "temple-of-miraak-enemy-4", "room": "142f0:Dragonborn.esm", "pos": [3999.5, -714.2, -481.8], "turn": 90.15, "tiers": [3], "stands": "melee1h"},
+      {"key": "temple-of-miraak-enemy-5", "room": "142f0:Dragonborn.esm", "pos": [3075.7, -2369.6, -452.2], "turn": 87.73, "tiers": [3], "stands": "melee2h"},
+      {"key": "temple-of-miraak-enemy-6", "room": "142f0:Dragonborn.esm", "pos": [2681.4, -1380.8, -1479.6], "turn": 34.46, "tiers": [3], "stands": "missile"},
+      {"key": "temple-of-miraak-enemy-7", "room": "142f0:Dragonborn.esm", "pos": [2602.0, 598.0, -1967.0], "turn": 214.59, "tiers": [3], "stands": "melee1h"},
+      {"key": "temple-of-miraak-enemy-8", "room": "142f0:Dragonborn.esm", "pos": [5917.9, 5897.4, -1861.1], "turn": 152.9, "tiers": [3], "stands": "melee2h"},
+      {"key": "temple-of-miraak-enemy-9", "room": "142f0:Dragonborn.esm", "pos": [4886.7, 7456.2, -2025.6], "turn": 136.17, "tiers": [3], "stands": "missile"},
+      {"key": "temple-of-miraak-enemy-10", "room": "142f0:Dragonborn.esm", "pos": [2925.4, 7258.9, -2019.3], "turn": 105.65, "tiers": [3], "stands": "melee1h"},
+      {"key": "temple-of-miraak-enemy-11", "room": "142f0:Dragonborn.esm", "pos": [1360.7, 7727.4, -2043.9], "turn": 88.12, "tiers": [3], "stands": "melee2h"}
+    ]},
+    "Treva's Watch": {"things": [
+      {"key": "treva-s-watch-enemy-1", "room": "15200:Skyrim.esm", "pos": [2397.9, 11.4, 912.6], "turn": 250.36, "tiers": [2], "stands": "melee1h"},
+      {"key": "treva-s-watch-enemy-2", "room": "15200:Skyrim.esm", "pos": [2138.3, -503.8, 911.5], "turn": 97.55, "tiers": [2], "stands": "melee2h"},
+      {"key": "treva-s-watch-enemy-3", "room": "15200:Skyrim.esm", "pos": [2458.8, 516.1, 926.2], "turn": 254.21, "tiers": [2], "stands": "missile"},
+      {"key": "treva-s-watch-enemy-4", "room": "15200:Skyrim.esm", "pos": [1045.0, 2322.9, 1556.5], "turn": 60.42, "tiers": [2], "stands": "melee1h"},
+      {"key": "treva-s-watch-enemy-5", "room": "15200:Skyrim.esm", "pos": [1924.1, 2163.6, 1920.0], "turn": 217.26, "tiers": [2], "stands": "melee2h"},
+      {"key": "treva-s-watch-enemy-6", "room": "15200:Skyrim.esm", "pos": [1413.9, 1830.3, 2039.9], "turn": 231.08, "tiers": [2], "stands": "missile"},
+      {"key": "treva-s-watch-enemy-7", "room": "15200:Skyrim.esm", "pos": [7342.7, 96.4, 770.6], "turn": 200.28, "tiers": [2], "stands": "melee1h"}
     ]},
     "Ustengrav": {"things": [
       {"key": "ustengrav-boss-1", "room": "152aa:Skyrim.esm", "pos": [11486.1, 3909.6, -1094.9], "turn": 292.55, "tiers": [2, 3, 4], "stands": "boss"},
@@ -1533,6 +2233,24 @@
       {"key": "ustengrav-enemy-32", "room": "152aa:Skyrim.esm", "pos": [-2499.1, 149.7, -2494.8], "turn": 314.7, "tiers": [4], "stands": "melee2h"},
       {"key": "ustengrav-enemy-33", "room": "152aa:Skyrim.esm", "pos": [-2816.3, -7363.8, -281.6], "turn": 280.82, "tiers": [4], "stands": "missile"}
     ]},
+    "Uttering Hills Cave": {"things": [
+      {"key": "uttering-hills-cave-enemy-1", "room": "7bc27:Skyrim.esm", "pos": [3800.4, 2665.0, -238.3], "turn": 270.48, "tiers": [1, 2], "stands": "melee1h"},
+      {"key": "uttering-hills-cave-enemy-2", "room": "7bc27:Skyrim.esm", "pos": [967.5, 3014.8, -245.5], "turn": 125.53, "tiers": [1, 2], "stands": "melee2h"},
+      {"key": "uttering-hills-cave-enemy-3", "room": "7bc27:Skyrim.esm", "pos": [-37.3, 6154.1, -1521.9], "turn": 90.63, "tiers": [1, 2], "stands": "missile"},
+      {"key": "uttering-hills-cave-enemy-4", "room": "7bc27:Skyrim.esm", "pos": [-190.7, 6102.8, -1524.6], "turn": 266.92, "tiers": [2], "stands": "melee1h"},
+      {"key": "uttering-hills-cave-enemy-5", "room": "7bc27:Skyrim.esm", "pos": [-500.0, 7279.6, -1524.0], "turn": 177.61, "tiers": [2], "stands": "melee2h"},
+      {"key": "uttering-hills-cave-enemy-6", "room": "7bc27:Skyrim.esm", "pos": [3054.4, 2650.7, -225.4], "turn": 86.95, "tiers": [2], "stands": "missile"},
+      {"key": "uttering-hills-cave-enemy-7", "room": "7bc27:Skyrim.esm", "pos": [1567.1, 2722.5, -220.5], "turn": 277.73, "tiers": [2], "stands": "melee1h"},
+      {"key": "uttering-hills-cave-enemy-8", "room": "7bc27:Skyrim.esm", "pos": [978.6, 4072.9, -721.5], "turn": 18.19, "tiers": [2], "stands": "melee2h"},
+      {"key": "uttering-hills-cave-enemy-9", "room": "7bc27:Skyrim.esm", "pos": [-534.8, 7034.3, -1525.3], "turn": 164.99, "tiers": [2], "stands": "missile"},
+      {"key": "uttering-hills-cave-enemy-10", "room": "7bc27:Skyrim.esm", "pos": [3591.1, 2763.2, -217.4], "turn": 245.0, "tiers": [2], "stands": "melee1h"},
+      {"key": "uttering-hills-cave-enemy-11", "room": "7bc27:Skyrim.esm", "pos": [1077.7, 2849.4, -219.1], "turn": 110.47, "tiers": [2], "stands": "melee2h"},
+      {"key": "uttering-hills-cave-enemy-12", "room": "7bc27:Skyrim.esm", "pos": [1477.9, 5768.3, -763.9], "turn": 194.61, "tiers": [2], "stands": "missile"},
+      {"key": "uttering-hills-cave-enemy-13", "room": "7bc27:Skyrim.esm", "pos": [2459.6, -1585.9, 557.9], "turn": 185.64, "tiers": [2], "stands": "melee1h"}
+    ]},
+    "Valthume": {"things": [
+      {"key": "valthume-boss-1", "room": "336fb:Skyrim.esm", "pos": [-4040.4, -4222.2, 7099.5], "turn": 330.01, "tiers": [2, 3], "stands": "boss"}
+    ]},
     "Volkihar Ruins": {"things": [
       {"key": "volkihar-ruins-end-1", "room": "285a:Dawnguard.esm", "pos": [2301.1, 2680.7, 7615.8], "turn": 357.18, "tiers": [5], "chest": "end", "base": "20671:Skyrim.esm"},
       {"key": "volkihar-ruins-enemy-1", "room": "285a:Dawnguard.esm", "pos": [2177.4, 2022.5, 7695.8], "turn": 7.93, "tiers": [5], "stands": "melee1h"},
@@ -1555,6 +2273,9 @@
       {"key": "volkihar-ruins-enemy-18", "room": "285a:Dawnguard.esm", "pos": [938.1, 1373.7, 3389.0], "turn": 321.98, "tiers": [5], "stands": "missile"},
       {"key": "volkihar-ruins-enemy-19", "room": "285a:Dawnguard.esm", "pos": [2173.2, 1994.0, 3793.5], "turn": 99.06, "tiers": [5], "stands": "melee1h"},
       {"key": "volkihar-ruins-enemy-20", "room": "285a:Dawnguard.esm", "pos": [2093.4, 2852.1, 4033.8], "turn": 136.29, "tiers": [5], "stands": "melee2h"}
+    ]},
+    "Volskygge": {"things": [
+      {"key": "volskygge-enemy-1", "room": "151fc:Skyrim.esm", "pos": [-5843.8, 2969.4, 561.9], "turn": 77.78, "tiers": [4], "stands": "melee1h"}
     ]},
     "Volunruud": {"things": [
       {"key": "volunruud-enemy-1", "room": "151fb:Skyrim.esm", "pos": [-799.2, -893.8, -251.2], "turn": 43.02, "tiers": [2, 3, 4], "stands": "melee1h"},
@@ -1580,6 +2301,28 @@
       {"key": "volunruud-enemy-21", "room": "151fb:Skyrim.esm", "pos": [-1060.0, 233.8, -344.7], "turn": 210.49, "tiers": [4], "stands": "missile"},
       {"key": "volunruud-enemy-22", "room": "151fb:Skyrim.esm", "pos": [-942.1, 611.1, -545.8], "turn": 83.83, "tiers": [4], "stands": "melee1h"}
     ]},
+    "White Ridge Barrow": {"things": [
+      {"key": "white-ridge-barrow-enemy-1", "room": "142ed:Dragonborn.esm", "pos": [7783.6, 1625.5, 673.1], "turn": 186.77, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-2", "room": "142ed:Dragonborn.esm", "pos": [6502.3, 3008.3, 508.4], "turn": 321.87, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "white-ridge-barrow-enemy-3", "room": "142ed:Dragonborn.esm", "pos": [11771.0, 673.5, -870.3], "turn": 5.8, "tiers": [3, 4], "stands": "missile"},
+      {"key": "white-ridge-barrow-enemy-4", "room": "142ed:Dragonborn.esm", "pos": [7106.9, -2148.8, -752.2], "turn": 235.12, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-5", "room": "3c7f5:Dragonborn.esm", "pos": [9228.3, -2660.2, -785.9], "turn": 75.3, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "white-ridge-barrow-enemy-6", "room": "3c7f5:Dragonborn.esm", "pos": [8710.5, -4041.7, -779.0], "turn": 309.4, "tiers": [3, 4], "stands": "missile"},
+      {"key": "white-ridge-barrow-enemy-7", "room": "3c7f5:Dragonborn.esm", "pos": [11894.3, -2847.5, -132.3], "turn": 196.02, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-8", "room": "3c7f5:Dragonborn.esm", "pos": [12948.6, -1620.6, -237.6], "turn": 304.96, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "white-ridge-barrow-enemy-9", "room": "3c7f5:Dragonborn.esm", "pos": [10721.1, -8723.6, -686.5], "turn": 196.53, "tiers": [3, 4], "stands": "missile"},
+      {"key": "white-ridge-barrow-enemy-10", "room": "3c7f5:Dragonborn.esm", "pos": [14125.3, -1824.6, -234.9], "turn": 117.72, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-11", "room": "3c7f5:Dragonborn.esm", "pos": [11539.3, -9496.7, -752.2], "turn": 135.55, "tiers": [3, 4], "stands": "melee2h"},
+      {"key": "white-ridge-barrow-enemy-12", "room": "3c7f5:Dragonborn.esm", "pos": [15654.0, -3377.2, 320.3], "turn": 71.52, "tiers": [3, 4], "stands": "missile"},
+      {"key": "white-ridge-barrow-enemy-13", "room": "142ed:Dragonborn.esm", "pos": [7298.7, 1892.8, 508.4], "turn": 136.88, "tiers": [3, 4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-14", "room": "142ed:Dragonborn.esm", "pos": [6358.3, 1844.1, 553.9], "turn": 257.1, "tiers": [4], "stands": "melee2h"},
+      {"key": "white-ridge-barrow-enemy-15", "room": "142ed:Dragonborn.esm", "pos": [5773.0, 2903.8, 506.9], "turn": 74.24, "tiers": [4], "stands": "missile"},
+      {"key": "white-ridge-barrow-enemy-16", "room": "142ed:Dragonborn.esm", "pos": [9091.0, 1576.0, -523.6], "turn": 164.77, "tiers": [4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-17", "room": "142ed:Dragonborn.esm", "pos": [9334.0, 869.7, -513.9], "turn": 195.31, "tiers": [4], "stands": "melee2h"},
+      {"key": "white-ridge-barrow-enemy-18", "room": "142ed:Dragonborn.esm", "pos": [11166.1, -184.8, -902.2], "turn": 181.61, "tiers": [4], "stands": "missile"},
+      {"key": "white-ridge-barrow-enemy-19", "room": "142ed:Dragonborn.esm", "pos": [11918.6, 1661.9, -513.4], "turn": 190.0, "tiers": [4], "stands": "melee1h"},
+      {"key": "white-ridge-barrow-enemy-20", "room": "142ed:Dragonborn.esm", "pos": [11123.9, -1572.9, -865.2], "turn": 320.52, "tiers": [4], "stands": "melee2h"}
+    ]},
     "White River Watch": {"things": [
       {"key": "white-river-watch-end-1", "room": "151f9:Skyrim.esm", "pos": [-1205.5, 2208.4, 1675.9], "turn": 84.81, "tiers": [1, 2, 3], "chest": "end", "base": "2064f:Skyrim.esm"},
       {"key": "white-river-watch-boss-1", "room": "151f9:Skyrim.esm", "pos": [-2007.5, 2529.7, 1932.7], "turn": 133.69, "tiers": [2, 3], "stands": "boss"},
@@ -1589,6 +2332,21 @@
       {"key": "white-river-watch-enemy-1", "room": "151f9:Skyrim.esm", "pos": [821.8, 374.4, 643.2], "turn": 318.65, "tiers": [2, 3], "stands": "melee1h"},
       {"key": "white-river-watch-enemy-2", "room": "151f9:Skyrim.esm", "pos": [947.6, -542.9, 299.1], "turn": 290.65, "tiers": [3], "stands": "melee2h"},
       {"key": "white-river-watch-enemy-3", "room": "151f9:Skyrim.esm", "pos": [-344.5, 1963.4, 1150.2], "turn": 294.46, "tiers": [3], "stands": "missile"}
+    ]},
+    "Wolfskull Cave": {"things": [
+      {"key": "wolfskull-cave-boss-1", "room": "ac5d2:Skyrim.esm", "pos": [3644.4, -163.5, 1865.6], "turn": 96.24, "tiers": [2], "stands": "boss"},
+      {"key": "wolfskull-cave-enemy-1", "room": "151f6:Skyrim.esm", "pos": [693.7, -86.4, 282.1], "turn": 339.98, "tiers": [2], "stands": "melee1h"},
+      {"key": "wolfskull-cave-enemy-2", "room": "151f6:Skyrim.esm", "pos": [-2427.7, 5328.5, -791.8], "turn": 248.66, "tiers": [2], "stands": "melee2h"},
+      {"key": "wolfskull-cave-enemy-3", "room": "ac5d2:Skyrim.esm", "pos": [-254.3, -2433.0, 891.8], "turn": 0.68, "tiers": [2], "stands": "missile"},
+      {"key": "wolfskull-cave-enemy-4", "room": "ac5d2:Skyrim.esm", "pos": [-927.9, -771.2, -407.4], "turn": 18.27, "tiers": [2], "stands": "melee1h"},
+      {"key": "wolfskull-cave-enemy-5", "room": "ac5d2:Skyrim.esm", "pos": [2130.8, 2501.3, 1244.4], "turn": 347.65, "tiers": [2], "stands": "melee2h"},
+      {"key": "wolfskull-cave-enemy-6", "room": "151f6:Skyrim.esm", "pos": [717.8, 551.9, 58.1], "turn": 256.66, "tiers": [2], "stands": "missile"},
+      {"key": "wolfskull-cave-enemy-7", "room": "151f6:Skyrim.esm", "pos": [-608.0, 2090.8, -373.1], "turn": 290.89, "tiers": [2], "stands": "melee1h"},
+      {"key": "wolfskull-cave-enemy-8", "room": "ac5d2:Skyrim.esm", "pos": [4020.7, 341.1, 1884.6], "turn": 201.24, "tiers": [2], "stands": "melee2h"},
+      {"key": "wolfskull-cave-enemy-9", "room": "151f6:Skyrim.esm", "pos": [-1555.2, 3781.3, -700.5], "turn": 295.44, "tiers": [2], "stands": "missile"},
+      {"key": "wolfskull-cave-enemy-10", "room": "151f6:Skyrim.esm", "pos": [-1795.0, 5132.5, -863.9], "turn": 285.02, "tiers": [2], "stands": "melee1h"},
+      {"key": "wolfskull-cave-enemy-11", "room": "ac5d2:Skyrim.esm", "pos": [2322.6, 1237.7, 1119.2], "turn": 220.52, "tiers": [2], "stands": "melee2h"},
+      {"key": "wolfskull-cave-enemy-12", "room": "ac5d2:Skyrim.esm", "pos": [-384.3, -1943.1, 794.2], "turn": 70.21, "tiers": [2], "stands": "missile"}
     ]},
     "Wreck of the Brinehammer": {"things": [
       {"key": "wreck-of-the-brinehammer-enemy-1", "room": "94322:Skyrim.esm", "pos": [1552.6, 1801.8, 10334.1], "turn": 68.86, "tiers": [1, 2, 3], "stands": "melee1h"},

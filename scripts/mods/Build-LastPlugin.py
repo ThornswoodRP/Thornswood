@@ -303,7 +303,8 @@ WHAT IT PUTS IN THE PLUGIN
   10j. A gate only a quest opens stands open (#9953). In a dozen dungeons the
       way on is shut by a gate that no lever, key or fight opens, only a
       quest step 2 stops, such as the door to Geirmund's Hall's end chest.
-      quest_gates.py carries each so that its way is open.
+      quest_gates.py carries each so that its way is open, and does the
+      same for a way whose key or loose thing nobody can pick up (#10508).
 
   10k. No door leads into Creation Club content we do not use (#10478). The
       game's own files place doors to the empty rooms a paid file would fill
@@ -1339,12 +1340,13 @@ FIELDS = {
     # form id first.
     b'REFR': {
         'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'XOWN', b'XLIB', b'XEMI', b'XMBR', b'XLTW', b'XTNM',
-                b'XATR', b'INAM', b'XLRM'},
+                b'XATR', b'INAM', b'LNAM', b'XLRM'},
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
                     b'XNDP': (8, (0,)), b'XTEL': (32, (0,)), b'XPOD': (8, (0, 4)), b'XLOC': (20, (4,))},
         'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW', b'XRMR',
-                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XTRI', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
+                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XTRI', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG',
+                  b'ONAM', b'XMBP', b'XWCN', b'XWCU'},
         'strings': set(),
         'drop': set(),
     },
@@ -1366,6 +1368,9 @@ FIELDS = {
         'drop': set(),
     },
 }
+# A placed trap's projectile and a placed hazard carry a placed thing's fields
+# (#10508: Highpoint Tower's and Vahlok's Tomb's are Dragonborn.esm's own).
+FIELDS[b'PGRE'] = FIELDS[b'PHZD'] = FIELDS[b'REFR']
 
 
 class Renumber(object):
@@ -4412,7 +4417,8 @@ def build(data_dir, tables_dir=None):
         for e, how in quest_gate_copies:
             src = plugins[e.pi]
             what = 'quest gate %x' % e.fid
-            flags, pairs = quest_gates.changed(how, e.flags, copy_record(src, e, rn, strings, what))
+            flags, pairs = quest_gates.changed(how, e.flags, copy_record(src, e, rn, strings, what),
+                                               lambda fid: rn.one(src, (e.fid & 0xff000000) | fid, what))
             out['refr'].append((rn.one(src, e.fid, what), flags, pack_subrecords(pairs), e))
         for e in unused_door_copies:
             src = plugins[e.pi]
@@ -5812,7 +5818,8 @@ def verify(data_dir, plugin_bytes, manifest):
     fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
     fails.extend(quest_gates.verify(plugins, source_win, win, last, manifest, policy, subrecords,
-                                    lambda e: copy_record(plugins[e.pi], e, rn, None, 'quest gate')))
+                                    lambda e: copy_record(plugins[e.pi], e, rn, None, 'quest gate'),
+                                    lambda e, fid: rn.one(plugins[e.pi], (e.fid & 0xff000000) | fid, 'quest gate')))
     fails.extend(unused_doors.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                      lambda gid: desc_of(gid, canon),
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'unused door')))

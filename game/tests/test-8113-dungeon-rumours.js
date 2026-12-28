@@ -89,9 +89,60 @@ const OUTSIDE = {
   '15edc:Skyrim.esm': [57668, 116020], // Yngvild
   '48d7:Dawnguard.esm': [-12724, -96503], // Ancestor Glade
   '2801:Dawnguard.esm': [-101868, 4775], // Moldering Ruins
+  // The places of the six other areas (#10508).
+  '15d54:Skyrim.esm': [174721, -35190], // Ansilvund
+  '15d89:Skyrim.esm': [166386, -34589], // Cragslane Cavern
+  '15d8b:Skyrim.esm': [156730, -2304], // Cragwallow Slope
+  '15d8d:Skyrim.esm': [120893, -5391], // Cronvangr Cave
+  '15de5:Skyrim.esm': [100319, 6003], // Gallows Rock
+  '15e21:Skyrim.esm': [95413, -29963], // Lost Knife Cave
+  '68095:Skyrim.esm': [116569, -56431], // Snapleg Cave
+  '25402:Skyrim.esm': [191296, -29168], // Stony Creek Cave and Kagrenzel
+  '80e7c:Skyrim.esm': [175576, -24801], // Stony Creek Cave and Kagrenzel
+  '7bc2f:Skyrim.esm': [102982, 20534], // Uttering Hills Cave
+  '15e53:Skyrim.esm': [168990, -13914], // Mzulft
+  '15d79:Skyrim.esm': [-67668, 140893], // Broken Oar Grotto
+  '15e5b:Skyrim.esm': [-145264, 117107], // Northwatch Keep
+  '15e61:Skyrim.esm': [-115768, 92854], // Pinemoon Cave
+  '15e73:Skyrim.esm': [-91544, 125178], // Ravenscar Hollow
+  '15eb6:Skyrim.esm': [-128597, 114269], // Steepfall Burrow
+  '15ed8:Skyrim.esm': [-96522, 107471], // Wolfskull Cave
+  '15e88:Skyrim.esm': [-75655, 123516], // Shadowgreen Cavern
+  '15ecc:Skyrim.esm': [-132605, 91951], // Volskygge
+  '15d5d:Skyrim.esm': [145220, 91154], // Bleakcoast Cave
+  '15db3:Skyrim.esm': [55960, 79703], // Driftshade Refuge
+  '15de3:Skyrim.esm': [64575, 88989], // Frostflow Lighthouse
+  '15e82:Skyrim.esm': [92008, 92098], // Saarthal
+  '819f9:Skyrim.esm': [100096, 78272], // Sightless Pit
+  '15eb8:Skyrim.esm': [128851, 63314], // Stillborn Cave
+  '15d48:Skyrim.esm': [78049, 76985], // Alftand
+  '15db5:Skyrim.esm': [-152257, 57653], // Druadach Redoubt
+  '15ded:Skyrim.esm': [-100971, -25608], // Gloomreach
+  '15e1b:Skyrim.esm': [-113349, 50979], // Liar's Retreat
+  '15ee0:Skyrim.esm': [-134598, -12295], // Reachcliff Cave
+  '4c0e:Dawnguard.esm': [-155320, 72397], // Darkfall Cave
+  '15eae:Skyrim.esm': [-117867, 5342], // Soljund's Sinkhole
+  '8d5ca:Skyrim.esm': [-115214, -32912], // Valthume
+  'a91a7:Skyrim.esm': [-109688, 23696], // Rebel's Cairn
+  '15e6f:Skyrim.esm': [-176467, 27746], // Ragnvald
+  '15d77:Skyrim.esm': [-171904, 44160], // Bthardamz
+  '15d9b:Skyrim.esm': [-132061, 79619], // Deepwood Redoubt and Hag's End
+  '15d50:Skyrim.esm': [112539, -97922], // Angarvunde
+  '15d6f:Skyrim.esm': [190812, -109189], // Broken Helm Hollow
+  '5eb4:Dawnguard.esm': [135439, -75755], // Redwater Den
+  '7b24:Dawnguard.esm': [183899, -58798], // Ruunvald Excavation
+  '15d91:Skyrim.esm': [148616, -116524], // Darklight Tower
+  '15dc1:Skyrim.esm': [146305, -93727], // Faldar's Tooth
+  '6ccbc:Skyrim.esm': [79791, -62059], // Shroud Hearth Barrow
+  '15ec2:Skyrim.esm': [179654, -46030], // Tolvald's Cave
+  '476fb:Skyrim.esm': [111443, -82062], // Treva's Watch
+  '15dc3:Skyrim.esm': [194070, -83867], // Fallowstone Cave
+  '15d95:Skyrim.esm': [112785, -45846], // Darkwater Pass
+  '15dcb:Skyrim.esm': [182930, -113715], // Forelhost
+  '15d5a:Skyrim.esm': [120992, -107322], // Avanchnzel
 };
 
-function world(hidden, refusal, open, resting) {
+function world(hidden, refusal, open, resting, places) {
   const ids = {}, byId = {};
   let next = 0x100;
   function idOf(desc) {
@@ -111,8 +162,9 @@ function world(hidden, refusal, open, resting) {
   // the first ten tier 5 places of the table open, the rest wait sealed.
   // A place with a tier 5 is a Legend: the place itself, or its own tier 5
   // copy when it offers lower tiers too (#9587).
-  const line = TIERS.places.filter(function (p) { return (p.tiers || [])[0] === 5 || !!(p.copies || {})['5']; }).map(function (p) { return p.name; });
-  const g = { __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
+  const all = places || TIERS.places;
+  const line = all.filter(function (p) { return (p.tiers || [])[0] === 5 || !!(p.copies || {})['5']; }).map(function (p) { return p.name; });
+  const g = { __thornswoodDungeonLoot: { TIER_PLACES: all },
     __thornswoodLegends: { standing: function (name) {
       const i = line.indexOf(name);
       return { state: i < 0 ? '' : (i < (open === undefined ? 10 : open) ? 'open' : 'waiting') };
@@ -172,11 +224,17 @@ if (block) {
     falkreathPlaces.length > 1 && Object.keys(falkreath).length === falkreathPlaces.length &&
     falkreathPlaces.every(function (n) { return falkreath['Talk in the shop is of ' + n]; }));
   const eastmarch = {};
-  for (let d = 0; d < 6; d++) eastmarch[R.rumour(refIn('Eastmarch'), d * DAY).split(',')[0]] = true;
+  // Every hold has places of its own since #10508, so this one's are taken off the table.
+  const bare = world([], null, undefined, null, TIERS.places.filter(function (p) { return p.hold !== 'Eastmarch'; }));
+  for (let d = 0; d < 6; d++) eastmarch[bare.rumour(refIn('Eastmarch'), d * DAY).split(',')[0]] = true;
   yes('R3 a hold with none tells of the two nearest its town', Object.keys(eastmarch).length === 2 &&
-    eastmarch['Talk in the shop is of Snow Veil Sanctum'] && eastmarch['Talk in the shop is of Raldbthar']);
-  yes('R4 Solstheim, over the sea and in no hold, tells of its own place (#9928)',
-    R.rumour(refIn('Solstheim'), 0) === 'Talk in the shop is of Kolbjorn Barrow, somewhere on Solstheim. Its door offers tier 4 only.');
+    eastmarch['Talk in the shop is of Snow Veil Sanctum'] && eastmarch['Talk in the shop is of Stillborn Cave']);
+  const told = function (hold) {
+    return TIERS.places.map(function (p, d) { return R.rumour(refIn(hold), d * DAY); });
+  };
+  yes('R4 Solstheim, over the sea and in no hold, tells of its own places (#9928)',
+    told('Solstheim').indexOf('Talk in the shop is of Kolbjorn Barrow, somewhere on Solstheim. Its door offers tier 4 only.') >= 0 &&
+    told('Solstheim').every(function (line) { return line.indexOf(', somewhere on Solstheim.') > 0; }));
   yes('R5 the traders of one hold do not all tell the same on the same day', (function () {
     const told = {};
     Object.keys(traders).filter(function (r) { return traders[r].hold === 'Falkreath'; })
@@ -184,7 +242,9 @@ if (block) {
     return Object.keys(told).length > 1;
   })());
   yes('R6 a reference that is no guild trader tells nothing', R.rumour('1:Skyrim.esm', 0) === '');
-  yes('R7 a tier 5 place says it offers tier 5 only', /tier 5 only\.$/.test(R.rumour(refIn('Winterhold'), DAY))); // Snow Veil Sanctum's turn
+  yes('R7 a tier 5 place says it offers tier 5 only', told('Winterhold').some(function (line) {
+    return /Snow Veil Sanctum, .*tier 5 only\.$/.test(line);
+  }));
 
   // Only a place that is active now is told of (Patrick's design, 6 Dec 2026).
   const cellsOf = function (names) { return [].concat.apply([], names.map(function (n) { return place(n).cells; })); };
@@ -201,7 +261,7 @@ if (block) {
 
   const first = R.clue('1382e:Skyrim.esm', 1);
   yes('C1 the chest that counts a tier 1 run holds a clue naming the nearest place that goes to tier 3 or deeper',
-    /^Tucked in it is a torn page of an expedition report\. It names Geirmund's Hall, .* of Riften, and says its halls go down to tier 3\.$/.test(first));
+    /^Tucked in it is a torn page of an expedition report\. It names Redwater Den, .* of Riften, and says its halls go down to tier 3\.$/.test(first));
   const named = {};
   for (let run = 1; run <= 3; run++) named[R.clue('1382e:Skyrim.esm', run)] = true;
   yes('C2 each run of the three names a different place', Object.keys(named).length === 3);

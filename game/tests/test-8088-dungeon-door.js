@@ -653,8 +653,9 @@ if (block) {
   // A room that is a worldspace is no building to the door table, so its door
   // is asked by the tier table alone (#9579, W1 below): Bloated Man's Grotto,
   // and by the hold lists Lost Valkygg, Moss Mother Cavern, Southfringe Sanctum
-  // and Ancestor Glade.
-  const worlds = new Set(['1fae2:skyrim.esm', '1cdd3:skyrim.esm', '1e49d:skyrim.esm', '20bfe:skyrim.esm', '48c7:dawnguard.esm']);
+  // and Ancestor Glade. Shadowgreen Cavern, Fallowstone Cave and Darkwater Pass too (#10508).
+  const worlds = new Set(['1fae2:skyrim.esm', '1cdd3:skyrim.esm', '1e49d:skyrim.esm', '20bfe:skyrim.esm', '48c7:dawnguard.esm',
+    '2a9d8:skyrim.esm', '243de:skyrim.esm', '2c965:skyrim.esm']);
   const wrong = ways.filter(function (w) {
     if (worlds.has(w.way.room.toLowerCase())) { return !lowerDoors[w.door.toLowerCase()]; }
     return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door];

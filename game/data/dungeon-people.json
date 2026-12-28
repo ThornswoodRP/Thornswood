@@ -75,6 +75,7 @@
     "ThornswoodRogueAssassinMissile": {"name": "Rogue Assassin", "as": "1e770:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
     "ThornswoodRogueAssassinLeader": {"name": "Rogue Assassin Leader", "as": "3df16:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["139b1:Skyrim.esm", 1]]},
     "ThornswoodThalmorJusticiarMelee1H": {"name": "Thalmor Justiciar", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorCommander": {"name": "Thalmor Commander", "as": "7dcaa:Skyrim.esm"},
     "ThornswoodThalmorAgentMelee1H": {"name": "Thalmor Agent", "as": "2b35e:Skyrim.esm"},
     "ThornswoodThalmorJusticiarMissile": {"name": "Thalmor Justiciar", "as": "2b361:Skyrim.esm"},
     "ThornswoodThalmorAgentMissile": {"name": "Thalmor Agent", "as": "2b361:Skyrim.esm"},

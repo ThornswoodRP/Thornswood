@@ -76,7 +76,7 @@ function cont(desc, edid) {
 const CHEST = cont('20671:Skyrim.esm', 'TreasDraugrChest');
 const BOSS = cont('3ac15:Skyrim.esm', 'TreasDraugrBossChest');
 
-const ROOM = '142ef:Dragonborn.esm';      // tier 4, twenty draugr kept
+const ROOM = '142ef:Dragonborn.esm';      // Vahlok's Tomb, tiers 1 and 2
 const DOOR = '173b0:Dragonborn.esm';      // a door into it from outside, by the door table
 const OUTSIDE = '3c:Skyrim.esm';
 const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: ROOM, pos: [0, 0, 0] });
@@ -326,7 +326,7 @@ yes('S1 the page has twenty of the places found, and how many there are (' + (pa
 const nameless = all.filter(function (x) { return !x.name; });
 yes('S2 every place has a tier and a name (' + all.length + ' places, without a name: ' + (nameless.map(function (x) { return x.key; }).join(', ') || 'none') + ')',
     all.length > 100 && all.every(function (x) { return x.tiers.length > 0; }) && nameless.length === 0);
-yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
+yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '1,2');
 ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
 yes('S4 the next page starts at 21', page().offset === 20);
 w.box().__thornswoodDungeonEntry.refused = function () { return [{ at: w.now(), pid: 1102, who: 'Bob', place: 'Kilkreath Ruins', tier: 4, why: 'Too few.', times: 1 }]; };

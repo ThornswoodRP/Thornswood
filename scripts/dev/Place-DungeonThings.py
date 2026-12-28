@@ -32,7 +32,9 @@ HOW MANY.
     until it has that many, in the chambers between the way in and the end.
 
 WHERE. Everything stands on the room's navmesh, which is where the game's own
-actors walk, on ground the way in leads to on foot, and
+actors walk, on ground the way in leads to on foot
+(through a place's doors, and over the stairs its row in the tier table names,
+which have no navmesh of their own), and
   - an enemy: ENEMY_CLEAR from the edge of the mesh, APART from every other
     enemy, WAY_CLEAR from where a door puts people and off the small things of
     the room;
@@ -215,19 +217,6 @@ class Mesh(object):
     def nearest(self, pos):
         return min((math.dist(self.middle(i), pos), i) for i in range(len(self.t)) if self.ok[i])[1]
 
-    def walk(self, starts):
-        """{triangle: how far it is on foot from the nearest of starts}."""
-        far, todo = {}, [(0.0, i) for i in starts]
-        while todo:
-            d, i = heapq.heappop(todo)
-            if i in far:
-                continue
-            far[i] = d
-            for j in self.links[i]:
-                if j is not None and self.open[j] and j not in far:
-                    heapq.heappush(todo, (d + math.dist(self.middle(i), self.middle(j)), j))
-        return far
-
 
 class Room(object):
     """One room: its floor, what stands in it, and where people come in."""
@@ -344,7 +333,7 @@ class Place(object):
                     if 'boss' in edid.lower() and desc_of(f) not in (place.get('plainChests') or {}):
                         self.end = (c, pos)
                 if w.refs[f][1].tag == b'ACHR' and (DC.BOSS_TYPE in kinds or desc_of(f) == place.get('bossRef')) \
-                        and desc_of(f).lower() not in stays:
+                        and desc_of(f).lower() not in stays and desc_of(f) not in (place.get('notBoss') or {}):
                     self.boss_at = (c, pos)
         if place.get('bossChest'):
             # The table names its end chest, whatever Skyrim calls it.
@@ -362,7 +351,7 @@ class Place(object):
             # any door from outside into it will do.
             for room, at in DC.ways_in(self.w, set(self.room_of)).values():
                 entry[self.room_of[room]].append((0.0, struct.unpack('<6f', at)[:3]))
-        far, todo = {}, sorted((d, r, p) for r, ps in entry.items() for d, p in ps)
+        todo = sorted((d, r, p) for r, ps in entry.items() for d, p in ps)
         doors = collections.defaultdict(list)
         for f, (to, tel, cell) in self.w.tels.items():
             here, there = self.room_of.get(cell), self.room_of.get(self.w.refs[to][2]) if to in self.w.refs else None
@@ -370,20 +359,39 @@ class Place(object):
                 src, e, _, _ = self.w.refs[f]
                 at = struct.unpack_from('<3f', dict(self.w.pairs(src, e))[b'DATA'])
                 doors[here].append((at, there, struct.unpack_from('<3f', tel, 4)))
+        # Stairs that rise in the game carry no navmesh: the table says where they lead (stairs).
+        for way in self.place.get('stairs') or []:
+            room = fid_of(way['room'])
+            doors[room].append((tuple(way['from']), room, tuple(way['to'])))
         self.landings = collections.defaultdict(list)
         for r, ps in entry.items():
             self.landings[r] += [p for _, p in ps]
-        while todo:
-            d, room, pos = heapq.heappop(todo)
-            if room in far or room not in self.rooms:
+        # One walk over every room at once: a door may lead back into a room
+        # already walked, onto a floor of it nothing else there leads to
+        # (Bthardamz's second hall, and the ledge to Nchuand-Zel's last, #10508).
+        near = {room: [(self.rooms[room].mesh.nearest(at), to, there) for at, to, there in ds]
+                for room, ds in doors.items()}
+        for ds in near.values():
+            for _, to, there in ds:
+                if there not in self.landings[to]:
+                    self.landings[to].append(there)
+        steps = [(d, room, self.rooms[room].mesh.nearest(pos)) for d, room, pos in todo if room in self.rooms]
+        heapq.heapify(steps)
+        far, out_of = {}, collections.defaultdict(list)
+        for room, ds in near.items():
+            for tri, to, there in ds:
+                out_of[(room, tri)].append((to, self.rooms[to].mesh.nearest(there)))
+        while steps:
+            d, room, i = heapq.heappop(steps)
+            if i in far.setdefault(room, {}):
                 continue
+            far[room][i] = d
             mesh = self.rooms[room].mesh
-            far[room] = {i: d + v for i, v in mesh.walk([mesh.nearest(pos)]).items()}
-            for at, to, there in doors[room]:
-                self.landings[to].append(there)
-                near = mesh.nearest(at)
-                if near in far[room]:
-                    heapq.heappush(todo, (far[room][near], to, there))
+            for j in mesh.links[i]:
+                if j is not None and mesh.open[j] and j not in far[room]:
+                    heapq.heappush(steps, (d + math.dist(mesh.middle(i), mesh.middle(j)), room, j))
+            for to, j in out_of.get((room, i), ()):
+                heapq.heappush(steps, (d, to, j))
         return far
 
     def floor(self):
