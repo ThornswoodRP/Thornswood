@@ -313,7 +313,7 @@
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
-      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+      } catch (e) { mlog('could not read base stats', actorId.toString(16), e); }
     }
     var raceId = 0, baseId = 0;
     try {

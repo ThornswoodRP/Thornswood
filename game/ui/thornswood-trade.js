@@ -88,7 +88,7 @@
     ['.ln .nm', 'flex:1;color:var(--bright);overflow-wrap:anywhere'],
     ['.ln .c', 'color:var(--acc);font-variant-numeric:tabular-nums'],
     ['.ln .ctl', 'display:flex;gap:5px;justify-content:flex-end;margin-top:5px;flex-wrap:wrap'],
-    ['.ln .in', 'width:52px;height:25px;font-size:12.5px'],
+    ['.ln .in', 'width:52px;height:25px;font-size:max(12px,calc(var(--size,15px) - 1.5px))'],
     ['.ln.chg', 'background:var(--accsoft);box-shadow:-3px 0 0 var(--acc)'],
     ['.ln.off .nm', 'color:var(--dim)'],
     ['.watch', 'color:var(--blue);border:1px solid var(--blue);border-radius:6px;padding:7px 12px']

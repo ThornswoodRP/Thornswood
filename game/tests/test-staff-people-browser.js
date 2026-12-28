@@ -54,8 +54,8 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   menu.open(); root = document.getElementById('ts-menu'); body = root.querySelector('.body');
   yes('somebody with none of these pages has none of their tabs', !menu.availableTabs().some(function (t) { return t.source === 'staff-people'; }));
   menu.setOffice({staff: true, pages: Object.keys(F), down: {seconds: 600, leastSeconds: 1, mostSeconds: 1800}});
-  yes('the pages stand in the order of the drawing', menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).slice(0, 10).map(function (t) { return t.label; }).join(', ') ===
-    'Online, Who is down, Claims, Doors and rent, Progression, Give back, Contracts, Reports, Record, Trade log');
+  yes('the pages stand in the order of the drawing', menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).slice(0, 11).map(function (t) { return t.label; }).join(', ') ===
+    window.thornswoodMenu.availableTabs().filter(function (t) { return t.key === 'staff-pages'; })[0].label + ', Online, Who is down, Claims, Doors and rent, Progression, Give back, Contracts, Reports, Record, Trade log');
 
   // -- Online
   menu.openTab('staff-online');
@@ -116,6 +116,10 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Ripen now'); yes('Ripen now', same(lastAsk(), {do: 'ripen', id: 2077, plot: 11}));
   press('Storage'); answer(); press('Look inside'); answer(); yes('a chest is looked into', text().indexOf('Bread') >= 0);
   press('Stalls'); answer(); press('End the claim'); because('never there'); yes('a stall is let go here', sent('/stall endby riften:4 never there'));
+  press('Lost'); answer(); answer(); yes('what a fallen city took, whose it was and what was in it (#10494)', !!row('Lod\u2019s House') && text().indexOf('Oathkeeper') >= 0 && !button('Unclaim'));
+  press('The things'); yes('giving the things back asks for a second press', lastAsk().do !== 'givelost'); press('Press again: all of it goes to their pack'); yes('and then goes', same(lastAsk(), {do: 'givelost', id: '4'}));
+  press('The place'); press('Press again: it is theirs again'); yes('so does the place', same(lastAsk(), {do: 'returnlost', id: '4'}));
+  row('Pale farm').click(); answer(); yes('a farm has nothing to give back', !button('The things') && !button('The place'));
 
   // -- Doors and rent
   go('staff-rents');

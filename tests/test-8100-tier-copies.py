@@ -158,6 +158,7 @@ class FakeLast(object):
         return {}
 
     vmad_parse = staticmethod(LAST.vmad_parse)
+    quest_gates = LAST.quest_gates
 
     @staticmethod
     def ref_key(desc):

@@ -224,7 +224,7 @@
       if (!net(line)) { told('Could not send the changes. Try again.', 'no'); return; }
       S.typed[key] = {};
       draw(true);
-      told('Sent. The server says here what it kept.');
+      told('Sent.');
     }
     function reset() {
       listed.forEach(function (f) { if (fmt(f.def) === fmt(f.value)) delete mine[f.key]; else mine[f.key] = fmt(f.def); });

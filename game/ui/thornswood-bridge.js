@@ -93,11 +93,59 @@
     dialog.setAttribute('tabindex', '-1');
     dialog.focus({preventScroll:true});
   }
+  /*
+    A PRESS IS FINISHED BEFORE ITS PAGE IS DRAWN AGAIN (#10431). The browser
+    makes a click only where the mouse goes down and comes up on the same
+    element, 70 to 450 ms apart in people's own logs. A page that made its
+    buttons again in between had a new button in the old one's place, and the
+    click went to nobody. So a page that makes its buttons again asks first:
+
+      if (window.thornswoodDialog.pressed(root, draw)) return;
+
+    True while the mouse is down on something in root, and draw then runs once
+    the click has been handed over. What the server sent is kept as it comes;
+    only the drawing waits, and it draws the newest. A page put in with patch,
+    below, keeps its buttons and has no need to ask.
+
+    A PRESS THAT SLIPS OFF IS NOT A CLICK BESIDE THE MENU. When the mouse comes
+    up on something else, the browser gives the click to whatever holds both,
+    and from a button to the world beside the menu that is the menu's own root,
+    which every menu closes on. Letting go of a word marked in a box closed the
+    menu too. A root gets a click only when the press began on it.
+  */
+  var pressOn = null, pressFrom = null, afterPress = [];
+  function pressed(root, draw) {
+    if (!pressOn || !root || !root.contains(pressOn)) return false;
+    if (afterPress.indexOf(draw) < 0) afterPress.push(draw);
+    return true;
+  }
+  function pressDone() {
+    if (!pressOn) return;
+    pressOn = null;
+    // The click follows its mouseup in the same task, so the next one is after it.
+    if (afterPress.length) setTimeout(function () {
+      if (pressOn) return; // down again already: that press's own end runs them
+      afterPress.splice(0).forEach(function (draw) { draw(); });
+    }, 0);
+  }
+  document.addEventListener('mousedown', function (ev) { pressOn = pressFrom = ev.target; }, true);
+  document.addEventListener('mouseup', pressDone, true);
+  // A button let go where the page cannot hear it: a drag, or the page no longer has the mouse.
+  document.addEventListener('dragend', pressDone, true);
+  document.addEventListener('mousemove', function (ev) { if (pressOn && ev.buttons === 0) pressDone(); }, true);
+  addListener('blur', pressDone);
+  document.addEventListener('click', function (ev) {
+    var on = ev.target;
+    // detail is 0 for a click no mouse made.
+    if (ev.detail > 0 && pressFrom && pressFrom !== on && on.parentNode === document.body && /^ts-/.test(on.id || '')) ev.stopImmediatePropagation();
+  }, true);
+
   // Called once by each panel's closed-to-open boundary, after its real draw.
   // This declares a dialog, not a new modal or focus-trapping policy.
   // `whole` puts the focus on the panel itself, for one whose first control is
   // a box to type in: the keys pressed first are not words for it.
   window.thornswoodDialog = {
+    pressed: pressed,
     open: function (dialog, title, whole) {
       if (!dialog || !title) return;
       if (!title.id) title.id = (dialog.id || dialog.parentNode.id) + '-dialog-title';
