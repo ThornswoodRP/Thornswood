@@ -102,16 +102,17 @@
     var d = data || {};
     var who = d.who ? String(d.who) : '';
     var wounds = d.wounds || [], ills = d.illnesses || [];
-    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? 'You Are Down' : 'Your Wounds');
+    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? (d.down.ko ? 'You Are Knocked Out' : 'You Are Down') : 'Your Wounds');
     root.querySelector('#' + ID + '-sub').textContent = who ? 'Within reach' : (d.down ? '' : 'From your pack');
     var out = '';
     if (d.down) {
       var words = d.down.held ? 'Held by staff' + (d.down.heldBy ? ' (' + d.down.heldBy + ')' : '')
+                              : d.down.ko ? (who ? 'Until ' + who + ' gets up' : 'Until you get up')
                               : (who ? 'Until ' + who + ' wakes' : 'Until you wake') + ' at the temple';
       out += '<div class="down"><span class="clock">' + (d.down.held ? K.time(d.down.left, 'ms') : K.until(d.down.left, 'ms')) + '</span>' +
         '<span class="sp">' + esc(words) + '</span>' +
         (who ? '<button type="button" class="btn main" data-focus-key="up" data-do="up">Help Up</button>'
-             : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press Again to Give Up' : 'Give Up') + '</button>') + '</div>';
+             : d.down.ko ? '' : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press Again to Give Up' : 'Give Up') + '</button>') + '</div>';
     }
     if (d.note) { out += '<div class="said" role="status">' + esc(d.note) + '</div>'; }
 

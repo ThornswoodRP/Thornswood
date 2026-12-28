@@ -114,6 +114,35 @@ namespace Thornswood
                 at.ToUniversalTime() > since.ToUniversalTime();
         }
 
+        /// <summary>What changed, one line each, behind a small diamond.</summary>
+        static StackPanel NewsLines(string[] lines)
+        {
+            var box = new StackPanel { Margin = new Thickness(0, 7, 0, 0) };
+            foreach (string line in lines)
+            {
+                if (string.IsNullOrEmpty(line)) continue;
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
+                row.Margin = new Thickness(0, 0, 0, 4);
+
+                row.Children.Add(new Avalonia.Controls.Shapes.Path
+                {
+                    Data = StreamGeometry.Parse("M 3.5,0 L 7,3.5 L 3.5,7 L 0,3.5 Z"), Fill = Res("Accent"),
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(1, 6, 0, 0)
+                });
+
+                var dt = new TextBlock();
+                dt.Text = line;
+                dt.FontSize = 12.5;
+                dt.Foreground = Res("Muted");
+                dt.TextWrapping = TextWrapping.Wrap;
+                Grid.SetColumn(dt, 1);
+                row.Children.Add(dt);
+
+                box.Children.Add(row);
+            }
+            return box;
+        }
+
         // The fixture can supply released notes through the same renderer.
         static void DrawNews(NewsItem[] published, bool dev, DateTime readSince)
         {
@@ -246,38 +275,17 @@ namespace Thornswood
                     sp.Children.Add(bd);
                 }
 
-                if (n.details != null && n.details.Length > 0)
+                if (n.groups != null)
                 {
-                    var box = new StackPanel();
-                    box.Margin = new Thickness(0, 7, 0, 0);
-                    for (int i = 0; i < n.details.Length; i++)
+                    foreach (NewsGroup g in n.groups)
                     {
-                        string line = n.details[i];
-                        if (string.IsNullOrEmpty(line)) continue;
-
-                        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*") };
-                        row.Margin = new Thickness(0, 0, 0, 4);
-
-                        row.Children.Add(new Avalonia.Controls.Shapes.Path
-                        {
-                            Data = StreamGeometry.Parse("M 3.5,0 L 7,3.5 L 3.5,7 L 0,3.5 Z"), Fill = Res("Accent"),
-                            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(1, 6, 0, 0)
-                        });
-
-                        var dt = new TextBlock();
-                        dt.Text = line;
-                        dt.FontSize = 12.5;
-                        dt.Foreground = Res("Muted");
-                        dt.TextWrapping = TextWrapping.Wrap;
-                        Grid.SetColumn(dt, 1);
-                        row.Children.Add(dt);
-
-                        box.Children.Add(row);
+                        if (g.Area.Length > 0)
+                            sp.Children.Add(new TextBlock { Text = g.Area, FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Res("Ink"), Margin = new Thickness(0, 12, 0, 0) });
+                        sp.Children.Add(NewsLines(g.Details));
                     }
-                    if (box.Children.Count > 0) sp.Children.Add(box);
                 }
+                else if (n.details != null && n.details.Length > 0) sp.Children.Add(NewsLines(n.details));
 
-                
                 var b = new Border();
                 b.Theme = Look("Slab");
                 b.Padding = new Thickness(0);

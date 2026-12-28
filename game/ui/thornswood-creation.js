@@ -330,7 +330,7 @@
     if (twin) twin.focus({preventScroll: true});
   }
   function draw() {
-    if (!root || !isOpen()) return;
+    if (!root || !isOpen() || K.pressed(root, draw)) return;
     keep(function () {
       var all = steps(), at = all.indexOf(step), missing, next, back, quit;
       if (at < 0) { step = all[at = 0]; }

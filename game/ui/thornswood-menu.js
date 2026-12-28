@@ -45,7 +45,7 @@
   var elNav = null, groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, inboxBadge, inboxBox;
   var officeText = 'null'; // the office as JSON, to tell a new view from the one drawn
-  var drawnKey = '';
+  var drawnKey = '', drawnTabs = ''; // what the page and the rows of tabs were last drawn from
   var opensAt = '';        // the tab Escape opens at, '' for the last one seen
   var hadTabs = null, lastTabKeys = '';
   var currentEmbedded = null, selectedGroup = 'You', selectedSection = '';
@@ -149,6 +149,7 @@
     if (!inboxBox) return;
     var drawn = list.map(function (r) { return r.id; }).join(' ') + K.newsDrawnFrom();
     if (inboxBox.getAttribute('data-drawn') !== drawn) {
+      if (K.pressed(inboxBox, drawInbox)) return;
       inboxBox.setAttribute('data-drawn', drawn);
       inboxBox.textContent = '';
       var head = el('div', 'menu-pop-head', 'Inbox');
@@ -290,21 +291,11 @@
     var o = officePage();
     if (o && o.staff) K.tools[tool](o);
   }
-  function draw(force) {
-    if (!S.root) return;
-    var list = tabs();
-    if (!tabOf(S.tab)) {
-      cancelLeave();
-      S.tab = list.length ? list[0].key : '';
-    }
-    var t = tabOf(S.tab);
-    var whole = grouped();
-    K.each('beforeDraw');
-    S.root.className = S.shown ? 'on' + rootClasses() : '';
-    drawInbox();
-    headingWho.textContent = whole && S.character.identity ? S.character.identity.name + ' \u00b7 ' + S.character.identity.profile : '';
-    drawSearch();
-    var key = JSON.stringify([S.tab, list, S.tab === 'settings' ? [S.character && S.character.firstStepsAvailable, !!(S.character && S.character.firstSteps)] : null, drawnFrom(t)]);
+  /* The rows of tabs, made again only when a tab came, went or was picked. */
+  function drawTabs(list, t, whole) {
+    var from = JSON.stringify([whole, S.tab, list]);
+    if (from === drawnTabs) return;
+    drawnTabs = from;
     groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
     var beside = false, down = sectionsNav.scrollTop;
     if (whole && t) {
@@ -339,6 +330,25 @@
       if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
     });
     if (whole && elNav.children.length === 1) elNav.textContent = '';
+  }
+  function drawAll() { if (S.shown) draw(true); }
+  function drawNew() { if (S.shown) draw(false); }
+  function draw(force) {
+    if (!S.root || S.shown && K.pressed(S.root, force ? drawAll : drawNew)) return;
+    var list = tabs();
+    if (!tabOf(S.tab)) {
+      cancelLeave();
+      S.tab = list.length ? list[0].key : '';
+    }
+    var t = tabOf(S.tab);
+    var whole = grouped();
+    K.each('beforeDraw');
+    S.root.className = S.shown ? 'on' + rootClasses() : '';
+    drawInbox();
+    headingWho.textContent = whole && S.character.identity ? S.character.identity.name + ' \u00b7 ' + S.character.identity.profile : '';
+    drawSearch();
+    var key = JSON.stringify([S.tab, list, S.tab === 'settings' ? [S.character && S.character.firstStepsAvailable, !!(S.character && S.character.firstSteps)] : null, drawnFrom(t)]);
+    drawTabs(list, t, whole);
     if (!force && (key === drawnKey || K.each('holds'))) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);

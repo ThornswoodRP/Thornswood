@@ -4,13 +4,14 @@
   every page shares).
 
   Staff, People, Claims: every property, farm, storage chest and market stall
-  somebody holds, and what staff change about one. The rent is on Doors and
+  somebody holds, and what staff change about one; and, under Lost, what people
+  had in a city that fell, for staff to give back (#10494). The rent is on Doors and
   rent. A stall is a Steward's to give, and its claim ends here.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
   var el = K.el, DAY = 86400000, SOON = 2 * DAY;
-  var KINDS = [['property', 'Property'], ['farms', 'Farms'], ['storage', 'Storage'], ['stalls', 'Stalls']];
+  var KINDS = [['property', 'Property'], ['farms', 'Farms'], ['storage', 'Storage'], ['stalls', 'Stalls'], ['lost', 'Lost']];
 
   function nobody(name) { return name || el('span', 'faint', 'Nobody'); }
   function soon(r) { return r.lapses && r.lapses - Date.now() < SOON; }
@@ -110,6 +111,20 @@
     ]);
   }
 
+  /* What a fallen city took from somebody: a home, its storage or a farm. */
+  function lost(r, d, me) {
+    var more = d.more && d.more.id === r.id ? d.more : null;
+    function back(b) { return b ? K.day(b.at) + ' by ' + b.name : el('span', 'faint', 'Not yet'); }
+    return K.sheet(r.name, 'Lost when ' + r.from + ' fell', [
+      K.pairs([['Whose', [r.by, el('span', 'dim', ' ' + r.pid)]], ['Lost', K.day(r.at)], ['Things', K.number(r.things)],
+        r.unread ? ['Not read', el('span', 'bad', 'A chest there could not be read, and is as it was')] : null,
+        r.things ? ['Things given back', back(r.given)] : null, r.kind === 'farm' ? null : ['Place given back', back(r.returned)]]),
+      K.under('Give back', [r.things && !r.given ? K.twice('The things', 'Press again: all of it goes to their pack', function () { me.send('givelost', {id: r.id}); }, 'primary') : null,
+        r.kind !== 'farm' && !r.returned ? K.twice('The place', 'Press again: it is theirs again', function () { me.send('returnlost', {id: r.id}); }) : null]),
+      more ? more.chests.length ? more.chests.map(function (c) { return [K.heading(c.name), inside(c.items)]; }) : K.none('Nothing was in it') : null
+    ]);
+  }
+
   /* What each kind's table says, the words its search reads, and its card. */
   var SHOW = {
     property: {find: 'Find a place or holder', heads: ['Place', 'Hold', 'Holder', 'Claimed', 'Lapses in'], none: 'Nothing is claimed', card: property,
@@ -123,7 +138,11 @@
       cells: function (r) { return [r.name, r.where, r.by, r.items < 0 ? '' : K.number(r.items), K.day(r.seen)]; }},
     stalls: {find: 'Find a stall or keeper', heads: ['Stall', 'Hold', 'Keeper', 'Given by', 'Rent', 'Due in'], none: 'No stall is kept', card: stall,
       words: function (r) { return [r.place, r.hold, r.name, '#' + r.profile, r.givenBy]; },
-      cells: function (r) { return [r.place, K.holdName(r.hold), r.name, r.givenBy || '', r.rent ? r.rent + ' gold' : el('span', 'faint', 'None'), r.rent && r.due ? K.left(r.due, 'Due now') : '']; }}
+      cells: function (r) { return [r.place, K.holdName(r.hold), r.name, r.givenBy || '', r.rent ? r.rent + ' gold' : el('span', 'faint', 'None'), r.rent && r.due ? K.left(r.due, 'Due now') : '']; }},
+    lost: {find: 'Find a person or place', heads: ['Place', 'Lost with', 'Whose', 'Things', 'Lost', 'Given back'], none: 'No city has taken anything', card: lost,
+      words: function (r) { return [r.name, r.from, r.by, '#' + r.pid]; },
+      cells: function (r) { return [r.name, r.from, r.by, K.number(r.things), K.day(r.at),
+        r.given ? r.returned ? 'Things and place' : 'Things' : r.returned ? 'Place' : el('span', 'faint', 'No')]; }}
   };
   /* A farm is one row for each plot sown on it, and one when nothing is. */
   function plots(farms) {
@@ -141,7 +160,7 @@
     });
     var pick = rows.filter(function (r) { return String(r.id) === String(me.pick.id); })[0] || rows[0];
     // The one on the card is the one the server is asked about.
-    if (pick && kind === 'property' && String(me.pick.id) !== String(pick.id)) { me.look({id: pick.id, look: false}); return; }
+    if (pick && (kind === 'property' || kind === 'lost') && String(me.pick.id) !== String(pick.id)) { me.look({id: pick.id, look: false}); return; }
     K.show(
       K.line(KINDS.map(function (row) {
         var b = K.button(row[1], function () { me.at.ask = ''; me.typed = {}; me.look({kind: row[0], id: '', look: false}); }, row[0] === kind ? 'primary' : '');
@@ -149,7 +168,7 @@
         return b;
       }), null,
         me.choice('hold', 'Hold', K.holdsOf(all || [])),
-        kind === 'stalls' ? null : K.chips([['soon', 'Lapsing soon']], me.at.soon ? 'soon' : '', function () { me.set({soon: !me.at.soon}); }),
+        kind === 'stalls' || kind === 'lost' ? null : K.chips([['soon', 'Lapsing soon']], me.at.soon ? 'soon' : '', function () { me.set({soon: !me.at.soon}); }),
         K.search(show.find, me.at.find, function (words) { me.set({find: words}); })),
       K.beside({wide: 1.4, parts: [!all ? K.none('Reading\u2026') : rows.length ? K.table(show.heads, rows.map(function (r) {
         return {on: r === pick, cells: show.cells(r), pick: function () { me.at.ask = ''; me.typed = {}; me.look({id: r.id, look: false}); }};

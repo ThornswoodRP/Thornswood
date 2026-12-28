@@ -68,11 +68,12 @@
   }
 
   /*
-    Kept plain on purpose. No cursor rules, no transitions, no hover styles:
-    the first three cuts of this page died the moment the mouse moved over
-    them, with the browser still up according to the plugin, and hover is
-    the one thing a mouse move asks of a page. The lit slot is lit by a
-    click or a key and nothing else.
+    Kept plain on purpose: no transitions. The lit slot is lit by a click or a
+    key and nothing else. What the arrow is on lights up as in every menu
+    (thornswood-theme.js, TOUCH). The first three cuts of this page died as the
+    mouse moved over them, and hover styles were blamed without a measurement;
+    the notice board, the wheel and the chat have had them since. If it ever
+    happens again, "alive" below stops and the plugin says so in its log.
   */
   // Change character reuses the page. Keep the choice above the last
   // character's invitations, action bar and map date, but below the load
@@ -206,8 +207,8 @@
       clicking Continue brings up the slots. Guarded keys do the same, see introKey.
       The stage below is 16:9 and covers the window the way the loop does
       (object-fit:cover), so the scroll sits on the same spot of the ledge at
-      any size. Same rules as the rest of this page: no hover, no cursor
-      rules, no transitions; the only motion is the glow below and the
+      any size. Same rule as the rest of this page: no
+      transitions; the only motion is the glow below and the
       keyframes the click starts.
     */
     '#ts-select .intro{position:absolute;inset:0;z-index:1;overflow:hidden}',
@@ -217,8 +218,8 @@
       The glow behind the sealed scroll, Djinn, 25 September: it has to look
       clickable. A soft candle-gold halo centred on the seal breathes brighter
       and dimmer every 2.6 seconds and fades the moment the scroll is opened.
-      The one motion here not started by a click, and still no hover, cursor
-      or transition rules: it is an opacity keyframe on a gradient, which the
+      The one motion here not started by a click, and still no
+      transitions: it is an opacity keyframe on a gradient, which the
       compositor runs without repainting the page.
     */
     '#ts-select .intro .halo{position:absolute;left:29.9%;top:79.8%;width:24%;height:22%;transform:translate(-50%,-50%);border-radius:50%;',
@@ -243,7 +244,7 @@
       as ink on the parchment, not as a page's form. The tick box is a small
       square ruled in the same brown ink with a quill stroke for the tick, and
       Continue is lettered between two ink flourishes instead of sitting in a
-      dark button. Still no hover, cursor or transition rules, as above.
+      dark button. Still no transitions, as above.
     */
     '#ts-select .intro .skip{margin-top:1.05vw;font-size:.88vw;font-style:italic;color:#3a2714;display:flex;align-items:center;gap:.6vw;',
     'text-shadow:0 1px 0 rgba(255,236,190,.35)}',

@@ -242,11 +242,11 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   silent('switching one off asks a second press first', /Press Again: Its Enemies Go/, function () { inRow('The Undead Uprising', 'Switch Off'); });
   sends('and goes on the second press, with the view\'s revision', '/staffworld worldevents switch ' + wire([12, 'undead-uprising', false]), function () { inRow('The Undead Uprising', 'Press Again: Its Enemies Go'); });
   press('Switch On', 0);
-  sends('one that is off is switched on', '/staffworld worldevents switch ' + wire([12, 'held-whiterun', true]), function () { inRow('Whiterun Held', 'Press Again: Its Enemies Stand'); });
+  sends('one that is off is switched on, and says what people lose by it (#10494)', '/staffworld worldevents switch ' + wire([12, 'held-whiterun', true]), function () { inRow('Whiterun Held', 'Press Again: Its Enemies Stand, and the 3 Claims There and What Is Stored in Them Are Lost'); });
   press('Bring Its People Back');
   sends('a freed city\'s people are brought back', '/staffworld worldevents people ' + wire([12, 'held-whiterun']), function () { inRow('Whiterun Held', 'Press Again'); });
   press('Switch Every Event On');
-  sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press Again: Every One Stands'); });
+  sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press Again: Every One Stands, and 3 Claims Are Lost'); });
   yes('the uprising, on, has no Bring Its People Back', !all('tr').filter(function (r) { return /The Undead Uprising/.test(r.textContent); })[0].textContent.includes('Bring Its People Back'));
   world('worldevents', {admin: false});
   yes('who is not an admin only reads the events', !button('Switch On') && !button('Switch Off') && !button('Switch Every Event On') && /Whiterun Held/.test(text()));

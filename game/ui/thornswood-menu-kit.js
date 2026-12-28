@@ -105,7 +105,8 @@
   /*
     THE LOOK. The colours, sizes and controls are thornswood-theme.js's, under
     the menu's root; these are the frame's own rules and the pages'. A colour is
-    always a name (--acc, --dim), so a theme reaches all of it. No :hover and no
+    always a name (--acc, --dim), so a theme reaches all of it. A button
+    under the arrow and one pressed are the theme's (TOUCH), and there are no
     transitions.
   */
   var THEME = window.thornswoodTheme;
@@ -222,6 +223,11 @@
     S.status = 'Sent.'; S.statusKind = '';
     drawFoot();
   }
+  /* True while the mouse is down on something in root: draw then runs once the click is over (thornswood-bridge.js, A PRESS IS FINISHED). */
+  function pressed(root, draw) {
+    var d = window.thornswoodDialog;
+    return !!(d && d.pressed && d.pressed(root, draw));
+  }
   /* A question over a menu, the Esc menu's unless another root is named, with the border the menus have. */
   function over(layer, card, root) {
     layer.appendChild(card);
@@ -309,7 +315,7 @@
     frame: null,             // thornswood-menu.js, once it is in
     tell: tell, net: net, el: el, cap: cap, fmt: fmt,
     whenOpens: whenOpens, officePage: officePage, drawFoot: drawFoot, own: own, officeSay: officeSay,
-    confirmChoice: confirmChoice, over: over,
+    confirmChoice: confirmChoice, over: over, pressed: pressed,
     reasonAction: reasonAction, durationReason: durationReason, cancelLeave: cancelLeave, navButton: navButton
   };
   // The frame is the last file in, so a page asks it through here.

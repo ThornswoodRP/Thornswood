@@ -6,6 +6,20 @@ including later saved-form loads. Main and dev both start this controller:
 `game/gamemode.js` starts it when `thornswoodServer` is main or dev (or unset,
 which reads as main), since 6e4488e4 on 3 October.
 
+## Contents
+
+- [Who is kept](#who-is-kept)
+- [Where the lists come from](#where-the-lists-come-from)
+- [How often NPCs are stepped](#how-often-npcs-are-stepped)
+- [Walking](#walking)
+- [Creatures staff spawn](#creatures-staff-spawn)
+- [Fights](#fights)
+- [Saves and gamemode reloads](#saves-and-gamemode-reloads)
+- [Dungeon tiers and returns](#dungeon-tiers-and-returns)
+- [Work hours](#work-hours)
+- [What it does not do](#what-it-does-not-do)
+- [How it is checked](#how-it-is-checked)
+
 ## Who is kept
 
 A cut actor is never made on the server, and since #2468 it is meant never to

@@ -1733,8 +1733,10 @@
         // An empty chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.
         try {
-          say(actorId, 'This ' + word + ' is empty' + (clearedAt ? ', and it will not fill again: this Legend was cleared.'
-            : '. It fills again the next time this dungeon opens.'));
+          // Between two clears of a Legend it fills with the place (#9577).
+          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
+            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.'));
         } catch (eEmpty) { /* nothing was shown either way */ }
         return null;
       }
@@ -1827,7 +1829,7 @@
     for (var i = 0; i < keep.length; i++) {
       var row = keep[i];
       if (!row || !row[0]) continue;
-      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8] };
+      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8], boss: !!((Number(row[11]) || 0) & 4) };
     }
     return places;
   }
@@ -1842,6 +1844,12 @@
       try { source = String(mp.getDescFromId(actorId) || ''); } catch (e2) { source = ''; }
     }
     return placeMap()[source.toLowerCase()] || null;
+  }
+
+  /* The boss of its room (the catalogue's flag 4, bossesIn above). */
+  function isBoss(actorId) {
+    var row = placeOf(actorId);
+    return !!row && row.boss;
   }
 
   function isCampEnemy(row) {
@@ -2471,6 +2479,7 @@
     command: command,
     LOOT_PROPERTY: LOOT_PROPERTY,
     bossesIn: bossesIn,
+    isBoss: isBoss,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
     onDeath: onDeath,

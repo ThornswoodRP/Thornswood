@@ -36,6 +36,7 @@ const progression = slice(gm, '// ==== thornswood progression ====', '// ==== en
 const perks = slice(gm, '// ==== thornswood skill perks ====', '// ==== end thornswood skill perks ====');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
 const onHit = slice(gm, "mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
+const onBlow = slice(gm, "mp.onBlow = guard('onBlow',", '\n});');
 const panel = require('../../tests/fixtures/esc-menu').source();
 yes('the progression block, the skill perks block, mp.onDeath and the OnHit handler are in the gamemode',
   !!progression && !!perks && !!onDeath && !!onHit);
@@ -72,7 +73,7 @@ function floatBytes(x, at, size) {
 // The records the block reads: spells, weapons, armour, an enchantment, its
 // effect, the two armour settings and a race.
 const SPELL = 0x5ee, HOLD_SPELL = 0x5ef, SWORD = 0x6a0, BOW = 0x6b0, CROSSBOW = 0x6b1;
-const CUIRASS = 0x7a0, ENCH = 0x7b0, MGEF_ARMOUR = 0x7c0, MGEF_OTHER = 0x7c1, RACE = 0x13746;
+const RACE = 0x13746;
 function spit(cost, castType) {
   const b = new Array(36).fill(0);
   bytes(cost, 0).slice(0, 4).forEach(function (v, i) { b[i] = v; });
@@ -92,14 +93,6 @@ RECORDS[HOLD_SPELL] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spit(14, 2)
 RECORDS[SWORD] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
 RECORDS[BOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
 RECORDS[CROSSBOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] };
-RECORDS[CUIRASS] = { type: 'ARMO', fields: [{ type: 'EITM', data: bytes(ENCH, 0) }, { type: 'DNAM', data: bytes(4000, 0) }] };
-RECORDS[ENCH] = { type: 'ENCH', fields: [
-  { type: 'EFID', data: bytes(MGEF_ARMOUR, 0) }, { type: 'EFIT', data: floatBytes(20, 0, 12) },
-  { type: 'EFID', data: bytes(MGEF_OTHER, 0) }, { type: 'EFIT', data: floatBytes(99, 0, 12) }] };
-RECORDS[MGEF_ARMOUR] = { type: 'MGEF', fields: [{ type: 'DATA', data: mgefData(39) }] };
-RECORDS[MGEF_OTHER] = { type: 'MGEF', fields: [{ type: 'DATA', data: mgefData(24) }] };
-RECORDS[0x37deb] = { type: 'GMST', fields: [{ type: 'DATA', data: floatBytes(80, 0) }] };
-RECORDS[0x21a72] = { type: 'GMST', fields: [{ type: 'DATA', data: floatBytes(0.12, 0) }] };
 RECORDS[RACE] = { type: 'RACE', fields: [{ type: 'DATA', data: floatBytes(3, 88, 128) }] };
 // Overcharge's other half: spells that hold, and spells that do not.
 const OAK = 0x5f0, LIGHT = 0x5f1, BURN = 0x5f2, HELD_WARD = 0x5f3, POWER = 0x5f4, BOLT = 0x5f5;
@@ -258,13 +251,21 @@ function filled(skills) {
   return s;
 }
 function logged(name) { return world.logs.filter(function (l) { return l.indexOf('perks: ' + name + ' fired') === 0; }).length; }
+// A hit as the engine makes it: OnHit, then what the blow takes, which the
+// perks add to before it lands (fork BlowEvent). took is a share of 100
+// health points; a hit that took nothing is one the engine threw away, and
+// that one is never asked about.
 function strike(by, target, took, source, opts) {
   opts = opts || {};
-  K.hit(target, { type: 'form', desc: desc(by) }, { type: 'espm', desc: source.toString(16) + ':Skyrim.esm' },
-        !!opts.power, !!opts.bash);
+  K.hit(target, { type: 'form', desc: desc(by) }, { type: 'espm', desc: source.toString(16) + ':Skyrim.esm' });
   const a = world.actors.get(target);
-  a.p.health = Math.max(0, a.p.health - took);
-  if (a.p.health === 0) { a.dead = true; }
+  if (!(took > 0)) { return 0; }
+  const info = { damage: took * 100, stopped: 0, health: a.p.health * 100, power: !!opts.power, bash: !!opts.bash,
+                 sneak: false, blocked: false, spell: false };
+  const lands = info.damage + K.blow(target, by, source, info);
+  a.p.health = Math.max(0, a.p.health - lands / 100);
+  if (a.p.health < 1e-9) { a.p.health = 0; a.dead = true; }
+  return lands;
 }
 function health(id) { return Math.round(world.actors.get(id).p.health * 1e6) / 1e6; }
 function heal(id) { const a = world.actors.get(id); a.p.health = 1; a.dead = false; }
@@ -290,7 +291,7 @@ yes('the numbers are the page\'s: 2 a second, 25% more, a tenth to half, one in 
   K.PERKS.trollsblood.perSecond === 2 && K.PERKS.devastatingblow.more === 0.25 &&
   K.PERKS.archmagesvessel.below === 0.1 && K.PERKS.archmagesvessel.to === 0.5 &&
   K.PERKS.overcharge.inEvery === 5 && K.PERKS.overcharge.more === 1 && K.PERKS.spellbreaker.share === 0.2 &&
-  K.PERKS.fontofmagic.seconds === 15 && K.PERKS.secondwind.every === 5 * 60 * 1000 && K.PERKS.lethalaim.armour === 0.5 &&
+  K.PERKS.fontofmagic.seconds === 15 && K.PERKS.secondwind.every === 5 * 60 * 1000 &&
   K.PERKS.cheatdeath.every === DAY && K.PERKS.archmagesvessel.every === DAY && K.PERKS.fontofmagic.every === DAY &&
   K.PERKS.cheatdeath.health === 1 && K.PERKS.leylineattunement.rate === 0.5);
 
@@ -360,7 +361,7 @@ later(DAY + 1000);
     creditWork: function () { return null; },
     cameInOf: function () { return null; },
     resolveArrival: function () { deaths.push('wake'); return { desc: 'temple', pos: [0, 0, 0], rot: [0, 0, 0], cell: 't', slot: 's', hold: 'h', via: 'v', reason: 'r' }; },
-    __thornswoodPerks: { cheatDeath: function (id) { deaths.push('asked ' + id.toString(16)); return true; }, killerOf: function () { return 0; } }
+    __thornswoodPerks: { cheatDeath: function (id) { deaths.push('asked ' + id.toString(16)); return true; } }
   };
   dbox.globalThis = dbox;
   vm.createContext(dbox);
@@ -451,86 +452,27 @@ yes('a blow the engine threw away (it took nothing) is not made bigger', health(
 world.actors.get(WOLF).p.health = 0.22;
 strike(MIGHT, WOLF, 0.2, SWORD, { power: true });
 settle();
-yes('the quarter again can kill, and mp.onDeath is told whose blow it was',
-  world.actors.get(WOLF).dead === true && K.killerOf(WOLF) === MIGHT && K.killerOf(WOLF) === 0);
-
-// ------------------------------------------- a replaced target (#2069) --
-// A queued Might bonus belongs to the body it was queued on. A new life or
-// another descriptor at the same ID before the flush is left alone.
-// The native life of whoever is at an ID (#2069). A replacement is a new
-// life, or another descriptor at the same ID.
-if (!mpFake.getNpcAIState) {
-  mpFake.getNpcAIState = function (id) {
-    const a = world.actors.get(id);
-    return a ? { isHuman: a.pid > 0, profileId: a.pid, lifeGeneration: a.life || 0 } : null;
-  };
-}
-function replaced(id, how) {
-  const a = world.actors.get(id);
-  if (how === 'life') { a.life = (a.life || 0) + 1; }
-  else if (how === 'body') { a.body = (a.body || 0) + 1; }
-  else { a.desc = 'other' + id.toString(16) + ':run'; }
-  // Its health is what the engine left at the ID, as in the issue: the
-  // queued effect is all that could still move it.
-}
-function restored(id) { const a = world.actors.get(id); delete a.desc; }
-{
-  const by = actor(0xff000060);
-  states.set(by, filled(['might']));
-  const PERSON = actor(0xff000061);
-  for (const [name, target] of [['person', PERSON], ['creature', WOLF]]) {
-    for (const how of ['life', 'desc', 'body']) {
-      heal(target);
-      strike(by, target, 0.2, SWORD, { power: true });
-      replaced(target, how);
-      settle();
-      yes('T1 a Might bonus queued on a ' + name + ' does not land on a replacement (' + how + ')', health(target) === 0.8);
-      restored(target);
-    }
-    heal(target);
-    strike(by, target, 0.2, SWORD, { power: true });
-    settle();
-    yes('T2 on the same ' + name + ' it still lands: 0.2 becomes 0.25', health(target) === 0.75);
-    for (const how of ['life','body']) {
-      heal(target); world.actors.get(target).p.health = 0.22;
-      strike(by, target, 0.2, SWORD, { power: true });
-      settle();
-      replaced(target, how);
-      yes('T3 the fallback killer of a ' + name + ' is not named for a replacement '+how, K.killerOf(target) === 0);
-    }
-    heal(target); world.actors.get(target).p.health = 0.22;
-    strike(by, target, 0.2, SWORD, { power: true });
-    settle();
-    yes('T3 and is named for the life it killed', world.actors.get(target).dead === true && K.killerOf(target) === by);
-    heal(target);
-  }
-}
+yes('the quarter again can kill, as part of the holder\'s own blow (#10530)', world.actors.get(WOLF).dead === true);
+yes('so nothing is written after the hit, and nobody is remembered for mp.onDeath to ask',
+  K.killerOf === undefined && K.flush === undefined && !/percentages[\s\S]{0,80}setTimeout/.test(perks) && onDeath.indexOf('killerOf') === -1);
 heal(WOLF);
+yes('nobody\'s blow, a blow on oneself and one that takes nothing are left as they are',
+  K.blow(WOLF, 0, SWORD, { damage: 20, health: 100, power: true }) === 0 &&
+  K.blow(MIGHT, MIGHT, SWORD, { damage: 20, health: 100, power: true }) === 0 &&
+  K.blow(WOLF, MIGHT, SWORD, { damage: 0, stopped: 20, health: 100, power: true }) === 0);
 
 // ------------------------------------------------------------ Lethal Aim --
 const AIM = actor(0xff000005);
 states.set(AIM, filled(['precision']));
-world.actors.get(WOLF).worn = [CUIRASS];
-yes('the armour is the engine\'s sum: the cuirass\'s 40 and its enchantment\'s 20 DamageResist, not its other effect',
-  near(K.armourOf(WOLF), 60));
+// The half of the armour it ignores is the engine's sum (bowArmourMult in the
+// character's hitMods, game/tests/test-9823-tree-branches.js); nothing is
+// added to it here.
 strike(AIM, WOLF, 0.1, BOW);
-settle();
-// 60 armour keeps 1 - 7.2% = 0.928 of a blow; half of it keeps 0.964.
-yes('an arrow takes what it would have against half the armour: 0.1 at 0.928 becomes 0.1 at 0.964',
-  near(1 - health(WOLF), 0.1 * 0.964 / 0.928));
-heal(WOLF);
 strike(AIM, WOLF, 0.1, CROSSBOW);
 settle();
-yes('a crossbow bolt the same', near(1 - health(WOLF), 0.1 * 0.964 / 0.928));
-heal(WOLF);
+yes('an arrow and a bolt take what the engine worked out, and no more', near(health(WOLF), 0.8));
 strike(AIM, WOLF, 0.1, SWORD);
 settle();
-yes('a sword is not an arrow', health(WOLF) === 0.9);
-heal(WOLF);
-world.actors.get(WOLF).worn = [];
-strike(AIM, WOLF, 0.1, BOW);
-settle();
-yes('against no armour there is nothing to ignore', health(WOLF) === 0.9);
 heal(WOLF);
 yes('Lethal Aim fired twice and the log says so', logged('Lethal Aim') === 2);
 
@@ -869,7 +811,7 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   yes('the point that fills Resilience names Unshakeable as the page says it, and no longer says it is not in the game',
     K.spendLine(filled(['resilience']), 'resilience') === 'Resilience is full. Unshakeable: Nothing staggers you while you block.');
   yes('so do Endurance and Agility: Tireless and the whole of Windwalker are in, on the person\'s own machine',
-    K.spendLine(filled(['endurance']), 'endurance') === 'Endurance is full. Tireless: A sprint, a power attack and a shield bash cost half stamina.' &&
+    K.spendLine(filled(['endurance']), 'endurance') === 'Endurance is full. Tireless: A sprint, a swing, a power attack and a shield bash cost half stamina.' &&
     K.spendLine(filled(['agility']), 'agility') === 'Agility is full. Windwalker: +4 speed, and a fall deals no damage.');
   yes('the point that fills Potency names Overcharge as the page says it, and no longer says any of it is not in the game',
     K.spendLine(filled(['potency']), 'potency') === 'Potency is full. Overcharge: One spell in five deals double, or holds twice as long.' &&
@@ -900,9 +842,11 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     W.length > 10 && PW.indexOf('/helpme') !== -1 && W.indexOf('/perk') === -1 && PW.indexOf('/perk') === -1 &&
     gm.indexOf("word === '/perk'") === -1 && !/\/perk\b/.test(perks) && !/\/perk\b/.test(panel));
   yes('/spend answers with the skill perks block\'s line', /PK\.spendLine\(st, spentIn\)/.test(gm));
-  yes('the OnHit handler hands the hit to the perks before the maneuvers, and never answers false',
-    onHit.indexOf('pk.hit(targetId, aggressor, source, power, bash)') > 0 &&
-    onHit.indexOf('pk.hit(') < onHit.indexOf('mv.hit(') && !/\breturn\s+false\b/.test(onHit));
+  yes('the OnHit handler hands every hit to the perks, and never answers false',
+    onHit.indexOf('pk.hit(targetId, aggressor, source)') > 0 && !/\breturn\s+false\b/.test(onHit));
+  yes('mp.onBlow asks the perks and the maneuvers, each on its own, and writes blowDamage once',
+    /try \{ change \+= pk\.blow\(/.test(onBlow) && /try \{ change \+= mv\.blow\(/.test(onBlow) &&
+    onBlow.split("'blowDamage'").length === 2);
 }
 
 // ---------------------------------------------- the K panel's Use button --
@@ -985,25 +929,6 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   yes('a restart five seconds in ends it: the new server puts no free spells on any view it works out',
     K.effects(RUN) === null && !K.clocks(RUN, states.get(RUN)).fontofmagic.until);
   yes('and the day it spent is still spent', /^Font of Magic comes back in \d+ hours$/.test(K.use(RUN, states.get(RUN), 'fontofmagic').why));
-}
-
-// A queued bonus belongs to the character who caused the engine hit.
-for (const field of ['pid','life','runtime']) {
-  const by=actor(0xff000040+['pid','life','runtime'].indexOf(field));
-  states.set(by,filled(['might']));
-  heal(WOLF);
-  strike(by,WOLF,0.2,SWORD,{power:true});
-  world.actors.get(by)[field]=(world.actors.get(by)[field] || 0)+1;
-  settle();
-  yes('perk damage refuses attacker '+field+' replacement before flush',health(WOLF)===0.8);
-}
-for (const field of ['life','runtime']) {
-  const by=actor(0xff000044+['life','runtime'].indexOf(field));
-  states.set(by,filled(['might']));
-  heal(WOLF); world.actors.get(WOLF).p.health=0.22;
-  strike(by,WOLF,0.2,SWORD,{power:true}); settle();
-  world.actors.get(by)[field]=1;
-  yes('perk fallback does not name a replacement character after '+field,K.killerOf(WOLF)===0);
 }
 
 // ---------------------------- the perks that happen on the person's machine --
@@ -1159,12 +1084,12 @@ for (const field of ['life','runtime']) {
     words.resilience.does === 'Nothing staggers you while you block' && words.burden.does === 'Being overloaded does not slow you' &&
     words.agility.does === '+4 speed, and falls deal no damage' && words.potency.does === 'One spell in five deals double');
   {
-    // #4482: Tireless is one thing in /spend, on the menu and on the page. Running and a plain swing cost
-    // nothing in this game; what Tireless halves is a sprint, a power attack and a shield bash.
+    // #4482: Tireless is one thing in /spend, on the menu and on the page. Running costs
+    // nothing in this game; what Tireless halves is a sprint, a swing (#9823), a power attack and a shield bash.
     const say = K.PERKS.tireless.say;
-    yes('Tireless is a sprint, a power attack and a shield bash in /spend, on the menu and in the page\'s Endurance row',
-      say === 'A sprint, a power attack and a shield bash cost half stamina.' &&
-      words.endurance.does === 'Sprint, power attack and bash cost half' &&
+    yes('Tireless is a sprint, a swing, a power attack and a shield bash in /spend, on the menu and in the page\'s Endurance row',
+      say === 'A sprint, a swing, a power attack and a shield bash cost half stamina.' &&
+      words.endurance.does === 'Sprints, swings and bashes cost half' &&
       page.indexOf('| Endurance | +10 stamina | Tireless. ' + say.replace(/\.$/, '') + ' |') !== -1 &&
       !/running and swinging/i.test(page + panel));
   }

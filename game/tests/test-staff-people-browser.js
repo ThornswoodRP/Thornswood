@@ -116,6 +116,10 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Ripen Now'); yes('Ripen now', same(lastAsk(), {do: 'ripen', id: 2077, plot: 11}));
   press('Storage'); answer(); press('Look Inside'); answer(); yes('a chest is looked into', text().indexOf('Bread') >= 0);
   press('Stalls'); answer(); press('End the Claim'); because('never there'); yes('a stall is let go here', sent('/stall endby riften:4 never there'));
+  press('Lost'); answer(); answer(); yes('what a fallen city took, whose it was and what was in it (#10494)', !!row('Lod\u2019s House') && text().indexOf('Oathkeeper') >= 0 && !button('Unclaim'));
+  press('The Things'); yes('giving the things back asks for a second press', lastAsk().do !== 'givelost'); press('Press Again: All of It Goes to Their Pack'); yes('and then goes', same(lastAsk(), {do: 'givelost', id: '4'}));
+  press('The Place'); press('Press Again: It Is Theirs Again'); yes('so does the place', same(lastAsk(), {do: 'returnlost', id: '4'}));
+  row('Pale farm').click(); answer(); yes('a farm has nothing to give back', !button('The Things') && !button('The Place'));
 
   // -- Doors and rent
   go('staff-rents');
