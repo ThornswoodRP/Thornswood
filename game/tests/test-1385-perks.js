@@ -787,7 +787,7 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   yes('the point that fills Resilience names Unshakeable as the page says it, and no longer says it is not in the game',
     K.spendLine(filled(['resilience']), 'resilience') === 'Resilience is full. Unshakeable: Nothing staggers you while you block.');
   yes('so do Endurance and Agility: Tireless and the whole of Windwalker are in, on the person\'s own machine',
-    K.spendLine(filled(['endurance']), 'endurance') === 'Endurance is full. Tireless: A sprint, a power attack and a shield bash cost half stamina.' &&
+    K.spendLine(filled(['endurance']), 'endurance') === 'Endurance is full. Tireless: A sprint, a swing, a power attack and a shield bash cost half stamina.' &&
     K.spendLine(filled(['agility']), 'agility') === 'Agility is full. Windwalker: +4 speed, and a fall deals no damage.');
   yes('the point that fills Potency names Overcharge as the page says it, and no longer says any of it is not in the game',
     K.spendLine(filled(['potency']), 'potency') === 'Potency is full. Overcharge: One spell in five deals double, or holds twice as long.' &&
@@ -1060,12 +1060,12 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     words.resilience.does === 'Nothing staggers you while you block' && words.burden.does === 'Being overloaded does not slow you' &&
     words.agility.does === '+4 speed, and falls deal no damage' && words.potency.does === 'One spell in five deals double');
   {
-    // #4482: Tireless is one thing in /spend, on the menu and on the page. Running and a plain swing cost
-    // nothing in this game; what Tireless halves is a sprint, a power attack and a shield bash.
+    // #4482: Tireless is one thing in /spend, on the menu and on the page. Running costs
+    // nothing in this game; what Tireless halves is a sprint, a swing (#9823), a power attack and a shield bash.
     const say = K.PERKS.tireless.say;
-    yes('Tireless is a sprint, a power attack and a shield bash in /spend, on the menu and in the page\'s Endurance row',
-      say === 'A sprint, a power attack and a shield bash cost half stamina.' &&
-      words.endurance.does === 'Sprint, power attack and bash cost half' &&
+    yes('Tireless is a sprint, a swing, a power attack and a shield bash in /spend, on the menu and in the page\'s Endurance row',
+      say === 'A sprint, a swing, a power attack and a shield bash cost half stamina.' &&
+      words.endurance.does === 'Sprints, swings and bashes cost half' &&
       page.indexOf('| Endurance | +10 stamina | Tireless. ' + say.replace(/\.$/, '') + ' |') !== -1 &&
       !/running and swinging/i.test(page + panel));
   }

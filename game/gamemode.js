@@ -29562,7 +29562,7 @@ log('gamemode loaded:',
     potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
     ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
     efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
-    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprints, swings and bashes cost half'],
     vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
     agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
     burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
@@ -67747,8 +67747,9 @@ return module.exports;
     Tireless           What a sprint, a power attack and a shield bash cost
                        is the game's own sum on your own machine, so the front
                        plugin holds those game settings at half there. A bash
-                       counts as a swing (Patrick, 12 Oct). Running and a
-                       plain swing cost nothing in this game.
+                       counts as a swing (Patrick, 12 Oct). A plain swing is
+                       taken by the front plugin itself (#9823), and it takes
+                       half. Running costs nothing in this game.
     Second Wind        Stamina that reaches nothing fills, once every 5
                        minutes.
     Windwalker         +4 speed, through the tree's totals. The fall is the
@@ -67837,7 +67838,7 @@ return module.exports;
     fontofmagic:       { name: 'Font of Magic', skill: 'efficiency', every: DAY, seconds: 15, costOff: 100,
                          say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.' },
     tireless:          { name: 'Tireless', skill: 'endurance',
-                         say: 'A sprint, a power attack and a shield bash cost half stamina.' },
+                         say: 'A sprint, a swing, a power attack and a shield bash cost half stamina.' },
     secondwind:        { name: 'Second Wind', skill: 'vigor', every: 5 * MINUTE,
                          say: 'When stamina hits 0 it fills, once every 5 minutes.' },
     windwalker:        { name: 'Windwalker', skill: 'agility',
@@ -68114,14 +68115,22 @@ return module.exports;
       var type = typeOf(r);
       if (type === 'SPEL') { kind = 'spell'; }
       else if (type === 'WEAP') {
-        // WEAP DNAM: the animation type is the first byte. Bow 7, crossbow 9.
-        var dnam = fieldOf(r, 'DNAM');
-        var anim = dnam && dnam.length ? dnam[0] : -1;
+        var anim = animOf(id);
         kind = (anim === 7 || anim === 9) ? 'bow' : 'melee';
       }
     }
     kinds[id] = kind;
     return kind;
+  }
+
+  /* A weapon's animation type, the first byte of its DNAM: fists 0, sword 1,
+     dagger 2, war axe 3, mace 4, greatsword 5, battleaxe and warhammer 6,
+     bow 7, staff 8, crossbow 9. -1 for anything else. */
+  function animOf(id) {
+    if (id === 0x1f4) { return 0; }
+    var r = lookup(id);
+    var dnam = typeOf(r) === 'WEAP' ? fieldOf(r, 'DNAM') : null;
+    return dnam && dnam.length ? dnam[0] : -1;
   }
 
   /*
@@ -68620,7 +68629,7 @@ return module.exports;
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
+    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
@@ -69581,8 +69590,8 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   a shield bash staggers anything up to a bear and a power attack does it one
   time in three; giants and mammoths throw a person down, a bear and a troll's
   heavy swing stagger one; a perfect block staggers who struck; an axe leaves
-  an enemy bleeding for a few seconds; and a swing with no stamina left does
-  half. mp.onBlow (warrior-maneuvers.ts) asks blow() last, once the perks and
+  an enemy bleeding for a few seconds; and a swing without the stamina for it
+  does half. mp.onBlow (warrior-maneuvers.ts) asks blow() last, once the perks and
   the maneuvers have said what they change, so what this halves is the whole
   blow and what this calls a killing blow is one.
 
@@ -69615,8 +69624,13 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     big: 5,               // kill pieces from which only Break and Wreck stagger (a bear is 4)
     powerOneIn: 3,        // a power attack staggers one time in this many
     restMs: 4000,         // before the same body can be staggered again
-    tiredBelow: 1,        // stamina points when the swing began
-    tiredShare: 0.5,      // what such a swing keeps
+    // What a swing takes from the stamina of who makes it, by the weapon's
+    // animation type: fists, sword, dagger, war axe, mace, greatsword,
+    // battleaxe and warhammer. It is taken on the person's own machine, by
+    // the same numbers (SWING_COST in game/plugins/thornswood-front.js).
+    swingCost: [3, 4, 3, 5, 5, 6, 8],
+    tirelessShare: 0.5,   // of it, while Tireless is held
+    tiredShare: 0.5,      // what a swing keeps that began with less than it costs
     tiredLineMs: 30000,   // the line that says so, no more often than this
     axeShare: 0.03,       // of the blow, each second an axe's wound bleeds
     axeSeconds: 5,
@@ -69720,10 +69734,15 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     else if (info.power && Math.random() * RULES.powerOneIn < 1) { stagger(target, by, '(a power attack)'); }
   }
 
-  /* A swing that began with nothing left. A bash is no swing and a bow has
-     its own draw. */
-  function tired(by, kind, info) {
-    if (kind !== 'melee' || info.bash || !(info.stamina < RULES.tiredBelow)) { return false; }
+  /* A swing that began with less stamina than it takes. A bash is no swing
+     and a bow has its own draw. */
+  function costOf(by, source) {
+    var perks = g.__thornswoodPerks;
+    var cost = RULES.swingCost[perks.animOf(source)] || 0;
+    return perks.holds(by, 'tireless') ? cost * RULES.tirelessShare : cost;
+  }
+  function tired(by, source, kind, info) {
+    if (kind !== 'melee' || info.bash || !(info.stamina < costOf(by, source))) { return false; }
     if (now() - (ST.told[by] || 0) >= RULES.tiredLineMs) {
       ST.told[by] = now();
       notify(by, 'You are out of stamina, so your blows do half.');
@@ -69761,7 +69780,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     var kind = info.spell ? 'spell' : (perks && perks.kindOf ? perks.kindOf(source) : '');
     var lands = Math.max(0, info.damage + change);
     var add = 0;
-    if (byPerson && lands > 0 && tired(by, kind, info)) {
+    if (byPerson && lands > 0 && tired(by, source, kind, info)) {
       add = -lands * (1 - RULES.tiredShare);
       lands += add;
     }

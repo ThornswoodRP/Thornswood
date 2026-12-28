@@ -70,8 +70,9 @@
     Tireless           What a sprint, a power attack and a shield bash cost
                        is the game's own sum on your own machine, so the front
                        plugin holds those game settings at half there. A bash
-                       counts as a swing (Patrick, 12 Oct). Running and a
-                       plain swing cost nothing in this game.
+                       counts as a swing (Patrick, 12 Oct). A plain swing is
+                       taken by the front plugin itself (#9823), and it takes
+                       half. Running costs nothing in this game.
     Second Wind        Stamina that reaches nothing fills, once every 5
                        minutes.
     Windwalker         +4 speed, through the tree's totals. The fall is the
@@ -160,7 +161,7 @@
     fontofmagic:       { name: 'Font of Magic', skill: 'efficiency', every: DAY, seconds: 15, costOff: 100,
                          say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.' },
     tireless:          { name: 'Tireless', skill: 'endurance',
-                         say: 'A sprint, a power attack and a shield bash cost half stamina.' },
+                         say: 'A sprint, a swing, a power attack and a shield bash cost half stamina.' },
     secondwind:        { name: 'Second Wind', skill: 'vigor', every: 5 * MINUTE,
                          say: 'When stamina hits 0 it fills, once every 5 minutes.' },
     windwalker:        { name: 'Windwalker', skill: 'agility',
@@ -437,14 +438,22 @@
       var type = typeOf(r);
       if (type === 'SPEL') { kind = 'spell'; }
       else if (type === 'WEAP') {
-        // WEAP DNAM: the animation type is the first byte. Bow 7, crossbow 9.
-        var dnam = fieldOf(r, 'DNAM');
-        var anim = dnam && dnam.length ? dnam[0] : -1;
+        var anim = animOf(id);
         kind = (anim === 7 || anim === 9) ? 'bow' : 'melee';
       }
     }
     kinds[id] = kind;
     return kind;
+  }
+
+  /* A weapon's animation type, the first byte of its DNAM: fists 0, sword 1,
+     dagger 2, war axe 3, mace 4, greatsword 5, battleaxe and warhammer 6,
+     bow 7, staff 8, crossbow 9. -1 for anything else. */
+  function animOf(id) {
+    if (id === 0x1f4) { return 0; }
+    var r = lookup(id);
+    var dnam = typeOf(r) === 'WEAP' ? fieldOf(r, 'DNAM') : null;
+    return dnam && dnam.length ? dnam[0] : -1;
   }
 
   /*
@@ -943,7 +952,7 @@
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
+    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();

@@ -47,7 +47,7 @@ characters, and both are gone).
 | Potency | +5 spell power, in the schools you hold | Overcharge. One spell in five deals double, or holds twice as long |
 | Ward | +5 magic resistance | Spellbreaker. 20% of the magicka in a spell that hits you is added to yours |
 | Efficiency | -3 spell cost, in the schools you hold | Font of Magic. Once a day, 15 seconds where a spell costs nothing |
-| Endurance | +10 stamina | Tireless. A sprint, a power attack and a shield bash cost half stamina |
+| Endurance | +10 stamina | Tireless. A sprint, a swing, a power attack and a shield bash cost half stamina |
 | Vigor | +10% stamina recovery | Second Wind. When stamina hits 0 it fills, once every 5 minutes |
 | Agility | +2 speed | Windwalker. +4 speed, and a fall deals no damage |
 | Burden | +15 carry weight | Pack Mule. Being overloaded does not slow you |
@@ -232,14 +232,17 @@ Skyrim.esm that nothing in the load order changes:
 | Windwalker, the fall | `fJumpFallHeightMult` | 0.1 | 0, so a fall comes to nothing |
 | Tireless, a sprint | `fSprintStaminaDrainMult` | 7 | half |
 | Tireless, a power attack | `fStaminaAttackWeaponBase` and `fStaminaAttackWeaponMult` | 20 and 1 | half of each |
+| Tireless, a plain swing | none, the front plugin takes it | 3 to 8 by the weapon | half |
 | Tireless, a shield bash | `fStaminaBashBase` and `fStaminaPowerBashBase` | 35 and 55 | half of each |
 
 The fall's settings are your own character's: everybody else's are the same
 names ending in NPC, so nobody else's fall changes. Tireless's have no
 second set, so an NPC your machine runs pays half for a sprint, a power
 attack and a bash too, which Patrick kept (12 Oct). Running costs nothing
-in this game and neither does a plain swing; a sprint, a power attack and
-a shield bash are what cost stamina. A bash counts as a swing for Tireless
+in this game. A plain swing takes 3 stamina with fists or a dagger, 4 with a
+sword, 5 with a war axe or a mace, 6 with a greatsword and 8 with a
+battleaxe or a warhammer, and one that begins with less than it takes does
+half (Patrick, 27 Dec 2026, #9823). A bow takes none. A bash counts as a swing for Tireless
 (Patrick, 12 Oct: one rule for every attack).
 
 Nothing here is a command. Font of Magic, the one perk a person starts,
@@ -268,7 +271,7 @@ not left on you (issue #1642).
 | Overcharge | Yes, both halves, each counted on its own. Every fifth spell of yours that takes health takes double, counted on the server by the cast and not by the hit: a stream like Flames counts once however long it is held, a spell with an area counts once however many it catches, and every hit of the fifth is double. Every fifth spell of yours that holds (one you cast and let go, with an effect that lasts a time and none that takes health, like Oakflesh, Candlelight or Fear) holds twice as long. Its effects run on the machine of whoever they land on, so the engine fork counts the cast on your own machine and the server, counting the same casts, tells everybody else's machine to hold it twice as long too | |
 | Spellbreaker | Yes. A spell you hold up, like Flames, counts once a second | |
 | Font of Magic | Yes, from the Use button in the Esc menu. For 15 seconds each school's cost is taken off in full, the way the game's own Fortify enchantments take it off, so the game takes no magicka at all | |
-| Tireless | Yes, on your own machine: a sprint, a power attack and a shield bash cost half | |
+| Tireless | Yes, on your own machine: a sprint, a swing, a power attack and a shield bash cost half | |
 | Second Wind | Yes | |
 | Windwalker | Yes. The speed from the server, the fall on your own machine | |
 | Pack Mule | Yes, on your own machine. Being overloaded makes the game walk you there, and no game setting changes that, so the engine fork's client keeps a list of characters the game does not hold to their carry weight, and the front plugin puts yours on it while Pack Mule is held. You run and sprint whatever you carry, and everybody else sees you run. The inventory still shows your real carry weight | |

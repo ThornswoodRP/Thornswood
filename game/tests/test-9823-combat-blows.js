@@ -59,7 +59,7 @@ function rig() {
     notify: (id, line) => w.told.push([id, line]), say() {}, raceEdidOf: (id) => w.race[id] || '',
     __thornswoodProgression: { TABLE: {} },
     __thornswoodCharacter: { stateOf: (id) => ({ prof: 'warrior', half: w.half[id] || 'berserker' }) },
-    __thornswoodPerks: { kindOf: (id) => id === BOW ? 'bow' : 'melee', holds: (id, k) => !!w.holds[id + k], fired() {} },
+    __thornswoodPerks: { kindOf: (id) => id === BOW ? 'bow' : 'melee', animOf: (id) => ({ [FISTS]: 0, [SWORD]: 1, [AXE]: 6, [BOW]: 7 })[id] ?? -1, holds: (id, k) => !!w.holds[id + k], fired() {} },
     __thornswoodHurt: { weaponKind: (id) => id === AXE ? 'axe' : 'blade', limbsOf: () => ({}), read: () => ({}) },
     __thornswoodDungeonLoot: { isBoss: (id) => !!w.boss[id] },
     __thornswoodNpcHold: { hit: (npc, who) => w.held.push([npc, who]) }
@@ -169,8 +169,12 @@ function rig() {
 // -------------------------------------------------------- a tired swing --
 {
   const w = rig();
-  yes('with stamina a swing does all of it', w.strike(FOE, ME, SWORD, { stamina: 1 }) === 10);
-  yes('with none it does half', w.strike(FOE, ME, SWORD, { stamina: 0.4 }) === 5);
+  yes('with the stamina for it a swing does all of it', w.strike(FOE, ME, SWORD, { stamina: 4 }) === 10);
+  yes('with less than it takes, half', w.strike(FOE, ME, SWORD, { stamina: 3.9 }) === 5);
+  yes('a warhammer takes 8', w.strike(FOE, ME, AXE, { stamina: 8 }) === 10 && w.strike(FOE, ME, AXE, { stamina: 7.9 }) === 5);
+  w.holds[ME + 'tireless'] = true;
+  yes('and half of that with Tireless', w.strike(FOE, ME, AXE, { stamina: 4 }) === 10 && w.strike(FOE, ME, AXE, { stamina: 3.9 }) === 5);
+  w.holds = {};
   yes('fists too', w.strike(FOE, ME, FISTS, { stamina: 0 }) === 5);
   yes('they are told once, not at every swing', w.told.filter((t) => t[0] === ME).length === 1, w.told);
   yes('a bash, an arrow and a spell are not swings', w.strike(FOE, ME, SWORD, { stamina: 0, bash: true }) === 10 &&

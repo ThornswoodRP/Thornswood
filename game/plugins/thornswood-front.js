@@ -12953,11 +12953,12 @@
     So fJumpFallHeightMult is 0 while Windwalker is held: the sum comes to
     nothing however far the fall, for this character and nobody else.
 
-    TIRELESS. Running costs nothing in this game and neither does a plain
-    swing. A sprint, a power attack and a shield bash do, and each is the
-    game's own sum from game settings (Skyrim.esm, overridden by nothing in
-    the load order; skymp5-server's attack costs are SweetPie's only, and
-    this server does not load SweetPie): fSprintStaminaDrainMult for a
+    TIRELESS. Running costs nothing in this game. A plain swing costs what
+    the swing cost block below takes, half of it while Tireless is held. A
+    sprint, a power attack and a shield bash each cost the game's own sum
+    from game settings (Skyrim.esm, overridden by nothing in the load order;
+    skymp5-server's attack costs are SweetPie's only, and this server does
+    not load SweetPie): fSprintStaminaDrainMult for a
     sprint, fStaminaAttackWeaponBase plus fStaminaAttackWeaponMult times the
     weapon's weight for a power attack, and fStaminaBashBase and
     fStaminaPowerBashBase for a bash and a power bash. A bash counts as a
@@ -13172,6 +13173,65 @@
   }));
 
   // <<< machine perks: end <<<
+
+  // ------------------------------------------------------ what a swing costs --
+  /*
+    #9823, Patrick's answer of 27 Dec 2026 (docs/DECIDED.md, "Combat"): an
+    ordinary swing takes a little stamina, 3 for the lightest weapon and 8 for
+    the heaviest. The game takes nothing for one. It takes its own for a power
+    attack, a sprinting attack and a bash, so those are left alone here.
+
+    A swing is the attack event on your own character that the game says
+    played: a press it refused, in the middle of another swing, plays nothing
+    and costs nothing. Script functions cannot be called in a hook, so the
+    hook counts the swings of each hand and the next frame takes the stamina,
+    the way the game's own costs are taken: on this machine, and the health
+    and stamina that leaves is what skymp5-client sends. The server halves a
+    swing that began with less than it takes, by the same numbers
+    (swingCost in game/gamemode/combat-blows.ts).
+
+    Stamina never goes under nothing by this, so somebody worn out is not
+    kept from it any longer than the game's own recovery takes.
+
+    The block between the markers is lifted out by
+    game/tests/test-9823-swing-cost.js.
+  */
+  // >>> swing cost: begin >>>
+  // By the weapon's animation type: fists, sword, dagger, war axe, mace,
+  // greatsword, battleaxe and warhammer. A bow, a crossbow and a staff none.
+  const SWING_COST = [3, 4, 3, 5, 5, 6, 8];
+  const SWING_TIRELESS = 0.5;
+  try {
+    sp.hooks.sendAnimationEvent.add([
+      'function leave(ctx) {',
+      '  if (!ctx.animationSucceeded) { return; }',
+      '  var name = String(ctx.animEventName || "").toLowerCase();',
+      '  if (name.indexOf("attackstart") !== 0 || name.indexOf("sprint") !== -1) { return; }',
+      '  var both = name.indexOf("dual") !== -1;',
+      '  var left = name.indexOf("left") !== -1;',
+      '  if (both || !left) { hooksStorage.add("tw.swingsRight", 1); }',
+      '  if (both || left) { hooksStorage.add("tw.swingsLeft", 1); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
+  } catch (e) {
+    log('swing cost: could not hook animation events, so a swing costs no stamina:', e);
+  }
+  function swingCost(pc, left) {
+    const weapon = pc.getEquippedWeapon(left);
+    const cost = SWING_COST[weapon ? weapon.getWeaponType() : 0] || 0;
+    return perksHeld.tireless ? cost * SWING_TIRELESS : cost;
+  }
+  sp.on('update', guard('swing cost', () => {
+    const right = sp.hooksStorage.pop('tw.swingsRight') || 0;
+    const left = sp.hooksStorage.pop('tw.swingsLeft') || 0;
+    if (!right && !left) { return; }
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    const cost = (right ? right * swingCost(pc, false) : 0) + (left ? left * swingCost(pc, true) : 0);
+    const takes = Math.min(cost, pc.getActorValue('Stamina'));
+    if (takes > 0) { pc.damageActorValue('Stamina', takes); }
+  }));
+  // <<< swing cost: end <<<
 
   // ------------------------------------------------- a warrior's maneuvers --
   /*

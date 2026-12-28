@@ -168,7 +168,7 @@
     potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
     ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
     efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
-    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprints, swings and bashes cost half'],
     vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
     agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
     burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],

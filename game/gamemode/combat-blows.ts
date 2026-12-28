@@ -6,8 +6,8 @@
   a shield bash staggers anything up to a bear and a power attack does it one
   time in three; giants and mammoths throw a person down, a bear and a troll's
   heavy swing stagger one; a perfect block staggers who struck; an axe leaves
-  an enemy bleeding for a few seconds; and a swing with no stamina left does
-  half. mp.onBlow (warrior-maneuvers.ts) asks blow() last, once the perks and
+  an enemy bleeding for a few seconds; and a swing without the stamina for it
+  does half. mp.onBlow (warrior-maneuvers.ts) asks blow() last, once the perks and
   the maneuvers have said what they change, so what this halves is the whole
   blow and what this calls a killing blow is one.
 
@@ -40,8 +40,13 @@
     big: 5,               // kill pieces from which only Break and Wreck stagger (a bear is 4)
     powerOneIn: 3,        // a power attack staggers one time in this many
     restMs: 4000,         // before the same body can be staggered again
-    tiredBelow: 1,        // stamina points when the swing began
-    tiredShare: 0.5,      // what such a swing keeps
+    // What a swing takes from the stamina of who makes it, by the weapon's
+    // animation type: fists, sword, dagger, war axe, mace, greatsword,
+    // battleaxe and warhammer. It is taken on the person's own machine, by
+    // the same numbers (SWING_COST in game/plugins/thornswood-front.js).
+    swingCost: [3, 4, 3, 5, 5, 6, 8],
+    tirelessShare: 0.5,   // of it, while Tireless is held
+    tiredShare: 0.5,      // what a swing keeps that began with less than it costs
     tiredLineMs: 30000,   // the line that says so, no more often than this
     axeShare: 0.03,       // of the blow, each second an axe's wound bleeds
     axeSeconds: 5,
@@ -145,10 +150,15 @@
     else if (info.power && Math.random() * RULES.powerOneIn < 1) { stagger(target, by, '(a power attack)'); }
   }
 
-  /* A swing that began with nothing left. A bash is no swing and a bow has
-     its own draw. */
-  function tired(by, kind, info) {
-    if (kind !== 'melee' || info.bash || !(info.stamina < RULES.tiredBelow)) { return false; }
+  /* A swing that began with less stamina than it takes. A bash is no swing
+     and a bow has its own draw. */
+  function costOf(by, source) {
+    var perks = g.__thornswoodPerks;
+    var cost = RULES.swingCost[perks.animOf(source)] || 0;
+    return perks.holds(by, 'tireless') ? cost * RULES.tirelessShare : cost;
+  }
+  function tired(by, source, kind, info) {
+    if (kind !== 'melee' || info.bash || !(info.stamina < costOf(by, source))) { return false; }
     if (now() - (ST.told[by] || 0) >= RULES.tiredLineMs) {
       ST.told[by] = now();
       notify(by, 'You are out of stamina, so your blows do half.');
@@ -186,7 +196,7 @@
     var kind = info.spell ? 'spell' : (perks && perks.kindOf ? perks.kindOf(source) : '');
     var lands = Math.max(0, info.damage + change);
     var add = 0;
-    if (byPerson && lands > 0 && tired(by, kind, info)) {
+    if (byPerson && lands > 0 && tired(by, source, kind, info)) {
       add = -lands * (1 - RULES.tiredShare);
       lands += add;
     }
