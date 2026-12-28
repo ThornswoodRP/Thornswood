@@ -277,7 +277,7 @@ function shippedHash(name) {
 [AOT_PACK, ILC_PACK].forEach(function (name) {
   yes(name + ' ' + runtime + ' has a row in THIRD-PARTY.md with its sha256', !!runtime && !!shippedHash(name));
 });
-yes('THIRD-PARTY.md names Microsoft.NET.ILLink.Tasks ' + runtime + ', which runs in the build', !!runtime && namedAt(N, 'Microsoft.NET.ILLink.Tasks', runtime));
+yes('THIRD-PARTY.md names Microsoft.NET.ILLink.Tasks ' + runtime + ', which runs in the build', !!runtime && flat(N).indexOf('Microsoft.NET.ILLink.Tasks ' + runtime + ' ') >= 0);
 const licReadme = flat(read(path.join(REPO, 'installer', 'licences', 'README.txt')) || '');
 yes('installer\\licences\\README.txt takes the .NET licence from ' + AOT_PACK + ' ' + runtime, !!runtime && licReadme.indexOf(AOT_PACK + ' ' + runtime + ' package') >= 0);
 const runtimeFile = path.join(REPO, 'installer', 'licences', 'dotnet-THIRD-PARTY-NOTICES.txt');
