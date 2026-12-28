@@ -1422,6 +1422,13 @@ function chargenTick() {
       } catch (e) {
         log('logout', id.toString(16), 'could not say so to the dungeon door:', e);
       }
+      // Who left with a one-of-a-kind thing (dungeon-loot.ts, wentOut).
+      try {
+        const lootOf = globalThis.__thornswoodDungeonLoot;
+        if (lootOf && lootOf.wentOut) { lootOf.wentOut(id); }
+      } catch (e) {
+        log('logout', id.toString(16), 'could not say so to the dungeon chests:', e);
+      }
     }
   }
 

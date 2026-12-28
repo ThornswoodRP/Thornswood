@@ -370,9 +370,16 @@ link, and the old line goes.
   [#8112](https://github.com/ThornswoodRP/Thornswood/issues/8112).
 - **A faction's Legend is its winner's to keep as a base.** 6 Dec 2026,
   [#8110](https://github.com/ThornswoodRP/Thornswood/issues/8110).
-- **Tiers 4 and 5 give things there is one of in the world, made once and never
-  again.** Wuuthrad, at Ysgramor's Tomb, is the first. 6 Dec 2026,
+- **Tiers 4 and 5 give things there is one of in the world.** Wuuthrad at
+  Ysgramor's Tomb, Morokei at Labyrinthian, Harkon's Sword at Volkihar Ruins,
+  the Jagged Crown at Korvanjund and Chillrend at Snow Veil Sanctum. None is
+  stronger than what the best smiths make. 6 and 27 Dec 2026,
   [#8114](https://github.com/ThornswoodRP/Thornswood/issues/8114).
+- **One of those goes home when whoever has it stays away for 60 days.** It lies
+  in its place's end chest again, and the timeline says it is lost again. They
+  keep their title. 27 Dec 2026.
+- **A faction's relic brought back to the faction is worth more than keeping
+  it.** It gives renown and a line on the timeline. 6 Dec 2026.
 - **A place that is a Legend keeps its lower tiers.** Labyrinthian has tiers 1
   to 5, and Morokei's chamber is its tier 5. 13, 20 and 23 Dec 2026,
   [#9540](https://github.com/ThornswoodRP/Thornswood/issues/9540),

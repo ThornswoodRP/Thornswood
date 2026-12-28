@@ -75,7 +75,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     getNpcAIState: function (id) {
       return (store[id] && store[id].ai) ? store[id].ai : {isHuman:true,profileId:1,isDead:false,isDisabled:false};
     },
-    getDescFromId:id=>id.toString(16)+(id === 0x2a4126 ? ':Thornswood-Content.esp' : ':Skyrim.esm'),
+    getDescFromId:id=>id.toString(16)+(id === 0x2a4126 ? ':Thornswood-Content.esp' : id === 0xad2e ? ':Dawnguard.esm' : ':Skyrim.esm'),
     get: function (id, key) {
       const row = store[id] || {};
       return row[key];
@@ -1008,7 +1008,7 @@ if (block) {
   r.putChest(0x5000, 'TreasDraugrChestBoss');
   r.putChest(0x5001, 'TreasDraugrChest');
   yes('#8114 the table names Wuuthrad at its place and tier, and not the Golden Claw, which is a guild quest\'s',
-    r.UNIQUES.length === 2 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
+    r.UNIQUES.length === 5 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
     !r.UNIQUES.some(function (u) { return u.desc === CLAW; }));
   yes('#8114 every place the table names is a place with that tier', r.UNIQUES.every(function (u) {
     const p = TIERS.places.find(function (q) { return q.name === u.place; });
@@ -1043,11 +1043,19 @@ if (block) {
   back.onChest(3, 0x5000);
   yes('#8114 after a restart it is still made only once', !got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 1);
   const out = back.release({ actor: function (n) { return n === 1; } });
-  yes('#8114 a deleted character\'s item is gone with them, and the name goes from the ledger',
-    out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD).actor === 0);
-  back.reopen(tomb);
+  yes('#8114 a deleted character\'s item goes home with the delete, and the name goes from the ledger',
+    out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD) === null && back.ledger().entries['unique:956b5:skyrim.esm'].actor === 0);
   back.onChest(3, 0x5000);
-  yes('#8114 and it is never made again', !got(back, 3, WUUTHRAD));
+  yes('#8114 and lies in its end chest at once, for whoever gets there', got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 3);
+  // One they had put away is still somewhere in the world, so no second one is made.
+  back.store(3).inventory = { entries: [] };
+  back.wentOut(3);
+  back.release({ actor: function (n) { return n === 3; } });
+  back.reopen(tomb);
+  back.given.length = 0;
+  back.onChest(4, 0x5000);
+  yes('#8114 one a deleted character had put away stays where it is, and no second one is made',
+    back.uniqueHolder(WUUTHRAD).actor === 0 && !got(back, 4, WUUTHRAD));
   // Bleak Falls Barrow: no tier's end chest makes the Golden Claw (Patrick, 10 Dec: a guild quest's).
   const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
   const claws = {};
@@ -1065,6 +1073,102 @@ if (block) {
   broken.putActor(1, tomb);
   broken.putChest(0x5000, 'TreasDraugrChestBoss');
   yes('#8114 a holder record that does not read right turns rewards off instead of making another', broken.onChest(1, 0x5000) === null);
+}
+
+// Patrick, 27 Dec 2026: a one-of-a-kind thing goes home after 60 days away, and a
+// faction's relic brought back to it is worth more than keeping it.
+if (block) {
+  const WUUTHRAD = '956b5:Skyrim.esm', CROWN = 'da750:Skyrim.esm', SWORD = '67cf:Dawnguard.esm';
+  const tomb = '15254:Skyrim.esm', KEY = 'unique:956b5:skyrim.esm', DAY = 24 * 60 * 60 * 1000;
+  const world = function (over, clearedAt) {
+    const w = rig(function () { return 0; });
+    w.notes = []; w.renown = {};
+    w.box.__thornswoodLegends = Object.assign({
+      placeOfRoom: function (c) { return /^(15254|2954d):/i.test(c) ? 'a Legend' : ''; },
+      clearedAt: function () { return clearedAt === undefined ? 1 : clearedAt; },
+      factionsOf: function (pid) { return pid === 22 ? ['Companions'] : pid === 33 ? ['Thieves Guild'] : []; },
+      theFaction: function (n) { return 'the ' + n; },
+      addRenown: function (id, n) { w.renown[id] = (w.renown[id] || 0) + n; return w.renown[id]; },
+      note: function (row) { w.notes.push(row); return true; }
+    }, over || {});
+    return w;
+  };
+  const holds = function (w, id, has) { w.store(id).inventory = { entries: [{ baseId: 0xf, count: 9 }].concat(has ? [{ baseId: w.idOf(WUUTHRAD), count: 1 }] : []) }; };
+  const taken = function () {
+    const w = world();
+    [1, 2, 3].forEach(function (id) { w.putActor(id, tomb); w.store(id).profileId = id * 11; holds(w, id, id === 1); });
+    w.putChest(0x5000, 'TreasDraugrChestBoss');
+    w.onChest(1, 0x5000);
+    return w;
+  };
+  let w = taken();
+  yes('relic: whoever takes it is told which faction would honour them',
+    w.said.some(function (l) { return /only one Wuuthrad in the world\. The Companions would honour whoever brings it to one of them\./.test(l); }));
+  w.uniquesTick([1], w.clock());
+  w.advance(59 * DAY); w.uniquesTick([2], w.clock());
+  yes('home: 59 days away changes nothing', w.uniqueHolder(WUUTHRAD).actor === 1 && w.store(1).inventory.entries.length === 2);
+  w.advance(DAY); w.uniquesTick([2], w.clock());
+  yes('home: 60 days away takes it out of the pack, and nothing else',
+    w.uniqueHolder(WUUTHRAD) === null && w.store(1).inventory.entries.length === 1 && w.store(1).inventory.entries[0].baseId === 0xf);
+  w.uniquesTick([2], w.clock() + 1000); w.uniquesTick([2], w.clock() + 2000);
+  yes('home: the timeline says so once', w.notes.length === 1 && w.notes[0].what === 'lost' && w.notes[0].item === 'Wuuthrad' && w.notes[0].place === "Ysgramor's Tomb");
+  w.given.length = 0;
+  w.onChest(2, 0x5000);
+  yes('home: it lies in its end chest at once, though that chest has paid', w.given.length === 1 && w.given[0].desc === WUUTHRAD && w.uniqueHolder(WUUTHRAD).actor === 2);
+  w.said.length = 0;
+  w.uniquesTick([1, 2], w.clock() + 3000); w.uniquesTick([1, 2], w.clock() + 4000);
+  yes('home: whoever it was is told when they are back, once, also when somebody else has it by then',
+    w.said.filter(function (l) { return /away for a long time\. Wuuthrad is no longer in your pack/.test(l); }).length === 1 && !w.ledger().entries[KEY].was);
+
+  w = taken();
+  holds(w, 1, false); w.wentOut(1);
+  w.advance(80 * DAY); w.uniquesTick([2], w.clock());
+  yes('home: one that was put away stays where it is', w.uniqueHolder(WUUTHRAD).actor === 1 && !w.notes.length);
+  holds(w, 3, true); w.uniquesTick([2, 3], w.clock() + 2 * 60 * 60 * 1000);
+  yes('home: and belongs to whoever carries it next', w.uniqueHolder(WUUTHRAD).actor === 3);
+
+  w = taken();
+  w.uniquesTick([1], w.clock()); w.advance(61 * DAY); w.uniquesTick([1], w.clock());
+  yes('home: somebody who is here keeps it however long they have had it', w.uniqueHolder(WUUTHRAD).actor === 1 && w.store(1).inventory.entries.length === 2);
+
+  w = taken();
+  w.advance(61 * DAY); w.refuseWrite(); w.uniquesTick([2], w.clock());
+  yes('home: when the ledger cannot be written it stays in the pack', w.uniqueHolder(WUUTHRAD).actor === 1 && w.store(1).inventory.entries.length === 2);
+
+  w = taken();
+  w.traded(1, 3, [w.idOf(WUUTHRAD)]);
+  yes('relic: a trade to somebody of another faction pays nothing', !w.renown[1] && !w.notes.length && w.uniqueHolder(WUUTHRAD).actor === 3);
+  w.traded(3, 2, [0xf]);
+  yes('relic: and other goods change nothing', w.uniqueHolder(WUUTHRAD).actor === 3);
+  w.traded(3, 2, [w.idOf(WUUTHRAD)]);
+  yes('relic: brought back to its faction it gives renown to who brought it, and a line on the timeline',
+    w.renown[3] === w.RELIC_RENOWN && w.notes.length === 1 && w.notes[0].what === 'returned' && w.notes[0].faction === 'Companions' &&
+    w.said.some(function (l) { return l === 'You brought Wuuthrad back to the Companions. Your renown is 2.'; }));
+  w.traded(2, 1, [w.idOf(WUUTHRAD)]); w.traded(1, 2, [w.idOf(WUUTHRAD)]);
+  yes('relic: once each time it is found', w.renown[3] === 2 && !w.renown[1] && w.notes.length === 1);
+
+  // Korvanjund's end room has no marked boss: the crown waits for the clear.
+  const hall = '2954d:Skyrim.esm', got = function (x, d) { return x.given.some(function (y) { return y.desc === d; }); };
+  let at = 0;
+  w = world({ clearedAt: function () { return at; } });
+  w.putActor(1, hall); w.putChest(0x5000, 'TreasBanditChestBoss');
+  w.onChest(1, 0x5000);
+  yes('Legend: with no marked boss the end chest keeps its one thing back until the place is cleared, and says so',
+    w.given.length > 0 && !got(w, CROWN) && w.said.some(function (l) { return /will not come free while anything here still fights/.test(l); }));
+  at = 5; w.onChest(1, 0x5000);
+  yes('Legend: and gives it once it is cleared, though it has paid', got(w, CROWN) && w.uniqueHolder(CROWN).actor === 1);
+
+  // Volkihar Ruins' end chest has no boss in its name.
+  w = world();
+  w.putActor(1, '285a:Dawnguard.esm'); w.putChest(0xad2e, 'TreasVampireChest'); w.putChest(0x5001, 'TreasVampireChest');
+  w.onChest(1, 0x5001);
+  yes('Volkihar: another chest of the kind is no end chest', !got(w, SWORD));
+  w.onChest(1, 0xad2e);
+  yes('Volkihar: the vampires\' treasure chest is, and holds Harkon\'s Sword', got(w, SWORD));
+
+  // The file from before the ledger kept when a holder was last here.
+  const old = rig(function () { return 0; }, { version: 1, entries: { [KEY]: { kind: 'unique', actor: 7, at: 5, place: tomb.toLowerCase() } } });
+  yes('home: an older record counts its 60 days from now', old.ledger().entries[KEY].seen === old.clock());
 }
 
 // the four pieces with the set's reason, and the loot page says so. The cut

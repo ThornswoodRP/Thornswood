@@ -2082,6 +2082,10 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
+    if (loot && loot.uniquesTick) {
+      try { loot.uniquesTick(players.map(function (p) { return p.id; }), now); }
+      catch (e) { dlog('could not look after the one-of-a-kind things:', String(e && e.message || e)); }
+    }
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){

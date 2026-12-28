@@ -127,7 +127,11 @@ say(BRENNA, '/trade agree ' + win(BRENNA).offerVersion);
 heardAt = w.heard(BRENNA).length;
 const corvinHeard = w.heard(CORVIN).length;
 const completedSession = win(CORVIN).sessionId;
+const handed = [], lootBlock = w.box().__thornswoodDungeonLoot;
+if (lootBlock) lootBlock.traded = (from, to, forms) => handed.push([from, to].concat(Array.from(forms)));
 say(CORVIN, '/trade agree ' + win(CORVIN).offerVersion);
+yes('E1 the dungeon loot block hears what went each way, for a faction\'s relic',
+  JSON.stringify(handed) === JSON.stringify([[BRENNA, CORVIN, id(SWORD)], [CORVIN, BRENNA, id(ORE)]]));
 yes('E1 both agree and both windows close without a completion message',
   w.heardSince(BRENNA, heardAt).length === 0 && w.heardSince(CORVIN, corvinHeard).length === 0 &&
   !win(BRENNA).open && !win(CORVIN).open);

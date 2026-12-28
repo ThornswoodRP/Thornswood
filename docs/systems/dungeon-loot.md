@@ -496,6 +496,10 @@ down, becomes its champion:
 - the title Champion of the place, for example Champion of Labyrinthian;
 - 1 renown, the reputation, for each tier 5 place they cleared.
 
+Bringing a faction's relic back to it gives renown too ([One of a
+kind](#one-of-a-kind)). Renown is counted from the titles and those deeds each
+time, never kept as a sum.
+
 Both are the character's. The look prompt and Near you on P show the
 titles and the renown under the name, to a stranger too: the name stays
 Stranger until you are friends, but the fame is known. Each champion is
@@ -638,14 +642,39 @@ it in the pile of whoever opens it first, with a line saying there is
 only one. The record keeps who that was, when, and in which room. A later
 clear of the same tier pays the end chest's ordinary pile only, and a
 restart does not change that. After that the item is like anything else
-in a pack: it can be traded, sold or kept. If the character who holds it
-is deleted it goes with them, and it is not made again.
+in a pack: it can be traded, sold or kept.
 
-- Wuuthrad, at Ysgramor's Tomb, tier 5
-- Morokei, the dragon priest's mask, at Labyrinthian, tier 5
+| Thing | Place, at tier 5 | The faction that wants it back |
+| --- | --- | --- |
+| Wuuthrad | Ysgramor's Tomb | the Companions |
+| Morokei, the dragon priest's mask | Labyrinthian | the College of Winterhold |
+| Harkon's Sword | Volkihar Ruins | the Volkihar Clan |
+| The Jagged Crown | Korvanjund | none |
+| Chillrend | Snow Veil Sanctum | the Thieves Guild |
 
-Nothing else in the world holds it, and no bench makes it. Decided by
-Patrick on 6 December 2026 (#8114).
+Nothing else in the world holds one, and no bench makes one. Decided by
+Patrick on 6 December 2026 (#8114), and the last three on 27 December 2026.
+None is stronger than what the best smiths here make. The Jagged Crown
+protects as 22, the same as a Stalhrim helmet, where Skyrim has 23.
+
+**When it lies in the chest.** Where the end chest's room has a boss, once
+that boss is beaten. Where no enemy there is marked as one, once the Legend is
+cleared, and until then the chest says something else is wedged in it. A
+chest that has already paid gets it as well, so nobody has to wait for the
+place to open again. Volkihar Ruins has no chest Skyrim marks as a boss's, so
+the vampires' own treasure chest there is its end chest.
+
+**It goes home after 60 days.** When whoever carries it has not been in the
+world for 60 days, it leaves their pack and lies in its place's end chest
+again. The lore timeline says it is lost again, everybody in the world hears
+of it, and they are told the next time they come in. They keep their title.
+One that was put away in a chest stays there. If the character who carries it
+is deleted, it goes home at once.
+
+**Brought back to its faction.** Whoever takes one from the chest is told
+which faction would honour them for it. Trading it to somebody of that
+faction gives 2 renown, once each time the thing is found, and a line on the
+timeline. The faction can pay for it in the same trade.
 
 The Golden Claw is not one of a kind. Patrick made it a Merchant's Guild
 warrior quest on 10 December 2026: one claw per character, and others can

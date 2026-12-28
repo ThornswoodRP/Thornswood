@@ -1919,6 +1919,43 @@ def armour_material_entries(policy, plugins, win, blocked):
     return out
 
 
+def armour_rating_entries(policy, plugins, win, blocked):
+    """The armour pieces armourRatings names, each as its winning record and
+    its row: (entry, row). One no plugin has, one deleted, one a never-copied
+    plugin wins, one named twice and one armourMaterials copies too stop the
+    build."""
+    seen = {ref_key(row['armour']) for row in policy.get('armourMaterials', {}).get('pieces', [])}
+    out, problems = [], []
+    for row in policy.get('armourRatings', {}).get('pieces', []):
+        g = ref_key(row['armour'])
+        e = win.get((b'ARMO', g))
+        if g in seen:
+            problems.append('%s is named twice' % row['armour'])
+        elif not isinstance(row['rating'], int) or row['rating'] <= 0:
+            problems.append('%s has no whole rating' % row['armour'])
+        elif e is None or e.flags & DELETED:
+            problems.append('%s (%s) has no winning armour record' % (row['armour'], row.get('name', '')))
+        elif plugins[e.pi].name.lower() in blocked:
+            problems.append('%s is won by %s, which nothing is copied from' % (row['armour'], plugins[e.pi].name))
+        else:
+            out.append((e, row))
+        seen.add(g)
+    if problems:
+        raise SystemExit('STOP. armourRatings: ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def armour_with_rating(src, entry, rn, strings, rating, what):
+    """The winning armour record copied, protecting as rating. DNAM keeps it
+    a hundredfold."""
+    pairs = copy_record(src, entry, rn, strings, what)
+    at = [i for i, (t, b) in enumerate(pairs) if t == b'DNAM' and len(b) == 4]
+    if len(at) != 1:
+        raise SystemExit('STOP. %s has no single DNAM. Nothing was written.' % what)
+    pairs[at[0]] = (b'DNAM', struct.pack('<I', rating * 100))
+    return pairs
+
+
 def armour_with_keyword(src, entry, rn, strings, kw, what):
     """The winning armour record copied with the keyword kw, (owning plugin,
     object id), added after its own (#4650), and its keyword count with it."""
@@ -3547,6 +3584,8 @@ def build(data_dir, tables_dir=None):
     # with none sat under the Armour header in no group. Each is copied from
     # the record that wins it with the keyword its material is.
     armours = armour_material_entries(policy, plugins, win, blocked)
+    # A piece whose own rating would beat what a smith here can make.
+    ratings = armour_rating_entries(policy, plugins, win, blocked)
     perks_off = perk_recipes_copied(policy)
     carried = {r.lower(): r for row in policy.get('notCopiedFrom', []) for r in row.get('carried', [])}
     used = set()
@@ -4185,6 +4224,11 @@ def build(data_dir, tables_dir=None):
             what = '%s ARMO %s' % (src.name, row['armour'])
             out['armo'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(armour_with_keyword(src, e, rn, strings, kw, what)), e))
+        for e, row in ratings:
+            src = plugins[e.pi]
+            what = '%s ARMO %s' % (src.name, row['armour'])
+            out['armo'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(armour_with_rating(src, e, rn, strings, row['rating'], what)), e))
         for e in gates:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
@@ -4702,6 +4746,9 @@ def build(data_dir, tables_dir=None):
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
     manifest['counts']['armourMaterials'] = len(armours)
+    manifest['armourRatings'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
+                                  'wonBy': plugins[e.pi].name, 'rating': row['rating']} for e, row in ratings]
+    manifest['counts']['armourRatings'] = len(ratings)
     # The summoning effects made Script effects (#9538), each with the
     # creature it names, which the server makes (game/gamemode/summons.ts).
     manifest['summons'] = {
@@ -5625,6 +5672,16 @@ def verify(data_dir, plugin_bytes, manifest):
                 for v in struct.unpack('<%dI' % (len(b) // 4), b)}
         if ref_key(row['keywordId']) not in have:
             fails.append('armour %s does not carry %s' % (row['armour'], row['keyword']))
+    # So does every piece armourRatings names, with that rating.
+    pieces = policy.get('armourRatings', {}).get('pieces', [])
+    if sorted((r['armour'], r['rating']) for r in manifest.get('armourRatings', [])) != \
+            sorted((r['armour'], r['rating']) for r in pieces):
+        fails.append('the armour pieces in the manifest are not the ones armourRatings names')
+    for row in manifest.get('armourRatings', []):
+        e = win.get((b'ARMO', ref_key(row['armour'])))
+        if e is None or e.pi != last.index or e.flags & DELETED or \
+                dict(subrecords(last.data(e))).get(b'DNAM') != struct.pack('<I', row['rating'] * 100):
+            fails.append('armour %s does not protect as %d here' % (row['armour'], row['rating']))
     # Every re-costed recipe (#613) wins here, asking the counts the manifest
     # says, and the charcoal and handle on top of them when it takes those.
     added = {row['recipe']: [(ref_key(i), n) for i, n in row['add']] for row in manifest.get('fuel', [])}
