@@ -70,6 +70,11 @@
   while a queued merge's build ran. The agent could bring main's ask here only
   a minute after that build ended, behind the trial, so the release waited 18
   minutes for a measurement.
+  A LIMITED MEASUREMENT IS A TRIAL TOO (#7624). Build-Content -Limited builds
+  main a second time to compare the two accounts, and no release waits for
+  it. Until 27 Dec 2026 it counted as a release's own build here, so it gave
+  way to nothing: on 29 Nov 2026 one held this lane for 43 minutes and a Dev
+  release's build waited behind it.
   A MERGE GROUP WAITS TOO, AND A RUNNING TRIAL GIVES WAY (#9130). A merge
   group's checks wait for the box's build of that merge (#6879), so the build
   of a merge the queue holds now goes before a trial as a release's does: its

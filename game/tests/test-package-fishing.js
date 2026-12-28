@@ -310,19 +310,26 @@ function spots(file, opts) {
 // ------------------------------------------------------------ E. the rod --
 function rig(opts) {
   opts = opts || {};
-  const r = { said: [], notes: [], next: [], played: [], deleted: 0, moves: [], first: 0, third: 0, time: 1000, loaded: true };
-  const rod = { getFormID: () => 0xff0000aa, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); }, enableNoWait() { r.shown = true; }, disableNoWait() { r.hidden = true; }, is3DLoaded: () => r.loaded,
-    setAnimationVariableFloat() {}, playAnimation(n) { r.played.push(n); return true; }, delete() { r.deleted++; return opts.rejectOnce && r.deleted === 1 ? Promise.reject(new Error("busy")) : Promise.resolve(); } };
-  const marker = { placeAtMe: () => rod, getAngleZ: () => 90 };
-  const supplies = Object.assign({ getLinkedRef: () => (opts.noMarker ? null : marker) }, marker);
-  const pc = { isInCombat: () => !!opts.fight, isOnMount: () => false, getSitState: () => 0, getAnimationVariableBool: () => false, sheatheWeapon() {}, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); } };
+  const r = { said: [], notes: [], next: [], played: [], failed: [], deleted: 0, moves: [], first: 0, third: 0, time: 1000, loaded: true, live: true };
+  // The engine answers a game call in an update alone (CallNativeApi.cpp); anywhere else it throws.
+  const game = (o) => new Proxy(o, { get: (t, k) => (typeof t[k] !== 'function' ? t[k] : (...a) => {
+    if (!r.live) { throw new Error("'" + String(k) + "' can't be called in this context"); }
+    return t[k](...a);
+  }) });
+  const rod = game({ getFormID: () => 0xff0000aa, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); }, enableNoWait() { r.shown = true; }, disableNoWait() { r.hidden = true; }, is3DLoaded: () => r.loaded,
+    setAnimationVariableFloat() {}, playAnimation(n) { r.played.push(n); return true; }, delete() { r.deleted++; return Promise.resolve(); } });
+  const marker = game({ placeAtMe: () => rod, getAngleZ: () => 90 });
+  const supplies = game({ getLinkedRef: () => (opts.noMarker ? null : marker), placeAtMe: () => rod, getAngleZ: () => 90 });
+  const pc = game({ isInCombat: () => !!opts.fight, isOnMount: () => false, getSitState: () => 0, getAnimationVariableBool: () => false, sheatheWeapon() {}, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); } });
   const sp = { ObjectReference: { from: (x) => x }, once: (e, fn) => r.next.push(fn),
-    Game: { getPlayer: () => pc, getFormEx: (id) => (id === 0xff0000aa ? (r.missing ? null : rod) : supplies), getFormFromFile: (id) => ({ getFormID: () => 0x5000000 + id }),
-      forceFirstPerson() { r.first++; }, forceThirdPerson() { r.third++; } } };
+    Game: game({ getPlayer: () => pc, getFormEx: (id) => (id === 0xff0000aa ? (r.missing ? null : rod) : supplies), getFormFromFile: (id) => ({ getFormID: () => 0x5000000 + id }),
+      forceFirstPerson() { r.first++; }, forceThirdPerson() { r.third++; } }) };
   const front = read('game/plugins/thornswood-front.js');
   const ctx = vm.createContext({ sp, T: {}, guard: (n, fn) => fn, log: (...a) => r.notes.push(a.join(' ')), note: (t) => r.notes.push(t), tellServer: (l) => r.said.push(l), Date: { now: () => r.time }, Promise, Math, parseInt, String });
   vm.runInContext(cut(front, '// >>> fishing rod: begin >>>', '// <<< fishing rod: end <<<') + '\nthis.rod = fishingRod;', ctx);
   r.rod = ctx.rod;
+  // What the page sends: a tick task, outside any update.
+  r.message = (fn) => { r.live = false; try { fn(); } catch (e) { r.failed.push(e.message); } finally { r.live = true; } };
   r.frame = async () => { await null; await null; const now = r.next.splice(0); now.forEach((fn) => fn()); await null; };
   return r;
 }
@@ -342,26 +349,31 @@ function rig(opts) {
   yes('E6 the bite and the catch are played', r.played.slice(2).join() === 'BiteFish,CatchSuccess' && !r.deleted);
   await r.frame(); r.time += 1000; await r.frame();
   yes('E7 a second later the rod is gone and the camera is back', r.deleted === 1 && r.third === 1 && r.next.length === 0);
-  const lost = rig({ rejectOnce: true });
-  lost.rod.pressed(WATER, 0x5000806);
-  lost.rod.view(WAIT);
+  const lost = rig();
+  lost.rod.pressed(WATER, 0x5000806); lost.rod.view(WAIT);
   await lost.frame();
   lost.missing = true;
   lost.rod.view({ open: false });
-  yes('E7a a missing rod cannot lock the camera', lost.third === 1 && !lost.deleted);
-  lost.missing = false;
-  await lost.frame();
-  await lost.frame();
-  yes('E7b the returning rod is hidden and a failed deletion is retried', lost.hidden && lost.deleted === 2 && !lost.next.length);
+  yes('E7a a rod that is already gone does not keep the camera', lost.third === 1 && !lost.deleted);
+  // Close, in the engine's order: the page's message on a tick, an update, the server's view.
+  const shut = rig();
+  shut.rod.pressed(WATER, 0x5000806); shut.rod.view(WAIT);
+  await shut.frame(); await shut.frame(); await shut.frame();
+  shut.message(() => shut.rod.closed());
+  yes('E7b the page\'s close makes no game call on its tick (' + shut.failed.join() + ')', shut.shown && !shut.failed.length && !shut.deleted);
+  await shut.frame();
+  yes('E7c the next update takes the rod away and gives the camera back', shut.hidden && shut.deleted === 1 && shut.third === 1);
+  shut.rod.view({ open: false }); await shut.frame();
+  yes('E7d the server\'s own close after it does nothing more', shut.deleted === 1 && shut.third === 1 && !shut.next.length);
   const recast = rig();
-  recast.rod.pressed(WATER, 0x5000806);
-  recast.rod.view(WAIT);
-  recast.missing = true;
-  recast.rod.view({ open: false });
-  recast.missing = false;
+  recast.rod.pressed(WATER, 0x5000806); recast.rod.view(WAIT);
+  recast.message(() => recast.rod.closed());
   recast.rod.view({ ...WAIT, token: 'cd' });
+  const before = recast.deleted;
   await recast.frame();
-  yes('E8 a pending removal leaves the next cast alone if its ID was reused', !recast.deleted && recast.shown);
+  yes('E8 a close before a new cast ends the old one only', before === 1 && recast.deleted === 1 && recast.shown);
+  yes('E8a the panel\'s closed message is the one that waits for the update',
+    /what === 'fishing:closed'\) \{[^\n]*fishingRod\.closed\(\);/.test(read('game/plugins/thornswood-front.js')) && !shut.rod.stop);
   const slow = rig(); slow.loaded = false; slow.rod.pressed(WATER, 0x5000806); slow.rod.view(WAIT);
   await slow.frame(); slow.time += 10001; await slow.frame();
   yes('E9 a rod that never loads is given up, and the server told', slow.said.join() === '/fishing cancel' && slow.deleted === 1);
