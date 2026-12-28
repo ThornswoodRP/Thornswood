@@ -243,7 +243,6 @@ node game/tests/test-2551-place-holds.js
 node game/tests/test-2553-station-sites.js
 node game/tests/test-2622-start-spots.js
 node game/tests/test-2675-hair-dye.js
-node game/tests/test-3101-unbound-start-gear.js
 node game/tests/test-3150-hold-only.js
 node game/tests/test-502-no-bounty.js
 node game/tests/test-516-woodworking-benches.js

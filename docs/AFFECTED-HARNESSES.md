@@ -36,6 +36,11 @@ by a Linux map's rules. On the runners' kernel a probe on a
 `syscalls:sys_enter_*` tracepoint ran on processor 0 only, so every call's
 entry is read from `raw_syscalls:sys_enter` by its number, and each share's
 trace starts with a probe on every processor that must come back whole.
+A harness's Linux verdict is about its own file as the gate map measured it
+(#10718). A pull request or queue run that has another version of that file
+runs the harness on Windows, and the queue's map drops the verdict, until
+gate-map.yml measures the new file. A change to code the harness loads does
+not drop it.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs

@@ -168,6 +168,19 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   type('Down before waking, minutes and seconds', '45:00'); silent('past its most is not sent, and both ends are named', /0:01 to 30:00/, function () { press('Save'); });
   type('Down before waking, minutes and seconds', '12:30'); sends('the clock is saved in seconds', '/downstaff seconds 750', function () { press('Save'); });
 
+  // Which role may do what (#9310): Owner, Co-Owner and the leads may do all of it, so they are one column with nothing to press
+  go('roles');
+  var heads = all('.role-grid th').map(function (h) { return h.textContent; }), rights = all('.role-grid tr').slice(1);
+  yes('the Council is one column, then each role that has switches', heads.join() === 'Tab or tool,Council,Dev,Gamemaster,Trial Gamemaster,Loremaster,Moderator,Content Creator,Support', heads.join());
+  yes('every row has one tick, the Council\'s, and it names who that is', rights.length === D.view.roles.fields.length && rights.every(function (r) {
+    return r.cells.length === heads.length && r.textContent.split('\u2713').length === 2 && r.cells[1].textContent === '\u2713' && !r.cells[1].querySelector('button') &&
+      r.cells[1].querySelector('.ok').title === 'Always: Owner, Co-Owner, Lead Dev, Lead Gamemaster, Lead Loremaster, Lead Moderator, Lead Content Creator, Lead Support';
+  }), text().slice(0, 300));
+  box('Moderator, Kick').click();
+  sends('a switch of another role is saved for that role alone', '/menustaff roles 5 ' + encodeURIComponent(JSON.stringify([['Moderator', 'kick', true]])), function () { press('Save'); });
+  var saved = copy(D.view); saved.at = Date.now() + 1; saved.roles.revision = 6; saved.roles.overrides.Moderator = {kick: true}; menu.setData(saved);
+  yes('and is saved once the server says so', /Saved/.test(text()) && box('Moderator, Kick').title === 'Set to allowed' && box('Support, Kick').title === 'By default not allowed', text().slice(0, 100));
+
   // Drivers and fares (#1635)
   go('staff-carts');
   sends('a driver is stopped after a question', '/ride staff all stop whiterun', function () { inRow('Bjorlam', 'Stop'); sure(); });

@@ -768,7 +768,12 @@ async def direct_tasks_once(forums, rec, me_id, save=None):
             key = str(thread.id)
             up.add(key)
             try:
-                starter = await thread.fetch_message(thread.id)
+                try:
+                    starter = await thread.fetch_message(thread.id)
+                except discord.NotFound:
+                    # Its first message was deleted, for good, so there is
+                    # nothing left to put right (#10707).
+                    continue
                 if getattr(starter.author, 'bot', False):
                     continue
                 names = [tag.name for tag in thread.applied_tags]
