@@ -647,6 +647,8 @@ try {
     Yes ('every content build input triggers a release' + $(if ($unwatched) { ' (missing ' + ($unwatched -join ', ') + ')' })) (-not $unwatched)
     $self = @('Build-GameFiles.ps1', 'Build-SetupFiles.ps1', 'Source-Notice.ps1', 'MergeRelease.ps1', 'New-SignedManifest.ps1', 'Build-Launcher.ps1', 'Go.ps1', 'Build-Front.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- 'scripts/release/" + [regex]::Escape($_) + "'\s*$") }
     Yes ('  and for the scripts it runs that decide what is built' + $(if ($self) { ': not ' + ($self -join ', ') } else { '' })) (-not $self)
+    Yes '  and for the gamemode builder and its release stamp (#5348)' (
+        $pushPaths -ccontains 'scripts/deploy/Artifact.ps1' -and $pushPaths -ccontains 'scripts/release/BuildStamp.ps1')
     Yes '  and for a new step after a deploy, carried as the part after with the gate''s verbs (#5186)' ($wf -match "(?m)^\s+- 'deploy/after/\*\.json'\s*$" -and
         $wf.Contains("Get-ChildItem -LiteralPath 'deploy\after' -Filter '*.json'") -and $wf.Contains("'after=' + (Resolve-Path 'scripts\vps\gate\verbs.json').Path"))
     # A run in progress is never cancelled (#6008): with merges landing every
