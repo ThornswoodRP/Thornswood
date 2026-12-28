@@ -95,6 +95,9 @@ function world(opts) {
   const said = [];
   const online = [];
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function () { return ''; },
     get: function (id, key) {

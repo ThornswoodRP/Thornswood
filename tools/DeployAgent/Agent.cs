@@ -98,6 +98,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
         if (!BuildTag.IsMatch(tag)) return new Outcome("failure", $"not applied: \"{tag}\" is not a build-<...> Release tag");
+        // A swap that did not end is finished first (#9605): what follows
+        // reads the server's folder, and a try copies it.
+        var half = await srv.FinishSwap($"the deploy agent, {workName}", logf, quote);
+        if (half != "") return new Outcome("error", $"not applied: the last swap on {env} did not end and could not be put back: {half}");
         // A draft is read by its id with the token it is shown to, and only
         // ever tried; anything put in is read by its tag, so it is published.
         var draft = tryOnly is { Draft: > 0 };
@@ -426,7 +430,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
                 ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
-                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(swapLine, l, c))
+                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c))
                 : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
@@ -452,11 +456,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
 
     /// <summary>The one-time swap of a forgotten plugin's items in the saves
     /// (#9569), run by the gate while the Deployment has the server stopped:
-    /// "" when it is done, otherwise why not, which puts the old files back.</summary>
-    async Task<string> SwapSaves(string line, Action<string> logf, CancellationToken ct)
+    /// "" when it is done, otherwise why not, which puts the old files back.
+    /// The run is the gate's and goes on without this agent, so the swap's
+    /// note says it has begun until the gate has answered (#9605).</summary>
+    async Task<string> SwapSaves(Server srv, string line, string who, Action<string> logf, CancellationToken ct)
     {
         logf("the saves first: " + line);
-        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), logf, ct);
+        var unsaid = srv.SavesBegin(line, who, logf);
+        if (unsaid != "") return "the saves were not swapped: " + unsaid;
+        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), l => { srv.SavesHeard(l, who, logf); logf(l); }, ct);
+        if (run.Ended) srv.SavesEnded(logf);
         if (!run.Taken) return "the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line");
         if (run.Code != 0) return "the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason");
         if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return "the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE";
@@ -635,6 +644,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (exe != "" && File.Exists(exe + ".old"))
         {
             try { File.Delete(exe + ".old"); log("removed the agent an update replaced"); } catch (IOException) { }
+        }
+        // A swap the agent ended in the middle of (#9605).
+        foreach (var (env, srv) in servers)
+        {
+            var quoted = new List<string>();
+            void Logf(string s) => log($"{env}: {s}");
+            var id = $"finish-{DateTime.Now:yyyyMMdd-HHmmss}";
+            var why = await srv.FinishSwap("the deploy agent, as it starts", Logf, Quoter(id, quoted, Logf));
+            KeepQuotes(env, id, quoted, Logf);
+            if (why != "") Logf("THE LAST SWAP DID NOT END AND COULD NOT BE PUT BACK: " + why);
         }
         var state = Path.Combine(cfg.Home, "state");
         if (!Directory.Exists(state)) return;
@@ -855,6 +874,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{turn} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        var answered = false;
         Files.WriteWhole(StatePath(turn), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), turn, Records.UtcNow())));
         try
         {
@@ -872,9 +892,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // On dev's page of deploy logs: the live server's folder is not
             // written to by a try.
             var url = PublishLog(DevEnv, d.Id.ToString(), lines);
-            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, ct);
+            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, CancellationToken.None);
+            answered = true;
         }
-        finally { File.Delete(StatePath(turn)); }
+        // As in Apply: a try stopped part way is answered at the next start.
+        finally { if (answered || !ct.IsCancellationRequested) File.Delete(StatePath(turn)); }
     }
 
     /// <summary>The Release an environment runs, by its newest Deployment that
@@ -981,6 +1003,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{env} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        var answered = false;
         Files.WriteWhole(StatePath(env), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), env, Records.UtcNow())));
         try
         {
@@ -1036,8 +1059,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // What became of each step after the deploy, for after-deploy.yml,
             // which files the in-game checks and says a failed step on its issue.
             if (steps.Count > 0 && servers.TryGetValue(env, out var stepsSrv)) Records.PublishSteps(stepsSrv, d.Id.ToString(), d.Sha, steps);
-            await gh.SetStatus(d.Id, outc.State, summary, url, ct);
-            if (outc.State == "success" && !content) await LeaveNews(env, tag, d, ct);
+            await gh.SetStatus(d.Id, outc.State, summary, url, CancellationToken.None);
+            answered = true;
+            if (outc.State == "success" && !content) await LeaveNews(env, tag, d, CancellationToken.None);
             // The parity check reads the box as it is now, so it runs once the
             // Deployment is in and said; what it finds never changes how the
             // Deployment went, and its lines join the same log.
@@ -1047,7 +1071,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 PublishLog(env, d.Id.ToString(), lines);
             }
         }
-        finally { File.Delete(StatePath(env)); }
+        // Stopped before it was answered, the note stays, and the next start
+        // answers it (Start). Until #10700 it went, and GitHub said in
+        // progress for good.
+        finally { if (answered || !ct.IsCancellationRequested) File.Delete(StatePath(env)); }
     }
 
     // ---- after a dev Deployment ------------------------------------------------

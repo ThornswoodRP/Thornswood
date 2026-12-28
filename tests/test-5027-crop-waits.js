@@ -40,7 +40,8 @@ let m;
 while ((m = re.exec(block))) rules.push({ base: m[1], rank: m[2], minutes: Number(m[3]), name: m[4] || '' });
 const by = JSON.parse(((/growByRank: (\[[^\]]+\])/.exec(read('game/gamemode/progression.ts')) || [])[1]) || 'null');
 const cap = Number((/var ENGINE_RELOOT_MINUTES = (\d+);/.exec(sa) || [])[1]) - 5;
-yes('A  CROP_RULES is read (' + rules.length + ' crops)', rules.length >= 20);
+// 16 since revision 7 took JKs Skyrim.esp's five out (#9569).
+yes('A  CROP_RULES is read (' + rules.length + ' crops)', rules.length >= 16);
 yes('A  growByRank is read (' + JSON.stringify(by) + ')', Array.isArray(by) && by.length === 4);
 yes('A  every wait is under the cap of ' + cap, rules.every((r) => r.minutes <= cap));
 

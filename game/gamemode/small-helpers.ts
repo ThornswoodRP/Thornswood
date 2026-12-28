@@ -802,7 +802,7 @@ function clientHexOfDesc() {
   owner (#9080) is an id the engine keeps too; one from a forgotten plugin
   is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'madePoison', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -941,12 +941,14 @@ function say(actorId, text) {
   try { http = require('http'); } catch (e) { return; }
   var body = JSON.stringify({ profileId: pid, text: text });
   var req = http.request({
-    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', timeout: 2000,
+    // Like a command reply, this line is sent once, even after a long
+    // server turn. Keep it off the positions connection (#10713).
+    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', agent: false,
     headers: { 'content-type': 'application/json',
                'content-length': Buffer.byteLength(body) }
   }, function () { });
-  req.on('error', function () { });
-  req.on('timeout', function () { req.destroy(); });
+  req.on('error', function (e) { log('relay write failed', '/say', e.code || 'error'); });
+  req.setTimeout(2000, function () { req.destroy(); });
   req.end(body);
 }
 

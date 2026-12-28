@@ -29,6 +29,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $pwshExe = (Get-Process -Id $PID).Path
+. (Join-Path $PSScriptRoot 'Windows.ps1')
+# On a desktop a started program opens a window of its own unless told not to (#10248).
+$hidden = if ($OnWindows) { @{ WindowStyle = 'Hidden' } } else { @{} }
 
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -84,7 +87,7 @@ while ($true) {
 '@
     [IO.File]::WriteAllText($serve, $serveText.Replace("'READY'", "'" + $ready.Replace("'", "''") + "'").Replace("'BODY'", "'" + $body.Replace("'", "''") + "'"))
     [IO.File]::WriteAllText($body, '{"total":3}')
-    $server = Start-Process -FilePath $pwshExe -ArgumentList @('-NoProfile', '-File', $serve) -PassThru
+    $server = Start-Process -FilePath $pwshExe -ArgumentList @('-NoProfile', '-File', $serve) -PassThru @hidden
     $deadline = (Get-Date).AddSeconds(20)
     while (-not (Test-Path -LiteralPath $ready) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
     $up = (Test-Path -LiteralPath $ready) -and ([IO.File]::ReadAllText($ready)) -eq 'yes'

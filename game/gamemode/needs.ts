@@ -54,7 +54,9 @@
     Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
     drink of clean water did nothing because the meters were paused there
     since #7954). Dev keeps them paused by default; either server's
-    thornswoodPauseSurvival setting overrides the default.
+    thornswoodPauseSurvival setting overrides the default, and what staff
+    chose on Staff, Rules, Needs overrides both (setPaused, from the server
+    menu's own settings file, #10731).
   */
   var SURVIVAL_PAUSED = false;
   try {
@@ -390,11 +392,14 @@
       /*
         THE NIGHT IS THE SERVER'S CLOCK (#8318). Night is from nightFrom to
         nightUntil on the game's hour, the same cut the front plugin used on
-        GameHour (#841). The engine's TimeService paints every sky from UTC
-        plus the client setting hoursOffset, which the launcher writes as 0
-        (AutoJoin.cs), so the hour of the sky everybody sees is the UTC hour,
-        and the server reads it off its own clock (nightNow) rather than
-        taking the night bit of a /place line, which anybody can type as 0.
+        GameHour (#841). The engine's TimeService paints every sky from the
+        realm clock the server sends as the game connects, plus the client
+        setting hoursOffset, which the launcher writes as 0 (AutoJoin.cs).
+        That clock is UTC until staff set the hour or the rate on Time and
+        weather (#9741), so the server reads the game's own time off it
+        (gameNowMs, mp.getRealmClock) rather than off the UTC hour (#10645),
+        and rather than taking the night bit of a /place line, which anybody
+        can type as 0.
       */
       nightFrom: 20,
       nightUntil: 6,
@@ -589,9 +594,9 @@
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -3515,8 +3520,9 @@
     of the water's 8, and a night bit of 0 took the night's cold off. Each is
     a fact the server holds:
 
-    - the night is the hour of the sky, which the engine paints from UTC
-      (NEEDS.weather.nightFrom says how), and the server has the same clock;
+    - the night is the hour of the sky, which the engine paints from the
+      realm clock (NEEDS.weather.nightFrom says how), and the server holds
+      that clock (gameNowMs);
     - the snow underfoot is the land's texture where somebody stands, which
       is in the LAND records of the load order, the same material the
       client asks the game for (GROUND.snow, Build-GroundTable.js);
@@ -3533,6 +3539,14 @@
   */
   var DAY_MS = 24 * 60 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
+  /* The game's time now, on the realm clock the sky is painted from. An
+     engine without getRealmClock paints the sky from UTC. */
+  function gameNowMs() {
+    if (typeof mp !== 'undefined' && mp && typeof mp.getRealmClock === 'function') {
+      return Number(mp.getRealmClock().gameMs);
+    }
+    return Date.now();
+  }
   function nightNow(now) {
     var ms = ((Number(now) % DAY_MS) + DAY_MS) % DAY_MS;
     var hour = ms / HOUR_MS;
@@ -3696,7 +3710,7 @@
     var inside = indoorsHere(at);
     var high = heightHere(at);
     var kind = placeHere(at, n.place);
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     if (kind === n.place && !!n.roof === inside && n.high === high && !!n.night === isNight) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
     n.roof = inside;
@@ -3731,7 +3745,7 @@
     // The client's id is this load order's; what is kept is the weather's
     // plugin and its number in it (#9874).
     var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
-    var isNight = nightNow(Date.now());
+    var isNight = nightNow(gameNowMs());
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
     kind = placeHere(at, kind);
@@ -4453,6 +4467,28 @@
     } catch (e) { }
   }
 
+  /*
+    THE PAUSE, SWITCHED WHILE THE SERVER RUNS (#10731). The server menu settles
+    everybody in the world first, so the time up to now is banked under the old
+    answer, then calls setPaused, then pauseSaid for each of them: their record
+    says which it is, so the clocks start from now and the bar draws it. A
+    record written while paused and read after counts from its next settle, the
+    same as over a restart (projectNeeds).
+  */
+  function setPaused(on) {
+    if (SURVIVAL_PAUSED === !!on) { return; }
+    SURVIVAL_PAUSED = !!on;
+    nlog('hunger, thirst and rest', SURVIVAL_PAUSED ? 'are paused' : 'count again');
+  }
+  function pauseSaid(actorId) {
+    var n = read(actorId);
+    if (!n || n.survivalPaused === SURVIVAL_PAUSED) { return; }
+    n.survivalPaused = SURVIVAL_PAUSED;
+    // read() drops this one, and without it the bars come up during creation.
+    if (inCreation(actorId)) { n.creating = true; }
+    write(actorId, n);
+  }
+
   function crossed(actorId, was, n) {
     var say = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
@@ -4849,6 +4885,15 @@
       '      try { ctx.sp.browser.executeJavaScript("(function(){try{var d=document.getElementById(\'ts-hud\');if(d&&d.parentNode){d.parentNode.removeChild(d);}}catch(e){}})();"); } catch (e) { }',
       '      return;',
       '    }',
+      /*
+        WHICH PAGE THE BARS ARE ON (#10721), from the front plugin: 0 while no
+        page is up for the world, and a new number for each one that is. It is
+        in the signature, so what was drawn on a page that has gone is not
+        taken for drawn on this one. See thornswoodHudPage in
+        thornswood-front.js.
+      */
+      '    var page = globalThis.thornswoodHudPage;',
+      '    if (page === 0) { return; }',
       // Rounded, because the raw numbers move every frame and the screen does
       // not. This is the whole of what stops a per-frame redraw.
       '    var food = Math.round(Number(v.food));',
@@ -4914,7 +4959,7 @@
       '    var hangover = Number(v.hangoverUntil) > Date.now();',
       '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
+      '    var sig = page + "|" + (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -5466,6 +5511,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
+    paused: function () { return SURVIVAL_PAUSED; }, setPaused: setPaused, pauseSaid: pauseSaid,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }

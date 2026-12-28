@@ -258,6 +258,10 @@ public sealed class App(EnvConfig env, HttpClient http, IAppControl control)
         }
         log($"the stage checks out: {changed.Count} file(s)" + (changed.Any(IsProgram) ? ", and the programs parse" : ""));
 
+        // A stop of the agent is taken here, with nothing touched, or waits
+        // until the app answers on the new files or the old ones (#10700).
+        ct.ThrowIfCancellationRequested();
+
         // ---- 2. the stop and the swap, under a hold ----
         var hold = env.Kind == AppKinds.Discord ? env.Service : env.Task;
         Hold.Set(env.Watch, hold, $"the deploy agent is swapping in {tag}", from, Math.Max(10, (env.WaitSeconds * 3 + 120) / 60), log);
@@ -294,7 +298,7 @@ public sealed class App(EnvConfig env, HttpClient http, IAppControl control)
                     (gone.Count > 0 ? $"; took out {gone.Count} the Release no longer has" : "") +
                     (strays.Count > 0 ? $"; moved aside {strays.Count} that are not the {Name}'s own" : ""));
                 var started = StartIt(log);
-                var answer = started == "" ? await Healthy(log, ct) : started;
+                var answer = started == "" ? await Healthy(log, CancellationToken.None) : started;
                 if (answer == "")
                 {
                     TryDelete(stage);
@@ -326,7 +330,7 @@ public sealed class App(EnvConfig env, HttpClient http, IAppControl control)
                 }
             }
             var again = StartIt(log);
-            var back = again == "" ? await Healthy(log, ct) : again;
+            var back = again == "" ? await Healthy(log, CancellationToken.None) : again;
             if (back == "") log("the previous files are back and it is answering again");
             else log("THE PREVIOUS FILES ARE BACK AND IT STILL IS NOT ANSWERING: " + back);
             if (clean)

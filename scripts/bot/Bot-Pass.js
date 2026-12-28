@@ -113,6 +113,7 @@
 const childProcess = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { Bot, MSG, loadAddon, mintPass } = require('./bot.js');
 const { VoiceRun, Relay } = require('./relay.js');
@@ -1250,6 +1251,12 @@ async function main() {
     console.log('node Bot-Pass.js --root <server folder> --out <result.json> [--id <run id>]');
     return 2;
   }
+  // The game servers on the box go first for the processor. The server and
+  // the voice service this starts take this on. Only the processor: the task
+  // is registered at priority 4 and not 7, which would hold their disk and
+  // memory back too, and a content build then kept the copy's saves past the
+  // engine's 25 seconds (#10762).
+  os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
   const started = new Date().toISOString();
   // Fresh for each pass: the agent empties the run folder before it starts one.
   const progress = path.join(path.dirname(path.resolve(a.out)), 'bot-pass.log');
