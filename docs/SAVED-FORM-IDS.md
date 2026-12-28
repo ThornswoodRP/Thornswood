@@ -76,7 +76,6 @@ load order.
 | `thornswoodShrineBlessing` | scripted-activators.ts | descriptor (active altar spell) and expiry | state |
 | `thornswoodCuffed` | cuffs.ts | descriptor (the cuffs), since #6245 | state |
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
-| `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
 | `thornswoodWrittenQuests` | written-quests.ts | descriptors (each quest held, as it was taken: its items, NPCs and places) | state |
 | `thornswoodStaffGuild` | staff-guild.ts | descriptors (the traders and goods on the page) | view |

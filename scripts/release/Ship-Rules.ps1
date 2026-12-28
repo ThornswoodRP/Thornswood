@@ -894,7 +894,8 @@ function Test-ShipMadeFromGame([string]$rel) {
 # Quick Save, Save, Load, Help and the Creation Club on its System page, which
 # Thornswood does not use (#3127). SkyUI's inventory closes with its mapped
 # key (#7008). RaceMenu's creation menu loses its tabs, ALL, COLORS, MAKEUP,
-# the paints and the sliders nobody else sees (#7087). The launcher makes
+# the paints and the sliders nobody else sees (#7087), and its list of extra
+# face sliders the lines that do nothing (#10406). The launcher makes
 # these menus from each
 # machine's own copy of those mods, out of their archives
 # (launcher\app\FromGameModMenus.cs, written by scripts\mods\Build-ModMenus.py),
@@ -912,7 +913,8 @@ $ShipMadeFromMods = @(
     'Data\Interface\exported\AHZHudInfo.swf',
     'Data\Interface\quest_journal.swf',
     'Data\Interface\inventorymenu.swf',
-    'Data\Interface\racesex_menu.swf'
+    'Data\Interface\racesex_menu.swf',
+    'Data\meshes\actors\character\FaceGenMorphs\RaceMenu.esp\sliders\human.ini'
 )
 
 function Test-ShipMadeFromMods([string]$rel) {

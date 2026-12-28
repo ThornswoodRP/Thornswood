@@ -771,6 +771,64 @@
     },
     {
       "do": "page",
+      "why": "a fresh werewolf for the bow in case the sword killed the first",
+      "timeout": 30000,
+      "js": "(function(){if(window.__tsBlowsWolf2){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/spawn werewolf',{quiet:true});window.__tsBlowsWolf2=1;return 'sent';})()",
+      "task": 9552
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2500,
+      "task": 9552
+    },
+    {
+      "do": "equip",
+      "form": "1397d",
+      "give": "/give iron arrow 30",
+      "timeout": 30000,
+      "why": "Iron Arrows, so the bow has something to loose",
+      "task": 9552
+    },
+    {
+      "do": "equip",
+      "form": "13985",
+      "give": "/give hunting bow",
+      "draw": true,
+      "timeout": 30000,
+      "why": "a Hunting Bow, drawn",
+      "task": 9552
+    },
+    {
+      "do": "face",
+      "what": "actor",
+      "out": 300,
+      "up": 120,
+      "timeout": 30000,
+      "name": "Werewolf",
+      "task": 9552
+    },
+    {
+      "do": "click",
+      "button": "left",
+      "hold": 1800,
+      "why": "the left button held until the bow is fully drawn, then let go",
+      "task": 9552
+    },
+    {
+      "do": "watch",
+      "what": "hit",
+      "ms": 3000,
+      "label": "Werewolf, Hunting Bow, godmode on",
+      "task": 9552
+    },
+    {
+      "do": "shot",
+      "name": "werewolf-after-bow-godmode",
+      "task": 9552
+    },
+    {
+      "do": "page",
       "why": "godmode off and healed, as the run found the character",
       "timeout": 30000,
       "js": "(function(){if(window.__tsBlowsDone){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/godmode off',{quiet:true});n.say('/heal',{quiet:true});window.__tsBlowsDone=1;return 'sent';})()"

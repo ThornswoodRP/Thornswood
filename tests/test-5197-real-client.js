@@ -524,20 +524,24 @@ const creation = {};
       // the run makes it again in an empty slot, after looking for it by
       // name, and with none empty it fails naming the slots; it never falls
       // back to a taken slot.
-      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+      // creation-options.json makes a new character of its own every time and
+      // forgets it at the end; tests/test-9531-creation-options.js runs its
+      // steps at the choice page and holds whose character they touch.
+      const ownOnly = n === 'creation-options.json';
+      if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
             return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
-          }));
+          })); }
       // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
       // character. It still takes only one made with the name box's default,
       // Adventurer and a number, after the name and the empty slot, so it
       // never joins as a character somebody named.
-      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+      if (!ownOnly) { yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
           picks.length > 0 && picks.every(function (s) {
             const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
             return byEmpty >= 0 && byDefault > byEmpty;
-          }));
+          })); }
       yes(n + ': an empty slot is drawn with the class empty',
           /\(c \? '' : ' empty'\)/.test(sel));
     }
@@ -566,7 +570,9 @@ const creation = {};
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        // A look step reads the finished face and a shot takes it, moving nothing.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot'; });
+        const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
             face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
@@ -947,21 +953,20 @@ foreach ($scan in @(1,23,36)) {
         /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
         /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
         /Watch-RealClient\.ps1 -Now \[-Steps <file>\] asks it/.test(RUNNER));
-    const fnAt = WATCH_TEXT.indexOf('if ($Now) {\n    . (Join-Path $PSScriptRoot');
-    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n}\n', fnAt)) : '';
+    const fnAt = WATCH_TEXT.indexOf('    if ($container) {\n');
+    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n    }\n', fnAt)) : '';
     yes('-Now inside a container writes the request and starts the task, making no run itself',
-        /\$container = Get-AppContainerStore/.test(hand) && /WriteAllText\(\$nowFile/.test(hand) &&
-        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*\}/.test(hand) &&
+        /if \(\$Now\) \{[^}]*\$container = Get-AppContainerStore/.test(WATCH_TEXT) && /WriteAllText\(\$nowFile/.test(hand) &&
+        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*$/.test(hand) &&
         hand.indexOf('WriteAllText($nowFile') < hand.indexOf('Start-ScheduledTask'));
-    yes('a task that is missing or turned off is said so, with the line that fixes it, and no request is left',
-        /if \(-not \$task\) \{ throw [^\n]*-Install makes it/.test(hand) &&
-        /if \(\$task\.State -eq 'Disabled'\) \{ throw [^\n]*Enable-ScheduledTask -TaskName/.test(hand) &&
-        hand.indexOf("State -eq 'Disabled'") < hand.indexOf('WriteAllText($nowFile'));
-    const lockAt = WATCH_TEXT.indexOf('[IO.File]::WriteAllText($lockFile, [string]$PID)');
-    const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
-    yes('the task takes the request off only once its run starts, so one that finds the game open waits',
-        lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
-        /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    yes('the task has no times of its own, so nothing looks between runs (#10248)',
+        /Register-ScheduledTask -TaskName \$taskName -Action \$action -Principal/.test(hand) && !/New-ScheduledTaskTrigger|RepetitionInterval|-Trigger/.test(WATCH_TEXT));
+    const asks = WATCH_TEXT.indexOf("if ($verdict -ne 'run') { throw");
+    yes('a run that cannot start now is said so to whoever asked, before any task is made',
+        asks > 0 && asks < fnAt && /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    const last = WATCH_TEXT.slice(WATCH_TEXT.lastIndexOf('} finally {'));
+    yes('the task\'s run takes the request and the task off however it ends, and a -Now made by hand takes off neither',
+        /if \(-not \$Now\) \{\s*Remove-Item -LiteralPath \$nowFile -Force[^\n]*\n\s*Unregister-ScheduledTask -TaskName \$taskName -Confirm:\$false\s*\}/.test(last));
     yes('the steps asked for are the Deployment worktree\'s own file',
         /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
     const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
@@ -1705,6 +1710,22 @@ foreach ($scan in @(1,23,36)) {
       st.length >= 3 && st[2].ok === true && st[2].note === 'wolf: 1 blow(s) the game reported, 1 on ff000b01; its health 100 before, 82.3 after');
   yes('  a held click asks for its hold', g2.lines().some(function (l) { return l.t === 'ask' && l.do === 'click' && l.arg.hold === 1800; }));
 
+  const gone = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf' },
+    { do: 'click' },
+    { do: 'watch', what: 'hit', ms: 2000 },
+    { do: 'end' }
+  ] });
+  pc.x = 0; pc.y = 0; pc.z = 0; hp = 100;
+  arm(gone);
+  for (let k = 0; k < 5; k++) { gone.frame(); }
+  gone.box.skyrimPlatform.Game.getFormEx = () => null;
+  gone.ack();
+  for (let k = 0; k < 13; k++) { gone.frame(200); }
+  const missing = gone.lines().find(l => l.t === 'watch' && l.what === 'hit');
+  yes('a vanished target cannot reuse the health from before the click as the result',
+      missing && missing.before && missing.before.hp === 100 && missing.after === null);
+
   const g3 = game({ steps: [{ do: 'face', what: 'actor', ref: '1aa62:Skyrim.esm' }, { do: 'end' }] });
   pc.x = 0; pc.y = 0; pc.z = 0;
   arm(g3);
@@ -1746,6 +1767,10 @@ foreach ($scan in @(1,23,36)) {
   };
   yes('  godmode is off for each blow whose label says off, and on for each that says on',
       watches.every(function (o) { const on = godAt(o.k); return /godmode on/.test(o.x.label) ? on === true : on === false; }));
+  yes('  each creature has a sword and bow comparison with godmode both off and on',
+      ['Restless Draugr', 'Werewolf'].every(t => [true, false].every(on =>
+        ['Hunting Bow', 'Iron Sword'].every(weapon => watches.some(o =>
+          o.x.label.startsWith(t + ', ' + weapon + ',') && godAt(o.k) === on)))));
   yes('  a bow is held long enough to draw, a swing is a tap',
       watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
   yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
@@ -2495,20 +2520,19 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const stopAt = WATCH.indexOf('if (-not $asked) { return }');
   yes('a look nobody asked for stops before it reads GitHub, writes a line or starts anything',
       stopAt > 0 && stopAt > WATCH.indexOf('} elseif (Test-Path -LiteralPath $nowFile) {') &&
-      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('Note ("Deployment') &&
+      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('    Note ("') &&
       stopAt < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
   yes('  and nothing is left of the run it used to start by itself after a dev release: no idle wait, no list of Deployments it ran',
       !/IdleMinutes|LastInputInfo|watch-started|startedFile/.test(WATCH));
-  yes('the task runs the watcher from its own worktree, moved to origin/main before every look',
+  yes('the task runs the watcher from its own worktree, moved to origin/main before every run',
       /\$watcher = Join-Path \$repoRoot 'worktrees\\real-client-watcher'/.test(WATCH) &&
-      /\$look = "git -C '\$watcher' fetch -q origin main; git -C '\$watcher' checkout -q --detach origin\/main; & '" \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH) &&
-      /-Command "' \+ \$look/.test(WATCH));
+      /git -C \$watcher checkout -q --detach origin\/main \} else \{ git -C \$repoRoot worktree add -q --detach \$watcher origin\/main \}/.test(WATCH) &&
+      /-File "' \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH));
   yes('its worktrees and temp hang off the clone, found through git\'s shared directory',
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
   yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
       /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
-  yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");

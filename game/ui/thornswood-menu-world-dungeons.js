@@ -4,7 +4,7 @@
   every page shares, thornswood-menu-world.js what Staff, World shares).
 
   Staff, Content, Dungeons: every dungeon people walk into, its hold and its
-  tiers, whether it is open or on its cooldown, who is inside and how many of
+  tiers, whether it is open, on its cooldown or waiting its turn, who is inside and how many of
   its chests are opened. An admin starts a cooldown or opens one at once. The
   server sends a page of places at a time (dungeon-rest.ts, staff-world.ts).
   The dungeons staff build themselves are the next tab, Dungeon builder.
@@ -24,6 +24,7 @@
   function now(r) {
     if (r.built) return whole('dim', 'run by the builder');
     if (r.active) return whole('ok', 'open, until cleared');
+    if (r.waiting) return whole('dim', r.inside ? 'opens once empty' : 'waits its turn');
     var b = whole('', 'cooldown ');
     b.appendChild(K.left(r.until, r.inside ? 'opens once empty' : 'opening'));
     return b;
@@ -55,7 +56,7 @@
         K.table(['Tier', {end: true, words: 'Places'}, {end: true, words: 'A chest fills again'}], Object.keys(v.tiers).map(function (t) {
           return [t === '5' ? '5 Legend' : t, K.number(v.tiers[t]), v.chestMinutes && v.chestMinutes[t] ? minutes(v.chestMinutes[t]) : ''];
         })),
-        K.pairs([['Tier 1 runs', K.number(v.runs) + ' for each character'], ['Open until', 'cleared and its end chest looted'],
-          ['With nobody inside', 'open for ' + minutes(v.activeMinutes)], ['Left uncleared', 'cools down after ' + minutes(v.leftMinutes)], ['Cooldown', minutes(v.restMinutes)]])]));
+        K.pairs([['Active now', K.number(v.active) + ' of ' + K.number(v.of) + ', Legends aside'], ['Tier 1 runs', K.number(v.runs) + ' for each character'], ['Open until', 'cleared and its end chest looted'],
+          ['With nobody inside', 'open for ' + minutes(v.activeMinutes)], ['Left uncleared', 'cools down after ' + minutes(v.leftMinutes)], ['Cooldown', minutes(v.restMinutes) + ', then its turn']])]));
   });
 })();
