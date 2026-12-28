@@ -280,6 +280,13 @@ Honesty about the things a page does by existing:
   its own records under
   [Google's privacy policy](https://policies.google.com/privacy). It is sent
   no voice, no name and nothing else.
+- **Your voice as words**, when it is on, is made on your own PC by the
+  launcher, and the sound is not sent anywhere for it. The words go to
+  Thornswood's voice service, which passes them to the people close enough to
+  hear you and keeps no copy. The first time you talk with it on, the launcher
+  downloads what it needs for that from GitHub, about 83 MB. GitHub then sees
+  your address and which files were fetched, as it does for launcher updates,
+  below.
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
