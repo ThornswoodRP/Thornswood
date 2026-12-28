@@ -33897,6 +33897,9 @@ log('gamemode loaded:',
     social    their profile on every other character's friends, muted,
               textOff and namesOff, and every journal share with them (the
               social block, #7835)
+    contracts offers they wrote or were written, their contract numbers,
+              and them off every signed contract the other signer keeps
+              (the contracts block, #10504)
     restraints target profile's active freeze/silence; actor-only resets keep
               them. Explicit wipe IDs clear only freeze/pending anchors, once,
               leaving timed silences. The same private book keeps receipts.
@@ -34015,7 +34018,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'gifts', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -97433,8 +97436,9 @@ module.exports = {
     };
   })();
 
-  function save() {
-    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, numbers:book.numbers, offers: book.offers, signed: book.signed }, null, 1),
+  function save(doc) {
+    doc = doc || book;
+    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: doc.next, numbers:doc.numbers, offers: doc.offers, signed: doc.signed }, null, 1),
                contractsRead);
   }
 
@@ -97452,6 +97456,68 @@ module.exports = {
     var n=Number(book.numbers[pid])||0;
 
     book.numbers[pid]=n+1;return n+1;
+  }
+
+  /*
+    A DELETED CHARACTER'S CONTRACTS GO (#10504). The ledger names each
+    signer by profile, so this block asks for its part of the release
+    (release-of-deleted-characters.ts) once the ledger is read, before
+    anybody's K reads it:
+      - an offer they wrote, or one written to them, goes, the way a refusal
+        or a taking back takes one away: nobody can sign it now, and the
+        writer's five are not held by it;
+      - a signed contract they were in stays for the other signer and staff,
+        with them off it, as the drop box's record keeps its lines: their
+        profile 0, their name 'somebody' and their kept or broken mark gone.
+        One whose other signer is gone too goes, since nobody reads it;
+      - their own contract numbers go.
+    The next ledger is written whole first, and the block takes it only once
+    the write took: a write that did not take leaves the part for the next
+    turn, where it finds the same.
+  */
+  function releaseDeleted(who) {
+    var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+    var nobody = function (pid) { return !(Number(pid) > 0) || gone(pid); };
+    var counts = { offers: 0, signed: 0, ended: 0, numbers: 0 };
+    var told = {};
+    var offers = book.offers.filter(function (c) {
+      if (!gone(c.from) && !gone(c.to)) { return true; }
+      counts.offers++;
+      told[gone(c.from) ? c.to : c.from] = true;
+      return false;
+    });
+    var signed = [];
+    book.signed.forEach(function (c) {
+      var f = gone(c.from), t = gone(c.to);
+      if (!f && !t) { signed.push(c); return; }
+      if (nobody(c.from) && nobody(c.to)) { counts.ended++; return; }
+      var k = JSON.parse(JSON.stringify(c));
+      var pid = f ? Number(c.from) : Number(c.to);
+      if (f) { k.from = 0; k.fromName = 'somebody'; } else { k.to = 0; k.toName = 'somebody'; }
+      if (k.marks) { delete k.marks[pid]; }
+      told[f ? c.to : c.from] = true;
+      counts.signed++;
+      signed.push(k);
+    });
+    var numbers = {};
+    for (var n in book.numbers) {
+      if (!own(book.numbers, n)) { continue; }
+      if (gone(n)) { counts.numbers++; } else { numbers[n] = book.numbers[n]; }
+    }
+    if (!counts.offers && !counts.signed && !counts.ended && !counts.numbers) { return { saved: true, counts: counts }; }
+    var next = { next: book.next, numbers: numbers, offers: offers, signed: signed };
+    try { save(next); }
+    catch (e) { clog('the ledger could not be written while letting go of deleted characters:', (e && e.code) || e); return { saved: false }; }
+    book.numbers = numbers; book.offers = offers; book.signed = signed;
+    // Somebody still here who had one with them sees it go from K.
+    var soc = social();
+    for (var p in told) {
+      if (!own(told, p) || !(Number(p) > 0) || gone(p)) { continue; }
+      var actor = 0;
+      try { actor = soc && soc.actorForProfile ? Number(soc.actorForProfile(Number(p))) || 0 : 0; } catch (e2) { actor = 0; }
+      if (actor) { redraw(actor); }
+    }
+    return { saved: true, counts: counts };
   }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
@@ -97662,6 +97728,8 @@ module.exports = {
     return book.offers.concat(book.signed).map(function (c) { return Object.assign(row(c, 0, 0), { fromPid: Number(c.from), toPid: Number(c.to) }); })
       .sort(function (a, b) { return (b.signedAt || b.at) - (a.signedAt || a.at); });
   }
+
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('contracts', releaseDeleted); }
 
   g.__thornswoodContracts = {
     command: command, staffRows: staffRows, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
