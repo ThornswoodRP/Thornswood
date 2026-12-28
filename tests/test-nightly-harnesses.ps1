@@ -529,7 +529,7 @@ try {
     # exited 0 with no count, and the Windows gate was green. A harness ends
     # on its count, so one that exits 0 on any other last line stopped short.
     $e = Join-Path $work 'ends'
-    Put (Join-Path $e 'tests\test-1-short.js') "console.log('PASS  the first of two');`nprocess.exit(0);`nconsole.log('PASS  the second');`nconsole.log('2 passed, 0 failed');`n"
+    Put (Join-Path $e 'tests\test-1-short.js') "console.log('PASS  the first of two');`nreturn;`nconsole.log('PASS  the second');`nconsole.log('2 passed, 0 failed');`n"
     Put (Join-Path $e 'tests\test-2-short.ps1') "Write-Host 'PASS  the first of two'`nexit 0`nWrite-Host 'PASS  the second'`nWrite-Host '2 passed, 0 failed'`n"
     Put (Join-Path $e 'tests\test-3-says-failed.js') "console.log('FAIL  one');`nconsole.log('0 passed, 1 failed');`nprocess.exitCode = 0;`n"
     Put (Join-Path $e 'tests\test-4-whole.js') "console.log('PASS  one');`nconsole.log('PASS  two');`nconsole.log('');`nconsole.log('2 passed, 0 failed, 1 skipped');`nconsole.error('(node:1) a warning after the end');`nprocess.exitCode = 0;`n"
