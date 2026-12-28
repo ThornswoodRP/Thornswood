@@ -569,6 +569,15 @@
         "Server": "^(live|dev)$"
       }
     },
+    "Read-ServerSettings": {
+      "script": "scripts/vps/Read-ServerSettings.ps1",
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Server": "^(dev|main)$"
+      }
+    },
     "Check-LockedFiles": {
       "script": "scripts/vps/Check-LockedFiles.ps1",
       "reads": [
