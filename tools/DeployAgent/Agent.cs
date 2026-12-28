@@ -244,45 +244,36 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             ?? throw new InvalidDataException("the server's server-settings.json is empty"));
                         var same = ServerOrder.Same(entries, want);
                         if (!same) logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
-                        // Dev is also held to the bytes the Release's records
-                        // name for the plugins it loads already (#9605): a new
-                        // revision can change a plugin and keep its name.
-                        var creation = new Dictionary<string, ServerOrder.Creation>(StringComparer.OrdinalIgnoreCase);
-                        var stale = new List<string>();
-                        if (!same || env == DevEnv)
+                        // A revision can change a plugin without changing its name
+                        // or position. Check the Release's records on both servers.
+                        try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                         {
-                            try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
-                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
-                            {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
-                            }
-                            // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
-                            // files of Skyrim itself, from the box's game archive store, held to
-                            // these records. No record is no such plugin.
-                            byte[]? creationDoc = null, skyrimDoc = null;
-                            try
-                            {
-                                try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
-                                catch (GitHubException e) when (e.Status == 404) { }
-                                // Dev reads it with no creation record too: it
-                                // says which plugins are the game's own (Stale).
-                                if (creationDoc != null || env == DevEnv)
-                                {
-                                    try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
-                                    catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
-                                }
-                            }
-                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
-                            {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
-                            }
-                            creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            if (env == DevEnv) stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
+                            return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
                         }
+                        // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
+                        // files of Skyrim itself, from the box's game archive store, held to
+                        // these records. No record is no such plugin.
+                        byte[]? creationDoc = null, skyrimDoc = null;
+                        try
+                        {
+                            try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { }
+                            // The base game list also identifies files to leave alone
+                            // when this commit has no creation record.
+                            try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
+                        }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                        {
+                            return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                        }
+                        var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
+                        var stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
                         if (same && stale.Count == 0) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
                         else
                         {
-                            var record = commitRecord!;
+                            var record = commitRecord;
                             // What the record's revision takes out (#4069): no file is no drop.
                             byte[]? droppedDoc = null;
                             try { droppedDoc = await gh.FileAt(ServerOrder.DroppedRecord, m.Commit, ct); }

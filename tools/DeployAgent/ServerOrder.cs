@@ -39,8 +39,8 @@ namespace Thornswood.DeployAgent;
 /// every drop was refused here, so the first Release of a revision that took
 /// a plugin out (13, without McmRecorder.esp) could reach neither server.
 ///
-/// On dev a plugin the order keeps is held to the records' bytes too (Stale,
-/// #9605), so nothing is left for the gate to move after a Deployment.</summary>
+/// Both Dev and Main check the bytes of plugins the order keeps against the
+/// Release's records (Stale, #9605 and #10491).</summary>
 public static class ServerOrder
 {
     /// <summary>The catalogue table in the Release's gamemode-tables.zip.</summary>

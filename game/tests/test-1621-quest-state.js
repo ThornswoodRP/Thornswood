@@ -206,6 +206,8 @@ function restart() {
 
 function checkIvoryClaw() {
   const claw = 'ab7bb:Skyrim.esm';
+  const CLAWS = new Function(/^const DRAGON_CLAWS = \{[\s\S]*?^\};$/m.exec(gm)[0] + '\nreturn DRAGON_CLAWS;')();
+  const IVORY = CLAWS.ivory;
   const actor = 85940;
   const setup = boot();
   setup.ctx.packCount = have;
@@ -213,22 +215,31 @@ function checkIvoryClaw() {
   const nearby = () => true;
   forms[actor] = { inv: {}, props: {[PROP]: {v: 1, open: {}, cool: {}, future: {data: 1}}} };
   yes('a distant character cannot take the claw',
-    service.takeIvoryClaw(actor, () => false) === 'You are too far away to take the claw.' && have(actor, claw) === 0);
+    service.takeClaw(actor, IVORY, () => false).line === 'You are too far away to take the claw.' && have(actor, claw) === 0);
   fault.noAdd.push(claw);
   yes('a failed pack write leaves the same claw claim available',
-    /Try again/.test(service.takeIvoryClaw(actor, nearby)) && !forms[actor].props[PROP].folgunthurIvoryClaw);
+    /Try again/.test(service.takeClaw(actor, IVORY, nearby).line) && !forms[actor].props[PROP].folgunthurIvoryClaw);
   fault.noAdd.pop();
   yes('taking the claw commits the pack and its claim together, preserving unrelated state',
-    service.takeIvoryClaw(actor, nearby) === 'You recover the Ivory Dragon Claw.' && have(actor, claw) === 1 &&
+    JSON.stringify(service.takeClaw(actor, IVORY, nearby)) ===
+      JSON.stringify({held: true, given: true, line: 'You recover the Ivory Dragon Claw.'}) && have(actor, claw) === 1 &&
     forms[actor].props[PROP].folgunthurIvoryClaw === true && forms[actor].props[PROP].future.data === 1);
   const restarted = restart();
   restarted.ctx.packCount = have;
   const afterRestart = boot(restarted.ctx).svc;
   forms[actor].inv[claw] = 0;
   yes('reconnect cannot draw another claw even after the original leaves the pack',
-    /already recovered/.test(afterRestart.takeIvoryClaw(actor, nearby)) && have(actor, claw) === 0);
+    /already recovered/.test(afterRestart.takeClaw(actor, IVORY, nearby).line) && have(actor, claw) === 0);
   yes('a different character can recover their own copy from the same ledge',
-    /recover the Ivory Dragon Claw/.test(afterRestart.takeIvoryClaw(actor + 1, nearby)) && have(actor + 1, claw) === 1);
+    /recover the Ivory Dragon Claw/.test(afterRestart.takeClaw(actor + 1, IVORY, nearby).line) && have(actor + 1, claw) === 1);
+  // The other claws (#8492): each its own field, beside the ivory one and the rest of the record.
+  const others = Object.keys(CLAWS).filter((key) => key !== 'ivory');
+  yes('each of the seven other claws is given once, and each keeps its own mark (' + others.length + ')', others.length === 7 &&
+    others.every((key) => {
+      const row = CLAWS[key], first = afterRestart.takeClaw(actor + 1, row, nearby), again = afterRestart.takeClaw(actor + 1, row, nearby);
+      return first.given && first.held && first.line === 'You recover the ' + row.name + '.' && again.held && !again.given &&
+        have(actor + 1, row.claw) === 1 && forms[actor + 1].props[PROP][row.kept] === true;
+    }) && forms[actor + 1].props[PROP].folgunthurIvoryClaw === true && new Set(Object.keys(CLAWS).map((k) => CLAWS[k].kept)).size === 8);
 }
 
 function checkBakeryOrder() {
