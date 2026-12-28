@@ -686,7 +686,11 @@ if ($LoadOrder) {
     if (Test-Path -LiteralPath $dropDoc -PathType Leaf) {
       $dd = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($dropDoc)) $dropDoc
       if ([string]$dd.collection -eq $store.Slug -and [string]$dd.revision -eq [string]$store.Revision) {
-        $mayDrop += @(@($dd.dropped) | ForEach-Object { [string]$_.name } | Where-Object { $_ })
+        # A plugin whose items are swapped in the saves (becomes, #9569) goes
+        # only by the deploy agent's Deployment, which swaps them while the
+        # server is stopped; by hand it would drop them instead.
+        foreach ($r in @($dd.dropped)) { if ($r.PSObject.Properties['becomes']) { Write-Host ('  ' + [string]$r.name + ' goes only by a Deployment: its items are swapped in the saves as it goes (becomes, #9569)') -ForegroundColor DarkGray } }
+        $mayDrop += @(@($dd.dropped) | Where-Object { -not $_.PSObject.Properties['becomes'] } | ForEach-Object { [string]$_.name } | Where-Object { $_ })
       } else {
         Write-Host ('  records\collection-dropped.json is for revision {0}, not {1}, so it lets nothing go' -f [string]$dd.revision, $store.Revision) -ForegroundColor DarkGray
       }

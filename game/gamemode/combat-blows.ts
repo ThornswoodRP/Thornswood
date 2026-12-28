@@ -135,9 +135,12 @@
     return true;
   }
 
+  /* A blow with bare hands. A werewolf's claws and a vampire lord's are not. */
+  function fist(by, source) { return source === FISTS && lineOf(by).pieces < RULES.big; }
+
   /* What the blow itself does to the balance of who took it, or of who
      struck it when the block was a perfect one. */
-  function balance(target, by, kind, info, kills) {
+  function balance(target, by, source, kind, info, kills) {
     if (info.spell) { return; }
     if (info.perfect) {
       if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
@@ -149,7 +152,11 @@
       if (beast === 'giant' || beast === 'mammoth') { throwDown(target, by); return; }
       if (beast === 'bear' || (beast === 'troll' && info.power)) { stagger(target, by, '(' + beast + ')'); return; }
     }
+    var perks = g.__thornswoodPerks;
+    // Charge and Iron Fist, the tree's (#9823).
+    if (info.gallop && perks.holds(by, 'charge')) { throwDown(target, by); return; }
     if (info.bash) { stagger(target, by, '(a bash)'); }
+    else if (info.power && fist(by, source) && perks.holds(by, 'ironfist')) { stagger(target, by, '(Iron Fist)'); }
     else if (info.power && Math.random() * RULES.powerOneIn < 1) { stagger(target, by, '(a power attack)'); }
   }
 
@@ -208,9 +215,7 @@
     var kills = lands >= info.health;
 
     if (onPerson && lands > 0) {
-      // A werewolf's claws and a vampire lord's are not fists.
-      var fists = byPerson && source === FISTS && !info.bash && lineOf(by).pieces < RULES.big;
-      ST.last[target] = { by: by, fists: fists, at: now() };
+      ST.last[target] = { by: by, fists: byPerson && !info.bash && fist(by, source), at: now() };
     }
     if (onPerson && byPerson) {
       ST.fights[target] = { with: by, at: now() };
@@ -223,7 +228,7 @@
     }
     if (onPerson && !byPerson && info.blocked) { noteHelp(by, target); }
 
-    balance(target, by, kind, info, kills);
+    balance(target, by, source, kind, info, kills);
     return add;
   }
 
