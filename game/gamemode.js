@@ -108684,7 +108684,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let everybody=true;
     try {
       for(const id of nativeCall('get',0,'onlinePlayers') || []) {
-        try { const s=factionData(nativeCall('getNpcAIState',id)); if(validState(s) && !s.isDead && !s.isDisabled) next.set(id,s); }
+        try {
+          const s=factionData(nativeCall('getNpcAIState',id));
+          if(validState(s) && !s.isDead && !s.isDisabled) {s.isDown=downOf(id);next.set(id,s);}
+        }
         catch(e) { everybody=false;report('NPC observer state unavailable for '+id.toString(16)); }
       }
     } catch(e) { everybody=false;report('NPC observer list unavailable: '+e); }
@@ -108816,9 +108819,24 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell;
   }
+  /*
+    DOWN IS OUT OF THE FIGHT (#10522). A person whose health would reach
+    nothing goes down instead of dying (injury-and-disease.ts, goDown), and
+    the engine keeps them alive at the share that module gives it, so the
+    engine's isDead never names them. The down is the thornswoodDown property
+    that module keeps; warrior maneuvers read it for the same reason (#7705).
+    Until 28 Dec 2026 nothing here did: on Main on 24 Dec two NPCs that put a
+    person down went on swinging at them, 36 blows in 20 seconds, each at the
+    1% a down holds. Nobody has the property until their first down.
+  */
+  function downOf(id) {
+    const d=nativeCall('get',id,'thornswoodDown');
+    return !!(d && d.down);
+  }
   // live: the state just read from the engine, where a person must be connected.
   function lostTarget(a,t,room,live) {
     if(t.isDead) return 'the target died';
+    if(t.isHuman && t.isDown) return 'the target is down';
     if(t.isDisabled) return 'the target is disabled';
     if(live && t.isHuman && !t.isConnected) return 'the target left the game';
     if(t.cellOrWorld!==a.cell) return 'the target left the cell';
@@ -109146,7 +109164,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && hostile(s,h,d)) {target=id;targetState=h;best=d;}
+        if(d<best && !h.isDown && hostile(s,h,d)) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -109182,6 +109200,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
+        if(validState(live) && live.isHuman) live.isDown=downOf(target);
         why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
         if(why) {target=0;targetState=null;}
         else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
