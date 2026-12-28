@@ -107,8 +107,9 @@ async function main() {
   const src = fs.readFileSync(path.join(APP, 'lib', 'pages.js'), 'utf8');
   const md = /const MD_PAGES = \[([^\]]*)\]/.exec(src);
   if (!md) fail('site/lib/pages.js has no MD_PAGES list');
-  // Known Issues is written from the issue board the bot keeps on the box,
-  // which the repository holds no live copy of, so it stays the site's.
+  // Known Issues is written from the issue board the bot keeps on the box, and
+  // an admin changes the Roadmap on the hub. The repository holds no live copy
+  // of either, so both stay the site's, by their place in TO_SITE.
   const routes = (list) => (list.match(/'\/[a-z-]+'/g) || []).map((s) => s.slice(1, -1));
   const age = /const AGE_PAGES = \[([^\]]*)\]/.exec(src);
   if (!age) fail('site/lib/pages.js has no AGE_PAGES list');
@@ -116,7 +117,7 @@ async function main() {
   const toSite = TO_SITE.concat(gated.filter((p) => TO_SITE.indexOf(p) < 0));
   // The gated pages go to the site, above, so they are not copied either.
   const pages = ['/'].concat(routes(md[1]))
-    .filter((p) => p !== '/known' && gated.indexOf(p) < 0);
+    .filter((p) => toSite.indexOf(p) < 0);
 
   const pub = await getJson(LIVE + '/api/public?galleryLimit=0');
   if (pub.why) fail(pub.why);

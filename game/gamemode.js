@@ -5841,9 +5841,11 @@ function clientHexOfDesc() {
   Coming in, what came from a plugin in forgetPlugins is dropped, and so is
   whatever holds it, up to the nearest list: a stock row goes from the
   stock, a line from the stall. A plugin neither loaded nor forgotten throws,
-  naming where. The engine's notes go to the server log.
+  naming where. The engine's notes go to the server log. A stolen item's
+  owner (#9080) is an id the engine keeps too; one from a forgotten plugin
+  is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -14693,6 +14695,17 @@ function kindIsContainer(baseDesc) {
   try { return sp.kindOf(idOf(baseDesc)) === 'CONT'; } catch (e) { return false; }
 }
 
+/*
+  What can be owned and taken (#9080): a container, and an item lying in the
+  world, by its record. A person, an NPC, a door or a plant is not.
+*/
+var OWNED_KINDS = ['CONT', 'ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'LIGH', 'MISC', 'SCRL', 'SLGM', 'WEAP'];
+function ownedKind(baseDesc) {
+  var sp = globalThis.__thornswoodSpoils;
+  if (!sp || !sp.kindOf) { return false; }
+  try { return OWNED_KINDS.indexOf(sp.kindOf(idOf(baseDesc))) >= 0; } catch (e) { return false; }
+}
+
 mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if([0x33fa6,0x846ea,0x846eb].includes(refrId)) {
     if(!casterRefrId)return false;
@@ -14974,6 +14987,19 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       notify(casterRefrId, storageNo);
       say(casterRefrId, storageNo);
       return false;
+    }
+  }
+  /*
+    WHOSE WHAT IS TAKEN HERE IS (#9080). A claimed chest, and every chest
+    and item in a held building, is its holder's (the property block's
+    ownerOfPlace), written on the reference before the engine gives or opens
+    anything, so what is taken is marked stolen exactly when it is not the
+    taker's. null is no claim, and the plugins' owner stands again.
+  */
+  if (prop && prop.ownerOfPlace && ownedKind(baseDesc)) {
+    const owner = prop.ownerOfPlace(refrId);
+    if (mp.get(refrId, 'owner') !== owner) {
+      mp.set(refrId, 'owner', owner);
     }
   }
   /*
@@ -22099,7 +22125,8 @@ log('gamemode loaded:',
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
   picked up off the ground, dropped, and put into a container (cuffs.ts's
-  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()), and
+  every theft of anything, from whom (theft(), #9080). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -22342,6 +22369,39 @@ log('gamemode loaded:',
   }
 
   /*
+    A THEFT (#9080). The engine works out whose an item is when it is taken
+    and keeps the stolen mark on it (fork MpObjectReference::OwnerOfTaken),
+    and says who it was taken from: onTakeItem's 5th argument and
+    onPickUpItem's 6th, 0 when it is no theft. Every theft is a row, of
+    anything, so staff can see who took what from whom. how is 'take' (out
+    of sourceRefrId, a container or a body) or 'pickup' (off the ground).
+    owner is a character's id (a person, then named by profile, name and
+    account) or an NPC or faction of the load order (named by its record).
+    group is the name of the group whose coffer it came out of, which has no
+    owner's id.
+    Not flagged: a theft is a thing that happens in the world, and staff
+    search for it; gold handed over is flagged by gold() as before.
+  */
+  function theft(how, actorId, baseId, count, sourceRefrId, owner, group) {
+    var n = Math.floor(Number(count) || 0);
+    var o = Number(owner) || 0;
+    if (!(n > 0) || (!o && !group) || (how !== 'take' && how !== 'pickup')) { return null; }
+    var from = o ? person(o) : { pid: 0, name: String(group), account: '' };
+    if (!from) { from = { pid: 0, name: descOf(o) || ('0x' + o.toString(16)), account: '' }; }
+    var src = Number(sourceRefrId) || 0;
+    var body = how === 'take' ? person(src) : null;   // a body is a person's
+    var base = '';
+    if (how === 'take' && !body) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = how === 'pickup' ? 'the ground'
+      : body ? 'the body of ' + (body.name || 'somebody')
+      : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
+    var isGold = (Number(baseId) || 0) === GOLD;
+    return add({ kind: 'theft', from: from, to: person(actorId), gold: isGold ? n : 0,
+                 things: isGold ? [] : [{ n: '', desc: descOf(baseId), c: n }],
+                 source: source, where: cellOf(actorId), flagged: false });
+  }
+
+  /*
     Gold or a thing an admin took back out of a character (#6271, the take
     back block), so a search of the person shows it beside what it undid.
     Gold is told by the base id the take back resolved, as every other row
@@ -22441,7 +22501,7 @@ log('gamemode loaded:',
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, theft: theft, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();
@@ -22478,7 +22538,8 @@ log('gamemode loaded:',
   var KINDS = {
     'box-gold': 'Drop box', 'box-left': 'Drop box', fare: 'Fare', post: 'Notice board', letter: 'Letter', haul: 'Haul',
     parcel: 'Parcel', 'parcel-hand': 'Parcel', owed: 'Paid to you', upkeep: 'Upkeep',
-    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture'
+    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture',
+    'ship-load': 'Freight', 'ship-sail': 'Freight'
   };
 
   function goldOf(actorId) {
@@ -29256,26 +29317,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
   }
   /*
-    Whether the world holds a form at this id now, from the engine's own
-    answer (#5036). mp.get reaches WorldState::GetFormAt, which throws
-    exactly "Form with id 0x<id> doesn't exist" for an id it does not hold,
-    and "Form with id 0x<id> is not <type> (actually it is <type>)" for one
-    it holds as another kind of form; ScampServer::Get passes either on
-    word for word. Those two are answers. Any other throw is not one: it is
-    thrown on, so the list is not read this start rather than an id being
-    taken for nobody's.
+    Whether the world holds a form of any kind at this id now (#5036), as
+    the engine says it (hasForm), with no error in the server's log for an
+    id nobody holds (#10195). A throw is no answer: it is thrown on, so the
+    list is not read this start rather than an id being taken for nobody's.
   */
-  function formHeld(n) {
-    var gone = "Form with id 0x" + n.toString(16) + " doesn't exist";
-    var other = 'Form with id 0x' + n.toString(16) + ' is not ';
-    try { mp.get(n, 'profileId'); return true; }
-    catch (e) {
-      var said = String((e && e.message) || e);
-      if (said === gone) { return false; }
-      if (said.indexOf(other) === 0) { return true; }
-      throw e;
-    }
-  }
+  function formHeld(n) { return mp.hasForm(n); }
 
   // The list's shape, field by field. A profile that is not a whole number
   // above 0, an actor that is not a runtime form id (isFormId), or a done mark
@@ -31689,9 +31736,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
   Patrick, 18 Oct 2026 (#2695): staff change the company's terms on an
   in-game staff panel where staff confirm a proposal; the Trading Company
-  role charters a ship hold by default; there is no freight fee by default,
-  with a ledger fee as a setting; and the haul fee stays apart from the
-  notice board's job fee.
+  role charters a ship hold by default; there is no freight fee by default;
+  and the haul fee stays apart from the notice board's job fee. The freight
+  is a staff setting, and on 22 Dec 2026 (#4627) Patrick put it at three
+  points, its gold leaving the server: see FREIGHT in game/trading-company.js.
 
   THE TERMS are game/data/trading-company.json, and the arithmetic that reads
   them is game/trading-company.js (its own header says what each term is).
@@ -31717,14 +31765,16 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     haulFee()        gold a haul costs to post, on top of its pay
     stampHaul(n)     a copy of haul n with the cut it was posted under on it
     haulCut(n)       the company's cut of haul n's pay, by its stamp
-    saleCuts(price)  a sale out of the world: worker, gone and seller
+    saleCuts(price)  a sale out of the world: worker, gone (its freight in
+                     it) and seller, or why the seller's share cannot pay
+                     the freight
     mayCharter(who)  game/trading-company.js mayCharter(who, terms) over the
                      terms in force (#511, #2700 builds on it)
-    freightFor()     { gold, to } for one load into a ship hold
+    freightFor()     the freight on one load, in gold
   The property block posts and pays hauls by these, the trade block splits a
   sale by them, and the trade ship dock asks mayCharter before every load
-  and sail (#2700). Nothing calls freightFor yet, so no freight is charged
-  on a load.
+  and sail (#2700) and takes freightFor from the loader on a load, and from
+  the charterer for each load aboard on a sail (#4627).
 
   THE STAFF CARD ON THE OFFICE PAGE OF K, the same way as #2685's world
   card: the server proposes, staff confirm, and nothing is typed. Staff see
@@ -31751,7 +31801,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   // ==== TRADING_COMPANY ====
   /* Built by scripts\dev\Build-TradingCompanyGamemode.js out of game\data\trading-company.json
      and game\trading-company.js. Do not hand edit: change those two and run it again. */
-  var COMPANY_TERMS = {"v":1,"haulFee":30,"haulCutPercent":10,"haulCutFrom":10,"saleWorkerPercent":10,"saleGonePercent":10,"saleCutFrom":10,"charter":"company","freightPerLoad":0,"freightTo":"ledger"};
+  var COMPANY_TERMS = {"v":1,"haulFee":30,"haulCutPercent":10,"haulCutFrom":10,"saleWorkerPercent":10,"saleGonePercent":10,"saleCutFrom":10,"charter":"company","freightPerLoad":0};
   var LIB = (function () {
   var module = { exports: {} };
 'use strict';
@@ -31766,9 +31816,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   globalThis.__thornswoodCompany (game/gamemode/company-terms.ts): the property
   block posts and pays hauls by it, the trade block splits sales out of the
   world by it, and the trade ship dock asks mayCharter before every load and
-  sail (#2700). Nothing calls freightFor yet, so no freight is charged on a
-  load. The design and Patrick's questions are on #512
-  (issuecomment-6245906394).
+  sail (#2700) and charges freightFor on both. The design and Patrick's
+  questions are on #512 (issuecomment-6245906394).
 
   THE TERMS are one object, kept in game/data/trading-company.json:
 
@@ -31779,8 +31828,16 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     saleGonePercent    on a sale out of the world, the percent that leaves the server
     saleCutFrom        a price under this takes neither cut
     charter            who may charter a trade ship hold (#511): 'company', 'anyone' or 'staff'
-    freightPerLoad     gold one load into a ship hold costs; 0 is no freight
-    freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
+    freightPerLoad     the freight on one load, in gold; 0 is no freight
+
+  FREIGHT (Patrick, 22 Dec 2026, #4627, dec_fUqqvE_DRcuNrvpqZzrMVQ). One
+  load's freight is charged at three points, each time from the person named:
+  on a sale out of the world, from the seller's share (saleCuts); on each load
+  put into a ship's hold, from the loader; and when a ship sails, from its
+  charterer, once for each load aboard (the trade ship dock, through
+  freightFor). The gold leaves the server, a coin sink (22 Oct, #512), so it
+  is nobody's income. A sale whose seller's share is less than the freight is
+  refused, never cut to fit: saleCuts says why.
 
   The file's numbers are today's numbers in gamemode.js, and
   game/tests/test-512-trading-company.js fails the day the two differ.
@@ -31805,9 +31862,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 */
 
 var KEYS = ['v', 'haulFee', 'haulCutPercent', 'haulCutFrom', 'saleWorkerPercent', 'saleGonePercent',
-            'saleCutFrom', 'charter', 'freightPerLoad', 'freightTo'];
+            'saleCutFrom', 'charter', 'freightPerLoad'];
 var CHARTER = ['company', 'anyone', 'staff'];
-var FREIGHT_TO = ['ledger', 'gone'];
 var MAX_GOLD = 100000;
 
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -31840,7 +31896,6 @@ function checkTerms(t) {
     why.push('The two sale cuts come to more than the price.');
   }
   if (CHARTER.indexOf(t.charter) < 0) { why.push('charter must be one of ' + CHARTER.join(', ') + '.'); }
-  if (FREIGHT_TO.indexOf(t.freightTo) < 0) { why.push('freightTo must be one of ' + FREIGHT_TO.join(', ') + '.'); }
   return why;
 }
 
@@ -31880,13 +31935,22 @@ function haulCut(haul, terms) {
   return p < c.from ? 0 : Math.floor(p * c.percent / 100);
 }
 
-/** A sale out of the world: the worker's cut, the cut that leaves, and the seller's rest. */
+/*
+  A sale out of the world: the worker's cut, the gold that leaves, and the
+  seller's rest. gone is the sale's cut that leaves plus its freight (freight,
+  taken from the seller's share); a price under saleCutFrom takes no cut, and
+  still its freight. When the seller's share is less than the freight there
+  is no sale: why says so, and the other numbers are left out.
+*/
 function saleCuts(price, terms) {
   must(terms);
-  var p = whole(price);
-  if (p < terms.saleCutFrom) { return { price: p, worker: 0, gone: 0, seller: p }; }
-  var w = Math.floor(p * terms.saleWorkerPercent / 100), g = Math.floor(p * terms.saleGonePercent / 100);
-  return { price: p, worker: w, gone: g, seller: p - w - g };
+  var p = whole(price), f = terms.freightPerLoad;
+  var w = p < terms.saleCutFrom ? 0 : Math.floor(p * terms.saleWorkerPercent / 100);
+  var g = p < terms.saleCutFrom ? 0 : Math.floor(p * terms.saleGonePercent / 100);
+  if (p - w - g < f) {
+    return { price: p, freight: f, why: 'The company\'s freight on a sale out of Skyrim is ' + f + ' gold, more than the seller\'s share of ' + (p - w - g) + ' at this price.' };
+  }
+  return { price: p, worker: w, gone: g + f, seller: p - w - g - f };
 }
 
 /*
@@ -31903,10 +31967,10 @@ function mayCharter(who, terms) {
   return w.company === true || w.staff === true;
 }
 
-/** What one load into a ship hold costs, and where the gold goes. */
+/** The freight on one load, in gold. It leaves the server. */
 function freightFor(terms) {
   must(terms);
-  return { gold: terms.freightPerLoad, to: terms.freightTo };
+  return terms.freightPerLoad;
 }
 
 /*
@@ -31944,7 +32008,7 @@ function adoptTerms(state, proposal, at) {
 }
 
 module.exports = {
-  KEYS: KEYS, CHARTER: CHARTER, FREIGHT_TO: FREIGHT_TO,
+  KEYS: KEYS, CHARTER: CHARTER,
   checkTerms: checkTerms, loadTerms: loadTerms, stampHaul: stampHaul, cutOf: cutOf, haulCut: haulCut,
   saleCuts: saleCuts, mayCharter: mayCharter, freightFor: freightFor,
   proposeTerms: proposeTerms, adoptTerms: adoptTerms
@@ -31965,8 +32029,7 @@ module.exports = {
     { key: 'saleGonePercent', label: 'The part of a sale that leaves Skyrim', kind: 'percent' },
     { key: 'saleCutFrom', label: 'No sale cuts on a price under', kind: 'gold' },
     { key: 'charter', label: 'Who charters a ship hold', kind: 'choice', choices: LIB.CHARTER },
-    { key: 'freightPerLoad', label: 'Freight for one load into a ship hold (0 is none)', kind: 'gold' },
-    { key: 'freightTo', label: 'Where freight goes', kind: 'choice', choices: LIB.FREIGHT_TO }
+    { key: 'freightPerLoad', label: 'Freight per load: on a sale out of Skyrim, a load into a ship hold, and each load aboard a ship that sails (0 is none)', kind: 'gold' }
   ];
 
   function clog() {
@@ -32581,8 +32644,9 @@ module.exports = {
     try {
       var decoded = packIds(mp, [entry], 'in', 'property register')[0];
       if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       var complete = PACK_ID_KEYS.every(function (key) {
-        return entry[key] === undefined || decoded[key] !== undefined;
+        return key === 'owner' || entry[key] === undefined || decoded[key] !== undefined;
       });
       return complete ? decoded : null;
     } catch (e) { /* A missing plugin means this entry stays in the register. */ }
@@ -43829,6 +43893,46 @@ module.exports = {
   }
 
   /*
+    WHOSE WHAT LIES HERE IS (#9080). Patrick, 13 Dec 2026: "sometimes Items
+    are listed wrongly as stolen or not listed as stolen". The engine marks
+    an item stolen when it is taken from somebody, and asks the reference
+    whose it is (fork MpObjectReference::OwnerOfThis): who the gamemode says,
+    else the owner the plugins write on the reference or its room. The
+    plugins know nothing of claims, so a held house's own chests were its
+    old NPC owner's, and taking from them stole from somebody who is not
+    there. This says who it is: the holder of storage claimed at the chest,
+    else the holder of the building the reference is in, as the character
+    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    plugins' owner stands. A press on a container or an item asks it, and
+    onActivate writes the answer on the reference before anything is taken
+    (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
+    anybody else who takes it steals it from them. What a person dropped is
+    theirs wherever it lies: the engine asks that before this.
+
+    A group's coffer is 0, nobody's own: its members put in and take out by
+    their role, so neither the house's holder nor whoever put a thing in is
+    robbed by one of them. Somebody the group does not let at its storage is
+    a thief there, and the office block says so (robbed).
+  */
+  function characterOf(profileId) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId) || 0) || []; } catch (e) { actors = []; }
+    return actors.length ? (Number(actors[0]) >>> 0) || null : null;
+  }
+
+  function ownerOfPlace(refrId) {
+    var desc = containerDesc(refrId);
+    if (desc && cofferOf(desc)) { return 0; }
+    var held = desc && Object.prototype.hasOwnProperty.call(storage, desc) ? storageHolder(desc) : null;
+    if (!held) {
+      var cell = '';
+      try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      held = cell ? holderOf(cell) : null;
+    }
+    return held ? characterOf(held.by) : null;
+  }
+
+  /*
     GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
     asks twice and sends /giveup property <building>, /giveup farm or
     /giveup storage <container>. Only what this character holds is theirs
@@ -44780,7 +44884,7 @@ module.exports = {
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
-    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.
@@ -55339,6 +55443,12 @@ const module = { exports: {} };
   back your own where you loaded it, is not a charter. With no company rule
   running, nobody charters, and the panel says why.
 
+  FREIGHT (Patrick, 22 Dec 2026, #4627). A load into a hold pays the company's
+  freight from the loader, and a sail pays it from the charterer once for each
+  load aboard; the gold leaves the server. The view says what each costs
+  (freight, and each route's freight); the trade ships block of gamemode.js
+  takes it out of the pack.
+
   TAKING (Patrick, 22 Oct 2026, 12:28 AM, #511: A). Anyone who opens a docked
   hold sees what is aboard and can take from it. The manifest writes it as
   taken, with their character, and staff see it in their panel (takenOf).
@@ -55668,6 +55778,7 @@ function staffView(cargo, reg, draft, crate, names) {
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
     now       the time
+    freight   the Trading Company's freight on one load, in gold (#4627)
   Everything aboard a docked hold is shown to whoever opened it, because
   anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
@@ -55678,6 +55789,7 @@ function dockView(input) {
   if (!port) { return { open: false }; }
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
+  var freight = Number.isSafeInteger(input.freight) && input.freight > 0 ? input.freight : 0;
   var itemName = input.itemName || function () { return 'Goods'; };
   var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
@@ -55719,7 +55831,7 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length, freight: freight * lines.length };
       }) : []
     });
   });
@@ -55728,6 +55840,7 @@ function dockView(input) {
     port: { key: port.key, name: port.name },
     holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
+    freight: freight,
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],
@@ -56130,8 +56243,29 @@ return module.exports;
     try { loadPacks.settle(); } catch (e) { slog('settling loads:', (e && e.message) || e); }
   }, 1000);
 
-  /* n of that stack out of a pack list, every other field kept: { entries, taken } or the refusal. */
-  function loadCut(base, mark, n) {
+  /*
+    fee gold out of one stack of a pack list, in place: '' or the refusal.
+    The gold is in no row's taken, so it goes nowhere: freight leaves the
+    server (Patrick, 22 Dec 2026, #4627).
+  */
+  function feeOut(entries, fee) {
+    if (!fee) { return ''; }
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && TRADE_DOCK.isCoin(e.baseId) && (Number(e.count) || 0) >= fee) {
+        e.count -= fee;
+        if (e.count <= 0) { entries.splice(i, 1); }
+        return '';
+      }
+    }
+    return 'The freight is ' + fee + ' gold, and you do not carry that much. Nothing was taken.';
+  }
+  /*
+    n of that stack out of a pack list, every other field kept, and fee gold
+    of freight with it in the same pack write: { entries, taken } or the
+    refusal. taken is the stack alone.
+  */
+  function loadCut(base, mark, n, fee) {
     return function (entries) {
       var at = stackAt(entries, mark, n);
       if (at < 0) { return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was taken.' : 'You do not carry that many.'; }
@@ -56140,19 +56274,32 @@ return module.exports;
       piece.count = n;
       entries[at].count -= n;
       if (entries[at].count <= 0) { entries.splice(at, 1); }
+      var short = feeOut(entries, fee);
+      if (short) { return short; }
       return { entries: entries, taken: [piece] };
+    };
+  }
+  /* fee gold of freight out of a pack list, and nothing else: { entries, taken } or the refusal. */
+  function freightCut(fee) {
+    return function (entries) {
+      var short = feeOut(entries, fee);
+      return short || { entries: entries, taken: [] };
     };
   }
   /*
     A load out of a pack, for kind ('ship-load' or 'cart-load') onto hold:
     { why } when nothing was taken, or { line }. Coin and quest items are
-    refused before the pack is read.
+    refused before the pack is read. fee is the freight in gold, taken in the
+    same pack write (a ship's load, #4627); a cart's load has none.
   */
-  function loadOut(kind, actorId, hold, base, mark, n, by, forWho) {
+  function loadOut(kind, actorId, hold, base, mark, n, by, forWho, fee) {
     if (questItemBlocked(base)) { return { why: 'Quest items stay with their assigned work.' }; }
     if (TRADE_DOCK.isCoin(base)) { return { why: 'Coin is not cargo.' }; }
     if (!Object.prototype.hasOwnProperty.call(loadLanders, kind)) { return { why: 'Loading is not running on this server. Nothing was taken.' }; }
-    var r = loadPacks.begin(actorId, loadCut(base, mark, n), kind, { hold: hold, by: by, for: forWho });
+    var due = Number.isSafeInteger(fee) && fee > 0 ? fee : 0;
+    var data = { hold: hold, by: by, for: forWho };
+    if (due) { data.freight = due; }
+    var r = loadPacks.begin(actorId, loadCut(base, mark, n, due), kind, data);
     if (r.why) { return r; }
     return { line: r.line || 'It goes aboard once your pack is saved, in a moment.' };
   }
@@ -56165,8 +56312,10 @@ return module.exports;
   var unavailableLoads = new Set();
   /* What a lander does with a load that landed: put it aboard under its marker's receipt, once. */
   function landAboard(row, landed, receipts, load) {
+    var freight = row.data && Number.isSafeInteger(row.data.freight) && row.data.freight > 0 ? row.data.freight : 0;
     if (!landed) {
-      return 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
+      return freight ? 'Your pack was not saved without the goods and the freight, so both are still in your pack and nothing went aboard.'
+        : 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
     }
     var r = 'pack:' + row.marker;
     if (receipts() && receipts()[r] === true) { return ''; }
@@ -56176,8 +56325,9 @@ return module.exports;
       piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
       // The inventory decoder can keep a base item while dropping its
       // poison or enchantment. A paid debit must keep the whole stack.
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       if (!piece || PACK_ID_KEYS.some(function (k) {
-        return row.taken[0][k] !== undefined && piece[k] === undefined;
+        return k !== 'owner' && row.taken[0][k] !== undefined && piece[k] === undefined;
       })) {
         throw new Error('the complete item in the debit is unavailable in this load order');
       }
@@ -56191,7 +56341,7 @@ return module.exports;
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.';
+    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.' + (freight ? ' The freight was ' + freight + ' gold.' : '');
   }
 
   g.__thornswoodCargoHands = {
@@ -56222,6 +56372,50 @@ return module.exports;
     loadLanders['ship-load'] = function (row, landed) {
       return landAboard(row, landed, function () { return reg.state.receipts; }, act('load'));
     };
+
+    /*
+      A SAIL THAT PAYS FREIGHT (#4627): the charterer pays the freight for
+      each load aboard when the ship sails. The freight comes out of the pack
+      through packFirst like a load, and the ship leaves once the engine says
+      the pack was saved without it; a pack that was not keeps its gold, and
+      the ship stays. While the sail waits nothing is loaded onto that ship
+      and it is not sailed again. A voyage that cannot be made by then (staff
+      took the route away) keeps the paid row, said once, and the ship sails
+      as soon as there is a route again. A ship already at sea on that voyage
+      since the sail was asked is this sail, landed before its row could be
+      crossed off.
+    */
+    var sailsHeld = new Set();
+    loadLanders['ship-sail'] = function (row, landed) {
+      var d = row.data || {};
+      if (!landed) { return 'Your pack was not saved without the freight, so it is still in your pack and the ship did not sail.'; }
+      var h = reg.state.holds[d.hold];
+      if (h && h.sailing && h.sailing.to === d.to && h.sailing.at >= row.at) { return ''; }
+      try {
+        if (!h || h.sailing) { throw new Error('the ship is not docked'); }
+        var t = TRADE_DOCK.voyage(reg.routes, h.port, d.to, Date.now());
+        act('depart')(d.hold, d.to, t.at, t.arriveAt);
+      } catch (e) {
+        if (!sailsHeld.has(row.marker)) {
+          sailsHeld.add(row.marker);
+          slog('a sail whose freight is paid could not leave', d.hold + ':', (e && e.message) || e);
+        }
+        return null;
+      }
+      sailsHeld.delete(row.marker);
+      return 'The ship has sailed. The freight was ' + d.freight + ' gold for ' + d.loads + ' load(s) aboard.';
+    };
+
+    /* The freight on one load in gold, or -1 when the company's terms cannot say (#4627). */
+    function freight() {
+      var c = g.__thornswoodCompany;
+      if (!c || typeof c.freightFor !== 'function') { return -1; }
+      try {
+        var f = c.freightFor();
+        return Number.isSafeInteger(f) && f >= 0 ? f : -1;
+      } catch (e) { return -1; }
+    }
+    var NO_FREIGHT = 'The Trading Company\'s freight could not be read, so nobody can load or sail a ship until staff put its terms right.';
 
     /*
       THE DOCK, THE STAFF PANEL AND THE CLOCK (#2700). game\trade-ship-dock.js
@@ -56319,7 +56513,8 @@ return module.exports;
       var me = partyOf(actorId);
       var v = TRADE_DOCK.dockView({
         reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: hook('__thornswoodIsStaff', profileId),
-        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now()
+        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now(),
+        freight: freight()
       });
       v.note = said || '';
       return push(actorId, v);
@@ -56460,11 +56655,22 @@ return module.exports;
       if (!h || h.sailing || h.port !== port) { throw new Error('That ship is not at this dock.'); }
       var c = charter(profileId);
       if (!c.may) { throw new Error(c.why); }
+      if (loadsWaiting('ship-sail', w.hold)) { throw new Error('The ship sails as soon as its freight is paid, in a moment.'); }
+      var fee = freight();
+      if (fee < 0) { throw new Error(NO_FREIGHT); }
       if (w.verb === 'sail') {
         if (loadsWaiting('ship-load', w.hold)) { throw new Error('Something is still being loaded. It sails once that is aboard.'); }
         var t = TRADE_DOCK.voyage(reg.routes, port, w.to, Date.now());
-        act('depart')(w.hold, w.to, t.at, t.arriveAt);
-        return 'The ship has sailed.';
+        // The charterer pays the freight for each load aboard (#4627).
+        var loads = reg.ships.aboard(reg.state, w.hold).length;
+        if (!fee || !loads) {
+          act('depart')(w.hold, w.to, t.at, t.arriveAt);
+          return 'The ship has sailed.';
+        }
+        var paid = loadPacks.begin(actorId, freightCut(fee * loads), 'ship-sail',
+                                   { hold: w.hold, to: w.to, loads: loads, freight: fee * loads });
+        if (paid.why) { throw new Error(paid.why); }
+        return paid.line || 'The ship sails once your pack is saved without the freight, in a moment.';
       }
       // load: coin, a full hold and the recipient are refused before the pack is touched.
       if (TRADE_DOCK.isCoin(w.base)) { throw new Error('Coin is not cargo.'); }
@@ -56473,7 +56679,7 @@ return module.exports;
       people(actorId).forEach(function (p) { if (p.actor === w.forActor) { to = { actor: p.actor, profile: p.profile }; } });
       if (!to) { throw new Error('Who it is for has to be here, in the world.'); }
       if (loadsWaiting('ship-load', w.hold) + reg.ships.used(reg.state, w.hold) >= reg.ships.MAX_LINES) { throw new Error('The hold is full.'); }
-      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to);
+      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to, fee);
       if (took.why) { throw new Error(took.why); }
       return took.line;
     }
@@ -69575,6 +69781,18 @@ function thornswoodOffice(env) {
     else { note(key, 'Gold missing', '', 0, -count); }
     refresh(key);
   }
+  /*
+    A member at an unlocked coffer may take goods. refuseTake has already
+    refused gold if their role lacks Gold. After a break-in, check the right
+    for the item taken: Storage never grants Gold or the other way round.
+  */
+  function robbed(refrId, actorId, baseId) {
+    var key = chestKey(refrId);
+    if (!key) { return ''; }
+    var pid = env.pidOf(actorId);
+    if (inGroup(key, pid) && !forced[rowOf(key).coffer.desc]) { return ''; }
+    return can(key, pid, Number(baseId) === GOLD ? 'Gold' : 'Storage') ? '' : nameOf(key);
+  }
   function lockOpened(refrId, how) {
     var key = chestKey(refrId);
     if (key && String(how) === 'lockpick') { forced[rowOf(key).coffer.desc] = true; }
@@ -69925,7 +70143,7 @@ function thornswoodOffice(env) {
 
   return {
     provide: provide, nameOf: nameOf, command: command, sayTo: sayTo, view: view, refresh: refresh, forget: forget, release: release,
-    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, robbed: robbed, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }
@@ -75397,13 +75615,13 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   undefined and true let it through, false refuses it (except in the Papyrus
   family, where it refuses nothing), and a throw is logged and lets it
   through. So a handler with no opinion returns nothing at all.
-  Fifteen events have a fixed name, and they come first. Two families build
+  Some events have a fixed name, and they come first. Two families build
   their name when they fire: the Papyrus family, onPapyrusEvent:<Name>, which
   is the one that hears hits and spells and has its own heading below, and
   custom events, whose name is whatever the client sent (CUSTOM EVENTS AND
   PACKETS).
 
-  THE FIFTEEN WITH A FIXED NAME.
+  THE ONES WITH A FIXED NAME.
 
     onActivate    Pressing E on anything. mp.onActivate refuses on named paths
                   only: a bench that is not theirs, a locked door whose client
@@ -75461,6 +75679,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   EffectBanishEvent, #9919): the creature, who cast it and
                   the effect. It cannot refuse; mp.onEffectBanish in the
                   summons block sends the creature away.
+    onLockOpened  A lock the server keeps, opened by its key, a lockpick or a
+                  spell (fork LockOpenedEvent, #9062), once it is open for
+                  everybody: the thing, who opened it, and "key", "lockpick"
+                  or "spell". It cannot refuse; mp.onLockOpened in the
+                  property block hears it.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -75524,7 +75747,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the sixteen above are fired, under
+  PapyrusEventEvent and fires it the way the ones above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -75567,6 +75790,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     OnInit, OnCellLoad, OnLoad
                   A reference the first time a person comes near it: (the
                   reference).
+    OnCellAttach  A reference when a person comes near it and nobody was: (the
+                  reference). Sent each time, not the first time only.
+    OnCellDetach  The same reference once the last person near it is gone:
+                  (the reference).
+    OnDying, OnDeath
+                  An actor dying, and then dead
+                  (MpActor::SendDeathToScripts, #9953): (the actor, who did
+                  it or null). mp.onDying and mp.onDeath above are the
+                  gamemode's own events, and neither of these is one of them.
     OnUpdate      A form's registered update coming due: (the form).
     OnContainerChanged
                   A placed item moving from one holder to another, or out of
@@ -75730,7 +75962,37 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
+/*
+  A THEFT (#9080), said in thornswood.log and the gold and trade log. The
+  engine works out whose an item is when it is taken (fork
+  MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
+  when it is no theft. The item keeps the stolen mark in the taker's pack.
+  A group's coffer has no one owner for the engine to name, so the office
+  block says when it is the group that is robbed.
+*/
+function auditOwner(owner) {
+  var id = Number(owner) || 0;
+  if (auditProfile(id)) { return auditPerson(id); }
+  var desc = '';
+  try { desc = String(mp.getDescFromId(id) || ''); } catch (e) { desc = ''; }
+  return desc || '0x' + id.toString(16);
+}
+
+function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
+  var officeTheft = globalThis.__thornswoodOffice;
+  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId, baseId) : '';
+  if (!(Number(owner) > 0) && !group) { return; }
+  log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
+      'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),
+      'in', auditCell(actorId));
+  var ledgerTheft = globalThis.__thornswoodLedger;
+  if (ledgerTheft && typeof ledgerTheft.theft === 'function') {
+    try { ledgerTheft.theft(how, actorId, baseId, count, sourceRefrId, owner, group); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a theft: ' + String((e && e.message) || e)); }
+  }
+}
+
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -75772,6 +76034,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     try { ledgerTake.gold('take', actorId, baseId, count, sourceRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a take: ' + String((e && e.message) || e)); }
   }
+  noteTheft('take', actorId, baseId, count, sourceRefrId, owner);
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
@@ -75819,20 +76082,22 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
   PickUpItemEvent) says what a pickup gave and to whom, once it is in the
   pack: (the reference picked up, who took it, what, how many, the character
-  who dropped it there or 0). onActivate, raised before, has no item or
+  who dropped it there or 0, and who it was stolen from or 0, #9080).
+  onActivate, raised before, has no item or
   count, so until it gold picked up off the ground never reached the gold
   and trade log. It reports and cannot refuse: the items are already given,
   so this never answers false, and a pickup is refused at onActivate. Not in
   guard()'s ACTS_AS for the same reason: a session still waiting on its
   join pass is refused the activation, so it never gets here.
 */
-mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy, owner) {
   // Gold into the gold and trade log (#6270), as a take from the ground.
   var ledgerPick = globalThis.__thornswoodLedger;
   if (ledgerPick && typeof ledgerPick.gold === 'function') {
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  noteTheft('pickup', actorId, baseId, count, refrId, owner);
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
@@ -76490,7 +76755,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     when they are missing, as the engine reads them.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -77727,7 +77994,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     the same extra.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -92548,6 +92817,17 @@ module.exports = {
     return { price: cuts.price, worker: cuts.worker, gone: cuts.gone, seller: cuts.seller };
   }
 
+  // Why there is no sale at this price: the seller's share cannot pay the
+  // company's freight (#4627), or '' when that is not the reason.
+  function saleShort(t) {
+    var pr = g.__thornswoodProperty;
+    var price = t.sale === t.a ? t.goldA : t.goldB;
+    if (!(price > 0) || !pr || typeof pr.saleCuts !== 'function') { return ''; }
+    var cuts = null;
+    try { cuts = pr.saleCuts(price); } catch (e) { return ''; }
+    return cuts && typeof cuts.why === 'string' ? cuts.why : '';
+  }
+
   function sameSaleCuts(a, b) {
     return !!a && !!b && a.price === b.price && a.worker === b.worker && a.gone === b.gone && a.seller === b.seller;
   }
@@ -92577,7 +92857,7 @@ module.exports = {
         unconfirm(t, cuts); push(t);
         if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return seenBy(actorId, t.sale) + ' has put up no gold for it.'; }
         return cuts ? 'The company payout changed. Read the trade and press Agree again.'
-          : 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.';
+          : (saleShort(t) || 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.');
       }
     }
     if (okOf(t, actorId)) { return 'You have already agreed.'; }
@@ -92705,7 +92985,7 @@ module.exports = {
     var cuts = currentSaleCuts(t);
     if (!cuts || !sameSaleCuts(cuts, t.saleCuts)) {
       unconfirm(t, cuts); push(t);
-      return 'The company payout changed or is unavailable. Read the trade and press Agree again.';
+      return saleShort(t) || 'The company payout changed or is unavailable. Read the trade and press Agree again.';
     }
     var cost = cuts.price - cuts.worker;
     if (!saleById(seller, worker, things, cuts.seller, cost)) {
@@ -92857,7 +93137,9 @@ module.exports = {
     Being worn belongs to whoever wears it, so a piece arrives not worn.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
 
   /* One stack to the engine: the same base and extra, worn the same way. */
   function sameStack(a, b) {
@@ -101532,19 +101814,15 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   // A trader's own copy, asked of the world. The guild's history names every
   // trader it ever had, and one it no longer places is switched off in the
-  // plugins, so the engine never makes them and says so in its own words
-  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
-  // have no copy to let go: only prepareState and commitState write one, onto
+  // plugins, so the engine never makes them. hasForm says which those are; a
+  // get for one throws, and every throw is an error in the server's log, 197
+  // of them at each deletion until #10195. They have no copy to let go: only
+  // prepareState and commitState write one, onto
   // an active trader in the world, and a trader who comes back is given the
-  // ledger's by prepareState before anybody trades with them (#9884). Any
-  // other refusal is thrown on, and stops the part.
+  // ledger's by prepareState before anybody trades with them (#9884). A
+  // refusal of either call is thrown on, and stops the part.
   function worldCopy(id) {
-    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
-    try {return {inWorld:true,copy:api.get(id,property)};}
-    catch(error) {
-      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
-      throw error;
-    }
+    return api.hasForm(id) ? {inWorld:true,copy:api.get(id,property)} : {inWorld:false,copy:undefined};
   }
   function release(who) {
     return mutate(()=>{

@@ -61,6 +61,7 @@ require('./lib/feed');
 require('./lib/public');
 require('./lib/game');
 require('./lib/store');
+require('./lib/roadmap');
 require('./lib/news');
 require('./lib/budgets');
 require('./lib/limits');

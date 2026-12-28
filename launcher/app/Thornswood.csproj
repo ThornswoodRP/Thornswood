@@ -37,8 +37,8 @@
     <Copyright>Thornswood</Copyright>
     <AssemblyTitle>Thornswood</AssemblyTitle>
     <Description>Thornswood launcher</Description>
-    <!-- The number comes from the build (LauncherVersion.ps1, #5227):
-         Build-Launcher.ps1 passes -p:Version. A bare build is 0.0.0. -->
+    <!-- The release supplies the package version to Build-Launcher.ps1,
+         which passes -p:Version. An unnumbered build is 0.0.0. -->
     <Version Condition="'$(Version)' == ''">0.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Turns on the trim and native-code analyzers in every build, so code

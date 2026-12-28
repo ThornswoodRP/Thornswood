@@ -100,22 +100,20 @@ the run, the run fails and names it.
 
 ## Only when asked
 
-On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Install`, run once from
-`C:\Thornswood-Repo` as the person signed in, makes a task that looks every
-five minutes. A look starts a run only when somebody asked for one with
-`-Now`, since the game starts on One only after Patrick's tick for that run
-(his answer A on q-one-standing-rule, 21 Dec). Until 22 Dec it also started
-one by itself after each Dev release; with nothing asked, a look now stops
-without reading GitHub or writing a line. An asked-for run is made from the
-newest successful Dev Deployment's own commit, when no launcher or game is
-open, the PC is not on the lock screen and no run of its own is going;
-otherwise watch.log says why not and the next look tries again. The task
-runs the script from `worktrees\real-client-watcher`, which `-Install` makes
-and each look moves to origin/main first, so it never runs a stale copy from
-the shared clone. `-Uninstall` takes the task and that worktree off. To ask
-for a run, run
-`pwsh worktrees\real-client-watcher\scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
-from the clone and keep off the keyboard and mouse while it runs.
+On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Now` starts a run, and only
+that does: the game starts on One only after Patrick's tick for that run (his
+answer A on q-one-standing-rule, 21 Dec). The run is made from the newest
+successful Dev Deployment's own commit, when no launcher or game is open, the
+PC is not on the lock screen and no run of its own is going; otherwise it says
+which of these is not so and stops. From inside the Claude app, `-Now` makes a
+task with no times of its own and starts it, because a run has to be outside
+any app; the task runs the script from `worktrees\real-client-watcher`, put at
+origin/main first, and is taken off when the run ends. Until 26 Dec that task
+stayed on and looked every five minutes, opening a window each time (#10248).
+To ask for a run, run
+`pwsh scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
+from a worktree at origin/main and keep off the keyboard and mouse while it
+runs. `temp\real-client\watch.log` says how it went.
 
 ## How a step is written
 
