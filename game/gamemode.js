@@ -63660,6 +63660,17 @@ function costOf(price, n) {
   return c <= MAX_COUNT ? { goods: { base: price.goods.base, count: c, name: price.goods.name } } : null;
 }
 
+/*
+  A price as a short key, the way a buy line carries the price the buyer was
+  shown (#10652): g and the gold for a gold price, or the goods' form in hex,
+  x and the count for a goods price. A sale is made only at that price, so a
+  price changed between the look and the press is refused, never charged.
+*/
+function priceKey(price) {
+  if (price.gold) { return 'g' + price.gold; }
+  return (price.goods.base >>> 0).toString(16) + 'x' + price.goods.count;
+}
+
 function priceWords(price) {
   if (price.gold) { return price.gold + ' gold'; }
   return price.goods.count + ' ' + price.goods.name;
@@ -63886,12 +63897,19 @@ function takeBack(state, id, who, n, count) {
   return { piece: off.piece, line: off.line };
 }
 
-/* A sale off the stall: the piece and what it costs. The block checks the keeper is there before it asks. */
-function sell(state, id, n, count) {
+/*
+  A sale off the stall: the piece and what it costs. The block checks the
+  keeper is there before it asks. seen is the price key the buyer was shown
+  (priceKey above); a line whose price is not that any more is not sold.
+*/
+function sell(state, id, n, count, seen) {
   var r = rec(state, id);
   if (!r || !r.keeper) { throw new Error('Nobody keeps this stall.'); }
   var at = lineOf(r, n);
   if (at < 0) { throw new Error('That is not on the stall any more.'); }
+  if (priceKey(r.lines[at].price) !== String(seen)) {
+    throw new Error('The price is ' + priceWords(r.lines[at].price) + ' now. Check it before you buy.');
+  }
   var cost = costOf(r.lines[at].price, count);
   if (!cost) { throw new Error('That is more than can be paid at once.'); }
   var off = takeOff(state, id, n, count);
@@ -64035,7 +64053,7 @@ function countsOf(state) {
     /stall lay <base> <mark> <count> goods <base> <n>   at n of those a piece
     /stall price <line,line,...> gold <n> | goods <base> <n>
     /stall back <line> <count>                  Take back
-    /stall buy <line> <count>                   Buy
+    /stall buy <line> <count> <price key>       Buy, at the price shown
     /stall find <words ...>                     what a goods price can name
     /stall letgo                                Let the stall go
     /stall end                                  a steward or staff: End this claim
@@ -64083,7 +64101,13 @@ function parse(parts) {
   }
   if (verb === 'back' || verb === 'buy') {
     var b = { verb: verb, line: n(p[2]), count: n(p[3]) };
-    return whole(b.line) && whole(b.count) ? b : { why: 'Say how many.' };
+    if (!whole(b.line) || !whole(b.count)) { return { why: 'Say how many.' }; }
+    if (verb === 'buy') {
+      // The price the buyer was shown, as its key (#10652).
+      b.seen = String(p[4] || '').toLowerCase();
+      if (!/^(?:g[0-9]{1,10}|[0-9a-f]{1,8}x[0-9]{1,10})$/.test(b.seen)) { return { why: 'That cannot be read.' }; }
+    }
+    return b;
   }
   if (verb === 'find') {
     var words = p.slice(2).join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -64114,7 +64138,7 @@ function stallView(input) {
   if (r && keeper) {
     v.lines = r.lines.map(function (l) {
       return { n: l.n, what: input.itemName(Object.assign({ count: l.count }, l.entry)), count: l.count,
-               price: copy(l.price), words: priceWords(l.price), carried: l.price.goods && input.countOf ? input.countOf(l.price.goods.base) : undefined };
+               price: copy(l.price), key: priceKey(l.price), words: priceWords(l.price), carried: l.price.goods && input.countOf ? input.countOf(l.price.goods.base) : undefined };
     });
   }
   if (mineToo) {
@@ -64136,7 +64160,7 @@ function stallView(input) {
 module.exports = {
   GOLD_BASE: GOLD_BASE, MAX_LINES: MAX_LINES, LAPSE_DAYS: LAPSE_DAYS, MAX_GOLD: MAX_GOLD, MAX_GOODS: MAX_GOODS,
   HOLDS: HOLDS, isCoin: isCoin, same: same,
-  checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords,
+  checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords, priceKey: priceKey,
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
   takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
@@ -64945,7 +64969,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function buy(w, actorId) {
     var id = sessions[actorId].id, me = partyOf(actorId);
     if (BOOK.keeps(state, id, me)) { throw new Error('It is your own stall.'); }
-    var probe = BOOK.sell(copy(state), id, w.line, w.count);
+    var probe = BOOK.sell(copy(state), id, w.line, w.count, w.seen);
     var base = probe.cost.gold ? BOOK.GOLD_BASE : probe.cost.goods.base;
     var owed = probe.cost.gold || probe.cost.goods.count;
     var short = probe.cost.gold ? 'You do not carry ' + owed + ' gold.' : 'You do not carry ' + owed + ' ' + probe.cost.goods.name + '.';
@@ -64954,7 +64978,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var courts = g.__thornswoodCourts, tax = courts && probe.cost.gold ? Math.floor(owed * courts.rate(stalls[id].hold, 'stalls') / 100) : 0;
     var keeperNote = what + ' sold for ' + (probe.cost.gold ? owed + ' gold.' : owed + ' ' + probe.cost.goods.name + '.') +
       (tax ? ' The hold takes ' + tax + ' gold of tax.' : '');
-    var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count); },
+    var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count, w.seen); },
                         function (off) { return buyCut(base, owed, off.piece, short); },
                         'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote, buyer: me, tax: tax });
     if (b.why) { throw new Error(b.why); }
