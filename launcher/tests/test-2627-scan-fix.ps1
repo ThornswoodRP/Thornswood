@@ -130,8 +130,8 @@ Yes 'the row actions use the existing fix, Steam, collection and update routes, 
     $pages.Contains('case "Fix": RunFix(); break;') -and $pages.Contains('case "Open Steam": OpenSteam(); break;') -and
     $pages.Contains('case "Open collection": OpenCollection(); break;') -and $pages.Contains('case "Check now": CheckUpdatesBackground(true); break;') -and
     $pages.Contains('Ask.Tell(Says(issue), "What to do", Ask.Icon.Info)'))
-Yes 'an unfixable or already attempted repair cannot offer the automatic Fix button again' (
-    $pages.Contains('issue.Fixable && !triedByFix.Contains(FixKey(issue))') -and $pages.Contains('if (issue == null || fixing || scanning) return;'))
+Yes 'an unfixable or already attempted repair cannot offer the automatic Fix button again, but for what the site may answer differently (#10587)' (
+    $pages.Contains('issue.Fixable && !triedByFix.Contains(FixKey(issue))') -and $pages.Contains('if (issue.Fixable && issue.AskAgain) return "Fix";') -and $pages.Contains('if (issue == null || fixing || scanning) return;'))
 $runFix = [regex]::Match($sf, '(?s)static async Task RunFixAsync\(bool afterUpdate, bool afterVortex, bool afterMake\)(.*?)\n        \}\n').Groups[1].Value
 Yes 'the Fix button and every other way in start the awaited Fix (#4582)' (
     $sf.Contains('static void RunFix(bool afterUpdate, bool afterVortex = false, bool afterMake = false) { Begin(RunFixAsync(afterUpdate, afterVortex, afterMake)); }'))

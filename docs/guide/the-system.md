@@ -201,7 +201,9 @@ go out on his decision, only from thornswood.net (docs\DECIDED.md).
 
 The launcher only checks: Play does not start on a body in the folder that is
 not covered (`GeneratedHere.Problem`, launcher\app\GeneratedHere.cs), and
-Scan shows it as a card whose Fix puts the release's files back.
+Scan shows it as a card. Fix fetches missing and changed locked files the way
+Play does, and is offered for a body only when the release names a covered one
+that is not in the folder (#10587).
 `scripts\mods\Build-Generated.ps1` runs the build (`launcher\app\GeneratedBuild.cs`,
 compiled by `scripts\mods\Generated.ps1`), so a developer can build or check
 a folder by hand. With the game and the launcher closed:
