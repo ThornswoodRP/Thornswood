@@ -48,6 +48,47 @@ public sealed partial class AgentTests
         }
     }
 
+    // A retry after an interrupted swap need not request another conversion.
+    // An operator can renew the hold while its five-minute countdown runs.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainRespectsASaveHoldWrittenDuringTheRestartCountdown(bool running)
+    {
+        var (a, gh, s, cfg) = MakeMain();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-30", "// gamemode for B\n", newFiles, newRec);
+        var id = Promoted(gh, "build-30", 58);
+        var srv = made!;
+        s.Running = running;
+        byte[] renewed = [];
+        srv.Wait = (_, _) =>
+        {
+            Assert.Equal(RestartNotice.Coming, (string?)Notice(cfg, "main")["state"]);
+            Assert.True(Hold.Set(srv.Env.Watch, srv.Env.Task, "the gate may still be swapping items in the saves", "operator", 120, _ => { }));
+            renewed = Files.ReadShared(Hold9605(srv));
+            return Task.CompletedTask;
+        };
+
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Contains("the server stays as it is", (string?)gh.Last(id)!["description"]);
+        Assert.NotEmpty(renewed);
+        Assert.Equal(renewed, Files.ReadShared(Hold9605(srv)));
+        var control = (FakeControl)srv.Control;
+        Assert.Empty(control.SavedStops);
+        Assert.Equal(0, control.Stops);
+        Assert.Equal(0, control.Starts);
+        Assert.Equal(running, s.Running);
+        Assert.Equal(oldRec, File.ReadAllBytes(Path.Join(s.Root, "server-build.json")));
+        Assert.Empty(Directory.GetDirectories(s.Root, ".agent-stage-*"));
+        Assert.Equal(RestartNotice.Off, (string?)Notice(cfg, "main")["state"]);
+        using var request = JsonDocument.Parse(s.Read(Path.Combine("data", "restart.json")));
+        Assert.True(request.RootElement.GetProperty("cancel").GetBoolean());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
