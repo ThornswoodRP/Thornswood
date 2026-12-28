@@ -280,16 +280,23 @@ async function launcherLetIn(t, server, said, by) {
   const setup = newestSetup(server);
   let behind = '';
   if (nativeTag(server, said)) {
-    const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
-    if (out === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
-      'Thornswood could not check this launcher with GitHub just now. Try again in a minute.' }] };
-    if (out !== 'yes') return { refuse: [403, { ok: false, why: 'unknown launcher', message:
-      'This launcher says it is ' + said + ', which Thornswood never published. ' +
-      'Install the launcher from thornswood.net/downloads, then press Play again.' }] };
     const on = await within(launcherStanding(server, said), by - Date.now(), () => ({ is: 'unknown' }));
     if (on.is === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
       'Thornswood could not check with GitHub which launcher the server needs just now. Try again in a minute.' }] };
-    if (on.is === 'off') behind = on.need;
+    // The number the channel is on is a published one, so only another number
+    // is looked up by itself: an older one keeps its session, and one that was
+    // never published is told so. That look is held to one in NATIVE_ASK_MS
+    // for the whole site, so it used to turn away the second of two people
+    // who came in on different numbers just after the site started.
+    if (on.is === 'off') {
+      const out = await within(nativePublished(server, said), by - Date.now(), () => 'unknown');
+      if (out === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
+        'Thornswood could not check this launcher with GitHub just now. Try again in a minute.' }] };
+      if (out !== 'yes') return { refuse: [403, { ok: false, why: 'unknown launcher', message:
+        'This launcher says it is ' + said + ', which Thornswood never published. ' +
+        'Install the launcher from thornswood.net/downloads, then press Play again.' }] };
+      behind = on.need;
+    }
   } else if (setup) {
     return { refuse: [403, { ok: false, why: 'update', message:
       'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
