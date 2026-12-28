@@ -40,6 +40,8 @@
     8. on this checkout, a change to a gamemode part no game step names
        leaves no table stale (#9804 changed one, and every scenario harness
        was left out of its merge, #9824), and one to a part a game step names does;
+       a change to the load order leaves every table a game step writes
+       stale, as the step reads the plugins in it (#9569);
     9. every workflow a pull request starts that lays the build also builds
        these tables, and the load test does it before it copies them to its
        server (PR 10013 added a table, and its load server started without it).
@@ -117,6 +119,14 @@ Check 'a changed hunt still needs new population records for its retrieval and s
 # were both present in the hosted check over the previous release (#4208).
 $migration = Get-ThornswoodRunnerPlan $chain @('game/data/merchant-quest-activation.json','game/data/merchant-commission-activation.json','game/data/merchant-ranked-quests.json','scripts/mods/content-tables.json','scripts/dev/Build-MerchantTables.js','scripts/dev/Build-MerchantPopulationTables.js')
 Check 'the actual transition rebuilds both prices and orders while leaving only the population proofs to the box' (($migration.Run.tool -contains $merchant) -and $migration.Left.Contains($populationTool))
+# #9569: the load order is read by every step that needs the game, through
+# the plugins, so a change to it leaves each such step's tables of the old plugins.
+$order = Get-ThornswoodRunnerPlan $chain @('records/collection-dropped.json')
+$gameSteps = @(@($chain['steps']) | Where-Object { $_['data'] -or $_['plugins'] })
+$gameWrites = @($gameSteps | ForEach-Object { @($_['writes']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+$missed = @($gameWrites | Where-Object { -not $order.Stale.Contains($_) })
+Check "a change to the load order leaves every table a game step writes stale ($($gameWrites.Count) tables, missed: $($missed -join ', '))" ($gameWrites.Count -gt 0 -and $missed.Count -eq 0 -and $order.Stale.Contains('game/data/harvests.json'))
+Check '  and a change to a page leaves none' ((Get-ThornswoodRunnerPlan $chain @('docs/GAMEMODE.md')).Stale.Count -eq 0)
 $here = Get-ThornswoodStaleInputs $root 'scripts/mods/Add-ContentRecords.py' 'HEAD'
 Check 'a change to game/gamemode/map-calendar.ts leaves no table of the build stale' (-not (& $under 'game/gamemode/map-calendar.ts' $here))
 Check 'though it is an input of the build, for the steps the runner runs' (& $under 'game/gamemode/map-calendar.ts' (Get-ThornswoodContentPaths -Repo $root -Tool 'scripts/mods/Add-ContentRecords.py').Paths)

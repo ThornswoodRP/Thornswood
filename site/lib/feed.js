@@ -775,16 +775,22 @@ async function nativePublished(channel, said) {
   if (had && Date.now() - had.at < RELEASE_LOOK_MS) return 'no';
   if (Date.now() - nativeAskedAt < NATIVE_ASK_MS) return 'unknown';
   nativeAskedAt = Date.now();
+  const got = await carriesLauncher(channel, tag);
+  if (got.why) return 'unknown';
+  nativeSeen[key] = got.yes ? { ok: true } : { at: Date.now() };
+  if (got.yes) console.log('[thornswood-docs] launcher ' + said + ' is published on ' + channel + ' (' + tag + ')');
+  return got.yes ? 'yes' : 'no';
+}
+// Whether the Release with this tag is out with the channel's Velopack feed on
+// it, as { yes }, or { why } when GitHub could not say. One call, for that one
+// Release.
+async function carriesLauncher(channel, tag) {
   const got = await releaseGitHub('/releases/tags/' + encodeURIComponent(tag));
-  if (got.status === 404) { nativeSeen[key] = { at: Date.now() }; return 'no'; }
-  if (got.status !== 200 || !got.body) return 'unknown';
+  if (got.status === 404) return { yes: false };
+  if (got.status !== 200 || !got.body) return { why: got.why || 'the Release ' + tag + ' did not read' };
   const r = got.body;
-  const feedName = 'releases.' + channel + '.json';
-  const ok = r.tag_name === tag && !r.draft && Array.isArray(r.assets) &&
-    r.assets.some((a) => a && a.name === feedName && a.state === 'uploaded');
-  nativeSeen[key] = ok ? { ok: true } : { at: Date.now() };
-  if (ok) console.log('[thornswood-docs] launcher ' + said + ' is published on ' + channel + ' (' + tag + ')');
-  return ok ? 'yes' : 'no';
+  return { yes: r.tag_name === tag && !r.draft && Array.isArray(r.assets) &&
+    r.assets.some((a) => a && a.name === 'releases.' + channel + '.json' && a.state === 'uploaded') };
 }
 /* THE LAUNCHER A CHANNEL IS ON (#10247). A launcher reads its update once and
    can stay open while its server moves to the next build, so a number the
@@ -802,10 +808,15 @@ async function nativePublished(channel, said) {
    anything older than ON_ASK_MS is asked again. That is shorter than a
    launcher takes to fetch its update and start the game, so one on the new
    build is never refused on an answer from before the move, and nobody can
-   spend the site's calls by sending numbers. A look costs one call: the
-   Release list is read again only when the Deployment names another build,
-   by a read begun after it, since a Release is published before its
-   Deployment is made. */
+   spend the site's calls by sending numbers. A look costs one call, and when
+   the Deployment names another build, one more for its success and one for
+   that build's own Release, which is published before its Deployment is made.
+   Somebody entering the world waits on this look for their join pass, so it
+   reads only those. It used to read the whole Release list, every page of it
+   with every file's record: on 28 Dec 2026 that was 525 Releases and 25 MB,
+   eleven seconds, longer than the ten the pass has (PLAY_ANSWER_MS), so the
+   first person in after each release or site restart got no pass until the
+   launcher asked again a minute later (#10712). */
 const ON_ASK_MS = 10 * 1000;
 const channelOn = { main: { build: '', tag: '', at: 0, busy: null }, dev: { build: '', tag: '', at: 0, busy: null } };
 async function lookChannelOn(channel) {
@@ -813,15 +824,25 @@ async function lookChannelOn(channel) {
   if (on.why) return { why: on.why };
   if (!on.tag) return { why: 'no Deployment to ' + SETUP_ENVIRONMENTS[channel] + ' has succeeded' };
   if (on.tag === channelOn[channel].build) return { build: on.tag, tag: channelOn[channel].tag };
-  if (releaseListHeld.busy) await releaseListHeld.busy;
-  releaseListHeld.at = 0;
-  const had = releaseListHeld.notes;
-  await askReleaseList();
-  if (releaseListHeld.notes === had) return { why: 'the Release list did not read' };
+  const ahead = channel === 'main' ? 'main-' : '';
+  const own = await carriesLauncher(channel, ahead + on.tag);
+  if (own.why) return { why: own.why };
+  if (own.yes) return { build: on.tag, tag: ahead + on.tag };
+  // That build carries no launcher, so the channel is on the one before it:
+  // the Releases below it by their tags' names, newest first, to the first
+  // that does. A few builds in a row at most go without one.
+  const names = await releaseGitHub('/git/matching-refs/tags/' + ahead + 'build-');
+  if (names.status !== 200 || !Array.isArray(names.body)) return { why: names.why || 'the tags of ' + channel + ' did not read' };
   const top = buildOrder(on.tag);
-  const r = releaseListHeld.notes.find((x) => SETUP_KINDS[channel].tag.test(x.tag) &&
-    buildAtOrBelow(x.tag.replace(/^main-/, ''), top) && releaseListHeld.files[x.tag]['releases.' + channel + '.json']);
-  return r ? { build: on.tag, tag: r.tag } : { why: 'no Release up to ' + on.tag + ' carries a launcher for ' + channel };
+  const below = names.body.map((x) => String((x && x.ref) || '').replace(/^refs\/tags\//, ''))
+    .filter((t) => SETUP_KINDS[channel].tag.test(t) && t !== ahead + on.tag && buildAtOrBelow(t.slice(ahead.length), top))
+    .sort((a, b) => buildAtOrBelow(a.slice(ahead.length), buildOrder(b.slice(ahead.length))) ? 1 : -1);
+  for (const tag of below) {
+    const r = await carriesLauncher(channel, tag);
+    if (r.why) return { why: r.why };
+    if (r.yes) return { build: on.tag, tag };
+  }
+  return { why: 'no Release up to ' + on.tag + ' carries a launcher for ' + channel };
 }
 function askChannelOn(channel) {
   const c = channelOn[channel];

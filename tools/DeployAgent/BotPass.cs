@@ -6,7 +6,8 @@ using System.Text;
 // scheduled task "Thornswood Bot Pass", which runs scripts/bot/Bot-Pass.js
 // from the same signed Release in that copy. The task runs as LOCAL SERVICE
 // with a SID of its own and rights in its own folder only, like the game
-// servers (scripts/deploy/ServiceAccount.ps1), at below normal priority, so
+// servers (scripts/deploy/ServiceAccount.ps1), below normal for the
+// processor only (Bot-Pass.js lowers itself, #10762), so
 // the gamemode and the engine run there with no more reach than dev's own
 // server has, and the agent itself never runs node or loads the engine. The
 // agent only reads the result the task wrote. A FAIL there, or a pass that

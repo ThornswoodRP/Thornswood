@@ -895,17 +895,17 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   show({ fontofmagic: { ready: 0 }, archmagesvessel: { ready: t0 + 20 * 3600 * 1000 }, cheatdeath: { ready: 0 } });
   m.open('skill-tree');
   yes('the page shows how long a waiting perk still has, and that a ready one is ready',
-    /Back in20:00:00/.test(pick('capacity')) && /Ready/.test(pick('vitality')) && !m.button('Start it') && /ReadyStart it/.test(pick('efficiency')));
+    /Back in20:00:00/.test(pick('capacity')) && /Ready/.test(pick('vitality')) && !m.button('Start It') && /ReadyStart It/.test(pick('efficiency')));
   const picks = function () { return m.lines.filter(function (l) { return /^\/pick perk/.test(l); }); };
-  m.press('Start it');
+  m.press('Start It');
   yes('Start it sends /pick perk fontofmagic, once', picks().join('|') === '/pick perk fontofmagic');
-  m.press('Start it');
+  m.press('Start It');
   yes('and a second press before the server answers sends nothing', picks().length === 1);
   show({ fontofmagic: { ready: t0 + DAY, until: t0 + 15000 } });
-  yes('while it runs, the page counts it down and has no Start it', /Running0:15/.test(m.all('.skill-detail')[0].textContent) && !m.button('Start it'));
+  yes('while it runs, the page counts it down and has no Start it', /Running0:15/.test(m.all('.skill-detail')[0].textContent) && !m.button('Start It'));
   skill('efficiency').points = 4;
   show({ fontofmagic: { ready: 0 } });
-  yes('and a tree that is not full has none either', !m.button('Start it'));
+  yes('and a tree that is not full has none either', !m.button('Start It'));
 }
 
 // ------------------------------- a restart while Font of Magic runs (#1642) --
@@ -952,7 +952,8 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
                  fStaminaBashBase: 35, fStaminaPowerBashBase: 55 };
   function front(settings, storage) {
     const hook = require(path.join(root, 'tests', 'hook-scripts.js')).newHook(); // the fork's hook scripts (#9057)
-    const g = { settings: settings, storage: storage, hook: hook, updates: [], said: [], sets: [], blocking: false, carry: [], casts: [] };
+    const g = { settings: settings, storage: storage, hook: hook, updates: [], said: [], sets: [], blocking: false, carry: [], casts: [],
+                worn: {}, hands: [null, null], values: {}, valueSets: [], clock: 0 };
     const sp = {
       storage: storage,
       setOverEncumberedIgnored: function (formId, ignored) { g.carry.push(formId + '=' + ignored); },
@@ -963,14 +964,21 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
       Game: {
         getGameSettingFloat: function (n) { return Object.prototype.hasOwnProperty.call(settings, n) ? settings[n] : 0; },
         setGameSettingFloat: function (n, v) { settings[n] = v; g.sets.push(n + '=' + v); },
-        getPlayer: function () { return { getAnimationVariableBool: function (n) { return n === 'IsBlocking' && g.blocking; } }; }
-      }
+        getPlayer: function () { return {
+          getAnimationVariableBool: function (n) { return n === 'IsBlocking' && g.blocking; },
+          getWornForm: function (slot) { return Object.prototype.hasOwnProperty.call(g.worn, slot) ? { weight: g.worn[slot] } : null; },
+          getEquippedWeapon: function (left) { const t = g.hands[left ? 1 : 0]; return t === null ? null : { getWeaponType: function () { return t; } }; },
+          getBaseActorValue: function (n) { return g.values[n] || 0; },
+          setActorValue: function (n, v) { g.values[n] = Math.fround(v); g.valueSets.push(n + '=' + v); }
+        }; }
+      },
+      Armor: { from: function (form) { return form && { getWeightClass: function () { return form.weight; } }; } }
     };
-    const api = new Function('sp', 'guard', 'say', 'log',
+    const api = new Function('sp', 'guard', 'say', 'log', 'Date',
       block + '\nreturn { fromView: perksFromView };')(
       sp, function (n, fn) { return fn; }, function (t) { g.said.push(String(t)); },
-      function () { g.said.push(Array.prototype.slice.call(arguments).join(' ')); });
-    g.view = function (perks) { api.fromView(JSON.stringify({ v: 1, panel: perks === undefined ? { tree: {} } : { perks: perks } })); };
+      function () { g.said.push(Array.prototype.slice.call(arguments).join(' ')); }, { now: function () { g.clock += 1000; return g.clock; } });
+    g.view = function (perks, speed) { api.fromView(JSON.stringify({ v: 1, panel: perks === undefined ? { tree: {} } : { perks: perks, swingSpeed: speed } })); };
     g.frame = function () { g.updates.forEach(function (f) { f(); }); };
     g.stagger = function () {
       const out = hook.send(0x14, 'staggerStart', true);
@@ -1067,12 +1075,65 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     yes('and it changes no game setting and touches no carry weight', oc.carry.join(',') === '20=false' &&
       oc.sets.join(',') === 'fJumpFallHeightMult=0');
 
+    // Fleet Foot and Dual wield (#9823): what is worn and in the hands.
+    const MOVE = Object.assign({ fMoveEncumEffect: 0.4, fMoveEncumEffectNoWeapon: 0.3 }, GAME);
+    const ff = front(MOVE, {});
+    const slow = function () { return MOVE.fMoveEncumEffect + ',' + MOVE.fMoveEncumEffectNoWeapon; };
+    ff.worn = { 0x4: 0, 0x8: 0, 0x80: 2 };
+    ff.view([]); ff.frame();
+    yes('without Fleet Foot worn armour slows you as the game has it', slow() === '0.4,0.3');
+    ff.view(['fleetfoot']); ff.frame();
+    yes('Fleet Foot: in a light cuirass and light pieces its weight takes no speed, and clothing does not count', slow() === '0,0');
+    ff.worn[0x200] = 1; ff.frame();
+    yes('a heavy shield ends it', slow() === '0.4,0.3');
+    delete ff.worn[0x200]; ff.frame();
+    yes('and putting it away brings it back', slow() === '0,0');
+    delete ff.worn[0x4]; ff.frame();
+    yes('it needs a light cuirass, the way Juggernaut needs a heavy one', slow() === '0.4,0.3');
+    yes('and none of it touches how fast weapons swing', ff.valueSets.length === 0);
+
+    const dw = front(Object.assign({}, GAME), {});
+    const speeds = function () { return (dw.values.WeaponSpeedMult || 0) + ',' + (dw.values.LeftWeaponSpeedMult || 0); };
+    dw.hands = [1, 2];
+    dw.view([], 1); dw.frame();
+    yes('with no point in Dual wield two weapons swing at their own speed', speeds() === '0,0' && dw.valueSets.length === 0);
+    dw.view([], 1.25); dw.frame();
+    yes('with five points a sword and a dagger swing a quarter faster, both hands', speeds() === '1.25,1.25');
+    dw.frame(); dw.frame();
+    yes('and it is set once', dw.valueSets.length === 2);
+    dw.hands = [1, null]; dw.frame();
+    yes('one weapon swings at its own speed', speeds() === '0,0');
+    dw.hands = [5, 5]; dw.frame();
+    yes('so does a greatsword, whatever the game says the other hand holds', speeds() === '0,0');
+    dw.hands = [3, 4]; dw.frame();
+    yes('a war axe and a mace swing faster again', speeds() === '1.25,1.25');
+    dw.view([], 1); dw.frame();
+    yes('and a character without the points is put back', speeds() === '0,0');
+
+    // Locksmith (#9823): an Expert lock's two numbers become an Advanced lock's.
+    const LOCK = { fSweetSpotAverage: 7.5, fSweetSpotHard: 3.75, fSweetSpotVeryHard: 1.875,
+                   fPartialPickAverage: 14, fPartialPickHard: 10, fPartialPickVeryHard: 6 };
+    const locks = Object.assign({}, LOCK, GAME);
+    const kept = {};
+    const ls = front(locks, kept);
+    const expert = function () { return locks.fSweetSpotHard + ',' + locks.fPartialPickHard; };
+    ls.view([]); ls.frame();
+    yes('without Locksmith an Expert lock is as narrow as the game has it', expert() === '3.75,10' && ls.sets.length === 0);
+    ls.view(['locksmith']); ls.frame();
+    yes('Locksmith: an Expert lock opens like an Advanced one', expert() === '7.5,14');
+    yes('and no other lock changes', locks.fSweetSpotAverage === 7.5 && locks.fPartialPickAverage === 14 &&
+      locks.fSweetSpotVeryHard === 1.875 && locks.fPartialPickVeryHard === 6);
+    const lsAgain = front(locks, kept);
+    lsAgain.view([]); lsAgain.frame();
+    yes('and a character without it, after a plugin reload, has the game\'s own Expert lock back', expert() === '3.75,10');
+
     const keys = /const PERK_SETTINGS = \{([\s\S]*?)\n  \};/.exec(block);
     yes('the page\'s table of game settings is the block\'s, at the same share',
       !!keys && /\| Windwalker, the fall \| `fJumpFallHeightMult` \| 0\.1 \| 0, so a fall comes to nothing \|/.test(page) &&
       /\| Tireless, a sprint \| `fSprintStaminaDrainMult` \| 7 \| half \|/.test(page) &&
       /\| Tireless, a power attack \| `fStaminaAttackWeaponBase` and `fStaminaAttackWeaponMult` \| 20 and 1 \| half of each \|/.test(page) &&
       /\| Tireless, a shield bash \| `fStaminaBashBase` and `fStaminaPowerBashBase` \| 35 and 55 \| half of each \|/.test(page) &&
+      /\| Locksmith \| `fSweetSpotHard` and `fPartialPickHard` \| 3\.75 and 10 \| an Advanced lock's, 7\.5 and 14 \|/.test(page) &&
       /windwalker: \{ fJumpFallHeightMult: 0 \}/.test(keys[1]) &&
       /tireless: \{\s*fSprintStaminaDrainMult: 0\.5, fStaminaAttackWeaponBase: 0\.5, fStaminaAttackWeaponMult: 0\.5,\s*fStaminaBashBase: 0\.5, fStaminaPowerBashBase: 0\.5\s*\}/.test(keys[1]) &&
       !/packmule/.test(keys[1]));

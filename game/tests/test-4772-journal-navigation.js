@@ -20,14 +20,14 @@ function answer(p,status,title,text){
 }
 /* A page whose save the server refused, so its words are nowhere but on the screen. */
 function refused(){const p=rig();p.save();answer(p,'refused');return p;}
-const moves=[['page',p=>p.go('Two')],['journal',p=>p.go('Second')],['shared list',p=>p.press(/^Shared with me/)],['read only view',p=>p.press('Read only view')],
+const moves=[['page',p=>p.go('Two')],['journal',p=>p.go('Second')],['shared list',p=>p.press(/^Shared with Me/)],['read only view',p=>p.press('Read Only View')],
  ['another tab',p=>{p.menu.openTab('quests');return true;}],['closing the menu',p=>{p.menu.toggle();return true;}]];
 for(const [name,go]of moves){
  const p=rig();yes(name+': the control is there',go(p));
  yes(name+': what is written is sent, once, before it opens, and nothing is asked',p.sent.filter(l=>l===WRITE).length===1&&p.box()==='');
  const q=refused(),before=q.sent.length;go(q);
  yes(name+': a page the server refused is asked about before it is left',/Unsaved changes/.test(q.box())&&q.text()===TEXT&&q.sent.slice(before).every(l=>!/journal/.test(l)));
- q.press('Keep editing');yes(name+': Keep editing keeps the words exactly',q.box()===''&&q.title()===TITLE&&q.text()===TEXT);
+ q.press('Keep Editing');yes(name+': Keep editing keeps the words exactly',q.box()===''&&q.title()===TITLE&&q.text()===TEXT);
 }
 {
  const p=refused();yes('a refused save says so under the page',/Not saved/.test(p.foot()));
@@ -54,7 +54,7 @@ for(const [name,go]of moves){
  const p=rig(),gone=p.state.journals[0].pages.shift(),n=p.sent.length;p.feed();
  yes('a page deleted under somebody writing keeps their words on the screen',p.text()===TEXT&&/Not saved/.test(p.foot()));
  p.save();yes('and nothing is sent for it',p.sent.length===n);
- p.go('Two');yes('and it is asked about before it is left',/Unsaved changes/.test(p.box()));p.press('Keep editing');
+ p.go('Two');yes('and it is asked about before it is left',/Unsaved changes/.test(p.box()));p.press('Keep Editing');
  p.state.journals[0].pages.unshift(gone);p.feed();yes('a page that comes back takes the same words',p.title()===TITLE&&p.text()===TEXT);
  yes('and they save',p.save()===WRITE||(p.type(TITLE,TEXT),p.save()===WRITE));
 }
@@ -65,7 +65,7 @@ for(const [name,go]of moves){
  const q=rig();q.state.journals=[];q.feed();yes('also when it was the only one',q.text()===TEXT);
 }
 {
- const p=rig();p.state.shared[0].access=p.state.shared[0].pages[0].access='edit';p.feed();p.press(/^Shared with me/);
+ const p=rig();p.state.shared[0].access=p.state.shared[0].pages[0].access='edit';p.feed();p.press(/^Shared with Me/);
  p.type('Mine','MY WORDS');p.state.shared[0].access=p.state.shared[0].pages[0].access='read';p.feed();
  yes('somebody whose access is lowered keeps the words they had not saved',p.text()==='MY WORDS'&&/Not saved/.test(p.foot()));
 }

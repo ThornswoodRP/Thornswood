@@ -112,7 +112,7 @@ Yes 'the playback closes the track and says so before it touches the sound devic
 Yes 'DeleteTree goes on past a folder it could not remove' ($uninstallSrc -match 'else \{ try \{ DeleteTree\(sub\); \} catch \(Exception ex\) \{ Swallow\.Note\(')
 Yes 'the farewell gives what Targets set out to remove a reason of its own' ($uninstallSrc -match 'foreach \(string name in OursInRoot\(deleteMods\)\)')
 Yes 'the theme the launcher plays is in the repository' (Test-Path -LiteralPath $theme)
-Yes 'Finish hands the script Velopack''s Update.exe (AppUninstaller)' ($uninstallSrc -match '(?s)Script\(targets, Process\.GetCurrentProcess\(\)\.Id, note,\s*appToo \? AppUninstaller\(\) : null, InstallPlace\.RecordFile\)' -and $uninstallSrc -match 'bool deleteMods, bool appToo = true, IList<string> removed = null\)' -and $uninstallSrc -match '(?s)static string AppUninstaller\(\).*?Velo\.Installed.*?Velo\.Locator\.UpdateExePath')
+Yes 'Finish hands the script Velopack''s Update.exe (AppUninstaller)' ($uninstallSrc -match '(?s)Script\(targets, Process\.GetCurrentProcess\(\)\.Id, note,\s*appToo \? AppUninstaller\(\) : null, InstallPlace\.RecordFile, folder\)' -and $uninstallSrc -match 'bool deleteMods, bool appToo = true, IList<string> removed = null\)' -and $uninstallSrc -match '(?s)static string AppUninstaller\(\).*?Velo\.Installed.*?Velo\.Locator\.UpdateExePath')
 $shellSrc = Read 'launcher\app\Shell.cs'
 Yes 'the uninstall''s first question names the launcher''s own folder among what goes' ($shellSrc -match 'goes\.AppendLine\("    " \+ Velo\.Locator\.RootAppDir')
 $veloSrc = Read 'launcher\app\Velo.cs'
