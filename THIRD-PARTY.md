@@ -1467,6 +1467,11 @@ and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
   right is Thornswood's only: the theme is not under the licence that
   covers Thornswood's art, and nobody else may copy, change, share or use it,
   even for free, from this repository, from a pack or from the installer.
+- `Data\Platform\UI\thornswood-thorns.webp` (in the repo as
+  `game\ui\thornswood-thorns.webp`) is the thorn border round the character
+  select menu. Credit: D'ren, who gave it for that menu on 25 December 2026.
+  Patrick says D'ren agreed to it going out, 27 December 2026. It is not under
+  the licence that covers Thornswood's art.
 
 ## On the site
 

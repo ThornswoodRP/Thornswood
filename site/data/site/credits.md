@@ -43,6 +43,9 @@ with all rights reserved: it is licensed to Thornswood alone and is not under
 that licence. What other people made keeps its own licence, as the rest of
 this page says.
 
+The thorn border round the character select menu, and the look of that menu:
+D'ren.
+
 <a id='source'></a>
 
 ## Source code

@@ -1,7 +1,9 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const makePage = require('../../tests/fixtures/panel-page.js');
-const source = fs.readFileSync(process.env.SELECT || path.join(__dirname, '../ui/thornswood-select.js'), 'utf8');
+// Its colours come from thornswood-theme.js, which index.html loads before it.
+const source = fs.readFileSync(path.join(__dirname, '../ui/thornswood-theme.js'), 'utf8') + '\n' +
+  fs.readFileSync(process.env.SELECT || path.join(__dirname, '../ui/thornswood-select.js'), 'utf8');
 let pass = 0, fail = 0;
 function yes(label, value, detail) { console.log((value ? 'PASS ' : 'FAIL ') + label); if (!value && detail) console.log(JSON.stringify(detail)); value ? pass++ : fail++; }
 function rig(preview, patch) {

@@ -2075,13 +2075,16 @@ function Get-ShipDeleteAlways {
 # screen that skipped the scroll after the update, on the Main launcher.
 #
 # So when a pack carries the key, it carries these beside it, changed or not:
-# 47 KB, only in a pack that already changes the page. The next pack with the
-# page in it puts the pictures on every install that is missing them.
+# about 200 KB, only in a pack that already changes the page. The next pack with the
+# page in it puts them on every install that is missing them.
 # tests\test-start-screen-art.ps1 holds this list to the pictures the page names.
 $ShipTravelsWith = @{
     'Data\Platform\UI\thornswood-select.js' = @(
         'Data\Platform\UI\thornswood-scroll.webp',
-        'Data\Platform\UI\thornswood-scroll-open.webp'
+        'Data\Platform\UI\thornswood-scroll-open.webp',
+        'Data\Platform\UI\thornswood-theme.js',
+        'Data\Platform\UI\thornswood-thorns.js',
+        'Data\Platform\UI\thornswood-thorns.webp'
     )
 }
 
