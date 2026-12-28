@@ -291,6 +291,14 @@ namespace ThornswoodRealClient {
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // The mouse moved by so much from where it is (#10431), a point step's.
+    public static uint SendMouseMove(int dx, int dy) {
+      INPUT[] i = new INPUT[1];
+      i[0].type = 0; i[0].u.mi.dx = dx; i[0].u.mi.dy = dy;
+      i[0].u.mi.dwFlags = 0x0001; // MOUSEEVENTF_MOVE
+      return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+    }
+
     // The game window's picture, the game and our page over it. PrintWindow
     // with PW_RENDERFULLCONTENT asks the window for its own frame, which
     // works for a DirectX window behind another one; the screen is copied
@@ -698,6 +706,36 @@ function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs, [bool]
     return @{ ok = $true; note = "$button button down, held $holdMs ms, up; game window focused" }
 }
 
+# The mouse moved by $dx and $dy for a point step (#10431), which reads from
+# the page where that brought it. The same focus rules as a click.
+function Invoke-GameMove([IntPtr]$handle, [int]$dx, [int]$dy) {
+    if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle -and
+        -not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
+        return @{ ok = $false; note = 'Windows refused game focus; the mouse was not moved; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
+    }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window is not in front; the mouse was not moved; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
+    }
+    $sent = [ThornswoodRealClient.Win]::SendMouseMove($dx, $dy)
+    if ($sent -ne 1) { return @{ ok = $false; note = 'SendInput did not accept the mouse move' } }
+    return @{ ok = $true; note = 'moved' }
+}
+
+# A move must be a point step's of this run, 600 either way at most, and 40 of
+# them for one step.
+function Test-MoveRequest($request, [string]$runId, [array]$plans, [hashtable]$used) {
+    $i = 0
+    if ($request.do -cne 'move' -or $request.run -cne $runId -or
+        -not [int]::TryParse([string]$request.i, [ref]$i) -or $i -lt 0 -or $i -ge $plans.Count -or $plans[$i].do -cne 'point') { return $false }
+    foreach ($by in @($request.arg.dx, $request.arg.dy)) {
+        $n = 0
+        if (-not [int]::TryParse([string]$by, [ref]$n) -or $n -gt 600 -or $n -lt -600) { return $false }
+    }
+    $used[$i] = 1 + [int]$used[$i]
+    return ($used[$i] -le 40)
+}
+
 # A click must be the run's own: the plan's step at the ask's index is a click
 # with the same button and hold, and each step is clicked once.
 function Test-ClickRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
@@ -732,6 +770,7 @@ if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }
 $run = [ordered]@{ id = $runId; steps = $stepsJson.steps }
 $cameraInputRequests = [Collections.Generic.HashSet[int]]::new()
 $clickRequests = [Collections.Generic.HashSet[int]]::new()
+$moveRequests = @{}
 foreach ($f in @($resultsFile, $ackFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
 [IO.File]::WriteAllText($runFile, ($run | ConvertTo-Json -Depth 8))
 [IO.File]::WriteAllText($ackFile, '0')
@@ -1056,6 +1095,14 @@ try {
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
                         Say "click $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note) (ok=$($delivery.ok))"
+                    } elseif ($o.do -ceq 'move') {
+                        $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
+                        if (Test-MoveRequest $o $runId $stepsJson.steps $moveRequests) {
+                            $delivery = Invoke-GameMove $handle ([int]$o.arg.dx) ([int]$o.arg.dy)
+                        } else { $delivery = @{ ok = $false; note = 'mouse move does not match a point step of the run, or is one too many' } }
+                        $reply.ok = $delivery.ok
+                        $reply.note = $delivery.note
+                        if (-not $delivery.ok) { Say "move $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note)" }
                     } elseif ($o.do -eq 'end') { $ended = $true }
                     [IO.File]::WriteAllText($ackFile, ($reply | ConvertTo-Json -Compress))
                 }

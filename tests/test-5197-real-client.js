@@ -1835,6 +1835,46 @@ foreach ($scan in @(1,23,36)) {
   yes('  and the ack loop presses a click only through that check',
       /elseif \(\$o\.do -ceq 'click'\) \{[\s\S]*?if \(Test-ClickRequest \$o \$runId \$stepsJson\.steps \$clickRequests\) \{\s*\$delivery = Invoke-GameClick/.test(RUNNER));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  // A point step's mouse moves (#10431). tests/test-10431-real-clicks.js runs
+  // the plugin's half on the real pages.
+  const moveFunctions = ['Invoke-GameMove', 'Test-MoveRequest'].map(function (n) { return (new RegExp('function ' + n + '\\b[\\s\\S]*?\\n}\\n').exec(RUNNER) || [''])[0]; });
+  yes('the runner moves the mouse only for a point step, through its check',
+      moveFunctions.every(Boolean) && /elseif \(\$o\.do -ceq 'move'\) \{[\s\S]*?if \(Test-MoveRequest \$o \$runId \$stepsJson\.steps \$moveRequests\) \{\s*\$delivery = Invoke-GameMove/.test(RUNNER));
+  if (ver.status === 0 && moveFunctions.every(Boolean)) {
+    const moves = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace ThornswoodRealClient {
+  public static class Win {
+    public static IntPtr Foreground; public static bool Activate; public static string Sent = "";
+    public static bool SetForegroundWindow(IntPtr h) { if (Activate) Foreground = h; return Activate; }
+    public static IntPtr GetForegroundWindow() { return Foreground; }
+    public static string ForegroundWho() { return "notepad"; }
+    public static uint SendMouseMove(int dx, int dy) { Sent += dx + "," + dy + ";"; return 1u; }
+  }
+}
+'@
+${moveFunctions.join('\n')}
+function Case($handle, $foreground, $activate) {
+  [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground; [ThornswoodRealClient.Win]::Activate = $activate; [ThornswoodRealClient.Win]::Sent = ''
+  $r = Invoke-GameMove ([IntPtr]$handle) -12 34
+  "$($r.ok) $([ThornswoodRealClient.Win]::Sent)"
+}
+'CASES ' + (@((Case 0 0 $true), (Case 42 99 $false), (Case 42 99 $true), (Case 42 42 $false)) -join '|')
+$plans = @([pscustomobject]@{ do = 'point' }, [pscustomobject]@{ do = 'click' })
+$used = @{}
+function Req($i, $dx, $dy, $run='r1', $do='move') { [pscustomobject]@{ do = $do; run = $run; i = $i; arg = [pscustomobject]@{ dx = $dx; dy = $dy } } }
+'MOVES ' + (@((Test-MoveRequest (Req 0 600 -600) 'r1' $plans $used), (Test-MoveRequest (Req 0 601 0) 'r1' $plans $used), (Test-MoveRequest (Req 0 'x' 0) 'r1' $plans $used),
+  (Test-MoveRequest (Req 1 5 5) 'r1' $plans $used), (Test-MoveRequest (Req 0 5 5 'r2') 'r1' $plans $used), (Test-MoveRequest (Req 7 5 5) 'r1' $plans $used)) -join ',')
+$n = 1; while (Test-MoveRequest (Req 0 1 1) 'r1' $plans $used) { $n++ }
+"MOST $n"
+`;
+    const mr = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(moves, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    yes('  nothing moves without the game window in front', /CASES False \|False \|True -12,34;\|True -12,34;/.test(mr.stdout || ''));
+    yes('  600 either way at most, only for this run\'s own point step, and 40 for one step',
+        /MOVES True,False,False,False,False,False/.test(mr.stdout || '') && /MOST 40\b/.test(mr.stdout || ''));
+    if (mr.status !== 0) { console.log(mr.stderr || mr.stdout); }
+  }
   if (ver.status === 0 && clickFunction && matchFunction) {
     const script = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
