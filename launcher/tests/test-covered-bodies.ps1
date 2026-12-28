@@ -239,7 +239,7 @@ Yes 'and reads every body in the folder, refusing a nude one, before it writes t
 Yes 'Play reads the bodies before the game starts, builds none, and a nude one stops Play' (
     $play -match 'GeneratedHere\.Problem\(\)' -and $play -notmatch 'GeneratedHere\.Ensure' -and $play -match '(?s)if \(notBuilt != null\)\s*\{.{0,200}Not launching\..{0,300}return;' -and
     $play.IndexOf('GeneratedHere.Problem()') -lt $play.IndexOf('if (!await EnsureServer()) return;'))
-Yes 'the launcher reads only Thornswood''s own folder, with this check' ($here -match '(?s)public static string Problem\(\)\s*\{\s*if \(!OwnGame\.Active\) return null;.{0,120}CoveredBodies\.Check\(Paths\.Game, true, null\)' -and $here -notmatch 'new GeneratedBuild')
+Yes 'the launcher reads only Thornswood''s own folder, with this check' ($here -match '(?s)internal static Found Look\(\)\s*\{\s*if \(!OwnGame\.Active\) return null;.{0,120}CoveredBodies\.Check\(Paths\.Game, true, null\)' -and $here -notmatch 'new GeneratedBuild')
 
 $text = [IO.File]::ReadAllText($Ship)
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, $Ship, [ref]$null, [ref]$pe)

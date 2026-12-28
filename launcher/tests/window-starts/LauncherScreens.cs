@@ -62,7 +62,7 @@ namespace Thornswood.Tests
             SetText("TxtNowPlaying", "Now playing: Thornswood theme · 0:12");
             shell.GetMethod("WireDisplay", Static).Invoke(null, null);
             FillDisplay(shell, "Borderless");
-            SetText("TxtUpdateState", "Up to date, 1.3.220");
+            SetText("TxtUpdateState", "Up to date with Main, 1.3.220");
             void Fact(string rows, string label, string value, bool path) =>
                 shell.GetMethod("AddFactRow", Static).Invoke(null, new object[] { w.FindControl<StackPanel>(rows), label, value, path });
             Fact("CrashRows", "Up to", "9 GB each · 2 kept", false); Fact("CrashRows", "Folder", @"C:\Thornswood\Profile\Crashes", true);

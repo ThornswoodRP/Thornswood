@@ -209,7 +209,9 @@ shuts when they are up; with it shut, the screen says DOWN with the time
 left, who holds the clock, and the treat key, X, which gives up on a
 second press inside four seconds; H in the
 inventory opens it again. A blow on somebody down does not kill them and
-opens no wound, and nobody bleeds while down. After 1 minute, or at Give
+opens no wound, and nobody bleeds while down. An enemy the server runs
+stops fighting somebody the moment they go down, and picks nobody who is
+down as its next foe (#10522). After 1 minute, or at Give
 up, the death goes through, and the wake is the temple's with the breaks
 and diseases they had.
 

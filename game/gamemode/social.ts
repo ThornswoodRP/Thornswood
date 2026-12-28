@@ -261,7 +261,16 @@
     if (viewerActor === otherActor) { return true; }
     var pid = profileOf(otherActor);
     var s = read(viewerActor);
-    return !!(pid && s && s.friends[pid]);
+    return !!(pid && s && sees(s, pid));
+  }
+
+  /*
+    Whether this record's person knows who they are looking at: a friend, and
+    not one in a disguise (#10549, disguise.ts), who is a stranger to them too.
+  */
+  function sees(s, pid) {
+    var disguise = g.__thornswoodDisguise;
+    return !!s.friends[pid] && !(disguise && disguise.worn(pid));
   }
 
   function nameSeenBy(viewerActor, otherActor) {
@@ -413,6 +422,8 @@
       */
       var fame = '';
       try { fame = (g.__thornswoodLegends && g.__thornswoodLegends.fameOf) ? g.__thornswoodLegends.fameOf(id) : ''; } catch (eFame) { fame = ''; }
+      var disguise = g.__thornswoodDisguise;
+      if (disguise && disguise.worn(profileOf(id))) { scar = ''; fame = ''; }
       at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, why: why, invisible: invisible, fame: fame });
     }
 
@@ -453,11 +464,13 @@
         var dy = them.pos[1] - me.pos[1];
         var dz = them.pos[2] - me.pos[2];
         if ((dx * dx + dy * dy + dz * dz) > reach) { continue; }
-        // n: their name if they are your friend, Stranger if not (#7476).
+        // n: their name if they are your friend, Stranger if not (#7476),
+        // or in a disguise, which shows no scar and no fame either (#10549).
+        var knows = sees(s, them.pid);
         w[them.id.toString(16)] = {
-          n: s.friends[them.pid] ? them.name : STRANGER,
+          n: knows ? them.name : STRANGER,
           p: them.pid,
-          f: s.friends[them.pid] ? 1 : 0,
+          f: knows ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
           h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
@@ -599,7 +612,7 @@
           if (!row.w) { row.w = placeOfMember(row); }
           about[pid] = row.w;
           if (pid === mine) { continue; }     // your own arrow is not a marker
-          list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
+          list.push({ a: row.a, id: pid, n: sees(viewer, pid) ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
@@ -1052,7 +1065,7 @@
       for (var j = 0; j < all.length; j++) {
         if (all[j] === listener) { continue; }
         var pid = profileOf(all[j]);
-        if (pid && s.friends[pid]) { ids.push(all[j]); pids.push(pid); }
+        if (pid && sees(s, pid)) { ids.push(all[j]); pids.push(pid); }
       }
       ids.sort(function (a, b) { return a - b; });
       pids.sort(function (a, b) { return a - b; });
@@ -1693,6 +1706,7 @@
     the same two of theirs.
   */
   var JOURNAL_PROPERTY = 'thornswoodSocialJournals';
+  var COMMANDS_PROPERTY = 'thornswoodSocialCommands';
 
   /** The profiles this person shares a journal or a page with, once a pass. */
   function sharesOf(actorId) {
@@ -1784,7 +1798,7 @@
     var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
     var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
       var pid = profileOf(id);
-      return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
+      return { p: pid, name: pid === mine || sees(s, pid) ? (here[pid] || nameOfPerson(id)) : STRANGER,
         me: pid === mine, shift: shiftOf(pid), nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
     }).filter(function (entry) { return entry.p > 0; });
     var roles = g.__thornswoodCommandRoles;
@@ -1816,6 +1830,7 @@
           if(started&&started.stage==='done'&&Number(started.at)>0&&Date.now()>=Number(started.at)&&Date.now()-Number(started.at)<7*86400000)tags.push('New');
           if(idleRow&&idle&&Date.now()-Number(idleRow.last)>=Number(idle.askMinutes)*60000)tags.push('AFK');
           var silenced=staffApi&&staffApi.silencedFor?staffApi.silencedFor(pid):0;
+          if(g.__thornswoodDisguise&&g.__thornswoodDisguise.worn(pid))tags.push('Disguised');
           if(silenced)tags.push('Muted');
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
           return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
@@ -1853,7 +1868,7 @@
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] ? (mp2 === mine || s.friends[mp2] ? here[mp2] : STRANGER) : 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : 'somebody',
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -1885,7 +1900,7 @@
       if (!np) { continue; }
       near.push({
         id: hex, p: np, name: String(nr.n || 'somebody'),
-        friend: !!s.friends[np],
+        friend: !!nr.f,
         party: !!(p && p.members.indexOf(np) !== -1),
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
@@ -2047,9 +2062,37 @@
   var panelAt = {};
   var journalsWas = {};
   var journalsAt = {};
+  var commandsWas = {};
+  var commandsAt = {};
+
+  /*
+    What the chat box suggests while somebody types (#10369): the commands
+    they can run, from command-tools.ts. Sent when their rights move, as a
+    join pass or a staff role arriving moves them, and with every resend.
+  */
+  function commandsScript() {
+    return [
+      '(function(){',
+      '  var v = ctx.value, st = ctx.state;',
+      '  if (!v || !Array.isArray(v.rows) || !st || st.thornswoodCommandsAt === v.at) { return; }',
+      '  st.thornswoodCommandsAt = v.at;',
+      '  ctx.sp.browser.executeJavaScript("window.thornswoodCommands=" + JSON.stringify(v.rows) + ";");',
+      '})();'
+    ].join('\n');
+  }
+  function pushCommands(actorId, force) {
+    var tools = g.__thornswoodCommandTools, pid = profileOf(actorId);
+    var mark = pid + '|' + tools.mark(pid);
+    if (!force && commandsWas[actorId] === mark) { return; }
+    var at = Math.max(Date.now(), (commandsAt[actorId] || 0) + 1);
+    mp.set(actorId, COMMANDS_PROPERTY, { at: at, rows: tools.list(pid) });
+    commandsWas[actorId] = mark;
+    commandsAt[actorId] = at;
+  }
 
   /** Push changes, or resend after a panel opens or mounts (#1275). */
   function push(actorId, force) {
+    try { pushCommands(actorId, force); } catch (e) { slog('commands:', e); }
     var v;
     try { v = view(actorId); } catch (e) { return; }
     var sig = JSON.stringify(v);
@@ -2079,11 +2122,11 @@
 
   /*
     WHAT A GAME WAS SENT ENDS WITH ITS CONNECTION (#8157). nearWas, partyWas,
-    panelWas and journalsWas say what each person's game was last sent, so a
-    pass writes only what changed. The engine forgets the four session
+    panelWas, journalsWas and commandsWas say what each person's game was last sent, so a
+    pass writes only what changed. The engine forgets the five session
     properties when that game's connection ends, so a person on a new
     connection, back after a logoff or a quick relog that no pass saw, has
-    been sent nothing: their four marks go and the pass sends everything.
+    been sent nothing: their five marks go and the pass sends everything.
     A connection is the user and the network's id for it (join-pass.ts reads
     it the same way); one that cannot be read is left as it was.
   */
@@ -2108,6 +2151,7 @@
       delete partyWas[all[i]];
       delete panelWas[all[i]];
       delete journalsWas[all[i]];
+      delete commandsWas[all[i]];
     }
   }
 
@@ -2141,6 +2185,7 @@
         delete sentOn[sentActor];
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
+        delete commandsWas[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -2172,9 +2217,9 @@
   // ----------------------------------------------------------- properties --
 
   /*
-    THE FOUR VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
-    list, the party list, the P panel and the journals are built from what is
-    live, the last of them carrying the pages other people share with this
+    THE FIVE VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
+    list, the party list, the P panel, the commands and the journals are built
+    from what is live, the last of them carrying the pages other people share with this
     person right now. As ordinary properties the engine saved each with the
     character, so after a logoff the saved view kept a friend's page through
     an unshare, an unfriend or the friend's deletion request, until the next
@@ -2212,6 +2257,13 @@
       updateOwner: panelScript(), updateNeighbor: ''
     });
   } catch (e) { }
+
+  try {
+    mp.makeProperty(COMMANDS_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
+      updateOwner: commandsScript(), updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
 
   try {
     mp.makeProperty(JOURNAL_PROPERTY, {

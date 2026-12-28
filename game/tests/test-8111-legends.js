@@ -174,7 +174,7 @@ function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'legends-')); }
 
 // ===================================================================== B. where it is asked
 const EV = read('game/gamemode/event-handlers.ts');
-const bodyAt = EV.indexOf('bodyLoot.onDeath(actorId)'), legendAt = EV.indexOf('legends.onDeath(actorId)');
+const bodyAt = EV.indexOf('bodyLoot.onDeath(actorId, killerId)'), legendAt = EV.indexOf('legends.onDeath(actorId)');
 yes('B: an NPC death asks the legends block, after the body roll', bodyAt > 0 && legendAt > bodyAt &&
   EV.lastIndexOf('if (npcDeath) {', legendAt) > EV.lastIndexOf('}', bodyAt - 200));
 yes('B: the legends block loads after the dungeon loot block it reads',
@@ -253,6 +253,8 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   const asked = () => Object.keys(counted).reduce((n, k) => n + counted[k], 0);
   const reset = () => Object.keys(counted).forEach(k => delete counted[k]);
   w.actors[0x31].dead = true;
+  // The first death works out who fights where, once.
+  L.onDeath(0x31); reset();
   yes('F: a death outside the legend places asks the engine nothing', L.onDeath(0x31) === '' && asked() === 0);
   yes('F: and a person dying asks nothing either', L.onDeath(D) === '' && asked() === 0);
   reset();

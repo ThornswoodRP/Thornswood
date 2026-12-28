@@ -1236,6 +1236,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     const st = chargenOf(actorId);
     if (st && st.stage === 'appearance') {
       beginChoosing(actorId, st, 'the face arrived');
+    } else {
+      // The face a finished character's menu closed on: Alter Body's (#10549).
+      globalThis.__thornswoodDisguise.chosen(actorId, mp.get(actorId, 'appearance'));
     }
   }
   return true;

@@ -25,6 +25,11 @@ signed contract was decided on 22 Oct: the people who signed it, and staff.
 - **Who reads it.** The two people who signed, under Contracts in the Esc menu. Staff
   see every signed contract on their own Contracts page, under Staff.
   Nobody else is ever sent one.
+- **A deleted character.** Contracts waiting to be signed that they wrote,
+  or that were written to them, go. A signed contract stays for the other
+  person and staff, with "somebody" where the deleted character's name was
+  and their kept or broken mark gone. One whose two signers are both deleted
+  goes.
 
 ## Where this is
 

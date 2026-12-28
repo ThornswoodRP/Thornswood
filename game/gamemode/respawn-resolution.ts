@@ -101,15 +101,29 @@ function nearestCapital(pos) {
   return best;
 }
 
+/*
+  A HELD TOWN (#9722, #10494). While a world event holds a town its occupiers
+  stand in its streets and halls, so nobody new starts there and nobody wakes
+  there. The world events block answers which event holds a town (heldBy).
+  Answers the event's name, or null when the town is free. townKey is a
+  destination's key, the same word the events file names the town by.
+*/
+function heldTown(townKey) {
+  const events = globalThis.__thornswoodWorldEvents;
+  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
+}
+
 /**
  * Nearest single consecrated entrance, weighing every temple and every Hall of
- * the Dead separately rather than picking a city first. Solstheim is excluded:
- * its coordinates are not in Tamriel's frame, so a distance to it is noise.
+ * the Dead separately rather than picking a city first. A held town's are left
+ * out (heldTown). Solstheim is excluded: its coordinates are not in Tamriel's
+ * frame, so a distance to it is noise.
  */
 function nearestEntrance(pos) {
   let best = null;
   let bestD = Infinity;
   for (const key in DATA.destinations) {
+    if (heldTown(key)) continue;
     const d = DATA.destinations[key];
     for (const slot in d) {
       const s = d[slot];
@@ -207,10 +221,10 @@ function resolveArrival(site) {
       const here = String(site.desc).toLowerCase();
       const byDoor = !!(came && came.world && String(came.world).toLowerCase() === here);
       const from = (byDoor ? came.hold : came && came.lastHold) || null;
-      if (!from) return arrive(FALLBACK_DESTINATION, null, 'fallback', null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
+      if (!from) return fallbackWake(null, byDoor ? 'own-world-no-hold' : 'own-world-no-door');
       const via = byDoor ? 'came-in-by' : 'last-hold';
       return holdWake(from, capitalPos(from) || { x: 0, y: 0 }, 'own-ground', via) ||
-        arrive(FALLBACK_DESTINATION, from, 'fallback', null, via);
+        fallbackWake(from, via);
     }
     return {
       destination: best.destination || '',
@@ -262,27 +276,39 @@ function resolveArrival(site) {
     if (a) return a;
   }
 
-  return arrive(FALLBACK_DESTINATION, hold, 'fallback', null, via);
+  return fallbackWake(hold, via);
 }
 
 /**
  * Where a death in this hold wakes: its own consecrated ground, or, for a
  * hold with none of its own (the Pale, Hjaalmarch and Winterhold), the
  * nearest temple or Hall of the Dead door to `from`, which must be a position
- * genuinely in Tamriel's frame. Null when neither answers.
+ * genuinely in Tamriel's frame. A hold whose town is held (heldTown) borrows
+ * the same way, and the death log says held. Null when neither answers.
  */
 function holdWake(hold, from, reason, via) {
   const dest = DATA.holdToDestination[hold];
-  if (dest) {
+  const held = !!dest && heldTown(dest);
+  if (dest && !held) {
     const a = arrive(dest, hold, reason, null, via);
     if (a) return a;
   }
   const near = nearestEntrance(from);
   if (near) {
-    const a = arrive(near.destination, hold, 'borrowed', near.slot, via);
+    const a = arrive(near.destination, hold, held ? 'held' : 'borrowed', near.slot, via);
     if (a) return a;
   }
   return null;
+}
+
+/** Where somebody wakes when no hold is known: Whiterun's temple, or, while
+ *  Whiterun is held, the nearest door to it in a town that is not. */
+function fallbackWake(hold, via) {
+  if (heldTown(FALLBACK_DESTINATION)) {
+    const near = nearestEntrance(capitalPos('WhiterunHoldLocation'));
+    if (near) return arrive(near.destination, hold, 'held', near.slot, via);
+  }
+  return arrive(FALLBACK_DESTINATION, hold, 'fallback', null, via);
 }
 
 /*

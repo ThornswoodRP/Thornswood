@@ -311,7 +311,10 @@ is `thornswoodNeeds`.
 ## Chat and commands
 
 `WORDS` (`gamemode.js:WORDS`) is every word the server answers, and
-`gamemode.js:PLAYER_WORDS` is the part everybody is told about. `handle`
+`gamemode.js:PLAYER_WORDS` is the part everybody is told about.
+What each command does and who may use it is one list, in
+`game/gamemode/command-tools.ts`; `/help` and the chat box's suggestions
+read it. `handle`
 (`gamemode.js:handle`) answers each one. The teleport is here
 (`gamemode.js:coc does nothing on this server and never did`), because the client forwards only five console commands
 and `coc` is not one of them. Roles are `admins`, `isDev`, `isPlaytester`
