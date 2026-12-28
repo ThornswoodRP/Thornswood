@@ -624,6 +624,16 @@ public sealed class Server(EnvConfig env, HttpClient http)
             TryDelete(stage);
             return new Outcome("failure", "not applied: the restart could not be announced: " + Trim(unsaid));
         }
+        // SavesBegin renews the hold after the new files are in. Main must
+        // already be held when it stops or the watchdog can start it between
+        // the stop and that renewal (#10775).
+        var initialHold = Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
+        if (!initialHold && env.Approved && beforeStart != null)
+        {
+            TryDelete(stage);
+            CancelAnnouncement(Path.Combine(DataDir(), "restart.json"), noticeId, downAt, about, log);
+            return new Outcome("failure", "not applied: the watchdog hold could not be written, so Main was not stopped");
+        }
         // Once the server is stopped, a stop of the agent waits for this
         // (#10700): it ends on the new build, or on the old one put back.
         // Cancelled part way, it left the new files in unchecked.
@@ -634,7 +644,6 @@ public sealed class Server(EnvConfig env, HttpClient http)
         async Task<Outcome> SwapUnderHold(CancellationToken ct)
         {
         var keepHold = false;
-        Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
         try
         {
             // The fork files the new record does not list go aside too, so the
@@ -932,11 +941,17 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { await Wait(ahead, ct); }
         catch (OperationCanceledException)
         {
-            try { Files.WriteWhole(rq, Encoding.UTF8.GetBytes("{\"cancel\":true}")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            RestartNotice.Write(env.Store, Which, id, RestartNotice.Off, downAt, why, log);
+            CancelAnnouncement(rq, id, downAt, why, log);
             throw;
         }
         return "";
+    }
+
+    void CancelAnnouncement(string rq, string id, DateTime downAt, string why, Action<string> log)
+    {
+        try { Files.WriteWhole(rq, Encoding.UTF8.GetBytes("{\"cancel\":true}")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"could not call off the restart notice in the game: {e.Message}"); }
+        RestartNotice.Write(env.Store, Which, id, RestartNotice.Off, downAt, why, log);
     }
 
     /// <summary>Stops whatever holds this server's UDP port and waits for it
