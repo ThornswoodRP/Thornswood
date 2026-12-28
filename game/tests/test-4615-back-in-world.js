@@ -107,8 +107,10 @@ function game() {
   const handlers = {};
   const sp = {
     on: function (name, fn) { handlers[name] = fn; },
-    Game: { getPlayer: function () { return g.player; } },
-    Weather: { getCurrentWeather: () => null },
+    Game: { getPlayer: function () { return g.player; }, getFormEx: id => ({ id }) },
+    Weather: { getCurrentWeather: () => g.sky || null, from: f => f && {
+      getFormID: () => f.id, getClassification: () => f.id === 0x1e00088a ? 2 : 1
+    } },
     callNative: () => '',
     mpClientPlugin: { isConnected: function () { return g.connected; } }
   };
@@ -173,6 +175,25 @@ function game() {
 }
 
 if (came && onLoad && onPlace) {
+  // #9497. The map draws WorldMapWeather, but the character stays in the
+  // rain. Keep sampling the ground, water and fire while the map is open.
+  {
+    const g = game();
+    g.sky = { getFormID: () => 0xa6858, getClassification: () => 0 };
+    g.world.thornswoodOpenMap = { skyId: 0x1e00088a };
+    g.samplePlace();
+    g.fireDistance = 250;
+    g.samplePlace();
+    g.world.thornswoodOpenMap.skyId = 0x1e000817;
+    g.samplePlace();
+    yes('the character keeps the rain, latest fire distance and regional fog on the map',
+        g.placeReports.join('|') === '/place rain 1e00088a 0 0 0 125|/place rain 1e00088a 0 0 0 250|/place outdoors 1e000817 0 0 0 250');
+    g.world.thornswoodOpenMap = null;
+    g.sky = null;
+    g.samplePlace();
+    yes('closing the map goes back to the weather over the character',
+        g.placeReports.at(-1) === '/place outdoors - 0 0 0 250');
+  }
   // R1: in the world, a save something else loads is not an arrival.
   {
     const g = game();
