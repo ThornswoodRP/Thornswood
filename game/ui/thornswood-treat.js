@@ -72,11 +72,11 @@
   ].join('\n');
 
   function build() {
-    if (!root) { root = K.mount(ID, 'Your wounds', CSS, close); }
+    if (!root) { root = K.mount(ID, 'Your Wounds', CSS, close); }
   }
 
   // What a row's button says: what doing it is called.
-  var VERB = { cloth: 'Tear cloth', bandage: 'Bandage', splint: 'Splint', poultice: 'Apply', remedy: 'Give', set: 'Set' };
+  var VERB = { cloth: 'Tear Cloth', bandage: 'Bandage', splint: 'Splint', poultice: 'Apply', remedy: 'Give', set: 'Set' };
 
   function ask() { net('/treat ' + ((data && data.target) || 'me') + ' refresh'); }
 
@@ -102,16 +102,16 @@
     var d = data || {};
     var who = d.who ? String(d.who) : '';
     var wounds = d.wounds || [], ills = d.illnesses || [];
-    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? 'You are down' : 'Your wounds');
-    root.querySelector('#' + ID + '-sub').textContent = who ? 'within reach' : (d.down ? '' : 'from your pack');
+    root.querySelector('#' + ID + '-title').textContent = who || (d.down ? 'You Are Down' : 'Your Wounds');
+    root.querySelector('#' + ID + '-sub').textContent = who ? 'Within reach' : (d.down ? '' : 'From your pack');
     var out = '';
     if (d.down) {
-      var words = d.down.held ? 'held by staff' + (d.down.heldBy ? ' (' + d.down.heldBy + ')' : '')
-                              : (who ? 'until ' + who + ' wakes' : 'until you wake') + ' at the temple';
+      var words = d.down.held ? 'Held by staff' + (d.down.heldBy ? ' (' + d.down.heldBy + ')' : '')
+                              : (who ? 'Until ' + who + ' wakes' : 'Until you wake') + ' at the temple';
       out += '<div class="down"><span class="clock">' + (d.down.held ? K.time(d.down.left, 'ms') : K.until(d.down.left, 'ms')) + '</span>' +
         '<span class="sp">' + esc(words) + '</span>' +
-        (who ? '<button type="button" class="btn main" data-focus-key="up" data-do="up">Help up</button>'
-             : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press again to give up' : 'Give up') + '</button>') + '</div>';
+        (who ? '<button type="button" class="btn main" data-focus-key="up" data-do="up">Help Up</button>'
+             : '<button type="button" class="btn bad" data-focus-key="giveup" data-do="giveup">' + (armed === 'giveup' ? 'Press Again to Give Up' : 'Give Up') + '</button>') + '</div>';
     }
     if (d.note) { out += '<div class="said" role="status">' + esc(d.note) + '</div>'; }
 

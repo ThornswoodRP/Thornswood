@@ -45,15 +45,15 @@ const said = m => m.lines.filter(l => !/^\/(pick refresh|event-v1|group-v1|jailo
 {
   const m = rig('staff-world');
   let sent = 0;
-  const b = m.K.twice('Bring it in', 'Press again to bring it in', () => { sent++; });
+  const b = m.K.twice('Bring It In', 'Press Again to Bring It In', () => { sent++; });
   b.click();
-  yes('a button pressed twice arms on the first press', sent === 0 && b.textContent === 'Press again to bring it in');
+  yes('a button pressed twice arms on the first press', sent === 0 && b.textContent === 'Press Again to Bring It In');
   m.at(T0 + 5100);
-  yes('and forgets it in five seconds', b.textContent === 'Bring it in');
+  yes('and forgets it in five seconds', b.textContent === 'Bring It In');
   b.click();
   yes('a late press only arms again', sent === 0);
   b.click();
-  yes('two in time send once', sent === 1 && b.textContent === 'Bring it in');
+  yes('two in time send once', sent === 1 && b.textContent === 'Bring It In');
   b.click();
   yes('and a later single press does not repeat it', sent === 1);
 }

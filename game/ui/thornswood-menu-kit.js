@@ -182,11 +182,6 @@
     '& .menu-status.no{border-color:var(--bad);color:var(--bad)}',
     '& .menu-status.ok{border-color:var(--ok);color:var(--ok)}',
 
-    '& .menu-leave{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:var(--over)}',
-    '& .menu-leave .card{position:relative;width:420px;max-width:calc(var(--sw,100vw) - 48px);gap:12px;padding:24px 26px;border-color:transparent;background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6)}',
-    '& .menu-leave .card>.name{font-size:max(12px,calc(var(--size) + 4px))}',
-    '& .menu-leave .row{justify-content:flex-end;margin:0}',
-
     '& .lead,& .card .desc,& .card .inn,& .desc{margin:0;color:var(--dim);line-height:1.5}',
     '& .said{padding:8px 12px;border:1px solid var(--edge);border-radius:var(--round);background:var(--accsoft);color:var(--bright)}',
     '& .said.no{border-color:var(--bad);color:var(--bad)}',
@@ -227,10 +222,10 @@
     S.status = 'Sent.'; S.statusKind = '';
     drawFoot();
   }
-  /* A question over the menu, with the border the menus have. */
-  function over(layer, card) {
+  /* A question over a menu, the Esc menu's unless another root is named, with the border the menus have. */
+  function over(layer, card, root) {
     layer.appendChild(card);
-    S.root.appendChild(layer);
+    (root || S.root).appendChild(layer);
     if (window.thornswoodThorns) window.thornswoodThorns.put(card, {size: 0.42, foot: false});
   }
   function confirmChoice(title, warning, run) {

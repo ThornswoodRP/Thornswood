@@ -43,7 +43,7 @@ namespace Thornswood.Tests
             SetText("TxtServerDevAwake", "1 of 40");
             SetText("TxtReadyTitle", "All 9 checks pass");
             SetText("TxtDiscordInitial", "?");
-            SetText("TxtVersion", "1.3.220"); SetText("TxtBuildLine", "game\n1.6.1170");
+            SetText("TxtVersion", "1.3.220"); SetText("TxtBuildLine", "Game\n1.6.1170");
             var shell = assembly.GetType("Thornswood.Shell", true);
             shell.GetField("win", Static).SetValue(null, w);
             shell.GetField("cfg", Static).SetValue(null, new Config());
@@ -67,7 +67,7 @@ namespace Thornswood.Tests
                 shell.GetMethod("AddFactRow", Static).Invoke(null, new object[] { w.FindControl<StackPanel>(rows), label, value, path });
             Fact("CrashRows", "Up to", "9 GB each · 2 kept", false); Fact("CrashRows", "Folder", @"C:\Thornswood\Profile\Crashes", true);
             Fact("PathRows", "Install", @"C:\Thornswood", true); Fact("PathRows", "Game", @"C:\Thornswood\Game", true);
-            Fact("PathRows", "Settings", @"C:\Thornswood\Profile\MyGames", true); Fact("PathRows", "Browser", "not known yet", true);
+            Fact("PathRows", "Settings", @"C:\Thornswood\Profile\MyGames", true); Fact("PathRows", "Browser", "Not known yet", true);
             Fact("OwnGameRows", "State", "Not made yet", false); Fact("OwnGameRows", "Vortex", "Found in the Steam library", true);
             w.FindControl<Border>("DevBuildCard").IsVisible = true;
             Fact("DevBuildRows", "Copy", "Old copy, no longer updates", false);

@@ -278,7 +278,8 @@
       }
     }
     kids = Array.prototype.slice.call(host.childNodes);
-    for (i = 0; i < kids.length; i++) if (!keep.has(kids[i])) host.removeChild(kids[i]);
+    // The border round a box is in no markup (thornswood-thorns.js), so it stays with its box.
+    for (i = 0; i < kids.length; i++) if (!keep.has(kids[i]) && !kids[i].thornswoodOwn) host.removeChild(kids[i]);
   }
 
   var sp = (window.skyrimPlatform = window.skyrimPlatform || {});

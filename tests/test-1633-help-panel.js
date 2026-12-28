@@ -255,7 +255,7 @@ attempt('C', function () {
   const nav = root.querySelector('#ts-help-nav').querySelectorAll('button[data-topic]');
   const titles = nav.map(function (b) { return b.textContent; });
   yes('C2 six topics, the ones /help had, then the guides and Report a problem: ' + titles.join(', '),
-      titles.join('|') === 'Talking|People|Living|Work|Land|Getting help|Profession guides|Report a problem');
+      titles.join('|') === 'Talking|People|Living|Work|Land|Getting Help|Profession Guides|Report a Problem');
   function body() { return root.querySelector('#ts-help-body').querySelectorAll('p').map(function (p) { return p.textContent; }).join(' '); }
   yes('C2 it opens on Talking', /Hold V to talk/.test(body()) && /Enter opens chat/.test(body()) && /\/roll dice/.test(body()));
   const texts = {};
@@ -269,7 +269,7 @@ attempt('C', function () {
   nav[5].onclick.call(nav[5]);
   const currentTopic = nav.filter(function (b) { return b.getAttribute('aria-current') === 'page'; });
   yes('C3 and the one shown is marked visually and as current', currentTopic.length === 1 &&
-      currentTopic[0].getAttribute('data-topic') === 'help' && currentTopic[0].className === 'on');
+      currentTopic[0].getAttribute('data-topic') === 'help' && /\bon\b/.test(currentTopic[0].className));
   yes('C3 Talking names the voice lock as a fresh install has it, O (#4548)', /\bO keeps the microphone open\b/.test(texts.talking));
   yes('C3 Living names the stop key as a fresh install has it, N (#4548)', /\bN stands you up\b/.test(texts.living));
 

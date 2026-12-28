@@ -13,7 +13,7 @@
   var K = window.thornswoodMenuKit;
   var el = K.el;
 
-  function since(ms) { return ms ? 'on since ' + new Date(ms).toLocaleString() : 'on'; }
+  function since(ms) { return ms ? 'On since ' + new Date(ms).toLocaleString() : 'On'; }
   function enemies(r) {
     return r.on ? K.number(r.standing) + ' standing, ' + K.number(r.fallen) + ' fallen, of ' + K.number(r.slots)
       : K.number(r.slots) + ' in ' + K.number(r.groups) + (r.groups === 1 ? ' group' : ' groups');
@@ -24,7 +24,7 @@
   }
   function people(r) {
     if (!r.holds.length) return '';
-    if (r.people === null) return 'unknown on this server';
+    if (r.people === null) return 'Unknown on this server';
     return K.number(r.people) + (r.peopleGone ? ' gone' : ' in the city');
   }
   function buttons(r, v, d, me) {
@@ -45,9 +45,9 @@
       K.line(el('span', 'dim', K.number(on) + ' of ' + K.number(v.rows.length) + ' on'), null,
         d.admin && v.rows.length ? K.twice('Switch every event on', 'Press again: every one stands', function () { me.send('all', [v.revision, true]); }, 'primary') : '',
         d.admin && v.rows.length ? K.twice('Switch every event off', 'Press again: every one goes', function () { me.send('all', [v.revision, false]); }) : ''),
-      el('div', 'dim', 'Every event starts off. While one is on, its enemies stand and what it holds cannot be claimed. Switching it off takes its enemies out of the world and opens what it held.'),
+      el('div', 'dim', 'While an event is on, its enemies stand and what it holds cannot be claimed. Switching it off takes its enemies out of the world and opens what it held.'),
       v.rows.length ? K.table(['Event', 'Now', 'Enemies', 'Holds', 'Its people', ''], v.rows.map(function (r) {
-        return [K.line(el('b', '', r.name), el('span', 'dim', r.about)), r.on ? el('span', 'ok', since(r.since)) : el('span', 'dim', 'off'),
+        return [K.line(el('b', '', window.thornswoodTheme.title(r.name)), el('span', 'dim', r.about)), r.on ? el('span', 'ok', since(r.since)) : el('span', 'dim', 'Off'),
           enemies(r), holds(r), people(r), buttons(r, v, d, me)];
       })) : K.none('No world events are written'));
   });

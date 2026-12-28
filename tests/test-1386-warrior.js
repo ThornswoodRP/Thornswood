@@ -1289,9 +1289,9 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   W.setRows([{ key: 'set', name: 'Set', stamina: 15, cooldown: 45, seconds: 8, waitMs: 0, ready: true },
              { key: 'plant', name: 'Plant', stamina: 20, cooldown: 60, seconds: 8, waitMs: 5000, ready: false }], '9');
   W.open();
-  const box2 = doc.body.children[0];
+  const box2 = doc.body.children[0].children[0];
   yes('it opens and says so, and draws each row with its number, its stamina and whether it is ready',
-    W.isOpen() && told[1] === 'maneuvers:opened' && /<span class="key">1<\/span><span class="name">Set<\/span><span class="cost">15 stamina · 8 s<\/span><span data-countdown="0" class="ready">ready/.test(box2.innerHTML) &&
+    W.isOpen() && told[1] === 'maneuvers:opened' && /<span class="key">1<\/span><span class="name">Set<\/span><span class="cost">15 stamina · 8 s<\/span><span data-countdown="0" class="ready">Ready/.test(box2.innerHTML) &&
     /<span class="key">2<\/span><span class="name">Plant<\/span><span class="cost">20 stamina · 8 s<\/span><span data-countdown="1" class="wait">[1-5] s/.test(box2.innerHTML));
   yes('and explains nothing: no line about keys', !/closes this|starts one/.test(box2.innerHTML));
   let prevented = 0;
@@ -1311,7 +1311,7 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   W.open();
   const row = el('div'); row.attrs['data-n'] = '0'; row.parentNode = box2;
   const inner = el('span'); inner.parentNode = row;
-  box2.on.click({ target: inner });
+  doc.body.children[0].on.click({ target: inner });
   yes('a click on a row sends it', said.length === 2 && said[1] === '/maneuver set' && !W.isOpen());
   W.open();
   W.setRows([], '9');

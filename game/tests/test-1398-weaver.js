@@ -382,21 +382,21 @@ attempt('B: the 10%', function () {
 attempt('C: the page of the menu', function () {
   const m = require('../../tests/fixtures/esc-pages')();
   const picks = function () { return m.lines.filter(function (l) { return /^\/pick weave/.test(l); }); };
-  const lit = function () { return ['Warmth', 'Hidden armour'].filter(function (n) { const b = m.button(n); return b && b.classList.contains('on'); }).join(); };
+  const lit = function () { return ['Warmth', 'Hidden Armour'].filter(function (n) { const b = m.button(n); return b && b.classList.contains('on'); }).join(); };
   send(WEAVER, '/pick weave warmth');
   m.show('skill-class', view(TAILOR));
-  yes('C1: an expert tailor\'s page has no Warmth or Hidden armour', !m.button('Warmth') && !m.button('Hidden armour'));
+  yes('C1: an expert tailor\'s page has no Warmth or Hidden armour', !m.button('Warmth') && !m.button('Hidden Armour'));
   m.show('skill-class', view(WEAVER));
   yes('C2: a Master Weaver\'s own page has both, and Warmth is lit, because that is what the server holds',
-      !!m.button('Warmth') && !!m.button('Hidden armour') && lit() === 'Warmth');
+      !!m.button('Warmth') && !!m.button('Hidden Armour') && lit() === 'Warmth');
   m.press('Warmth');
   yes('C3: a press on the lit one sends nothing', picks().length === 0);
-  m.press('Hidden armour');
+  m.press('Hidden Armour');
   yes('C3: a press on Hidden armour sends the pick, once (' + picks().join(' | ') + ')', picks().join() === '/pick weave armour');
   // Through the server, the way the front plugin turns it into /pick.
   send(WEAVER, picks()[0]);
   m.show('skill-class', view(WEAVER));
-  yes('C4: the answer lights Hidden armour', lit() === 'Hidden armour');
+  yes('C4: the answer lights Hidden armour', lit() === 'Hidden Armour');
   m.press('Warmth');
   yes('C5: and Warmth can be pressed again straight away', picks().length === 2 && picks()[1] === '/pick weave warmth');
   m.show('skill-class', Object.assign(view(WEAVER), { note: { text: 'a garment carries warmth or armour', at: Date.now() + 1, about: 'weave' } }));
