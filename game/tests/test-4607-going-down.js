@@ -215,6 +215,47 @@ if (HURT_SRC && DYING_SRC) {
       !r.rec(ME).down && r.downProp(ME).down === undefined);
   }
 
+  // -------------------------------------- knocked out by a fist (#9823) --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    const staff = [];
+    r.G.__thornswoodStaffDown = { putDown: function (id) { staff.push(id); } };
+    r.G.__thornswoodBlows = { byFists: function (id, by) { return id === ME && by === HELPER; } };
+    const died = r.hitToNothing(ME, HELPER);
+    const down = r.rec(ME).down;
+    yes('N1 a fist that would bring somebody down knocks them out for 30 seconds', died === false && !!down &&
+      down.ko === true && down.until === r.clock.now + 30000 && r.actors[ME].health > 0);
+    yes('N1 they are told so, and nothing of a temple', r.lines(ME).length === 1 &&
+      /^You are knocked out\. You get up by yourself in 30 seconds\.$/.test(r.lines(ME)[0]));
+    yes('N1 staff are not asked about it', staff.length === 0);
+    yes('N1 people see Knocked out, and their own machine knows which it is', r.rec(ME).show[0] === 'Knocked out' &&
+      r.downProp(ME).down === true && r.downProp(ME).ko === true);
+    r.minutes(29 / 60);
+    r.H.tick();
+    yes('N2 after 29 seconds they still lie there', !!r.rec(ME).down);
+    r.minutes(1 / 60);
+    r.H.tick();
+    yes('N2 after 30 they get up by themselves, at a tenth of their health', !r.rec(ME).down &&
+      r.actors[ME].health === 0.1 && r.downProp(ME).down === false);
+    yes('N2 ...and nobody woke at a temple', r.deaths.length === 0 && !r.actors[ME].dead);
+    r.hitToNothing(ME, WOLF);
+    yes('N3 anything else after it brings them down as ever, for the whole minute', !!r.rec(ME).down &&
+      !r.rec(ME).down.ko && r.rec(ME).down.until === r.clock.now + 60000);
+  }
+  {
+    // The bandage is for wounds; a hand up still works on somebody knocked out.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.pack[HELPER] = { [BANDAGE]: 1 };
+    r.G.__thornswoodBlows = { byFists: function () { return true; } };
+    r.hitToNothing(ME, HELPER);
+    const t = r.H.treat(HELPER, ME, 'bandage');
+    yes('N4 somebody may get them up sooner', t.ok === true && !r.rec(ME).down && r.actors[ME].health === 0.25);
+  }
+
   // No bleed while down.
   {
     const r = rig();

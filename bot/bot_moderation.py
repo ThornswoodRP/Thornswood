@@ -166,6 +166,10 @@ _MOD_DID = {
     'downhold': 'held the downed clock of %s',
     'downrun': 'let the downed clock of %s run again',
     'downminutes': 'changed the downed clock',
+    # Not staff's doing (#9823): somebody's game went in the middle of a fight
+    # with a person, closed or crashed, and the why says where and how long
+    # after the last blow.
+    'leftfight': 'left in the middle of a fight with %s',
     # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
     # package, 14 Dec 2026): names nobody, and the why lists each change.
     'settings': 'changed the game settings',
