@@ -22,6 +22,6 @@ module.exports = {
   source: function () {
     return files.map(text).join('\n');
   },
-  /* A panel that draws with the menu's look (Help, Settings), the look first, as the game loads them. */
+  /* A panel that draws with the menu's look (Help, Settings, the character choice), the look first, as the game loads them. */
   themed: function (f) { return text('thornswood-theme.js') + '\n' + text(f); }
 };

@@ -150,5 +150,12 @@ Staff move the world on War stage, under Staff in the Esc menu: one of them
 proposes a stage, and staff confirm it with a second press or drop it,
 and every press goes in the staff log. A stage can carry a notice that
 goes up on the boards when the move is confirmed.
+The server also suggests the next stage when people end a story beat
+(Patrick, 27 December, #9737): when the last member of a world event's run
+falls, the stage after the one the world is at goes on the War stage card
+as a proposal by the server. Staff confirm or drop it there like any other,
+and the world never moves without their confirm. The server never replaces
+a proposal already waiting, and suggests nothing at the last stage. Its
+proposal is in the staff log with what people cleared.
 The patrols above are #1390's. A stage can set its own most for them
 (#2697), read at each start from the stage staff confirmed.

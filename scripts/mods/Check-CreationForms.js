@@ -257,7 +257,8 @@ function pluginUses(buf, cc, base, self) {
   BUILDING_HOLD, #2551), and the number its key and deed carry when name
   and hold are another building's too (LABEL_NO, #3899) or the site code
   they carry when the building is newer than the frozen set (BUILDING_CODE,
-  #8931). None of them
+  #8931), and the snow, the water planes and the placed waters of every cell
+  (GROUND, #8318), read only for the cell somebody already stands in. None of them
   hands anything out, spawns anything or sends anybody anywhere, so a row
   for a record nobody meets is a row nobody reads. And the doors and rooms
   are Update.esm's own: it places them in every copy of Special Edition's
@@ -293,7 +294,7 @@ function pluginUses(buf, cc, base, self) {
   last-plugin-policy.json (and any paid Creation Club file anywhere in it) is
   refused.
 */
-const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_HOLD', 'LABEL_NO', 'BUILDING_CODE'];
+const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_HOLD', 'LABEL_NO', 'BUILDING_CODE', 'GROUND'];
 const DESCRIBE_ONLY_FILES = ['warmth.json', 'races.json', 'doors.json', 'building-holds.json', 'harvests.json#unranked',
                              'hunts.json#skipped'];
 const LEFT_OUT_ROWS = {

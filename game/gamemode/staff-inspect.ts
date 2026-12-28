@@ -101,9 +101,9 @@
   g.__thornswoodCommandTools.register('inspect', {
     command: command,
     help: [{ word: '/inspect', role: 'playtester', syntax: '/inspect',
-      text: 'Read your own recorded gameplay state without changing it.' },
+      text: 'Read your own record.' },
       { word: '/inspect', role: 'admin', syntax: '/inspect for <person>',
-        text: 'Read another character\'s recorded gameplay state without changing it.' }]
+        text: 'Read theirs.' }]
   });
 })();
 // ==== end thornswood gameplay inspection ====

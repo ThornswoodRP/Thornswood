@@ -72,7 +72,8 @@ function list(name) {
   const plain = code(gm);
   let m;
   while ((m = lit.exec(plain)) !== null) {
-    if (/\/(journal|book) [a-z<]/i.test(m[1])) { told.push(m[1].slice(0, 60)); }
+    // /book reward is staff's, and typed: /help names it to them (#10369).
+    if (/\/(journal|book) (?!reward <good>)[a-z<]/i.test(m[1])) { told.push(m[1].slice(0, 60)); }
   }
   yes('A5: no line the server says tells anybody to type /journal or /book' +
       (told.length ? ' (' + told.join('; ') + ')' : ''), told.length === 0);

@@ -56,12 +56,14 @@ Each staff command answers you in your chat, tells the person it was done to, wr
 
 | Command | Who | What it shows |
 | --- | --- | --- |
-| `/help`, `/commands` | Everyone | Ordinary help, followed by the appropriate command list for a verified Playtester, Staff or Admin in the world |
-| `/testhelp` | Playtesters, staff and admins | Self-only test tools, with syntax and examples, on both Dev and Main |
-| `/staffhelp` | Staff and admins | Existing staff moderation tools and the self-only test tools |
-| `/adminhelp` | Admins | Admin tools and the lower tiers |
+| `/help`, `/commands` | Everyone | Every command you can type, by who it is for. `/help <command>` says how that one is used |
+| `/testhelp` | Playtesters, staff and admins | How each testing command is used, on both Dev and Main |
+| `/staffhelp` | Staff and admins | How each staff and testing command is used |
+| `/adminhelp` | Admins | How every command is used |
 
-Each list requires the proven chat connection, a current launcher pass and your character in the world. New tool entries appear when their implementation is running on the server. [Playtest and admin commands](../systems/playtest-and-admin-commands.md) records the agreed capabilities and permissions.
+The chat box also suggests your commands while you type one: Tab fills one in, Tab again is the next, and after the command it says how it is used. The up arrow goes back through the commands you typed before.
+
+Each of the last three requires the proven chat connection, a current launcher pass and your character in the world. New tool entries appear when their implementation is running on the server. [Playtest and admin commands](../systems/playtest-and-admin-commands.md) records the agreed capabilities and permissions.
 
 ## Repair equipment for testing
 

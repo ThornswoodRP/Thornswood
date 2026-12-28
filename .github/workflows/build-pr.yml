@@ -127,6 +127,67 @@ jobs:
           # The whole history: lay-content asks git which named build's
           # commit this checkout holds, never GitHub (#8283).
           fetch-depth: 0
+        env:
+          # #10477: when each part of this fetch happened: git's commands, its
+          # protocol lines and its timings, on one clock. None of the three
+          # records HTTP headers, where the token travels, so GIT_TRACE_CURL,
+          # which does, stays out of here.
+          GIT_TRACE: ${{ runner.temp }}/fetch-trace.txt
+          GIT_TRACE_PACKET: ${{ runner.temp }}/fetch-trace.txt
+          GIT_TRACE_PERFORMANCE: ${{ runner.temp }}/fetch-trace.txt
+      # #10477: on 27 Dec 2026 this fetch used up the job's five minutes and
+      # the log could not say on what. always(), so it runs after the job's
+      # limit cut the fetch off too; it takes a second and holds no newer run
+      # back. It prints times and sizes, never a line of the trace, and one
+      # that fails costs the job nothing. merge-release.yml has the same step:
+      # a checkout that failed leaves no script here to run
+      # (tests/test-10477-fetch-phases.js holds the two alike and runs them).
+      - name: Say where the fetch spent its time
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $now = (Get-Date).TimeOfDay
+          $trace = Join-Path $env:RUNNER_TEMP 'fetch-trace.txt'
+          if (-not (Test-Path -LiteralPath $trace)) { Write-Host 'fetch phases: git left no trace'; exit 0 }
+          function Gap($from, $to) {
+            $s = ($to - $from).TotalSeconds
+            if ($s -lt -43200) { $s += 86400 }
+            return '{0:N1} s' -f [Math]::Max(0, $s)
+          }
+          # Each phase ends at the first line its pattern finds.
+          $names = 'connection', 'list of refs', 'server wait', 'pack transfer', 'local pack processing'
+          $marks = ' packet: +\S+< version 2$', ' packet: +fetch> command=fetch$', ' packet: +sideband< PACK ', ' packet: +sideband< 0000$', ' performance: [\d.]+ s: git command: .* (index-pack|unpack-objects) '
+          $start = $null; $last = $null; $over = $null; $tries = 0; $at = @($null) * 5
+          # Git may still be running and writing it.
+          $reader = [IO.StreamReader]::new([IO.FileStream]::new($trace, 'Open', 'Read', 'ReadWrite'))
+          while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line -notmatch '^(\d\d:\d\d:\d\d\.\d+) ') { continue }
+            $t = [timespan]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+            # The action tries a failed fetch again: the last try is the one told.
+            if ($line -match ' trace: built-in: git fetch ') { $start = $t; $over = $null; $tries++; $at = @($null) * 5 }
+            if ($null -eq $start -or $null -ne $over) { continue }
+            $last = $t
+            for ($i = 0; $i -lt 5; $i++) { if ($null -eq $at[$i] -and $line -match $marks[$i]) { $at[$i] = $t; break } }
+            if ($line -match ' performance: [\d.]+ s: git command: .* fetch ') { $over = $t }
+          }
+          $reader.Dispose()
+          if ($null -eq $start) { Write-Host 'fetch phases: git ended before the fetch began'; exit 0 }
+          if ($tries -gt 1) { Write-Host "fetch phases: try $tries, the last one" }
+          $from = $start
+          for ($i = 0; $i -lt 5; $i++) {
+            if ($null -ne $at[$i]) { Write-Host ('fetch phases: {0}: {1}' -f $names[$i], (Gap $from $at[$i])); $from = $at[$i]; continue }
+            if ($null -ne $over) { Write-Host ('fetch phases: {0}: git ended {1} into it, without finishing it' -f $names[$i], (Gap $from $over)) }
+            else { Write-Host ('fetch phases: {0}: NOT FINISHED after {1}; git wrote its last trace line {2} ago' -f $names[$i], (Gap $from $now), (Gap $last $now)) }
+            # Git traces the start of the pack and not the rest, so the file it
+            # writes says how much came and when the last of it did.
+            $packs = Join-Path $env:GITHUB_WORKSPACE '.git/objects/pack'
+            $part = if (Test-Path -LiteralPath $packs) { Get-ChildItem -LiteralPath $packs -Filter 'tmp_pack_*' | Sort-Object LastWriteTime | Select-Object -Last 1 }
+            if ($part) { Write-Host ('fetch phases: pack received so far: {0:N1} MB, the last of it {1} ago' -f ($part.Length / 1MB), (Gap $part.LastWriteTime.TimeOfDay $now)) }
+            break
+          }
+          if ($null -ne $over) { Write-Host ('fetch phases: the whole fetch: {0}' -f (Gap $start $over)) }
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
