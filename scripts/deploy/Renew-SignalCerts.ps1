@@ -165,7 +165,11 @@ try {
     foreach ($n in $ask) {
         'asking ' + $server + ' for ' + $n.Name
         # Due was decided above, so lego does not decide it again.
-        $said = @(& $exe --log.format text run --accept-tos --server $server --path $into --account-id thornswood-dev-signal --dns exec --domains $n.Name --renew-force --no-random-sleep 2>&1 | ForEach-Object { "$_" })
+        # It looks for the record where Let's Encrypt does, on Cloudflare's own
+        # name servers, and asks 1.1.1.1 which those are. By itself lego waits for
+        # every name server in the box's network settings to show it. One of those
+        # is an IPv6 address, and the box has no IPv6, so that wait never ended.
+        $said = @(& $exe --log.format text run --accept-tos --server $server --path $into --account-id thornswood-dev-signal --dns exec --dns.resolvers 1.1.1.1:53 --dns.propagation.disable-rns --domains $n.Name --renew-force --no-random-sleep 2>&1 | ForEach-Object { "$_" })
         $rc = $LASTEXITCODE
         $got = Get-Kept $into $n.Name
         if ($rc -ne 0 -or -not $got.Ends -or (-not $rehearse -and $n.Ends -and $got.Ends -le $n.Ends)) {

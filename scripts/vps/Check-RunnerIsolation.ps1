@@ -22,6 +22,9 @@
   job that could land on the signing runner to main's code; no runner of
   the box signs since #4013, so there is none to hold.
 
+  A workflow on pull_request_target is a risk unless the record names it and
+  its file keeps to every limit the record gives (#5111).
+
   What the facts do not hold is a risk, never ok (#4286): no runner at all,
   a box runner the records number that is not there, a path not checked or
   not read, an account with no SID (its groups and firewall rules unknown).
@@ -154,7 +157,26 @@ function Get-List([string]$value, [string[]]$under) {
     return @($under | Where-Object { $_ -match '^\s*-\s*(.+)$' } | ForEach-Object { ($_ -replace '^\s*-\s*', '').Trim().Trim("'", '"') })
 }
 
-foreach ($wf in Get-ChildItem -LiteralPath $Workflows -Filter *.yml) {
+# pull_request_target starts main's copy of a workflow for anybody's pull
+# request. Only the workflows the record names may use it, and only while the
+# file itself keeps to every limit the record gives (#5111).
+$target = $r.pullRequestTarget
+function Test-Pattern([string]$text, [string]$pattern) {
+    [regex]::IsMatch(($text -replace "`r`n", "`n"), $pattern, [Text.RegularExpressions.RegexOptions]'IgnoreCase, Multiline, CultureInvariant')
+}
+# What a workflow on that event breaks, or nothing when it may use it.
+function Get-TargetFault([string]$file, [string]$text) {
+    if (-not (@($target.names) -ccontains $file)) { return 'the record does not name it' }
+    $limits = @($target.limits | Where-Object { $_ })
+    if (-not $limits.Count) { return 'the record gives no limits' }
+    foreach ($l in $limits) {
+        if (-not $l.must -and -not $l.never) { "the record gives no pattern for '$($l.what)'"; continue }
+        if (($l.must -and -not (Test-Pattern $text $l.must)) -or ($l.never -and (Test-Pattern $text $l.never))) { "not true that it $($l.what)" }
+    }
+}
+
+# GitHub runs a workflow with either ending.
+foreach ($wf in Get-ChildItem -LiteralPath $Workflows -File | Where-Object { $_.Extension -in '.yml', '.yaml' }) {
     $t = [IO.File]::ReadAllText($wf.FullName)
     $lines = $t -split "\r?\n"
     $top = Get-Keys $lines 0
@@ -234,7 +256,10 @@ foreach ($wf in Get-ChildItem -LiteralPath $Workflows -Filter *.yml) {
     if ($byStrangers.Count) {
         Row 'workflow' "$name started by anyone" "not $($r.productionLabel) once public" ("triggers " + ($byStrangers -join ',') + $(if (-not $onProd) { '; not on ' + $r.productionLabel } elseif ($privateOnly) { "; on $($r.productionLabel) only while private" } else { "; on $($r.productionLabel)" })) (-not $onProd -or $privateOnly)
     }
-    if ($triggers -contains 'pull_request_target') { Row 'workflow' "$name pull_request_target" 'not used' 'used' $false }
+    if ($triggers -contains 'pull_request_target' -or ($target.event -and (Test-Pattern $t $target.event))) {
+        $faults = @(Get-TargetFault $name $t)
+        Row 'workflow' "$name pull_request_target" 'not used, except as records\runner-isolation.json pullRequestTarget allows' $(if ($faults.Count) { 'used: ' + ($faults -join '; ') } else { 'used, named in the record and within its limits' }) (-not $faults.Count)
+    }
     Row 'workflow' "$name token" 'permissions set per workflow, no write-all' $(if ($perm) { $perm.Trim() } else { 'not set (repository default)' }) ([bool]$perm -and $perm -notmatch 'write-all')
 }
 

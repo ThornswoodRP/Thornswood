@@ -746,9 +746,6 @@ Patrick's answers on his report page. Staff can change the numbers later.
   have a Done button and a Done tab, and Not doing deletes it.** 23 Dec 2026,
   Patrick in the project chat,
   [#10140](https://github.com/ThornswoodRP/Thornswood/issues/10140).
-- **Phones get the home page's still picture only;** the video plays on
-  wider screens. 22 Oct 2026,
-  [#2777](https://github.com/EvilPatrick06/Thornswood/issues/2777#issuecomment-6335267427).
 - **A gallery upload asks for a short description**, required, and staff
   check it at Accept. 22 Oct 2026,
   [#2770](https://github.com/EvilPatrick06/Thornswood/issues/2770#issuecomment-6335267652).
@@ -1222,6 +1219,10 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **The Client Runtime's Nexus page takes the corrected text in
+  records/client-runtime-page.md, in one edit of that page's description and
+  nothing else.** (dec_qu0u65VgmvFHDLvufSqftg) 28 Dec 2026,
+  [#4596](https://github.com/ThornswoodRP/Thornswood/issues/4596#issuecomment-8142576884).
 - **Thornswood's animation, body and outfit files are built once, on the
   machine that ships, and every release carries them; no person's computer
   builds them.** Pandora's behaviour files, the six covered bodies, and every
@@ -1277,6 +1278,15 @@ issue where the card did.
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
   [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
+- **Nexus is not asked whether its AI term covers how Thornswood uses mods:
+  by its policy page, what runs on each person's own PC is not covered, and
+  work carries on as now.** Whether AI tools reading a mod's files counts
+  stays unanswered. (dec_xTmZsrxIzy0FQpQ8Qw7RXw) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142481574).
+- **Improved Eyes Skyrim's author is not sent the message their page asks
+  for, and the permission record keeps saying that they ask for one.**
+  (dec_MhbPN2CKcG4tzD7LgRGW-w) 28 Dec 2026,
+  [#10518](https://github.com/ThornswoodRP/Thornswood/issues/10518#issuecomment-8142547491).
 - **#9569's collection revision is built from the revision record the
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
@@ -1314,6 +1324,11 @@ issue where the card did.
   by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
   21 Dec 2026,
   [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
+- **Play and the join take only the launcher build the server runs.** The
+  join gets no further check of the files on a PC: what a game can do in the
+  world is held by the server, which decides hits, items, movement and money
+  itself (q-10247-changed-launcher, answer A). 27 Dec 2026,
+  [#10247](https://github.com/ThornswoodRP/Thornswood/issues/10247#issuecomment-8128617502).
 
 ### The site, the bot and voice
 

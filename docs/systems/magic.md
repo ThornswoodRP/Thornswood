@@ -18,6 +18,7 @@ still has to be in this book.
 - [Lost spells](#lost-spells)
 - [What counts as work](#what-counts-as-work)
 - [Scrolls](#scrolls)
+- [Frost](#frost)
 - [A semester](#a-semester)
 - [The College](#the-college)
 - [Magic outside the College](#magic-outside-the-college)
@@ -115,6 +116,14 @@ it stays in the pack and a line says why.
 A spell with no scroll in the game's files or Odin's has none here:
 the streams, the healing spells you hold, the wards and the bound weapons
 among them.
+
+## Frost
+
+Whoever frost strikes is slowed by a third, for as long as the spell
+says, 1 to 5 seconds. A second hit begins the time again and slows no
+further. It holds for everybody, a person or an enemy, and for a spell,
+a frost weapon and a trap alike. Somebody who resists frost entirely is
+not slowed.
 
 ## A semester
 
