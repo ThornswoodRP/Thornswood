@@ -36,6 +36,11 @@ What it prints, one JSON object a line:
   {"block": n, "type": ..., "name": ..., "markers": [{"at": [x, y, z],
    "heading": degrees, "animation": n, "entry": n}, ...]}  for every
    furniture marker: where somebody sits, lies or stands to use it (#4672)
+  {"block": n, "type": "BSBound", "name": ..., "center": [x, y, z],
+   "halfExtents": [x, y, z]}  for every bounding box a model carries as
+   extra data. A creature's skeleton.nif holds the one named BBX, the box
+   the game sizes that creature's body by (#10574: how much room a dungeon
+   point needs for the monster put there is read there, not guessed)
   {"block": n, "type": "bhk...", "bytes": n, "hex": ..., ...}  for every Havok
    block. A collision object has "collision": true (a model with none can be
    neither bumped into nor pointed at and pressed), "node", "nodeName" and
@@ -290,6 +295,14 @@ def nodes(b):
             rows.append(row)
         elif kind in SHADERS:
             rows.append({'block': i, 'type': kind, 'textures': textures_in(b, at, size)})
+        elif kind == 'BSBound':
+            if size != 28:
+                raise ValueError('block %d, a BSBound of %d bytes, is not 28' % (i, size))
+            name_i = struct.unpack_from('<i', b, at)[0]
+            c = struct.unpack_from('<3f', b, at + 4)
+            h = struct.unpack_from('<3f', b, at + 16)
+            rows.append({'block': i, 'type': kind, 'name': strings[name_i] if 0 <= name_i < len(strings) else '',
+                         'center': [round(v, 1) for v in c], 'halfExtents': [round(v, 1) for v in h]})
         elif kind in MARKERS:
             name_i, n = struct.unpack_from('<iI', b, at)
             if size != 8 + 20 * n:

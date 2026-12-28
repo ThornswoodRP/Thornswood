@@ -32,12 +32,12 @@ $goodVersion = [IO.File]::ReadAllText((Join-Path $sample 'version.json'))
 $goodReleases = [IO.File]::ReadAllText((Join-Path $sample 'releases.json'))
 $goodPublished = '{ "Data\\Thornswood-Content.esp": "146941:' + ('d' * 64) + '", ":gone:Data\\Interface\\map.swf": "always" }'
 
-$T = Join-Path ([IO.Path]::GetTempPath()) ('tw-2180send ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('tw-2180send ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 try {
     # A store up there and this machine's working folder, received from it.
-    $site = Join-Path $T 'site'
+    $site = Join-Path $scratch 'site'
     $up = Join-Path $site 'feed-dev'
-    $dir = Join-Path $T 'work'
+    $dir = Join-Path $scratch 'work'
     $null = New-Item -ItemType Directory -Path (Join-Path $up 'version'), $dir -Force
     # The store's feed is the newest of its generations (#2727).
     function UpFile([string]$n) { if ($n -eq 'version.json') { return (Get-FeedVersionFile $up) } return (Join-Path $up $n) }
@@ -120,7 +120,7 @@ try {
         Write-Host 'SKIP  a send in shape ends in the store''s Windows rename; the build check runs this half on Windows'
     }
 } finally {
-    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
 }
 
 Write-Host ''

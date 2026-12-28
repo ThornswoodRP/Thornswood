@@ -55,6 +55,7 @@ load order.
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
 | `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
 | `thornswoodLootView` | dungeon-loot.ts | no form id | view |
+| `thornswoodClawGateOpened` | dragon-claws.ts | no form id (true on a claw's pedestal once its gate was opened) | state |
 | `thornswoodDungeonRune` | dungeon-loot.ts | local ids of a room and a static in Thornswood-Content.esp, read through Game.getFormFromFile (#10158) | view |
 | `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
@@ -76,7 +77,6 @@ load order.
 | `thornswoodShrineBlessing` | scripted-activators.ts | descriptor (active altar spell) and expiry | state |
 | `thornswoodCuffed` | cuffs.ts | descriptor (the cuffs), since #6245 | state |
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
-| `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
 | `thornswoodWrittenQuests` | written-quests.ts | descriptors (each quest held, as it was taken: its items, NPCs and places) | state |
 | `thornswoodStaffGuild` | staff-guild.ts | descriptors (the traders and goods on the page) | view |
@@ -113,6 +113,8 @@ load order.
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcSummon` | summons.ts | a server-made id (the caster) | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
+| `thornswoodWorldEvent` | npc-population-policy.ts | no form id | state |
+| `thornswoodWorldEventGone` | world-events.ts | no form id | state |
 | `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
 | `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |
 | `thornswoodPetView` | pets.ts | no form id | view |
@@ -122,6 +124,7 @@ load order.
 | `thornswoodOwnCells` | property.ts | descriptors (the interior cells of the buildings a character may pass), since #9062 | order |
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
+| `thornswoodStorageEmptied` | property.ts | no form id (the owed row a chest was emptied for) | state |
 | `thornswoodBoxView` | property.ts | no form id | view |
 | `thornswoodOfficeView` | office.ts | no form id | view |
 | `thornswoodLogos` | office.ts | no form id | view |
@@ -130,6 +133,7 @@ load order.
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
 | `thornswoodCourtPoured` | property.ts | no form id (gold put into a court's chest) | state |
+| `thornswoodLostMark` | property.ts | no form id (the number of the row that emptied this chest, #10494) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
 | `thornswoodSoulCairnFrom` | soul-cairn.ts | descriptor (the world or room the dead were taken from, #7475) | state |
 | `thornswoodSwing` | respawn-resolution.ts | descriptor (the tool), since #6245 | order |
@@ -143,6 +147,7 @@ load order.
 | `thornswoodPerks` | skill-perks.ts | no form id | state |
 | `thornswoodNear` | social.ts | server-made ids (people near) | view, session |
 | `thornswoodSocial` | social.ts | no form id | state |
+| `thornswoodSocialCommands` | social.ts | no form id | view, session |
 | `thornswoodSocialJournals` | social.ts | no form id | view, session |
 | `thornswoodPartyAt` | social.ts | descriptors (cells), server-made ids (members) | view, session |
 | `thornswoodSocialView` | social.ts | descriptor (a journal's owner), descriptor words (the notice board's parcel pack, from property.ts), since #6245; server-made ids (people) | view, session |
@@ -163,6 +168,8 @@ load order.
 | `thornswoodFavoritesShow` | favourites.ts | descriptors (the favourites to mark again), since #9059 | order |
 | `thornswoodMapMarkersShow` | map-markers.ts | descriptors (the map markers to put back on the map), since #9059 | order |
 | `thornswoodEnchantSlots` | the-benches.ts | no form id | order |
+| `thornswoodDisguise` | disguise.ts | descriptors: the own face's race, head parts and textures under Alter Body (#10549) | state |
+| `thornswoodRituals` | rituals.ts | no form id (when each ritual was last finished) | state |
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |
 | `thornswoodRecipeCounts` | the-benches.ts | descriptors | order |
 | `thornswoodCartView` | trade-carts-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |

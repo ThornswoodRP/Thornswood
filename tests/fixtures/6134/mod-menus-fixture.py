@@ -10,16 +10,17 @@ scripts\\mods\\Build-ModMenus.py edits SkyUI's, SkyHUD's and moreHUD's menus by
 the bytes it finds in them, and the launcher makes the edited menus from
 those archives on each machine. This writes SkyUI_SE.bsa, SkyHUD.bsa and
 AHZmoreHUD.bsa with a file at every path Build-ModMenus.py reads for six of
-its eight menus, each holding what that menu's edit looks for and nothing
+its nine menus, each holding what that menu's edit looks for and nothing
 else of the mod's: a config.txt with twelve item lists that name value
 columns; an item card with sprites that place a "$VALUE" label and an
 ItemValueText field; a HUD, a moreHUD widget, its exported copy and a
 journal, each one action block with the bytes its edit changes, once,
 amid filler. Every byte comes from the numbers below.
 
-The other two are left out: SkyUI's inventory menu edit refuses any movie
-but SkyUI 6.11's own (it pins its sha256), and RaceMenu's edits rewrite
-RaceMenu's slider code, which a made-up movie would have to carry whole.
+The other three are left out: SkyUI's inventory menu edit refuses any movie
+but SkyUI 6.11's own (it pins its sha256), RaceMenu's edits rewrite
+RaceMenu's slider code, which a made-up movie would have to carry whole, and
+tests/test-10406-face-sliders.js runs the edit of its slider list.
 
 --build runs Build-ModMenus.py's own main on the six rows of its MENUS
 table, so it writes the recipe the launcher reads (FromGameModMenus.cs).
@@ -51,7 +52,7 @@ GAME = load('from_game_fixture', os.path.join(REPO, 'tests', 'fixtures', '2827',
 TOOL = load('build_mod_menus', os.path.join(REPO, 'scripts', 'mods', 'Build-ModMenus.py'))
 
 # The rows of Build-ModMenus.py's MENUS whose edits a made-up file can meet.
-LEFT_OUT = ('SkyUIInventory', 'RaceMenuMenu')
+LEFT_OUT = ('SkyUIInventory', 'RaceMenuMenu', 'RaceMenuSliders')
 ROWS = [m for m in TOOL.MENUS if m[0] not in LEFT_OUT]
 
 

@@ -206,11 +206,11 @@ function send(p, text) {
       carol.tabs().indexOf('skill-property') !== -1);
   carol.open('skill-property');
   const text = carol.text();
-  yes('B4 it lists Honeyside, with the rent owed on it', /YoursPlaceWhatWhereLapsesHoneysidehome/.test(text) &&
-      /Rent50 gold every 7 days/.test(text) && /Owed now50 gold/.test(text));
-  yes('B5 and the farm with its days (' + text + ')', /Your farmfarm.*?9 days/.test(text));
+  yes('B4 it lists Honeyside, with the rent owed on it', /YoursPlaceWhatWhereLapsesHoneysideHome/.test(text) &&
+      /Rent50 gold every 7 days/.test(text) && /Owed Now50 gold/.test(text));
+  yes('B5 and the farm with its days (' + text + ')', /Your farmFarm.*?9 days/.test(text));
   yes('B6 and the key Carol carries to the shop, from Bob', /The Shop keyThe ShopBob/.test(text));
-  yes('B7 with nobody let in tonight it says so, and offers no Stop', /May sleep herenobody else/.test(text) && !carol.button('Stop'));
+  yes('B7 with nobody let in tonight it says so, and offers no Stop', /May Sleep HereNobody else/.test(text) && !carol.button('Stop'));
 }
 
 // ------------------------------------------- C. tonight's guests, and Stop --
@@ -220,7 +220,7 @@ function send(p, text) {
   const said = send(CAROL, '/sleephere ' + BOB.a.toString(16));
   yes('C1 the look prompt\'s key lets Bob sleep at Honeyside: "' + said + '"', /Bob may sleep at Honeyside/.test(said));
   yes('C2 the property block\'s own redraw reaches the open page: Bob is under Honeyside with a Stop',
-      /May sleep hereBobStop/.test(carol.text()));
+      /May Sleep HereBobStop/.test(carol.text()));
   carol.lines.length = 0;
   carol.press('Stop');
   yes('C3 Stop sends /sleephere stop with Bob\'s profile and the building (' + carol.lines.join(' | ') + ')',
@@ -228,7 +228,7 @@ function send(p, text) {
   const answer = carol.lines.length ? send(CAROL, carol.lines[0]) : '';
   yes('C4 the server ends the night: "' + answer + '"', /Bob/.test(answer) && /Honeyside/.test(answer));
   yes('C5 and the page is drawn again without him',
-      /May sleep herenobody else/.test(carol.text()) && !carol.button('Stop'));
+      /May Sleep HereNobody else/.test(carol.text()) && !carol.button('Stop'));
 }
 
 // ------------------------------------------------ D. nobody, and nothing --
@@ -253,8 +253,39 @@ function send(p, text) {
       rows[0].by === 'Carol' && !rows[0].keyed);
   yes('F2 Claims is one of their tabs', alice.tabs().indexOf('skill-property') !== -1);
   alice.open('skill-property');
-  yes('F3 and the page says what they owe and who holds it now (' + alice.text() + ')', /Rent you still owePlaceOwedHeld byHoneyside40 goldCarol/.test(alice.text()));
+  yes('F3 and the page says what they owe and who holds it now (' + alice.text() + ')', /Rent You Still OwePlaceOwedHeld byHoneyside40 goldCarol/.test(alice.text()));
   delete W.arrears()[HOME];
+}
+
+// The Claims page is the first thing to read an unused house after two weeks (#5058).
+{
+  clock.t += 15 * DAY;
+  write(CAROL, true);
+  const rows = (refs[CAROL.a][C.PROPERTY].panel || {}).property || [];
+  const home = rows.find(r => r.b === HOME);
+  yes('F4 the first look after a lapse shows all three weeks of rent as past rent',
+      home && !home.mine && !home.by && home.owes === 150 && !W.claims()[HOME]);
+  yes('F5 the page shows the old balance without having to open it twice',
+      /Rent You Still OwePlaceOwedHeld byHoneyside150 gold/.test(carol.text()));
+  W.claims()[HOME] = { by: CAROL.pid, name: 'Carol', at: clock.t, touched: clock.t };
+  write(CAROL, true);
+  const reclaimed = (refs[CAROL.a][C.PROPERTY].panel || {}).property || [];
+  const homes = reclaimed.filter(r => r.b === HOME);
+  yes('F6 claiming the house again keeps the earlier rent on the one home row',
+      homes.length === 1 && homes[0].mine && homes[0].before === 150 && !homes[0].owes);
+}
+
+// A visit only moves the deadline when it gives the holder more time than staff did.
+{
+  const claim = W.claims()[HOME];
+  const added = inDir(() => W.staff.addDays(HOME, 2));
+  write(CAROL, true);
+  const deadline = () => refs[CAROL.a][C.PROPERTY].panel.property.find(r => r.b === HOME).lapses;
+  yes('F7 Claims shows the extra two days staff gave Carol', added.ok && deadline() === clock.t + 16 * DAY);
+  claim.touched = clock.t + 3 * DAY;
+  clock.t = claim.touched;
+  write(CAROL, true);
+  yes('F8 a later visit can move the deadline beyond the extension', deadline() === clock.t + 14 * DAY);
 }
 
 // --------------------------------------------------------- E. the source --

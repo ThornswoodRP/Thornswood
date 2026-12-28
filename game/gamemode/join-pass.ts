@@ -69,6 +69,17 @@
   gone. Staff seats are no different. The check waits for the pass, so a
   second game sits in the world held (#410) until its pass arrives.
 
+  A LAUNCHER THE SERVER HAS MOVED PAST (#10247). The site knows which launcher
+  the channel is on, and marks the pass of any other one keep (k). Such a pass
+  goes on proving a session that was already proved and began before this
+  server's release went in, so a release puts nobody out of the world. It
+  proves nothing else: a session that began on the release now running, or
+  has not proved itself, is told to update and ended at the next sweep. When
+  a release went in is when thornswood-build.json beside gamemode.js changed,
+  which every release that reaches the server writes, also one that leaves
+  the gamemode alone. It is read again before a keep pass is judged: the box
+  writes it before the channel moves, so before any pass can be marked.
+
   THE SERVER'S OWN FAILURES REFUSE TOO, decided on purpose (the standing rule
   is that refusing is the secure side, #937): no passKey in door.json, a relay
   that is down, a site that would not issue a pass. Each leaves a session with
@@ -112,6 +123,10 @@
   var ACCOUNT_SENTENCE = 'Your Discord account already has a character in the world, so this ' +
                          'second game is being ended: one account holds one seat. If you just ' +
                          'closed the other game, wait a minute, then press Play again.';
+  var BEHIND_SENTENCE = 'This game was started on an older Thornswood build than the server runs, ' +
+                        'so the session is being ended. Close the game, let the Thornswood launcher ' +
+                        'update, then press Play.';
+  var STAMP = 'thornswood-build.json';
   var WAIT_SAY_MS = 15000;    // held this long with no pass: told why nothing works (#410)
   var WAITING = 'Your launcher\'s pass has not reached the server yet, so nothing you do ' +
                 'counts until it does. Keep the Thornswood launcher open; if this does not ' +
@@ -125,6 +140,10 @@
   var seen = g.__thornswoodPassSeen;
   if (!seen.used) { seen.used = {}; }
   if (!seen.serial) { seen.serial = 0; }
+  // behind: profile -> when a keep pass that proves nothing came from it (#10247);
+  // release: the stamp of the release this server runs, and when it was first seen.
+  if (!seen.behind) { seen.behind = {}; }
+  if (!seen.release) { seen.release = { text: null, at: Date.now() }; }
   // Sessions from a block before #1320, on a hot reload: each gets its number,
   // and one that had already proved itself keeps the pass it showed.
   for (var was in seen.online) {
@@ -212,7 +231,28 @@
     // names it (#414). i is when the site issued it, and id, its signature,
     // is what a session binds (#1320).
     return { ok: true, p: p, v: String(o.v || ''), x: Number(o.x), d: String(o.d || ''),
-             i: Number(o.i) || 0, id: parts[2] };
+             i: Number(o.i) || 0, id: parts[2], keep: Number(o.k) === 1 };
+  }
+
+  /* The stamp of the release this server runs, as just read (#10247). */
+  function noteRelease(text, now) {
+    if (text === seen.release.text) { return; }
+    // The first read after a start only names the release that started.
+    if (seen.release.text !== null) { seen.release.at = now; }
+    seen.release.text = text;
+  }
+  function noStamp(e, now) {
+    if (fresh('no stamp', now)) {
+      console.log('[thornswood] ' + STAMP + ' did not read, so the release this server runs counts as the one it started on: ' + e);
+    }
+  }
+
+  /* Whether a keep pass may go on proving the session profileId is in. */
+  function keeps(profileId, now) {
+    try { noteRelease(String(fs.readFileSync(STAMP, 'utf8')), now); } catch (e) { noStamp(e, now); }
+    var e = seen.online[profileId];
+    var had = seen.passes[profileId];
+    return !!(e && had && had.s === e.sid && e.joined < seen.release.at);
   }
 
   /*
@@ -294,23 +334,8 @@
     return 0;
   }
 
-  /*
-    A session this pass let in just now, that was held before it: the blocks
-    that wait for that moment are told here, once, and the launcher's later
-    passes for the same session tell nobody. Only the cuffs wait on it, so a
-    guard who arrived still waiting on their pass is issued their pair now
-    (#2573, passShown()).
-  */
-  function letIn(profileId) {
-    var cuffs = g.__thornswoodCuffs;
-    if (!cuffs || !cuffs.passShown) { return; }
-    try { cuffs.passShown(profileId); }
-    catch (e) { console.log('[thornswood] join pass: the cuffs issue for profile ' + profileId + ' failed: ' + e); }
-  }
-
   /* One "/joinpass <pass>" from the relay, sent under profileId. */
   function take(profileId, raw, now) {
-    var heldBefore = held(profileId, now);
     var r = readPass(raw, passKey(now), now, serverName());
     if (r.ok && r.p !== profileId) { r = { why: 'a pass for profile ' + r.p, p: r.p }; }
     // The character may be on a new connection the sweep has not seen yet
@@ -323,6 +348,12 @@
     if (rec && rec.actorId) {
       var connNow = connOf(rec.actorId);
       if (moved(profileId, connNow)) { begin(profileId, connNow, now).actorId = rec.actorId; }
+    }
+    if (r.ok && r.keep && !keeps(profileId, now)) {
+      seen.behind[profileId] = now;
+      delete seen.passes[profileId];
+      if (seen.online[profileId]) { seen.online[profileId].judged = false; }
+      r = { why: 'launcher ' + r.v + ' is behind the release this server runs', p: r.p };
     }
     if (r.ok) { r = bind(profileId, r); }
     // It proves a session now, so that session is judged now (#2887); one
@@ -342,8 +373,8 @@
     if (!seen.passes[profileId]) {
       console.log('[thornswood] join pass for profile ' + profileId + ', launcher ' + r.v);
     }
+    delete seen.behind[profileId];
     seen.passes[profileId] = { at: now, x: r.x, v: r.v, d: r.d, i: r.i, id: r.id, s: r.s };
-    if (heldBefore && !held(profileId, now)) { letIn(profileId); }
     return r;
   }
 
@@ -411,6 +442,14 @@
         refuseLater(pid, e, ACCOUNT_SENTENCE);
         continue;
       }
+      // Started on a build this server has moved past (#10247).
+      if (seen.behind[pid]) {
+        judged.push(pid);
+        tell(pid, BEHIND_SENTENCE);
+        console.log('[thornswood] refusing profile ' + pid + ': its launcher is behind the release this server runs');
+        refuseLater(pid, e, BEHIND_SENTENCE);
+        continue;
+      }
       // Held until then (#410): said once, after long enough that a pass on
       // its way has had time to arrive.
       if (requiring() && !e.told && now - e.joined >= WAIT_SAY_MS) {
@@ -430,7 +469,12 @@
       if (Object.prototype.hasOwnProperty.call(seen.online, k) && !here[k]) {
         delete seen.online[k];
         delete seen.passes[k];
+        delete seen.behind[k];
       }
+    }
+    for (var h in seen.behind) {
+      if (Object.prototype.hasOwnProperty.call(seen.behind, h) && !here[h] &&
+          now - seen.behind[h] > BEFORE_MS) { delete seen.behind[h]; }
     }
     for (var q in seen.passes) {
       if (Object.prototype.hasOwnProperty.call(seen.passes, q) && !here[q] &&
@@ -553,7 +597,8 @@
 
   g.__thornswoodJoinPass = { take: take, sweep: sweep, readPass: readPass,
                              grace: GRACE_MS, sentence: SENTENCE, waiting: WAITING,
-                             accountSentence: ACCOUNT_SENTENCE,
+                             accountSentence: ACCOUNT_SENTENCE, behindSentence: BEHIND_SENTENCE,
+                             noteRelease: noteRelease,
                              shown: shown, proven: proven, held: held, trusts: trusts,
                              requiring: requiring, loginProof: loginProof, onLogin: onLogin };
 
@@ -577,6 +622,9 @@
 
   if (g.__thornswoodPassTimer) { clearInterval(g.__thornswoodPassTimer); }
   g.__thornswoodPassTimer = setInterval(function () {
+    fs.readFile(STAMP, 'utf8', function (e, text) {
+      if (e) { noStamp(e, Date.now()); } else { noteRelease(String(text), Date.now()); }
+    });
     try {
       var list = [];
       var online = mp.get(0, 'onlinePlayers') || [];

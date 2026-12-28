@@ -120,7 +120,7 @@ namespace Thornswood
             string r = Shown();
             Console.WriteLine("      " + r);
             Yes("4. a rebound key reads as bound: the wheel on V, push to talk on the left mouse button", r.Contains("emotewheel=V") && r.Contains("ptt=Left mouse"));
-            Yes("   a code it has no name for reads as its number", r.Contains("friendkey=code 999"));
+            Yes("   a code it has no name for reads as its number", r.Contains("friendkey=Code 999"));
             Yes("   and the key's name is read in any case, with no spaces round =", r.Contains("party=B"));
             Yes("   and one with Shift held says so", r.Contains("tradewith=Shift+H"));
 

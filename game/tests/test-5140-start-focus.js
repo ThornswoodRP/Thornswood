@@ -5,12 +5,13 @@
 // The character choice at the game's start (#5140). On 31 Oct the engine
 // showed and focused the page about 25 seconds before the plugins ran, with
 // no cursor, so the menu looked frozen, and a click at the middle of the
-// screen picked the character drawn there. The engine now shows the page
-// without focusing it (fork misc/tests/node/test_browser_start_focus.js), and
-// the front focuses it when it runs. This holds the page's half: until the
-// front has said anything to it, the line under the slots says the game is
-// still loading and nothing is picked; the first word from the front clears
-// it. The page builds itself from innerHTML, so it is read, not drawn, as
+// screen picked the character drawn there. The engine now gives the page a
+// cursor of its own from its first picture and hands it a click only where
+// that was drawn (#10410, fork misc/tests/node/test_browser_start_focus.js).
+// This holds the page's half: until the front has said anything to it, the
+// line under the slots says the game is still loading, and a pick is kept and
+// said there; the first word from the front sends the pick, or clears the
+// line. The page builds itself from innerHTML, so it is read, not drawn, as
 // test-start-screen.js explains.
 //
 // Read only.
@@ -20,7 +21,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
-const page = read('game/ui/thornswood-select.js');
+// Its colours come from thornswood-theme.js, which index.html loads before it.
+const page = read('game/ui/thornswood-theme.js') + '\n' + read('game/ui/thornswood-select.js');
 const front = read('game/plugins/thornswood-front.js');
 
 let pass = 0, fail = 0;
@@ -49,7 +51,7 @@ yes('it has no em dash and never the word the house rules forbid',
 yes('the page starts with the front out unless the front wrote the list',
     /var frontIn = LIST\.front === true;/.test(page));
 yes('draw() shows the still-loading line while the front is out, and nothing once it is in',
-    /if \(!sent\) status\(frontIn \? '' : LOADING_WORDS\);/.test(page) &&
+    /if \(!sent\) \{ if \(early\) status\(earlyWords\(\), 'good'\); else status\(frontIn \? '' : LOADING_WORDS\); \}/.test(page) &&
     !/if \(!sent\) status\(''\);/.test(page));
 
 const here = body(page, 'function frontHere()');
@@ -58,9 +60,8 @@ yes('frontHere marks the front in and clears only its own line', /frontIn = true
 yes('the front\'s once a second keys() marks it in', /function keysSay\(on, ask\) \{\s*frontHere\(\);/.test(page));
 yes('so do its go() and line()', /function go\(\) \{\s*frontHere\(\);/.test(page) &&
     /function lineSays\(what\) \{\s*frontHere\(\);/.test(page));
-yes('play() takes no pick before the front is in',
-    /if \(!frontIn\) \{ tell\('a pick before the front was in was not taken'\); return; \}/.test(body(page, 'function play()')));
-yes('and that check comes before the pick is kept or sent',
+yes('play() sends no pick before the front is in',
+    body(page, 'function play()').indexOf('if (!frontIn)') >= 0 &&
     body(page, 'function play()').indexOf('if (!frontIn)') < body(page, 'function play()').indexOf('picked = e.id'));
 
 yes('the front marks a list it writes itself (a page it reloads or brings back)',
@@ -118,36 +119,92 @@ function pageRun(list) {
   try { vm.runInContext(page, box); } catch (e) { threw = String(e && e.stack || e); }
   const holder = made.filter(function (n) { return n.kids['.status']; })[0];
   return { threw: threw, sent: sent, win: win, status: holder ? holder.kids['.status'] : null,
-           cards: made.filter(function (n) { return typeof n.onclick === 'function' && typeof n.onmousedown === 'function'; }) };
+           quit: holder ? holder.kids['.quit'] : null,
+           bins: function () { return made.filter(function (n) { return n.title === 'Forget this character'; }); },
+           // Each card's own button, the only thing that picks it. draw() makes them again, the newest last.
+           get plays() { return made.filter(function (n) { return /^btn2( main)?$/.test(n.className) && typeof n.onclick === 'function'; }); } };
 }
 function wants(r) {
   return r.sent.filter(function (m) { return m[0] === 'thornswood-front' && /^select:want /.test(String(m[1])); }).length;
 }
+function wanted(r) {
+  return r.sent.filter(function (m) { return m[0] === 'thornswood-front' && /^select:want /.test(String(m[1])); })
+    .map(function (m) { return Number(String(m[1]).slice(12)); });
+}
 const CHARS = [{ profileId: 858917097, name: 'Bjorn', slot: 1 }];
+const TWO = CHARS.concat([{ profileId: 858917098, name: 'Runa', slot: 2 }]);
 
 {
   // The page as the launcher wrote it, up before any plugin: 31 Oct's case.
   const P = pageRun({ characters: CHARS, intro: false });
   yes('the launcher\'s page runs' + (P.threw ? ': ' + P.threw : ''), !P.threw);
   yes('it says the game is still loading under the slots', !!P.status && P.status.textContent === words);
-  const card = P.cards[0];
-  yes('a character to click is drawn', !!card);
-  if (card) { card.onmousedown(); card.onclick(); }
-  yes('a click before the front is in picks nobody (31 Oct: it loaded the character in the middle)', wants(P) === 0);
-  yes('and the page says so to the front log',
-      P.sent.some(function (m) { return m[0] === 'thornswood-front' && String(m[1]) === 'select:a pick before the front was in was not taken'; }));
+  const play = P.plays[0];
+  yes('a character\'s Play button is drawn', !!play);
   // The front's first word, its once a second keys().
   P.win.thornswoodSelect.keys(true);
   yes('the front\'s first keys() takes the still-loading line away', P.status.textContent === '');
-  if (card) { card.onmousedown(); card.onclick(); }
+  yes('and picks nobody by itself', wants(P) === 0);
+  if (play) { play.onclick(); }
   yes('and then a click picks, through the seat check', wants(P) === 1);
+}
+{
+  // A pick made while the game loads (#10410).
+  const P = pageRun({ characters: TWO, intro: false });
+  P.plays[1].onclick();
+  yes('a click before the front is in is not sent, since nobody is there to take it', wants(P) === 0);
+  yes("the line says who will join ('" + P.status.textContent + "')",
+      P.status.textContent === 'Joining as Runa once the game has loaded.');
+  yes('and the page says so to the front log',
+      P.sent.some(function (m) { return m[0] === 'thornswood-front' && String(m[1]) === 'select:picked before the front was in, kept until it is'; }));
+  P.win.thornswoodSelect.keys(true);
+  yes('the front\'s first word sends that pick, once', JSON.stringify(wanted(P)) === '[858917098]');
+  P.win.thornswoodSelect.keys(true);
+  yes('and its next word sends nothing more', wants(P) === 1);
+}
+{
+  // A second thought before the game has loaded.
+  const P = pageRun({ characters: TWO, intro: false });
+  P.plays[1].onclick();
+  // draw() builds the slots again, so the newest two are the ones up.
+  P.plays[P.plays.length - 2].onclick();
+  yes('another slot can be picked instead', P.status.textContent === 'Joining as Bjorn once the game has loaded.');
+  P.win.thornswoodSelect.keys(true);
+  yes('and only the last pick goes', JSON.stringify(wanted(P)) === '[858917097]');
+}
+{
+  // Asking to close the game takes the pick back.
+  const P = pageRun({ characters: TWO, intro: false });
+  P.plays[0].onclick();
+  P.quit.onclick();
+  yes('asking to close the game takes the pick back', P.status.textContent === words);
+  P.win.thornswoodSelect.keys(true);
+  yes('so nobody joins under that question', wants(P) === 0);
+}
+{
+  // So does asking to forget somebody.
+  const P = pageRun({ characters: TWO, intro: false });
+  P.plays[0].onclick();
+  const bin = P.bins()[P.bins().length - 1];
+  bin.onmousedown({}); bin.onclick({});
+  yes('asking to forget somebody takes the pick back', P.status.textContent === words);
+  P.win.thornswoodSelect.keys(true);
+  yes('and nobody joins under that question either', wants(P) === 0);
+}
+{
+  // A character staff banned is refused at once, loaded or not.
+  const P = pageRun({ characters: [{ profileId: 858917097, name: 'Bjorn', slot: 1, banned: true }], intro: false });
+  P.plays[0].onclick();
+  yes('a banned character is refused while the game loads too', /Banned by staff/.test(P.status.textContent));
+  P.win.thornswoodSelect.keys(true);
+  yes('and is never sent', wants(P) === 0);
 }
 {
   // A page the front wrote itself: no still-loading line at all.
   const Q = pageRun({ characters: CHARS, intro: false, front: true });
   yes('a page the front wrote runs' + (Q.threw ? ': ' + Q.threw : ''), !Q.threw);
   yes('it never says still loading', !!Q.status && Q.status.textContent !== words);
-  if (Q.cards[0]) { Q.cards[0].onmousedown(); Q.cards[0].onclick(); }
+  if (Q.plays[0]) { Q.plays[0].onclick(); }
   yes('and a click picks at once', wants(Q) === 1);
 }
 

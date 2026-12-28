@@ -33,9 +33,8 @@
 //   - a game that sits -StallMinutes without taking the run is looked at
 //     (stacks and wait chains with the run, a dump beside it) and the run
 //     ends as stalled (#8888), and the stall helper's native offsets match;
-//   - an install on main is put on dev for the run as the launcher's Server
-//     card does, Play waits for dev's launcher, and the channel goes back
-//     after, byte for byte (on a config.json in the system's temp folder);
+//   - the run needs a Dev install of its own and changes no install's
+//     channel (#9863), and Play waits for dev's launcher;
 //   - -Publish puts the run on a draft Release of its own, since a build's
 //     Release is immutable once published, and writes nothing on the Dev
 //     Deployment, whose statuses only the box writes (#9864);
@@ -515,29 +514,34 @@ const creation = {};
     // PM on 26 Nov the run joined as somebody's own character.
     if (doc && Array.isArray(doc.steps)) {
       const sel = read(path.join('game', 'ui', 'thornswood-select.js'));
-      const picks = doc.steps.filter(function (s) { return s.do === 'page' && /#ts-select/.test(s.js || '') && /onclick\(\)|play\(\)/.test(s.js || ''); });
+      const picks = doc.steps.filter(function (s) { return s.do === 'page' && /#ts-select/.test(s.js || '') && /querySelector\('\.btn2'\)\.click\(\)|play\(\)/.test(s.js || ''); });
       yes(n + ': its character is picked by the name on its slot, never by Play on whatever is picked',
           picks.length > 0 && picks.every(function (s) { return !/thornswoodSelect\.play\(\)/.test(s.js) && /\.name'\)/.test(s.js) && /textContent==='[^']+'/.test(s.js); }));
-      yes(n + ': the slot card, its name and its click are where the page draws them',
-          /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /card\.onclick = function/.test(sel));
+      yes(n + ': the slot card, its name and the button that picks it are where the page draws them',
+          /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /el\('div', 'btn2' \+/.test(sel) && /b\.onclick = function \(\) \{[^}]*play\(\);/.test(sel));
       // When its character is gone (forgotten at the menu, 26 Nov 5:59 PM),
       // the run makes it again in an empty slot, after looking for it by
       // name, and with none empty it fails naming the slots; it never falls
       // back to a taken slot.
-      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+      // creation-options.json makes a new character of its own every time and
+      // forgets it at the end; tests/test-9531-creation-options.js runs its
+      // steps at the choice page and holds whose character they touch.
+      // menu-look.json makes one the same way, with the same lines.
+      const ownOnly = n === 'creation-options.json' || n === 'menu-look.json';
+      if (!ownOnly) { yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
             return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
-          }));
+          })); }
       // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
       // character. It still takes only one made with the name box's default,
       // Adventurer and a number, after the name and the empty slot, so it
       // never joins as a character somebody named.
-      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+      if (!ownOnly) { yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
           picks.length > 0 && picks.every(function (s) {
             const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
             return byEmpty >= 0 && byDefault > byEmpty;
-          }));
+          })); }
       yes(n + ': an empty slot is drawn with the class empty',
           /\(c \? '' : ' empty'\)/.test(sel));
     }
@@ -561,12 +565,14 @@ const creation = {};
     // placed one skips all of it and the trip to town.
     if (doc && Array.isArray(doc.steps)) {
       const st = doc.steps;
-      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the Doors/.test(s.js || ''); });
       if (walk >= 0) {
         let doors = {};
         try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
-        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        // A look step reads the finished face and a shot takes it, moving nothing, and neither does a pause or a page step that only looks.
+        const then = st.slice(walk + 1).filter(function (s) { return s.do !== 'look' && s.do !== 'shot' && s.for !== 'time' && !(s.do === 'page' && !/click|say\(/.test(s.js)); });
+        const face = then[0] || {}, key = then[1] || {}, begin = then[2] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
         yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
             face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
@@ -585,7 +591,7 @@ const creation = {};
       if (walk) { yes(n + ': its creation steps make a new character on the real panel (' + creation[key] + ')', creation[key] === 'made'); }
     }
     if (n === 'switch.json') {
-      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change character/.test(s.js || ''); });
+      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change Character/.test(s.js || ''); });
       const m = escPages();
       m.feed(escCharacter(Date.now())); m.open('identity');
       const ran = presses.map(function (s) { return page(m, s.js); });
@@ -606,31 +612,24 @@ const creation = {};
       /if \(-not \$sawGame\) \{[\s\S]{0,200}\$pluginOff = Get-PluginMismatch/.test(RUNNER) && /if \(\$pluginOff\) \{ \$note = /.test(RUNNER));
   yes('the runner presses the launcher\'s Play by its name in MainWindow.axaml',
       /AutomationIdProperty, 'BtnPlay'/.test(RUNNER) && /x:Name="BtnPlay"/.test(read(path.join('launcher', 'app', 'MainWindow.axaml'))));
-  // A launcher from the setup is a Velopack install in %LOCALAPPDATA%\Thornswood,
-  // not <install>\Launcher (15 Nov: the run stopped on "Not there" on One).
+  // The run uses a Dev install of its own (#9863): test-9863-dev-install.ps1
+  // tries its checks on a made-up install. Here, that they read the names and
+  // the port the launcher itself uses.
   const place = read(path.join('launcher', 'app', 'InstallPlace.cs')) || '';
-  yes('the runner finds a Velopack launcher by the record the launcher writes',
-      /"install-root\.txt"/.test(place) && /'install-root\.txt'/.test(RUNNER) &&
-      /Join-Path \$veloHome 'current\\Thornswood\.exe'/.test(RUNNER) && /& \$where MachineData/.test(RUNNER));
-  yes('the runner takes the one install, not the old -DevBuild folder',
-      /\$Root = & \$where Install\b/.test(RUNNER) && !/InstallDev/.test(RUNNER));
-  // An install on main is put on dev for the run and back after it, the way
-  // the launcher's Server card switch sets it (16 Nov: the run refused One,
-  // which Patrick had put on main to play).
+  const checks = read(path.join('scripts', 'dev', 'RealClientInstall.ps1')) || '';
   const cfg = read(path.join('launcher', 'app', 'Config.cs')) || '';
   const dev = read(path.join('launcher', 'app', 'DevBuild.cs')) || '';
-  const setBody = (/public static bool Set\(Config cfg, string channel\)\s*\{([\s\S]*?)\n        \}/.exec(dev) || [])[1] || '';
-  const fields = (/\$channelFields = @\(([^)]*)\)/.exec(RUNNER) || [])[1] || '';
+  yes('the Dev install\'s launcher is told by the record the launcher writes',
+      /"install-root\.txt"/.test(place) && /Join-Path \$launcherHome 'install-root\.txt'/.test(checks) &&
+      /Join-Path \$launcherHome 'current\/Thornswood\.exe'/.test(checks));
   ['Channel', 'UpdateBranch', 'ServerPort', 'VoicePort', 'VoiceUrl'].forEach(function (n) {
-    yes('the runner sets ' + n + ' as DevBuild.Set does, a field config.json keeps',
-        new RegExp('cfg\\.' + n + ' = ').test(setBody) && fields.indexOf("'" + n + "'") >= 0 &&
+    yes('the install is told to be dev\'s by ' + n + ', a field config.json keeps',
+        new RegExp('\\$cfg\\.' + n + (n === 'VoiceUrl' ? '\\)\\.Trim\\(\\)' : ' -cne ')).test(checks) &&
         new RegExp('\\[JsonInclude[^\\]]*\\] public string ' + n + '\\b').test(cfg));
   });
-  yes('and with the dev ports DevBuild names',
-      /DevPort = "7787"/.test(dev) && /DevVoicePort = "7789"/.test(dev) &&
-      /ServerPort = '7787'; VoicePort = '7789'/.test(RUNNER));
-  yes('the runner puts the channel back in its finally, only when it changed it',
-      /\} finally \{[\s\S]*if \(\$switched\) \{\s*Set-RunChannel \$leftOn/.test(RUNNER));
+  yes('and by the dev ports DevBuild names', /DevPort = "7787"/.test(dev) && /\$cfg\.ServerPort -cne '7787'/.test(checks) &&
+      /DevVoicePort = "7789"/.test(dev) && /\$cfg\.VoicePort -cne '7789'/.test(checks));
+  yes('the runner changes no install\'s channel', !/Set-RunChannel|\$channelFields|\$cfgFile/.test(RUNNER));
   yes('and presses Play only once the launcher in place is dev\'s',
       /\$ch = Get-InstalledChannel\s*\n\s*if \(\$ch -and \$ch -ne 'dev'\)[\s\S]*?continue[\s\S]*?BtnPlay|\$ch = Get-InstalledChannel\s*\n\s*if \(\$ch -and \$ch -ne 'dev'\)[\s\S]*?continue[\s\S]*?\$btn\.Current\.IsEnabled/.test(RUNNER));
 }
@@ -864,36 +863,6 @@ foreach ($scan in @(1,23,36)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  // The runner's channel functions on a config.json as the launcher writes
-  // it, in a folder of the system's temp: main to dev, and back byte for byte.
-  const cf = RUNNER.indexOf('$cfgFile = Join-Path $Root');
-  const ce = RUNNER.indexOf('$leftOn = Read-ChannelFields');
-  yes('the runner has its channel functions', cf >= 0 && ce > cf);
-  if (ver.status === 0 && cf >= 0 && ce > cf) {
-    const os = require('os');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5197-'));
-    const before = '{"ServerIp":"203.0.113.9","ServerPort":"7777","VoicePort":"7778","VoiceUrl":"https://example.invalid/voice/","UpdateBranch":"main","Theme":"Forge","Channel":"","Note":"a \\"quoted\\" word"}';
-    fs.writeFileSync(path.join(dir, 'config.json'), before);
-    const script = '$ErrorActionPreference = "Stop"\n$Root = ' + JSON.stringify(dir).replace(/"/g, "'") + '\n' +
-      RUNNER.slice(cf, ce) +
-      '$leftOn = Read-ChannelFields\n' +
-      "Set-RunChannel ([ordered]@{ Channel = 'dev'; UpdateBranch = 'dev'; ServerPort = '7787'; VoicePort = '7789'; VoiceUrl = (Get-DevVoiceUrl $leftOn.VoiceUrl) })\n" +
-      "'ON DEV ' + ([IO.File]::ReadAllText($cfgFile))\n" +
-      'Set-RunChannel $leftOn\n' +
-      "'BACK ' + ([IO.File]::ReadAllText($cfgFile))\n";
-    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
-    const out = (r.stdout || '') + (r.stderr || '');
-    const on = (/ON DEV (.*)/.exec(out) || [])[1] || '';
-    let onCfg = null;
-    try { onCfg = JSON.parse(on); } catch (e) { onCfg = null; }
-    yes('on dev, config.json has the five fields as DevBuild.Set gives them',
-        !!onCfg && onCfg.Channel === 'dev' && onCfg.UpdateBranch === 'dev' && onCfg.ServerPort === '7787' &&
-        onCfg.VoicePort === '7789' && onCfg.VoiceUrl === 'https://example.invalid/voice-dev');
-    yes('and every other field as the launcher wrote it', !!onCfg && onCfg.Theme === 'Forge' && onCfg.ServerIp === '203.0.113.9' && onCfg.Note === 'a "quoted" word');
-    yes('put back, config.json is byte for byte what it was', ((/BACK (.*)/.exec(out) || [])[1] || '').trim() === before);
-    if (!onCfg) { console.log(out.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
 }
 
 // A Play the launcher could not start (26 Nov, 10:59 AM on One: "Could not
@@ -941,27 +910,26 @@ foreach ($scan in @(1,23,36)) {
   {
     const guard = RUNNER.indexOf('$container = Get-AppContainerStore');
     const launch = RUNNER.indexOf('$launcher = Start-Process -FilePath $launcherExe');
-    const channel = RUNNER.indexOf('Set-RunChannel ([ordered]');
-    yes('the run looks for an app container before it changes or starts anything, and stops with where runs go instead',
-        guard > 0 && guard < channel && guard < launch &&
+    const reads = RUNNER.indexOf('$dep = Get-RealClientDeployment');
+    yes('the run looks for an app container before it reads or starts anything, and stops with where runs go instead',
+        guard > 0 && guard < reads && guard < launch &&
         /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
         /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
-        /Watch-RealClient\.ps1 -Now \[-Steps <file>\] asks it/.test(RUNNER));
-    const fnAt = WATCH_TEXT.indexOf('if ($Now) {\n    . (Join-Path $PSScriptRoot');
-    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n}\n', fnAt)) : '';
+        /Watch-RealClient\.ps1 -Now -Root <Dev install> \[-Steps <file>\] asks it/.test(RUNNER));
+    const fnAt = WATCH_TEXT.indexOf('    if ($container) {\n');
+    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n    }\n', fnAt)) : '';
     yes('-Now inside a container writes the request and starts the task, making no run itself',
-        /\$container = Get-AppContainerStore/.test(hand) && /WriteAllText\(\$nowFile/.test(hand) &&
-        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*\}/.test(hand) &&
+        /if \(\$Now\) \{[^}]*\$container = Get-AppContainerStore/.test(WATCH_TEXT) && /WriteAllText\(\$nowFile/.test(hand) &&
+        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*$/.test(hand) &&
         hand.indexOf('WriteAllText($nowFile') < hand.indexOf('Start-ScheduledTask'));
-    yes('a task that is missing or turned off is said so, with the line that fixes it, and no request is left',
-        /if \(-not \$task\) \{ throw [^\n]*-Install makes it/.test(hand) &&
-        /if \(\$task\.State -eq 'Disabled'\) \{ throw [^\n]*Enable-ScheduledTask -TaskName/.test(hand) &&
-        hand.indexOf("State -eq 'Disabled'") < hand.indexOf('WriteAllText($nowFile'));
-    const lockAt = WATCH_TEXT.indexOf('[IO.File]::WriteAllText($lockFile, [string]$PID)');
-    const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
-    yes('the task takes the request off only once its run starts, so one that finds the game open waits',
-        lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
-        /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    yes('the task has no times of its own, so nothing looks between runs (#10248)',
+        /Register-ScheduledTask -TaskName \$taskName -Action \$action -Principal/.test(hand) && !/New-ScheduledTaskTrigger|RepetitionInterval|-Trigger/.test(WATCH_TEXT));
+    const asks = WATCH_TEXT.indexOf("if ($verdict -ne 'run') { throw");
+    yes('a run that cannot start now is said so to whoever asked, before any task is made',
+        asks > 0 && asks < fnAt && /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
+    const last = WATCH_TEXT.slice(WATCH_TEXT.lastIndexOf('} finally {'));
+    yes('the task\'s run takes the request and the task off however it ends, and a -Now made by hand takes off neither',
+        /if \(-not \$Now\) \{\s*Remove-Item -LiteralPath \$nowFile -Force[^\n]*\n\s*Unregister-ScheduledTask -TaskName \$taskName -Confirm:\$false\s*\}/.test(last));
     yes('the steps asked for are the Deployment worktree\'s own file',
         /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
     const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
@@ -1705,6 +1673,22 @@ foreach ($scan in @(1,23,36)) {
       st.length >= 3 && st[2].ok === true && st[2].note === 'wolf: 1 blow(s) the game reported, 1 on ff000b01; its health 100 before, 82.3 after');
   yes('  a held click asks for its hold', g2.lines().some(function (l) { return l.t === 'ask' && l.do === 'click' && l.arg.hold === 1800; }));
 
+  const gone = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf' },
+    { do: 'click' },
+    { do: 'watch', what: 'hit', ms: 2000 },
+    { do: 'end' }
+  ] });
+  pc.x = 0; pc.y = 0; pc.z = 0; hp = 100;
+  arm(gone);
+  for (let k = 0; k < 5; k++) { gone.frame(); }
+  gone.box.skyrimPlatform.Game.getFormEx = () => null;
+  gone.ack();
+  for (let k = 0; k < 13; k++) { gone.frame(200); }
+  const missing = gone.lines().find(l => l.t === 'watch' && l.what === 'hit');
+  yes('a vanished target cannot reuse the health from before the click as the result',
+      missing && missing.before && missing.before.hp === 100 && missing.after === null);
+
   const g3 = game({ steps: [{ do: 'face', what: 'actor', ref: '1aa62:Skyrim.esm' }, { do: 'end' }] });
   pc.x = 0; pc.y = 0; pc.z = 0;
   arm(g3);
@@ -1746,6 +1730,10 @@ foreach ($scan in @(1,23,36)) {
   };
   yes('  godmode is off for each blow whose label says off, and on for each that says on',
       watches.every(function (o) { const on = godAt(o.k); return /godmode on/.test(o.x.label) ? on === true : on === false; }));
+  yes('  each creature has a sword and bow comparison with godmode both off and on',
+      ['Restless Draugr', 'Werewolf'].every(t => [true, false].every(on =>
+        ['Hunting Bow', 'Iron Sword'].every(weapon => watches.some(o =>
+          o.x.label.startsWith(t + ', ' + weapon + ',') && godAt(o.k) === on)))));
   yes('  a bow is held long enough to draw, a swing is a tap',
       watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
   yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
@@ -1785,6 +1773,54 @@ foreach ($scan in @(1,23,36)) {
   });
   yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
 }
+// The counted fight (#8650): what one blow of each kind of weapon does, how
+// many of six fast swings the server refuses, and what a person takes with and
+// without armour. A blow counts only with god mode off, on an enemy of its own
+// that the step before it stood in front of.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'combat-count.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const tasks = [];
+  list.forEach(function (x) { if (x.task !== undefined && tasks.indexOf(x.task) < 0) { tasks.push(x.task); } });
+  const of = function (t) { return list.filter(function (x) { return x.task === t; }); };
+  const kinds = ['Iron Dagger', 'Iron Sword', 'Iron War Axe', 'Iron Mace', 'Iron Greatsword', 'Iron Battleaxe', 'Iron Warhammer', 'Hunting Bow'];
+  yes('combat-count.json: a task for each of seven blades and blunts and the bow, one for fast swings and one for blows taken',
+      JSON.stringify(tasks) === JSON.stringify(kinds.map(function (k) { return '8650 ' + k; }).concat('8650 fast swings', '8650 blows taken')));
+  yes('  whose steps follow each other, so one that fails leaves the others', tasks.every(function (t) {
+    const first = list.indexOf(of(t)[0]);
+    return of(t).every(function (x, k) { return list[first + k] === x; });
+  }));
+  const godAt = function (steps, k) {
+    return steps.slice(0, k).reduce(function (on, x) { return /\/godmode on/.test(x.js || '') ? true : /\/godmode off/.test(x.js || '') ? false : on; }, null);
+  };
+  yes('  each spawns an enemy of its own, healed and with god mode off, before the first blow', tasks.every(function (t) {
+    const steps = of(t), spawn = steps.findIndex(function (x) { return /'\/godmode off'.*'\/heal'.*'\/spawn restless draugr'/.test(x.js || ''); });
+    return spawn >= 0 && spawn < steps.findIndex(function (x) { return x.do === 'click'; });
+  }));
+  yes('  every counted blow is struck with god mode off, and the one that clears the enemy away with it on, last', tasks.every(function (t) {
+    const steps = of(t), watches = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch'; });
+    return watches.length >= 2 && watches.every(function (o, j) { return godAt(steps, o.k) === (j === watches.length - 1) && /clearing$/.test(o.x.label) === (j === watches.length - 1); });
+  }));
+  yes('  a weapon strikes with itself in hand: two swings and a held power attack, a bow two full draws, each straight after a face step', kinds.every(function (k) {
+    const steps = of('8650 ' + k), inHand = steps.filter(function (x) { return x.do === 'equip' && x.draw; });
+    const clicks = steps.map(function (x, i) { return { x: x, before: steps[i - 1] }; }).filter(function (o) { return o.x.do === 'click'; });
+    const holds = clicks.map(function (o) { return o.x.hold; });
+    return inHand.length === 1 && inHand[0].give === '/give ' + k.toLowerCase() &&
+      clicks.every(function (o) { return o.before.do === 'face' && o.before.name === 'Restless Draugr'; }) &&
+      JSON.stringify(holds) === JSON.stringify(k === 'Hunting Bow' ? [1800, 1800, 1800] : [150, 150, 1200, 150]);
+  }));
+  const taken = of('8650 blows taken'), waits = taken.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'wait' && o.x.ms === 12000; });
+  const wornAt = function (k) {
+    const worn = {};
+    taken.slice(0, k).forEach(function (x) { if (x.do === 'equip') { worn[x.form] = true; } else if (x.do === 'unequip') { delete worn[x.form]; } });
+    return Object.keys(worn).length;
+  };
+  yes('  it is struck for twelve seconds in no armour and twelve in four pieces, then blocks with a shield, and takes it all off again',
+      waits.length === 2 && wornAt(waits[0].k) === 0 && wornAt(waits[1].k) === 4 &&
+      taken.some(function (x, k) { return x.do === 'click' && x.button === 'right' && x.hold === 9000 && taken[k - 1].do === 'face' && taken.slice(0, k).some(function (y) { return y.do === 'equip' && y.form === '12eb6'; }); }) &&
+      ['12e49', '12e4b', '12e46', '12e4d', '12eb6'].every(function (f) { return taken.slice(-5).some(function (x) { return x.do === 'unequip' && x.form === f; }); }));
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || '') && list[list.length - 2].task === undefined);
+}
 // The runner's click (#9552): the production Invoke-GameClick and
 // Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
 // sent unless the game window is in front, a button sent down is always let
@@ -1799,6 +1835,46 @@ foreach ($scan in @(1,23,36)) {
   yes('  and the ack loop presses a click only through that check',
       /elseif \(\$o\.do -ceq 'click'\) \{[\s\S]*?if \(Test-ClickRequest \$o \$runId \$stepsJson\.steps \$clickRequests\) \{\s*\$delivery = Invoke-GameClick/.test(RUNNER));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  // A point step's mouse moves (#10431). tests/test-10431-real-clicks.js runs
+  // the plugin's half on the real pages.
+  const moveFunctions = ['Invoke-GameMove', 'Test-MoveRequest'].map(function (n) { return (new RegExp('function ' + n + '\\b[\\s\\S]*?\\n}\\n').exec(RUNNER) || [''])[0]; });
+  yes('the runner moves the mouse only for a point step, through its check',
+      moveFunctions.every(Boolean) && /elseif \(\$o\.do -ceq 'move'\) \{[\s\S]*?if \(Test-MoveRequest \$o \$runId \$stepsJson\.steps \$moveRequests\) \{\s*\$delivery = Invoke-GameMove/.test(RUNNER));
+  if (ver.status === 0 && moveFunctions.every(Boolean)) {
+    const moves = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace ThornswoodRealClient {
+  public static class Win {
+    public static IntPtr Foreground; public static bool Activate; public static string Sent = "";
+    public static bool SetForegroundWindow(IntPtr h) { if (Activate) Foreground = h; return Activate; }
+    public static IntPtr GetForegroundWindow() { return Foreground; }
+    public static string ForegroundWho() { return "notepad"; }
+    public static uint SendMouseMove(int dx, int dy) { Sent += dx + "," + dy + ";"; return 1u; }
+  }
+}
+'@
+${moveFunctions.join('\n')}
+function Case($handle, $foreground, $activate) {
+  [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground; [ThornswoodRealClient.Win]::Activate = $activate; [ThornswoodRealClient.Win]::Sent = ''
+  $r = Invoke-GameMove ([IntPtr]$handle) -12 34
+  "$($r.ok) $([ThornswoodRealClient.Win]::Sent)"
+}
+'CASES ' + (@((Case 0 0 $true), (Case 42 99 $false), (Case 42 99 $true), (Case 42 42 $false)) -join '|')
+$plans = @([pscustomobject]@{ do = 'point' }, [pscustomobject]@{ do = 'click' })
+$used = @{}
+function Req($i, $dx, $dy, $run='r1', $do='move') { [pscustomobject]@{ do = $do; run = $run; i = $i; arg = [pscustomobject]@{ dx = $dx; dy = $dy } } }
+'MOVES ' + (@((Test-MoveRequest (Req 0 600 -600) 'r1' $plans $used), (Test-MoveRequest (Req 0 601 0) 'r1' $plans $used), (Test-MoveRequest (Req 0 'x' 0) 'r1' $plans $used),
+  (Test-MoveRequest (Req 1 5 5) 'r1' $plans $used), (Test-MoveRequest (Req 0 5 5 'r2') 'r1' $plans $used), (Test-MoveRequest (Req 7 5 5) 'r1' $plans $used)) -join ',')
+$n = 1; while (Test-MoveRequest (Req 0 1 1) 'r1' $plans $used) { $n++ }
+"MOST $n"
+`;
+    const mr = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(moves, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    yes('  nothing moves without the game window in front', /CASES False \|False \|True -12,34;\|True -12,34;/.test(mr.stdout || ''));
+    yes('  600 either way at most, only for this run\'s own point step, and 40 for one step',
+        /MOVES True,False,False,False,False,False/.test(mr.stdout || '') && /MOST 40\b/.test(mr.stdout || ''));
+    if (mr.status !== 0) { console.log(mr.stderr || mr.stdout); }
+  }
   if (ver.status === 0 && clickFunction && matchFunction) {
     const script = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -2497,20 +2573,24 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const stopAt = WATCH.indexOf('if (-not $asked) { return }');
   yes('a look nobody asked for stops before it reads GitHub, writes a line or starts anything',
       stopAt > 0 && stopAt > WATCH.indexOf('} elseif (Test-Path -LiteralPath $nowFile) {') &&
-      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('Note ("Deployment') &&
+      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('    Note ("') &&
       stopAt < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
   yes('  and nothing is left of the run it used to start by itself after a dev release: no idle wait, no list of Deployments it ran',
       !/IdleMinutes|LastInputInfo|watch-started|startedFile/.test(WATCH));
-  yes('the task runs the watcher from its own worktree, moved to origin/main before every look',
+  yes('the task runs the watcher from its own worktree, moved to origin/main before every run',
       /\$watcher = Join-Path \$repoRoot 'worktrees\\real-client-watcher'/.test(WATCH) &&
-      /\$look = "git -C '\$watcher' fetch -q origin main; git -C '\$watcher' checkout -q --detach origin\/main; & '" \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH) &&
-      /-Command "' \+ \$look/.test(WATCH));
+      /git -C \$watcher checkout -q --detach origin\/main \} else \{ git -C \$repoRoot worktree add -q --detach \$watcher origin\/main \}/.test(WATCH) &&
+      /-File "' \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH));
   yes('its worktrees and temp hang off the clone, found through git\'s shared directory',
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
   yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
-      /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
-  yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
+      /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) &&
+      /\$dep = Get-RealClientDeployment \$Repo \$Deployment\n/.test(RUNNER) && RUNNER.split('$dep = ').length === 2 &&
+      /"deployments\/\$Id"/.test(read(path.join('scripts', 'dev', 'RealClientInstall.ps1'))));
+  yes('the Dev install asked for goes with the request to the task\'s run, and on to the runner',
+      /\$asked = \[pscustomobject\]@\{ [^}\n]*root = \$Root;/.test(WATCH) && /if \(\$asked\.root\) \{ \$Root = \[string\]\$asked\.root \}/.test(WATCH) &&
+      /if \(\$Root\) \{ \$runArgs \+= @\('-Root', \$Root\) \}/.test(WATCH));
   const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");

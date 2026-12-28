@@ -44,6 +44,13 @@
               Cloudflare renews itself; Caddy's on the box can no longer be
               reached from here (the box takes 443 only from Cloudflare), so
               the box's watchdog asks it (Watch-Services.ps1, cert).
+    signal    the two names voice and chat connect to, each asked on 44789
+              as a client asks it: the proxy answers with a certificate this
+              runner accepts, and that has more than a quarter of its life
+              left. Renew-SignalCerts.ps1 gets the next one at a third
+              (#6574), so a quarter means it has been failing for days. It is
+              a share and not a count of days because Let's Encrypt is making
+              its certificates shorter. The names are Config.cs's.
     dns       thornswood.net resolves only into Cloudflare's ranges
               (scripts\deploy\cloudflare-ranges.txt), so its proxy is on.
               The name servers are Cloudflare's (brenna and
@@ -206,6 +213,8 @@ function Read-Settings([string]$repo) {
   $s.Feeds = @(@{ Name = 'feed'; Say = 'The live update feed'; Url = $s.Site + 'feed/version.json' }, @{ Name = 'feed-dev'; Say = 'The dev update feed'; Url = $s.Site + 'feed-dev/version.json' })
   $m = [regex]::Match($cfg, 'nexusmods\.com/games/([A-Za-z0-9]+)/collections/([A-Za-z0-9]+)')
   $s.NexusGame = $m.Groups[1].Value; $s.NexusSlug = $m.Groups[2].Value
+  # Where voice and chat connect (#6574): each name and port, as the launcher has them.
+  $s.Signals = @([regex]::Matches($cfg, '"wss://([a-z0-9.-]+):(\d+)/') | ForEach-Object { @{ Host = $_.Groups[1].Value; Port = [int]$_.Groups[2].Value } })
   # Through Vps.ps1, so this machine's own VPS file and THORNSWOOD_VPS count
   # (#459). Since #3690 that is the game's own name, never the box's
   # address, so the address is in no file here.
@@ -295,26 +304,27 @@ function Get-Http([string]$url, [string]$method = 'GET', [string]$body = '', [ha
   return $r
 }
 
-# The certificate the site presents: NotAfter (UTC), Problems (this
-# machine's trust store's verdict, 'None' when it accepts it) and Error when
-# there was no handshake.
-function Get-Cert([string]$hostName) {
-  $r = @{ NotAfter = $null; Problems = ''; Error = '' }
+# The certificate a name presents on a port: NotBefore and NotAfter (UTC),
+# Problems (this machine's trust store's verdict, 'None' when it accepts it)
+# and Error when there was no handshake.
+function Get-Cert([string]$hostName, [int]$port = 443) {
+  $r = @{ NotBefore = $null; NotAfter = $null; Problems = ''; Error = '' }
   $c = $null; $s = $null
   $box = @{ E = 'None' }
   try {
     $c = New-Object Net.Sockets.TcpClient
-    $ar = $c.BeginConnect($hostName, 443, $null, $null)
-    if (-not $ar.AsyncWaitHandle.WaitOne(15000)) { $r.Error = 'did not answer on 443 within 15 seconds'; return $r }
+    $ar = $c.BeginConnect($hostName, $port, $null, $null)
+    if (-not $ar.AsyncWaitHandle.WaitOne(15000)) { $r.Error = ('did not answer on ' + $port + ' within 15 seconds'); return $r }
     $c.EndConnect($ar)
     $cb = { param($a, $b, $d, $e) $box.E = '' + $e; return $true }.GetNewClosure()
     $s = New-Object Net.Security.SslStream($c.GetStream(), $false, [Net.Security.RemoteCertificateValidationCallback]$cb)
     $s.ReadTimeout = 15000; $s.WriteTimeout = 15000
     $s.AuthenticateAsClient($hostName)
     $x = New-Object Security.Cryptography.X509Certificates.X509Certificate2($s.RemoteCertificate)
+    $r.NotBefore = $x.NotBefore.ToUniversalTime()
     $r.NotAfter = $x.NotAfter.ToUniversalTime()
     $r.Problems = $box.E
-  } catch { $r.Error = 'no TLS handshake on 443' }
+  } catch { $r.Error = ('no TLS handshake on ' + $port) }
   finally {
     if ($s) { $s.Dispose() }
     if ($c) { $c.Close() }
@@ -427,6 +437,25 @@ function Check-Cert($S) {
     return (Wrong ('It runs out on ' + $when + ', in ' + $d + ' day' + $(if ($d -eq 1) { '' } else { 's' }) + ', and the line is ' + $S.CertDays))
   }
   return (Ok ('good until ' + $when + ', ' + [math]::Round($left, 1) + ' days'))
+}
+
+# Voice and chat (#6574): the thing asked is the thing watched, so no answer
+# is wrong here. Wrong too with a quarter of the certificate's life left.
+function Check-Signal($S) {
+  if (-not @($S.Signals).Count) { return (Unknown 'Config.cs names no wss:// address for voice') }
+  $wrong = @(); $fine = @()
+  foreach ($n in $S.Signals) {
+    $c = Get-Cert $n.Host $n.Port
+    if ($c.Error) { $wrong += ($n.Host + ': ' + $c.Error); continue }
+    $when = $c.NotAfter.ToString('d MMMM yyyy', [Globalization.CultureInfo]::InvariantCulture)
+    $left = ($c.NotAfter - (Get-Now).ToUniversalTime())
+    if ($left.TotalSeconds -le 0) { $wrong += ($n.Host + ': its certificate ran out on ' + $when); continue }
+    if ($c.Problems -and $c.Problems -ne 'None') { $wrong += ($n.Host + ': its certificate is not accepted (' + $c.Problems + ')'); continue }
+    if ($left.TotalSeconds -le ($c.NotAfter - $c.NotBefore).TotalSeconds / 4) { $wrong += ($n.Host + ': its certificate runs out on ' + $when + ' and the next one is not in'); continue }
+    $fine += ($n.Host + ' good until ' + $when)
+  }
+  if ($wrong.Count) { return (Wrong ($wrong -join '; ')) }
+  return (Ok ($fine -join ', '))
 }
 
 # Whether an address is inside one of the ranges, each an address and a
@@ -664,6 +693,8 @@ function Get-Checks($S) {
   $list += @(
     @{ Name = 'cert'; Say = ('Cloudflare''s certificate for ' + $S.SiteHost); What = ('Cloudflare''s certificate for ' + $S.SiteHost); Fails = 'needs a look'; Recovers = 'is fine again'; Misses = 1; Back = 1; Every = 60
        Fix = 'Cloudflare renews it by itself: look in the Cloudflare dashboard, SSL/TLS, Edge Certificates. Caddy''s own certificate on the VPS is the box watchdog''s cert check.' },
+    @{ Name = 'signal'; Say = 'Voice and chat''s connection, asked from outside the VPS,'; What = 'voice and chat''s connection'; Fails = 'needs a look'; Recovers = 'is fine again'; Misses = 2; Back = 2; Every = 0
+       Fix = 'With no answer or a certificate that ran out, nobody has voice or chat. pwsh scripts/vps/Box-Run.ps1 -Line ''Check-SignalProxy'' says how the proxy stands, and signal-certs.yml in Thornswood-Ops renews the certificates each day: -Line ''Renew-SignalCerts -Check'' says how they stand and why its last run failed (#6574).' },
     @{ Name = 'dns'; Say = $S.SiteHost; What = ('where ' + $S.SiteHost + ' points'); Fails = 'does not point at Cloudflare'; Recovers = 'points at Cloudflare again'; Misses = 2; Back = 2; Every = 0
        Fix = 'The name servers are Cloudflare''s: in the Cloudflare dashboard, DNS, Records, the records for @ and www must be Proxied (the orange cloud). The VPS takes 443 only from Cloudflare (#2995), so a record pointing straight at it reaches nobody.' },
     @{ Name = 'game'; Say = ('The game''s name, ' + $S.GameHost + ','); What = ('where ' + $S.GameHost + ' points'); Fails = 'does not point at the box'; Recovers = 'points at the box again'; Misses = 2; Back = 2; Every = 0
@@ -690,6 +721,7 @@ function Invoke-Check($S, $c) {
   switch ($c.Name) {
     'site'    { return (Check-Site $S) }
     'cert'    { return (Check-Cert $S) }
+    'signal'  { return (Check-Signal $S) }
     'dns'     { return (Check-Dns $S) }
     'game'    { return (Check-Game $S) }
     'ranges'  { return (Check-Ranges $S) }
@@ -1198,7 +1230,7 @@ if ($TestPost) {
   $where = Webhook-Channel $url
   if (-not $where.Channel) { $url = $null; Say ('  STOP. Discord would not say where that webhook posts: ' + $where.Why + '. Nothing was posted.') 'Red'; Done 1 }
   if ($S.StaffChannel -and $where.Channel -ne $S.StaffChannel) { $url = $null; Say '  STOP. That webhook does not post in #staff-updates. Make one there and put it in the secret. Nothing was posted.' 'Red'; Done 1 }
-  $why = Send-Webhook $url ('**Test from the outside watcher.** It runs on GitHub''s servers, off the VPS and off One, and asks the site, both update feeds, the certificate, the address, the registration, the build runners and the Nexus collection. Each run of it checks every ' + $Minutes + ' minutes by its own clock for under an hour and then starts the next. It posts here when one breaks and again when it is fixed, and when it was not checking for more than ' + $GapMinutes + ' minutes.')
+  $why = Send-Webhook $url ('**Test from the outside watcher.** It runs on GitHub''s servers, off the VPS and off One, and asks the site, both update feeds, the certificate, voice and chat''s connection, the address, the registration, the build runners and the Nexus collection. Each run of it checks every ' + $Minutes + ' minutes by its own clock for under an hour and then starts the next. It posts here when one breaks and again when it is fixed, and when it was not checking for more than ' + $GapMinutes + ' minutes.')
   $url = $null
   if ($why) { Say ('  Discord did not take it: ' + $why) 'Red'; Done 1 }
   Say '  posted in #staff-updates; look in the channel' 'Green'

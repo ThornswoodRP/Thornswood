@@ -4,7 +4,7 @@
   every page shares).
 
   You, Spells and recipes: the recipe book, the spell book, an Enchanter's
-  staff spells and the College. A person sees the ones that are theirs. The
+  staff spells, a mage's rituals and the College. A person sees the ones that are theirs. The
   recipes are the table scripts/dev/Build-ProfessionGuides.js writes; how far
   somebody's rank reaches into it is the server's.
 */
@@ -71,7 +71,7 @@
   /* What a spell waits for, or nothing: the rank, and then one spell of the rank below. */
   function waits(rank, mine, holds) {
     if (at(rank) > at(mine)) return 'needs ' + cap(rank);
-    return at(rank) && !holds(RANKS[at(rank) - 1]) ? 'needs ' + (at(rank) === 1 ? 'a ' : 'an ') + cap(RANKS[at(rank) - 1]) + ' spell' : '';
+    return at(rank) && !holds(RANKS[at(rank) - 1]) ? 'Needs ' + (at(rank) === 1 ? 'a ' : 'an ') + cap(RANKS[at(rank) - 1]) + ' spell' : '';
   }
   function learnable(rows, have, button) {
     return rows.length ? rows.slice(0, MOST).map(function (r) {
@@ -121,7 +121,7 @@
     var v = S.character.college, opens = Number(v.opens) || 0, taken = list(v.taken), schools = list(v.schools), mine = known();
     return [[], K.beside(
       [K.heading('Semester'), K.pairs([
-        ['Next opens', opens > Date.now() ? K.left(opens, 'now') : 'now'],
+        ['Next opens', opens > Date.now() ? K.left(opens, 'Now') : 'Now'],
         ['Gives', v.gain + (v.gain === 1 ? ' spell point' : ' spell points')],
         ['Desks', list(v.halls).map(hall).join(', ')]]),
         K.heading('Schools'), K.table(['School', 'Rank', 'Spells'], schools.map(function (school) {
@@ -130,18 +130,37 @@
       [K.heading('Semesters taken'), taken.length ? K.table(['Started', 'Desk', 'Points'], taken.map(function (t) { return [K.day(t.at), hall(t.where), t.gain]; })) : K.none('None')])];
   }
 
+  // -- the rituals that take three mages
+  function rituals() {
+    var v = S.character.rituals, c = v.circle;
+    var rows = list(v.rows).map(function (r) {
+      var waits = r.ready + (S.ahead || 0) > Date.now();
+      var b = waits ? K.left(r.ready, 'Now') : K.press('Begin', function () { K.net('/ritual begin ' + r.id); }, 'primary');
+      if (!waits) b.disabled = !!c;
+      return [r.name, r.does, b];
+    });
+    return [[
+      c ? K.stat([c.name + ' \u00b7 ', c.ends ? K.left(c.ends, 'closing') : c.mages + ' of 3 mages']) : null,
+      v.ward ? K.stat(['This building is warded \u00b7 ', K.left(v.ward, 'over')]) : null
+    ].filter(Boolean), [
+      K.table(['Ritual', 'What it does', 'Ready'], rows),
+      el('div', 'dim', 'Three mages stand together, each with a filled soul gem, and stay in the circle for two minutes. Each ritual once a day.')
+    ]];
+  }
+
   function parts() {
     var c = S.character, out = [];
     if (c.book) out.push(['recipes', 'Recipe book']);
     if (c.profession === 'mage' || Object.keys(known()).length || Number(c.spellPoints)) out.push(['spells', 'Spell book']);
     if (c.staff) out.push(['staves', 'Staff spells']);
     if (c.college) out.push(['college', 'College']);
+    if (c.rituals) out.push(['rituals', 'Rituals']);
     return out;
   }
   function view() {
     var have = parts();
     if (!have.some(function (p) { return p[0] === part; })) part = have.length ? have[0][0] : '';
-    var draw = {recipes: recipes, spells: spells, staves: staves, college: college}[part], page = draw ? draw() : [[], K.none('None yet')];
+    var draw = {recipes: recipes, spells: spells, staves: staves, college: college, rituals: rituals}[part], page = draw ? draw() : [[], K.none('None yet')];
     var chips = have.length > 1 ? K.chips(have, part, function (k) { part = k; typed = ''; K.draw(true); }) : '';
     K.show(chips || page[0].length ? K.line.apply(null, [chips, null].concat(page[0])) : null, page.slice(1));
   }
@@ -151,7 +170,7 @@
     left: function (t) { if (t && t.source === 'learning') typed = ''; },
     drawnFrom: function (t) {
       var c = S.character;
-      return t.source === 'learning' ? {data: [c.book, c.spells, c.spellPoints, c.spellFrom, c.staff, c.college, c.traditions, c.ranks, c.schools, c.note, K.picking()]} : null;
+      return t.source === 'learning' ? {data: [c.book, c.spells, c.spellPoints, c.spellFrom, c.staff, c.college, c.rituals, c.traditions, c.ranks, c.schools, c.note, K.picking()]} : null;
     }
   });
   K.share({learningParts: parts});

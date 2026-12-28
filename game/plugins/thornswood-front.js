@@ -101,7 +101,7 @@
   T.settingsListeners = T.settingsListeners || [];
 
   const UI_PATH = 'Data/Platform/UI/index.html';
-  const OVERLAYS = ['thornswood-theme.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
+  const OVERLAYS = ['thornswood-theme.js', 'thornswood-icons.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
                     'thornswood-profession-guides.js', 'thornswood-skills.js', 'thornswood-party.js',
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
@@ -109,7 +109,7 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rule-tables.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-staff-front.js', 'thornswood-menu-rule-tables.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
                     'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
                     'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
@@ -125,7 +125,7 @@
                     'thornswood-menu-online.js', 'thornswood-menu-party.js', 'thornswood-menu-friends.js',
                     'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-world-time.js', 'thornswood-menu-world-spawns.js',
                     'thornswood-menu-world-announce.js', 'thornswood-menu-world-patrols.js',
-                    'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
+                    'thornswood-menu-world-npcs.js', 'thornswood-menu-world-activity.js', 'thornswood-menu-world-dungeons.js', 'thornswood-menu-world-events.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
                     'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
                     'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js',
@@ -748,7 +748,7 @@
     by the screen and then by this. Anything that is not one of the choices
     is 100, as Skyrim draws them now.
   */
-  const TEXT_SIZE_CHOICES = [100, 115, 130, 150];
+  const TEXT_SIZE_CHOICES = [85, 100, 115, 130, 150];
   function textSizeOf(text) {
     const v = iniNumber(text, 'TextSize', 100);
     return TEXT_SIZE_CHOICES.indexOf(v) >= 0 ? v : 100;
@@ -6104,7 +6104,10 @@
     let sky = 0;
     let skyId = 0;
     try {
-      const w = sp.Weather.getCurrentWeather();
+      // The map camera has a weather of its own. Exposure still follows
+      // the shared sky, including a new roll while reading the map (#9497).
+      const map = globalThis.thornswoodOpenMap;
+      const w = map && map.skyId ? sp.Weather.from(sp.Game.getFormEx(map.skyId)) : sp.Weather.getCurrentWeather();
       if (w) { sky = w.getClassification(); skyId = w.getFormID(); }
     } catch (e) { }
 
@@ -6396,12 +6399,14 @@
   // A key each for what is done to the person, or the lock, under the crosshair.
   const LOOK_ACTIONS = {
     Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
-    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
+    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046,
+    Cuffs:20
   };
   const LOOK_LABELS = {
     Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
     Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
-    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here'
+    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here',
+    Cuffs: 'Cuff'
   };
   let lookActionsIni = null, lookActionsCache = null;
   function lookActionState() {
@@ -6445,7 +6450,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.cf || 0) + '|' + (row.cu || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6462,30 +6467,30 @@
       const key = escapeHtml(lookKey(id));
       return '<div style="margin-top:calc(7 * var(--u));white-space:nowrap">' +
              '<span style="display:inline-block;min-width:calc(34 * var(--u));text-align:center;' +
-             'border:calc(2 * var(--u)) solid rgba(217,171,82,.75);border-radius:calc(6 * var(--u));padding:calc(2 * var(--u)) calc(7 * var(--u));' +
-             'margin-right:calc(12 * var(--u));color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
-             '<span style="color:' + (on ? '#8fb85e' : '#efe4cc') + '">' + what + '</span></div>';
+             'border:calc(1 * var(--u)) solid var(--btnline,rgba(217,171,82,.75));border-radius:calc(6 * var(--u));background:var(--btn,none);padding:calc(2 * var(--u)) calc(7 * var(--u));' +
+             'margin-right:calc(12 * var(--u));color:var(--acc,#d9ab52)">' + key + '</span>' +
+             '<span style="color:' + (on ? 'var(--ok,#8fb85e)' : 'var(--text,#efe4cc)') + '">' + what + '</span></div>';
     };
     const html =
-      '<div style="font-size:max(12px,calc(26 * var(--u)));color:#efe4cc;margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
-      (row.y ? '<span style="color:#8fb85e;font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
+      '<div style="font-size:max(12px,calc(26 * var(--u)));color:var(--bright,#efe4cc);margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
+      (row.y ? '<span style="color:var(--ok,#8fb85e);font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
       '</div>' +
       // What anybody can see is wrong with them: down, bleeding, a broken limb.
-      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:#e0a98f;margin-bottom:calc(4 * var(--u))">' +
+      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:var(--bad,#e0a98f);margin-bottom:calc(4 * var(--u))">' +
                String(row.w).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         Their fame (#8111): the titles a tier 5 clear gave them and their
         renown, from the server's near list, shown to a stranger too. No
         markup is let through, the same as the scar.
       */
-      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#d9ab52;margin-bottom:calc(4 * var(--u));' +
+      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--acc,#d9ab52);margin-bottom:calc(4 * var(--u));' +
                 'max-width:calc(420 * var(--u));white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
         it, and nothing that could be markup is let through here either.
       */
-      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:#c9b99a;margin-bottom:calc(4 * var(--u));' +
+      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:var(--dim,#c9b99a);margin-bottom:calc(4 * var(--u));' +
                'max-width:calc(420 * var(--u));white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
       keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
       keyRow('Trade', LOOK_LABELS.Trade, false) +
@@ -6497,7 +6502,8 @@
       (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', LOOK_LABELS.Apprentice, false) : '') +
       (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
-      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '');
+      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '') +
+      (row.cf || row.cu ? keyRow('Cuffs', row.cf ? 'Uncuff' : LOOK_LABELS.Cuffs, !!row.cf) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -6521,9 +6527,9 @@
     is open (see lookCoveredBy).
   */
   const LOOK_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
-    'font-family:Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'background:rgba(12,10,8,.62);border:calc(2 * var(--u)) solid rgba(0,0,0,.65);' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;color:var(--text,#efe4cc);' +
+    'background:var(--win,rgba(12,10,8,.62));border:calc(1 * var(--u)) solid var(--edge,rgba(0,0,0,.65));' +
     'border-radius:calc(9 * var(--u));padding:calc(11 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u));' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
@@ -6671,7 +6677,19 @@
       arrived = dx * dx + dy * dy + dz * dz > LAND_JUMP * LAND_JUMP;
     }
     landWas = { key: key, x: x, y: y, z: z };
-    if (arrived) { landAt = now; landNext = 0; wheelSaid = 0; cameraSaid = 0; return; }
+    if (arrived) {
+      landAt = now;
+      landNext = 0;
+      wheelSaid = cameraSaid = 0;
+      firstZoomOut = null;
+      return;
+    }
+    if (firstZoomOut && !firstZoomOut.done && now - firstZoomOut.at >= 500) {
+      const elapsed = now - firstZoomOut.at;
+      firstZoomOut.done = true;
+      log('landing zoom: ' + elapsed + 'ms after the first wheel down, ' + sinceArrival(now) +
+          ', before: ' + firstZoomOut.before + ', now: ' + wheelNow());
+    }
     if (landNext < LAND_AFTER.length && now - landAt >= LAND_AFTER[landNext]) {
       log('landing: ' + LAND_AFTER[landNext] + 'ms after arriving in ' + key + ', ' + landingSaid(pc));
       landNext++;
@@ -6688,19 +6706,17 @@
     tester's wheel doing nothing at first. The input log has the wheel only
     for the first 40 reads after the game's data loads, at the main menu.
 
-    So for a minute after each arrival this writes every turn of the wheel
-    the game itself turned into an input event (buttonEvent comes from the
-    game's own input events, so a turn the game never got has no line), with
-    the user event the control map gave it, and every camera change. A turn
-    with no camera change after it, in first person with the camera switch
-    on and no menu up, is the game taking the wheel and not acting on it; no
-    line at all while the person says they turned it is the wheel never
-    reaching the game. Twelve lines of each at most per arrival. Reads only.
+    One turn comes as a press and a release. The saved 24 Dec log used
+    all twelve lines on six turns, all already in third person. Count only
+    presses. Read the camera again half a second after the first zoom out,
+    even if no camera event came. A new arrival cancels that read. This
+    observes the controls without changing them.
   */
   const WHEEL_FOR = 60000;
   const WHEEL_MOST = 12;
   let wheelSaid = 0;
   let cameraSaid = 0;
+  let firstZoomOut = null;
   function wheelNow() {
     const bits = [];
     let cam;
@@ -6725,12 +6741,17 @@
   }
   // device 1 is the mouse; codes 8 and 9 are its wheel up and down.
   sp.on('buttonEvent', guard('landing wheel', (e) => {
-    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9)) { return; }
+    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9) || !(e.value > 0)) { return; }
     const now = Date.now();
-    if (!wheelWindow(now) || wheelSaid >= WHEEL_MOST) { return; }
+    if (!wheelWindow(now)) { return; }
+    const firstDown = e.code === 9 && !firstZoomOut;
+    if (!firstDown && wheelSaid >= WHEEL_MOST) { return; }
+    const controls = wheelNow();
+    if (firstDown) { firstZoomOut = { at: now, before: controls, done: false }; }
+    if (wheelSaid >= WHEEL_MOST) { return; }
     wheelSaid++;
     log('landing wheel: ' + (e.code === 8 ? 'up' : 'down') + ', the game\'s user event "' +
-        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + wheelNow());
+        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + controls);
   }));
   sp.on('cameraStateChanged', guard('landing camera', (e) => {
     const now = Date.now();
@@ -7048,6 +7069,24 @@
   }
 
   /*
+    Cuff the person under the crosshair, or uncuff them (#10365): one key,
+    and it does what the prompt says. Only while the prompt offers it: the
+    server's near list saying they are in cuffs and you are a guard (cf), or
+    that you are a guard who can cuff them here with a pair in the pack (cu).
+    It sends /uncuff or /cuff with their form id, and the server asks every
+    rule again, the reach among them. Answers whether it was used.
+  */
+  function cuffsPress() {
+    if (!lookingAt) { return false; }
+    if (claims.chat) { return false; }
+    if (busyMenuOpenNow()) { return false; }
+    const near = nearList();
+    const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
+    if (!row || !(row.cf || row.cu)) { return false; }
+    return lookVerb(row.cf ? 'uncuff' : 'cuff');
+  }
+
+  /*
     P on somebody who is not in your party asks them in (#1629), the way Y
     sends /friend: the prompt says "Invite to party" for exactly them, from
     the near list's y flag. On a party member there is no such row, and the
@@ -7206,11 +7245,11 @@
     line is up covers it for the moment before the next look takes it down.
   */
   const MOLD_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
@@ -7224,8 +7263,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -7348,11 +7387,11 @@
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
   const FORGE_BASES = [
     ['Skyrim.esm', 0x1a2ad], ['Skyrim.esm', 0xbf9e1], ['Skyrim.esm', 0xcae0b],
     ['Dragonborn.esm', 0x2b074], ['Dragonborn.esm', 0x3cf6e], ['North Keep.esp', 0x21152]
@@ -7604,8 +7643,8 @@
   function plainWords(text) { return String(text || '').replace(/[<>&"]/g, ''); }
   function lockRow(key, words) {
     return '<div style="margin-top:calc(2 * var(--u))"><span style="display:inline-block;min-width:calc(26 * var(--u));' +
-      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);' +
-      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' +
+      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));' +
+      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' +
       key + '</span>' + plainWords(words) + '</div>';
   }
 
@@ -7621,7 +7660,7 @@
     if (now && now.e) { rows.push(lockRow('E', now.e)); }
     if (now && now.words) { rows.push(lockRow(LOCK_NAME, now.words)); }
     if (now && now.master) { rows.push(lockRow(MOLD_NAME, now.master)); }
-    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
+    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
                  rows.join('');
     if (html === lockShown) { return; }
     if (!html) {
@@ -7872,11 +7911,11 @@
 
   // At the bottom of the inventory, in the mold line's colours.
   const REPAIR_CSS =
-    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:var(--hud,min(calc(100vw / 1920),calc(100vh / 1080)));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
-    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:var(--head,Georgia,serif);font-size:max(12px,calc(19 * var(--u) + var(--size,15px) - 15px));letter-spacing:.03em;' +
+    'color:var(--text,#d9cfb4);background:var(--win,rgba(11,10,8,.72));border:calc(1 * var(--u)) solid var(--edge,rgba(198,170,109,.42));' +
+    'border-radius:calc(7 * var(--u));padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawRepairLine(on) {
@@ -7889,8 +7928,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + MOLD_NAME + '</span>' +
       'Mend a piece with your repair kit';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-repair-line");' +
@@ -7965,8 +8004,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + TREAT_SELF_NAME + '</span>' +
       'Tend your wounds';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-treat-line");' +
@@ -8043,8 +8082,8 @@
     }
     const html =
       '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
-      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
-      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid var(--btnline,rgba(233,209,155,.55));border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:var(--btn,rgba(0,0,0,.35));color:var(--acc,#e9d19b)">' + PRESERVE_NAME + '</span>' +
       'Salt or smoke your food';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-preserve-line");' +
@@ -8382,7 +8421,7 @@
   }
 
   function drawPiece(now) {
-    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' +
+    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:var(--dim,#c9b99a);margin-bottom:calc(3 * var(--u))">' +
                                    plainWords(now.info) + '</div>' : '') + now.rows.join('') : '';
     if (html === pieceShown) { return; }
     if (!html) {
@@ -9718,7 +9757,7 @@
     const c = sp.storage.thornswoodDownClock;
     if (!c || typeof c !== 'object' || !(c.of > 0)) { return null; }
     const left = c.heldBy ? c.left : Math.max(0, c.left - (Date.now() - c.since));
-    return { left: left, of: c.of, heldBy: String(c.heldBy || '') };
+    return { left: left, of: c.of, heldBy: String(c.heldBy || ''), ko: c.ko === true };
   }
 
   function drawDown() {
@@ -9729,9 +9768,9 @@
     if (c && (!over || over === 'the chat panel')) {
       const s = Math.ceil(c.left / 1000);
       doc = { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), w: Math.min(100, Math.round(c.left / c.of * 1000) / 10),
-              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '' };
+              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '', n: c.ko ? 'KNOCKED OUT' : 'DOWN' };
     }
-    const sig = doc ? [doc.t, doc.k, doc.g, doc.h].join('|') : '';
+    const sig = doc ? [doc.t, doc.k, doc.g, doc.h, doc.n].join('|') : '';
     if (sig === downShown) { return; }
     if (T.js('(function(doc){' +
              'var d=document.getElementById("ts-down");' +
@@ -9739,7 +9778,8 @@
              'if(!d){d=document.createElement("div");d.id="ts-down";d.style.cssText=' + JSON.stringify(DOWN_CSS) + ';' +
              'd.innerHTML=' + JSON.stringify(DOWN_HTML) + ';document.body.appendChild(d);}' +
              'var put=function(n,w){d.querySelector("[data-d="+n+"]").textContent=w;};' +
-             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);' +
+             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);put("n",doc.n);' +
+             'd.querySelector("[data-d=r]").style.display=doc.n==="DOWN"?"":"none";' +
              'd.querySelector("[data-d=w]").style.width=doc.w+"%";d.style.display="";' +
              '})(' + JSON.stringify(doc) + ');')) { downShown = sig; }
   }
@@ -9748,12 +9788,12 @@
     'text-shadow:0 2px 4px rgba(0,0,0,.95);background:radial-gradient(ellipse at center,transparent 35%,rgba(110,10,10,.55))';
   const DOWN_HTML =
     '<div style="position:absolute;left:50%;top:calc(50vh - 110 * var(--p));transform:translateX(-50%);white-space:nowrap">' +
-    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em">DOWN</div>' +
+    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em" data-d="n"></div>' +
     '<div data-d="t" style="font-size:calc(26 * var(--p));font-variant-numeric:tabular-nums"></div>' +
     '<div style="width:calc(260 * var(--p));height:calc(6 * var(--p));background:rgba(0,0,0,.6);margin:calc(6 * var(--p)) auto">' +
     '<div data-d="w" style="height:100%;background:#e0645a;transition:width 1s linear"></div></div>' +
     '<div data-d="h" style="font-size:max(12px,calc(13 * var(--p)));color:#e9d19b"></div>' +
-    '<div style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
+    '<div data-d="r" style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
     '<span data-d="k" style="display:inline-block;border:calc(1.5 * var(--p)) solid rgba(217,171,82,.75);border-radius:calc(4 * var(--p));' +
     'padding:calc(1 * var(--p)) calc(5 * var(--p));margin-right:calc(6 * var(--p));color:#d9ab52;font-size:max(12px,calc(12 * var(--p)))"></span>' +
     '<span data-d="g"></span></div></div>';
@@ -9768,7 +9808,9 @@
 
   /* The treat key while you are down: pressed twice, it gives up. */
   function giveUpPress(e) {
-    if (!lookMatches('Treat', e) || !downClock() || anyClaim() || busyMenuOpenNow()) { return false; }
+    const c = downClock();
+    // Somebody knocked out gets up alone: there is nothing to give up.
+    if (!lookMatches('Treat', e) || !c || c.ko || anyClaim() || busyMenuOpenNow()) { return false; }
     if (Date.now() < giveUpUntil) { giveUpUntil = 0; tellServer('/treat me giveup'); }
     else { giveUpUntil = Date.now() + GIVE_UP_MS; }
     drawDown();
@@ -10039,10 +10081,11 @@
     }
 
     function finish(caught) {
-      const mine = scene, rod = refOf(mine.rod);
-      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      const mine = scene;
       mine.endAt = Date.now() + 1000;
       sp.once('update', guard('fishing rod', () => step(mine)));
+      const rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
     }
 
     function stop() {
@@ -10051,11 +10094,20 @@
       scene = null;
       const rod = refOf(was.rod);
       if (rod) {
-        rod.playAnimation('FastExit');
         rod.disableNoWait(false);
         rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
       }
       if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    /*
+      The page closed. Its message comes as a tick task, where the engine
+      refuses every game call ("can't be called in this context"), so the
+      cast that was closed is ended in the next update (#10366).
+    */
+    function closed() {
+      const was = scene;
+      if (was) { sp.once('update', guard('fishing rod', () => { if (scene === was) { stop(); } })); }
     }
 
     function view(v) {
@@ -10066,7 +10118,7 @@
       else if (v.stage === 'result') { finish(v.caught === true); }
     }
 
-    return { pressed: pressed, view: view, stop: stop };
+    return { pressed: pressed, view: view, closed: closed };
   })();
   T.fishingRod = fishingRod;
   T.fishingView = guard('fishing view', fishingRod.view);
@@ -10111,6 +10163,14 @@
     to somebody it jailed, which it does to nobody here: there is no NPC
     guard, and the json lists every script that sends anybody to jail or adds
     gold by itself, and why none of them can run.
+
+    WHAT THE FLAGS DO NOT DO (#10415). The game asks them in one check, and
+    trespass (breaking a lock in front of somebody is one) and murder never
+    make it, so with all seven set those two were still charged. What takes
+    the bounty away is the engine (NoBounty.cpp in the fork's
+    skyrim-platform): no crime is charged and no bounty can be stored. The
+    flags stay for what else they decide: a theft, a blow or a picked pocket
+    that a faction ignores is not reported to it at all.
 
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
@@ -10342,7 +10402,10 @@
     SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it
     and says so ('menu:escape'), and for ESC_PASS_MS after it the key is let
     go, so the next Escape opens the System page (settings, quit) the game's own way.
-    The press that uses the pass ends it.
+    The press that uses the pass ends it. The menu's own button for it
+    ('menu:skyrim') is that same press, made here: it asks for the pass, and the
+    key goes down in the first update in which the page has let go of the
+    keyboard and Escape is off the list.
 
     Not while a panel of ours holds the keyboard (it has Escape itself), the
     cursor was handed over with F6, or the page has focus.
@@ -10357,8 +10420,11 @@
   // reversible camera lease. No network movement or actor rotation is sent.
   let portraitProfile = 0;
   let portraitAngle = Math.PI;
+  let portraitZoom = 1;        // 1 is the whole of them, 4 their face
   let portraitNative = false;
   let portraitStatus = '';
+  let portraitAsked = 0;       // when the page last asked for it: the camera is lent for PORTRAIT_LENT_MS
+  const PORTRAIT_LENT_MS = 4000;
   let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
   let portraitKept = false;    // the picture of this opening is on this machine
   let portraitLights = null;   // while the character is live: one before them and one behind, { id, on, gone }
@@ -10423,10 +10489,12 @@
     if(bits[1]==='open' && bits.length===7) {
       const hole=bits.slice(3).map(Number);
       if(!hole.every(n=>n>0&&n<1))return;
-      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitKept=false;sendPortraitPicture(profile);}
-      portraitHole=hole;
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitZoom=1;portraitKept=false;sendPortraitPicture(profile);}
+      portraitHole=hole; portraitAsked=Date.now();
     } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
       const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
+    } else if(bits[1]==='zoom' && bits.length===4 && profile===portraitProfile) {
+      const zoom=Number(bits[3]);if(zoom>=1&&zoom<=4)portraitZoom=zoom;
     }
   }
   sp.on('browserMessage',guard('portrait message',(event)=>{
@@ -10434,6 +10502,8 @@
     if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
   }));
   sp.on('update',guard('portrait camera',()=>{
+    // The page asks again each second (thornswood-menu-character.js). One that has stopped asking is gone, and what it borrowed goes back.
+    if(portraitProfile && Date.now()-portraitAsked>PORTRAIT_LENT_MS)stopPortrait();
     if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
       !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
       // menu:opened and the initial portrait open are delivered in one page turn;
@@ -10453,7 +10523,7 @@
     }
     if(portraitStatus==='unavailable')return;
     let state;
-    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole);portraitNative=state==='live'||state==='pending';}
+    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole,portraitZoom);portraitNative=state==='live'||state==='pending';}
     catch(err){
       log('Character portrait camera could not be shown:',err);
       try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
@@ -10462,8 +10532,8 @@
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
     if(state!=='live')darkenPortrait();
     else if(!portraitLights)lightPortrait();
-    // Kept once an opening, facing the camera and lit; the engine answers true once they stand in the hole.
-    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
+    // Kept once an opening, whole, facing the camera and lit; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitZoom===1&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
   // The old world owns the lights, and this event has no VM to take them away with.
   sp.on('preLoadGame',guard('portrait before load',()=>{portraitLights=null;stopPortrait();}));
@@ -10477,6 +10547,7 @@
   let escMenuIn = false;     // the menu page said ready
   let escMenuHas = false;    // and that it has a tab for this person
   let escPassUntil = 0;      // until then, Escape is Skyrim's
+  let escPressDue = false;   // the menu's button asked for Skyrim's menu
   let escKeyKept = null;
   let escKeySaid = false;
 
@@ -10491,6 +10562,11 @@
 
   sp.on('update', guard('esc menu key kept', () => {
     keepEscKey(((escMenuIn && escMenuHas) || skillsCreating) && !!T.ready && Date.now() >= escPassUntil);
+    if (!escPressDue) { return; }
+    if (Date.now() >= escPassUntil || busyMenuOpenNow()) { escPressDue = false; return; }
+    if (anyClaim() || manualFocusSince || sp.browser.isFocused()) { return; }
+    escPressDue = false;
+    sp.Input.tapKey(ESC);
   }));
 
   sp.on('browserMessage', guard('esc menu', (event) => {
@@ -10519,6 +10595,7 @@
     if (what === 'menu:switch') { switchAsked = true; return; }
     if (what === 'menu:whisper') { wantTyping(true, '/w '); return; }
     if (what === 'menu:escape') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
+    if (what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; escPressDue = true; return; }
   }));
 
   // From the key handler, for Escape: true when it opened the menu.
@@ -11037,6 +11114,7 @@
     if (lookMatches('Invite',e) && partyPress()) return true;
     if (lookMatches('Sleep',e) && sleepPress()) return true;
     if (lookMatches('Treat',e) && treatPress()) return true;
+    if (lookMatches('Cuffs',e) && cuffsPress()) return true;
     if (lookMatches('Apprentice',e) && apprenticePress()) return true;
     if (lookMatches('Hair',e) && hairDyePress()) return true;
     return lookMatches('Contract',e) && contractPress();
@@ -12004,7 +12082,7 @@
     // Fishing (the Server Mechanics package): the server's view opens it; the
     // rod goes away with it, however it closed.
     if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
-    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.stop(); return; }
+    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.closed(); return; }
     if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
@@ -12321,7 +12399,8 @@
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
-  let mapUp = false;
+  // Shared with the weather owner. Only plain data survives an update.
+  globalThis.thornswoodOpenMap = null;
   let mapCalAt = 0;
   let mapCalShown = '';
   let mapCalUnread = false; // the calendar could not be read, said once a map
@@ -12476,19 +12555,23 @@
 
   sp.on('menuOpen', guard('map calendar open', (e) => {
     if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = true;
+    if (!globalThis.thornswoodOpenMap) { globalThis.thornswoodOpenMap = {}; }
     mapCalAt = 0;
     mapCalShown = '';
     mapCalUnread = false;
   }));
-  sp.on('menuClose', guard('map calendar close', (e) => {
-    if (!e || e.name !== MAP_MENU) { return; }
-    mapUp = false;
+  function closeMap() {
+    if (!globalThis.thornswoodOpenMap) { return; }
+    globalThis.thornswoodOpenMap = null;
     mapCalShown = '';
     hideMapCalendar();
+  }
+  sp.on('menuClose', guard('map calendar close', (e) => {
+    if (e && e.name === MAP_MENU) { closeMap(); }
   }));
+  sp.on('preLoadGame', guard('map before load', closeMap));
   sp.on('update', guard('map calendar', () => {
-    if (!mapUp) { return; }
+    if (!globalThis.thornswoodOpenMap) { return; }
     const now = Date.now();
     if (now - mapCalAt < MAP_CAL_EVERY_MS) { return; }
     mapCalAt = now;
@@ -12904,11 +12987,12 @@
     So fJumpFallHeightMult is 0 while Windwalker is held: the sum comes to
     nothing however far the fall, for this character and nobody else.
 
-    TIRELESS. Running costs nothing in this game and neither does a plain
-    swing. A sprint, a power attack and a shield bash do, and each is the
-    game's own sum from game settings (Skyrim.esm, overridden by nothing in
-    the load order; skymp5-server's attack costs are SweetPie's only, and
-    this server does not load SweetPie): fSprintStaminaDrainMult for a
+    TIRELESS. Running costs nothing in this game. A plain swing costs what
+    the swing cost block below takes, half of it while Tireless is held. A
+    sprint, a power attack and a shield bash each cost the game's own sum
+    from game settings (Skyrim.esm, overridden by nothing in the load order;
+    skymp5-server's attack costs are SweetPie's only, and this server does
+    not load SweetPie): fSprintStaminaDrainMult for a
     sprint, fStaminaAttackWeaponBase plus fStaminaAttackWeaponMult times the
     weapon's weight for a power attack, and fStaminaBashBase and
     fStaminaPowerBashBase for a bash and a power bash. A bash counts as a
@@ -12925,6 +13009,18 @@
     fork's movement sends your run to everybody else as it plays. While Pack
     Mule is held, your own character is on that list. The inventory still
     shows your real carry weight.
+
+    FLEET FOOT, "all light pieces: no speed lost to weight" (#9823). What the
+    weight of worn armour takes off how fast you move is the game's own sum,
+    from fMoveEncumEffect with a weapon out and fMoveEncumEffectNoWeapon with
+    none. Both are 0 while it is held and you wear a light cuirass and no
+    heavy piece.
+
+    DUAL WIELD, "+5% attack speed with two weapons" a point (#9823). The game
+    swings a hand WeaponSpeedMult and LeftWeaponSpeedMult times as fast, 0
+    being no change. They are the view's swingSpeed while each hand holds a
+    one-handed weapon, and 0 otherwise. The server holds the blows to the same
+    pace (dualWieldSpeedMult in hitMods).
 
     OVERCHARGE, "one spell in five ... holds twice as long". A spell's
     effects run on the machine that runs the actor they land on, and the
@@ -12955,12 +13051,24 @@
     tireless: {
       fSprintStaminaDrainMult: 0.5, fStaminaAttackWeaponBase: 0.5, fStaminaAttackWeaponMult: 0.5,
       fStaminaBashBase: 0.5, fStaminaPowerBashBase: 0.5
-    }
+    },
+    fleetfoot: { fMoveEncumEffect: 0, fMoveEncumEffectNoWeapon: 0 }
+  };
+
+  /* perk -> { game setting: the setting whose own value it takes }. How wide
+     the spot is where a pick turns an Expert lock (3.75), and how near it a
+     pick starts to turn one (10), are an Advanced lock's (7.5 and 14). */
+  const PERK_TAKES = {
+    locksmith: { fSweetSpotHard: 'fSweetSpotAverage', fPartialPickHard: 'fPartialPickAverage' }
   };
 
   let perksHeld = {};               // perk -> true, the view's list
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
+  let swingSpeed = 1;               // Dual wield's points, the view's number
+  let swingSpeedKept = null;        // what this character's swings were last set to, null until a view has said
+  let lightSet = false;             // a light cuirass and no heavy piece, read only while Fleet Foot is held
+  let wornSeenAt = 0;
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
   // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
   // staggers refused while blocking, and tw.unshakeableOpen, staggers that
@@ -12969,6 +13077,8 @@
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
+  let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
+  let spellLengthKept = null;       // what the client was last told, null until a view has said
 
   /* Overcharge's other half: every fifth cast that holds, twice as long. */
   const OVERCHARGE = { every: 5, longer: 2 };
@@ -12980,15 +13090,21 @@
     if (!v || typeof v !== 'object') { return; }
     const view = (v.panel && typeof v.panel === 'object') ? v.panel : v;
     if (!Array.isArray(view.perks)) { return; }
+    const length = Number(view.spellLength);
+    const lengthNow = (isFinite(length) && length > 0) ? length : 1;
+    if (lengthNow !== spellLength) { spellLength = lengthNow; perksDirty = true; }
     const held = {};
     for (let i = 0; i < view.perks.length; i++) {
       const k = view.perks[i];
       if (typeof k === 'string' && /^[a-z]+$/.test(k)) { held[k] = true; }
     }
-    const sig = Object.keys(held).sort().join(',');
+    const speed = Number(view.swingSpeed) >= 1 ? Number(view.swingSpeed) : 1;
+    const sig = Object.keys(held).sort().join(',') + ' ' + speed;
     if (sig === perksSig) { return; }
     perksSig = sig;
     perksHeld = held;
+    swingSpeed = speed;
+    wornSeenAt = 0;
     perksDirty = true;
     sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
     if (!held.unshakeable) {
@@ -13012,24 +13128,39 @@
   function perkSettingsNow() {
     const natural = perkNatural();
     const share = {};
+    const takes = {};
+    for (const key in PERK_TAKES) {
+      for (const name in PERK_TAKES[key]) {
+        const from = PERK_TAKES[key][name];
+        share[name] = 1;
+        share[from] = 1;
+        if (perksHeld[key]) { takes[name] = from; }
+      }
+    }
     for (const key in PERK_SETTINGS) {
       for (const name in PERK_SETTINGS[key]) {
         if (!Object.prototype.hasOwnProperty.call(share, name)) { share[name] = 1; }
-        if (perksHeld[key]) { share[name] *= PERK_SETTINGS[key][name]; }
+        if (perksHeld[key] && (key !== 'fleetfoot' || lightSet)) { share[name] *= PERK_SETTINGS[key][name]; }
       }
     }
     const said = [];
+    const naturalOf = (name) => {
+      if (typeof natural[name] !== 'number') {
+        const was = Number(sp.Game.getGameSettingFloat(name));
+        if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); return null; }
+        natural[name] = was;
+      }
+      return natural[name];
+    };
     for (const name in share) {
       try {
-        if (typeof natural[name] !== 'number') {
-          const was = Number(sp.Game.getGameSettingFloat(name));
-          if (!isFinite(was)) { log('perks: the game has no number for', name + ', leaving it alone'); continue; }
-          natural[name] = was;
-        }
-        const want = natural[name] * share[name];
+        const own = naturalOf(name);
+        const base = takes[name] ? naturalOf(takes[name]) : own;
+        if (own === null || base === null) { continue; }
+        const want = base * share[name];
         if (Number(sp.Game.getGameSettingFloat(name)) === want) { continue; }
         sp.Game.setGameSettingFloat(name, want);
-        said.push(name + ' ' + want + (share[name] === 1 ? ', the game\'s own' : ', from the game\'s ' + natural[name]));
+        said.push(name + ' ' + want + (want === own ? ', the game\'s own' : ', from the game\'s ' + own));
       } catch (e) {
         /* Said once and not retried: the next view that changes what is
            held comes through here again. */
@@ -13057,6 +13188,39 @@
     }
   }
 
+  /* The armour's slots: head, hair, body, hands, forearms, feet, calves,
+     shield and circlet. getWeightClass is 0 light, 1 heavy, 2 clothing. */
+  const ARMOUR_SLOTS = [0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100, 0x200, 0x1000];
+  function wearsLightSet(pc) {
+    const weight = (slot) => {
+      const piece = sp.Armor.from(pc.getWornForm(slot));
+      return piece ? piece.getWeightClass() : 2;
+    };
+    return weight(0x4) === 0 && ARMOUR_SLOTS.every((slot) => weight(slot) !== 1);
+  }
+  /* A one-handed weapon in each hand: a sword, a dagger, a war axe, a mace. */
+  function dualWields(pc) {
+    return [false, true].every((left) => {
+      const weapon = pc.getEquippedWeapon(left);
+      const type = weapon ? weapon.getWeaponType() : 0;
+      return type >= 1 && type <= 4;
+    });
+  }
+  /* What Fleet Foot and Dual wield follow is what is worn and in the hands,
+     so it is looked at twice a second while either is held. */
+  function wornNow(pc) {
+    const light = !!perksHeld.fleetfoot && wearsLightSet(pc);
+    if (light !== lightSet) { lightSet = light; perksDirty = true; }
+    // 0 is the game's own value for both, no change at all.
+    const speed = swingSpeed > 1 && dualWields(pc) ? swingSpeed : 0;
+    swingSpeedKept = speed;
+    // The game keeps it as a 32 bit float (#8572).
+    const now = ['WeaponSpeedMult', 'LeftWeaponSpeedMult'].filter((n) => pc.getBaseActorValue(n) !== Math.fround(speed));
+    if (!now.length) { return; }
+    now.forEach((n) => pc.setActorValue(n, speed));
+    log('perks: ' + (speed ? 'a weapon in each hand, swung ' + speed + ' times as fast' : 'weapons swing at their own speed'));
+  }
+
   /* Your own character's casts counted while Overcharge is held, and not
      while not. Told only when it changes; null at load, so a reloaded
      plugin sets the rule whatever an earlier copy left. */
@@ -13073,6 +13237,29 @@
       /* Said once and not retried: the next view that changes what is
          held comes through here again. */
       log('perks: could not set Overcharge:', e);
+    }
+  }
+
+  /* ALTERATION'S LENGTH (#9823). A point in Alteration makes your
+     Alteration spells that hold (one you cast and let go, with an effect
+     that lasts a time) hold a twentieth longer. Your own machine gives each
+     cast's effects their time, so the engine fork holds the number for your
+     character and school (setCastDurationSchool; 18 is Alteration's actor
+     value), on top of Overcharge's, and the cast says so to the server,
+     which answers everybody else's machine with the same (lengthOf in the
+     skill perks block). Told only when it changes; null at load, so a
+     reloaded plugin sets it whatever an earlier copy left. */
+  const ALTERATION = 18;
+  function spellLengthNow() {
+    if (spellLengthKept === spellLength) { return; }
+    spellLengthKept = spellLength;
+    try {
+      sp.setCastDurationSchool(0x14, ALTERATION, spellLength);
+      log('perks: your Alteration spells that hold hold ' + spellLength + ' times their own time');
+    } catch (e) {
+      /* Said once and not retried: the next view that changes the length
+         comes through here again. */
+      log('perks: could not set how long your Alteration spells hold:', e);
     }
   }
 
@@ -13095,11 +13282,16 @@
   }
 
   sp.on('update', guard('perks', () => {
+    if (perksSig !== null && Date.now() - wornSeenAt >= 500 && (perksHeld.fleetfoot || lightSet || swingSpeed > 1 || swingSpeedKept !== 0)) {
+      const me = sp.Game.getPlayer();
+      if (me) { wornSeenAt = Date.now(); wornNow(me); }
+    }
     if (perksDirty) {
       perksDirty = false;
       perkSettingsNow();
       packMuleNow();
       overchargeNow();
+      spellLengthNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;
@@ -13123,6 +13315,74 @@
   }));
 
   // <<< machine perks: end <<<
+
+  // ------------------------------------------------------ what a swing costs --
+  /*
+    #9823, Patrick's answer of 27 Dec 2026 (docs/DECIDED.md, "Combat"): an
+    ordinary swing takes a little stamina, 3 for the lightest weapon and 8 for
+    the heaviest. The game takes nothing for one. It takes its own for a power
+    attack, a sprinting attack and a bash, so those are left alone here.
+
+    A swing is the attack event on your own character that the game says
+    played: a press it refused, in the middle of another swing, plays nothing
+    and costs nothing. Script functions cannot be called in a hook, so the
+    hook counts the swings of each hand and the next frame takes the stamina,
+    the way the game's own costs are taken: on this machine, and the health
+    and stamina that leaves is what skymp5-client sends. The server halves a
+    swing that began with less than it takes, by the same numbers
+    (swingCost in game/gamemode/combat-blows.ts).
+
+    Stamina never goes under nothing by this, so somebody worn out is not
+    kept from it any longer than the game's own recovery takes.
+
+    The block between the markers is lifted out by
+    game/tests/test-9823-swing-cost.js, which reads it by those markers.
+  */
+  // >>> swing cost: begin >>>
+  // By the weapon's animation type: fists, sword, dagger, war axe, mace,
+  // greatsword, battleaxe and warhammer. A bow, a crossbow and a staff none.
+  const SWING_COST = [3, 4, 3, 5, 5, 6, 8];
+  const SWING_TIRELESS = 0.5;
+  try {
+    sp.hooks.sendAnimationEvent.add([
+      'function leave(ctx) {',
+      '  if (!ctx.animationSucceeded) { return; }',
+      '  var name = String(ctx.animEventName || "").toLowerCase();',
+      '  if (name.indexOf("attackstart") !== 0 || name.indexOf("sprint") !== -1) { return; }',
+      '  var both = name.indexOf("dual") !== -1;',
+      '  var left = name.indexOf("left") !== -1;',
+      '  if (both || !left) { hooksStorage.add("tw.swingsRight", 1); }',
+      '  if (both || left) { hooksStorage.add("tw.swingsLeft", 1); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
+  } catch (e) {
+    log('swing cost: could not hook animation events, so a swing costs no stamina:', e);
+  }
+  // Flurry (#9823): with a weapon in each hand, every fourth swing is free.
+  const FLURRY_EVERY = 4;
+  let flurry = 0;
+  function swingCost(pc, left) {
+    if (perksHeld.flurry && dualWields(pc) && ++flurry % FLURRY_EVERY === 0) { return 0; }
+    const weapon = pc.getEquippedWeapon(left);
+    const cost = SWING_COST[weapon ? weapon.getWeaponType() : 0] || 0;
+    return perksHeld.tireless ? cost * SWING_TIRELESS : cost;
+  }
+  function swingsCost(pc, swings, left) {
+    let cost = 0;
+    for (let i = 0; i < swings; i++) { cost += swingCost(pc, left); }
+    return cost;
+  }
+  sp.on('update', guard('swing cost', () => {
+    const right = sp.hooksStorage.pop('tw.swingsRight') || 0;
+    const left = sp.hooksStorage.pop('tw.swingsLeft') || 0;
+    if (!right && !left) { return; }
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    const cost = swingsCost(pc, right, false) + swingsCost(pc, left, true);
+    const takes = Math.min(cost, pc.getActorValue('Stamina'));
+    if (takes > 0) { pc.damageActorValue('Stamina', takes); }
+  }));
+  // <<< swing cost: end <<<
 
   // ------------------------------------------------- a warrior's maneuvers --
   /*
@@ -13474,10 +13734,10 @@
   const COLOUR = 0xffffff;
   const NUMBER_SETTINGS = {
     // Look (thornswood-theme.js says what each is)
-    MenuTheme: [0, 3, 0], MenuTextSize: [12, 20, 13], MenuOpacity: [70, 100, 95], MenuCorners: [0, 16, 8],
-    MenuWidth: [900, 1600, 1180], MenuFont: [0, 8, 0], MenuHead: [0, 8, 5], MenuLookOff: [0, 255, 0],
-    MenuAccent: [0, COLOUR, 0xd9b25f], MenuBackground: [0, COLOUR, 0x1b1712], MenuInk: [0, COLOUR, 0xe4d8bd],
-    MenuGood: [0, COLOUR, 0x94c98a], MenuWarning: [0, COLOUR, 0xe59a77],
+    MenuTheme: [0, 4, 4], MenuTextSize: [12, 20, 15], MenuOpacity: [50, 100, 70], MenuCorners: [0, 16, 7], MenuHeight: [0, 2, 0],
+    MenuWidth: [900, 1840, 1180], MenuFont: [0, 8, 0], MenuHead: [0, 8, 5], MenuLookOff: [0, 255, 0],
+    MenuAccent: [0, COLOUR, 0xd9b25f], MenuBackground: [0, COLOUR, 0x14291d], MenuInk: [0, COLOUR, 0xe4d8bd],
+    MenuGood: [0, COLOUR, 0xa3d59a], MenuWarning: [0, COLOUR, 0xf0a58c],
     // Chat. A colour of -1 is the chat's own.
     ChatShow: [0, 1, 1], ChatFade: [0, CHAT_FADE_MOST, 10], ChatTimes: [0, 1, 0], ChatLines: [50, 500, 200],
     ChatOoc: [0, 1, 1], ChatGroups: [0, 1, 1], ChatStaff: [0, 1, 1],
@@ -13496,7 +13756,7 @@
   function menuLookSettings() {
     return {
       theme: setNumber('MenuTheme'), text: setNumber('MenuTextSize'), opacity: setNumber('MenuOpacity'),
-      corners: setNumber('MenuCorners'), width: setNumber('MenuWidth'), font: setNumber('MenuFont'),
+      corners: setNumber('MenuCorners'), width: setNumber('MenuWidth'), height: setNumber('MenuHeight'), font: setNumber('MenuFont'),
       head: setNumber('MenuHead'), off: setNumber('MenuLookOff'), accent: setNumber('MenuAccent'),
       background: setNumber('MenuBackground'), ink: setNumber('MenuInk'), good: setNumber('MenuGood'),
       warning: setNumber('MenuWarning')
@@ -13533,7 +13793,7 @@
     for (const id in LOOK_ACTIONS) { lookKeys[id] = [look.keys[id], look.others[id]]; }
     return {
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
-      needsBars: NEEDS_BARS, ownName: OWN_NAME, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
+      needsBars: NEEDS_BARS, ownName: OWN_NAME, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE,
       keys: keys, look: { keys: lookKeys, visible: look.visible }, menuTabs: menuTabBindings(),
       menuLook: menuLookSettings(), opensAt: menuOpensAt(), chat: chatSettings(), voice: voiceSettings(),
       mods: modKeys(), said: said || '', bad: !!bad, taken: taken || null, ping: pingNow

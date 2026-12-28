@@ -62,7 +62,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     }
     for(const line of lines) {
       const {key,body,hash}=JSON.parse(line);
-      if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+      // A world event's enemy is named by its slot (#10494).
+      if(!/^([0-9a-f]{1,8}:[^:]+\.es[mpl]|event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7])$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
          hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
       if(body===null) delete doc.entries[key];
       else doc.entries[key]=body;
@@ -478,19 +479,15 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   // A trader's own copy, asked of the world. The guild's history names every
   // trader it ever had, and one it no longer places is switched off in the
-  // plugins, so the engine never makes them and says so in its own words
-  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
-  // have no copy to let go: only prepareState and commitState write one, onto
+  // plugins, so the engine never makes them. hasForm says which those are; a
+  // get for one throws, and every throw is an error in the server's log, 197
+  // of them at each deletion until #10195. They have no copy to let go: only
+  // prepareState and commitState write one, onto
   // an active trader in the world, and a trader who comes back is given the
-  // ledger's by prepareState before anybody trades with them (#9884). Any
-  // other refusal is thrown on, and stops the part.
+  // ledger's by prepareState before anybody trades with them (#9884). A
+  // refusal of either call is thrown on, and stops the part.
   function worldCopy(id) {
-    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
-    try {return {inWorld:true,copy:api.get(id,property)};}
-    catch(error) {
-      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
-      throw error;
-    }
+    return api.hasForm(id) ? {inWorld:true,copy:api.get(id,property)} : {inWorld:false,copy:undefined};
   }
   function release(who) {
     return mutate(()=>{

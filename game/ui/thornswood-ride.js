@@ -58,10 +58,10 @@
 
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 760) + '\n' + [
-    '#ts-ride-voyage{position:fixed;right:35px;bottom:130px;width:260px;padding:10px;color:#f6e9c8;background:#17120d;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
-    '#ts-ride-voyage i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
-    '#' + ID + ' .purse{font:18px/1.2 var(--head);color:var(--bright)}',
-    '#' + ID + ' tr.grp td{font:14px/1.4 var(--head);color:var(--acc);padding-top:12px}',
+    '#ts-ride-voyage{position:fixed;right:calc(35*var(--hud));bottom:calc(130*var(--hud));width:calc(260*var(--hud));padding:calc(10*var(--hud));color:var(--bright);background:var(--win);border-radius:calc(var(--round)*var(--one,1));z-index:2147482000;font:calc(16*var(--hud)) var(--font);pointer-events:none}',
+    '#ts-ride-voyage i{display:block;height:calc(4*var(--hud));background:var(--acc);margin-top:calc(7*var(--hud))}',
+    '#' + ID + ' .purse{font:calc(var(--size) + 4px)/1.2 var(--head);color:var(--bright)}',
+    '#' + ID + ' tr.grp td{font:var(--size)/1.4 var(--head);color:var(--acc);padding-top:12px}',
     '#' + ID + ' .fare{font-weight:600;color:var(--acc);white-space:nowrap}'
   ].join('\n');
 
@@ -95,7 +95,7 @@
   function draw() {
     if (!root) { return; }
     var body = part('body'), d = data || {};
-    part('close').textContent = 'Walk away';
+    part('close').textContent = 'Walk Away';
     part('title').textContent = d.driver || 'Driver';
     part('sub').textContent = String(d.what || '') + (d.from ? ' from ' + d.from : '');
     while (leavesAt && leavesAt <= Date.now()) { leavesAt += LEAVES_MS; }
@@ -109,7 +109,7 @@
     });
     var timed = all.some(function (stop) { return stop.minutes; }), wide = timed ? 6 : 5;
     var out = d.note ? '<div class="err" role="status">' + esc(d.note) + '</div>' : '';
-    out += '<div class="row">' + tabs([['all', 'All stops'], ['near', 'This hold'], ['far', 'Other holds']]) + '<span class="sp"></span>' +
+    out += '<div class="row">' + tabs([['all', 'All Stops'], ['near', 'This Hold'], ['far', 'Other Holds']]) + '<span class="sp"></span>' +
       '<input class="in" id="' + ID + '-find" aria-label="Find a stop" placeholder="Find a stop"></div>' +
       '<table><thead><tr><th>Stop</th><th>Hold</th><th>Driver there</th>' + (timed ? '<th class="r">Crossing</th>' : '') + '<th class="r">Fare</th><th></th></tr></thead><tbody>';
     var group = '', seen = 0;
@@ -119,7 +119,7 @@
       var last = stop.key && stop.key === d.last, label = last ? 'Your last stop' : stop.hold || '';
       if (label !== group) { group = label; out += '<tr class="grp" data-row-key="group:' + esc(label) + '"><td colspan="' + wide + '">' + esc(label) + '</td></tr>'; }
       out += '<tr data-row-key="' + esc(stop.name) + '"' + (last ? ' class="pick"' : '') + '><td>' + esc(stop.name) + '</td><td class="dim">' + esc(stop.hold) + '</td>' +
-        '<td class="dim">' + esc(stop.driver || 'none') + '</td>' + (timed ? '<td class="r dim">' + esc(stop.minutes) + ' min</td>' : '') +
+        '<td class="dim">' + esc(stop.driver || 'None') + '</td>' + (timed ? '<td class="r dim">' + esc(stop.minutes) + ' min</td>' : '') +
         '<td class="r fare">' + esc(stop.fare) + ' gold</td><td class="r"><button type="button" class="btn small' + (d.gold == null || d.gold >= stop.fare ? ' main' : '') +
         '" data-focus-key="' + esc(stop.name) + '" data-n="' + all.indexOf(stop) + '">' + (d.ferry ? 'Pay and sail' : 'Ride') + '</button></td></tr>';
     });

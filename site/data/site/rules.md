@@ -3,7 +3,7 @@
 Two lists, because they are two different jobs. The first is about being decent
 to each other. The second is about playing here.
 
-Last changed: 4 December 2026.
+Last changed: 28 December 2026.
 
 <!-- alpha -->
 Thornswood is in alpha, and the world is open by application. The application
@@ -158,6 +158,11 @@ to the best villain on the server exactly as much as to everybody else.
 
 It ends the scene rather than undoing it, though. Read rule 9 before you
 reach for it to get out of a mugging.
+
+Closing the game does not end a fight with somebody. Your character stays
+where it stands for a minute, and what happens to it in that minute happened.
+If your game crashed, come straight back in, and if the crash cost you
+something, tell staff.
 
 ## 4. Theft and property
 

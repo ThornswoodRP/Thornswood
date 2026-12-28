@@ -47,10 +47,6 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-// The door list names each profile's account and its slots, as the live site
-// sends it: the starting purse is paid to as many of an account's characters
-// on a server as it has slots (#4670, #8982), and a profile on no account the
-// list names is not paid.
 const w = standIn.world({ name: 'creation', files: {
   'private/allowed.json': { profiles: [1000, 1001, 1003], people: [
     { id: 'acct-nell', profiles: [1000], retired: [], slots: 2 }, { id: 'acct-rikk', profiles: [1001], retired: [], slots: 2 },
@@ -74,7 +70,7 @@ const PICKAXE = 'e3c16:Skyrim.esm', IRON_ORE = '71cf3:Skyrim.esm', IRON_SEAM = '
 w.record(IRON_SEAM, 'ACTI');
 
 // The Whiterun Cook, out of the guild's own list, where the server has them.
-const TRADERS = JSON.parse(fs.readFileSync(path.join(standIn.REPO_DIR, 'game', 'data', 'merchant-traders.json'), 'utf8').replace(/^﻿/, '')).byRef;
+const TRADERS = JSON.parse(fs.readFileSync(path.join(standIn.REPO_DIR, 'game', 'data', 'merchant-traders.json'), 'utf8').replace(/^ï»¿/, '')).byRef;
 function traderOf(hold, role) {
   for (const ref in TRADERS) { if (TRADERS[ref].bookHold === hold && TRADERS[ref].role === role) { return Object.assign({ ref: ref }, TRADERS[ref]); } }
   return null;
@@ -145,7 +141,7 @@ function equalCounts(a, b) {
 }
 yes('A4 the creation catalog lists the real ordinary and Riekling beginning packs',
   equalCounts(entryCounts(STARTER.basics), currentPack(NELL)) && equalCounts(entryCounts(RSTARTER.basics), currentPack(RIKK)));
-yes('A4 the actual account purse is reflected in both starting packs', STARTER.gold === 40 && RSTARTER.gold === 40);
+yes('A4 the starting purse is reflected in both starting packs', STARTER.gold === 40 && RSTARTER.gold === 40);
 yes('A4 a mage sees the correct fitted robe for their race', STARTER.professions.mage[0].item === ROBE && RSTARTER.professions.mage[0].item === RROBE);
 yes('A4 every actual catalog item has a readable name', [STARTER, RSTARTER].every(kit =>
   [kit.basics,...Object.values(kit.classes),...Object.values(kit.professions)].flat().every(row => row.name && row.item !== row.name)));
@@ -171,7 +167,7 @@ function review(kit, prof, half, choice, cls) {
   c.go('Class'); choose(cap(cls));
   const expected = words(kit.basics.concat(kit.professions[half])).concat(prof === 'mage' ? '2 spell points' : [], words(kit.classes[cls]));
   const same = JSON.stringify(rows()) === JSON.stringify(expected);
-  c.go('Profession'); choose('Choose later'); c.go('Class'); choose('Choose later');
+  c.go('Profession'); choose('Choose Later'); c.go('Class'); choose('Choose Later');
   return same && JSON.stringify(rows()) === JSON.stringify(words(kit.basics));
 }
 for (const [prof, half, choice] of jobs) {
@@ -188,8 +184,8 @@ for (const [prof, half, choice] of jobs) {
   yes('A5 Review renders actual supplies and clears them when choices are deferred for ' + half + ' / ' + cls,
     review(STARTER, prof, half, choice, cls));
 }
-yes('A5 exhausted/unresolved purse eligibility does not promise forty gold',
-  C.forPanel(rules.fresh(), true, 0xff002b00).starter.gold === 0);
+yes('A5 a profile outside the door list still previews forty gold',
+  C.forPanel(rules.fresh(), true, 0xff002b00).starter.gold === 40);
 yes('A5 the starting catalog stays off the world screen', C.forPanel(rules.fresh(), false, NELL).starter === undefined);
 
 // ---------------------------------------------------------------- B. home --

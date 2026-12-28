@@ -45,7 +45,7 @@
     '#' + ID + ' .job .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}',
     '#' + ID + ' .job .tag{font-weight:400}',
     '#' + ID + ' .tabs em{font-style:normal;color:var(--dim);margin-left:4px}',
-    '#' + ID + ' .src{color:var(--faint);font-size:12px}',
+    '#' + ID + ' .src{color:var(--faint);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '#' + ID + ' .cnt{width:64px}', '#' + ID + ' td .row{gap:5px;flex-wrap:nowrap}',
     '#' + ID + ' .purse b{font-weight:600;color:var(--bright);margin:0 14px 0 6px}',
     '#' + ID + ' .words{white-space:pre-wrap;color:var(--text)}', '#' + ID + ' .rumour{font-style:italic}'
@@ -55,7 +55,7 @@
   function build() {
     if (root) { return; }
     root = K.mount(ID, 'Trader', CSS, away);
-    root.querySelector('#' + ID + '-close').textContent = 'Step back';
+    root.querySelector('#' + ID + '-close').textContent = 'Step Back';
     document.addEventListener('keydown', function (ev) {
       if (!shown || ev.key !== 'Escape') { return; }
       ev.preventDefault();
@@ -67,7 +67,7 @@
   function gold(n) { return Number.isInteger(n) ? n + ' gold' : 'Unknown'; }
   function hours(n) { return n >= 24 && n % 24 === 0 ? n / 24 + (n === 24 ? ' day' : ' days') : n + ' h'; }
   function kv(pairs) {
-    return '<div class="kv">' + pairs.map(function (p) { return '<b>' + p[0] + '</b><span>' + p[1] + '</span>'; }).join('') + '</div>';
+    return '<div class="kv">' + pairs.map(function (p) { return '<b>' + window.thornswoodTheme.title(p[0]) + '</b><span>' + p[1] + '</span>'; }).join('') + '</div>';
   }
   function tabs(attr, now, list) {
     return '<div class="tabs">' + list.map(function (t) {
@@ -129,7 +129,7 @@
     return rows;
   }
   function workButton(quest, action, words, kind, token, can, more) {
-    return '<button type="button" class="btn small ' + kind + '" data-quest="' + esc(quest.id) + '" data-action="' + action + '"' + token + (more || '') + (can ? '' : ' disabled') + '>' + words + '</button>';
+    return '<button type="button" class="btn small ' + kind + '" data-quest="' + esc(quest.id) + '" data-action="' + action + '"' + token + (more || '') + (can ? '' : ' disabled') + '>' + window.thornswoodTheme.title(words) + '</button>';
   }
   function job(quest) {
     var what = named(quest);
@@ -176,8 +176,8 @@
   function readSheet() {
     var quest = (data.quests || []).filter(function (q) { return q.id === reading; })[0];
     if (!quest) { reading = ''; return ''; }
-    return '<div class="over" data-row-key="read"><div class="sheet"><div class="big">' + esc(named(quest).name) + '</div><div class="words">' + esc(quest.text || quest.check) + '</div>' +
-      kv([['Needs', esc(capital(quest.who || 'Nothing'))]].concat(facts(quest))) + '<div class="row"><span class="sp"></span><button type="button" class="btn" data-unread="1">Close</button></div></div></div>';
+    return K.sheet('class="sheet"', '<div class="big">' + esc(named(quest).name) + '</div><div class="words">' + esc(quest.text || quest.check) + '</div>' +
+      kv([['Needs', esc(capital(quest.who || 'Nothing'))]].concat(facts(quest))) + '<div class="row"><span class="sp"></span><button type="button" class="btn" data-unread="1">Close</button></div>', ' data-row-key="read"');
   }
 
   /* ---- trade ---- */
@@ -194,7 +194,7 @@
     var most = Number.isInteger(purse) && unit > 0 ? Math.min(maximum, Math.floor(purse / unit)) : maximum;
     return '<tr data-row-key="' + verb + ':' + esc(row.name) + '" data-find="' + esc(row.name.toLowerCase()) + '"' + (matches(row.name) ? '' : ' hidden') + '>' +
       '<td>' + esc(row.name) + left(selling ? row.packDays : row.shelfDays) +
-        (row.from ? '<div class="src">' + (row.from === 'staff' ? 'set by staff' : row.from === 'hold' ? esc(holdName()) + ' list' : "other holds' average") + '</div>' : '') + '</td>' +
+        (row.from ? '<div class="src">' + (row.from === 'staff' ? 'Set by staff' : row.from === 'hold' ? esc(holdName()) + ' list' : "Other holds' average") + '</div>' : '') + '</td>' +
       '<td class="r nw">' + esc(gold(unit)) + '</td><td class="r">' + esc(selling ? row.carried : row.stock) + '</td>' +
       '<td><div class="row"><input class="in num cnt" id="' + id + '" type="number" min="1" max="' + maximum + '" step="1" value="1" aria-label="' +
         (selling ? 'Sell count for ' : 'Buy count for ') + esc(row.name) + '">' +
@@ -240,7 +240,7 @@
         return '<tr data-row-key="supply:' + esc(s.name) + '" data-find="' + esc(s.name.toLowerCase()) + '"' + (matches(s.name) ? '' : ' hidden') + '><td>' + esc(s.name) + '</td><td class="r">' + esc(s.count) + '</td>' +
           '<td class="r nw">' + esc(gold(s.pay)) + '</td><td class="r">' + esc(s.carried) + '</td>' +
           '<td class="nw">' + (s.waitUntil ? '<span class="dim">Again in ' + clock(s.waitUntil) + '</span>' : s.carried < s.count ? '<span class="bad">You carry ' + esc(s.carried) + ' of ' + esc(s.count) + '</span>' : '<span class="ok">Ready</span>') + '</td>' +
-          '<td class="r"><button type="button" class="btn small main" data-verb="supply" data-name="' + esc(s.name) + '" data-price="' + s.unit + '"' + (data.canTrade && s.ready && s.carried >= s.count ? '' : ' disabled') + '>Turn in</button></td></tr>';
+          '<td class="r"><button type="button" class="btn small main" data-verb="supply" data-name="' + esc(s.name) + '" data-price="' + s.unit + '"' + (data.canTrade && s.ready && s.carried >= s.count ? '' : ' disabled') + '>Turn In</button></td></tr>';
       })) : dim('No supply wanted now.'));
     }
     var sales = data.sales || [];
@@ -274,12 +274,13 @@
     root.querySelector('#' + ID + '-title').textContent = (data.trader || 'Trader') + (place ? ' at ' + place : '');
     root.querySelector('#' + ID + '-sub').textContent = mode === 'work' ? 'Guild work' : holdName() === place ? '' : holdName();
     patch('#' + ID + '-extra', (mode === 'trade' ? '<input class="in" id="' + ID + '-search" placeholder="Find" aria-label="Find by name" style="width:170px">' : '') +
-      '<button type="button" class="btn" data-mode="' + (mode === 'work' ? 'trade' : 'work') + '">' + (mode === 'work' ? 'Trade' : 'Guild work') + '</button>');
+      '<button type="button" class="btn" data-mode="' + (mode === 'work' ? 'trade' : 'work') + '">' + (mode === 'work' ? 'Trade' : 'Guild Work') + '</button>');
     root.querySelector('#' + ID + '-count').innerHTML = '<span class="purse">Trader&#39;s purse<b id="' + ID + '-purse">' + esc(data.purse == null ? 'Unknown' : data.purse) +
       (data.reservedPurse ? ' (' + esc(data.reservedPurse) + ' promised)' : '') + '</b>Your gold<b id="' + ID + '-gold">' + (Number.isInteger(data.gold) ? data.gold : 'Unknown') + '</b></span>';
     patch('#' + ID + '-body', (data.note ? '<div class="said" role="status">' + esc(data.note) + '</div>' : '') +
       '<div class="stack" data-row-key="' + mode + '" data-section="' + mode + '">' + (mode === 'work' ? work() : trade()) + '</div>' + (reading ? readSheet() : ''));
     var host = root.querySelector('#' + ID + '-body');
+    K.ringed(host);
     var buttons = root.querySelectorAll('button'), i;
     for (i = 0; i < buttons.length; i++) { if (!buttons[i].hasAttribute('data-shut')) { buttons[i].onclick = press; } }
     var selects = host.querySelectorAll('select[data-gem]');

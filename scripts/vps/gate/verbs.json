@@ -97,6 +97,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
         "scripts/ops/Sealed.ps1",
@@ -414,6 +415,23 @@
         "Install": "switch"
       }
     },
+    "Read-WatchLog": {
+      "script": "scripts/vps/Watch-Services.ps1",
+      "reads": [
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/vps-say-staff.ps1"
+      ],
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": ["-NoPause"],
+      "params": {
+        "Lines": "^([1-9][0-9]{0,3}|1[0-9]{4}|20000)$"
+      }
+    },
     "Watch-Load": {
       "script": "scripts/vps/Watch-Load.ps1",
       "reads": [
@@ -455,6 +473,19 @@
       "params": {
         "Install": "switch",
         "Status": "switch"
+      }
+    },
+    "Harden-VPS": {
+      "script": "scripts/vps/Harden-VPS.ps1",
+      "reads": [
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/vps-harden.ps1"
+      ],
+      "timeoutMinutes": 15,
+      "fixed": ["-NoPause"],
+      "params": {
+        "WhatIf": "switch"
       }
     },
     "Refresh-RunnerFirewall": {
@@ -536,6 +567,27 @@
       "fixed": [],
       "params": {
         "Server": "^(live|dev)$"
+      }
+    },
+    "Check-LockedFiles": {
+      "script": "scripts/vps/Check-LockedFiles.ps1",
+      "reads": [
+        "launcher/app/Signature.cs",
+        "launcher/app/Updater.cs",
+        "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/release/Feed-Json.ps1",
+        "scripts/release/Feed-Store.ps1",
+        "scripts/release/Read-JsonFile.ps1",
+        "scripts/release/RecordShape.ps1",
+        "scripts/release/Where.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Release": "^build-1\\.3\\.[0-9]{1,9}$"
       }
     },
     "Read-CheckInFails": {
@@ -812,6 +864,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
@@ -916,6 +969,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/BuildStamp.ps1",
@@ -1015,6 +1069,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
@@ -1216,6 +1271,17 @@
       "timeoutMinutes": 10,
       "params": { "Server": "^(dev|main)$" }
     },
+    "Swap-ForgottenForms": {
+      "script": "scripts/ops/Swap-ForgottenForms.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/SwapForgottenForms.js",
+        "scripts/release/Get-ScratchDir.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 10,
+      "params": { "Server": "^(dev|main)$", "Swap": "^[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl]=[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl]=[0-9a-f]{1,8}:[A-Za-z0-9_.-]+\\.es[mpl])*$", "Look": "switch" }
+    },
     "Reset-DevClaims": {
       "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
@@ -1293,6 +1359,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/CollectionRevision.ps1",
@@ -1382,10 +1449,11 @@
         "scripts/mods/cistern_passage.py",
         "scripts/mods/content_ids.py",
         "scripts/mods/dawnstar_sanctuary.py",
-        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1436,6 +1504,7 @@
         "scripts/dev/Check-Words.ps1",
         "scripts/dev/Close-Launcher.ps1",
         "scripts/dev/OwnPlugins.js",
+        "scripts/dev/Read-ClientPlatform.js",
         "scripts/dev/bsa.py",
         "scripts/dev/gamemode-source.js",
         "scripts/dev/own_plugins.py",
@@ -1458,6 +1527,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
         "scripts/ops/Read-Board.ps1",
@@ -1465,7 +1535,6 @@
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
-        "scripts/dev/Read-ClientPlatform.js",
         "scripts/release/Build-Front.ps1",
         "scripts/release/Check-ShipReady.ps1",
         "scripts/release/Close-ShippedIssues.ps1",
@@ -1568,6 +1637,7 @@
         "scripts/dev/Check-Words.ps1",
         "scripts/dev/Close-Launcher.ps1",
         "scripts/dev/OwnPlugins.js",
+        "scripts/dev/Read-ClientPlatform.js",
         "scripts/dev/bsa.py",
         "scripts/dev/gamemode-source.js",
         "scripts/dev/own_plugins.py",
@@ -1590,6 +1660,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
         "scripts/ops/Read-Board.ps1",
@@ -1597,7 +1668,6 @@
         "scripts/ops/Set-Ref.ps1",
         "scripts/ops/WorkflowRun.ps1",
         "scripts/release/Assert-PublishSigned.ps1",
-        "scripts/dev/Read-ClientPlatform.js",
         "scripts/release/Build-Front.ps1",
         "scripts/release/Check-ShipReady.ps1",
         "scripts/release/Close-ShippedIssues.ps1",
@@ -1727,6 +1797,8 @@
         "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/release/Read-JsonFile.ps1",
+        "scripts/vps/Delete-Person.ps1",
+        "scripts/vps/Rehearse-Person.js",
         "scripts/vps/Restore-Backup.ps1",
         "scripts/vps/Restore-Server.ps1",
         "scripts/vps/world.js"
@@ -1738,6 +1810,7 @@
         "ProfileId": "^[0-9]{1,10}$",
         "Reorder": "switch",
         "KeepWorldMove": "switch",
+        "Deletion": "switch",
         "Insert": "^cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml](,cc[A-Za-z]{3}(sse|SSE)[0-9]{3}-[A-Za-z0-9_-]+\\.es[ml])*$"
       },
       "out": "-Out"
@@ -1763,7 +1836,11 @@
         "bot/Apply-Discord.py",
         "bot/content.py",
         "bot/factions.json",
+        "bot/invite-splash-1920x1080.jpg",
+        "bot/server-banner-960x540.png",
+        "bot/server-icon-512.png",
         "bot/staff-channel.txt",
+        "bot/thornswood-bot-1024.png",
         "bot/trust.py",
         "lore/factions.md",
         "scripts/ops/Discord-Hook.ps1",
@@ -1779,6 +1856,7 @@
       "params": {
         "Audit": "switch",
         "Check": "switch",
+        "Pictures": "switch",
         "Record": "switch"
       }
     },
@@ -1847,6 +1925,65 @@
       "fixed": ["-FromGate", "-NoPause"],
       "params": {
         "Status": "switch"
+      }
+    },
+    "Check-SignalProxy": {
+      "script": "scripts/deploy/Install-SignalProxy.ps1",
+      "reads": [
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "fixed": ["-Check", "-NoPause"],
+      "params": {}
+    },
+    "Install-SignalProxy": {
+      "script": "scripts/deploy/Install-SignalProxy.ps1",
+      "reads": [
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 20,
+      "build": true,
+      "fixed": ["-NoPause"],
+      "params": {}
+    },
+    "Renew-SignalCerts": {
+      "script": "scripts/deploy/Renew-SignalCerts.ps1",
+      "reads": [
+        "records/cloudflare-tunnel.json",
+        "scripts/deploy/Caddyfile.signal",
+        "scripts/deploy/Install-SignalProxy.ps1",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SignalCerts.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Get-ProdFacts.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Seal.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 20,
+      "fixed": [
+        "-NoPause"
+      ],
+      "params": {
+        "Check": "switch",
+        "SealKey": "switch",
+        "Sealed": "^[A-Za-z0-9+/]{400,560}={0,2}$",
+        "Rehearse": "switch"
       }
     },
     "Install-Backup": {

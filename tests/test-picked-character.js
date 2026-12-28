@@ -90,6 +90,7 @@ const FNS = {
   mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
+  heldTown: fnOf('function heldTown(townKey) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
   chargenTick: fnOf('function chargenTick() {'),
 };
@@ -454,10 +455,10 @@ function partD() {
   yes('the menu list gets "gone":true for such a character (Chars.WriteCharacters)',
       /Roster\.Gone\(r\.Id, r\.Played\)/.test(charsCs) && /,\\"gone\\":true/.test(charsCs));
   yes('the card says it is not on the server and its button makes a new one',
-      /'Not on the server'/.test(page) && /c\.gone \? 'Make new in this slot' : 'Play'/.test(page));
+      /'Not on the server'/.test(page) && /c\.gone \? 'Make New in This Slot' : 'Play'/.test(page));
   yes('and the status line says a new character, not "Joining as"',
       /e\.c && !e\.c\.gone \? 'Joining as '/.test(page) && /'Making a new character\./.test(page));
-  const words = page.match(/'(Not on the server|Make new in this slot|Making a new character[^']*)'/g) || [];
+  const words = page.match(/'(Not on the server|Make New in This Slot|Making a new character[^']*)'/g) || [];
   yes('the new words carry no "player" and no em dash',
       words.every(function (w) { return !/player/i.test(w) && w.indexOf(String.fromCharCode(0x2014)) < 0; }));
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }

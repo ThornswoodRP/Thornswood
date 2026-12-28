@@ -13,7 +13,8 @@
 
   function link(me, name, pid) {
     if (!name || !pid) return name || '';
-    var b = K.press(name, function () { me.look({pid: pid}); });
+    var b = K.press('', function () { me.look({pid: pid}); });
+    b.textContent = name;
     return [b, el('span', 'dim', ' ' + pid)];
   }
   function person(p, me) {

@@ -40,7 +40,7 @@ yes('Delete on a lit character asks, and says the Delete key',
   page.includes("if (e && e.c) { asking = e.id; forgetText = ''; askedHow('the Delete key'); draw(); }"));
 yes('the bin asks, and says the bin, also when the click lands on the card',
   page.includes("ask(i, e.id, 'the bin');") &&
-  page.includes("ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card');") &&
+  page.includes("if (was >= 0) ask(was, null, 'the bin, the click landing on the card');") &&
   /function ask\(i, id, how\) \{[\s\S]*?askedHow\(how\);[\s\S]*?\}/.test(page));
 yes('Enter on the strip says Enter before it forgets',
   page.includes("if (key === 'Enter') { if (forgetMatches(asking)) { answered('confirmed by Enter'); forget(asking); } return true; }"));

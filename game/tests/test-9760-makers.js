@@ -176,6 +176,8 @@ const R_NORD = 0x202, R_NETCH = 0x203, R_TROLL = 0x210, R_CHICKEN = 0x214;
 const I_FAT = 0x300, I_ECTO = 0x301, I_BREAST = 0x302, I_FEATHERS = 0x310, I_SKULL = 0x311;
 const D_TROLL = 0x400, D_GHOST = 0x401, D_CHICKEN = 0x402;
 const IS_GHOST = 0x20000000;
+// the race and the item WORKED_RACES names (#5038), which a run stops without
+const R_WEREWOLF = 0x220, I_PELT = 0xfe6a9;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-9760-'));
 try {
@@ -185,11 +187,11 @@ try {
     grup('KYWD', [rc('KYWD', K_ANIMAL, [sub('EDID', z('ActorTypeAnimal'))]), rc('KYWD', K_NPC, [sub('EDID', z('ActorTypeNPC'))])]),
     grup('SPEL', GHOST_SPELLS.map(function (s, i) { return rc('SPEL', 0x600 + i, [sub('EDID', z(s))]); })),
     grup('RACE', [race(R_NORD, 'NordRace', 'Nord', [K_NPC]), race(R_NETCH, 'DLC2NetchRace', 'Netch', [K_ANIMAL]),
-      race(0x204, 'C06WolfSpiritRace', 'Wolf', [K_ANIMAL])]
+      race(0x204, 'C06WolfSpiritRace', 'Wolf', [K_ANIMAL]), race(R_WEREWOLF, 'WerewolfBeastRace', 'Werewolf', [])]
       .concat(EXTRA_RACES.map(function (r, i) { return race(0x210 + i, r, r === 'ChickenRace' ? 'Chicken' : 'Troll', [K_ANIMAL]); }))),
     grup('INGR', [item('INGR', I_FAT, 'TrollFat', 'Troll Fat', 15), item('INGR', I_ECTO, 'Ectoplasm', 'Ectoplasm', 25),
       item('INGR', I_BREAST, 'FoodChicken', 'Raw Chicken', 3), item('INGR', I_FEATHERS, 'HawkFeathers', 'Hawk Feathers', 15)]),
-    grup('MISC', [item('MISC', I_SKULL, 'BoneTrollSkull01', 'Troll Skull', 0)]),
+    grup('MISC', [item('MISC', I_SKULL, 'BoneTrollSkull01', 'Troll Skull', 0), item('MISC', I_PELT, 'TestWerewolfPelt', 'Werewolf Pelt', 100)]),
     grup('LVLI', [lvl(D_TROLL, 'DeathItemTroll', [I_FAT]), lvl(D_GHOST, 'DeathItemGhost', [I_ECTO]),
       lvl(D_CHICKEN, 'DeathItemChicken', [I_BREAST])]),
     grup('NPC_', [

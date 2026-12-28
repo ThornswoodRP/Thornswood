@@ -2,7 +2,7 @@
 /*
   test-5969-palace-claim.js
 
-  Scenario: systems/property.md, "City entrances".
+  Scenario: systems/property.md, "City entrances, palaces and jails".
 
   #5969. Patrick, 7 December 2026: "make the palace exteriors and interiors
   claimable by a steward only in the same manner as the City entrances and

@@ -1066,7 +1066,7 @@ namespace Thornswood
             string sky = free < 0 ? "Cannot install here" : skyrimHere ? "Skyrim is here" : "No Skyrim";
             Say(driveName.TrimEnd('\\'), "VellumInk", 15, true, true);
             Say(space, "VellumMuted", 12);
-            if (free >= 0 && skyrimHere) Say("needs " + InstallPlace.Gb(InstallPlace.Needed), "VellumMuted", 12);
+            if (free >= 0 && skyrimHere) Say("Needs " + InstallPlace.Gb(InstallPlace.Needed), "VellumMuted", 12);
             Say(sky, skyrimHere && free >= 0 ? "VellumOk" : "VellumMuted", 12, true);
 
             string name = driveName;
@@ -1841,7 +1841,7 @@ namespace Thornswood
                     Margin = new Thickness(10, 0),
                 };
                 var so = Small(new Thickness(0));
-                so.Text = past ? "done" : on && stopped ? "stopped" : "";
+                so.Text = past ? "Done" : on && stopped ? "Stopped" : "";
                 so.VerticalAlignment = VerticalAlignment.Center;
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
                 Grid.SetColumn(name, 1);
@@ -1901,6 +1901,7 @@ namespace Thornswood
                                              () => stopAsked, OnStep, Log);
                 steps.OnFiles = (n, of) => { filesOf = of; filesDone = n; };
                 steps.Run();
+                results = steps.Results;
                 // The checks at the end that failed, by name, as the log's
                 // last line says (#5274).
                 if (steps.Bad > 0)
@@ -1970,6 +1971,9 @@ namespace Thornswood
             btnClose.Focus(NavigationMethod.Tab);
         }
 
+        /// <summary>The checks of the install that just ran, for the Installed page (InstallSteps.Results).</summary>
+        IReadOnlyList<KeyValuePair<string, bool>> results = Array.Empty<KeyValuePair<string, bool>>();
+
         /// <summary>
         /// Installed: what was checked, what comes next in Thornswood (#5273),
         /// and what became of the Steam copy and the own folder, all read from
@@ -1987,13 +1991,12 @@ namespace Thornswood
             string said = txtLog.Text ?? "";
 
             var ok = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+            foreach (KeyValuePair<string, bool> check in results) Checked(ok, check.Value, check.Key);
             var next = new StackPanel { Spacing = 6 };
             foreach (string line in said.Split('\n'))
             {
                 string item = line.Trim();
-                if (item.StartsWith("[ok]", StringComparison.Ordinal)) Checked(ok, true, item.Substring(4).Trim());
-                else if (item.StartsWith("[next]", StringComparison.Ordinal)) Checked(ok, false, item.Substring(6).Trim());
-                else if (item.Length > 3 && char.IsDigit(item[0]) && item[1] == '.')
+                if (item.Length > 3 && char.IsDigit(item[0]) && item[1] == '.')
                     next.Children.Add(new TextBlock { Text = item.Substring(0, 2) + " " + NextStep(item.Substring(2).Trim()), Foreground = B("VellumInk"), FontSize = S(13.5), TextWrapping = TextWrapping.Wrap });
             }
 
@@ -2021,11 +2024,10 @@ namespace Thornswood
         }
 
         /// <summary>One check of the install: a tick, or an arrow with what puts it right next.</summary>
-        void Checked(Grid rows, bool good, string words)
+        void Checked(Grid rows, bool good, string name)
         {
-            int gap = words.IndexOf("  ", StringComparison.Ordinal);
-            string name = gap < 0 ? words : words.Substring(0, gap), then = gap < 0 ? "" : words.Substring(gap).Trim();
-            if (!good && then.Contains("Downgrade", StringComparison.Ordinal))
+            string then = "";
+            if (!good && name.StartsWith("Game ", StringComparison.Ordinal))
             {
                 name = steamBuild.Length > 0 ? "Game " + steamBuild : "Game";
                 then = "Downgrade in the launcher";
@@ -2048,7 +2050,7 @@ namespace Thornswood
         internal static string NextStep(string said)
         {
             if (said.StartsWith("Press Downgrade", StringComparison.Ordinal)) return "Downgrade Skyrim to " + ServerBuild;
-            if (said.StartsWith("Install the collection", StringComparison.Ordinal)) return "Install the collection in Vortex";
+            if (said.StartsWith("Install the Thornswood mod collection", StringComparison.Ordinal)) return "Install the collection in Vortex";
             if (said.StartsWith("Press Connect Discord", StringComparison.Ordinal)) return "Connect Discord";
             if (said.StartsWith("Press Play", StringComparison.Ordinal)) return "Play";
             return said;

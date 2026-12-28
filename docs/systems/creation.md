@@ -43,13 +43,13 @@ confirmation. On it:
 Back and Next sit beside Close Skyrim at the bottom right, following every
 tab on the left through Review, including Skill tree and Profession guides.
 Profession has no Back button. Next stays grey until a profession and its
-half (or both Mage schools), a class, or Choose later is selected on the
-corresponding choice page. Reference pages require no selection. Choose later
+half (or both Mage schools), a class, or Choose Later is selected on the
+corresponding choice page. Reference pages require no selection. Choose Later
 defers that choice. Begin on Review ends creation and sends them to the hold
 of the door they opened. Review lists the actual
 starting pack for your selected race, profession half and class, including
 quantities, tool uses, farmer seeds and Mage spell choices. It uses the same
-server rules that grant these items and checks starting purse eligibility.
+server rules that grant these items and shows the 40 gold each character gets once.
 Changing a choice updates the preview without issuing anything.
 
 New characters receive two pieces of Bread and two bottles of clean water

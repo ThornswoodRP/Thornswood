@@ -219,10 +219,8 @@ attempt('the words', function () {
   }
   const WORDS = arrayOf('WORDS');
   const PLAYER_WORDS = arrayOf('PLAYER_WORDS');
-  yes('W1 the list named to everybody, which the unknown word reply reads, names no board word',
-      !!PLAYER_WORDS && BOARD_WORDS.every(function (x) { return PLAYER_WORDS.indexOf(x) === -1; }) &&
-      /'No command called ' \+ word \+ '\. ' \+ helpLine\(profileId\)/.test(chat) &&
-      /function helpLine\(profileId\) \{[\s\S]*?PLAYER_WORDS\.join\(', '\)/.test(chat));
+  yes('W1 the list named to everybody, which /help reads, names no board word',
+      !!PLAYER_WORDS && BOARD_WORDS.every(function (x) { return PLAYER_WORDS.indexOf(x) === -1; }));
   yes('W2 the server still answers the lines the board panel and J send',
       !!WORDS && ['/notice', '/job', '/board', '/take', '/dropjob', '/unpin'].every(function (x) { return WORDS.indexOf(x) !== -1; }));
   yes('W3 /jobs is gone: nothing sends it, so nothing answers it', !!WORDS && WORDS.indexOf('/jobs') === -1 &&
@@ -442,7 +440,7 @@ attempt('the panels', function () {
   const drawBoards = slice(journal, '  function drawBoards(main) {', '\n  }\n');
   yes('U6 J\'s board is read only: drawing it sends nothing and has no button',
       !!drawBoards && drawBoards.indexOf('net(') === -1 && drawBoards.indexOf('<button') === -1 &&
-      drawBoards.indexOf('Your jobs') !== -1 && drawBoards.indexOf('read.wall') !== -1);
+      drawBoards.indexOf('Your Jobs') !== -1 && drawBoards.indexOf('read.wall') !== -1);
   const lit = () => m.all('[data-board]').filter(b => /\bsel\b/.test(b.className)).map(b => b.textContent).join();
   const before = lit();
   m.win.thornswoodJournal.setData({ boards: Object.assign({ read: { hold: 'riften', where: 'Riften', wall: [], mine: [] } }, boards) });

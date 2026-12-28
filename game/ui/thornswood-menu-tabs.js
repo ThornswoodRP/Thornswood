@@ -20,7 +20,7 @@
     ['People', ['staff-online', 'staff-who', 'staff-door', 'staff-rents', 'staff-craft', 'staff-give', 'staff-contracts', 'staff-reports', 'staff-record', 'staff-trade-log']],
     ['Rules', ['gameplay', 'exhaustion', 'staff-down', 'crafting', 'fishing', 'craftwork', 'treeRules', 'journals', 'equipment', 'spellDamage', 'combat-rules', 'staff-npcs', 'player-base']],
     ['Economy', ['fee-rules', 'staff-guild', 'staff-company', 'staff-economy']],
-    ['World', ['staff-time', 'staff-carts', 'staff-spawns', 'staff-patrols', 'staff-world', 'staff-ships', 'staff-boards']],
+    ['World', ['staff-time', 'staff-carts', 'staff-spawns', 'staff-patrols', 'staff-worldevents', 'staff-world', 'staff-ships', 'staff-boards']],
     ['Content', ['staff-quests', 'staff-events', 'staff-announcements', 'staff-dungeons', 'staff-dungeon-builder', 'staff-loot']],
     ['Server', ['server-health', 'roles']]
   ];
@@ -80,7 +80,7 @@
       add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
-      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols'],['dungeons','Dungeons']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
+      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols'],['dungeons','Dungeons'],['worldevents','World events']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       var kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
       if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');
@@ -108,7 +108,17 @@
     }
     var vt = S.view && Array.isArray(S.view.tabs) ? S.view.tabs : [];
     vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':'Rules' })); });
-    return S.character && !S.character.creating ? placed(out) : out;
+    if (!S.character || S.character.creating) return out;
+    out = placed(out);
+    // Written as titles are; a section of Office is a group's own name, which stays as they wrote it.
+    out.forEach(function (t) {
+      t.label = window.thornswoodTheme.title(t.label);
+      if (t.source !== 'group') t.section = window.thornswoodTheme.title(t.section);
+    });
+    // Staff opens on a page with all of theirs on it, once there is more than one to pick from.
+    var staff = out.filter(function (t) { return t.group === 'Staff'; });
+    if (staff.length > 1) out.splice(out.indexOf(staff[0]), 0, {key: K.STAFF_FRONT, label: 'All Staff Pages', group: 'Staff', section: '', source: 'staff-front', ready: true});
+    return out;
   }
 
   K.share({tabs: tabs});

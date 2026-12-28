@@ -169,7 +169,7 @@ namespace Thornswood
             Console.WriteLine("      " + p5);
             Yes("5. a nude body: Problem names it and says the game does not start",
                 p5 != null && p5.StartsWith("A body in Thornswood's game folder is nude") && p5.Contains("(femalebody_1.nif)") && p5.Contains("the game does not start"));
-            Yes("   and says the covered bodies come with each release, and builds nothing", p5 != null && p5.Contains("come with each release") && Count(root) == before);
+            Yes("   and, on a release that names no covered body, promises no Fix and builds nothing (#10587)", p5 != null && p5.Contains("names no covered one for Fix to fetch") && Count(root) == before);
 
             // 6. unreadable
             File.WriteAllText(Body("femalebody_1.nif"), "not a mesh");

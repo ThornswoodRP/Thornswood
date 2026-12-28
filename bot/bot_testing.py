@@ -686,6 +686,133 @@ async def test_task_cmd(interaction: discord.Interaction, title: str,
     await interaction.followup.send(said, ephemeral=True)
 
 
+# A person can start a post in either forum with Discord's own editor, which
+# checks no tag but that there is one, and no words at all. /test-queue leaves
+# a post like that out until it is right (#8829), and its author had no way to
+# know. So each pass (bot_known.py) puts one note on such a post, with
+# everything that is missing, and changes that same note when what is missing
+# changes. The two functions below are the one rule for both, so a post the
+# note calls ready is one the queue lists. The bot only writes its own note:
+# the post, its tags and its replies are left alone.
+DIRECT_STATE = os.path.join(DATA_DIR, 'direct-tasks.json')
+DIRECT_HEAD = 'This test task is not in /test-queue yet.'
+DIRECT_READY = 'This test task is in /test-queue now. Thank you.'
+
+
+def direct_tag_problems(names, server):
+    """What is wrong with the tags of a post a person made in server's forum,
+       as lines that say what to do. Empty when they are right."""
+    out = []
+    other = [name for name in HAND_TAGS if name != server][0]
+    if server not in names:
+        out.append('Add the %s tag.' % server)
+    if other in names:
+        out.append('Take off the %s tag.' % other)
+    areas = [name for name in names if name in TEST_AREAS]
+    if len(areas) != 1:
+        out.append('%s: %s or %s.' % ('Keep only one area tag' if areas else 'Add one area tag',
+                                      ', '.join(TEST_AREAS[:-1]), TEST_AREAS[-1]))
+    return out
+
+
+def direct_body_problems(content, names):
+    """The same for its first message. The area in it is held to the area tag
+       only when there is exactly one."""
+    areas = [name for name in names if name in TEST_AREAS]
+    example = filter_line((areas[0] if len(areas) == 1 else 'In-Game',) + ('Any',) * 5)
+    try:
+        values = bound_filters(content)
+    except ValueError as exc:
+        return ['Put the Test filters line right. %s It looks like this:\n`%s`' % (exc, example)]
+    if values is None:
+        return ['Add this line to the first message, and change each Any that should be '
+                'something else:\n`%s`' % example]
+    if len(areas) == 1 and values[0] != areas[0]:
+        return ['The area tag is %s and the Test filters line says %s. Make them the same.'
+                % (areas[0], values[0])]
+    return []
+
+
+def direct_note(problems):
+    return '\n'.join([DIRECT_HEAD + ' To put it there, edit the post:']
+                     + ['- ' + line for line in problems]
+                     + ['The bot looks again every few minutes.'])
+
+
+async def _direct_note_up(thread, me_id):
+    """The bot's note already on a post, or None: one sent just before a stop
+       is not in the record."""
+    async for message in thread.history(limit=100, after=discord.Object(id=thread.id),
+                                        oldest_first=True):
+        if (getattr(message.author, 'id', None) == me_id
+                and message.content.startswith((DIRECT_HEAD, DIRECT_READY))):
+            return message
+    return None
+
+
+async def direct_tasks_once(forums, rec, me_id, save=None):
+    """
+    One pass over the posts people made themselves in forums, [(server,
+    forum)]. rec maps a post's id to its note's id and words (direct-tasks.json)
+    and holds only posts that are still up. Returns how many notes it wrote or
+    changed.
+    """
+    save = save or (lambda r: _state_write(DIRECT_STATE, r))
+    quiet = discord.AllowedMentions.none()
+    changed = 0
+    up = set()
+    for server, forum in forums:
+        for thread in list(forum.threads):
+            if thread.archived or thread.locked or thread.owner_id == me_id:
+                continue
+            key = str(thread.id)
+            up.add(key)
+            try:
+                starter = await thread.fetch_message(thread.id)
+                if getattr(starter.author, 'bot', False):
+                    continue
+                names = [tag.name for tag in thread.applied_tags]
+                problems = direct_tag_problems(names, server)
+                # Discord can hold a person's words back from the bot, and
+                # then nothing is said about them.
+                if starter.content:
+                    problems += direct_body_problems(starter.content, names)
+                elif not problems:
+                    continue
+                had = rec.get(key)
+                if had is None:
+                    note = await _direct_note_up(thread, me_id)
+                    if note is None and not problems:
+                        continue
+                    if note is not None:
+                        had = rec[key] = {'note': note.id, 'said': note.content}
+                words = direct_note(problems) if problems else DIRECT_READY
+                if had is not None and had['said'] == words:
+                    continue
+                if had is None:
+                    note = await thread.send(words, allowed_mentions=quiet)
+                    rec[key] = {'note': note.id, 'said': words}
+                else:
+                    try:
+                        await thread.get_partial_message(had['note']).edit(
+                            content=words, allowed_mentions=quiet)
+                    except discord.NotFound:
+                        # Somebody took the note off, so it stays off.
+                        log('direct test tasks: the note on %s was taken off' % key)
+                    had['said'] = words
+                save(rec)
+                changed += 1
+            except discord.HTTPException as e:
+                log('direct test tasks: Discord refused the post %s (%s, code %s)'
+                    % (key, getattr(e, 'status', '?'), getattr(e, 'code', '?')))
+    gone = [key for key in rec if key not in up]
+    if gone:
+        for key in gone:
+            del rec[key]
+        save(rec)
+    return changed
+
+
 async def _test_queue_result(thread, starter=None):
     # Read the starter from Discord so a result added just now is visible,
     # even when the cached message is absent or has an older reaction count.
@@ -754,8 +881,16 @@ async def test_queue_cmd(interaction: discord.Interaction,
     if area:
         threads = [thread for thread in threads
                    if any(tag.name == area for tag in thread.applied_tags)]
+    # Bot-created tasks already passed their posting rules. Native starters
+    # did not, even if Discord accepted a server or area tag.
+    bot_id = getattr(guild.me, 'id', None)
+
+    def native(thread):
+        return bot_id is None or thread.owner_id != bot_id
+
     starters = {}
-    deferred = any(requested[1:]) and bool(threads)
+    body_query = any(requested[1:])
+    deferred = bool(threads) and (body_query or any(map(native, threads)))
     unread = 0
     if deferred:
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -763,21 +898,39 @@ async def test_queue_cmd(interaction: discord.Interaction,
 
         async def match(thread):
             async with sem:
-                cached = TEST_REQUIREMENTS_CACHE.get(thread.id)
+                direct = native(thread)
+                if not direct and not body_query:
+                    return True
+                if direct:
+                    names = [tag.name for tag in thread.applied_tags]
+                    if direct_tag_problems(names, server):
+                        return False
+                cached = TEST_REQUIREMENTS_CACHE.get(thread.id) if not direct else None
                 if cached and time.monotonic() < cached[0]:
                     return matches_filters(cached[1], requested)
                 try:
                     starter = await thread.fetch_message(thread.id)
-                    values = message_filters(starter)
-                    if len(TEST_REQUIREMENTS_CACHE) >= 1024:
-                        TEST_REQUIREMENTS_CACHE.clear()
-                    TEST_REQUIREMENTS_CACHE[thread.id] = (time.monotonic() + 300, values)
+                    if direct:
+                        # Discord can withhold user-authored content. Do not
+                        # treat an unreadable starter as validated or cache it.
+                        if not starter.content:
+                            return None
+                        if direct_body_problems(starter.content, names):
+                            return False
+                        values = bound_filters(starter.content)
+                    else:
+                        values = message_filters(starter)
+                        if len(TEST_REQUIREMENTS_CACHE) >= 1024:
+                            TEST_REQUIREMENTS_CACHE.clear()
+                        TEST_REQUIREMENTS_CACHE[thread.id] = (time.monotonic() + 300, values)
                     if matches_filters(values, requested):
                         starters[thread.id] = starter
                         return True
                     return False
-                except (discord.HTTPException, ValueError):
+                except discord.HTTPException:
                     return None
+                except ValueError:
+                    return False if direct else None
 
         found = await asyncio.gather(*(match(thread) for thread in threads))
         unread = found.count(None)

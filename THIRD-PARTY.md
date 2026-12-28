@@ -37,6 +37,7 @@ or the build check goes red.
 - [Concentus, SharpSRTP and BouncyCastle, inside the launcher](#concentus-sharpsrtp-and-bouncycastle-inside-the-launcher)
 - [NLayer, inside the launcher](#nlayer-inside-the-launcher)
 - [The voice's HRTF panner and its impulse responses, inside the launcher](#the-voices-hrtf-panner-and-its-impulse-responses-inside-the-launcher)
+- [The voice as words engine, downloaded by the launcher](#the-voice-as-words-engine-downloaded-by-the-launcher)
 - [zlib 1.3, translated into C# inside the launcher](#zlib-13-translated-into-c-inside-the-launcher)
 - [The SkyMP client runtime, built from the fork](#the-skymp-client-runtime-built-from-the-fork)
 - [From upstream SkyMP, not built here](#from-upstream-skymp-not-built-here)
@@ -108,8 +109,10 @@ compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
 everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
 `launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
-an animated WebP made from `site/public/banner.mp4`), `app.ico`,
-`app-dev.ico`, `Thornswood.ini`, `client-build.json`, `skyrim-files.json`, the list of
+as a still and as an animated WebP), `app.ico`,
+`app-dev.ico`, `Thornswood.ini`, `client-build.json`, `words-build.json`, the
+record of the files the voice as words engine is downloaded as ("The voice as
+words engine, downloaded by the launcher", below), `skyrim-files.json`, the list of
 the pinned Skyrim build's own file names, sizes and SHA-1s read out of Steam's
 depot manifests (no Bethesda file is in it), and `ui-gone.json`, the Daedric
 menu set and unused fork assets a refresh must not copy back. `logo-dev.png` is the emblem the dev
@@ -117,10 +120,11 @@ build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
 (`launcher\app\InstallWindow.cs`, #4824) is the launcher's own, with its
-emblem. Djinn made the emblems, the icons, the header strip and
-its video for Thornswood, and the rest of Thornswood's art too (the site's
-pictures, the main menu backdrop's picture, the start screen's scrolls and
-the Discord pictures), under the contributor terms in `LICENSE` (Patrick,
+emblem. [@zahara_savanna](https://www.instagram.com/zahara_savanna/),
+Thornswood's Lead Content Creator, drew the logo and the
+three banners (`launcher\art`, #10483), and `scripts\dev\Build-Logo.py` makes
+the emblems, the icons, the backdrops and the Discord pictures from them.
+Djinn made the rest of Thornswood's art, under the contributor terms in `LICENSE` (Patrick,
 15 Oct 2026, #2177). `records\asset-provenance.json` has each file.
 
 ## .NET, Avalonia, SkiaSharp and Velopack, inside the launcher
@@ -378,6 +382,28 @@ quote them. Every text is reproduced in full at the end of this file and on
 the public credits page, and goes with the install as
 `Chromium-HRTF-LICENSE.txt` and `IRCAM-Listen-HRTF.txt`.
 
+## The voice as words engine, downloaded by the launcher
+
+The words over somebody's head when they talk are made on their own PC by
+whisper.cpp (#7844). None of it is in the installer or in `Thornswood.exe`.
+The first time somebody holds the talk key with their voice as words on, the
+launcher downloads the files `records\words-build.json` lists from this
+repository's Release `words-122a737cc0e3`, holds each to its size and sha256,
+and keeps them in `Profile\Words` (`launcher\app\VoiceWordsEngine.cs`).
+`.github\workflows\words.yml` builds that Release from what
+`launcher\words\upstream.json` pins.
+
+| What | Version | Licence | Which files | Its notice in the download |
+|---|---|---|---|---|
+| whisper.cpp and ggml, by Georgi Gerganov and the ggml authors, https://github.com/ggml-org/whisper.cpp | 1.9.6, commit `96ec4d9823e9d0211944172da35f9f29134af990` | MIT | every DLL in `thornswood-words.zip`; `thornswood-words.dll` is Thornswood's own way into them (`launcher\words\thornswood-words.c`) | `whisper.cpp-MIT.txt` |
+| FUTO's English base model for short audio (ACFT), https://huggingface.co/futo-org/acft-whisper-base.en | commit `cf5dc919c1511a194dbdd3577e770dbaaf07e470` | Apache-2.0 | `ggml-base.en-acft-q8_0.bin`, as FUTO publishes it, sha256 `e9b4b7b81b8a28769e8aa9962aa39bb9f21b622cf6a63982e93f065ed5caf1c8` | `whisper-model-FUTO-Apache-2.0.txt` and `whisper-model-card.md` |
+| OpenAI's Whisper, the model FUTO's is fine-tuned from, https://github.com/openai/whisper | the base English model | MIT | the same file | `whisper-model-OpenAI-MIT.txt` |
+
+Each licence asks for its text to go with every copy. The texts are
+`words-licences.zip` on the same Release. The launcher downloads it with the
+engine, unpacks it into the `licences` folder beside the engine, and uses no
+engine that has no such folder.
+
 ## zlib 1.3, translated into C# inside the launcher
 
 `launcher\app\FromGameDeflate.cs` is `deflate.c` and `trees.c` of zlib 1.3
@@ -430,10 +456,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `4520f2dc` (in full, `4520f2dc8ced4e1b297163fe61aaed91a8d5f577`). That
+commit `a0de59ef` (in full, `a0de59efbcc3e29104ef276945785b5ef4d027dc`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...4520f2dc.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...a0de59ef.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -711,11 +737,11 @@ and the fonts, sounds and pictures beside it from the fork's `skymp5-front`
 at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
-67 files, 8,672,722 bytes, from commit
-`4520f2dc`, the commit the client record names.
-Its build.js is 2,441,277
+67 files, 8,681,151 bytes, from commit
+`a0de59ef`, the commit the client record names.
+Its build.js is 2,449,706
 bytes, sha256
-`57ab3d6a699024565bfff8e6e5694feed2a336b300244f744da76037ee512663`, and every
+`4da90ec689e008613cbf6822404ab44d10d76fca4acabdb30843f32058453c2c`, and every
 <!-- /engine-pin:front -->
 font in it is one the record names. From `b21c4eb9` to `befb8364` the one
 change in what webpack builds is fork pull request 41: Big Shoulders in
@@ -1138,9 +1164,9 @@ no licence this file can name.
   (docs\COLLECTION-REVISION-2.md). The message board Thornswood-Content.esp
   places ships for as long as that plugin names it, since no revision carries
   it (#2298). The 122 outfit meshes built in BodySlide on another machine (the
-  travel clothes and More Craftable Equipment's executioner) that shipped as
-  ours until 14 Dec 2026 are built in the ship root now with the rest of the
-  outfits ("Built here from other people's work" below, #4571). The 18 Bosmer
+  travel clothes and More Craftable Equipment's executioner) are still the
+  ones releases name (#10680). The ship root's build of all the outfits is to
+  take their place ("Built here from other people's work" below, #10582). The 18 Bosmer
   armour morphs left in the release after 17 Oct (#2454). What each mod's page
   permits for that built output is in `records\asset-provenance.json`. Packs
   and records already on the site, and the installer there, still carry the
@@ -1169,8 +1195,9 @@ Every one of them is made from somebody else's work. The body and outfit
 authors (CBBE, CBBE 3BA, Common Clothes and Armors, Immersive Armours) said
 yes to Patrick on 14 Dec 2026, by word or in messages; nothing is written down
 yet (`agreed-not-written` in `records\asset-provenance.json`). HIMBO and More
-Craftable Equipment go out under their own open licences. The files made from
-Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
+Craftable Equipment go out under their own open licences, which cannot cover
+the part of the Executioner's Robes that looks to be Bethesda's (#7876). The
+files made from Bethesda's own (the behavior files, Astrid's body, and the refits of Skyrim's,
 Dawnguard's and Dragonborn's own armour and clothes) go out on Patrick's own
 decision as owner, with no leave from Bethesda, and only in the launcher's
 packs (`docs\DECIDED.md`, `owner-decision`). So does Ersh's part of the
@@ -1241,7 +1268,8 @@ from the collection's Vortex deployment record of 21 October.
   armour and clothes (Nexus SE 198, with their Physics and 1st Person sets),
   over Bethesda's meshes; the 3BA refits in XXX 3BA Vanilla and XXX 3BA and
   Common Clothes and Armors' own outfits (CCA 3BA, Nexus SE 83980 by JamesDogg,
-  over Nexus SE 21305 by Franklin Zunge and thetrader); Immersive Armours
+  over Nexus SE 21305 by Franklin Zunge and thetrader, which the collection
+  installs as Nexus SE 5063 by FranklinZunge); Immersive Armours
   (Nexus SE 3479 by Hothtrooper44, its CBBE conversion Nexus SE 22382 by
   Jeir); and More Craftable Equipment (Nexus SE 44666 by Parapets, CC
   BY-NC-SA 4.0). `records\asset-provenance.json` has an entry for each.
@@ -1375,7 +1403,9 @@ says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
 way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
 the sliders Papyrus adds other than Height (#7087), and with each color slider
-in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+in one category (#8018, #9531). Its list of extra face sliders, `human.ini` in
+the same archive, is made the same way without the lines that name no shape
+and the one that is there twice (#10406). `$ShipMadeFromMods` keeps both out of
 packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
@@ -1440,6 +1470,11 @@ and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
   right is Thornswood's only: the theme is not under the licence that
   covers Thornswood's art, and nobody else may copy, change, share or use it,
   even for free, from this repository, from a pack or from the installer.
+- `Data\Platform\UI\thornswood-thorns.webp` (in the repo as
+  `game\ui\thornswood-thorns.webp`) is the thorn border round the character
+  select menu. Credit: D'ren, who gave it for that menu on 25 December 2026.
+  Patrick says D'ren agreed to it going out, 27 December 2026. It is not under
+  the licence that covers Thornswood's art.
 
 ## On the site
 
@@ -1593,15 +1628,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `4520f2dc8ced4e1b297163fe61aaed91a8d5f577` on the public fork. The
+  name `a0de59efbcc3e29104ef276945785b5ef4d027dc` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...4520f2dc. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...a0de59ef. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `32c3ddc22e068cb5da9eba64761694638f936d435ec4afa3b3c7d2e9221ccdec`, built
-  2026-12-27T02:14:39Z. This is the recorded next release, not a deployment
+  is `f11247e010ff86568ee5d2ad4fd76ce4b3c8b8df72976a2d6c3e853ec50ce6ec`, built
+  2026-12-28T13:13:32Z. This is the recorded next release, not a deployment
   claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1679,7 +1714,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/4520f2dc8ced4e1b297163fe61aaed91a8d5f577
+https://github.com/ThornswoodRP/skymp/tree/a0de59efbcc3e29104ef276945785b5ef4d027dc
 
 For the engine Main runs until then:
 

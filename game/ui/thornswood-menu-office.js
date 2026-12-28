@@ -28,7 +28,7 @@
     var court = K.groups.rows(false).filter(function (r) { return r.key === 'court:' + hold; })[0];
     var head = el('div', 'office-head'), words = el('div');
     head.appendChild(K.groups.logo(court || {key: '', name: title}, 44));
-    words.appendChild(el('div', 'sheet-name head', title));
+    words.appendChild(el('div', 'sheet-name head', window.thornswoodTheme.title(title)));
     words.appendChild(el('div', 'dim', sub));
     head.appendChild(words);
     return K.line.apply(null, [head, null].concat(Array.prototype.slice.call(arguments, 3)));
@@ -45,10 +45,9 @@
     var o = K.officePage() || {};
     K.show(
       list(o.toHold).map(function (t) {
-        return K.sheet(String(t.role || t.office), t.by ? 'held by ' + t.by + ', another of your characters' : 'held by none of your characters yet', [
-          el('div', 'desc', 'An office is one character\u2019s. Hold it here and it is this one\u2019s.'),
+        return K.sheet(String(t.role || t.office), t.by ? 'Held by ' + t.by + ', another of your characters' : 'Held by none of your characters yet', [
           K.line(K.press('Hold it here', function () {
-            K.ask('Hold ' + t.role + ' with this character?', t.by ? t.by + ' gives it up.' : 'Your other characters stay ordinary.', 'Hold it here', function () {
+            K.ask('Hold ' + t.role + ' with this character?', t.by ? t.by + ' gives it up.' : '', 'Hold it here', function () {
               K.officeSay('/office hold ' + t.office + ' ' + t.hold);
             });
           }, 'primary'))]);
@@ -65,7 +64,7 @@
   function records(box) {
     var rows = list(box.records).filter(function (r) { return K.fits(at.find, [r.who, r.what, r.note, r.forName]); });
     return rows.length ? K.table(['When', 'Who', 'Did', 'What'], rows.map(function (r) {
-      return [K.day(r.at), r.who, r.act === 'out' ? el('span', 'bad', 'took') : {in: 'put in', rent: 'marked rent paid', tax: 'paid as tax'}[r.act] || '',
+      return [K.day(r.at), r.who, r.act === 'out' ? el('span', 'bad', 'Took') : {in: 'Put in', rent: 'Marked rent paid', tax: 'Paid as tax'}[r.act] || '',
         [K.number(r.count) + ' ' + r.what, r.forName ? ', for ' + r.forName : '', r.note ? ', ' + r.note : '']];
     })) : K.none(at.find ? 'Nothing by that' : 'Nothing yet');
   }
@@ -87,9 +86,9 @@
     return K.beside([
       box.rent === null ? null : [K.heading('Rent'), rent.length ? K.table(['Who', 'For', 'Gold', 'When'], rent.map(function (r) { return [r.who, r.rentFor, K.number(r.count), K.day(r.at)]; })) : K.none('No rent in')],
       fares(box),
-      coin.length ? [K.heading('Other gold'), K.pairs(coin.map(function (r) { return [r.who, gold(r.count)]; }))] : null
+      coin.length ? [K.heading('Other gold'), K.pairs(coin.map(function (r) { return [el('span', '', r.who), gold(r.count)]; }))] : null
     ], [K.heading('Parcels, letters and drop-offs'), things.length ? K.table(['What', 'How many', 'From', 'For', 'When'], things.map(function (r) {
-      return [r.what, K.number(r.count), r.who, r.forName || el('span', 'faint', 'the hold'), K.day(r.at)];
+      return [r.what, K.number(r.count), r.who, r.forName || el('span', 'faint', 'The hold'), K.day(r.at)];
     })) : K.none('Empty')]);
   }
   function dropBox() {

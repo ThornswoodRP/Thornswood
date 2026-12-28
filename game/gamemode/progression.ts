@@ -124,29 +124,25 @@
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
       onehanded:   { name: 'One-handed',   perk: 'riposte' },
-      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
-      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
-      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
-                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave' },
+      archery:     { name: 'Archery',      perk: 'deadeye' },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    unlock: 'dual' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
       block:       { name: 'Block',        perk: 'shieldwall' },
-      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot' },
       heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
-      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
-      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
-                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
+      mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
       destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
-                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
-                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
-      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
@@ -168,7 +164,7 @@
     potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
     ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
     efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
-    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprints, swings and bashes cost half'],
     vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
     agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
     burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
@@ -646,9 +642,11 @@
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield, Mounted,
-        Alteration, Conjuration and Backstab have no value the game sets, so
-        they are not here and take no point yet (waits, in TREE).
+        the game, where the client sets them. Backstab, Dual wield and
+        Mounted are in the hits the server works out (hitMods, below).
+        Conjuration's is how long a summon lasts, which the server sets
+        because it makes every summon (summonLength below, summons.ts), and
+        Alteration's is how long its spells hold (spellLength below).
       */
       onehanded:   { OneHandedMod: 5 },
       twohanded:   { TwoHandedMod: 5 },
@@ -814,9 +812,52 @@
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
+        lethalaim          an arrow or a bolt ignores half the armour it hits
+        mountedPerPoint    a point in Mounted is a twentieth more on every
+                           weapon blow from the saddle
+        dualwieldPerPoint  a point in Dual wield is swings a twentieth faster
+                           with a weapon in each hand: the server's pace here,
+                           the swings themselves in thornswood-front.js
+        cleave             a power attack with a two-handed weapon that lands
+                           hits everybody within its reach and a quarter turn
+                           to either side
+        deadeye            a shot from a fully drawn bow, or a crossbow, deals
+                           25% more
+      everybody is no perk. Each kind of weapon is good at one thing in
+      anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
+      critically 20 times in a hundred more often, a mace and a warhammer
+      ignore a quarter of the armour. An axe leaves enemies bleeding
+      (combat-blows.ts), and a dagger stays the sneak attack's weapon.
     */
+    /*
+      HOW LONG A SUMMON LASTS (#9823). The drawing's "+5% summon length": a
+      point in Conjuration is a twentieth more of the summoning effect's own
+      duration. The server makes every summon and sends it away when its time
+      is up (summons.ts, #9538), so nobody's game sets this and everybody sees
+      the same summon for the same time. summonLengthOf below.
+    */
+    summonLengthPerPoint: 0.05,
+
+    /*
+      HOW LONG AN ALTERATION SPELL HOLDS (#9823). The drawing's "+5%
+      alteration length": a point in Alteration is a twentieth more of the
+      time an Alteration spell that holds (one cast and let go, with an
+      effect that lasts a time) gives its effects. A spell's effects run on
+      the machine that runs the actor they land on, so the front plugin gives
+      your own machine the number (setCastDurationSchool in the engine fork)
+      and the server answers every cast with it for everybody else's
+      (lengthOf in the skill perks block). spellLengthOf below.
+    */
+    spellLengthPerPoint: 0.05,
+
     hitMods: {
+      everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
+      lethalaim:  { bowArmourMult: 0.5 },
       backstabPerPoint: 0.1,
+      mountedPerPoint: 0.05,
+      dualwieldPerPoint: 0.05,
+      cleave:     { powerSweepAngle: 90 },
+      deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
       shieldwall: { blockStopsShots: 1 },
@@ -2646,15 +2687,17 @@
   }
 
   /**
-    The engine's hitMods for this character (#9823): Backstab's points and
-    the hit perks it holds, by TUNING.hitMods. {} for none, which the engine
-    reads as nothing changed.
+    The engine's hitMods for this character (#9823): the points in Backstab,
+    Mounted and Dual wield, and the hit perks it holds, by TUNING.hitMods, over what everybody has.
   */
   function hitModsOf(state) {
     var s = state || fresh();
-    var out = {};
-    var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
+    var out = Object.assign({}, TUNING.hitMods.everybody);
+    var into = function (skill) { return (s.tree && own(s.tree, skill) && Number(s.tree[skill])) || 0; };
+    var stab = into('backstab'), ride = into('mounted'), both = into('dualwield');
     if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    if (ride > 0) { out.mountedMult = 1 + TUNING.hitMods.mountedPerPoint * ride; }
+    if (both > 0) { out.dualWieldSpeedMult = 1 + TUNING.hitMods.dualwieldPerPoint * both; }
     var held = perks(s);
     for (var i = 0; i < held.length; i++) {
       var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
@@ -2662,6 +2705,26 @@
       for (var k in m) { if (own(m, k)) { out[k] = m[k]; } }
     }
     return out;
+  }
+
+  /**
+    How many times its effect's own duration this character's summons last
+    (#9823): 1 and a twentieth a point in Conjuration, 1 for none.
+  */
+  function summonLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'conjuration') && Number(s.tree.conjuration)) || 0;
+    return n > 0 ? 1 + TUNING.summonLengthPerPoint * n : 1;
+  }
+
+  /**
+    How many times its usual time this character's Alteration spells that
+    hold, hold (#9823): 1 and a twentieth a point in Alteration, 1 for none.
+  */
+  function spellLengthOf(state) {
+    var s = state || fresh();
+    var n = (s.tree && own(s.tree, 'alteration') && Number(s.tree.alteration)) || 0;
+    return n > 0 ? 1 + TUNING.spellLengthPerPoint * n : 1;
   }
 
   /** Every perk this character holds right now, from state alone. */
@@ -2713,7 +2776,7 @@
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,

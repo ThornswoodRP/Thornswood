@@ -58,7 +58,7 @@ yes('every waiting entry names an issue',
 // the table again in the copy before the check runs (#3145).
 const SOURCES = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'item-sources.json'), 'utf8'));
 const FILES = SOURCES.readFrom.concat([
-  'game/data/item-sources.json',
+  'game/data/item-sources.json', 'game/data/item-stats.json', 'game/data/craft-balance.json', 'scripts/dev/CraftBalance.js',
   'game/data/races.json', 'game/gamemode-tables/SPELL_IDS.json', 'game/ui/thornswood-skills.js',
   'scripts/dev/Write-SystemLists.js', 'scripts/dev/Check-Makers.js',
   'scripts/dev/makers-waiting', 'scripts/dev/DocSections.js', 'docs/systems/who-makes-it.md'

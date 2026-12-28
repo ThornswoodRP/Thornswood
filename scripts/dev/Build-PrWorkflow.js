@@ -28,6 +28,33 @@ function swap(text, from, to, what) {
   return text.replace(from, to);
 }
 
+// The two steps that ask Queue-Hold.js about the queue's pull request. In a
+// folder of its own, so a checkout of the tree after it starts clean.
+function holdSteps(name) {
+  return [
+      '      - name: Check out the queue hold',
+      "        if: ${{ github.event_name == 'merge_group' }}",
+      '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+      '        with:',
+      '          ref: ${{ github.event.merge_group.base_sha }}',
+      '          persist-credentials: false',
+      '          path: queue-hold',
+      '          sparse-checkout: |',
+      '            scripts/dev/Queue-Hold.js',
+      '            scripts/ops/Auto-Merge.js',
+      '            scripts/vps/gate/verbs.json',
+      '            scripts/release/nexus-verbs.json',
+      '            records/remote-commands.json',
+      '          sparse-checkout-cone-mode: false',
+      '      - name: ' + name,
+      "        if: ${{ github.event_name == 'merge_group' }}",
+      '        env:',
+      '          GH_TOKEN: ${{ github.token }}',
+      '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+      '        run: node queue-hold/scripts/dev/Queue-Hold.js',
+  ];
+}
+
 function build(src) {
   src = src.split('\r\n').join('\n');
   const at = src.indexOf('\nname: Build check\n');
@@ -97,7 +124,9 @@ function build(src) {
   body = body.replace(homesWaits, "    needs: pick\n    if: ${{ needs.pick.outputs.added != '' }}\n");
   const launcherWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n";
   if (body.split(launcherWaits).length !== 2) { fail('build.yml no longer has the launcher job waiting for the tested job, and on Linux when the pick\'s path rule says it has nothing to build'); }
-  body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
+  // In the queue it also waits for the pick to pass, since a pick that failed
+  // has refused the merge (A HELD PULL REQUEST IS REFUSED FIRST, below).
+  body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() && (github.event_name != 'merge_group' || needs.pick.result == 'success') }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
   if (/needs\.tested|needs: \[?tested|^  tested:/m.test(code(body))) { fail('the pull request build still names the tested job'); }
   /*
     NO "landed" JOB ON A PULL REQUEST (#6537). build.yml's job "landed"
@@ -127,6 +156,26 @@ function build(src) {
     '          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n',
     '', 'the exact role catalogue check covered by the candidate checker');
   body = body.replace(treeJob[0], () => tree);
+  // Takes a job of build.yml out of the body and gives its steps back, each
+  // under the job's own condition and continuing on error, to end the job
+  // "result" with. It refuses a job that waits for other jobs, or runs on
+  // another condition, than the one given here.
+  function fold(id, when, waits) {
+    const job = new RegExp('\\n(?:  #.*\\n)*  ' + id + ':\\n[\\s\\S]*?\\n(?=\\n  [#\\w]|$)').exec(body);
+    if (!job || job[0].split(waits).length !== 2 || job[0].split('\n    steps:\n').length !== 2) {
+      fail('build.yml no longer has the job "' + id + '" waiting as the last job\'s steps are written to');
+    }
+    body = body.replace(job[0], () => '');
+    const steps = job[0].split('\n    steps:\n')[1].match(/(?:^ {6}#.*\n)*^ {6}- .*\n(?:^ {8}.*\n)*/gm);
+    return steps.map((step) => {
+      const own = /^ {8}if: \$\{\{ (.+) \}\}\n/m.exec(step);
+      const cond = own && own[1] !== '!cancelled()' ? when + ' && ' + own[1] : when;
+      const bare = step.replace(/^ {8}if: .*\n/m, '').replace(/^ {8}continue-on-error: .*\n/m, '');
+      const out = bare.replace(/^( {6}- name: .*\n)/m, (m) => m + '        if: ${{ ' + cond + ' }}\n        continue-on-error: true\n');
+      if (out === bare) { fail('a step of the job "' + id + '" has no name'); }
+      return out;
+    }).join('');
+  }
   /*
     ONE OF THE THREE CHECKS MAIN'S RULESET REQUIRES (#3683, Patrick's A on
     q-3683-required-check, 27 Oct 2026; the other two are test-tasks.yml's
@@ -166,12 +215,30 @@ function build(src) {
     records/remote-commands.json, so it checks those out at the queue's base
     with the script and Auto-Merge.js, whose rules it uses.
 
-    THE QUEUE'S MAP (#5961). It also waits for the job "map", whose result
-    it never reads: main's "tested" job takes only a run that has ended
-    and passed, and the queue lands its pull requests when this job passes,
-    so a run still keeping its map would cost main a whole build.
+    THE LAST SMALL JOBS ARE STEPS OF THIS ONE. build.yml keeps the gate's
+    map (#5961) in a job "map" and merges the shares' reports (#5295) in a
+    job "report". Here both are this job's last steps. A job waits for a
+    runner of its own at the back of the org's one line, and the map's had to
+    end before this one could ask. On 27 Dec 2026, with the 60 runners full,
+    the queue's build of #10201 (run 52154941512) spent 6.5 minutes after its
+    last share on 27 seconds of work in the two, and the one of #7621 half an
+    hour later (run 52156129950) had its last share done at 12:12 PM
+    Mountain, a runner for its map at 12:19 and one for this job at 12:33.
+    Now the whole tail waits once.
+
+    They come after the verdict, so nothing the pull request's own scripts do
+    in them can change it, and each continues on error: a map or a merged
+    report that is lost costs no merge, and the share it is missing from has
+    already said its own result. The queue still lands its pull requests only
+    once the map is kept, because it reads this job when the job has ended.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
+  // Either platform's shares may be none, and their job skipped (#8975).
+  const traced = "needs.pick.outputs.trace == 'true' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-linux.result == 'success' || needs.gate-linux.result == 'skipped')";
+  const map = fold('map', traced,
+    "    needs: [pick, gate, gate-linux]\n    # Either platform's shares may be none, and their job skipped.\n    if: ${{ !cancelled() && " + traced + ' }}\n');
+  const report = fold('report', "!cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped')",
+    "    needs: [pick, gate, gate-linux]\n    if: ${{ !cancelled() && (needs.gate.result != 'skipped' || needs['gate-linux'].result != 'skipped') }}\n");
   body = body.replace(/\n*$/, '\n') + [
     '',
     '  # One of the three checks main\'s ruleset requires (#3683): passes only',
@@ -179,10 +246,10 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux, homes, bot, map]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, homes, bot]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
-    '    timeout-minutes: 5',
+    '    timeout-minutes: 15',
     '    # Queue-Hold.js reads the pull request, its timeline, files and',
     '    # comments (#7111, #6392).',
     '    permissions:',
@@ -190,25 +257,7 @@ function build(src) {
     '      pull-requests: read',
     '      issues: read',
     '    steps:',
-    '      - name: Check out the queue hold',
-    "        if: ${{ github.event_name == 'merge_group' }}",
-    '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
-    '        with:',
-    '          ref: ${{ github.event.merge_group.base_sha }}',
-    '          persist-credentials: false',
-    '          sparse-checkout: |',
-    '            scripts/dev/Queue-Hold.js',
-    '            scripts/ops/Auto-Merge.js',
-    '            scripts/vps/gate/verbs.json',
-    '            scripts/release/nexus-verbs.json',
-    '            records/remote-commands.json',
-    '          sparse-checkout-cone-mode: false',
-    '      - name: Nobody held the pull request after it entered the queue',
-    "        if: ${{ github.event_name == 'merge_group' }}",
-    '        env:',
-    '          GH_TOKEN: ${{ github.token }}',
-    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
-    '        run: node scripts/dev/Queue-Hold.js',
+    ...holdSteps('Nobody held the pull request after it entered the queue'),
     '      - name: The tree checks, bot harnesses, launcher build and gate passed',
     '        env:',
     '          PICK: ${{ needs.pick.result }}',
@@ -248,7 +297,24 @@ function build(src) {
     '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate or the new harnesses\' folder check did not pass, so this pull request may not merge"',
     '          exit 1',
     '',
-  ].join('\n');
+  ].join('\n') + map + report;
+  /*
+    A HELD PULL REQUEST IS REFUSED FIRST. The hold above runs in the build's
+    last job, for a pull request held while its build ran. One already held
+    when it entered went through the whole build before it was refused, and
+    every group built on top of it was thrown away with it: on 27 Dec 2026
+    #10201, a held path without Bramble's note, was built from 11:48 AM to
+    12:10 PM Mountain and took the builds of #7621 and #9044 with it. So the
+    pick, the first job, asks the same question before it does anything else.
+    When the answer is no the gate, the tree checks and the launcher build
+    never start, and the last job says so as soon as the bot harnesses,
+    which start beside the pick, have ended.
+  */
+  const pickJob = /\n  pick:\n[\s\S]*?(?=\n  \w[\w-]*:\n)/.exec(body);
+  if (!pickJob) { fail('build.yml no longer has its pick job'); }
+  let pick = swap(pickJob[0], '      actions: read\n', '      actions: read\n      pull-requests: read\n      issues: read\n', "the pick's permissions");
+  pick = swap(pick, '\n    steps:\n', '\n    steps:\n' + holdSteps('Nobody holds the pull request').join('\n') + '\n', "the pick's steps");
+  body = body.replace(pickJob[0], () => pick);
   /*
     A GROUP THE QUEUE LET GO STOPS ITS BUILD (#8906). When the merge queue
     lets a group go (its check_response_timeout, or an entry ahead of it
@@ -270,12 +336,12 @@ function build(src) {
     job says so and goes on, because a build of a live group must not fail
     on this step. Nothing here waits or tries again.
 
-    The job "map" (#5961) keeps the queue's gate map, so it runs on queue
-    builds too and stops the same way: a map from a group the queue let go
-    would name a tree that never lands.
+    The last job keeps the queue's gate map (#5961), so it stops the same
+    way: a map from a group the queue let go would name a tree that never
+    lands.
   */
   const stepsAt = body.split('\n    steps:\n').length - 1;
-  if (stepsAt !== 10) { fail('expected the ten jobs pick, bot, gate, gate-linux, homes, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
+  if (stepsAt !== 8) { fail('expected the eight jobs pick, bot, gate, gate-linux, homes, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
   body = body.split('\n    steps:\n').join('\n    steps:\n' + [
     '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
     '      - name: The merge queue still holds this group',
@@ -293,7 +359,9 @@ function build(src) {
     '',
   ].join('\n'));
   if (/self-hosted/.test(code(body))) { fail('a job asks for a runner of our own'); }
-  if (code(body).indexOf('always()') >= 0) { fail('a job uses always(), which a newer run cannot cancel'); }
+  // A job's own condition, four spaces in. A step may use it: its job is
+  // running already, so it holds no runner back (#10477).
+  if (/^    if:.*always\(\)/m.test(code(body))) { fail('a job uses always(), which a newer run cannot cancel'); }
   const head =
     '# GENERATED from build.yml by scripts/dev/Build-PrWorkflow.js. Do not edit:\n' +
     '# change build.yml and run  node scripts/dev/Build-PrWorkflow.js\n' +
