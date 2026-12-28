@@ -3146,6 +3146,8 @@ def claimed_ids():
     out += [(fid(row['ref']), key) for key, row in quest_givers().items()]
     import dungeon_copies
     out += dungeon_copies.added_claims()
+    import own_rooms
+    out += own_rooms.claims()
     cells, refs = ferry_cabins(PLUGIN_MASTERS)
     out += [(r.fid, r.editor_id()) for r in cells]
     out += [(ref.fid, ref.editor_id()) for ref, _ in refs.values()]
@@ -3179,9 +3181,9 @@ def placements_in(kids, cell=None):
 
 def outside_needs(outside_world, copies):
     """The worldspace and cell records the things outside a dungeon's rooms
-    stand in ({cell: world}) that the stations have not copied in already
+    stand in ({cell: world}, no world for a room) that the stations have not copied in already
     (copies), as (tag, form id). A worldspace in both is written once (#10081)."""
-    stand_in = {(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
+    stand_in = {(b'WRLD', w) for w in outside_world.values() if w is not None} | {(b'CELL', c) for c in outside_world}
     return sorted(stand_in - set(copies or {}))
 
 
@@ -4062,6 +4064,9 @@ def main():
     # copied whole: tier_worlds holds each copy, and the records of Skyrim's
     # in a worldspace the copies write over (dungeon_copies.build).
     tier_worlds = []
+    # The rooms of Thornswood's own are written with them (#10494, own_rooms.py).
+    import own_rooms
+    way_doors = []
     try:
         tier_cells, tier_navi, tier_plan = dungeon_copies.build(
             last_plugin_module(), args.masters, plugin_masters, own_index,
@@ -4069,10 +4074,11 @@ def main():
             lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]),
             world_records=lambda pairs: bethesdas_world_records(args.masters, plugin_masters, pairs,
                                                                 persistent=True),
-            worlds_out=tier_worlds)
+            worlds_out=tier_worlds, own=own_rooms.load(), own_out=way_doors)
     except ValueError as e:
         print('')
-        print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
+        print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json) or the rooms of our own '
+              '(game\\data\\own-rooms.json): %s. Nothing was written.' % e)
         return 1
     tier_records = []
     for (cfid, cflags, cdata), kids in tier_cells:
@@ -4130,6 +4136,19 @@ def main():
         outside_world[c] = w
     marker = embassy_marker()
     outside_world[TAMRIEL_PERSISTENT] = 0x3C
+    # The doors that lead into the rooms of our own from places Skyrim has
+    # (own_rooms.py), each kept in its room, or outdoors with the world's own
+    # load doors.
+    room_doors = []
+    for dfid, dflags, ddata, dcell, dworld in way_doors:
+        if dworld not in (None, 0x3C):
+            print('')
+            print('STOP. the door 0x%07X stands in the world 0x%X, whose persistent cell this does not know. '
+                  'Nothing was written.' % (dfid, dworld))
+            return 1
+        room_doors.append((Rec(b'REFR', dflags, dfid, FORM_TAIL, ddata), TAMRIEL_PERSISTENT if dworld else dcell))
+        if dcell is not None:
+            outside_world[dcell] = None
     outside_need = outside_needs(outside_world, copies)
     outside_cells = (bethesdas_world_records(args.masters, plugin_masters, outside_need, persistent=True)
                      if outside_need else {})
@@ -4189,12 +4208,13 @@ def main():
     for w, c, persistent, kids in tier_outside:
         for f, tag, flags, data in kids:
             put_placement(tree, Rec(tag, flags, f, FORM_TAIL, data), c, GROUP_STAMP, persistent)
-    put_placement(tree, marker, TAMRIEL_PERSISTENT, GROUP_STAMP, persistent=True)
+    for r, c in [(marker, TAMRIEL_PERSISTENT)] + room_doors:
+        put_placement(tree, r, c, GROUP_STAMP, persistent=True)
     put_world_copies(tree, world_copies, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
-    holds = records + ferry_cells + [want[f] for f in sorted(want)] + [marker]
+    holds = records + ferry_cells + [want[f] for f in sorted(want)] + [marker] + [r for r, _ in room_doors]
     left = [(r, w) for r in holds for w in other_server_names(r)]
     if left:
         print('')
@@ -4263,6 +4283,8 @@ def main():
           'written over for who stands in their lowest tier (#8854)'
           % (len(tier_plan), len(tier_cells) - len(over), len(tier_records),
              ', and their navmesh info' if tier_navi else '', len(over)))
+    print('  %d rooms of our own made from Skyrim\'s (#10494), and %d doors into them'
+          % (len(own_rooms.load()['rooms']), len(room_doors)))
     print('  %d things outside a dungeon\'s rooms its tiers take out of the world (#8854), and %d worldspace and '
           'cell records they stand in' % (len(outside_records), len(outside_cells)))
     print('  the header\'s description: %s' % description.decode('ascii'))
@@ -4281,7 +4303,7 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records + outside_records + [marker]:
+    for r in records + ferry_cells + tier_records + outside_records + [marker] + [r for r, _ in room_doors]:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
@@ -4291,6 +4313,7 @@ def main():
     # OF THE WORLD (#8854), each in its cell, and no other.
     due = {f: (want[f], want_cell[f]) for f in want}
     due[marker.fid] = (marker, TAMRIEL_PERSISTENT)
+    due.update({r.fid: (r, c) for r, c in room_doors})
     due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
     problems += ['a placement is wrong: ' + line
                  for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]

@@ -7932,10 +7932,11 @@
         if (id) { out[site] = id; }
       }
     }
-    // The dragon claws (dragon-claws.ts, #8492) are stood after this block
-    // loads, so what they stand is kept by its name.
+    // The dragon claws (dragon-claws.ts, #8492) and a world event's things
+    // (world-events.ts, #10494) are stood after this block loads, so what
+    // they stand is kept by its name.
     for (var name in raw) {
-      if (name.indexOf('claw:') === 0 && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
+      if (/^(claw|event):/.test(name) && Number(raw[name]) >>> 0) { out[name] = Number(raw[name]) >>> 0; }
     }
     return out;
   }
@@ -8023,6 +8024,21 @@
     plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
          s.pos.join(','), 'turned', angle[2], 'beside', s.beside);
     return true;
+  }
+
+  /* Which thing of standStation this reference is, by its site, or ''. */
+  function stationOf(id) {
+    var want = Number(id) >>> 0;
+    return Object.keys(benchRefs).find(function (site) { return want && (Number(benchRefs[site]) >>> 0) === want; }) || '';
+  }
+
+  /* Takes a thing standStation stood out of the world, for a block that stands it only for a while (world-events.ts). */
+  function takeStation(site) {
+    var id = benchRefs[site] || 0;
+    if (!id) { return; }
+    try { refCall('Delete', id, []); } catch (e) { plog('stations: could not take', site, 'out of the world:', e); return; }
+    delete benchRefs[site];
+    saveBenchRefs();
   }
 
   /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
@@ -12444,7 +12460,8 @@
     whether the pack has left it.
 
     Brought back, they get what is still in the knapsack, and each claim that
-    nobody else has made since.
+    nobody else has made since. One given back after dropping out of an event
+    gets the claims alone (deathPackStays).
   */
   var DEAD_MARK = 'thornswoodDeadLeft', KNAPSACK = '7bba7e:Thornswood-Content.esp';
   try { mp.makeProperty(DEAD_MARK, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
@@ -12541,7 +12558,7 @@
     var d = lostBook.dead[pid], actor = characterOf(pid), me = { pid: 0, name: 'the undone death' }, left, mine;
     if (!d) { return true; }
     if (!actor) { return false; }
-    if (!d.before && refStands(d.ref, KNAPSACK, d.cell)) {
+    if (!d.before && !d.stays && refStands(d.ref, KNAPSACK, d.cell)) {
       try {
         left = lyingIn(d.ref); mine = lyingIn(actor);
         if (!left || !mine) { return false; }
@@ -12559,6 +12576,17 @@
     plog('profile', pid, 'is no longer dead for good:', back.length, 'claim(s) given back,', gone.length, 'somebody else\'s now');
     if (gone.length) { tellPid(pid, 'Somebody else holds this now: ' + gone.join('; ') + '.'); }
     return true;
+  }
+  /*
+    Given back after they dropped out (event-crash-prayer.ts, #9581): what
+    they carried lies where they fell, for whoever finds it. Only their claims
+    come back.
+  */
+  function deathPackStays(pid) {
+    var d = lostBook.dead[pid];
+    if (!d) { return; }
+    d.stays = true;
+    if (!save(true)) { delete d.stays; }
   }
   function deadSettled(pid) { var d = lostBook.dead[pid]; return !!d && d.packed === true; }
   function deadOnBook() { return Object.keys(lostBook.dead).map(function (pid) { return { pid: Number(pid), at: lostBook.dead[pid].at }; }); }
@@ -13408,7 +13436,7 @@
     emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
-    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
+    deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deathPackStays: deathPackStays, deadSettled: deadSettled, deadOnBook: deadOnBook,
     eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
@@ -13434,7 +13462,7 @@
     },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
     STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
-    standStation: standStation,
+    standStation: standStation, stationOf: stationOf, takeStation: takeStation,
     boardsView: boardsView, lettersView: lettersView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName

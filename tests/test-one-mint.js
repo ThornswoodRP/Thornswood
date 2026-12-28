@@ -577,7 +577,7 @@ for (const at of Object.keys(WRITERS)) {
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
       /addItemsAtomic\(actorId,goods\)/.test(reward) &&
-      /var MOST_GOLD = PILES\[TOP_TIER\]\.end\.gold\[1\];/.test(code));
+      /var MOST_GOLD = topGold\(\)\.chest;/.test(code));
 }
 
 {

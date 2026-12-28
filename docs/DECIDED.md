@@ -1840,6 +1840,20 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **Dying inside the walls in the Siege of Markarth ends the character for
+  good, the way the designer wrote it** (Patrick: "change the seaige of
+  markarth one and you can die here too"). It replaces the answer of earlier
+  that day, that they wake in a temple. As for every character that ends, the
+  person has said yes before they go in. (q-10494-falk-1-undead, which
+  replaces q-9581-siege-death) 27 Dec 2026,
+  [#9581](https://github.com/ThornswoodRP/Thornswood/issues/9581).
+- **Dying inside fallen Falkreath ends the character for good.** They rise as
+  undead until the fight is over, and then they are dead.
+  (q-10494-falk-1-undead) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Somebody who comes near fallen Falkreath without the right party gets
+  sick, and never dies of it.** (q-10494-falk-2-nearby) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 - **When Falkreath falls, everybody loses their property and storage there,
   and nothing there can be claimed until it is over.** Each owner gets a
   notice that says to speak with staff to reclaim what they had and lists the
@@ -1857,6 +1871,35 @@ issue where the card did.
   the Merchant's Guild traders and no new kind of NPC is added, for this
   quest only.** (q-9578-white-river-quest) 27 Dec 2026,
   [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
+- **The two women on the road give the Falkreath quest, and staff playing a
+  character can hand it over too.** Staff only switch on Falkreath's fall. When
+  a party loses, the women are back 24 hours later.
+  (q-10494-falk-10) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The Vigilants of Stendarr and the Dawnguard always count as fighting the
+  undead and the plague, and staff can tick any other faction for it.**
+  (q-10494-falk-11) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **No whole mod for one armor if it can be helped.** The dungeon's designer
+  chooses for the Armor of Arkay between a mod of its own and the Paladin set
+  the server already has. (q-10494-falk-12) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Falkreath's last chests hold the Dawnguard's gear:** the Dawnguard Rune
+  Axe, the Dawnguard Rune Hammer, one heavy and one light armor, one of each.
+  (q-10494-falk-13) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The Vampire Master of Falkreath trades Tansing's whereabouts for a good
+  death.** (q-10494-falk-14) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **When somebody drops out of a place where dying is for good and dies from
+  it, a friend can pray at a shrine of Arkay and staff decide if they come
+  back.** Only for somebody who dropped out, in Falkreath and in the Siege of
+  Markarth. (q-10494-falk-15) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Start Over brings back the place and not the people,** and staff can
+  choose to bring back everybody who died in that try as well.
+  (q-10494-falk-16) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 
 ## Kept, after being asked
 

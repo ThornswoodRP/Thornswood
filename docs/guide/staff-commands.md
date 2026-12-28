@@ -360,6 +360,7 @@ Staff. For a Gamemaster's scene, or an agreed loss the person said yes to out of
 | `/hurt <person>` | What they have now |
 | `/hurt <person> cut`, `bite`, `break arm`, `break leg` | A wound |
 | `/hurt <person> chill`, `food`, `fouled`, `fever`, `bitesick` | A disease, caught now with no roll |
+| `/hurt <person> plague` | The plague at its first stage, while a world event spreads one |
 | `/hurt <person> agreed hand`, `eye`, `scar <what people are told>` | An agreed loss |
 | `/hurt <person> unagree hand`, `eye`, `scar` | Takes back an agreed loss written down by mistake |
 | `/hurt <person> clear` | Every wound and disease, but not an agreed loss |

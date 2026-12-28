@@ -143,7 +143,7 @@ function box(jobs) {
   const LOOT = read('game/gamemode/dungeon-loot.ts');
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
-    at > 0 && /if \(boss && !chest\.standing\) \{/.test(LOOT.slice(at - 400, at)) &&
+    at > 0 && /if \(boss && !chest\.standing && !chest\.event\) \{/.test(LOOT.slice(at - 400, at)) &&
     /standing: boss && tier >= 2 && bossStanding\(cell\)/.test(LOOT));
   const spent = LOOT.indexOf("if (chest.state === 'left')");
   yes('B: before the chest says it is empty, so one somebody already emptied still counts', at > 0 && at < spent);

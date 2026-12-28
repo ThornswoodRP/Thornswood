@@ -45,7 +45,8 @@ const CLIENT_FORMS = ['clientIdOfDesc', 'clientFormOfDesc'].map(function (name) 
   return SMALL.slice(at, SMALL.indexOf('\n}', at) + 2);
 }).join('\n');
 const PEOPLE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-people.json'), 'utf8'));
-const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE };
+const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE,
+  'world-events.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'world-events.json'), 'utf8')) };
 
 function edidRecord(text) {
   const data = [];
@@ -415,6 +416,19 @@ if (block) {
     !!reloaded.onChest(1, 0x2002));
   yes('the reloaded ledger keeps the boss chest resting',
     reloaded.onChest(1, 0x2000) === null);
+  // An event's chest that is one of its things, and a body of its own, go by a name and not a place in a plugin (#10494).
+  const opens = extra => {
+    const book = bossRig.ledger();
+    Object.assign(book.entries, extra);
+    const r = rig(function () { return 0; }, book);
+    r.putActor(1, '371de:Skyrim.esm'); r.putChest(0x2003, 'TreasureChestLarge');
+    return !!r.onChest(1, 0x2003);
+  };
+  const chestRow = bossRig.ledger().entries['2000:Skyrim.esm'], bodyRow = { kind: 'body', at: 1, taken: false, gold: 0, items: [] };
+  yes('a ledger with an event\'s own chest and body in it loads after a restart',
+    opens({ 'event:falkreath-cleansing/a-chest': chestRow, 'event:falkreath-cleansing/farm#0': bodyRow }));
+  yes('and a name an event never gives turns the rewards off',
+    !opens({ 'event:falkreath-cleansing/farm#0': chestRow }) && !opens({ 'event:falkreath-cleansing/a-chest': bodyRow }) && !opens({ 'somewhere': chestRow }));
 
   // #9580: both end chests use TreasDwarvenChestSmall. The placed
   // reference distinguishes them from another chest of the same make.

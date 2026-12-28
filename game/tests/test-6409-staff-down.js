@@ -402,6 +402,10 @@ w.refuseWrites = false;
   const clock = p.doc.querySelector('.down');
   yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
       /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
+  p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
+    down: { left: 125000, ends: 'death' } });
+  const last = p.doc.querySelector('.down');
+  yes('T1 and says so when the clock ends in a death for good (#9581)', !!last && /dies for good/.test(last.textContent) && !/temple/.test(last.textContent));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

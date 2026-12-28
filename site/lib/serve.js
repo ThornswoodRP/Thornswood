@@ -1210,7 +1210,12 @@ async function handle(req, res) {
     const now = Date.now();
     const no = reportRefusal(key, now, 'that profile');
     if (no) return sendJson(res, 429, { error: no.error });
-    inbox.unshift({ id, profileId, name, deity, said, at: now, dev });
+    // Who the prayer may be for, when somebody dropped out of an event and died
+    // for good: the bot says the time beside it (event-crash-prayer.ts).
+    const dropped = (Array.isArray(o.dropped) ? o.dropped : []).slice(0, 20)
+      .map((r) => ({ name: reportLine(r && r.name, 60), event: reportLine(r && r.event, 60), at: Number(r && r.at) }))
+      .filter((r) => r.name && r.event && Number.isSafeInteger(r.at) && r.at > 0 && r.at <= now + 60000);
+    inbox.unshift(Object.assign({ id, profileId, name, deity, said, at: now, dev }, dropped.length ? { dropped } : {}));
     if (!putJson(PRAYERS, trimInbox(inbox, now))) return sendJson(res, 500, { error: 'could not save' });
     reportTaken(key, now);
     return sendJson(res, 200, { ok: true });
@@ -1430,10 +1435,16 @@ async function handle(req, res) {
       if (!byIdU) return sendJson(res, 403, { error: 'the staff profile is not linked to a Discord account' });
       const stU = await standingCached(byIdU);
       if (stU.lookupFailed && !stU.admin) return sendJson(res, 503, { error: 'could not ask Discord' });
-      if (!staffPolicy.allowed(staffGame[1]?'dev':'main',stU,'ban',Date.now(),'admin')) {
-        return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
+      // What a world event ended, given back from the game's World events page:
+      // whoever may /pk may, and only for a row an event made (Patrick, 27 Dec 2026).
+      const ofEvent = o.event === true;
+      if (!staffPolicy.allowed(staffGame[1]?'dev':'main',stU,'ban',Date.now(),ofEvent ? 'staff' : 'admin')) {
+        return sendJson(res, 403, { error: 'admins only', message: ofEvent ? 'Only staff who may end a character may give one back.' : 'Only an admin can undo a PK.' });
       }
       const hit = findDead(o);
+      if (ofEvent && hit.pid && !(jsonFile(PK, {})[String(hit.pid)] || {}).event) {
+        return sendJson(res, 403, { error: 'not an event\'s', message: 'No event ended that character, so only an admin can undo it, with /unpk.' });
+      }
       if (!hit.pid) return sendJson(res, 404, { error: 'no such dead character', message: hit.message });
       const whyU = String(o.why || (hit.rest || []).join(' ')).trim().slice(0, 500);
       if (!whyU) {
@@ -1446,6 +1457,18 @@ async function handle(req, res) {
       return sendJson(res, u.status, Object.assign({ profileId: hit.pid, why: whyU }, u.body));
     }
     const pid = Number(o.profileId) || 0;
+    // A character a world event ended by its owner's own yes: the game server
+    // says so and nobody is behind it, so the event stands where a PK has a
+    // staff member. Nothing but a PK can come this way.
+    const event = staffGame[2] === 'pk' && !byPid ? String(o.event || '').trim().slice(0, 60) : '';
+    if (event && pid > 0) {
+      const had = jsonFile(PK, {})[String(pid)];
+      if (pkActive(had)) return sendJson(res, 200, { ok: true, was: true, at: Number(had.at) || 0 });
+      const at = Date.now();
+      if (!putPk(pid, { at, by: event, byId: '', event: true, why: String(o.why || event).trim().slice(0, 500), name: String(o.name || '').slice(0, 60),
+                        account: accountOf(pid), from })) return sendJson(res, 500, { error: 'could not save' });
+      return sendJson(res, 200, { ok: true, was: false, at });
+    }
     if (!(pid > 0) || !(byPid > 0)) return sendJson(res, 400, { error: 'no profile' });
     const byId = accountOf(byPid);
     if (!byId) return sendJson(res, 403, { error: 'the staff profile is not linked to a Discord account' });

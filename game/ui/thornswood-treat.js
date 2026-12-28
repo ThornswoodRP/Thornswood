@@ -108,6 +108,8 @@
     if (d.down) {
       var words = d.down.held ? 'held by staff' + (d.down.heldBy ? ' (' + d.down.heldBy + ')' : '')
                               : d.down.ko ? (who ? 'until ' + who + ' gets up' : 'until you get up')
+                              : d.down.ends ? 'until ' + (who || 'your character') + ' dies for good'
+                              : d.down.rises ? (who ? 'until ' + who + ' rises' : 'until you rise') + ' as one of the dead'
                               : (who ? 'until ' + who + ' wakes' : 'until you wake') + ' at the temple';
       out += '<div class="down"><span class="clock">' + (d.down.held ? K.time(d.down.left, 'ms') : K.until(d.down.left, 'ms')) + '</span>' +
         '<span class="sp">' + esc(words) + '</span>' +

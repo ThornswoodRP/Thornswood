@@ -294,9 +294,13 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     no longer has, or made from another record than its slot's is 'discard',
     taken out of the world. With no readable table nothing is decided: it
     stays switched off and nothing is deleted. row[5] is the time its body
-    lies before mp.onRespawn takes it away for the rest of the run. One event's
-    members are one side (#10494): the runtime never has one of them start a
-    fight with another, whose factions in the game know nothing of the event.
+    lies before mp.onRespawn takes it away for the rest of the run. A group may
+    have a tier and a leash of its own, and a name for each member (#10494).
+    One event's members are one side: the runtime never has one of them start
+    a fight with another, whose factions in the game know nothing of the event.
+    A group marked people (#9581) is somebody to talk to: its members are
+    givers, who stand where they were set, join no fight and cannot be killed.
+    One marked helps (#10494) is a side of its own, which the event's fights.
   */
   function eventRule(id,mark,base,call) {
     const table=options && typeof options.events==='function' ? options.events() : null;
@@ -311,9 +315,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
     if(holder!==undefined && holder!==id) return 'discard';
     return {cell:resolve(group.world,call),patrol:key,bucket,
-      side:'event:'+ev.id,
-      row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
-        ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
+      side:'event:'+ev.id+(group.helps===true ? ':helpers' : ''),
+      row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),group.leash===undefined ? ev.leash : group.leash,
+        ev.bodyMinutes,group.people===true ? 'giver' : 'enemy','event',group.tier===undefined ? ev.tier : group.tier,group.points.length,bucket,0,null,
+        group.names && group.names[mark.slot] || undefined]};
   }
   // KEPT PLACEMENTS THE SERVER MAKES (#8886). Thornswood-Last.esp switches
   // every kept placed actor off at the record too, the way it does the cut
@@ -573,7 +578,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return rule && returnOf(rule);
   },keepsAlive:id=>{
     // Only the active placed cast. Both Northern Maiden ports count as ferry service.
-    const row=allowed.get(id)?.row;
+    // A world event's people are givers the server made, so they are only in configured.
+    const row=(allowed.get(id) || configured.get(id)?.rule)?.row;
     return row?.[6]==='trader' || row?.[6]==='transport' || row?.[6]==='giver';
   },isTemporary:id=>{
     // A spawn staff did not keep (#2623): removed when it dies.
@@ -584,7 +590,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(!entry || !entry.rule || !entry.rule.row) return false;
     // Hostile encounters and staff spawns only. Town residents, traders,
     // transport, farms and ambient creatures are never mass-kill targets.
-    if(entry.rule.pet) return false;
+    if(entry.rule.pet || entry.rule.row[6]==='giver') return false;
     return entry.rule.commanded===true || typeof entry.rule.patrol==='string' ||
       (entry.rule.row[6]==='enemy' &&
         ['dungeon','wilderness','cave','bandit-camp','sewer','giant-camp'].includes(entry.rule.row[7]));

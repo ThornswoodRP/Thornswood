@@ -17,6 +17,11 @@
                     '/dungeon enter' and '/dungeon back', through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
+                    A view with ask is a question instead of a dungeon
+                    (event-for-good.ts): its words, its two buttons' names,
+                    and the command they send, with yes or no. One with
+                    choices is somebody speaking (event-story.ts): a button
+                    for each, which sends the command with its number.
 
   The server owns which doors ask and what is inside. This page draws the
   view the dungeon entry block sends (view, in game/gamemode/dungeon-entry.ts)
@@ -90,6 +95,8 @@
     '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
     '#' + ID + ' button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
     '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
+    '#' + ID + ' .says{display:grid;gap:8px;margin-top:14px}',
+    '#' + ID + ' .says button{text-align:left;white-space:normal;padding:10px 12px}',
     '#' + ID + ' button:disabled{opacity:.45}'
   ].join('\n');
 
@@ -123,6 +130,25 @@
     var title = root.querySelector('h2');
     // A Legend says it is sealed, for its factions, or cleared (#8112, #8110).
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">' + esc(d.status || 'This place is active') + '</span>';
+    root.querySelector('[data-do="enter"]').style.display = d.ask && d.ask.choices ? 'none' : '';
+    root.querySelector('[data-do="enter"]').textContent = d.ask && d.ask.yes ? d.ask.yes : 'Enter';
+    root.querySelector('[data-do="back"]').textContent = d.ask ? d.ask.no : 'Turn back';
+    if (d.ask) {
+      put(root.querySelector('.body'), d.ask.words.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('') +
+        (d.ask.choices && d.ask.choices.length ? '<div class="says">' + d.ask.choices.map(function (c, n) { return '<button data-choice="' + n + '">' + esc(c) + '</button>'; }).join('') + '</div>' : ''), (d.name || '') + ':' + (d.at || ''));
+      root.querySelector('[data-do="enter"]').disabled = false;
+      root.querySelector('[data-do="back"]').disabled = false;
+      Array.prototype.forEach.call(root.querySelectorAll('[data-choice]'), function (button) {
+        button.disabled = false;
+        button.onclick = function () {
+          if (!shown || sent) { return; }
+          sent = true;
+          Array.prototype.forEach.call(root.querySelectorAll('[data-choice]'), function (b) { b.disabled = true; });
+          net(d.ask.send + ' ' + button.getAttribute('data-choice'));
+        };
+      });
+      return;
+    }
     var pips = '';
     for (var i = 1; i <= (Number(d.of) || 5); i++) {
       pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
@@ -160,12 +186,12 @@
     sent = true;
     var buttons = root.querySelectorAll('.foot button');
     for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = true; }
-    net('/dungeon enter');
+    net(data && data.ask ? data.ask.send + ' yes' : '/dungeon enter');
   }
 
   function back() {
     if (!shown) { return; }
-    if (!sent) { sent = true; net('/dungeon back'); }
+    if (!sent) { sent = true; net(data && data.ask ? data.ask.send + ' no' : '/dungeon back'); }
     close();
   }
 

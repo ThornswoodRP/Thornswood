@@ -50,7 +50,7 @@ function wakesInMarkarth() {
 }
 
 yes('the events block is there and its table read', !!events() && !events().view().error);
-yes('every event ships off', rows().length === 9 && rows().every(r => !r.on && r.standing === 0));
+yes('every event ships off', rows().length === 13 && rows().every(r => !r.on && r.standing === 0));
 yes('with nothing on, nothing is locked and no cellar door is shut',
   events().claimRefusal(A_BUILDING) === null && events().heldBy('markarth') === null);
 
@@ -102,7 +102,8 @@ yes('and a death in the Reach wakes in Markarth again', wakesInMarkarth() === tr
 
 yes('an admin switches every event on at once', /Every event is on/.test(ask(ADMIN, '/staffworld worldevents all ' + wire([rev(), true]))));
 w.run(5000);
-yes('every event is on, its groups standing', rows().every(r => r.on && r.standing === r.slots));
+yes('every event is on, its groups standing, but the ones that only go on by their own switch',
+  rows().every(r => r.apart ? !r.on && r.standing === 0 : r.on && r.standing === r.slots) && rows().filter(r => r.apart).length === 4);
 yes('an admin switches every event off at once', /Every event is off/.test(ask(ADMIN, '/staffworld worldevents all ' + wire([rev(), false]))));
 w.run(5000);
 yes('every event is off and nothing it stood up is left', rows().every(r => !r.on && r.standing === 0));

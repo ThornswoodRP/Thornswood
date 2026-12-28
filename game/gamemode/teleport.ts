@@ -1654,6 +1654,28 @@
       return true;
     }
 
+    /* What somebody in a world event is told (event-story.ts): the panel's buttons send it. */
+    if (word === '/eventsay') {
+      var eventStory = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEventStory;
+      if (!eventStory) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { eventStory.command(parts, actorId, profileId); } catch (eStory) {
+        log('/eventsay threw:', eStory);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /* A world event's question before a death for good (event-for-good.ts): the panel's two buttons send it. */
+    if (word === '/foreverdeath') {
+      var forGood = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEventForGood;
+      if (!forGood) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { forGood.command(parts, actorId, profileId); } catch (eForGood) {
+        log('/foreverdeath threw:', eForGood);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
     /*
       The carcass panel (#9215). Sent by its step buttons as /carcass dress,
       skin, harvest or butcher, and by Close as /carcass close; nobody types

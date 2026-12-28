@@ -81,7 +81,7 @@ module.exports = function (now) {
     },
     world: {
       // The undead uprising and an occupied city (#9721, #9722): the first on, the second off with its people gone.
-      worldevents: {revision: 12, error: '', rows: [
+      worldevents: {revision: 12, error: '', fighters: {always: ['Vigilants of Stendarr', 'Dawnguard'], asks: ['The Cleansing of Falkreath'], others: [{name: 'Silver Hand', on: false}, {name: 'The Companions', on: true}]}, rows: [
         {id: 'undead-uprising', name: 'The undead uprising', about: 'Undead walk the roads by the barrows.', on: true, since: 1766800000000, groups: 20, slots: 80, standing: 61, fallen: 19, buildings: 0, holds: [], people: null, peopleGone: false},
         {id: 'held-whiterun', name: 'Whiterun held', about: 'The lich jarl holds the city.', on: false, since: 0, groups: 6, slots: 24, standing: 0, fallen: 0, buildings: 31, holds: ['whiterun'], people: 74, peopleGone: true, takes: true, losing: 3}]},
       patrols: {editable: true, revision: 4, activeRevision: 3, activeCap: 3, on: true, most: 3, returnMinutes: 45, leash: 1500, tier: 3, stage: 'peace', stageMost: {peace: 1}, draft: null,

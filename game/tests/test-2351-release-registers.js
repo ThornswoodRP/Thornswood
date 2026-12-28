@@ -111,6 +111,9 @@ const parts = {
   // The gifts waiting on the Council (#10493), let go by profile.
   gifts: slice('// ==== thornswood staff gifts ====', '// ==== end thornswood staff gifts ===='),
   events: slice('// ==== thornswood events register ====', '// ==== end thornswood events register ===='),
+  yes: slice('// ==== thornswood event for good ====', '// ==== end thornswood event for good ===='),
+  prayer: slice('// ==== thornswood event crash prayer ====', '// ==== end thornswood event crash prayer ===='),
+  lich: slice('// ==== thornswood lich ====', '// ==== end thornswood lich ===='),
   startup: slice('// NPC SERVER STARTUP BEGIN', '// NPC SERVER STARTUP END', true),
   waiting: slice('// NPC SERVER STARTUP END', '// ==== thornswood custom quests ====')
 };
@@ -507,7 +510,8 @@ function start(dir, opt) {
     __thornswoodSocial: { findPerson: function () { return { actorId: 0, why: 'Nobody here by that name.' }; } },
     // What the built gamemode carries for the dungeon block (Build-StaffData.js, #8101).
     STAFF_DATA: { 'dungeon-tiers.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8')),
-      'dungeon-people.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-people.json'),'utf8')) }
+      'dungeon-people.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-people.json'),'utf8')),
+      'world-events.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world-events.json'),'utf8')) }
   });
   if (opt.before) { opt.before(box); }
   box.globalThis = box;
@@ -525,6 +529,10 @@ function start(dir, opt) {
     vm.runInContext(parts.purses, box, { filename: 'gamemode.js (purses)' });
     vm.runInContext(parts.gifts, box, { filename: 'gamemode.js (staff gifts)' });
     vm.runInContext(parts.events, box, { filename: 'gamemode.js (events)' });
+    vm.runInContext(parts.yes, box, { filename: 'gamemode.js (event for good)' });
+    vm.runInContext(parts.prayer, box, { filename: 'gamemode.js (event crash prayer)' });
+    vm.runInContext(parts.lich, box, { filename: 'gamemode.js (lich)' });
+    clearInterval(box.__thornswoodEventForGoodTimer);
     // The NPC startup as far as its part (#2652): the real purse service on
     // the real ledger file, asking as the startup does (R2 checks the line).
     vm.runInContext(MERCHANT_START, box, { filename: 'NPC startup (merchant purses)' });
@@ -585,11 +593,11 @@ try {
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 18 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
-  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'events', 'merchants'].every(function (p, i) {
+      L.length === 21 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
+  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'events', 'event yes', 'event prayers', 'event lich', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
-  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[17]) &&
+  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[20]) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.taken.json')));
 
@@ -748,7 +756,7 @@ try {
       JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
       copies[7] === undefined && copies[6] === undefined);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
-  yes('M5 the log says counts: ' + (L[16] || '').replace('release: merchants: ', ''), L[16] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
+  yes('M5 the log says counts: ' + (L[19] || '').replace('release: merchants: ', ''), L[19] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
 
   yes('M3d and no trader who is not in the world is asked for a copy, which the engine would write as an error (#10195)',
       !run.box.__thornswoodTestMissed);
@@ -760,7 +768,7 @@ try {
   const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
   yes('M6 a refusal still stops the traders\' part, which waits on the list with every other part done',
       refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
-      doneR.length === 16 && doneR.indexOf('merchants') < 0);
+      doneR.length === 19 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
@@ -834,7 +842,7 @@ try {
       w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
       w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
-      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'contracts', 'courts', 'dungeon', 'events', 'farms', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
+      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'contracts', 'courts', 'dungeon', 'event lich', 'event prayers', 'event yes', 'events', 'farms', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
   // A claim made by a listed profile after the first start is not a released one.
   const p2 = j(dir2, 'property.json');
@@ -1026,10 +1034,12 @@ try {
   // set aside, so it is not marked done: it runs and finds nothing (#7835).
   // The gifts waiting on the Council are by profile, and a wipe keeps them
   // (#10493): its part runs and, with no profile on the list, finds nothing.
-  yes('X1 only the social, restraints\', gifts\', events and merchants\' parts run, and then the list is gone (' + x.lines.join(' / ') + ')',
-      x.lines.length === 7 && x.lines[1] === 'release: social: nothing of theirs' && x.lines[2] === 'release: restraints: nothing of theirs' &&
+  yes('X1 only the social, restraints\', gifts\', events, event yes, event prayers, event lich and merchants\' parts run, and then the list is gone (' + x.lines.join(' / ') + ')',
+      x.lines.length === 10 && x.lines[1] === 'release: social: nothing of theirs' && x.lines[2] === 'release: restraints: nothing of theirs' &&
       x.lines[3] === 'release: gifts: nothing of theirs' &&
-      x.lines[4] === 'release: events: nothing of theirs' && /^release: merchants: /.test(x.lines[5]) && /the list is gone/.test(x.lines[6]) &&
+      x.lines[4] === 'release: events: nothing of theirs' && x.lines[5] === 'release: event yes: nothing of theirs' &&
+      x.lines[6] === 'release: event prayers: nothing of theirs' && x.lines[7] === 'release: event lich: nothing of theirs' &&
+      /^release: merchants: /.test(x.lines[8]) && /the list is gone/.test(x.lines[9]) &&
       !fs.existsSync(path.join(x.dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(x.dir, 'private', 'deleted-characters.taken.json')));
   yes('X2 only the merchant ledger is written (' + x.changed.join(', ') + ')', JSON.stringify(x.changed) === JSON.stringify(['merchant-ledger.json']));

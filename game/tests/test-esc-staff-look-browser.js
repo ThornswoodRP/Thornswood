@@ -230,8 +230,22 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   press('Switch every event on');
   sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press again: every one stands, and 3 claims are lost'); });
   yes('the uprising, on, has no Bring its people back', !all('tr').filter(function (r) { return /The undead uprising/.test(r.textContent); })[0].textContent.includes('Bring its people back'));
+  // A friend's prayer for somebody who dropped out and died for good (#9581).
+  yes('with no prayer there is nothing about them', !/Prayers to Arkay/.test(text()));
+  var prayed = copy(D.world.worldevents); prayed.mayGive = true;
+  prayed.prayers = [{id: 'p', at: 1798000300000, name: 'Imani Saadia', said: 'Arkay, the line fell and Kesh fell with it.', about: [{pid: 2300, who: 'Kesh Ironhand', event: 'The Siege of Markarth', at: 1798000060000, droppedAt: 1798000000000}]}];
+  world('worldevents', {worldevents: prayed, admin: false});
+  yes('a prayer says who dropped out, when, where they died and who prays', /Kesh Ironhand/.test(text()) && text().indexOf(new Date(1798000000000).toLocaleString()) > 0 && /The Siege of Markarth/.test(text()) && /the line fell/.test(text()) && /Imani Saadia/.test(text()), text().slice(0, 400));
+  sends('one press gives them back', '/staffworld worldevents giveback ' + wire([2300]), function () { inRow('Kesh Ironhand', 'Give back'); });
+  prayed.mayGive = false; world('worldevents', {worldevents: prayed, admin: false});
+  yes('staff who may not end a character read it and press nothing', /Kesh Ironhand/.test(text()) && !button('Give back'));
+  // Which factions fight the undead and the plague (#10494).
+  world('worldevents', {});
+  yes('the factions that always count are named, and the event that asks for one', /Vigilants of Stendarr and Dawnguard always count/.test(text()) && /The Cleansing of Falkreath/.test(text()));
+  sends('any other faction has a tick', '/staffworld worldevents fighter ' + wire([12, 'Silver Hand', true]), function () { root.querySelector('[aria-label="Silver Hand"]').click(); });
+  sends('and it can be taken away', '/staffworld worldevents fighter ' + wire([12, 'The Companions', false]), function () { root.querySelector('[aria-label="The Companions"]').click(); });
   world('worldevents', {admin: false});
-  yes('who is not an admin only reads the events', !button('Switch on') && !button('Switch off') && !button('Switch every event on') && /Whiterun held/.test(text()));
+  yes('who is not an admin only reads the events', !root.querySelector('[aria-label="Silver Hand"]') && !button('Switch on') && !button('Switch off') && !button('Switch every event on') && /Whiterun held/.test(text()));
 
   // ------------------------------------------------------------------- C --
   menu.setCharacter({creating: false, identity: {name: 'Brynja Ice-Veil', profile: 2155}});
