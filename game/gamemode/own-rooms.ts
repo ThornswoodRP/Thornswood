@@ -68,7 +68,12 @@
   }
   function roomOf(cell) { return rooms[lower(cell)] || null; }
 
-  g.__thornswoodOwnRooms = { refuse: refuse, roomOf: roomOf, ownRoomsTable: ownRoomsTable };
+  // The rooms of the game with a hatch that works while this event is on.
+  function hallsOf(event) {
+    return doc ? doc.ways.filter(function (w) { return w.cell && (w.event === event || (w.also || []).indexOf(event) >= 0); }).map(function (w) { return w.cell; }) : [];
+  }
+
+  g.__thornswoodOwnRooms = { refuse: refuse, roomOf: roomOf, hallsOf: hallsOf, ownRoomsTable: ownRoomsTable };
   if (doc) rlog(doc.rooms.length + ' rooms and ' + doc.ways.length + ' hatches');
 })();
 // ==== end thornswood own rooms ====

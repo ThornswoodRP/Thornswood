@@ -42,12 +42,15 @@ const FOES = DATA.groups.filter(g => !g.people && !g.helps), first = DATA.groups
 // ------------------------------------------------- A. the switch --
 press('all', [true]);
 yes('A1 "every event on" leaves it off', row('held-falkreath').on && !row().on);
-yes('A2 its row says which event holds Falkreath now', row().after === row('held-falkreath').name);
+yes('A2 its row says that it takes Falkreath over from the plain hold', row().over === row('held-falkreath').name && row().after === '');
 flip(ID, true);
-yes('A3 and its own switch does nothing until that one is off', !row().on);
+yes('A3 and its own switch does, in one press', row().on && !row('held-falkreath').on && row('held-falkreath').standing === 0);
+yes('A3 its people are gone by the story now, which one press brings back', row().peopleGone && !row('held-falkreath').peopleGone);
+press('all', [true]);
+yes('A4 "every event on" leaves the plain hold off while the story runs', row().on && row('held-falkreath').after === row().name && !row('held-falkreath').on && row('held-riften').on);
 press('all', [false]);
 flip(ID, true);
-yes('A4 with Falkreath free it goes on', row().on && row('held-falkreath').after === row().name);
+yes('A4 and it goes on by itself too', row().on);
 flip('held-falkreath', true);
 yes('A5 and the other cannot go on beside it', !row('held-falkreath').on);
 yes('A6 Falkreath is held', E().heldBy('falkreath') === row().name);

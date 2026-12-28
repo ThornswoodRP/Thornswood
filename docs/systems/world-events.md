@@ -125,6 +125,11 @@ from `game/data/building-holds.json`:
   two buttons at the top. Each switch is in the staff log.
 - Switched on, every member of its groups stands at its point, and its
   buildings cannot be claimed or granted.
+- While a city is held, the houses in it are locked (Patrick, 28 December
+  2026), and no pick opens them. The halls the event's enemies stand in, the
+  city's gates and the dungeons under it stay open. Anybody inside a locked
+  house walks out through its door, and it stays locked behind them. Each door
+  is as it was before once the city is free.
 - A held city's own people die when it is taken: its traders, its carriage
   driver and its town animals leave the world. Freeing the city does not bring
   them back; people take the city over (Patrick, 21 December). An admin can
@@ -142,8 +147,9 @@ from `game/data/building-holds.json`:
   cleared it, and the server suggests the next war stage on the War stage card
   for staff to confirm ([The Thalmor](thalmor.md) says how). Switching an event
   off suggests nothing.
-- A city is held by one event at a time. While one is on, the switch of another
-  that holds the same city says which to switch off first.
+- A city is held by one event at a time. The story of a city takes it over from
+  the plain hold in one press, and the button says so. While a story holds a
+  city, the plain hold waits and "Switch every event on" leaves it off.
 - Members of one event never fight each other, whatever their kinds do in the
   game: necromancers stand among draugr, cultists of Peryite among both, and
   bandits and mercenaries among the Forsworn.
@@ -267,8 +273,10 @@ a way in, a leader can be talked down. The event's row in
 - A group with `when` stands from its word on. One with `until` leaves at its
   word, and those of it who fell lie where they are.
 - A group marked `people` stands still, starts no fight and cannot be killed.
-  Pressing one of them opens a panel with what they say and a button for each
-  answer. A choice can need a party of some size, and says so if it is smaller.
+  Pressing one of them makes them speak (Patrick, 28 December 2026): what they
+  say goes in the text chat of everybody within 1000 units, and stands above
+  their head a piece at a time. If there is something to answer, a small panel
+  at the foot of the screen has a button for each answer. A choice can need a party of some size, and says so if it is smaller.
 - A thing that already stands in the world, such as a pile of papers, can be
   part of a story the same way.
 - What is said is checked again when it is pressed: that they still stand by

@@ -65,7 +65,7 @@ const talk = (who, ref, re) => {
   return view(who) && view(who).ask.words.join(' ') || lastSaid(who) || true;
 };
 const speak = (who, key, re) => talk(who, member(key + '#0'), re);
-const offered = (who, ref) => { const v = press(who, ref); return v ? v.ask.choices.join(' / ') : ''; };
+const offered = (who, ref) => { const v = press(who, ref); return v && v.ask.choices ? v.ask.choices.join(' / ') : ''; };
 const kill = (key, n) => { for (let i = 0; i < (n || 1); i++) { const id = member(key + '#' + i); w.die(id, SELENE, null); } w.run(1500); };
 const everyone = key => DATA.groups.find(g => g.id === key).bases.length;
 const together = () => { [1003, 1004].forEach(p => w.box().__thornswoodSocial.joinParty(1002, p)); w.run(1000); };
@@ -177,7 +177,7 @@ yes('G9 killed by somebody, the Lich is a living person again and Falkreath is f
 FACTIONS[1003] = ['Volkihar Clan'];
 flip(ID, true);
 yes('H1 one of the clan talks the Vampire Master into going', !!speak(KESH, 'temple-master', /Castle Volkihar/) && told('master-settled') && !stands('master-fights#0') && !stands('temple-vampires#0'));
-yes('H2 and he stands in their hall', E().isOn(GUEST) && stands('master-guest#0', GUEST) && !!press(KESH, member('master-guest#0', GUEST)));
+yes('H2 and he stands in their hall', E().isOn(GUEST) && stands('master-guest#0', GUEST) && !press(KESH, member('master-guest#0', GUEST)) && lastSaid(KESH) !== '');
 // Falkreath a second time, to its last chest.
 w.moveTo(ADMIN, SKY, WOOD); PARTY.forEach(go); act('hand', [ID]);
 ['road-overlord', 'graveyard-overlord', 'longhouse-overlord', 'hall-tansing', 'catacombs-avatar'].forEach(b => kill(b));

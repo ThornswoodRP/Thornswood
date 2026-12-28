@@ -51889,6 +51889,65 @@ module.exports = {
   }
 
   /*
+    THE HOUSES OF A CITY AN EVENT HOLDS ARE SHUT (#10494). Patrick, 28 Dec
+    2026: "go ahead and lock the doors, start the events over the places make
+    them all unclaimble". The world events block asks shutPlan, as such an
+    event goes on, which doors that is: the ways in of every building there
+    that somebody could claim, but for those the event itself uses (open) and
+    the city's own gates. It keeps the answer, and has turnShut turn them and
+    openShut put each back as it was once the city is free.
+
+    A door shut so takes a key nobody has (REQUIRES_KEY), because a lock that
+    can be picked opens the house for everybody. Each row keeps what the door
+    was before: { door, far, level, locked, latched }.
+
+    NOBODY IS SHUT IN. The far half of every door shut, by its record, is
+    latched: whoever is inside goes out through it. That is each door's own far half,
+    where latchWaysOut takes the ways out of one building, because a door
+    between two rooms of a hall is a way in to both. And a door that stands
+    in a room that stays open and is not the event's (a dungeon under the
+    city) is left as it is, since it may be the only way out of there.
+  */
+  var REQUIRES_KEY = 255;
+  function shutPlan(spec) {
+    var look = g.__thornswoodLookups, rows = [];
+    if (!look || !look.farHalf) { throw new Error('the door records are not read on this server'); }
+    var houses = spec.buildings.filter(function (b) { return spec.open.indexOf(b) < 0 && !isCityEntrance(b) && !nobodysPlace(b); });
+    var from = spec.grounds.concat(spec.open, houses);
+    houses.forEach(function (b) {
+      waysIn(b).forEach(function (d) {
+        try {
+          var id = idOf(d);
+          if (from.indexOf(String(mp.get(id, 'worldOrCellDesc') || '')) < 0) { return; }
+          var far = look.farHalf(d);
+          rows.push({ door: d, far: far, locked: mp.get(id, 'isLocked') === true, latched: !!far && mp.get(idOf(far), 'lockLatch') === true,
+                      level: Number(mp.callPapyrusFunction('method', 'ObjectReference', 'GetLockLevel', { type: 'form', desc: d }, [])) || 0 });
+        } catch (e) { plog('could not read the door', d, 'of', nameOf(b) + ', so it stays as it is:', e); }
+      });
+    });
+    return rows;
+  }
+  /* Shuts them. Doing it again changes nothing, so a stop halfway is made good at the next start. */
+  function turnShut(rows) {
+    rows.forEach(function (r) {
+      try {
+        if (r.far) { mp.set(idOf(r.far), 'lockLatch', true); }
+      } catch (e) { plog('could not latch', r.far + ', so', r.door, 'stays open:', e); return; }
+      // A lock the game itself put there is shut already, and stays the game's.
+      if (setLockLevel(r.door, REQUIRES_KEY) && !r.locked) { turnLock(r.door, true); }
+    });
+  }
+  /* Puts them back. Answers the rows that would not, for the caller to keep. */
+  function openShut(rows) {
+    return rows.filter(function (r) {
+      var back = setLockLevel(r.door, r.level) && (r.locked || turnLock(r.door, false));
+      try { if (r.far && !r.latched) { mp.set(idOf(r.far), 'lockLatch', false); } }
+      catch (e) { plog('could not take the latch off', r.far + ':', e); back = false; }
+      return !back;
+    });
+  }
+
+  /*
     A CLAIM THAT ENDS UNLOCKS ITS DOORS (the lapse, giving it up, an eviction
     and a character's release): its holder's lock goes with the claim.
   */
@@ -62629,7 +62688,7 @@ module.exports = {
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
     deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deathPackStays: deathPackStays, deadSettled: deadSettled, deadOnBook: deadOnBook,
-    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
+    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside, shutPlan: shutPlan, turnShut: turnShut, openShut: openShut,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
     courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
@@ -91613,6 +91672,12 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
+  /* The other half of a load door, by its plugin form, or '' for a door that leads nowhere else. */
+  function farHalf(doorDesc) {
+    var through = teleportOf(idOf(doorDesc));
+    return through ? String(mp.getDescFromId(through.to)) : '';
+  }
+
   function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
 
   /*
@@ -93795,7 +93860,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt };
+                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt, farHalf: farHalf };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
@@ -137211,7 +137276,12 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   }
   function roomOf(cell) { return rooms[lower(cell)] || null; }
 
-  g.__thornswoodOwnRooms = { refuse: refuse, roomOf: roomOf, ownRoomsTable: ownRoomsTable };
+  // The rooms of the game with a hatch that works while this event is on.
+  function hallsOf(event) {
+    return doc ? doc.ways.filter(function (w) { return w.cell && (w.event === event || (w.also || []).indexOf(event) >= 0); }).map(function (w) { return w.cell; }) : [];
+  }
+
+  g.__thornswoodOwnRooms = { refuse: refuse, roomOf: roomOf, hallsOf: hallsOf, ownRoomsTable: ownRoomsTable };
   if (doc) rlog(doc.rooms.length + ' rooms and ' + doc.ways.length + ' hatches');
 })();
 // ==== end thornswood own rooms ====
@@ -137239,7 +137309,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   admin switches it on and off on the Events tab of Staff World; each switch
   is in the staff log. The state is private/world-events.json, written whole,
   so a restart keeps it: { version, revision, events: { <id>: { on, run,
-  since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
+  since, peopleGone, shut } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody. While an event's people have been seen its row also has
   alarm: true, and quiet the time nobody was left in its try.
 
@@ -137264,6 +137334,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   that is off, is discarded the same way, so nothing of an old run stands
   after a restart.
 
+  A HELD CITY'S HOUSES ARE LOCKED (Patrick, 28 Dec 2026). While an event
+  holds a city, the doors of its buildings are shut, but for those the event
+  stands somebody in, the dungeons under it and the city's own gates. The
+  property block turns them and says which (THE HOUSES OF A CITY AN EVENT
+  HOLDS ARE SHUT); shut in the state is its list, kept from before the first
+  door is turned until the last is back as it was.
+
   A HELD CITY'S OWN PEOPLE DIED (Patrick, 21 Dec, on q-uprising-people:
   "They died dude, this is RP, players will than take over the city"). An
   event that holds a city names its ground (town: the worldspaces that are
@@ -137282,7 +137359,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   event on or off in one press, beside each event's own switch. An event
   marked apart (#10494) is a story told once, so it only goes on by its own
   switch; the off press takes it down with the rest. A city is held by one
-  event at a time: another that holds it goes on once that one is off.
+  event at a time (Patrick, 28 Dec 2026, on events that cannot be on
+  together: "thats a problem and you will fix it"): a story takes its city
+  over from the plain hold in the one press (apply), and while a story holds
+  it the plain one waits (barred).
 
   THE ALARM (#10494, the designer: "If players are discovered: More skeleton
   patrols become active, Additional undead spawn at certain locations"). A
@@ -137504,6 +137584,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
           !doc.slots || typeof doc.slots !== 'object' || Array.isArray(doc.slots) || !Array.isArray(doc.dead) ||
           doc.fighters !== undefined && !(Array.isArray(doc.fighters) && doc.fighters.every(factionName))) return null;
       var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0 && (e.alarm === undefined || e.alarm === true) &&
+        (e.shut === undefined || Array.isArray(e.shut) && e.shut.every(function (r) { return r && DESC.test(r.door) && (r.far === '' || DESC.test(r.far)) && typeof r.locked === 'boolean' && typeof r.latched === 'boolean' && Number.isInteger(r.level); })) &&
         (e.quiet === undefined || Number.isSafeInteger(e.quiet) && e.quiet > 0) &&
         (e.hid === undefined || Array.isArray(e.hid) && e.hid.every(function (g) { return ID.test(g); })) &&
         (e.opened === undefined || Array.isArray(e.opened) && e.opened.every(function (d) { return typeof d === 'string' && DESC.test(d); })) &&
@@ -137739,6 +137820,42 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     });
   }
 
+  // The rooms an event uses, whose doors stay open: where its groups and its things stand, where its story can
+  // end somebody, what is behind the doors it opens, and the rooms with a hatch of ours (own-rooms.ts).
+  function hallsOf(ev) {
+    var f = ev.forGood || {}, rooms = g.__thornswoodOwnRooms, property = g.__thornswoodProperty;
+    return ev.groups.concat(ev.props || []).map(function (r) { return r.world; }).concat(f.cells || [],
+      (f.doors || []).concat(ev.opens || []).map(property.buildingOf).filter(Boolean), rooms ? rooms.hallsOf(ev.id) : []);
+  }
+
+  /*
+    The doors of held cities as they should be now: shut while the event is on,
+    each as it was before once it is off. The list is on disk before a door is
+    turned and until the last one is back, so a stop in between is made good at
+    the next start, and an event that was on before its doors were shut gets
+    them shut there too.
+  */
+  function setDoors() {
+    var property = g.__thornswoodProperty;
+    data.events.forEach(function (ev) {
+      var row = state.events[ev.id], next;
+      if (!row || !ev.locks.holds.length || !row.on && !row.shut) return;
+      if (!property || !property.shutPlan) { wlog('claims are not running on this server, so no door of', ev.id, 'was turned'); return; }
+      try {
+        if (row.on && !row.shut) {
+          next = JSON.parse(JSON.stringify(state));
+          next.events[ev.id].shut = property.shutPlan({ buildings: ev.locks.buildings, open: hallsOf(ev), grounds: ev.town.worlds.concat(Object.keys(ev.town.squares)) });
+          if (!commit(next)) return;
+        }
+        if (row.on) { property.turnShut(state.events[ev.id].shut); return; }
+        var left = property.openShut(row.shut);
+        next = JSON.parse(JSON.stringify(state));
+        if (left.length) next.events[ev.id].shut = left; else delete next.events[ev.id].shut;
+        commit(next);
+      } catch (e) { wlog(ev.id + ': its doors could not be turned:', e && e.message); }
+    });
+  }
+
   // At start and on a gamemode reload, once, with no timer.
   function startUp() {
     if (!state || !data) return;
@@ -137748,6 +137865,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     setThings();
     wlog(data.events.filter(function (e) { return isOn(e.id); }).length + ' of ' + data.events.length + ' event(s) on;', counts.made, 'stood up,', counts.gone, 'taken down');
     takeHomes();
+    setDoors();
   }
 
   /*
@@ -137759,13 +137877,13 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   */
   function setOn(revision, id, on) {
     if (!state || !data || !eventOf(id) || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
-    if (isOn(id) === on || on && (clash(eventOf(id)) || lacksLich(eventOf(id)))) return false;
+    if (isOn(id) === on || on && (barred(eventOf(id)) || lacksLich(eventOf(id)))) return false;
     return apply(revision, [id], on);
   }
   // Every event at once, on or off; false when there is nothing to switch.
   function setAll(revision, on) {
     if (!state || !data || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
-    var ids = data.events.filter(function (e) { return isOn(e.id) !== on && !(on && (e.apart || clash(e))); }).map(function (e) { return e.id; });
+    var ids = data.events.filter(function (e) { return isOn(e.id) !== on && !(on && (e.apart || barred(e))); }).map(function (e) { return e.id; });
     return ids.length ? apply(revision, ids, on) : false;
   }
   /*
@@ -137787,7 +137905,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   /* From an event's story: another event starts with a word or an ending of this one. */
   function begin(id) {
     var ev = eventOf(id);
-    return !!ev && !isOn(id) && !clash(ev) && !lacksLich(ev) && state.revision < Number.MAX_SAFE_INTEGER && apply(state.revision, [id], true);
+    return !!ev && !isOn(id) && !barred(ev) && !lacksLich(ev) && state.revision < Number.MAX_SAFE_INTEGER && apply(state.revision, [id], true);
   }
   /* Once a second, from event-for-good.ts: a try nobody is left in (quest.back). */
   function watch() {
@@ -137811,13 +137929,21 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   }
   function lockedNow(desc) { try { return mp.get(mp.getIdFromDesc(desc), 'isLocked') === true; } catch (e) { wlog('the lock of', desc, 'could not be read:', e && e.message); return false; } }
   function turnLock(desc, shut) { try { mp.set(mp.getIdFromDesc(desc), 'isLocked', shut); } catch (e) { wlog('the lock of', desc, 'could not be turned:', e && e.message); } }
-  // The event on now that holds a city this one holds, or null.
-  function clash(ev) {
-    return data.events.find(function (e) { return e.id !== ev.id && isOn(e.id) && e.locks.holds.some(function (h) { return ev.locks.holds.indexOf(h) >= 0; }); }) || null;
+  // The other events that hold a city this one holds, on or off.
+  function rivals(ev) {
+    return data.events.filter(function (e) { return e.id !== ev.id && e.locks.holds.some(function (h) { return ev.locks.holds.indexOf(h) >= 0; }); });
   }
+  // The one of them that is on, or null.
+  function clash(ev) { return rivals(ev).find(function (e) { return isOn(e.id); }) || null; }
+  // The one that keeps this event off, or null. A story takes its city over from the
+  // plain hold, and nothing takes one from a story, since people are in the middle of it.
+  function barred(ev) { var other = clash(ev); return other && (other.apart || !ev.apart) ? other : null; }
   // An event with a lich, and nobody who took the offer.
   function lacksLich(ev) { return !!ev.lich && !(g.__thornswoodLich && g.__thornswoodLich.waiting()); }
   function apply(revision, ids, on) {
+    // A plain hold ends first, whole, so its doors are as they were when the story reads them.
+    var before = on ? data.events.filter(function (e) { return !e.apart && isOn(e.id) && ids.some(function (id) { return rivals(eventOf(id)).indexOf(e) >= 0; }); }) : [];
+    if (before.length && !apply(state.revision, before.map(function (e) { return e.id; }), false)) return false;
     var next = JSON.parse(JSON.stringify(state)), shutting = [];
     next.revision++;
     ids.forEach(function (id) {
@@ -137825,8 +137951,11 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       // A held city's people die when it is taken, and stay dead when it is freed.
       next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now(),
         peopleGone: !!ev.town && (on || !!(was && was.peopleGone)) };
+      // Who holds the city now keeps that its people are gone, so one press brings them back.
+      if (on) rivals(ev).forEach(function (e) { if (next.events[e.id]) next.events[e.id].peopleGone = false; });
       if (on && ev.opens) next.events[id].opened = (was && was.on && was.opened || []).concat(ev.opens.filter(lockedNow));
       if (!on && was && was.opened) shutting = shutting.concat(was.opened);
+      if (was && was.shut) next.events[id].shut = was.shut;
       next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
     });
     if (!commit(next)) return false;
@@ -137839,6 +137968,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     if (crown && ids.some(function (id) { return !!eventOf(id).lich; })) { if (on) crown.crowned(); else crown.over(); }
     if (on) takeHomes();
     else if (g.__thornswoodEventForGood && g.__thornswoodEventForGood.over) ids.forEach(g.__thornswoodEventForGood.over);
+    setDoors();
     wlog(ids.join(', '), on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down,', counts.people, 'of their people changed');
     return true;
   }
@@ -138106,7 +138236,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
         var people = null; try { people = peopleOf(e).length; } catch (err) { people = null; }
         return { id: e.id, people: people, peopleGone: !!(row && row.peopleGone), name: e.name, about: e.about, on: isOn(e.id), hands: isOn(e.id) && !!(g.__thornswoodEventStory && g.__thornswoodEventStory.hands(e.id)), since: row ? row.since : 0, things: (e.props || []).length, groups: e.groups.length, slots: slots, standing: standing,
           fallen: state.dead.filter(function (k) { return parseKey(k).event === e.id; }).length, buildings: e.locks.buildings.length, holds: e.locks.holds.slice(), takes: e.takes === true, losing: losing(e),
-          died: isOn(e.id) && e.forGood && g.__thornswoodEventForGood ? g.__thornswoodEventForGood.diedIn(e.id) : null, apart: e.apart === true, seen: !!(isOn(e.id) && row && row.alarm), after: !isOn(e.id) && clash(e) ? clash(e).name : '', lacks: !isOn(e.id) && lacksLich(e) };
+          died: isOn(e.id) && e.forGood && g.__thornswoodEventForGood ? g.__thornswoodEventForGood.diedIn(e.id) : null, apart: e.apart === true, seen: !!(isOn(e.id) && row && row.alarm), after: !isOn(e.id) && barred(e) ? barred(e).name : '', over: !isOn(e.id) && !barred(e) && clash(e) ? clash(e).name : '', lacks: !isOn(e.id) && lacksLich(e) };
       })
     };
   }

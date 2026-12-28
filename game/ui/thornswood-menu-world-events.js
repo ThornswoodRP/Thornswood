@@ -32,9 +32,10 @@
     if (!d.admin) return '';
     var warn = r.takes ? 'Press again: its enemies stand, and the ' + K.number(r.losing) + (r.losing === 1 ? ' claim' : ' claims') + ' there and what is stored in them are lost'
       : 'Press again: its enemies stand';
+    if (r.over) warn += ', and ' + r.over + ' goes off';
     var flip = r.on
       ? K.twice('Switch off', 'Press again: its enemies go', function () { me.send('switch', [v.revision, r.id, false]); })
-      : r.after ? el('span', 'dim', 'Switch off ' + r.after + ' first')
+      : r.after ? el('span', 'dim', r.after + ' holds its city now')
       : r.lacks ? el('span', 'dim', 'Goes on when somebody takes the offer that makes them the Lich')
       : K.twice('Switch on', warn, function () { me.send('switch', [v.revision, r.id, true]); }, 'primary');
     var back = !r.on && r.peopleGone
@@ -94,7 +95,7 @@
       K.line(el('span', 'dim', K.number(on) + ' of ' + K.number(v.rows.length) + ' on'), null,
         d.admin && v.rows.length ? K.twice('Switch every event on', losing ? 'Press again: every one stands, and ' + K.number(losing) + (losing === 1 ? ' claim is lost' : ' claims are lost') : 'Press again: every one stands', function () { me.send('all', [v.revision, true]); }, 'primary') : '',
         d.admin && v.rows.length ? K.twice('Switch every event off', 'Press again: every one goes', function () { me.send('all', [v.revision, false]); }) : ''),
-      el('div', 'dim', 'Every event starts off. While one is on, its enemies stand and what it holds cannot be claimed. Switching it off takes its enemies out of the world and opens what it held.'
+      el('div', 'dim', 'While an event is on, its enemies stand, what it holds cannot be claimed, and the houses of a city it holds are locked. Switching it off takes its enemies out of the world and opens what it held.'
         + (v.rows.some(function (r) { return r.apart; }) ? ' ' + v.rows.filter(function (r) { return r.apart; }).map(function (r) { return r.name; }).join(', ') + ' only goes on by its own switch.' : '')),
       v.rows.length ? K.table(['Event', 'Now', 'Enemies', 'Holds', 'Its people', ''], v.rows.map(function (r) {
         return [K.line(el('b', '', window.thornswoodTheme.title(r.name)), el('span', 'dim', r.about)), r.on ? el('span', 'ok', since(r)) : el('span', 'dim', 'Off'),
