@@ -117346,12 +117346,17 @@ function questItemBlocked(baseId) {
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
-    if (!st || !st.tradeLogCall) { sub.trades = { rows: [], error: 'The trade log is not running on this server.' }; return; }
+    if (!st || !st.tradeLogCall) {
+      sub.tradesFor = key;
+      sub.trades = { rows: [], error: 'The trade log is not running on this server.' };
+      return;
+    }
     sub.asking = true; sub.askedFor = key; sub.asked = Date.now();
     st.tradeLogCall({ byProfileId: sub.pid, q: text(p.q, 64), flagged: p.flagged === true, days: TRADE_DAYS.indexOf(p.days) >= 0 ? p.days : 1,
       kind: TRADE_KINDS.indexOf(p.kind) >= 0 ? p.kind : '', limit: 100 }, function (ok, result) {
       sub.asking = false;
-      if (JSON.stringify(sub.pick) !== key) { return; }
+      if (state.open[sub.actor] !== sub || JSON.stringify(sub.pick) !== key) { return; }
+      sub.tradesFor = key;
       sub.trades = ok && result && Array.isArray(result.rows) ? { rows: result.rows, more: !!result.more } : { rows: [], error: 'The trade log could not be read: ' + text(result, 160) };
       push(sub);
     });
@@ -117484,7 +117489,8 @@ function questItemBlocked(baseId) {
       return c ? { rows: c.staffRows() } : { rows: [], error: 'Contracts are not running on this server.' };
     },
     trades: function (sub) {
-      var ledger = g.__thornswoodLedger, rows = sub.askedFor === JSON.stringify(sub.pick) ? sub.trades : null;
+      // askedFor dates the last request. Only the completed search owns rows or an error (#10786).
+      var ledger = g.__thornswoodLedger, rows = sub.tradesFor === JSON.stringify(sub.pick) ? sub.trades : null;
       return Object.assign({ flag: ledger ? ledger.flagFrom() : 0 }, rows || { rows: null });
     },
     reports: function (sub) { return Object.assign({ detail: sub.detail || null }, sub.reports || { rows: null }); }
@@ -117502,7 +117508,7 @@ function questItemBlocked(baseId) {
     if (online().indexOf(sub.actor) < 0 || profileOf(sub.actor) !== sub.pid) { delete state.open[sub.actor]; return false; }
     if (mayOpen(sub.pid, sub.page)) { return true; }
     delete state.open[sub.actor];
-    send(sub.actor, { page: sub.page, pick: {}, data: { error: 'You may not open this page now.' }, said: null });
+    send(sub.actor, { page: sub.page, pick: sub.page === 'trades' ? sub.pick : {}, data: { error: 'You may not open this page now.' }, said: null });
     return false;
   }
   function push(sub, said) {
@@ -117647,9 +117653,10 @@ function questItemBlocked(baseId) {
     if (a.do === 'close') { delete state.open[actor]; return true; }
     if (a.do === 'open') {
       var page = own(PAGES, String(a.page)) ? String(a.page) : '';
-      if (!page || !mayOpen(pid, page)) { send(actor, { page: String(a.page).slice(0, 20), pick: {}, data: { error: 'You may not open this page now.' }, said: null }); return true; }
+      var pick = a.pick && typeof a.pick === 'object' && !Array.isArray(a.pick) ? a.pick : {};
+      if (!page || !mayOpen(pid, page)) { send(actor, { page: String(a.page).slice(0, 20), pick: page === 'trades' ? pick : {}, data: { error: 'You may not open this page now.' }, said: null }); return true; }
       if (!sub || sub.page !== page || sub.pid !== pid) { sub = state.open[actor] = { actor: actor, pid: pid, page: page, sent: '' }; }
-      sub.pick = a.pick && typeof a.pick === 'object' && !Array.isArray(a.pick) ? a.pick : {};
+      sub.pick = pick;
       sub.sent = '';
       if ((page === 'reports' || (page === 'online' && allows(pid, 'reports'))) && !sub.asked) { askReports(sub, 'view'); }
       if (page === 'trades') { askTrades(sub); }
