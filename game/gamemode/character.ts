@@ -3123,7 +3123,7 @@
     }
     // Something waits in the Inbox: say so once at login, in the corner.
     var notices = stateOf(actorId).notices;
-    if (Array.isArray(notices) && notices.length && typeof alertOne === 'function') {
+    if (Array.isArray(notices) && notices.length) {
       alertOne(actorId, notices.length === 1 ? 'A notice waits in your Inbox (Esc).' : notices.length + ' notices wait in your Inbox (Esc).', 'good', 8000);
     }
     return writeState(actorId, stateOf(actorId));
@@ -3213,7 +3213,7 @@
     }
     writeState(actorId, s, true);
     if (writeResults[actorId] !== true) { return false; }
-    if (typeof alertOne === 'function') { alertOne(actorId, 'A notice waits in your Inbox (Esc).', 'good', 8000); }
+    alertOne(actorId, 'A notice waits in your Inbox (Esc).', 'good', 8000);
     return true;
   }
 
