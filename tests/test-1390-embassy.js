@@ -305,6 +305,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
                        slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +
                        slice(gm, '  function keyBuilding(building) {', '\n  }\n') +
                        slice(gm, '  function isCopyBase(building) {', '\n  }\n');
+    // A building a world event holds is refused first (#9721); no event here.
+    const eventLockSrc = slice(gm, '  function eventLock(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
     const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
@@ -315,7 +317,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
                     slice(gm, '  function isStewardsClaim(building) {', '\n  }\n') +
                     slice(gm, '  function stewardsClaimIs(building) {', '\n  }\n');
     yes('B2 claim, evict, the door press and the line at the door are in the property block',
-        !!claimSrc && !!evictSrc && !!touchedSrc && !!lineSrc && !!ownSrc && !!dungeonSrc);
+        !!claimSrc && !!evictSrc && !!touchedSrc && !!lineSrc && !!ownSrc && !!dungeonSrc && !!eventLockSrc);
     function claimAt(building, held) {
       const told = [];
       const claims = {};
@@ -323,7 +325,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('g', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
         'giveDeed', 'plog', 'lapseDays', 'issueMaster', 'masterHandedLine',
         // A claim starts a week of upkeep (#4564): tests/test-4564-upkeep.js holds the rest.
-        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
+        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + dungeonSrc + '\n' + eventLockSrc + '\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
       const claim = fn({ __thornswoodEmbassy: E }, function () { return building; }, function () { return claims[building] || null; },
         function (b) { return b; }, { get: function () { return { name: 'Bjorn' }; } }, function () { return null; },
         claims, function () { return true; }, function () { }, function () { return true; }, function () { }, function () { return 14; },

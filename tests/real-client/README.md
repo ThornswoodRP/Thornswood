@@ -100,22 +100,20 @@ the run, the run fails and names it.
 
 ## Only when asked
 
-On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Install`, run once from
-`C:\Thornswood-Repo` as the person signed in, makes a task that looks every
-five minutes. A look starts a run only when somebody asked for one with
-`-Now`, since the game starts on One only after Patrick's tick for that run
-(his answer A on q-one-standing-rule, 21 Dec). Until 22 Dec it also started
-one by itself after each Dev release; with nothing asked, a look now stops
-without reading GitHub or writing a line. An asked-for run is made from the
-newest successful Dev Deployment's own commit, when no launcher or game is
-open, the PC is not on the lock screen and no run of its own is going;
-otherwise watch.log says why not and the next look tries again. The task
-runs the script from `worktrees\real-client-watcher`, which `-Install` makes
-and each look moves to origin/main first, so it never runs a stale copy from
-the shared clone. `-Uninstall` takes the task and that worktree off. To ask
-for a run, run
-`pwsh worktrees\real-client-watcher\scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
-from the clone and keep off the keyboard and mouse while it runs.
+On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Now` starts a run, and only
+that does: the game starts on One only after Patrick's tick for that run (his
+answer A on q-one-standing-rule, 21 Dec). The run is made from the newest
+successful Dev Deployment's own commit, when no launcher or game is open, the
+PC is not on the lock screen and no run of its own is going; otherwise it says
+which of these is not so and stops. From inside the Claude app, `-Now` makes a
+task with no times of its own and starts it, because a run has to be outside
+any app; the task runs the script from `worktrees\real-client-watcher`, put at
+origin/main first, and is taken off when the run ends. Until 26 Dec that task
+stayed on and looked every five minutes, opening a window each time (#10248).
+To ask for a run, run
+`pwsh scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
+from a worktree at origin/main and keep off the keyboard and mouse while it
+runs. `temp\real-client\watch.log` says how it went.
 
 ## How a step is written
 
@@ -161,7 +159,16 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"watch","what":"hit","ms":2500,"label":"..."}` | a measurement from the start of the step before (its click) for `ms` (2000 when not given): every blow of the character's the game reported (what it struck, the weapon, the arrow, whether it was a power, sneak or bash attack and whether it was blocked), and the health of the actor the last actor face step stood before, as this game holds it, before the click and at the end, written as a `{"t":"watch","what":"hit",...}` line. It passes either way. `blows.json` is the run for #9552 and #8592; the server's side of each blow is its line in the server log at that time. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
+| `{"do":"racemenu","what":"all","last":{"race":"Nord","sex":1},"shots":["Orc"]}` | every row of every tab of the open creation menu, for every race it lists and both sexes, changed the character when it was moved (#9531, `creation-options.json`). The rows are read off the menu itself. A slider that counts through parts or colours is put on each of them, one that shapes the face on one value, and a row that takes a colour gets one. The character's look is read before and after each: what the game holds, and RaceMenu's own save, the only place its extra shapes are. It writes `race`, `tab` and `option` lines, takes a picture of every tab for the races in `shots` and one for the others, ends on `last` with everything as it was left, and fails naming each row that changed nothing. It stops before the half hour after which the server gives the face step up, naming what it did not reach. |
+| `{"do":"racemenu","what":"name","name":"Menu Check"}` | the name box after Done is up and holds that name. |
+| `{"do":"look","as":"made"}` | the character's look is read and kept under that name. |
+| `{"do":"look","same":"made","label":"..."}` | the character looks as it did then; it fails naming each value that is not the same, and writes them all in a `{"t":"look",...}` line. |
+| `{"do":"look","what":"others","name":"...","count":8,"every":4000,"load":true}` | `count` pictures, `every` ms apart, of the character beside itself as everybody else sees it (the client's own `show-me` setting draws the character's form a second time from what the server sends), with the game's idle camera going round the two. With `load` RaceMenu's save of the character's face is then put on the copy and the pictures are taken again. The setting and the camera are put back after. |
+| `{"do":"look","what":"paints"}` | war paints the creation menu listed for the face, two of the race, one of the race with one everybody has, and as many as the menu lets on, are drawn on the character and then on the copy others see, two pictures each. A `{"t":"paints",...}` line is written before and after each, so a crash names the set that did it (#10411). Nothing is sent to the server, and the face's own tints go back on. |
 | `{"do":"end"}` | always; the runner closes the game. |
+
+A list may say `"minutes"` beside its steps, how long the game may take over
+them; the runner's own is 20.
 
 Any step may carry `"task": <issue>`, the test task it checks. A failing
 step of a task takes its `fail-<step>` screenshot and ends that task only:

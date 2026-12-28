@@ -110,6 +110,14 @@ the hold's guards too until one of them unlocks it, and anybody else has
 to pick the lock, which opens it for everybody. A cell has no latch on
 the inside. A cell no guard has turned is as the game ships it.
 
+Two cells have a second way out, a loose grate: one in Dragonsreach
+Dungeon and one in The Bulwark Jail. The grate locks and unlocks with its
+cell's gate, whichever of the two the guard turns (#10363).
+
+A locked cell has an Apprentice lock (#10364). Anybody who has bought Pick
+locks on the Unlocks tab opens it with a lockpick, or with Ondusi's
+Opening or Unhinging if they know the spell, from either side.
+
 Each hold's jail is read from the world: Dragonsreach Dungeon, Castle
 Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
 Jail, Morthal Jail, Dawnstar Jail, The Chill and The Bulwark Jail.
@@ -151,10 +159,15 @@ binds the person in front of them by putting on the Prisoner's Cuffs from
 their own pack, facing that person, in a place of that hold. Bound, they
 cannot fight, draw a weapon or take the cuffs off, and they still walk,
 talk, open doors and use menus. They stay bound through a logout, a
-restart and a death, until any guard of any hold frees them the same way;
-the pair goes back to that guard. Anybody else who puts the cuffs on is
-told only a hold's guards can. A guard who carries no pair is given one,
-at most once a real day. Nothing in the game moves a cuffed person into a
+restart and a death, until any guard of any hold looks at them and uses
+Take the cuffs off (Shift+X, or its key on Settings), which takes no pair.
+Anybody else who puts the cuffs on is told only a hold's guards can.
+
+Cuffs are a made thing (Patrick, 23 Dec 2026, #10365). A smith forges a
+pair from two iron ingots and a leather strip, novice Edgewright work, and
+a guard gets them from a smith: nobody is given a pair, on taking the
+office or later. Each use takes one pair, which is gone when the cuffs come
+off. Nothing in the game moves a cuffed person into a
 cell: one who will not walk in is a matter for the guards, in roleplay
 (Patrick, 21 Dec 2026, #9747).
 

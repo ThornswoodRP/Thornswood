@@ -78,9 +78,14 @@ const titled = (title) => rows().find((r) => r.title === title);
     const follow = (changes, headers) => ask('POST', '/api/inbox/follow', headers || bot, { changes });
     const ticket = (body) => ask('POST', '/api/ticket', bot, Object.assign({ key: KEY, by: 'Bjorn', discordId: '333333333333333333' }, body));
 
+    const cookieAt = String(Date.now());
+    const sig = crypto.createHmac('sha256', SECRET).update(ADMIN + '|Aela|' + cookieAt).digest('hex').slice(0, 32);
+    const staff = { cookie: 'twa=' + encodeURIComponent(ADMIN + '|Aela|' + cookieAt + '|' + sig), origin: site };
+
     console.log('A. a ticket:');
     await ticket({ kind: 'help', title: 'I need help: Bjorn', thread: THREAD });
-    const t = titled('I need help: Bjorn');
+    const inbox = await ask('GET', '/api/all', staff);
+    const t = inbox.body.inbox.find((item) => item.thread === THREAD);
     yes('its row is new and keeps its thread', t.state === 'new' && t.thread === THREAD);
     await ticket({ kind: 'help', title: 'no thread opened', thread: '' });
     yes('one with no thread says so', titled('no thread opened').thread === '');
@@ -89,7 +94,7 @@ const titled = (title) => rows().find((r) => r.title === title);
     let r = await follow([{ id: t.id, open: false }]);
     yes('its thread closing marks it done, and says why', r.status === 200 && r.body.changed === 1 &&
         row(t.id).state === 'closed' && /ticket closed/.test(row(t.id).closedHow));
-    r = await follow([{ thread: THREAD, open: true }]);
+    await follow([{ thread: THREAD, open: true }]);
     yes('opening the ticket again puts it back as new', row(t.id).state === 'new' && !row(t.id).closedHow && !row(t.id).closedAt);
     yes('  and no other row moved', row('ibug').state === 'new' && row('itaken').state === 'taken');
     await ticket({ kind: 'member', title: 'Took Member: Bjorn' });
@@ -102,9 +107,6 @@ const titled = (title) => rows().find((r) => r.title === title);
     yes('the issue closing marks it done', row('iproblem').state === 'closed' && /issue/.test(row('iproblem').closedHow));
 
     console.log('\nC. what staff press stands:');
-    const cookieAt = String(Date.now());
-    const sig = crypto.createHmac('sha256', SECRET).update(ADMIN + '|Aela|' + cookieAt).digest('hex').slice(0, 32);
-    const staff = { cookie: 'twa=' + encodeURIComponent(ADMIN + '|Aela|' + cookieAt + '|' + sig), origin: site };
     const act = (id, a) => ask('PUT', '/api/inbox', staff, { id, act: a });
     await act('iproblem', 'reopen');
     r = await follow([{ id: 'iproblem', issue: 4321, open: false }]);

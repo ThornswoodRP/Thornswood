@@ -128,6 +128,7 @@
     "staff-quests.ts",
     "thalmor-patrols.ts",
     "pets.ts",
+    "world-events.ts",
     "property-start.ts"
   ]
 }
