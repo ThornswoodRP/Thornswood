@@ -48,6 +48,12 @@
   asset is missing, the rollback stops and names it, and -FilesFrom points at
   a folder holding the right bytes, which are checked the same way.
 
+  THE LOCKED FILES (#4571, Ship-Rules.ps1 Test-ShipLocked) are read from the
+  channels' locked folders first and sent only to this channel's, never to the
+  open assets nor in a pack that is sent. The rollback stops, with nothing
+  sent, when one of them can be had from nowhere.
+  tests\test-4571-locked-rollback.ps1 runs whole rollbacks on a stand-in site.
+
   WHAT STAYS. The launcher, its version and minLauncher: a launcher never moves
   to a lower number, signed launchers refuse an update not signed by us, and
   the site refuses a join pass above the feed's launcherVersion, so taking the
@@ -366,6 +372,30 @@ function Put-Staged([string]$want, [scriptblock]$writeTo) {
 }
 function Get-WantedCount { $n = 0; foreach ($v in @($need.Values)) { $n += $v.Count }; return $n }
 
+# THE LOCKED FILES (#4571, Ship-Rules.ps1 Test-ShipLocked) are kept in the
+# channels' locked folders, so that is where one is looked for: this channel's,
+# then the other's, held to its sha256. $true once it is at $Dest; $false when
+# neither has it whole, with why in $script:lockedWhy.
+$script:lockedWhy = ''
+function Get-LockedCopy([string]$Sha, [string]$Dest) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Dest) | Out-Null
+    foreach ($ch in @($Channel, $(if ($Dev) { 'main' } else { 'dev' }))) {
+        $where = '/' + (Get-FeedStorePrefix $ch) + '/locked/' + $Sha
+        try { Get-FeedStoreLocked $ch $Sha $Dest -SiteDir $sd }
+        catch { $script:lockedWhy = "$where could not be fetched: " + $_.Exception.Message; continue }
+        if ((Get-BaselineFileSha $Dest) -eq $Sha) { return $true }
+        $script:lockedWhy = "$where is not the bytes its name says."
+        Remove-Item -LiteralPath $Dest -Force
+    }
+    return $false
+}
+# The entries of a record at a locked path, or all the others.
+function Get-RecordPart($map, [bool]$locked) {
+    $o = @{}
+    foreach ($k in @($map.Keys)) { if ((-not $k.StartsWith(':') -and (Test-ShipLocked $k)) -eq $locked) { $o[$k] = $map[$k] } }
+    return $o
+}
+
 foreach ($from in @($FilesFrom)) {
     if (-not $from -or -not (Test-Path -LiteralPath $from)) { continue }
     foreach ($e in @($need.Keys)) {
@@ -381,8 +411,19 @@ foreach ($from in @($FilesFrom)) {
     }
 }
 
+foreach ($e in @($need.Keys)) {
+    if (-not @($need[$e] | Where-Object { Test-ShipLocked $_ }).Count) { continue }
+    $sha = $e.Split(':')[1]
+    $one = Join-Path $WorkDir ('file-' + $sha)
+    if (-not (Get-LockedCopy $sha $one)) { continue }
+    Put-Staged $e { param($d) Copy-Item -LiteralPath $one -Destination $d -Force }
+    Remove-Item -LiteralPath $one -Force
+}
+
 # Since #1050 every file of a release is on the site by its own sha256, beside
-# its record, so a file only the installer ever had can be put back too.
+# its record, so a file only the installer ever had can be put back too. A
+# locked file of a release from before the locked folder is found here as well;
+# it is sent to the locked folder below, whatever it was found in.
 foreach ($ptr in @($tgt, $cur)) {
     foreach ($e in @($need.Keys)) {
         $sha = $e.Split(':')[1]
@@ -483,6 +524,10 @@ if ((Get-FeedTakenIds $idsTaken).Contains($Id)) {
 }
 $zipPath = Join-Path $WorkDir ("pack-$Id.zip")
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+# A pack goes to the open assets, so no locked file is in one that is sent
+# (#4571), as Publish-Update.ps1 packs. One that is not sent holds them all,
+# for Check-Secrets.
+$inPack = @($write | Where-Object { $packsGone -or -not (Test-ShipLocked $_) })
 $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
 try {
     # Removals first, the way Publish-Update puts them in the first part.
@@ -491,10 +536,10 @@ try {
         foreach ($d in $delete) { $w.WriteLine(($d -replace '\\', '/')) }
         $w.Dispose()
     }
-    foreach ($rel in $write) {
+    foreach ($rel in $inPack) {
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path (Join-Path $stage 'game') $rel), ('game/' + ($rel -replace '\\', '/')), 'Optimal')
     }
-    Add-SourceNoticeToZip $zip (Get-SourceNoticeEntries $clientRecord $write 'pack' $licences)
+    Add-SourceNoticeToZip $zip (Get-SourceNoticeEntries $clientRecord $inPack 'pack' $licences)
     foreach ($n in $profileFound) {
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path (Join-Path $stage 'profile') $n), "profile/$n", 'Optimal')
     }
@@ -515,11 +560,13 @@ if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $stage -Recurse -Force -Erro
 # without ':record:files', and every launcher takes the pack instead.
 $prefix = if ($Dev) { 'feed-dev' } else { 'feed' }
 foreach ($n in $profileFound) { $newMap[":golden:$n"] = Get-BaselineEntry (Join-Path (Join-Path $stage 'profile') $n) }
-$wantFiles = Get-RecordFileShas $newMap
+# The locked files (#4571) are asked for and sent apart, below: what follows
+# is the open folder, where none of them goes.
+$wantFiles = Get-RecordFileShas (Get-RecordPart $newMap $false)
 $present = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
 foreach ($pair in @(@($curMap, $cur), @($tgtMap, $tgt))) {
     if (-not $pair[0].ContainsKey($RecordFilesKey) -or ([string]$pair[1].url) -notmatch "/$prefix/assets/") { continue }
-    foreach ($h in @((Get-RecordFileShas $pair[0]).Keys)) { [void]$present.Add($h) }
+    foreach ($h in @((Get-RecordFileShas (Get-RecordPart $pair[0] $false)).Keys)) { [void]$present.Add($h) }
 }
 $staged = @{}
 foreach ($rel in $write) { $staged[([string]$newMap[$rel]).Split(':')[1]] = Join-Path (Join-Path $stage 'game') $rel }
@@ -545,6 +592,43 @@ foreach ($h in @($wantFiles.Keys)) {
     }
     if ($got) { $sendFiles += (Join-Path $fileDir $h) }
     else { $cannot += $h; $cannotWhy += $(if ($why) { $why } else { "no feed names a folder $h could be in" }) }
+}
+# The locked files of the new record: every one has to be in this channel's
+# locked folder, which is asked, since a record from before that folder says
+# only that its files were in the open one. A launcher can take one from
+# nowhere else, a pack included, so one that cannot be had stops the rollback.
+$wantLocked = Get-RecordFileShas (Get-RecordPart $newMap $true)
+$sendLocked = @()
+if ($wantLocked.Count) {
+    $haveArgs = @{ Dev = $Dev; Have = $true; Locked = $true }
+    if ($SiteDir) { $haveArgs['SiteDir'] = $SiteDir }
+    $why = ''
+    $lockedThere = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    try { foreach ($h in @(& (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @haveArgs)) { [void]$lockedThere.Add([string]$h) } }
+    catch { $why = 'What is in the locked folder could not be asked: ' + $_.Exception.Message }
+    $lockedCannot = @()
+    if (-not $why) {
+        foreach ($h in @($wantLocked.Keys)) {
+            if ($lockedThere.Contains($h)) { continue }
+            if ($staged.ContainsKey($h)) { $sendLocked += $staged[$h]; continue }
+            $to = Join-Path $fileDir $h
+            $got = Get-LockedCopy $h $to
+            foreach ($ptr in @($tgt, $cur)) {
+                if ($got) { break }
+                $u = Get-RecordFileUrl ([string]$ptr.url) $h
+                if (-not $u) { continue }
+                try { [void](Get-FeedAssetFile $u $h $to $sd $SiteUrl); $got = $true }
+                catch { $script:lockedWhy = $_.Exception.Message }
+            }
+            if ($got) { $sendLocked += $to } else { $lockedCannot += $h }
+        }
+        if ($lockedCannot.Count) { $why = ("{0} locked file(s) of {1} are in no folder of the site, so no launcher could take this rollback. The last: {2}" -f $lockedCannot.Count, $tgtId, $script:lockedWhy) }
+    }
+    if ($why) {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+        Die "$why Nothing was sent."
+    }
+    Say ("  {0} locked file(s) will be in the locked folder ({1} to send)" -f $wantLocked.Count, $sendLocked.Count) 'DarkGray'
 }
 $cannotSaid = $(if ($cannotWhy.Count) { ' The first: ' + $cannotWhy[0] + $(if ($cannotWhy.Count -gt 1) { (' (and {0} more)' -f ($cannotWhy.Count - 1)) } else { '' }) } else { '' })
 if ($cannot.Count -and $packsGone) {
@@ -608,6 +692,13 @@ $global:LASTEXITCODE = 0
 $why = ''
 try { & (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @sendArgs } catch { $why = $_.Exception.Message }
 if (-not $why -and $LASTEXITCODE -ne 0) { $why = "Remirror-Site-Feed.ps1 -Send exited $LASTEXITCODE" }
+if (-not $why -and $sendLocked.Count) {
+    $sendArgs['Send'] = @($sendLocked)
+    $sendArgs['Locked'] = $true
+    $global:LASTEXITCODE = 0
+    try { & (Join-Path $Here '..\deploy\Remirror-Site-Feed.ps1') @sendArgs } catch { $why = $_.Exception.Message }
+    if (-not $why -and $LASTEXITCODE -ne 0) { $why = "Remirror-Site-Feed.ps1 -Send -Locked exited $LASTEXITCODE" }
+}
 Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 if ($why) { Die ("The pack or its record did not reach the site, so version.json has not been touched: $why") }
 Say $(if ($packsGone) { '  the record and its files are on the site' } else { '  the pack and its record are on the site' }) 'Green'

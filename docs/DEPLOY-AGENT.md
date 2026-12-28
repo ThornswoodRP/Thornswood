@@ -22,7 +22,11 @@ It does two jobs with the same code:
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
   waiting behind it (#5190). The update check waits until no environment is
-  part way through one, so a restart never cuts an apply short.
+  part way through one, so a restart never cuts an apply short. A stop of
+  the service before a swap has touched anything ends that Deployment there,
+  and the next start says error on it. From then on the stop waits until the
+  new files run or the old ones are back, and the Deployment has its answer
+  (#10700).
 
 ## Contents
 
@@ -632,6 +636,13 @@ one drops it from the queue.
   names the first merge, and the agent holds it to the key alone (#9629).
   The merge release ignores the success of a queued ask, and never reads
   this draft.
+- Before putting up the build, the agent checks again that a branch under
+  `gh-readonly-queue/main/` points to the exact merge the queue asked for.
+  The draft targets that merge even when the build came from an earlier one.
+  If the queue let go of the merge, the Deployment ends `inactive` and the
+  box keeps the build. A 403 creating the draft stays in the log. It ends
+  the Deployment in error unless a fresh check confirms the merge left
+  the queue. No other upload error gets that exception (#10693).
 - Once the merge is on main, its release takes that build when the key is the
   same (Patrick's A on #7624, 27 Dec 2026). The release asks for main's
   build as ever, and `Build-Content -Server dev`, finding none kept for main,

@@ -179,6 +179,13 @@ WHAT IT PUTS IN THE PLUGIN
      does not carry is added, one it carries is changed, one of another type
      stops the build, and so does a script the quest does not have.
 
+  7b. The scripts the policy takes off a mod quest (questScriptsOff, #8189),
+     each the winning record without that one script. Playable Rieklings'
+     two race controller quests name RieklingRaceController, which the mod
+     does not ship, so the server said on every load that it was not found.
+     Every other script on the quest, and every other field, stays as it is.
+     A quest that no longer names the script stops the build.
+
   8. The recipes game/data/recipes.json moved to their trade's bench
      (movedFrom on a row, TRADE_BENCHES in scripts/dev/Build-RecipeTable.ps1,
      #3120): each is the winning record with only its bench keyword (BNAM)
@@ -3786,6 +3793,9 @@ def build(data_dir, tables_dir=None):
         qprop_rows.append({'quest': desc_of(gid, canon), 'edid': edid, 'script': row['script'],
                            'winner': plugins[e.pi].name,
                            'set': {p['name']: p['value'] for p in row['properties']}})
+    # 7b. The scripts taken off mod quests (#8189).
+    scripts_off = scripts_off_entries(policy, plugins, win,
+                                      stopped_here | {plugins[e.pi].gid(e.fid) for e, _ in qprops})
 
     # 3. The town gates (#2484), each the winning record, unlocked.
     gates = []
@@ -4451,7 +4461,7 @@ def build(data_dir, tables_dir=None):
     # (Build-Recost.py lists those under notCopied instead).
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
-                  for e in placed_overrides + qentries + [e for e, _ in qprops] +
+                  for e in placed_overrides + qentries + [e for e, _ in qprops + scripts_off] +
                   [e for e, _, _ in hold_locs] + summons + frost_slows + [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
@@ -4724,6 +4734,12 @@ def build(data_dir, tables_dir=None):
             pairs = set_properties(copy_record(src, e, rn, strings, what), row, what)
             out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(pairs), e))
+        for e, row in scripts_off:
+            src = plugins[e.pi]
+            what = '%s QUST 0x%08X' % (src.name, e.fid)
+            pairs = without_script(copy_record(src, e, rn, strings, what), row['script'], what)
+            out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(pairs), e))
         # A recipe re-costed, moved, freed of its perks, hidden and given its
         # charcoal and handle is one record carrying all five.
         cobjs = collections.OrderedDict()
@@ -4827,6 +4843,7 @@ def build(data_dir, tables_dir=None):
                    'placeLocations': len(hold_locs), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
+                   'questScriptsOff': len(scripts_off),
                    'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
                    'recipesFueledInGame': len(fueled_in_game),
                    **{name: len(rows) for name, rows in authored_summary.items()}},
@@ -4871,6 +4888,9 @@ def build(data_dir, tables_dir=None):
         # The mod quests whose script properties are set here (#3101), each
         # with the plugin whose record it is a copy of.
         'questScriptProperties': qprop_rows,
+        # The mod quests a script is taken off here (#8189).
+        'questScriptsOff': [{'quest': desc_of(plugins[e.pi].gid(e.fid), canon), 'edid': row['edid'],
+                             'script': row['script'], 'winner': plugins[e.pi].name} for e, row in scripts_off],
         # The places given a hold (#2551): each location's parent before and
         # after, and each room's location.
         'placeHolds': {'locations': [row for _, _, row in hold_locs],
@@ -5563,6 +5583,55 @@ def set_properties(pairs, row, what):
     return [(t, body if t == b'VMAD' else b) for t, b in pairs]
 
 
+def without_script(pairs, script, what):
+    """The quest with the one named script off its own list (#8189). Every
+    other byte of it is the winning record's own."""
+    tree, off = quest_script(pairs, script, what)
+    tree['scripts'] = [s for s in tree['scripts'] if s is not off]
+    body = vmad_write(tree)
+    return [(t, body if t == b'VMAD' else b) for t, b in pairs]
+
+
+def scripts_off_entries(policy, plugins, win, taken):
+    """(winning entry, row) for every quest the policy takes a script off
+    (questScriptsOff, #8189), each checked to be the mod quest the policy
+    names, still naming that script, and changed by no other step (taken)."""
+    out, seen = [], set(taken)
+    for row in (policy.get('questScriptsOff') or {}).get('quests', []):
+        gid = ref_key(row['quest'])
+        e = win.get((b'QUST', gid))
+        if gid[0] in VANILLA or e is None or e.flags & DELETED:
+            raise SystemExit('STOP. the policy takes a script off %s as a mod quest, and no mod has it. '
+                             'Nothing was written.' % row['quest'])
+        edid = edid_of(plugins, e)
+        if edid != row['edid']:
+            raise SystemExit('STOP. the policy takes a script off %s as %s, and it is %s. '
+                             'Nothing was written.' % (row['quest'], row['edid'], edid))
+        if gid in seen:
+            raise SystemExit('STOP. the policy takes a script off %s and changes that quest another way too, or '
+                             'names it twice. Decide which. Nothing was written.' % row['quest'])
+        seen.add(gid)
+        quest_script(subrecords(plugins[e.pi].data(e)), row['script'], '%s %s' % (row['quest'], edid))
+        out.append((e, row))
+    return out
+
+
+def scripts_off_verify(policy, source_win, win, last, copied):
+    """What of the finished plugin is not each of those quests with only its
+    script gone. copied(entry) gives a quest's own fields in the last
+    plugin's numbering."""
+    fails = []
+    for row in (policy.get('questScriptsOff') or {}).get('quests', []):
+        key = (b'QUST', ref_key(row['quest']))
+        before, after = source_win.get(key), win.get(key)
+        if (before is None or after is None or after.pi != last.index or
+                after.flags != before.flags & ~COMPRESSED or
+                subrecords(last.data(after)) != without_script(copied(before), row['script'], row['quest'])):
+            fails.append('quest %s %s is not its own record with only %s gone'
+                         % (row['quest'], row['edid'], row['script']))
+    return fails
+
+
 def grup(label, gtype, body):
     return b'GRUP' + struct.pack('<I', 24 + len(body)) + label + struct.pack('<iHHI', gtype, 0, 0, 0) + body
 
@@ -6063,6 +6132,8 @@ def verify(data_dir, plugin_bytes, manifest):
             if p is None or p['type'] != PROPERTY_TYPES.get(prop['type']) or \
                     p['value'] != property_bytes(prop, what):
                 fails.append('%s does not set %s to %r' % (what, prop['name'], prop['value']))
+    fails.extend(scripts_off_verify(policy, source_win, win, last, lambda e: copy_record(
+        plugins[e.pi], e, rn, lambda src, kind: string_table(data_dir, src.name, kind), 'questScriptsOff')))
     for desc in manifest.get('gatesUnlocked', []):
         e = win.get((b'REFR', ref_key(desc)))
         tags = [t for t, _ in subrecords(plugins[e.pi].data(e))] if e else []
@@ -6316,6 +6387,8 @@ def main():
               % c.get('holdOnlyOff', 0))
         print('  ok    %d mod quests carry the script properties the policy sets'
               % c.get('questScriptProperties', 0))
+        print('  ok    %d mod quests are without the script the policy takes off them (#8189)'
+              % c.get('questScriptsOff', 0))
         return 0
 
     committed = {m.lower() for m in json.load(open(MANIFEST, encoding='utf-8'))['masters']} \
@@ -6359,6 +6432,8 @@ def main():
     for row in manifest['questScriptProperties']:
         print('  %s (%s, from %s): %s' % (row['quest'], row['edid'], row['winner'],
                                          ', '.join('%s %s' % (k, json.dumps(v)) for k, v in row['set'].items())))
+    for row in manifest['questScriptsOff']:
+        print('  %s (%s, from %s): without %s' % (row['quest'], row['edid'], row['winner'], row['script']))
     for row in manifest['notCopiedFrom']['takenFromBelow']:
         print('  never copied from: %s' % row)
     for row in manifest['notCopiedFrom']['carried']:

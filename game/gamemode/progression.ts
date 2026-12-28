@@ -533,6 +533,14 @@
     study: { perSpell: 5, perRank: 10 },
 
     /*
+      WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
+      Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
+      still, how long nobody can hold them again, how long an enemy's spell
+      holds a person, and how long any spell holds a boss.
+    */
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 },
+
+    /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
       package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
       multiplier is 1 until staff set one on the XP tab of the Esc menu,

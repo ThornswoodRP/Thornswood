@@ -14,7 +14,7 @@
   K.staffPage('down', function (d, me) {
     var all = d.people || [], people = all.filter(function (p) { return K.fits(me.at.find, [p.name, p.pid, p.where, p.by]); });
     function buttons(p) {
-      if (p.self) return el('span', 'faint', 'you: another staff member settles it');
+      if (p.self) return el('span', 'faint', 'You: another staff member settles it');
       return [
         K.press('TP to them', function () { net('/goto #' + p.pid); }),
         p.held ? K.press('Let the clock run', function () { net('/downstaff run ' + p.pid); }) : K.press('Hold the clock', function () { net('/downstaff hold ' + p.pid); }),
@@ -27,8 +27,8 @@
         K.tabOf('staff-down') ? K.press('Change on Rules, Death', function () { K.choose('staff-down'); }) : null),
       K.heading('Down now, ' + all.length),
       people.length ? K.table(['Who', 'Number', 'Where', 'Put down by', 'Wakes in', {end: true, words: ''}], people.map(function (p) {
-        return [p.name, el('span', 'dim', p.pid), p.where, p.by && p.by !== 'the world' ? p.by : el('span', 'faint', 'the world'),
-          p.held ? el('span', 'ok', 'held at ' + K.clock(p.left) + (p.heldBy ? ' by ' + p.heldBy : '')) : K.left(p.until, 'waking'), buttons(p)];
+        return [p.name, el('span', 'dim', p.pid), p.where, p.by && p.by !== 'the world' ? p.by : el('span', 'faint', 'The world'),
+          p.held ? el('span', 'ok', 'Held at ' + K.clock(p.left) + (p.heldBy ? ' by ' + p.heldBy : '')) : K.left(p.until, 'Waking'), buttons(p)];
       })) : K.none(all.length ? 'Nobody by that' : 'Nobody is down'));
   });
 
@@ -46,7 +46,7 @@
     }
     box.onkeydown = function (ev) { if (ev.key === 'Enter') save(); };
     K.show(K.line(null, K.press('Save', save, 'primary')),
-      K.beside([K.heading('Going down'), K.table(['', '', '', {end: true}], [['Down before waking', box, el('span', 'dim', 'minutes:seconds'), el('span', 'mk live', 'Live')]])], []));
+      K.beside([K.heading('Going down'), K.table(['', '', '', {end: true}], [['Down before waking', box, el('span', 'dim', 'Minutes:seconds'), el('span', 'mk live', 'Live')]])], []));
   }
   K.page({name: 'down', tools: {down: clockView}, left: function () { typed = null; }});
 })();

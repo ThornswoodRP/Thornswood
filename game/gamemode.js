@@ -10578,12 +10578,14 @@ function say(actorId, text) {
   try { http = require('http'); } catch (e) { return; }
   var body = JSON.stringify({ profileId: pid, text: text });
   var req = http.request({
-    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', timeout: 2000,
+    // Like a command reply, this line is sent once, even after a long
+    // server turn. Keep it off the positions connection (#10713).
+    host: '127.0.0.1', port: voicePort(), path: '/say', method: 'POST', agent: false,
     headers: { 'content-type': 'application/json',
                'content-length': Buffer.byteLength(body) }
   }, function () { });
-  req.on('error', function () { });
-  req.on('timeout', function () { req.destroy(); });
+  req.on('error', function (e) { log('relay write failed', '/say', e.code || 'error'); });
+  req.setTimeout(2000, function () { req.destroy(); });
   req.end(body);
 }
 
@@ -12862,9 +12864,9 @@ function alertScript() {
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
     '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
-    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
-    '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
-    '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
+    '      "b.style.cssText=\'display:inline-block;padding:calc(16 * var(--hud,1px)) calc(30 * var(--hud,1px));" +',
+    '        "max-width:62%;background:\'+(window.thornswoodTheme?thornswoodTheme.GREEN.bg2:\'#14281f\')+\';border:calc(2 * var(--hud,1px)) solid " + tone + ";border-radius:calc(10 * var(--hud,1px));" +',
+    '        "color:#efe6d6;font-size:calc(28 * var(--hud,1px));line-height:1.35;letter-spacing:.03em;" +',
     '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
     '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
@@ -29994,6 +29996,14 @@ log('gamemode loaded:',
     study: { perSpell: 5, perRank: 10 },
 
     /*
+      WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
+      Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
+      still, how long nobody can hold them again, how long an enemy's spell
+      holds a person, and how long any spell holds a boss.
+    */
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 },
+
+    /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
       package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
       multiplier is 1 until staff set one on the XP tab of the Esc menu,
@@ -32271,7 +32281,12 @@ log('gamemode loaded:',
   docs/systems/temperature.md and docs/systems/classes/farmer.md.
   Four seasons, 7 real days each, one for the whole province. The first
   time this server counts one, that moment is spring. The count is kept
-  in private/season.json so a restart does not start spring over.
+  in private/season.json so a restart does not start spring over. When
+  staff pick a season on Time and weather, the new count runs from that
+  moment on, and the time before it keeps the season it had: the count
+  in force until then is kept with the moment it stopped (earlier), so a
+  crop's growth and a chest's winter days are never read again against
+  the new count (#10646).
 
   A season shifts an outdoor target. Indoors ignores it. Spring 0,
   summer 4 warmer, autumn 2 colder, winter 6 colder. That shift is
@@ -32451,7 +32466,7 @@ log('gamemode loaded:',
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
+    return { epoch: now, earlier: [], rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
   }
 
   /* How many degrees winter takes off outdoors. Staff set it on Time and weather. */
@@ -32479,7 +32494,11 @@ log('gamemode loaded:',
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
+    var earlier = (Array.isArray(raw.earlier) ? raw.earlier : []).filter(function (e) {
+      return e && Number.isSafeInteger(e.until) && e.until > 0 && Number.isSafeInteger(e.epoch) && e.epoch > 0;
+    }).map(function (e) { return { until: e.until, epoch: e.epoch }; })
+      .sort(function (a, b) { return a.until - b.until; });
+    return { epoch: epoch, earlier: earlier, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
       winterCold: validCold(raw.winterCold) ? raw.winterCold : -SHIFT.winter };
   }
 
@@ -32492,7 +32511,7 @@ log('gamemode loaded:',
         var row = state.rolls[k];
         rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, earlier: state.earlier, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
@@ -32501,19 +32520,36 @@ log('gamemode loaded:',
   var state = g.__thornswoodSeasonState;
   // A state carried over a reload from before staff could set it.
   if (!validCold(state.winterCold)) { state.winterCold = -SHIFT.winter; }
+  if (!Array.isArray(state.earlier)) { state.earlier = []; }
   // A new server writes its year at once. One whose file did not read keeps
   // it as it is until something rolls (#4529): storeWrite sets it aside then.
   if (!require('fs').existsSync(seasonPath())) { saveState(); }
 
 
+  /* The count in force at t: an earlier one until the moment staff changed
+     it, then the one after (#10646). */
+  function epochAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].epoch; }
+    }
+    return state.epoch;
+  }
+  /* When the count in force at t stops, or Infinity for the one now. */
+  function countEndsAt(t) {
+    for (var i = 0; i < state.earlier.length; i++) {
+      if (t < state.earlier[i].until) { return state.earlier[i].until; }
+    }
+    return Infinity;
+  }
+
   function seasonIndex(t) {
-    var elapsed = t - state.epoch;
+    var elapsed = t - epochAt(t);
     if (elapsed < 0) { return 0; }
     return Math.floor(elapsed / WEEK);
   }
 
   function seasonName(t) {
-    if (t < state.epoch) { return 'spring'; }
+    if (t < epochAt(t)) { return 'spring'; }
     return SEASONS[seasonIndex(t) % 4];
   }
 
@@ -32533,15 +32569,16 @@ log('gamemode loaded:',
     var guard = 0;
     while (t < to && guard < 80) {
       guard++;
-      var name, next;
-      if (t < state.epoch) {
+      var name, next, epoch = epochAt(t), stops = countEndsAt(t);
+      if (t < epoch) {
         name = 'spring';
-        next = state.epoch;
+        next = epoch;
       } else {
-        var idx = Math.floor((t - state.epoch) / WEEK);
+        var idx = Math.floor((t - epoch) / WEEK);
         name = SEASONS[idx % 4];
-        next = state.epoch + (idx + 1) * WEEK;
+        next = epoch + (idx + 1) * WEEK;
       }
+      if (stops < next) { next = stops; }
       var end = next < to ? next : to;
       if (end <= t) { t += 1; continue; }
       if (allows(rank, name)) { total += end - t; }
@@ -33028,9 +33065,20 @@ log('gamemode loaded:',
     high: HIGH,
     skyAdjust: skyAdjust,
     loading: loading,
+    // The count for all time, as a new server's first start sets it: a
+    // harness sets a year with it. Staff turn the season with turnTo.
     setEpoch: function (ms) {
-      var before=state.epoch;state.epoch=Number(ms)||Date.now();
-      if(!saveState()){state.epoch=before;return false;}return true;
+      var before=state.epoch,earlier=state.earlier;state.epoch=Number(ms)||Date.now();state.earlier=[];
+      if(!saveState()){state.epoch=before;state.earlier=earlier;return false;}return true;
+    },
+    // Staff pick a season on Time and weather: ms is the new count, from
+    // now on. The count until now is kept with the moment it stopped, so
+    // the time before keeps the season it had (#10646).
+    turnTo: function (ms) {
+      var before=state.epoch,now=Date.now(),next=Number(ms)||now;
+      if(next===before)return true;
+      state.earlier.push({until:now,epoch:before});state.epoch=next;
+      if(!saveState()){state.earlier.pop();state.epoch=before;return false;}return true;
     },
     skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
     staffWeather:staffWeather,
@@ -33040,8 +33088,8 @@ log('gamemode loaded:',
     // When the season at t gives way to the next one. Time before the first
     // count is spring, and that spring runs a whole week from the count.
     turnsAt: function (t) {
-      var idx = t < state.epoch ? 0 : seasonIndex(t);
-      return state.epoch + (idx + 1) * WEEK;
+      var epoch = epochAt(t), idx = t < epoch ? 0 : seasonIndex(t), next = epoch + (idx + 1) * WEEK, stops = countEndsAt(t);
+      return stops < next ? stops : next;
     }
   };
   /*
@@ -55178,6 +55226,37 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return waysBack[lower(doorDesc)] || 0;
   }
 
+  /* A door that is a way out of a tiered place only, from the same table. */
+  function onlyOut(doorDesc) {
+    return ((loot() || {}).TIER_PLACES || []).some(function (p) {
+      return Object.keys(p.waysOut || {}).some(function (d) { return lower(d) === lower(doorDesc); });
+    });
+  }
+
+  /*
+    Where staff who go to a dungeon stand: outside, in front of its door, at
+    the spot the game puts whoever walks out of it (teleport.ts, doorAt).
+    rooms is every room of it. Of several ways in, one in Skyrim or on
+    Solstheim comes first, then one in another open world, then one in the
+    building before it, and in each of those a door that asks for a tier.
+    null when no door of it can be stood at.
+  */
+  function frontOf(rooms) {
+    var look = g.__thornswoodLookups, p = prop(), best = null;
+    if (!look || !look.doorAt) return null;
+    Object.keys(rooms).sort().forEach(function (room) {
+      doorsIntoCell(room).forEach(function (door) {
+        if (p && p.wayOut && p.wayOut(door) || onlyOut(door)) return;
+        var at = look.doorAt(door);
+        if (!at || at.none || rooms[lower(at.desc)]) return;
+        var far = !WORLDSPACES.has(at.desc) ? 4 : ownWorldOf(at.desc) && lower(at.desc) !== '800:dragonborn.esm' ? 2 : 0;
+        var turn = far + (wayInOf(door) ? 0 : 1);
+        if (!best || turn < best.turn) best = { turn: turn, spot: { desc: at.desc, pos: at.pos, rot: at.rot } };
+      });
+    });
+    return best && best.spot;
+  }
+
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
@@ -55789,7 +55868,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
@@ -78077,12 +78156,15 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     try { http = require('http'); } catch (e) { return; }
     var body = JSON.stringify(payload);
     var req = http.request({
-      host: '127.0.0.1', port: VOICE_PORT, path: path, method: 'POST', timeout: 2000,
+      // A command can hold this turn past the relay's idle limit. Node
+      // can still offer a closed positions socket until the turn ends
+      // (#10713). Start the timeout on connect and never replay a POST.
+      host: '127.0.0.1', port: VOICE_PORT, path: path, method: 'POST', agent: false,
       headers: { 'content-type': 'application/json',
                  'content-length': Buffer.byteLength(body) }
     }, function () { });
-    req.on('error', function () { });
-    req.on('timeout', function () { req.destroy(); });
+    req.on('error', function (e) { log('relay write failed', path, e.code || 'error'); });
+    req.setTimeout(2000, function () { req.destroy(); });
     req.end(body);
   }
 
@@ -82637,10 +82719,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   who caused it, which of the five, seconds, the spell,
                   enchantment or weapon). A handler changes the seconds by
                   writing the target's spellHoldSeconds; what it answers is
-                  not read. Nothing here hears it.
+                  not read. mp.onSpellHold is in the spell holds block.
     onWardHit     A spell came at somebody holding a ward (fork WardHitEvent,
                   #10535): (holder, caster, spell, how much was stopped, how
-                  much is left). It cannot refuse; nothing here hears it.
+                  much is left). It cannot refuse; mp.onWardHit is in the
+                  spell holds block.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -96351,11 +96434,12 @@ module.exports = {
     needs bars bottom left, the voice mark top right.
   */
   function hudScript() {
-    var CSS = 'position:fixed;left:18px;top:40%;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:20px;' +
+    // --hud is the page's pixel for what lies on the world: larger on a larger screen (thornswood-scale.js).
+    var CSS = 'position:fixed;left:calc(18 * var(--hud,1px));top:40%;z-index:2147483500;' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(20 * var(--hud,1px));' +
               'letter-spacing:.04em;color:#e0a98f;' +
               'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-              'border-radius:10px;padding:9px 16px 11px;' +
+              'border-radius:calc(10 * var(--hud,1px));padding:calc(9 * var(--hud,1px)) calc(16 * var(--hud,1px)) calc(11 * var(--hud,1px));' +
               'text-shadow:0 2px 4px rgba(0,0,0,.95)';
     return [
       '(function(){',
@@ -107323,6 +107407,14 @@ module.exports = {
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
                  set: function (v) { T.study.perRank = v; } });
     }
+    [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
+     ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
+     ['freezeBoss', 'A boss is held still for at most', 10]].forEach(function (row) {
+      if (!T.magic || typeof T.magic[row[0]] !== 'number') { return; }
+      out.push({ key: 'magic.' + row[0], label: row[1], group: 'Spells that hold somebody', unit: 'seconds',
+                 min: 0, max: row[2], step: 0.5, integer: false, def: T.magic[row[0]],
+                 set: function (v) { T.magic[row[0]] = v; } });
+    });
     return out;
   }
 
@@ -117464,6 +117556,16 @@ function questItemBlocked(baseId) {
     return {revision:settings&&settings.revision,editable:!!(settings&&settings.editable),group:group,query:query[1],offset:offset,total:matches.length,size:size,
       rows:matches.slice(offset,offset+size).map(r=>r.dungeon?r:Object.assign({},r,{alive:live.has(r.key)?live.get(r.key):null,setting:byKey.get(r.key)||null}))};
   }
+  /* Whether a fault stopped every run of a dungeon staff built, so it lets nobody in (dungeons.ts). */
+  function faulted(r){
+    var dungeons=g.__thornswoodDungeons,place=g.__thornswoodDungeonRest.placeFor(r.key),states=[];
+    if(!place)return dungeons.staffPopulationRows().some(d=>d.id===r.key&&d.status==='faulted');
+    Object.keys(place.rooms).forEach(function(room){
+      var s=dungeons.entryState(room);
+      if(s&&s.offered.length)states=states.concat(s.copies?s.offered.map(t=>(s.runs[t]||{}).status):[s.status]);
+    });
+    return states.length>0&&states.every(s=>s==='faulted');
+  }
   /* The dungeons people walk into, a page at a time (dungeon-rest.ts): which are open, which cool down, and who is inside. */
   function dungeonRows(query){
     var rest=g.__thornswoodDungeonRest,all=rest&&rest.staffRows?rest.staffRows():null;
@@ -117473,8 +117575,23 @@ function questItemBlocked(baseId) {
     var matches=rows.filter(r=>!q||(r.name+' '+r.hold+' tier '+r.tiers.join(' tier ')).toLowerCase().includes(q));
     var offset=Math.min(query?query[1]:0,Math.max(0,Math.floor((matches.length-1)/size)*size)),tiers={};
     rows.forEach(r=>{r.tiers.forEach(t=>{tiers[t]=(tiers[t]||0)+1;});});
-    return Object.assign({},all,{rows:matches.slice(offset,offset+size),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
+    var shown=matches.slice(offset,offset+size).map(r=>r.built?Object.assign({},r,{fault:faulted(r)}):r);
+    return Object.assign({},all,{rows:shown,people:all.rows.reduce((n,r)=>n+r.inside,0),query:query?query[0]:'',offset:offset,total:matches.length,places:rows.length,size:size,tiers:tiers});
   }
+  /*
+    Where the Teleport button beside a dungeon puts staff: outside, in front of
+    its door (dungeon-entry.ts), or in it where the staff built one in rooms
+    that are no dungeon of their own (dungeons.ts). null for no such spot.
+  */
+  var fronts=Object.create(null);
+  function frontOf(key){
+    if(key in fronts)return fronts[key];
+    var rest=g.__thornswoodDungeonRest,entry=g.__thornswoodDungeonEntry,place=rest&&rest.placeFor?rest.placeFor(key):null;
+    if(!place&&g.__thornswoodDungeons)return g.__thornswoodDungeons.staffPopulationDestination(key);
+    if(!place||place.key!==key||place.plain||!entry||!entry.frontOf)return null;
+    return fronts[key]=entry.frontOf(place.rooms);
+  }
+  function maySend(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'movement','staff'):true;}
   function describe(pid,tab,said,select,offset){
     var season=g.__thornswoodSeason,now=Date.now(),r={at:++stamp,profile:pid,tab:tab,server:realm(),said:said&&said.no||said||'',ok:!(said&&said.no),allowed:permit(pid,'staff',tab),admin:permit(pid,'admin',tab)};
     if(!r.allowed)return r;
@@ -117488,8 +117605,11 @@ function questItemBlocked(baseId) {
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
     }
-    if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
-    if(tab==='dungeons')r.dungeons=dungeonRows(select);
+    if(tab==='spawns'){r.spawns=spawnRows(select);r.canGo=maySend(pid);}
+    if(tab==='dungeons'){
+      r.dungeons=dungeonRows(select);
+      if(r.dungeons&&maySend(pid))r.dungeons.rows.forEach(function(row){row.go=!!frontOf(row.key);});
+    }
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
     // World events (#9721): each event, on or off, what stands and what it locks.
@@ -117615,7 +117735,7 @@ function questItemBlocked(baseId) {
     var season=g.__thornswoodSeason,staff=g.__thornswoodStaff,not=[],did=0,index=['spring','summer','autumn','winter'].indexOf(ask.season);
     function part(words,ok,what,why){if(ok){did++;staff.record(what,pid,name(actor),0,'',why,0,{from:'game',realm:realm()});}else not.push(words);}
     if(ask.rate!==undefined)part('the clock',Number.isInteger(ask.rate)&&setClock(ask.clock,'rate',ask.rate),'gameclock','rate '+ask.rate);
-    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.setEpoch(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
+    if(ask.season!==undefined)part('the season',!!season&&index>=0&&ask.epoch===season.epoch()&&season.turnTo(Date.now()-index*season.WEEK)===true,'season',String(ask.season));
     if(ask.winterCold!==undefined)part('the winter cold',!!season&&season.setWinterCold(ask.winterCold),'season','winter '+ask.winterCold+' degrees colder');
     var weather=season?season.staffWeatherView():null,revision=ask.weather;
     if(ask.sky!==undefined&&(!Array.isArray(ask.sky)||ask.sky.length>10||!ask.sky.every(Array.isArray)))return {no:'That weather could not be read.'};
@@ -117698,11 +117818,20 @@ function questItemBlocked(baseId) {
         var key=JSON.parse(parts.slice(3).join(' '));
         if(typeof key!=='string'||!staff.goToHabitat||!staff.goToHabitat(cmd,pid,actor,key))said={no:'You cannot go there now.'};
         else said='You are there.';
-      }else if(tab==='dungeons'&&(action==='cooldown'||action==='open')){
-        var place=sent(3),rests=g.__thornswoodDungeonRest;
-        if(!permit(pid,'admin',tab))said={no:'Only an admin may open a dungeon or start its cooldown.'};
-        else if(typeof place!=='string'||!rests||!rests.staffTurn)said={no:'That dungeon cannot be changed.'};
-        else{try{var turned=rests.staffTurn(place,action==='open');staff.record('dungeonrest',pid,name(actor),0,'',action+' '+turned+' '+place,0,{from:'game',realm:realm()});said=turned+(action==='open'?' is open.':' is on its cooldown.');}catch(error){said={no:String(error.message||error).slice(0,200)};}}
+      }else if(tab==='dungeons'&&action==='goto'){
+        var door=sent(3),front=typeof door==='string'?frontOf(door):null,known=front&&g.__thornswoodDungeonRest.staffRows().rows.filter(r=>r.key===door)[0];
+        if(!known)said={no:'That dungeon has no door to stand at.'};
+        else if(!staff.goToSpot||!staff.goToSpot(cmd,pid,actor,front,known.name||'the dungeon'))said={no:'You cannot go there now.'};
+        else said='You are '+(g.__thornswoodDungeonRest.placeFor(door)?'outside ':'in ')+(known.name||'the dungeon')+'.';
+      }else if(tab==='dungeons'&&['open','cooldown','shut','openall','closeall','shutall','reopenall'].includes(action)){
+        var place=sent(3),rests=g.__thornswoodDungeonRest,every=action.endsWith('all');
+        if(!permit(pid,'admin',tab))said={no:'Only an admin may open or close a dungeon.'};
+        else if(typeof place!=='string'||!rests)said={no:'That dungeon cannot be changed.'};
+        else{try{
+          var turned=action==='shutall'||action==='reopenall'?rests.staffShutAll(action==='shutall'):every?rests.staffAll(action==='openall'):action==='shut'?rests.staffShut(place):rests.staffTurn(place,action==='open');
+          staff.record('dungeonrest',pid,name(actor),0,'',action+' '+(every?'':turned+' '+place),0,{from:'game',realm:realm()});
+          said=every?turned:turned+(action==='open'?' is open.':action==='shut'?' is shut down.':' is on its cooldown.');
+        }catch(error){said={no:String(error.message||error).slice(0,200)};}}
       }else if(tab==='patrols'&&action==='save'){
         if(!permit(pid,'admin',tab))said={no:'Only an authorized admin may change patrol settings.'};
         else{
@@ -118778,6 +118907,297 @@ mp.onEffectPlacedActor = guard('onEffectPlacedActor', function (actorId, casterI
 mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   globalThis.__thornswoodSummons.banish(actorId, casterId);
 });
+/*
+  WHAT CALM, FEAR, FRENZY AND PARALYZE DO, AND FOR HOW LONG (#10534), AND
+  WHAT A BROKEN WARD DOES TO WHOEVER HELD IT (#10535).
+
+  The engine lands these spells and keeps what holds somebody
+  (skymp5-server/cpp/server_guest_lib/SpellHolds.h in the fork). Before one
+  takes hold it asks here (mp.onSpellHold), and this block answers how long
+  it lasts, 0 for not at all. The numbers are TUNING.magic in the progression
+  block, and staff change them on the XP tab of the server menu.
+
+  Patrick's answers, 27 Dec 2026:
+  - PEOPLE HELD STILL: 3 seconds, then nobody can hold them still again for
+    30. A spell of an enemy's holds a person 2 seconds.
+  - PEOPLE AND THE MIND: calm, fear and frenzy change nothing a person does.
+    They read how it feels, for as long as the spell lasts, and how they act
+    on it is theirs. Turn Undead does nothing to a person, whatever they are
+    (docs/systems/professions/mage/restoration.md).
+  - BOSSES, and giants, mammoths and dragons: held still for a second, which
+    stops their swing. Calm, fear and frenzy fail on them, and whoever cast it
+    is told.
+  - Every other enemy: whatever the spell says.
+
+  - WARDS stop spells until they break, which is the engine's to do
+    (SpellWards.h in the fork). The spell that breaks one staggers its holder.
+
+  A BOSS is what the dungeons say is one: an actor the catalogue marks as the
+  boss of its room, the boss of a built dungeon's run, the second boss an omen
+  brings, and any dragon priest.
+
+  WHAT AN ENEMY DOES ABOUT IT is the NPC runtime's: it asks
+  __thornswoodNpcMagic at every step who is held, by what and by whom. rangeOf
+  and act are for enemies that cast (#10536) and unseen is for somebody
+  invisible (#10550). Until those are built nobody casts and nobody is unseen.
+*/
+// ==== thornswood spell holds ====
+(function () {
+  'use strict';
+  var g = globalThis;
+  var VIEW_PROPERTY = 'thornswoodSpellFeel';
+  var WARD_PROPERTY = 'thornswoodWardBroke';
+  var TICK_MS = 1000;
+  var MOODS = ['calm', 'fear', 'frenzy'];
+  var FEELS = {
+    frozen: "You can't move.",
+    calm: "A calm you can't explain settles over you.",
+    fear: "A terror you can't explain takes hold of you.",
+    frenzy: "A rage you can't explain takes hold of you."
+  };
+  var USUAL = { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 };
+  var TOO_BIG = /(dragon(black)?race|giantrace|^c00giant|mammoth)/i;
+  var PRIEST = /dragonpriest/i;
+  var TURN_UNDEAD = 24;  // the effect archetype
+  var turns = new Map(); // a spell -> whether it turns the undead
+
+  // Kept through a gamemode reload: an actor -> when what holds it is over at
+  // the latest, a person -> until when nobody may hold them still again, and
+  // whose screen shows how they feel -> which of the four.
+  var state = g.__thornswoodSpellHoldState ||
+    (g.__thornswoodSpellHoldState = { held: new Map(), safeUntil: new Map(), shown: new Map() });
+
+  function hlog(text) { log('spell holds: ' + text); }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  /** The number staff set, or the one agreed on. */
+  function setting(key) {
+    var P = g.__thornswoodProgression, magic = P && P.TUNING && P.TUNING.magic;
+    var n = magic ? Number(magic[key]) : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : USUAL[key];
+  }
+
+  function profileOf(id) {
+    try { return Math.max(0, Number(mp.get(id, 'profileId')) || 0); }
+    catch (e) { return 0; }
+  }
+  function isPerson(id) { return profileOf(id) > 0; }
+
+  function cellBoss(id) {
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || !loot.bossesIn) { return false; }
+    var here = String(mp.getDescFromId(id)).toLowerCase();
+    return loot.bossesIn(mp.get(id, 'worldOrCellDesc')).some(function (desc) { return String(desc).toLowerCase() === here; });
+  }
+  function runBoss(id) {
+    var D = g.__thornswoodDungeons, mark = D && D.ACTOR_MARK ? mp.get(id, D.ACTOR_MARK) : null, boss = false;
+    if (!mark || !D.engine) { return false; }
+    D.engine.runs.forEach(function (run) {
+      if (run.id !== mark.runId) { return; }
+      boss = run.definition.slots.some(function (s) { return s.id === mark.slotId && s.role === 'boss'; });
+    });
+    return boss;
+  }
+  function omenBoss(id) {
+    var O = g.__thornswoodDungeonOmens;
+    return !!(O && O.bossOf && O.bossOf(id));
+  }
+  function isBoss(id) {
+    return cellBoss(id) || runBoss(id) || omenBoss(id) || PRIEST.test(raceEdidOf(id));
+  }
+
+  function u32(b, at) {
+    return b && b.length >= at + 4 ? (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000 : null;
+  }
+  function fieldsOf(res) { return (res && res.record && res.record.fields) || []; }
+  /** Whether a spell, a staff or a scroll turns the undead, by its effects. */
+  function turnsUndead(sourceId) {
+    if (turns.has(sourceId)) { return turns.get(sourceId); }
+    var res = sourceId ? mp.lookupEspmRecordById(sourceId) : null;
+    var found = fieldsOf(res).some(function (f) {
+      if (String(f.type) !== 'EFID') { return false; }
+      return fieldsOf(mp.lookupEspmRecordById(res.toGlobalRecordId(u32(f.data, 0)))).some(function (e) {
+        return String(e.type) === 'DATA' && u32(e.data, 0x40) === TURN_UNDEAD;
+      });
+    });
+    turns.set(sourceId, found);
+    return found;
+  }
+
+  /** How long this may hold them, and what whoever cast it reads when it can't. */
+  function allowed(targetId, causerId, kind, seconds, sourceId, now) {
+    var mood = MOODS.indexOf(kind) >= 0;
+    if (isPerson(targetId)) {
+      if (kind === 'fear' && turnsUndead(sourceId)) { return { seconds: 0, why: "It doesn't work on a person." }; }
+      if (kind !== 'frozen') { return { seconds: seconds, why: '' }; }
+      if (now < (state.safeUntil.get(targetId) || 0)) {
+        return { seconds: 0, why: "They were held still a moment ago, and can't be again yet." };
+      }
+      var most = causerId === targetId || isPerson(causerId) ? setting('freezePerson') : setting('freezeByEnemy');
+      return { seconds: Math.min(seconds, most), why: '' };
+    }
+    if (!mood && kind !== 'frozen') { return { seconds: seconds, why: '' }; }
+    if (!isBoss(targetId) && !TOO_BIG.test(raceEdidOf(targetId))) { return { seconds: seconds, why: '' }; }
+    return mood ? { seconds: 0, why: 'Its will is too strong for that spell.' }
+      : { seconds: Math.min(seconds, setting('freezeBoss')), why: '' };
+  }
+
+  function show(id, kind, seconds, now) {
+    state.shown.set(id, kind);
+    mp.set(id, VIEW_PROPERTY, { text: FEELS[kind], seconds: seconds, at: now });
+  }
+  function hide(id) {
+    state.shown.delete(id);
+    mp.set(id, VIEW_PROPERTY, { text: '', seconds: 0, at: Date.now() });
+  }
+
+  /** Before a spell takes hold of somebody, from mp.onSpellHold. */
+  function onHold(targetId, causerId, kind, seconds, sourceId) {
+    var now = Date.now(), answer = allowed(targetId, causerId, kind, seconds, sourceId, now);
+    if (answer.seconds !== seconds) { mp.set(targetId, 'spellHoldSeconds', answer.seconds); }
+    if (!(answer.seconds > 0)) {
+      if (answer.why && causerId !== targetId && isPerson(causerId)) { say(causerId, answer.why); }
+      return;
+    }
+    var over = now + answer.seconds * 1000;
+    state.held.set(targetId, Math.max(over, state.held.get(targetId) || 0));
+    if (!isPerson(targetId) || !FEELS[kind]) { return; }
+    if (kind === 'frozen') { state.safeUntil.set(targetId, over + setting('freezeSafe') * 1000); }
+    show(targetId, kind, answer.seconds, now);
+    say(targetId, FEELS[kind]);
+    hlog(hex(targetId) + ' is held by ' + kind + ' for ' + answer.seconds + ' s, from ' + hex(causerId));
+  }
+
+  /*
+    A spell came at a ward (#10535). The engine has stopped what the ward could
+    and let the rest through. The spell that breaks it staggers whoever held it
+    and ends the cast: the hand would go on pouring magicka into a light that
+    stops nothing, and their own game doesn't know the ward broke.
+  */
+  function onWard(holderId, casterId, left) {
+    if (left > 0) { return; }
+    if (isPerson(holderId)) {
+      mp.set(holderId, WARD_PROPERTY, { at: Date.now() });
+      say(holderId, 'Your ward breaks.');
+    }
+    g.__thornswoodBlows.stagger(holderId, casterId, '(ward broken)');
+    hlog('the ward of ' + hex(holderId) + ' broke under a spell of ' + hex(casterId));
+  }
+
+  /** What the engine says holds this actor now, or null. */
+  function holdOf(id) {
+    var until = state.held.get(id);
+    if (until === undefined) { return null; }
+    // A second over: the engine's own clock ends it, not this one.
+    if (Date.now() > until + 1000) { state.held.delete(id); return null; }
+    var s = mp.getNpcAIState(id);
+    return s && s.spellHold ? s : null;
+  }
+  function heldBy(id) { var s = holdOf(id); return s ? s.spellHold : ''; }
+  function heldFrom(id) { var s = holdOf(id); return s ? Number(s.spellHoldFrom) || 0 : 0; }
+
+  /* A blow ends a calm early, and one mood takes another's place, so what a
+     screen shows follows what the engine says. */
+  function tick() {
+    var now = Date.now();
+    state.shown.forEach(function (kind, id) {
+      try { if (heldBy(id) !== kind) { hide(id); } }
+      catch (e) { state.shown.delete(id); hlog(hex(id) + ' has left while a spell held them: ' + e); }
+    });
+    state.held.forEach(function (until, id) { if (now > until + TICK_MS) { state.held.delete(id); } });
+    state.safeUntil.forEach(function (until, id) { if (now > until) { state.safeUntil.delete(id); } });
+  }
+  if (g.__thornswoodSpellHoldTimer) { clearInterval(g.__thornswoodSpellHoldTimer); }
+  g.__thornswoodSpellHoldTimer = setInterval(guard('spell holds', tick), TICK_MS);
+
+  /*
+    How it feels, on their own screen under the middle of it, in the look of
+    the party's line. The seconds are counted in the game that shows them, so
+    its clock need not be the server's.
+  */
+  function ownerScript() {
+    var css = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:50%;top:calc(500 * var(--p));' +
+      'transform:translateX(-50%);z-index:2147482900;pointer-events:none;' +
+      'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-style:italic;' +
+      'font-size:max(12px,calc(18 * var(--p)));color:#f6e9c8;text-shadow:0 2px 4px rgba(0,0,0,.95);white-space:nowrap';
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value, st = ctx.state;',
+      '    if (!v || typeof v !== "object" || !st) { return; }',
+      '    var now = Date.now();',
+      '    if (st.thornswoodFeelAt !== v.at) {',
+      '      st.thornswoodFeelAt = v.at;',
+      '      st.thornswoodFeelUntil = v.text ? now + Number(v.seconds) * 1000 : 0;',
+      '    }',
+      '    var text = now < st.thornswoodFeelUntil ? String(v.text) : "";',
+      '    if ((st.thornswoodFeelShown || "") === text) { return; }',
+      '    st.thornswoodFeelShown = text;',
+      '    ctx.sp.browser.executeJavaScript("(function(){var d=document.getElementById(\'ts-feel\');" +',
+      '      "if(!d){d=document.createElement(\'div\');d.id=\'ts-feel\';d.style.cssText=" + ' + JSON.stringify(JSON.stringify(css)) + ' +',
+      '      ";document.body.appendChild(d);}d.textContent=" + JSON.stringify(text) + ";})();");',
+      '  } catch (e) { ctx.sp.printConsole("thornswood spell feel: " + e); }',
+      '})();'
+    ].join('\n');
+  }
+  /** Ends the cast in the hands of whoever's ward broke, once for each. */
+  function wardScript() {
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value, st = ctx.state;',
+      '    if (!v || !st || st.thornswoodWardAt === v.at) { return; }',
+      '    st.thornswoodWardAt = v.at;',
+      '    ctx.sp.Game.getPlayer().interruptCast();',
+      '  } catch (e) { ctx.sp.printConsole("thornswood ward: " + e); }',
+      '})();'
+    ].join('\n');
+  }
+  function madeAlready(name, e) {
+    hlog('the property ' + name + " was made already, so its script is the last load's until a restart: " + e);
+  }
+  try {
+    mp.makeProperty(VIEW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: ownerScript(), updateNeighbor: ''
+    });
+  } catch (e) { madeAlready(VIEW_PROPERTY, e); }
+  try {
+    mp.makeProperty(WARD_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: wardScript(), updateNeighbor: ''
+    });
+  } catch (e) { madeAlready(WARD_PROPERTY, e); }
+
+  g.__thornswoodSpellHolds = { onHold: onHold, onWard: onWard, isBoss: isBoss, tick: tick,
+    ownerScript: ownerScript, wardScript: wardScript, VIEW_PROPERTY: VIEW_PROPERTY };
+  // The NPC runtime asks all five (npc-server-runtime.ts).
+  g.__thornswoodNpcMagic = {
+    rangeOf: function () { return 0; },
+    act: function () { return 0; },
+    heldBy: heldBy,
+    heldFrom: heldFrom,
+    unseen: function () { return false; }
+  };
+})();
+
+/*
+  A spell is about to hold somebody (SpellHoldEvent.h in the fork): whom, who
+  cast it, which of frozen, calm, fear, frenzy and rally, for how many
+  seconds, and the spell. The seconds are the target's spellHoldSeconds while
+  this runs.
+*/
+mp.onSpellHold = guard('onSpellHold', function (targetId, causerId, kind, seconds, sourceId) {
+  globalThis.__thornswoodSpellHolds.onHold(targetId, causerId, kind, seconds, sourceId);
+});
+
+/*
+  A spell came at somebody who holds a ward (WardHitEvent.h in the fork): who
+  holds it, who cast the spell, the spell, how much of it the ward stopped and
+  how much the ward can still stop. 0 left: it broke.
+*/
+mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped, left) {
+  globalThis.__thornswoodSpellHolds.onWard(holderId, casterId, left);
+});
+// ==== end thornswood spell holds ====
 // ==== thornswood rituals ====
 /*
   TWO RITUALS THAT TAKE THREE MAGES (#10548). docs/systems/magic.md, "Two

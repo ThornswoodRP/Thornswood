@@ -1,0 +1,1281 @@
+{
+  "about": "The look of every menu in the real game (#10372, #10373), a picture of each: a new character, Menu Look, through every step of creation, the question at the door, the Character page with its picture dragged and zoomed, the Inbox, the pages of the Esc menu, Settings at its smallest and largest sizes, a notice board, and Skyrim's own inventory, magic, map and forge for their size on the screen. Each part after the world is a task of its own, so one that fails does not stop the rest. Run it on a wide screen. Menu Look stays in its slot; the next run forgets it.",
+  "minutes": 40,
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots"
+    },
+    {
+      "do": "page",
+      "why": "a new character of the run's own, Menu Look, in an empty slot. One an earlier run left is forgotten first; with no slot empty, a character a run left behind under the name box's default and a number (Adventurer2) is. Adventurer itself, which the other runs play, and every character somebody named are never touched",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;function forget(c,name){c.querySelector('.bin').onclick({});var i=document.querySelector('#ts-select .forgetname');i.value=name;i.oninput();document.querySelector('#ts-select .forgetyes').onclick();}var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Menu Look'){forget(cs[i],'Menu Look');return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].querySelector('.btn2').click();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)){forget(cs[k],m.textContent);return '';}}return '!no slot is empty to make Menu Look in, and none holds a character a run left behind: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 10,
+      "why": "the race menu opens in the hall. Without it there is nothing to go through, and the look steps after it fail and say so"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "racemenu",
+      "what": "name",
+      "name": "Menu Look",
+      "why": "the name box after Done, which is inside the race menu"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the creation panel; until its answer comes the page still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var b=[].slice.call(r.querySelectorAll('.side button')).filter(function(x){return x.firstChild&&x.textContent.replace(/^\\s+/,'').indexOf('Profession')===0;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Profession step, as a person picks it in the list",
+      "timeout": 15000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 700
+    },
+    {
+      "do": "shot",
+      "name": "creation-profession"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var b=[].slice.call(r.querySelectorAll('.side button')).filter(function(x){return x.firstChild&&x.textContent.replace(/^\\s+/,'').indexOf('Class')===0;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Class step, as a person picks it in the list",
+      "timeout": 15000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 700
+    },
+    {
+      "do": "shot",
+      "name": "creation-class"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var b=[].slice.call(r.querySelectorAll('.side button')).filter(function(x){return x.firstChild&&x.textContent.replace(/^\\s+/,'').indexOf('Skill Tree')===0;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Skill Tree step, as a person picks it in the list",
+      "timeout": 15000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 700
+    },
+    {
+      "do": "shot",
+      "name": "creation-skill-tree"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var b=[].slice.call(r.querySelectorAll('.side button')).filter(function(x){return x.firstChild&&x.textContent.replace(/^\\s+/,'').indexOf('Profession Guides')===0;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Profession Guides step, as a person picks it in the list",
+      "timeout": 15000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 700
+    },
+    {
+      "do": "shot",
+      "name": "creation-profession-guides"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var b=[].slice.call(r.querySelectorAll('.side button')).filter(function(x){return x.firstChild&&x.textContent.replace(/^\\s+/,'').indexOf('Review')===0;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Review step, as a person picks it in the list",
+      "timeout": 15000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 700
+    },
+    {
+      "do": "shot",
+      "name": "creation-review"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var b=[].slice.call(r.querySelectorAll('.side button')).filter(function(x){return x.firstChild&&x.textContent.replace(/^\\s+/,'').indexOf('Profession')===0;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Profession step, as a person picks it in the list",
+      "timeout": 15000
+    },
+    {
+      "do": "page",
+      "why": "a character still in the creation cellar, new or made in an earlier run, goes through creation as a person does: profession and class left for later, every skill point placed, then Go to the doors on Review; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 7,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the Doors|Another Door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill Tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose Later/);if(later)later.click();return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings creation back on Review with Whiterun and asks whether they are ready"
+    },
+    {
+      "do": "page",
+      "js": "(function(){var r=document.getElementById('ts-creation');return !!(r&&r.className==='on'&&r.querySelector('.menu-leave button'));})()",
+      "why": "the question at the door is up",
+      "timeout": 60000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 700
+    },
+    {
+      "do": "shot",
+      "name": "creation-door-question"
+    },
+    {
+      "do": "page",
+      "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.menu-leave button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 4000,
+      "why": "the town is drawn"
+    },
+    {
+      "do": "shot",
+      "name": "in-world"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10373,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10373
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10373
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10373
+    },
+    {
+      "do": "shot",
+      "name": "esc-first-page",
+      "task": 10373
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('identity')?'open':'';})()",
+      "why": "the Character page",
+      "timeout": 15000,
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3500,
+      "why": "the camera comes to the character",
+      "task": 10373
+    },
+    {
+      "do": "shot",
+      "name": "character",
+      "task": 10373
+    },
+    {
+      "do": "page",
+      "js": "(function(){var p=document.querySelector('#ts-menu .identity-picture');if(!p)return '';if(window.__tsLook==='drag')return 'done';var r=p.getBoundingClientRect(),y=r.top+r.height/2,x=r.left+r.width/2;function go(t,x){p.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,buttons:1,clientX:x,clientY:y}));}try{p.setPointerCapture=null;}catch(e){}go('pointerdown',x);for(var i=1;i<=13;i++)go('pointermove',x+i*10);go('pointerup',x+130);window.__tsLook='drag';return '';})()",
+      "why": "the picture is dragged to the right, which turns the character about a quarter round",
+      "timeout": 15000,
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10373
+    },
+    {
+      "do": "shot",
+      "name": "character-turned",
+      "task": 10373
+    },
+    {
+      "do": "page",
+      "js": "(function(){var p=document.querySelector('#ts-menu .identity-picture');if(!p)return '';if(window.__tsLook==='wheel')return 'done';for(var i=0;i<4;i++)p.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:-100}));window.__tsLook='wheel';return '';})()",
+      "why": "the wheel, four notches, which brings the character closer",
+      "timeout": 15000,
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10373
+    },
+    {
+      "do": "shot",
+      "name": "character-closer",
+      "task": 10373
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('inbox')?'open':'';})()",
+      "why": "the Inbox",
+      "timeout": 15000,
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 10373
+    },
+    {
+      "do": "shot",
+      "name": "inbox",
+      "task": 10373
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape closes it",
+      "task": 10373
+    },
+    {
+      "do": "page",
+      "js": "window.thornswoodMenu&&!window.thornswoodMenu.isOpen()?'shut':''",
+      "why": "our menu shut",
+      "timeout": 15000,
+      "task": 10373
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2500,
+      "why": "the camera is the person's own again",
+      "task": 10373
+    },
+    {
+      "do": "shot",
+      "name": "after-the-picture",
+      "task": 10373
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10372,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10372
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('skill-tree')?'open':'';})()",
+      "why": "skill-tree",
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10372
+    },
+    {
+      "do": "shot",
+      "name": "esc-skill-tree",
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('skill-class')?'open':'';})()",
+      "why": "class-and-profession",
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10372
+    },
+    {
+      "do": "shot",
+      "name": "esc-class-and-profession",
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('online')?'open':'';})()",
+      "why": "online",
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10372
+    },
+    {
+      "do": "shot",
+      "name": "esc-online",
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "why": "journal",
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10372
+    },
+    {
+      "do": "shot",
+      "name": "esc-journal",
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('staff-pages')?'open':'';})()",
+      "why": "staff-front-page",
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10372
+    },
+    {
+      "do": "shot",
+      "name": "esc-staff-front-page",
+      "task": 10372
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('staff-dungeons')?'open':'';})()",
+      "why": "staff-dungeons",
+      "timeout": 15000,
+      "task": 10372
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10372
+    },
+    {
+      "do": "shot",
+      "name": "esc-staff-dungeons",
+      "task": 10372
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 9833,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 9833
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 9833
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, our menu",
+      "task": 9833
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "menu:opened"
+      ],
+      "timeout": 15000,
+      "task": 9833
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('settings')?'open':'';})()",
+      "why": "Settings",
+      "timeout": 15000,
+      "task": 9833
+    },
+    {
+      "do": "page",
+      "js": "(function(){var b=[].slice.call(document.querySelectorAll('#ts-menu button')).filter(function(x){return x.textContent.trim()==='Look'&&x.getBoundingClientRect().width;})[0];if(!b)return '';b.click();return 'shown';})()",
+      "why": "the Look page of Settings",
+      "timeout": 15000,
+      "task": 9833
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 9833
+    },
+    {
+      "do": "shot",
+      "name": "settings-look",
+      "task": 9833
+    },
+    {
+      "do": "page",
+      "js": "(function(){var t=window.thornswoodTheme;if(!window.__tsWas){window.__tsWas=JSON.stringify([t.look(),window.THORNSWOOD.textSize]);}var w=JSON.parse(window.__tsWas),l=w[0];l.width=980;l.height=2;l.text=13;window.THORNSWOOD.textSize=85;t.set(l);window.thornswoodScale.fitAll();return 'set';})()",
+      "why": "the four sizes at smallest, on this page only: nothing is saved",
+      "timeout": 15000,
+      "task": 9833
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 9833
+    },
+    {
+      "do": "shot",
+      "name": "sizes-smallest",
+      "task": 9833
+    },
+    {
+      "do": "page",
+      "js": "(function(){var t=window.thornswoodTheme;if(!window.__tsWas){window.__tsWas=JSON.stringify([t.look(),window.THORNSWOOD.textSize]);}var w=JSON.parse(window.__tsWas),l=w[0];l.width=1840;l.height=0;l.text=19;window.THORNSWOOD.textSize=150;t.set(l);window.thornswoodScale.fitAll();return 'set';})()",
+      "why": "the four sizes at largest, on this page only: nothing is saved",
+      "timeout": 15000,
+      "task": 9833
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 9833
+    },
+    {
+      "do": "shot",
+      "name": "sizes-largest",
+      "task": 9833
+    },
+    {
+      "do": "page",
+      "js": "(function(){var t=window.thornswoodTheme;if(!window.__tsWas){window.__tsWas=JSON.stringify([t.look(),window.THORNSWOOD.textSize]);}var w=JSON.parse(window.__tsWas),l=w[0];window.THORNSWOOD.textSize=w[1];t.set(l);window.thornswoodScale.fitAll();return 'set';})()",
+      "why": "the four sizes at own, on this page only: nothing is saved",
+      "timeout": 15000,
+      "task": 9833
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 800,
+      "task": 9833
+    },
+    {
+      "do": "shot",
+      "name": "sizes-own",
+      "task": 9833
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 10409,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 10409
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 10409
+    },
+    {
+      "do": "page",
+      "timeout": 30000,
+      "why": "to Whiterun's start spot by the stables, near its notice board",
+      "js": "(function(){if(window.__tsNewsBoardTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp whiterun',{quiet:true});window.__tsNewsBoardTp=1;return 'sent';})()",
+      "task": 10409
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "the trip; a trip in the same worldspace has no loading screen, and then the world wait is passed over",
+      "task": 10409
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 10409
+    },
+    {
+      "do": "face",
+      "what": "board",
+      "why": "the server's notice board for the hold, the nearest within 4000 units",
+      "task": 10409
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E on the board",
+      "task": 10409
+    },
+    {
+      "do": "page",
+      "timeout": 15000,
+      "why": "the board's panel is open",
+      "js": "(function(){var b=window.thornswoodBoard;return !!(b&&b.isOpen&&b.isOpen());})()",
+      "task": 10409
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500,
+      "task": 10409
+    },
+    {
+      "do": "shot",
+      "name": "news-board-panel",
+      "task": 10409
+    },
+    {
+      "do": "page",
+      "timeout": 5000,
+      "why": "the panel shut",
+      "js": "(function(){var b=window.thornswoodBoard;if(b&&b.isOpen()){b.close();}return b&&b.isOpen()?'':'shut';})()",
+      "task": 10409
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 7008,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 7008
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 7008
+    },
+    {
+      "do": "key",
+      "code": 23,
+      "why": "InventoryMenu",
+      "task": 7008
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "InventoryMenu",
+      "open": true,
+      "timeout": 15000,
+      "task": 7008
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2500,
+      "task": 7008
+    },
+    {
+      "do": "shot",
+      "name": "skyrim-inventory",
+      "task": 7008
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu"
+      ],
+      "why": "Escape",
+      "task": 7008
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "InventoryMenu",
+      "open": false,
+      "timeout": 15000,
+      "task": 7008
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 9823,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 9823
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 9823
+    },
+    {
+      "do": "key",
+      "code": 25,
+      "why": "MagicMenu",
+      "task": 9823
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MagicMenu",
+      "open": true,
+      "timeout": 15000,
+      "task": 9823
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2500,
+      "task": 9823
+    },
+    {
+      "do": "shot",
+      "name": "skyrim-magic",
+      "task": 9823
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "MagicMenu"
+      ],
+      "why": "Escape",
+      "task": 9823
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MagicMenu",
+      "open": false,
+      "timeout": 15000,
+      "task": 9823
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 9497,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 9497
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 9497
+    },
+    {
+      "do": "key",
+      "code": 50,
+      "why": "MapMenu",
+      "task": 9497
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MapMenu",
+      "open": true,
+      "timeout": 15000,
+      "task": 9497
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2500,
+      "task": 9497
+    },
+    {
+      "do": "shot",
+      "name": "skyrim-map",
+      "task": 9497
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "MapMenu"
+      ],
+      "why": "Escape",
+      "task": 9497
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MapMenu",
+      "open": false,
+      "timeout": 15000,
+      "task": 9497
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 6726,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 6726
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodMenu;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "why": "our menu shut, if a step before left it open",
+      "timeout": 5000,
+      "task": 6726
+    },
+    {
+      "do": "page",
+      "timeout": 30000,
+      "why": "an Edgewright at Novice (the forge asks for the profession), then to Warmaiden's in Whiterun, whose forge stands by its door",
+      "js": "(function(){if(window.__tsNewsForgeTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/setprofession smith edgewright',{quiet:true});n.say('/tp warmaiden',{quiet:true});window.__tsNewsForgeTp=1;return 'sent';})()",
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "the trip; a trip in the same worldspace has no loading screen, and then the world wait is passed over",
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "cell",
+      "name": "Warmaiden",
+      "timeout": 3000,
+      "skip": 4,
+      "why": "the forge is outside: if /tp put the character inside, this passes and the way out is taken; outside, the wait runs out and the four steps of the way out are passed over (on 29 Nov an \"in\": false here took the character in through the door from the street, and no forge was inside)",
+      "task": 6726
+    },
+    {
+      "do": "face",
+      "what": "door",
+      "why": "Warmaiden's own door, from inside",
+      "task": 6726
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E, out of the door",
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 30000,
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 6726
+    },
+    {
+      "do": "face",
+      "what": "forge",
+      "why": "the nearest forge, the crosshair on it",
+      "task": 6726
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E on the forge",
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Crafting Menu",
+      "open": true,
+      "timeout": 15000,
+      "why": "the forge's recipes",
+      "task": 6726
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2000,
+      "task": 6726
+    },
+    {
+      "do": "shot",
+      "name": "skyrim-forge",
+      "task": 6726
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "Crafting Menu"
+      ],
+      "why": "Escape",
+      "task": 6726
+    },
+    {
+      "do": "end"
+    }
+  ]
+}
