@@ -191,6 +191,7 @@
         "scripts/mods/kept_switch_offs.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
+        "scripts/mods/quest_gates.py",
         "scripts/release/CollectionRecord.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",

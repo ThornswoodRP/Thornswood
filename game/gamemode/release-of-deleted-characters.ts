@@ -183,7 +183,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'gifts', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -358,7 +358,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return true;
   }
   g.__thornswoodRelease = function (part, release) {
-    if (PARTS.indexOf(part) < 0 || part === 'saves' || typeof release !== 'function') { return; }
+    // A block whose part is not in PARTS was dropped here without a word, so
+    // the staff gifts' asks outlived the characters they named (#10493). It
+    // is said, and game/tests/test-2351-release-registers.js holds every
+    // block's part to this list.
+    if (PARTS.indexOf(part) < 0) { rlog(part + ' asked to let go of deleted characters, but it is not one of the parts, so nothing of theirs there goes'); return; }
+    if (part === 'saves' || typeof release !== 'function') { return; }
     releasers[part] = release;
     if (!read() || has(st.done, part)) { return; }
     applyPart(part);

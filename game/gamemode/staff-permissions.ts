@@ -91,6 +91,15 @@
       return !roles.length && doc.revision===0 && legacy(pid,tier);
     }catch(e){log('permission lookup failed',String(e));return false;}
   }
+  // Everything allows(pid, ...) answers from, as one string: the same string
+  // is the same rights (#10369).
+  function mark(pid) {
+    var facts=fresh(pid), roles=catalog(), legacyTiers=['playtester','staff','admin'];
+    var trusted=typeof g.__thornswoodPassTrusts!=='function'||!!g.__thornswoodPassTrusts(pid);
+    return JSON.stringify([trusted,error,doc.revision,roles.length>0,
+      facts&&roles.filter(r=>facts.roles.indexOf(r.name)!==-1).map(r=>[r.name,r.tier,!!r.council]),
+      legacyTiers.map(t=>[emergency(pid,t),legacy(pid,t)])]);
+  }
   function canStaff(pid) {
     return fields.some(f=>allows(pid,f[0],'staff'))||council(pid);
   }
@@ -194,7 +203,7 @@
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
+  g.__thornswoodStaffPermissions={allows,mark,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 

@@ -28,7 +28,8 @@ pick up or a body on the floor (#3077), and a hold-only plant or ore whose copy
 would stand outside its hold (#3150). The last plugin switches those off in
 the original, and in this plugin a copy of one would be our own placement,
 which stops it (#9651: every content build stopped on the first one once the
-copies reached main). The plugin's masters are
+copies reached main). A gate only a stopped quest opens (quest_gates.py) is
+copied, changed as the last plugin has it. The plugin's masters are
 those five in their order. Dragonborn.esm and HearthFires.esm name only
 Skyrim.esm and Update.esm, so each calls its own records 02, which is
 Dawnguard.esm's number here: a record of theirs is read in this plugin's
@@ -817,6 +818,13 @@ def kept_off(last, w, policy):
     return out
 
 
+def open_gates(last, w, policy):
+    """{placed thing of the masters: what the last plugin does to it} for the
+    gates only a stopped quest opens (quest_gates.py, #9953). A copy keeps
+    each, changed as in the original, so no id of a copy moves."""
+    return {(w.names.index(owner) << 24) | fid: how for (owner, fid), how in last.quest_gates.refs(policy).items()}
+
+
 def names_left_out(w, src, e, off, last):
     """The placed things left out (off) that e names, by any field that names
     a placed thing or in its scripts."""
@@ -1130,17 +1138,22 @@ def numbered(w, at, step, cellmap, own_index, what, off):
     return moved, navms, [f for f in refs if w.refs[f][1].tag not in PROJECTILES]
 
 
-def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
+def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what, gates=None):
     """One copy's placed things as the copier writes them, in form id order:
     [(original, tag, cell, child, flags, data)], each with its tier's base,
     switch and lock (Cast). build writes these, and ref_map reads its copy
-    map's bases from them, so both say what the plugin holds."""
+    map's bases from them, so both say what the plugin holds. gates: what the
+    last plugin does to the original of a gate only a stopped quest opens
+    (open_gates), which is done to its copy too."""
     cast = Cast(table, place, tier, w.npcs, fid_of)
     on = standing_in(w, [c for r in cellmap for c in w.members(r)])
     out = []
     for f in refs:
         src, e, cell, child = w.refs[f]
         data, flags = copy_ref(w, src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
+        if gates and f in gates:
+            flags, pairs = last.quest_gates.changed(gates[f], flags, subrecords(data))
+            data = pack(pairs)
         out.append((f, e.tag, cell, child, flags, data))
     return out
 
@@ -1212,7 +1225,7 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
     if policy is None:
         with open(last.POLICY, encoding='utf-8') as f:
             policy = json.load(f)
-    off = kept_off(last, w, policy)
+    off, gates = kept_off(last, w, policy), open_gates(last, w, policy)
     conts = set()
     names = [m.lower() for m in plugin_masters]
     for i, m in enumerate(plugin_masters):
@@ -1225,7 +1238,7 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
         what = '%s tier %d' % (place['name'], tier)
         moved, _, refs = numbered(w, at, step, cellmap, own_index, what, off)
         keep, written = {}, {}
-        for f, tag, _, _, _, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
+        for f, tag, _, _, _, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what, gates):
             src, e, _, _ = w.refs[f]
             base = dict(w.pairs(src, e)).get(b'NAME')
             if tag != b'ACHR' and not (base is not None and len(base) == 4 and struct.unpack_from('<I', base)[0] in conts):
@@ -1271,7 +1284,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     if policy is None:
         with open(last.POLICY, encoding='utf-8') as f:
             policy = json.load(f)
-    off = kept_off(last, w, policy)
+    off, gates = kept_off(last, w, policy), open_gates(last, w, policy)
     for place in table['places']:
         if len(place['tiers']) < 2:
             continue
@@ -1340,7 +1353,8 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             # copied as it is.
             src, e, cell = w.lands[f]
             kids[moved[cell]].append((moved[f], b'LAND', e.flags & ~COMPRESSED, src.data(e), False))
-        for f, tag, cell, child, flags, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
+        for f, tag, cell, child, flags, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what,
+                                                      gates):
             kids[moved[cell]].append((moved[f], tag, flags, data, child == 8))
         for c, to in cellmap.items():
             if c in w.worlds:

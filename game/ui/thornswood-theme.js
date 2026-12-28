@@ -12,6 +12,7 @@
       set(look)        the look as thornswood-front.js reads it from Thornswood.ini
       css(root)        the shared controls' rules under one root's selector
       THEMES, FONTS, PANELS, values(look)
+      GREEN            the colours of the character select menu
     }
 
   look  { theme, text, opacity, corners, width, font, head, off,
@@ -43,6 +44,30 @@
       acc: '#6f460b', acc2: '#643e09', 'acc-ink': '#fff6df', accsoft: 'rgba(138,90,18,.12)',
       ok: '#2c5a25', bad: '#8a3516', blue: '#2f5a8c', violet: '#6d3f8a' } }
   ];
+  /*
+    The green of D'ren's character select menu, measured off that picture
+    (#10377), for every page that wears it. A page takes its colours from
+    here, so there is one place to change one. Not in THEMES: a theme's place
+    in that list is its number in Thornswood.ini.
+  */
+  var GREEN = {
+    // the window: solid at the top and the foot, and the glass over a painting
+    bg1: '#223f3c', bg2: '#14281f', glass1: 'rgba(34,68,68,.52)', glass2: 'rgba(20,44,34,.55)',
+    // a box in it, and the lit one, each from its top to its foot
+    panel: 'rgba(14,48,38,.46)', panel2: 'rgba(22,62,32,.46)', lit1: 'rgba(38,96,48,.58)', lit2: 'rgba(36,108,42,.62)',
+    field: '#0c1c14', sheet: '#0f2a20',
+    // the lines: round a box and a button, along the vine, and between parts
+    line: '#f8ecc6', edge: '#e9e4c4', line2: '#ebdfbc',
+    // the words: names and facts, plain ones, and the small capitals
+    bright: '#fffdf6', text: '#fdf9ee', dim: '#f6efdc', acc: '#fbe7b0',
+    // the gold button from its top to its foot, the dark one, and the bin
+    main1: '#fdf2c4', main: '#f8dfa2', main2: '#e3bc66', mainline: '#eccb80', 'main-ink': '#16120a',
+    btn: 'rgba(26,21,14,.95)', btnline: '#f8ecc6', 'btn-ink': '#fff8e6', bin: 'rgba(27,36,24,.8)', binline: '#918d6e',
+    tag: '#66512f', tagline: '#7d6440', 'tag-ink': '#fbeed0',
+    // the corners in pixels: a box, a button
+    round: 7, round2: 9,
+    head: 'Georgia,"Palatino Linotype",serif', font: '"Segoe UI",Tahoma,sans-serif'
+  };
   var OWN = 3;
   var FONTS = ['Segoe UI', 'Tahoma', 'Verdana', 'Calibri', 'Trebuchet MS', 'Georgia', 'Palatino Linotype', 'Cambria', 'Constantia'];
 
@@ -226,7 +251,7 @@
     }).join('\n');
   }
 
-  window.thornswoodTheme = { set: set, css: css, values: values, clean: clean, sheet: sheet, contrast: function (a, b) { return contrast(ofHex(a), ofHex(b)); },
+  window.thornswoodTheme = { GREEN: GREEN, set: set, css: css, values: values, clean: clean, sheet: sheet, contrast: function (a, b) { return contrast(ofHex(a), ofHex(b)); },
     look: function () { return now; }, THEMES: THEMES, OWN: OWN, FONTS: FONTS, PANELS: PANELS, DEFAULTS: DEFAULTS, hex: function (n) { return hex(rgb(n)); } };
   set({});
 })();

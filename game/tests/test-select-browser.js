@@ -9,13 +9,20 @@
     S  the slots: the four facts, the tags and the button each kind has, and
        no words that explain the page.
     F  Forget asks for the name, says when it does not match, and a kept
-       character's slot plays on the next click.
+       character's Play button plays on the next click.
+    P  only a button picks a character (Patrick, 27 Dec 2026): a click or a
+       double click just beside each one, or anywhere else on a card, does
+       nothing, and a press that starts on Play and leaves it does nothing.
+       The scripted game runs still pick theirs (tests/real-client).
     L  the line: the place, the estimate, the counts, the priority tag and
        the bar; Next at the front; the turn, the seat's seconds; the turn
        passed, with the place at the end.
     Q  Close the game asks, and says the place in line goes.
     T  no words under 12 pixels anywhere, and the box fits a small screen
-       and a large one.
+       and a large one, and stands beside the character on a wide one.
+    H  the thorn border (thornswood-thorns.js, #10377): round the box, over
+       no click, on the screen, drawn, and never stretched; and the box as
+       big on every screen as in D'ren's picture.
     R  the server's half: profession and class by name, and the priority
        rank on the place it sends.
 
@@ -28,9 +35,10 @@ const path = require('path');
 const C = require('../../tests/chrome-audio');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\r').join('');
 const browser = C.find();
+const PICK = JSON.parse(read('../tests/real-client/blows.json')).steps.map((s) => s.js || '').find((js) => js.includes("querySelector('.btn2').click()")) || '';
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 
-const expression = '(' + (async function (source) {
+const expression = '(' + (async function (source, UI, PICK) {
   const results = [], yes = (what, ok, got) => results.push([what + (got === undefined ? '' : ' (' + JSON.stringify(got) + ')'), !!ok]);
   const CHARS = [
     { profileId: 1, slot: 1, name: 'Corvus Aldaine', where: 'Riften, The Rift', seconds: 111900, lastPlayed: '2026-12-21T18:00:00Z', trade: 'Alchemist \u00b7 Gatherer', race: 'Imperial' },
@@ -41,7 +49,7 @@ const expression = '(' + (async function (source) {
     const f = await new Promise((ok) => {
       const fr = document.createElement('iframe');
       fr.style.cssText = 'position:absolute;left:0;top:0;border:0;width:' + w + 'px;height:' + h + 'px';
-      fr.srcdoc = '<!DOCTYPE html><html><body style="margin:0"></body></html>';
+      fr.srcdoc = '<!DOCTYPE html><html><head><base href="' + UI + '"></head><body style="margin:0"></body></html>';
       // Laid out first: until then its 100vw is 0, and so is every size drawn from it.
       fr.onload = () => { fr.getBoundingClientRect(); ok(fr); };
       document.body.appendChild(fr);
@@ -49,7 +57,7 @@ const expression = '(' + (async function (source) {
     const win = f.contentWindow, p = { win: win, doc: win.document, sent: [], frame: f };
     win.skyrimPlatform = { sendMessage: (a, b, c) => p.sent.push([a, b, c]) };
     win.THORNSWOOD_SELECT = JSON.parse(JSON.stringify(list));
-    win.eval(source);
+    source.forEach((one) => win.eval(one));
     p.api = win.thornswoodSelect;
     p.$ = (s) => p.doc.querySelector('#ts-select ' + s);
     p.all = (s) => [...p.doc.querySelectorAll('#ts-select ' + s)];
@@ -76,7 +84,7 @@ const expression = '(' + (async function (source) {
   yes('S4 a dead one is played in the Soul Cairn', tags(3) === 'Died for good,Soul Cairn' && button(3) === 'Play in the Soul Cairn');
   yes('S5 the slots a tier gives are tagged Patreon', /Patreon/.test(tags(2)) && !/Patreon/.test(tags(0)));
   yes('S6 nothing explains the page', !p.$('.hint') && !p.$('.sub'));
-  p.press(card(1));
+  p.press(card(1).querySelector('.btn2'));
   yes('S7 a banned one is not played, and says who to ask', p.$('.status').textContent === 'Banned by staff. Ask staff in the Discord.' && !p.sent.some((m) => /^select:want/.test(m[1])));
 
   p.api.capacity(FULL);
@@ -92,8 +100,8 @@ const expression = '(' + (async function (source) {
   p.press(p.$('.keep'));
   yes('F3 Keep puts the box away', !p.up(p.$('.forgetbox')) && p.all('.slot').length === 4);
   const smallBox = p.small();
-  p.press(card(0));
-  yes('F4 and the next click on the slot plays it', p.said('want 1'));
+  p.press(card(0).querySelector('.btn2'));
+  yes('F4 and the next click on Play plays it', p.said('want 1'));
 
   p.api.line(Object.assign({ id: 1 }, FULL));
   yes('L1 the line takes the place of the slots', p.$('.title').textContent === 'The world is full' && !p.up(p.$('.list')) && p.$('.status').textContent === 'Waiting as Corvus Aldaine');
@@ -133,8 +141,113 @@ const expression = '(' + (async function (source) {
   p.api.previewState(0, 'ready');
   p.doc.getElementById('ts-select').classList.add('preview-live');
   yes('T3 beside a character it stays on the screen', p.fits());
+  // Clicks where the mouse is, as the browser gives them: to what is drawn at that point.
+  const clicks = (q, x, y, twice) => {
+    const n = q.doc.elementFromPoint(x, y);
+    const send = (t, k) => n.dispatchEvent(new q.win.MouseEvent(t, { bubbles: true, cancelable: true, view: q.win, clientX: x, clientY: y, detail: k }));
+    for (let k = 1; k <= (twice ? 2 : 1); k++) { send('mousedown', k); send('mouseup', k); send('click', k); }
+    if (twice) send('dblclick', 2);
+    return n;
+  };
+  const quiet = (q) => !q.sent.some((m) => /^select:(want|asked to forget)/.test(String(m[1])) || (m[0] === 'thornswood' && m[1] === 'select')) && !q.up(q.$('.forgetbox'));
+  for (const [w, h] of [[1280, 720], [3440, 1440]]) {
+    // A character, a banned one, a gone one, a dead one; then a list with an empty slot.
+    for (const list of [LIST, Object.assign({}, LIST, { characters: [CHARS[0]] })]) {
+      const q = await page(list, w, h), size = w + ' by ' + h + (list === LIST ? '' : ', empty slots');
+      const targets = q.all('.slot .btn2, .slot .bin');
+      const missed = [], heard = [];
+      targets.forEach((b) => {
+        const r = b.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+        [[r.left - 3, cy], [r.right + 3, cy], [cx, r.top - 3], [cx, r.bottom + 3]].forEach(([x, y]) => [false, true].forEach((twice) => {
+          const n = clicks(q, x, y, twice);
+          if (n && n.closest('.btn2,.bin')) missed.push(b.textContent + ' at ' + Math.round(x) + ',' + Math.round(y));
+          else if (!quiet(q)) heard.push(b.textContent + ' at ' + Math.round(x) + ',' + Math.round(y));
+        }));
+      });
+      yes('P1 ' + size + ': a click or two just beside each of ' + targets.length + ' buttons does nothing', targets.length >= 4 && !missed.length && !heard.length, missed.concat(heard));
+      q.all('.slot').forEach((c) => { q.press(c); [...c.children].filter((k) => !k.matches('.btn2')).forEach((k) => q.press(k)); });
+      yes('P2 ' + size + ': nor one anywhere else on a card', quiet(q), q.sent);
+      q.frame.remove();
+    }
+  }
+  {
+    const q = await page(Object.assign({}, LIST, { characters: [CHARS[0]] }), 1280, 720);
+    const at = (s) => q.all('.slot')[0].querySelector(s);
+    const send = (n, t) => n.dispatchEvent(new q.win.MouseEvent(t, { bubbles: true, cancelable: true, view: q.win }));
+    // The browser gives a press that leaves its button to what holds both ends of it.
+    send(at('.btn2'), 'mousedown'); send(at('.name'), 'mouseup'); send(q.all('.slot')[0], 'click');
+    yes('P3 a press that starts on Play and leaves it plays nobody', quiet(q));
+    send(at('.bin'), 'mousedown'); send(at('.acts'), 'mouseup'); send(at('.acts'), 'click');
+    yes('P4 one that starts on the bin and comes up beside it asks for the name, and plays nobody', q.up(q.$('.forgetbox')) && !q.sent.some((m) => /^select:want/.test(String(m[1]))));
+    q.press(q.$('.keep'));
+    const fresh = q.all('.slot.empty .btn2');
+    yes('P5 each empty slot has a button that says so', fresh.length === 2 && fresh.every((b) => b.textContent === 'Make a new character'), fresh.map((b) => b.textContent));
+    q.press(fresh[0]);
+    yes('P5 and it makes the new character', q.said('want 9'), q.sent);
+    q.frame.remove();
+    // The second click of a double click on Continue lands on the slots under it.
+    for (const held of [0, 1, 2, 3]) {
+      const s = await page(Object.assign({}, LIST, { characters: CHARS.slice(0, held), intro: true }), 1280, 720);
+      s.press(s.$('.closed'));
+      await new Promise((r) => setTimeout(r, 1500));
+      const go = s.$('.go').getBoundingClientRect();
+      clicks(s, (go.left + go.right) / 2, (go.top + go.bottom) / 2, true);
+      yes('P6 a double click on Continue opens the slots and picks nobody, with ' + held + ' characters', s.up(s.$('.list')) && quiet(s), s.sent);
+      s.frame.remove();
+    }
+  }
+  // The step the scripted game runs pick their character with, on this page.
+  for (const [what, characters, want] of [
+    ['by its name', [CHARS[0], Object.assign({}, CHARS[0], { profileId: 5, slot: 2, name: 'Adventurer' })], 'want 5'],
+    ['in an empty slot when it is gone', [CHARS[0]], 'want 9'],
+    ['by a default name when no slot is empty', [CHARS[0], CHARS[2], Object.assign({}, CHARS[0], { profileId: 6, slot: 2, name: 'Adventurer42' })], 'want 6']]) {
+    const q = await page(Object.assign({}, LIST, { characters: characters }), 1280, 720);
+    const answer = q.win.eval(PICK);
+    yes('P7 a scripted game run still picks its character ' + what, answer === '' && q.said(want), [answer, q.sent]);
+    q.frame.remove();
+  }
+  const D3 = Object.assign({}, LIST, { characters: [Object.assign({}, CHARS[0], { gone: true, name: '' }), Object.assign({}, CHARS[0], { profileId: 2, slot: 2 }), Object.assign({}, CHARS[0], { profileId: 3, slot: 3, where: 'Skyrim Unbound Room01, Falkreath Hold' })] });
+  const thorns = (q) => q.$('.panel > .ts-thorns');
+  const drawn = async (q) => { for (let i = 0; i < 100 && !thorns(q).drawn; i++) await new Promise((r) => setTimeout(r, 50)); return !!thorns(q).drawn; };
+  const inside = (q, w, h) => { const r = thorns(q).getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= h && r.right <= w; };
+  p.frame.remove();
+  for (const [w, h] of [[1280, 720], [1920, 1080], [3440, 1440], [5120, 1440]]) {
+    p = await page(LIST, w, h);
+    const size = w + ' by ' + h;
+    yes('H1 ' + size + ': the thorns are drawn round the box, on the screen', await drawn(p) && inside(p, w, h));
+    const c = thorns(p), r = c.getBoundingClientRect();
+    yes('H1 ' + size + ': with a pixel for each of the screen\'s', Math.abs(c.width - r.width) <= 1 && Math.abs(c.height - r.height) <= 1, [c.width, Math.round(r.width)]);
+    // D'ren's picture: with three slots the box is nine tenths of the screen's height, at every size of screen.
+    const three = await page(D3, w, h), box = three.$('.panel').getBoundingClientRect();
+    yes('H5 ' + size + ': the box fills the height it has in the picture', box.height / h > 0.87 && box.height / h < 0.93 && inside(three, w, h), Math.round(box.height / h * 100));
+    yes('H5 ' + size + ': and stands in the middle', Math.abs(box.left + box.width / 2 - w / 2) <= 1 && Math.abs(box.top + box.height / 2 - h / 2) <= 1);
+    three.frame.remove();
+    p.api.previewState(0, 'ready');
+    p.doc.getElementById('ts-select').classList.add('preview-live');
+    await Promise.resolve(); // the scaler hears of the class before the page is painted
+    // The box and its border whole, on the right half, with the character on the left.
+    yes('H2 ' + size + ': beside a character both are whole, in the right half', p.fits() && inside(p, w, h) && p.$('.panel').getBoundingClientRect().left >= w * 0.45,
+      Math.round(p.$('.panel').getBoundingClientRect().left));
+    if (w !== 5120) p.frame.remove();
+  }
+  yes('H3 a click goes through them to the slot', p.win.getComputedStyle(thorns(p)).pointerEvents === 'none');
+  p.win.thornswoodThorns.put(p.$('.panel'));
+  yes('H3 and a box gets them once', p.all('.ts-thorns').length === 1);
+  // An arm of any length: as long as asked, each stretch starting where the last one ended, so no seam and nothing stretched.
+  const bad = [];
+  for (const [whole, turn] of [[768, [160, 638]], [331, [160, 320]]]) {
+    for (let need = 140; need < 4000; need += 7) {
+      const run = p.win.thornswoodThorns.run(need, whole, turn);
+      const long = run.reduce((n, s) => n + Math.abs(s[1] - s[0]), 130);
+      const joined = run[0][0] === 130 && run.every((s, i) => !i || s[0] === run[i - 1][1]);
+      const kept = run.every((s, i) => (i === 0 || (s[0] >= turn[0] && s[0] <= turn[1])) && s[1] <= whole);
+      const ends = need <= whole || run[run.length - 1][1] === whole;
+      if (Math.abs(long - need) > 0.001 || !joined || !kept || !ends) bad.push([need, whole]);
+    }
+  }
+  yes('H4 an arm is as long as its side, in one piece, at any length', !bad.length, bad.slice(0, 3));
   return results;
-}).toString() + ')(' + JSON.stringify(read('ui/thornswood-select.js')) + ')';
+}).toString() + ')(' + JSON.stringify(['scale', 'theme', 'thorns', 'select'].map((n) => read('ui/thornswood-' + n + '.js'))) + ',' + JSON.stringify(C.fileUrl(path.join(__dirname, '..', 'ui')) + '/') + ',' + JSON.stringify(PICK) + ')';
 
 C.evaluate(browser, expression, 45000).then((rows) => {
   const roster = read('gamemode/character-roster.ts'), a = roster.indexOf('  function calling(ch, state) {'), b = roster.indexOf('\n  }\n', a) + 4;

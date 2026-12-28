@@ -7,13 +7,34 @@ using System.Text.RegularExpressions;
 namespace Thornswood
 {
     /// <summary>
-    /// Reads and writes the handful of SSE Display Tweaks settings worth having
-    /// in a launcher. Several ship commented out with a '#', so setting one has
-    /// to uncomment the existing line rather than append a duplicate the game
-    /// would ignore.
+    /// The Display card's choices, written where the game reads them.
+    ///
+    /// SSE Display Tweaks makes the game's window, so its SSEDisplayTweaks.ini
+    /// holds most of them; exclusive full screen takes its size from Skyrim's
+    /// own SkyrimPrefs.ini instead. One choice often needs several lines, and
+    /// some lines only count in one mode, so all of them are worked out
+    /// together from the four choices and written together, before every Play
+    /// (#10481). The choices themselves are kept in config.json: a refresh of
+    /// the game folder can put the collection's own ini back over this one.
+    ///
+    /// Several lines ship commented out with a '#', so setting one has to
+    /// uncomment the existing line rather than append a duplicate.
     /// </summary>
     static partial class Display
     {
+        public const string Borderless = "Borderless", Fullscreen = "Fullscreen", Windowed = "Windowed";
+
+        /// <summary>What the person picked on the Display card.</summary>
+        public sealed class Choice
+        {
+            public string Mode = Borderless;
+            /// <summary>The size they picked, or null to follow the screen.</summary>
+            public ScreenMode Size;
+            /// <summary>Frames a second, 0 for no limit.</summary>
+            public int FrameLimit;
+            public bool VSync = true;
+        }
+
         public static string IniPath
         {
             get { return Path.Combine(Paths.Game, "Data\\SKSE\\Plugins\\SSEDisplayTweaks.ini"); }
@@ -21,221 +42,226 @@ namespace Thornswood
 
         public static bool Available { get { return File.Exists(IniPath); } }
 
+        // ---- reading ----------------------------------------------------------
+
+        /// <summary>A live line of [Render], or null when it is commented out or not there: then the game's own default holds.</summary>
         public static string Get(string key)
         {
             try
             {
                 if (!Available) return null;
-                var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
+                string found = null, section = "";
                 foreach (IniLine l in IniFile.Read(IniPath).Lines)
                 {
-                    string line = l.Text;
-                    string t = line.TrimStart();
-                    if (t.StartsWith("#") || t.StartsWith(";")) continue;   // commented out means "game default"
-                    Match m = rx.Match(line);
-                    if (m.Success) return m.Groups[1].Value;
+                    section = SectionOf(l) ?? section;
+                    if (!Same(section, "Render") || !Same(IniFile.KeyOf(l), key)) continue;
+                    found = l.Text.Substring(l.Text.IndexOf('=') + 1).Trim();
                 }
+                return found;
             }
             catch (Exception ex) { Swallow.Note("Display.Get, reading " + IniPath, ex); }
             return null;
         }
 
-        public static bool GetBool(string key, bool fallback)
+        static bool GetBool(string key, bool fallback)
         {
             string v = Get(key);
-            if (v == null) return fallback;
-            return v.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) || v.Trim() == "1";
+            return v == null ? fallback : Same(v, "true") || v == "1";
         }
 
-        public static int GetInt(string key, int fallback)
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+
+        static string SectionOf(IniLine line)
         {
-            int n;
-            string v = Get(key);
-            if (v != null && int.TryParse(v.Trim(), out n)) return n;
-            return fallback;
+            string t = line.Text.Trim();
+            return t.StartsWith("[") && t.EndsWith("]") ? t.Substring(1, t.Length - 2).Trim() : null;
         }
 
-        /// <summary>
-        /// Writes key=value into Display Tweaks' ini. Null when the line is
-        /// written; otherwise why it was not, as a person reads it, for the
-        /// caller to show (#8268). A bool here read the same for "written"
-        /// and "the file was locked", and every caller but one dropped it,
-        /// so a setting that never reached the file looked saved. What threw
-        /// goes to launcher.log whole, with the file, through Failure.Say.
-        /// </summary>
-        public static string Set(string key, string value)
-        {
-            if (!Available) return NotThere(IniPath);
-            try
-            {
-                IniFile file = IniFile.Read(IniPath);
-                List<IniLine> lines = file.Lines;
-                var live = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
-                var dead = new Regex("^(\\s*)[#;]\\s*" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
-
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    if (live.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return null; }
-                }
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    if (dead.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return null; }
-                }
-
-                // Not mentioned at all, so add it under [Render].
-                int render = lines.FindIndex(l => l.Text.Trim().Equals("[Render]", StringComparison.OrdinalIgnoreCase));
-                file.Insert(render >= 0 ? render + 1 : lines.Count, key + "=" + value);
-                file.Write(IniPath);
-                return null;
-            }
-            catch (Exception ex)
-            {
-                // Locked, read-only, gone: the line is not written. The
-                // exception goes in launcher.log with the file, and the
-                // caller shows the person why.
-                return Failure.Say("Display.Set " + key + ", writing " + IniPath, ex, IniPath);
-            }
-        }
-
-        static string NotThere(string file)
-        {
-            return file + " is not there. Press Fix on Diagnostics to put back what the launcher needs, then try again.";
-        }
-
-        // ---- the three display modes, expressed as the two flags the mod uses
+        /// <summary>The mode the ini says now: two flags of Display Tweaks', three modes to a person.</summary>
         public static string Mode
         {
             get
             {
-                if (GetBool("Fullscreen", false)) return "Fullscreen";
-                if (GetBool("Borderless", true)) return "Borderless";
-                return "Windowed";
+                if (GetBool("Fullscreen", false)) return Fullscreen;
+                return GetBool("Borderless", true) ? Borderless : Windowed;
             }
         }
 
-        /// <summary>Null when both lines are written; otherwise why not, as Set says it.</summary>
-        public static string SetMode(string mode)
+        /// <summary>
+        /// What the ini says now, for a launcher nobody has chosen in yet: the
+        /// collection's own settings, or what an older launcher wrote there.
+        /// </summary>
+        public static Choice InFile()
         {
-            bool full = mode == "Fullscreen", borderless = !full && mode != "Windowed";
-            return Set("Fullscreen", full ? "true" : "false") ?? Set("Borderless", borderless ? "true" : "false");
+            int limit;
+            return new Choice {
+                Mode = Mode,
+                Size = ScreenMode.Parse(Get("Resolution")),
+                FrameLimit = int.TryParse(Get("FramerateLimit"), out limit) && limit > 0 ? limit : 0,
+                VSync = GetBool("EnableVSync", true)
+            };
         }
 
+        // ---- what the choices come to -----------------------------------------
+
         /// <summary>
-        /// Writes the mode the launcher shows as Display Tweaks' own two lines,
-        /// before every Play.
-        ///
-        /// Display Tweaks takes the mode from its Fullscreen and Borderless
-        /// lines only when they are written out. Commented out, as the
-        /// collection ships them, it takes Skyrim's bFull Screen and
-        /// bBorderless from SkyrimPrefs.ini instead, and bFull Screen is 1 on
-        /// plenty of machines. Mode reads the commented lines as borderless, so
-        /// the launcher's Display page and its Play line said borderless while
-        /// the game ran in exclusive full screen, where a hang leaves a black
-        /// screen nothing can come in front of (#5946). With the lines written,
-        /// what Mode says is what Display Tweaks does.
-        ///
-        /// Returns the line for the log when it wrote them, or when it could
-        /// not; null when they already said the mode, or there is no Display
-        /// Tweaks to tell.
+        /// Whether a window of this size, with its frame, has room on the
+        /// screen. Display Tweaks sizes the window itself, so one as big as the
+        /// screen puts its title bar and its edges off it.
         /// </summary>
-        public static string PinMode()
+        public static bool FitsWindow(ScreenMode size, ScreenMode screen)
         {
-            if (!Available) return null;
-            string mode = Mode;
-            bool full = mode == "Fullscreen", borderless = mode == "Borderless";
-            if (Get("Fullscreen") != null && GetBool("Fullscreen", false) == full
-                && Get("Borderless") != null && GetBool("Borderless", true) == borderless)
-                return null;
-            string name = mode == "Fullscreen" ? "exclusive full screen" : mode.ToLowerInvariant();
-            string why = SetMode(mode);
-            if (why != null)
-                return "Could not write the display mode (" + name + "), so the game takes it from SkyrimPrefs.ini, which may be exclusive full screen: " + why;
-            return "Wrote the display mode, " + name + ", into SSE Display Tweaks' settings, so the game runs in the mode the launcher shows and not whatever SkyrimPrefs.ini says.";
+            return screen == null || (size.Width < screen.Width && size.Height * 10 <= screen.Height * 9);
         }
 
-        /// <summary>
-        /// Skyrim's own ini decides how big a window it asks for, and Display
-        /// Tweaks decides what it actually gets. Leave the two disagreeing and
-        /// you get the thing that looks like a broken install: a game window
-        /// that does not reach the bottom of the screen, with the desktop
-        /// showing underneath.
-        ///
-        /// Returns what it changed it to, or null when it was already right or
-        /// the screen could not be read. <paramref name="failed"/> is the line
-        /// for the person when a file could not be written, else null: a
-        /// write that failed is not "already right" (#8268).
-        /// </summary>
-        public static string MatchScreen(out string failed)
+        /// <summary>The window that follows the screen: three quarters of it each way.</summary>
+        public static ScreenMode WindowFor(ScreenMode screen)
         {
-            failed = null;
-            ScreenMode m = Detect();
-            if (m == null) return null;
-            string want = m.ToString();
+            return screen == null ? null : new ScreenMode { Width = screen.Width * 3 / 4 & ~1, Height = screen.Height * 3 / 4 & ~1 };
+        }
 
-            bool moved = false;
-            string why = null;
-            if (Available && !string.Equals(Get("Resolution"), want, StringComparison.OrdinalIgnoreCase))
+        /// <summary>The size the game gets: the pick, or the one that follows the screen. Null when neither is known.</summary>
+        public static ScreenMode SizeOf(Choice c, ScreenMode screen)
+        {
+            if (c.Mode != Windowed) return c.Size ?? screen;
+            return c.Size != null && FitsWindow(c.Size, screen) ? c.Size : WindowFor(screen);
+        }
+
+        // ---- writing ----------------------------------------------------------
+
+        sealed class Line
+        {
+            public readonly string Section, Key, Value;
+            public Line(string section, string key, string value) { Section = section; Key = key; Value = value; }
+        }
+
+        static string Flag(bool on) { return on ? "true" : "false"; }
+
+        /// <summary>
+        /// Every line of Display Tweaks' the choices need. Each comment says
+        /// what the line does without the others (read in its 0.5.25 source).
+        /// </summary>
+        static List<Line> TweaksLines(Choice c, ScreenMode screen)
+        {
+            bool full = c.Mode == Fullscreen, borderless = c.Mode == Borderless;
+            ScreenMode size = SizeOf(c, screen);
+            var l = new List<Line>();
+            // Always both, live. Commented out, as the collection ships them,
+            // Display Tweaks takes Skyrim's bFull Screen instead, and the game
+            // ran in exclusive full screen while the launcher said borderless,
+            // where a hang leaves a black screen nothing comes in front of
+            // (#5946).
+            l.Add(new Line("Render", "Fullscreen", Flag(full)));
+            l.Add(new Line("Render", "Borderless", Flag(borderless)));
+            if (size != null)
             {
-                why = Set("Resolution", want);
-                if (why == null) moved = true;
+                // Read in Borderless and Windowed only; SkyrimPrefs.ini has
+                // the size exclusive full screen uses.
+                l.Add(new Line("Render", "Resolution", size.ToString()));
+                // Without it a smaller picture is a small window in the corner.
+                if (screen != null)
+                    l.Add(new Line("Render", "BorderlessUpscale", Flag(borderless && size.ToString() != screen.ToString())));
             }
-
-            bool sized;
-            string prefs = SetPrefsSize(m.Width, m.Height, out sized);
-            if (sized) moved = true;
-            if (prefs != null) why = why == null ? prefs : why + " " + prefs;
-
-            if (why != null) failed = "Could not set the game to " + want + " to match your screen: " + why;
-            return moved ? want : null;
+            l.Add(new Line("Render", "EnableVSync", Flag(c.VSync)));
+            // VSync off does nothing outside exclusive full screen without it:
+            // Windows still holds each frame for the screen.
+            l.Add(new Line("Render", "EnableTearing", Flag(!c.VSync)));
+            l.Add(new Line("Render", "FramerateLimit", c.FrameLimit.ToString()));
+            // The fastest screen mode exclusive full screen may ask for, not a
+            // frame limit: the limit used to be written here too, so 30 asked
+            // for a 30 Hz screen and None left Skyrim's own 60. One more than
+            // the screen says, because Windows says 59 for 59.94.
+            if (screen != null && screen.Hz > 1) l.Add(new Line("Render", "MaximumRefreshRate", (screen.Hz + 1).ToString()));
+            // A window opens at the top left corner of the screen otherwise.
+            l.Add(new Line("Window", "AutoCenter", Flag(!full && !borderless)));
+            return l;
         }
 
-        static string PrefsPath { get { return Path.Combine(Paths.LiveMyGames, "SkyrimPrefs.ini"); } }
-
         /// <summary>
-        /// iSize W and iSize H, written in place. The space in "iSize W" is
-        /// Bethesda's, not a typo, and a key written without it is ignored.
+        /// Writes the choices into both files, each read and written once and
+        /// only when a line of it changes.
         ///
-        /// Null when the size is in the file; otherwise why it is not, as Set
-        /// says it. <paramref name="changed"/> is true when it was written.
-        /// No SkyrimPrefs.ini is not a failure: the game makes it on its first
-        /// start, at the size Display Tweaks gives it.
+        /// Null when they are written; otherwise why not, as a person reads it,
+        /// for the caller to show (#8268): "written" and "the file was locked"
+        /// must not read the same. What threw goes to launcher.log with the
+        /// file, through Failure.Say. <paramref name="changed"/> is true when
+        /// either file changed. A file that is not there is not a failure: a
+        /// build with no Display Tweaks has nothing to tell, and the game makes
+        /// SkyrimPrefs.ini on its first start.
         /// </summary>
-        static string SetPrefsSize(int w, int h, out bool changed)
+        public static string Write(Choice c, ScreenMode screen, out bool changed)
+        {
+            bool prefsChanged = false;
+            string why = WriteLines(IniPath, TweaksLines(c, screen), out changed);
+            ScreenMode size = SizeOf(c, screen);
+            if (size != null)
+            {
+                // The space in "iSize W" is Bethesda's, and a key written
+                // without it is ignored.
+                string prefs = WriteLines(Path.Combine(Paths.LiveMyGames, "SkyrimPrefs.ini"), new List<Line> {
+                    new Line("Display", "iSize W", size.Width.ToString()),
+                    new Line("Display", "iSize H", size.Height.ToString())
+                }, out prefsChanged);
+                if (prefs != null) why = why == null ? prefs : why + " " + prefs;
+            }
+            changed |= prefsChanged;
+            return why;
+        }
+
+        static string WriteLines(string path, List<Line> lines, out bool changed)
         {
             changed = false;
-            string file = PrefsPath;
             try
             {
-                if (!File.Exists(file)) return null;
-                IniFile ini = IniFile.Read(file);
-                List<IniLine> lines = ini.Lines;
+                if (!File.Exists(path)) return null;
+                IniFile file = IniFile.Read(path);
                 bool edited = false;
-                var want = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                want["iSize W"] = w.ToString();
-                want["iSize H"] = h.ToString();
-
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    string line = lines[i].Text;
-                    string t = line.TrimStart();
-                    if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                    int eq = line.IndexOf('=');
-                    if (eq <= 0) continue;
-                    string key = line.Substring(0, eq).Trim();
-                    string val;
-                    if (!want.TryGetValue(key, out val)) continue;
-                    if (line.Substring(eq + 1).Trim() == val) continue;
-                    lines[i].Text = key + "=" + val;
-                    edited = true;
-                }
-                if (edited) ini.Write(file);
+                foreach (Line l in lines) edited |= Put(file, l);
+                if (edited) file.Write(path);
                 changed = edited;
                 return null;
             }
             catch (Exception ex)
             {
-                return Failure.Say("Display.SetPrefsSize, writing " + file, ex, file);
+                return Failure.Say("Display.Write, writing " + path, ex, path);
             }
+        }
+
+        /// <summary>One line into its own section: over the live one, else over the commented one, else new under the section's name.</summary>
+        static bool Put(IniFile file, Line want)
+        {
+            var dead = new Regex("^\\s*[#;]\\s*" + Regex.Escape(want.Key) + "\\s*=", RegexOptions.IgnoreCase);
+            string text = want.Key + "=" + want.Value, section = "";
+            int head = -1, commented = -1;
+            bool live = false, edited = false;
+            for (int i = 0; i < file.Lines.Count; i++)
+            {
+                IniLine l = file.Lines[i];
+                string name = SectionOf(l);
+                if (name != null)
+                {
+                    section = name;
+                    if (head < 0 && Same(name, want.Section)) head = i;
+                    continue;
+                }
+                if (!Same(section, want.Section)) continue;
+                if (commented < 0 && dead.IsMatch(l.Text)) commented = i;
+                if (!Same(IniFile.KeyOf(l), want.Key)) continue;
+                // Every live one: the game would take the last.
+                live = true;
+                if (l.Text.Substring(l.Text.IndexOf('=') + 1).Trim() == want.Value) continue;
+                l.Text = text;
+                edited = true;
+            }
+            if (live) return edited;
+            if (commented >= 0) { file.Lines[commented].Text = text; return true; }
+            if (head < 0)
+            {
+                head = file.Lines.Count;
+                file.Insert(head, "[" + want.Section + "]");
+            }
+            file.Insert(head + 1, text);
+            return true;
         }
 
         // ---- what the screen is actually set to -------------------------------
@@ -278,12 +304,24 @@ namespace Thornswood
         {
             public int Width, Height, Hz;
             public override string ToString() { return Width + "x" + Height; }
+
+            /// <summary>1920x1080 as a size, or null when it is not one.</summary>
+            public static ScreenMode Parse(string text)
+            {
+                Match m = Regex.Match(text ?? "", @"^\s*(\d{3,5})\s*x\s*(\d{3,5})\s*$", RegexOptions.IgnoreCase);
+                return m.Success ? new ScreenMode { Width = int.Parse(m.Groups[1].Value), Height = int.Parse(m.Groups[2].Value) } : null;
+            }
         }
 
-        /// <summary>Distinct resolutions advertised by the primary display driver.</summary>
-        public static System.Collections.Generic.List<string> Modes()
+        public static int LargestFirst(ScreenMode a, ScreenMode b)
         {
-            var modes = new System.Collections.Generic.List<string>();
+            return a.Width != b.Width ? b.Width - a.Width : b.Height - a.Height;
+        }
+
+        /// <summary>The sizes the primary display's driver offers, each once, in the driver's order.</summary>
+        public static List<ScreenMode> Modes()
+        {
+            var modes = new List<ScreenMode>();
             try
             {
                 for (int i = 0; i < 4096; i++)
@@ -292,8 +330,8 @@ namespace Thornswood
                     dm.dmSize = (short)Marshal.SizeOf<DEVMODE>();
                     if (!EnumDisplaySettings(null, i, ref dm)) break;
                     if (dm.dmPelsWidth < 800 || dm.dmPelsHeight < 600 || dm.dmPelsWidth > 16384 || dm.dmPelsHeight > 16384) continue;
-                    string name = dm.dmPelsWidth + "x" + dm.dmPelsHeight;
-                    if (!modes.Contains(name)) modes.Add(name);
+                    if (!modes.Exists(m => m.Width == dm.dmPelsWidth && m.Height == dm.dmPelsHeight))
+                        modes.Add(new ScreenMode { Width = dm.dmPelsWidth, Height = dm.dmPelsHeight });
                 }
             }
             catch (Exception ex) { Swallow.Note("Display.Modes", ex); }

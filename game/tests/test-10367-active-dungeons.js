@@ -191,6 +191,13 @@ R().staffTurn(R().placeFor(lab.cells[0]).key, true);
 yes('H1 the Legend that was cleared stays down (' + fell.length + ')', fell.length > 0 && fell.every(function (id) { return w.row(id).isDead === true; }));
 yes('H2 and its other tiers stand', on(fighters(lab.cells)));
 legends.clearedAt = wasCleared;
+w.respawn(fell[0]);
+yes('H3 its dead stay down', w.row(fell[0]).isDead === true);
+const wasFilling = legends.isFilling;
+legends.isFilling = function (room) { return LAB5.some(function (c) { return lower(c) === lower(room); }); };
+w.respawn(fell[0]);
+yes('H4 but for a Legend that fills again after a clear, which stands them up', w.row(fell[0]).isDead !== true);
+legends.isFilling = wasFilling;
 
 // ----------------------------------------------------------------- I --
 const before = active().map(function (r) { return r.key; }).sort();

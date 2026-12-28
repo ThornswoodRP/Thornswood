@@ -33,7 +33,7 @@ Build order: command-access, then command-help and the independent tools. Engine
 
 `/testhelp` shows the self-only tools a playtester may use. `/staffhelp` shows the existing staff moderation tools. `/adminhelp` shows the admin tools as well as the lower tiers. Each command verifies the requesting role and current character before returning its list. Extra arguments produce a usage answer.
 
-The server catalog registers only implemented commands, with their syntax, description and minimum role. Registered handlers still enforce the shared authorization boundary for every call. The ordinary help list never advertises privileged tools. Modules publish their own help entries so the available commands and their descriptions do not become separate lists that drift.
+The server catalog registers only implemented commands, with their syntax, description and minimum role. Registered handlers still enforce the shared authorization boundary for every call. The ordinary help list never advertises privileged tools. `/help` and the chat box's suggestions read the same catalog. Modules publish their own help entries so the available commands and their descriptions do not become separate lists that drift.
 
 A module may document the same command once per role, for example a self-only form for playtesters and a targeting form for admins. Its route uses the lowest declared tier; the handler must still authorize the requested target. The help lists show each form only to its declared tier and above.
 
