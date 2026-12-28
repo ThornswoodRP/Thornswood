@@ -1163,7 +1163,7 @@ function harvestCrimson(actorId,refrId,baseDesc) {
     if(!result || !result.ok)return result && result.text || unavailable;
   }catch(error){return unavailable;}
   const rank=creditWork(actorId,'harvest');
-  return 'You pick 1 Crimson Nirnroot.'+(rank?' '+rank:'');
+  return rank || '';
 }
 
 function harvest(actorId, refrId, baseDesc) {
@@ -1241,8 +1241,10 @@ function harvest(actorId, refrId, baseDesc) {
   stampCooldown('plant', refrId);
   economyGathered(actorId, plant.produce, got);
   const rank = creditWork(actorId, 'harvest');
-  const took = got === 1 ? 'You pick the ' + plant.name + '.' : 'You pick ' + got + ' ' + plant.name + '.';
-  return took + (got !== 1 && word ? ' ' + word : '') + (rank ? ' ' + rank : '');
+  // One plant picked is seen: it is bare, and the pack shows it (#10733).
+  // More than one is the season's doing, which nothing else says.
+  const took = got === 1 ? '' : 'You pick ' + got + ' ' + plant.name + '.' + (word ? ' ' + word : '');
+  return [took, rank].filter(Boolean).join(' ');
 }
 
 /*

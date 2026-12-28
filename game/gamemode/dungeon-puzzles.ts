@@ -349,8 +349,6 @@
       }
       geirmundExitDoor = door;
     }
-    var wasOpen = false;
-    try { wasOpen = mp.get(geirmundExitDoor, 'isOpen') === true; } catch (e) { wasOpen = false; }
     mp.set(geirmundExitDoor, 'isOpen', true);
     var down = geirmundLeverDown;
     geirmundLeverDown = !down;
@@ -364,7 +362,6 @@
         plog('Geirmund lever animation failed:', error);
       });
     }
-    if (!wasOpen) { say(actorId, 'The lever drops, and the cave wall beside it grinds open on the way out.'); }
   }
 
   /*
@@ -467,7 +464,6 @@
     if (harmugstahlOpen.every(Boolean)) {
       mp.set(h.gate, 'isDisabled', true);
       h.gatePoles.forEach(id => play(id, 'open'));
-      say(actorId, 'The four poles stand open, and the gate beyond them sinks into the floor.');
     }
   }
 

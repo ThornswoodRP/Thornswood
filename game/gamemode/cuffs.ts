@@ -318,8 +318,6 @@
     if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(actorId, 'You take the cuffs off.');
-    tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
     clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
   }

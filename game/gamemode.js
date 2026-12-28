@@ -12565,14 +12565,17 @@ function mineSalt(actorId, refrId) {
     if (step >= 2 && Math.random() < 0.12 * (step - 1)) {
       const rare = [ITEMS.fireSalts, ITEMS.frostSalts, ITEMS.voidSalts][randInt(0, 2)];
       if (addItem(actorId, rare, 1)) { economyGathered(actorId, rare, 1); }
-      extra = ' Something rarer came away with it.';
+      extra = 'Something rarer came away with it.';
     }
     const rank = creditWork(actorId, 'mine');
     const worn = wearTool(actorId, 'miner');
-    const saying = 'You work ' + yielded + ' salt from the seam.' + extra +
-                   (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
-    notify(actorId, saying);
-    say(actorId, saying);
+    // The salt is in the pack for them to see (#10733). What is said is what
+    // the pack does not show: something rarer, a new rank, a worn tool.
+    const saying = [extra, rank, worn].filter(Boolean).join(' ');
+    if (saying) {
+      notify(actorId, saying);
+      say(actorId, saying);
+    }
   });
   return '';
 }
@@ -15803,24 +15806,6 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not clear the last picked plant:', e);
       }
 
-      // Their own profession, said back to them as they arrive, which proves
-      // the route from the server to the person's own screen (issue #509).
-      try {
-        const c = globalThis.__thornswoodCharacter;
-        const P = globalThis.__thornswoodProgression;
-        const s = c && c.stateOf ? c.stateOf(actorId) : null;
-        const prof = s && s.prof && P && P.has(P.TABLE.professions, s.prof)
-          ? P.TABLE.professions[s.prof] : null;
-        if (prof) {
-          const line = 'Your profession: ' + prof.name +
-                 (s.half && c.nameOf ? ', ' + c.nameOf(s.half) : '') + '.';
-          notify(actorId, line);
-          say(actorId, line);
-        }
-      } catch (e) {
-        log('login', actorId.toString(16), 'could not say the profession:', e);
-      }
-
       // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;
@@ -18166,7 +18151,7 @@ function harvestCrimson(actorId,refrId,baseDesc) {
     if(!result || !result.ok)return result && result.text || unavailable;
   }catch(error){return unavailable;}
   const rank=creditWork(actorId,'harvest');
-  return 'You pick 1 Crimson Nirnroot.'+(rank?' '+rank:'');
+  return rank || '';
 }
 
 function harvest(actorId, refrId, baseDesc) {
@@ -18244,8 +18229,10 @@ function harvest(actorId, refrId, baseDesc) {
   stampCooldown('plant', refrId);
   economyGathered(actorId, plant.produce, got);
   const rank = creditWork(actorId, 'harvest');
-  const took = got === 1 ? 'You pick the ' + plant.name + '.' : 'You pick ' + got + ' ' + plant.name + '.';
-  return took + (got !== 1 && word ? ' ' + word : '') + (rank ? ' ' + rank : '');
+  // One plant picked is seen: it is bare, and the pack shows it (#10733).
+  // More than one is the season's doing, which nothing else says.
+  const took = got === 1 ? '' : 'You pick ' + got + ' ' + plant.name + '.' + (word ? ' ' + word : '');
+  return [took, rank].filter(Boolean).join(' ');
 }
 
 /*
@@ -22091,11 +22078,7 @@ const CRAFT_QUALITY = {
     { crude: 0.10, masterwork: 0.15 },
     { crude: 0.05, masterwork: 0.25 },
     { crude: 0, masterwork: 0.35 }
-  ],
-  lines: {
-    crude: 'It comes out rough. This one is crude work, a tenth worse than a sound piece.',
-    masterwork: 'It comes out true. This one is masterwork, a tenth better than a sound piece.'
-  }
+  ]
 };
 // The weapon families that strike: a staff casts, an instrument plays and a
 // woodcutter's axe is a tool, so none of those is rolled.
@@ -22149,8 +22132,6 @@ function qualityOutput(actorId, row, margin) {
   const name = String(row.name || 'Piece') + CRAFT_QUALITY.marks[tier];
   mp.set(actorId, 'craftOutput', { name: name });
   log(actorId.toString(16), 'made', out.count, name, 'standing', margin, 'rank(s) above it');
-  notify(actorId, CRAFT_QUALITY.lines[tier]);
-  say(actorId, CRAFT_QUALITY.lines[tier]);
 }
 
 /*
@@ -56896,8 +56877,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       }
       geirmundExitDoor = door;
     }
-    var wasOpen = false;
-    try { wasOpen = mp.get(geirmundExitDoor, 'isOpen') === true; } catch (e) { wasOpen = false; }
     mp.set(geirmundExitDoor, 'isOpen', true);
     var down = geirmundLeverDown;
     geirmundLeverDown = !down;
@@ -56911,7 +56890,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         plog('Geirmund lever animation failed:', error);
       });
     }
-    if (!wasOpen) { say(actorId, 'The lever drops, and the cave wall beside it grinds open on the way out.'); }
   }
 
   /*
@@ -57014,7 +56992,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (harmugstahlOpen.every(Boolean)) {
       mp.set(h.gate, 'isDisabled', true);
       h.gatePoles.forEach(id => play(id, 'open'));
-      say(actorId, 'The four poles stand open, and the gate beyond them sinks into the floor.');
     }
   }
 
@@ -80253,13 +80230,9 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var where = String(parts[1] || '').toLowerCase();
       var beds = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBeds;
       if (where === 'up' || where === 'stop') {
-        var was = String(needs.settle(actorId).resting || '');
-        var off = (beds && beds.off) ? beds.off(actorId) : '';
+        needs.settle(actorId);
+        if (beds && beds.off) { beds.off(actorId); }
         needs.resting(actorId, '');
-        // Said only when there was a rest to get up from, and not off a
-        // seat: the plugin sends this at every piece of furniture it gets
-        // off, and people sit at every table (#1603).
-        if (was && off !== 'seat') { toProfile(profileId, 'You get up.'); }
         return true;
       }
       /*
@@ -82107,8 +82080,6 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(actorId, 'You take the cuffs off.');
-    tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
     clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
   }
@@ -88319,7 +88290,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       fineMinutes: 30,
       burnt: { food: 8, stamina: -10, minutes: 10 },
       lines: {
-        burnt: 'It caught on the heat. What comes off it is a Burnt Meal.',
         fine: 'It comes out well. This one is fine work.',
         ateBurnt: 'It is burnt. It fills a corner and sits heavy.'
       }
@@ -94640,7 +94610,7 @@ module.exports = {
         // Down past the clock, and nobody came (#4607).
         // A clock staff hold (#6409) does not run out.
         if (rec.down && !rec.down.held && now >= rec.down.until) {
-          if (rec.down.ko) { tell(who, standUp(who, 'came to', DOWN.ko.health)); } else { wake(who); }
+          if (rec.down.ko) { standUp(who, 'came to', DOWN.ko.health); } else { wake(who); }
           continue;
         }
         var was = rec.show.join('|');
@@ -94876,7 +94846,7 @@ module.exports = {
     if (!s || s.self || !personal(targetId)) { return; }
     tell(targetId, healed(targetId, s.rank));
     // Any healing spell from somebody else stands them back up (#4607).
-    tell(targetId, standUp(targetId, 'a healing spell'));
+    standUp(targetId, 'a healing spell');
   }
 
   // ----------------------------------------------- the blow that opens one --
@@ -95094,9 +95064,8 @@ module.exports = {
     baseId = Number(baseId) || 0;
     var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
     var heals = brew ? brew.heal : healsHealth(baseId);
-    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
-    var cured = cureSwallowed(actorId, baseId);
-    return [up, cured].filter(function (s) { return !!s; }).join(' ');
+    if (heals) { standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion'); }
+    return cureSwallowed(actorId, baseId);
   }
 
   function cureSwallowed(actorId, baseId) {
@@ -95460,16 +95429,17 @@ module.exports = {
   }
 
   /* Stood up by a healing spell or a potion, or come to after a brawl, at
-     that share of their most (DOWN.stable when none is given). Answers the
-     line to tell them, or ''. */
+     that share of their most (DOWN.stable when none is given). Answers
+     whether they stand. Nobody is told: they are up, and their health bar
+     says how hurt they are (#10733). */
   function standUp(actorId, how, share) {
     var rec = read(actorId);
-    if (!rec.down || !stabilize(actorId, share)) { return ''; }
+    if (!rec.down || !stabilize(actorId, share)) { return false; }
     rec.down = null;
-    if (!write(actorId, rec)) { return ''; }
+    if (!write(actorId, rec)) { return false; }
     redraw(actorId);
     rise(actorId, how);
-    return 'You are back on your feet, still hurt.';
+    return true;
   }
 
   /*
@@ -106729,9 +106699,9 @@ module.exports = {
 
     if (verb === 'up') {
       var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
-      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
-      if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
+      var stood = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
+      if (!stood) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : ''));
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
       st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;
@@ -116158,8 +116128,7 @@ function questItemBlocked(baseId) {
           // The dead are refused above (permitted) and stay dead.
           var hurt = g.__thornswoodHurt;
           if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
-            var stood = hurt.standUp(actor, 'god mode');
-            if (stood) { tell(pid, stood); }
+            hurt.standUp(actor, 'god mode');
           }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
@@ -116185,7 +116154,7 @@ function questItemBlocked(baseId) {
         }
         stuck.teleported(pid,actor);
         report(word,pid,actor,'Forward in the same cell.',{from:here.pos,to:pos});
-        tell(pid,'Moved a short distance forward.'); return true;
+        return true;
       }
       if (key === 'cleareffects') {
         var needs = g.__thornswoodNeeds;
