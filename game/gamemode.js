@@ -96068,8 +96068,9 @@ module.exports = {
     the name or Stranger.
 
     Records anybody in the world could read keep the real name: a deed, an
-    office, a letter's address, a notice board, an apprenticeship on K, and
-    the staff tools.
+    office, a letter's address, a notice board, and the staff tools. An
+    apprenticeship is read only by the two in it, so each reads the other as
+    a stranger until they are friends (#10664).
   */
   var STRANGER = 'Stranger';
 

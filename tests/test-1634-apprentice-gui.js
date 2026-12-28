@@ -218,11 +218,11 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
 
   v = view(EORLUND).apprentice;
   yes('B2: K lists her on his side, by form id and half, as her sister half (' + JSON.stringify(v.took) + ')',
-      v.took.length === 1 && v.took[0].id === hex(LINA) && v.took[0].name === 'Lina' && v.took[0].half === 'platewright' &&
+      v.took.length === 1 && v.took[0].id === hex(LINA) && v.took[0].name === 'Stranger' && v.took[0].half === 'platewright' &&
       v.took[0].kind === 'sister');
   v = view(LINA).apprentice;
   yes('B2: and him on hers, standing, and the sister half no longer waits (' + JSON.stringify(v.by) + ')',
-      v.by.length === 1 && v.by[0].name === 'Eorlund' && v.by[0].half === 'platewright' && v.by[0].kind === 'sister' &&
+      v.by.length === 1 && v.by[0].name === 'Stranger' && v.by[0].half === 'platewright' && v.by[0].kind === 'sister' &&
       v.by[0].stands === true && v.by[0].id === hex(EORLUND) && v.sister === null);
 
   // Work under him, then she ends it herself.
@@ -236,7 +236,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
       !(st(LINA).masters || {}).platewright && st(EORLUND).apprentices.length === 0 &&
       P.rankOf(st(LINA), 'platewright') === 'advanced');
   yes('C2: Eorlund is told', srv.said.some(function (x) {
-    return x.id === EORLUND && /Lina has ended their apprenticeship with you in Platewright/.test(x.text);
+    return x.id === EORLUND && /A stranger has ended their apprenticeship with you in Platewright/.test(x.text);
   }));
   heard(srv.said);
   for (let i = 0; i < 300; i++) { srv.C.credit(LINA, 'platewright'); }
@@ -255,7 +255,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   heard(srv.answer(SVEN, '/yes'));
   v = view(SVEN).apprentice;
   yes('B3: K shows both outside trades on his side and the two used (' + JSON.stringify(v.by) + ', ' + v.used + ')',
-      v.by.length === 2 && v.by.every(function (r) { return r.kind === 'outside' && r.name === 'Hroki' && r.stands; }) && v.used === 2);
+      v.by.length === 2 && v.by.every(function (r) { return r.kind === 'outside' && r.name === 'Stranger' && r.stands; }) && v.used === 2);
   lines = heard(srv.send(SVEN, '/apprentice leave hearthcook'));
   yes('C3: the apprentice ends an outside trade: the novice list goes and it still counts (' + lines.join(' ') + ')',
       /You ended your novice Hearthcook with Hroki/.test(lines.join(' ')) && /still counts as one of your two/.test(lines.join(' ')) &&
@@ -344,7 +344,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   heard(srv.send(HROKI, '/apprentice ' + hex(LINA) + ' confectioner'));
   heard(srv.answer(LINA, '/yes'));
   m.feed(view(HROKI));
-  yes('D4: his page lists Lina under You teach, with End (' + m.text() + ')', /You teach.*LinaConfectionerOutside trade.*End$/.test(m.text()));
+  yes('D4: his page lists her, a stranger to him, under You teach, with End (' + m.text() + ')', /You teach.*StrangerConfectionerOutside trade.*End$/.test(m.text()));
   m.press('End');
   yes('D5: End asks twice: the first press sends nothing', sent().length === 0 && !!m.button('Press again to end'));
   m.press('Press again to end');
