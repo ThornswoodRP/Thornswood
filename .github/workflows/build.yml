@@ -1142,6 +1142,14 @@ jobs:
           & python tests/test-4650-armour-keywords.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the ratings Thornswood-Last.esp gives
+        shell: pwsh
+        run: |
+          # Issue #4558: scripts/mods/Build-LastPlugin.py's ratings steps read
+          # against small plugins it builds, and the committed policy.
+          & python tests/test-4558-ratings.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the attack timing reader
         shell: pwsh
         run: |
