@@ -117,7 +117,8 @@ build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
 (`launcher\app\InstallWindow.cs`, #4824) is the launcher's own, with its
-emblem. Thornswood's Lead Content Creator drew the logo and the
+emblem. [@zahara_savanna](https://www.instagram.com/zahara_savanna/),
+Thornswood's Lead Content Creator, drew the logo and the
 three banners (`launcher\art`, #10483), and `scripts\dev\Build-Logo.py` makes
 the emblems, the icons, the backdrops and the Discord pictures from them.
 Djinn made the rest of Thornswood's art, under the contributor terms in `LICENSE` (Patrick,
