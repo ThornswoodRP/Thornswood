@@ -129,8 +129,8 @@ yes('C1 and Wynn is told it is her sister half, free, and not an outside trade (
 heardAt = w.heard(SIGRID).length;
 const accepted = say(WYNN, '/yes');
 yes('C2 Wynn accepts (' + accepted + ' | ' + w.heardSince(SIGRID, heardAt).join(' | ') + ')',
-  /^Sigrid has taken you on in Wardweaver\./.test(accepted) &&
-  w.heardSince(SIGRID, heardAt).some(function (l) { return l === 'Wynn is your apprentice in Wardweaver. Masters in the Esc menu lists them, with End.'; }));
+  /^A stranger has taken you on in Wardweaver\./.test(accepted) &&
+  w.heardSince(SIGRID, heardAt).some(function (l) { return l === 'A stranger is your apprentice in Wardweaver. Masters in the Esc menu lists them, with End.'; }));
 yes('C2 both characters carry it', masterOf(WYNN, 'wardweaver') === SIGRID && tookOn(SIGRID, WYNN, 'wardweaver'));
 
 // ------------------------------------------------------- D. she climbs --
@@ -162,7 +162,7 @@ yes('F2 Sigrid offers to teach her novice Wardweaver, one of her two for life ('
   w.heardSince(BRENNA, heardAt).some(function (l) { return /^A stranger offers to teach you novice Wardweaver\. It is one of your two outside trades for life/.test(l); }));
 const taught = say(BRENNA, '/yes');
 yes('F2 she accepts: it is in her book, at novice (' + taught + ')',
-  /^Sigrid taught you novice Wardweaver\./.test(taught) && (ch(BRENNA).taught || []).indexOf('wardweaver') !== -1 &&
+  /^A stranger taught you novice Wardweaver\./.test(taught) && (ch(BRENNA).taught || []).indexOf('wardweaver') !== -1 &&
   rank(BRENNA, 'wardweaver') === 'novice' && ch(BRENNA).prof === 'smith' && tookOn(SIGRID, BRENNA, 'wardweaver'));
 const f3 = enchant(BRENNA, FORTIFY_HEALTH);
 yes('F3 Brenna can put Fortify Health on armour (' + JSON.stringify(f3) + ')', f3.made && w.count(BRENNA, piece) === 1);
@@ -181,7 +181,7 @@ yes('G1 Wynn leaves: her advanced rank stays and Sigrid\'s list loses her (' + l
 heardAt = w.heard(BRENNA).length;
 const ended = say(SIGRID, '/apprentice end ' + hex(BRENNA) + ' wardweaver');
 yes('G2 Sigrid ends Brenna\'s teaching (' + ended + ' | ' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  /^You ended Brenna's novice Wardweaver\./.test(ended) && !tookOn(SIGRID, BRENNA, 'wardweaver') &&
+  /^You ended a stranger's novice Wardweaver\./.test(ended) && !tookOn(SIGRID, BRENNA, 'wardweaver') &&
   w.heardSince(BRENNA, heardAt).some(function (l) { return /its novice list is gone\. It still counts as one of your two outside trades\./.test(l); }));
 yes('G2 the novice list is gone and it still counts (' + JSON.stringify(ch(BRENNA).taught) + ', ' + JSON.stringify(ch(BRENNA).untaught) + ')',
   !(ch(BRENNA).taught || []).includes('wardweaver') && !rank(BRENNA, 'wardweaver') && (ch(BRENNA).untaught || []).includes('wardweaver'));

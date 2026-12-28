@@ -282,7 +282,7 @@ srv.answer(LINA, '/yes');
 yes('B3: Lina says yes and both sides are recorded',
     st(srv, LINA).masters.platewright.id === MASTER &&
     (st(srv, MASTER).apprentices || []).some(function (r) { return r.id === LINA && r.half === 'platewright' && r.kind === 'sister'; }));
-yes('B3: Eorlund is told', srv.said.some(function (x) { return x.id === MASTER && /Lina is your apprentice in Platewright/.test(x.text); }));
+yes('B3: Eorlund is told', srv.said.some(function (x) { return x.id === MASTER && /A stranger is your apprentice in Platewright/.test(x.text); }));
 yes('B3: the outside trades are untouched', st(srv, LINA).taught.length === 0);
 
 const pointsWas = st(srv, LINA).points || 0;
@@ -306,7 +306,7 @@ yes('B5: after a restart the Master still counts, and 250 more pieces leave her 
 
 lines = srv.type(MASTER, '/apprentice end Lina');
 yes('B6: /apprentice end <name> ends it (' + lines.join(' ') + ')',
-    /You ended Lina's apprenticeship in Platewright/.test(lines.join(' ')) &&
+    /You ended a stranger's apprenticeship in Platewright/.test(lines.join(' ')) &&
     !(st(srv, LINA).masters || {}).platewright && !(st(srv, MASTER).apprentices || []).length);
 yes('B6: Lina is told the ranks she earned stay', srv.said.some(function (x) {
   return x.id === LINA && /ended your apprenticeship in Platewright/.test(x.text) && /ranks you earned in it stay/.test(x.text);
@@ -342,7 +342,7 @@ bryn.masters = {};
 srv.C.writeState(EDGE2, bryn);
 lines = srv.type(MASTER, '/apprentice end Bryn');
 yes('B8: ending a row whose person no longer names you only clears your list, and says so (' + lines.join(' ') + ')',
-    /You took Bryn off your list/.test(lines.join(' ')) && !(st(srv, MASTER).apprentices || []).length &&
+    /You took a stranger off your list/.test(lines.join(' ')) && !(st(srv, MASTER).apprentices || []).length &&
     !srv.said.some(function (x) { return x.id === EDGE2; }));
 
 // ------------------------------------------------ C. outside trades, in game --
@@ -406,7 +406,7 @@ lines = srv.type(KILN, '/apprentice Sven');
 yes('C5: and it does not open a third (' + lines.join(' ') + ')', /2 outside trades/.test(lines.join(' ')) && !srv.soc.standingOffer(112));
 lines = srv.type(SMITH, '/apprentice');
 yes('C5: /apprentice says so from his side (' + lines.join(' ') + ')',
-    /2 of your 2 outside trades used in this life/.test(lines.join(' ')) && /Hroki taught you novice Confectioner/.test(lines.join(' ')));
+    /2 of your 2 outside trades used in this life/.test(lines.join(' ')) && /A stranger taught you novice Confectioner/.test(lines.join(' ')));
 
 // Inside one profession the outside trade rules refuse, and say so.
 lines = srv.type(MAGE, '/apprentice Onmund destruction');

@@ -1908,6 +1908,24 @@
   }
 
   /** The name over somebody's head, through the social block when it is loaded. */
+  /*
+    How one side of an apprenticeship is named to the other (#10664): by name
+    once they are friends, and as a stranger until then (#7476), as the offer
+    already says it. The rows keep the name each was taken on under, for End
+    by name and for staff; these lines and the Masters page are what the two
+    of them read.
+  */
+  function nameIn(viewerId, otherId, first) {
+    var soc = g.__thornswoodSocial;
+    if (otherId && soc && soc.nameInLine) { return soc.nameInLine(viewerId, Number(otherId), first); }
+    return first ? 'Somebody' : 'somebody';
+  }
+  function nameShown(viewerId, otherId) {
+    var soc = g.__thornswoodSocial;
+    if (otherId && soc && soc.nameSeenBy) { return soc.nameSeenBy(viewerId, Number(otherId)); }
+    return 'somebody';
+  }
+
   function personName(actorId) {
     var soc = g.__thornswoodSocial;
     try { if (soc && soc.nameOfPerson) { return soc.nameOfPerson(actorId); } } catch (e) { }
@@ -2072,7 +2090,7 @@
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!row || !row.id || !row.half) { continue; }
-      took.push({ id: Number(row.id).toString(16), name: String(row.name || 'somebody'), half: row.half, kind: row.kind || '' });
+      took.push({ id: Number(row.id).toString(16), name: nameShown(actorId, row.id), half: row.half, kind: row.kind || '' });
     }
     var by = [];
     var stands = {};
@@ -2083,7 +2101,7 @@
       var outside = (s.taught || []).indexOf(half) !== -1;
       var taughtCls = P.taughtClass(s, half);
       stands[half] = outside || taughtCls || !!masterFor(actorId, s, half);
-      by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
+      by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: nameShown(actorId, rec.id), half: half,
                  kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half], since: Number(rec.at) || 0 });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
@@ -2102,14 +2120,14 @@
     var rows = s.apprentices || [];
     if (rows.length) {
       var took = [];
-      for (var i = 0; i < rows.length; i++) { took.push(rows[i].name + ' in ' + nameOf(rows[i].half)); }
+      for (var i = 0; i < rows.length; i++) { took.push(nameIn(actorId, rows[i].id, false) + ' in ' + nameOf(rows[i].half)); }
       out.push('You have taken on ' + took.join(', ') + '.');
     }
     var masters = s.masters || {};
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
     for (var half in masters) {
       if (!P.has(masters, half)) { continue; }
-      var who = (masters[half] && masters[half].name) || 'somebody';
+      var who = nameIn(actorId, masters[half] && masters[half].id, true);
       if ((s.taught || []).indexOf(half) !== -1 || P.taughtClass(s, half)) {
         out.push(who + ' taught you novice ' + nameOf(half) + '.');
       } else {
@@ -2208,10 +2226,12 @@
     var who = { id: masterId, name: personName(masterId), at: Date.now() };
     var r = arrange(actorId, ls, ms, half, who);
     if (!r.ok) {
-      return { learner: 'That cannot be done now, and ' + who.name + ' has been told why.',
+      return { learner: 'That cannot be done now, and ' + nameIn(actorId, masterId, false) + ' has been told why.',
                master: 'No: ' + r.why + '.' };
     }
     var name = personName(actorId);
+    // What each of them reads for the other, which the rows do not keep.
+    var master = nameIn(actorId, masterId, true), learner = nameIn(masterId, actorId, true), learnerIn = nameIn(masterId, actorId, false);
     writeState(actorId, r.state);
     var m2 = P.clone(ms);
     var rows = [];
@@ -2224,24 +2244,24 @@
     writeState(masterId, m2);
     clog(masterId.toString(16), 'took', actorId.toString(16), 'on in', half, '(' + r.kind + ')');
     if (r.kind === 'sister') {
-      return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
+      return { learner: master + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
                         'as far as ' + rankName(P.TABLE.limits.sisterCeiling) + ', and the ranks you earn stay yours ' +
                         'if it ends. Either of you can end it on Masters in the Esc menu.',
-               master: name + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
+               master: learner + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     if (r.kind === 'class') {
-      return { learner: who.name + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
+      return { learner: master + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
                         'class, and it never climbs past novice. It is your one extra class. Either of you can end it on Masters in the Esc menu.',
-               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
+               master: 'You taught ' + learnerIn + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
-    return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
+    return { learner: master + ' taught you novice ' + nameOf(half) + '. ' +
                       (school ? 'You can learn ' + P.TABLE.limits.outsiderSpells + ' novice spells of it, each from its tome ' +
                                 'with a spell point a semester at the College hands you'
                               : 'It is on Recipes in the Esc menu') +
                       ', and it never climbs past novice. It is one of your two outside trades. Either of you ' +
                       'can end it on Masters in the Esc menu.',
-             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
+             master: 'You taught ' + learnerIn + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
   }
 
   /** The Master ends it. Returns the line for the Master. */
@@ -2273,7 +2293,7 @@
     if (hit.length > 1) {
       var named = [];
       for (var k = 0; k < hit.length; k++) { named.push(nameOf(hit[k].half)); }
-      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on Masters in the Esc menu.';
+      return nameIn(actorId, hit[0].id, true) + ' is with you in ' + named.join(' and ') + '. Each has its own End on Masters in the Esc menu.';
     }
     var end = hit[0];
     var ended = null;
@@ -2293,7 +2313,7 @@
     m2.apprentices = keep;
     writeState(actorId, m2);
     clog(actorId.toString(16), 'ended', end.id.toString(16), 'in', end.half, '(' + (ended || 'their side was already gone') + ')');
-    var me = personName(actorId);
+    var me = nameIn(end.id, actorId, true), them = nameIn(actorId, end.id, false);
     var told = (ended === 'class')
       ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice work is gone. It still counts as ' +
         'your one extra class.'
@@ -2305,15 +2325,15 @@
     if (!ended) {
       // Their own record no longer named this Master in that half, or their
       // character is gone: there was nothing on their side to end.
-      return 'You took ' + end.name + ' off your list. Their side no longer named you in ' +
+      return 'You took ' + them + ' off your list. Their side no longer named you in ' +
              nameOf(end.half) + ', so nothing else changed.';
     }
     try { if (typeof say === 'function') { say(end.id, told); } } catch (e) { }
     if (ended === 'outside' || ended === 'class') {
-      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from them, and it ' +
+      return 'You ended ' + them + '\'s novice ' + nameOf(end.half) + '. It is gone from them, and it ' +
              'still counts as ' + (ended === 'class' ? 'their one extra class.' : 'one of their two outside trades.');
     }
-    return 'You ended ' + end.name + '\'s apprenticeship in ' + nameOf(end.half) + '. The ranks they earned stay.';
+    return 'You ended ' + them + '\'s apprenticeship in ' + nameOf(end.half) + '. The ranks they earned stay.';
   }
 
   /*
@@ -2343,7 +2363,7 @@
     var r = P.release(ls, half, null);
     if (!r.ok) { return 'No: ' + r.why + '.'; }
     writeState(actorId, r.state);
-    var who = rec.name || 'your Master';
+    var who = rec.id ? nameIn(actorId, rec.id, false) : 'your Master';
     var masterId = Number(rec.id) || 0;
     var ms = masterId ? readState(masterId) : null;
     if (ms && lists(ms, actorId, half)) {
@@ -2357,7 +2377,7 @@
       writeState(masterId, m2);
       try {
         if (typeof say === 'function') {
-          say(masterId, personName(actorId) + ((r.ended === 'outside' || r.ended === 'class')
+          say(masterId, nameIn(masterId, actorId, true) + ((r.ended === 'outside' || r.ended === 'class')
             ? ' has ended the novice ' + nameOf(half) + ' you taught them.'
             : ' has ended their apprenticeship with you in ' + nameOf(half) + '.'));
         }

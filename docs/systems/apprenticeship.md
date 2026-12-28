@@ -206,6 +206,10 @@ End, and how many of your two outside trades are used. Either of you
 ends it there, and End asks twice. The buttons send the server a line,
 and no help text names it.
 
+Two people who are not friends read each other as a stranger, on the
+offer, the lines when it is agreed or ended, and that page; once they are
+friends, each reads the other's name.
+
 Both characters carry the arrangement, so it holds across a restart
 and with either of them offline. When work is counted, the master is
 passed in while they are still a master of that half and still list
