@@ -4,7 +4,8 @@
   What .github/workflows/merge-release.yml works out between steps (#5179):
   the release's names, the newest Release before it, and which parts the
   merge changed. Dot-sourced; defines functions and nothing else. ASCII, and
-  PowerShell 7. tests\test-5179-merge-release.ps1 drives every function.
+  PowerShell 7. tests\test-5179-merge-release.ps1 and
+  tests\test-10659-release-events.ps1 drive these functions.
 
       . ./scripts/release/MergeRelease.ps1
       New-MergeReleaseNames [-Taken <tags>]
@@ -24,6 +25,8 @@
                                  -After <scriptblock> [-HeadContentKey <key>]
           the merge a run releases: -Head when its content matches the build,
           or the merge the box built when main moved to other content inputs
+      Find-ActiveContentCheck -Merge <sha> -Key <key> -Event <name> -Attempt <n> -RunId <id>
+          the automatic run already checking this merge and build, if any
       Get-MergeReleasePrint -Manifest <obj> -Part <name>
           one line that changes exactly when the part's content does
       Get-MergeReleaseChanged -Manifest <obj> [-Previous <obj>]
@@ -381,6 +384,65 @@ function Resolve-ContentBuiltCommit {
     return Keep "main has the same content inputs as $($built.Substring(0, 7)), so this run releases the newer merge with that build"
   }
   return [pscustomobject]@{ Commit = $built; Why = "main moved on to $($Head.Substring(0, 7)) during the build, so this run releases $($built.Substring(0, 7)), the merge the box built, and main's newer merges come in the next release" }
+}
+
+# Two Content successes, or a push and a success, can take the same build
+# (#10659). The pick jobs for a pair run one at a time. Only a completed
+# pick and live work behind it count. A run that yielded to a winner has a
+# skipped pick step and so cannot keep a later run from trying again.
+function Find-ActiveContentCheck {
+  param([string]$Merge, [string]$Key, [string]$Event, [string]$Attempt, [string]$RunId,
+        [scriptblock]$Read = {
+          param($Path)
+          $uri = "https://api.github.com/repos/$($env:GITHUB_REPOSITORY)/actions/$Path"
+          Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -TimeoutSec 6 -OperationTimeoutSeconds 6 -ErrorAction Stop
+        })
+  if ($Event -cnotin 'push','deployment_status' -or $Attempt -cne '1' -or $RunId -cnotmatch '^[1-9]\d*$' -or
+      $Merge -cnotmatch '^[a-f0-9]{40}$' -or $Key -cnotmatch '^[a-f0-9]{64}$') { return }
+  function Active($r) {
+    $r.path -ceq '.github/workflows/merge-release.yml' -and $r.head_branch -ceq 'main' -and
+      $r.event -cin 'push','deployment_status' -and $r.run_attempt -eq 1 -and
+      $r.status -ceq 'in_progress' -and $null -eq $r.conclusion
+  }
+  try {
+    # The pick has five minutes. If the list is long or slow, do the checks.
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
+    $page = & $Read 'workflows/merge-release.yml/runs?branch=main&status=in_progress&per_page=100'
+    if ($page.total_count -ne @($page.workflow_runs).Count) { return }
+    :peers foreach ($peer in ($page.workflow_runs | Sort-Object id)) {
+      $id = [string]$peer.id
+      if ($id -ceq $RunId -or $id -cnotmatch '^[1-9]\d*$' -or !(Active $peer)) { continue }
+      if ($elapsed.Elapsed.TotalSeconds -gt 12) { return }
+      $snapshot = & $Read "runs/$id/attempts/1/jobs?per_page=100"
+      if ($snapshot.total_count -ne @($snapshot.jobs).Count) { continue }
+      $picked = $false
+      $working = $false
+      foreach ($job in $snapshot.jobs) {
+        if ([string]$job.run_id -cne $id -or $job.run_attempt -ne 1) { continue peers }
+        if ($job.status -ceq 'completed') {
+          if ($job.conclusion -cnotin 'success','skipped') { continue peers }
+          if ($job.name -ceq "Pick the content checks for $Merge" -and $job.conclusion -ceq 'success') {
+            foreach ($step in $job.steps) {
+              if ($step.name -ceq "Pick and split the checks for $Key" -and $step.status -ceq 'completed' -and $step.conclusion -ceq 'success') {
+                $picked = $true
+              }
+            }
+          }
+        } elseif ($job.status -cin 'queued','in_progress' -and $null -eq $job.conclusion) {
+          # A failed step may still have cleanup running.
+          if ($job.steps | Where-Object { $_.conclusion -and $_.conclusion -cnotin 'success','skipped' }) { continue peers }
+          if ($job.name -cmatch '^Content checks( on Linux)? \(\d+ of \d+\)$' -or
+              $job.name -cin 'Starting save against the content build','Build, sign and release the merge') { $working = $true }
+        } else { continue peers }
+      }
+      if (!$picked -or !$working) { continue }
+      # A finished, cancelled or retried attempt must never own a later pick.
+      $now = & $Read "runs/$id"
+      if ([string]$now.id -ceq $id -and (Active $now)) { return $id }
+    }
+  } catch {
+    Write-Warning "Could not confirm a matching run. Running this merge's checks."
+  }
 }
 
 # ---- main's launcher package, put out by the promotion (#5181, #4825) ------------
