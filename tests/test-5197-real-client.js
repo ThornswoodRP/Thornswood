@@ -1418,6 +1418,21 @@ foreach ($scan in @(1,23,36)) {
         pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
         !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
         door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
+    // #9061: the function dump. In the world, 9 with O and L held together
+    // for a second, the keys skymp 515's dump listens for, then a wait while
+    // the game writes it, and no other key or click of the run's own.
+    let fd = [];
+    try { fd = JSON.parse(read(path.join('tests', 'real-client', 'functions-dump.json')) || '{}').steps || []; } catch (e6) { fd = []; }
+    const fdTask = fd.filter(function (x) { return x.task === 9061; });
+    const chord = fdTask.filter(function (x) { return x.do === 'key'; });
+    const chordAt = fd.indexOf(chord[0]);
+    yes('functions-dump.json joins the world, then holds 9, O and L together for a second and waits for the dump, pressing nothing else',
+        chord.length === 1 && chord[0].code === 10 && Array.isArray(chord[0].with) && chord[0].with.length === 2 &&
+        chord[0].with.indexOf(24) >= 0 && chord[0].with.indexOf(38) >= 0 && chord[0].hold >= 1000 &&
+        fd.slice(0, chordAt).some(function (x) { return x.do === 'shot' && x.name === 'in-world'; }) &&
+        !fdTask.some(function (x) { return x.do === 'click'; }) &&
+        fd.slice(chordAt + 1).some(function (x) { return x.do === 'wait' && x.for === 'time' && x.ms >= 10000; }) &&
+        fd[fd.length - 1].do === 'end' && fd.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9061; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
@@ -1557,6 +1572,36 @@ foreach ($scan in @(1,23,36)) {
   yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
       door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
       door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
+  // 28 Dec: pictures of the skirt standing, walking and fighting, so the
+  // cause can be named from them as well as from the bone lines.
+  const shotAt = function (n) { return list.findIndex(function (x) { return x.do === 'shot' && x.name === n; }); };
+  const faceFalmer = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.what === 'actor' && o.x.name === 'Falmer'; });
+  yes('  after the spawn the Falmer is faced and pictured standing and walking before the fight watch, and faced again for a picture in the fight after it',
+      sp.length === 1 && faceFalmer.length === 2 && faceFalmer[0].k > sp[0].k &&
+      shotAt('falmer-standing') > faceFalmer[0].k && shotAt('falmer-walking') > shotAt('falmer-standing') &&
+      list.indexOf(ws[1]) > shotAt('falmer-walking') && faceFalmer[1].k > list.indexOf(ws[1]) && shotAt('falmer-fighting') > faceFalmer[1].k &&
+      faceFalmer.every(function (o) { return o.x.task === undefined; }));
+}
+
+// #8589: the gates of Serpent's Bluff Redoubt. In by its door at the first
+// tier with god mode on, E on the wall button for gate 26401 and the altar
+// plate stood on for gate d2815, each gate's open state read after.
+{
+  let sb = [];
+  try { sb = JSON.parse(read(path.join('tests', 'real-client', 'serpents-bluff.json')) || '{}').steps || []; } catch (e) { sb = []; }
+  const at = function (f) { return sb.findIndex(f); };
+  const tp = sb.find(function (x) { return x.do === 'page' && /\/tp serpent's bluff redoubt/.test(x.js); });
+  const button = at(function (x) { return x.do === 'face' && x.ref === '26402:Skyrim.esm' && !x.stay; });
+  const press = at(function (x, k) { return k > button && x.do === 'key' && x.code === 18; });
+  const gateRead = at(function (x, k) { return k > press && x.do === 'refs' && x.refs.indexOf('26401:Skyrim.esm') >= 0; });
+  const plate = at(function (x) { return x.do === 'face' && x.ref === '26460:Skyrim.esm' && Number(x.out) > 0; });
+  const plateRead = at(function (x, k) { return k > plate && x.do === 'refs' && x.refs.indexOf('d2815:Skyrim.esm') >= 0; });
+  yes('serpents-bluff.json goes in by the dungeon panel with god mode on, presses the wall button and stands on the altar plate, and reads each gate after',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf('/tp ') &&
+      sb.some(function (x) { return x.do === 'page' && /ts-dungeon/.test(x.js) && /data-do=\\?"enter/.test(x.js); }) &&
+      button > 0 && press > button && gateRead > press && plate > gateRead && plateRead > plate &&
+      sb.some(function (x, k) { return k < button && x.do === 'refs' && ['26401', '26402', '26460', 'd2815'].every(function (r) { return x.refs.indexOf(r + ':Skyrim.esm') >= 0; }); }) &&
+      sb[sb.length - 1].do === 'end');
 }
 
 // Blows that take no health (#9552, #8592). An actor face step stands before
@@ -2268,7 +2313,9 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+  // Skyrim Platform has findClosestReferenceOfType at a point, not Papyrus's
+  // FromRef wrapper (#7090), so the stand-in offers only that.
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) {
     asked.push(['near', base.getFormID(), r]);
     return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
   };
@@ -2328,7 +2375,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
     getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) { asked.push([base.getFormID(), r]); return board; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   const at = { x: 0, y: 0 };
   g.world.cell = cell;
@@ -2344,7 +2391,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
 {
   const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
   g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function () { return null; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   g.world.cell = cell;
   g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };

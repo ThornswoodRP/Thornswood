@@ -26,9 +26,10 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>Tags with no published Release.</summary>
     public readonly List<string> BareTags = new();
     /// <summary>The merge groups the merge queue holds, by their commits;
-    /// null for every queued merge a Deployment names.</summary>
+    /// for the pass's own read and for any read when QueueRefs is not set.</summary>
     public List<string>? QueueHeads { get; set; }
     public int QueueReads;
+    bool atPassStart;
     /// <summary>Workflow runs and their approvals (#5181), by run id.</summary>
     public readonly Dictionary<long, JsonObject> Runs = new();
     public readonly Dictionary<long, JsonArray> Approvals = new();
@@ -67,6 +68,10 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly List<JsonObject> DraftList = new();
     public readonly Dictionary<long, Dictionary<string, byte[]>> Uploaded = new();
     public int DraftsMade { get; set; }
+    public int DraftListsRead { get; private set; }
+    public Func<HttpResponseMessage>? QueueRefs { get; set; }
+    public readonly List<string> DraftTargets = new();
+    public HttpStatusCode DraftAnswer { get; set; } = HttpStatusCode.Created;
     /// <summary>What an upload answers, for one that fails part way.</summary>
     public HttpStatusCode UploadAnswer { get; set; } = HttpStatusCode.Created;
 
@@ -182,8 +187,15 @@ sealed class FakeGitHub : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
     {
+        // A request that was called off gets no answer, before it is sent or
+        // while it is answered, as on a real connection (#10700).
+        ct.ThrowIfCancellationRequested();
         if (r.RequestUri!.Host != "gh.test")
-            return Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+        {
+            var answer = Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+            ct.ThrowIfCancellationRequested();
+            return answer;
+        }
         var raw = r.Content == null ? [] : await r.Content.ReadAsByteArrayAsync(ct);
         var body = Encoding.UTF8.GetString(raw);
         var p = r.RequestUri.AbsolutePath;
@@ -218,6 +230,7 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
+                atPassStart = true;
                 var env = q["environment"];
                 return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
@@ -240,16 +253,22 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             // No list of Releases is served: GitHub's is one page in its own
             // order, so the agent finds the newest of a kind from the tags.
-            if (p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/")
+            if (r.Method == HttpMethod.Get && p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/")
             {
+                // The pass's own read comes after the Deployments list and before
+                // any draft list: QueueHeads answers it, or else every queued merge
+                // a Deployment names is held. A content build's read after its
+                // build is QueueRefs', or QueueHeads' when that is not set.
                 Interlocked.Increment(ref QueueReads);
-                var heads = QueueHeads ?? Deps.Select(d => d["payload"] is JsonObject o && o["queued"] is JsonValue v && v.TryGetValue<string>(out var q) ? q : "")
-                    .Where(c => c != "").Distinct().ToList();
-                return Json(HttpStatusCode.OK, new JsonArray(heads.Select((c, i) => (JsonNode)new JsonObject
-                {
-                    ["ref"] = $"refs/heads/gh-readonly-queue/main/pr-{i + 1}-{c}",
-                    ["object"] = new JsonObject { ["sha"] = c, ["type"] = "commit" },
-                }).ToArray()).ToJsonString());
+                if (!atPassStart && QueueRefs != null) return QueueRefs();
+                var heads = QueueHeads ?? (atPassStart ? Deps.Select(d => d["payload"] is JsonObject o && o["queued"] is JsonValue v && v.TryGetValue<string>(out var c) ? c : "")
+                    .Where(c => c != "").Distinct().ToList() : null);
+                if (heads != null)
+                    return Json(HttpStatusCode.OK, new JsonArray(heads.Select((c, i) => (JsonNode)new JsonObject
+                    {
+                        ["ref"] = $"refs/heads/gh-readonly-queue/main/pr-{i + 1}-{c}",
+                        ["object"] = new JsonObject { ["sha"] = c, ["type"] = "commit" },
+                    }).ToArray()).ToJsonString());
             }
             const string mr = "/repos/O/R/git/matching-refs/tags/";
             if (p.StartsWith(mr))
@@ -315,6 +334,8 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
+                atPassStart = false;
+                DraftListsRead++;
                 // Drafts first, the way GitHub lists them; one page here.
                 var page = int.Parse(q["page"] ?? "1");
                 var all = DraftList.AsEnumerable().Reverse().Concat(Releases.Values).Select(x => x.DeepClone()).ToArray();
@@ -324,6 +345,8 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 var b = JsonNode.Parse(body)!;
                 if ((bool?)b["draft"] != true) return Json(HttpStatusCode.UnprocessableEntity, "{\"message\":\"the stand-in makes drafts only\"}");
+                DraftTargets.Add((string)b["target_commitish"]!);
+                if (DraftAnswer != HttpStatusCode.Created) return Json(DraftAnswer, "{\"message\":\"draft refused\"}");
                 DraftsMade++;
                 return Json(HttpStatusCode.Created, AddDraft((string)b["tag_name"]!, DateTimeOffset.UtcNow).ToJsonString());
             }
@@ -547,7 +570,9 @@ sealed class FakeControl(FakeServer s) : IServerControl
         return $"pid {pid} wrote every save and stopped";
     }
     public List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within) { Stops++; s.Running = false; return []; }
-    public void Start(string task) { Starts++; s.Start(); }
+    /// <summary>Called as the task is started, before the server answers.</summary>
+    public Action? OnStart { get; set; }
+    public void Start(string task) { Starts++; OnStart?.Invoke(); s.Start(); }
     public bool TcpAnswers(int port) => s.Running;
 }
 
@@ -1945,6 +1970,72 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id2, "error", last: true);
         Assert.False(File.Exists(state));
         Assert.False(File.Exists(state2));
+    }
+
+    // ---- the agent told to stop part way through a Deployment (#10700) -------------
+
+    static string[] Notes(Config cfg) => Directory.GetFiles(Path.Combine(cfg.Home, "state"), "working*.json");
+
+    [Theory]
+    [InlineData("", "success")]
+    [InlineData("WONTSTART", "failure")]
+    public async Task AStopWhileANewServerBuildStartsStillEndsTheSwapAndAnswersItsDeployment(string engine, string state)
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB, engineExtra: engine);
+        PinRelease(gh, "build-40", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-40\"}");
+        using var stop = new CancellationTokenSource();
+        ((FakeControl)server.Control).OnStart = stop.Cancel;
+        await a.Pass("dev", stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        HasStates(gh, s, id, "in_progress," + state);
+        var ok = state == "success";
+        Assert.Equal(ok ? newRec : oldRec, File.ReadAllBytes(Path.Combine(s.Root, "server-build.json")));
+        Assert.Equal(ok ? "// gamemode for B\n" : "// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+        Assert.Equal(RestartNotice.Back, (string?)Notice(cfg, "dev")["state"]);
+        Assert.Empty(Notes(cfg));
+    }
+
+    [Fact]
+    public async Task AStopAsAReloadIsCheckedKeepsTheGamemodeThatLoaded()
+    {
+        var (a, gh, s, _, cfg) = Make();
+        GamemodeRelease(gh, "build-41", "// new gamemode\n");
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-41\"}");
+        using var stop = new CancellationTokenSource();
+        // The health question that comes after the load, not the one before it.
+        s.SickWhen = () => { if (s.Read("gamemode.js") == "// new gamemode\n") stop.Cancel(); return false; };
+        await a.Pass("dev", stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        Assert.Empty(Notes(cfg));
+    }
+
+    [Fact]
+    public async Task AStopBeforeTheSwapTouchesNothingAndTheNextStartAnswersTheDeployment()
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-42", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-42\"}");
+        using var stop = new CancellationTokenSource();
+        server.Wait = (_, _) => { stop.Cancel(); return Task.FromCanceled(stop.Token); };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.Pass("dev", stop.Token));
+        var ctl = (FakeControl)server.Control;
+        Assert.Equal((0, 0), (ctl.Stops, ctl.Starts));
+        Assert.Equal(oldRec, File.ReadAllBytes(Path.Combine(s.Root, "server-build.json")));
+        HasStates(gh, s, id, "in_progress");
+        Assert.Single(Notes(cfg));
+        await a.Start(default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Empty(Notes(cfg));
     }
 
     // ---- after a dev Deployment: the parity check ---------------------------------

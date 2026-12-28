@@ -1,5 +1,6 @@
 #nullable enable
 using System.IO.Compression;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Thornswood.DeployAgent;
@@ -22,9 +23,9 @@ public sealed partial class AgentTests
 
     /// <summary>An agent looking after the content build alone, its gate a
     /// stand-in, and Build-Content's kept builds in a folder of the test's.</summary>
-    (Agent agent, FakeGitHub gh, FakeGate gate, EnvConfig env) MakeContent(bool service = true)
+    (Agent agent, FakeGitHub gh, FakeGate gate, EnvConfig env) MakeContent(bool service = true, ITokenSource? tokens = null)
     {
-        var gh = new FakeGitHub();
+        var gh = new FakeGitHub { QueueRefs = () => QueueHead(Queued) };
         var http = new HttpClient(gh);
         owned.Add(http);
         var home = Temp();
@@ -32,7 +33,7 @@ public sealed partial class AgentTests
         env.Root = Temp();
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { [ContentBuild.Kind] = env } };
         var gate = new FakeGate();
-        var gh2 = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http);
+        var gh2 = new GitHub(FakeGitHub.Api, "O/R", tokens ?? new StaticToken("t"), http);
         var a = new Agent(cfg, gh2, new FakeVerifier(), new(), "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Gate = service ? gate : null };
         if (service) a.Content = new ContentBuild(env, gh2, gate, Path.Combine(home, "work"));
         contentHomes[a] = home;
@@ -133,6 +134,7 @@ public sealed partial class AgentTests
         var (a, gh, gate, env) = MakeContent();
         KeepBuild(env, KeyA);
         Builds(gate, KeyA);
+        gh.QueueRefs = null; // No queue read for a release build.
         var cut = gh.AddDraft(ContentBuild.Tag("dev", KeyA), DateTimeOffset.UtcNow.AddHours(-1), ContentBuild.ZipName);
         var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
         await a.Pass(ContentBuild.Kind, CancellationToken.None);
@@ -337,6 +339,11 @@ public sealed partial class AgentTests
     // account, kept apart and put on a draft no release takes.
     const string Queued = "3333333333333333333333333333333333333333";
 
+    static HttpResponseMessage QueueHead(string commit) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new[] {
+            new { @ref = "refs/heads/gh-readonly-queue/main/pr-1", @object = new { type = "commit", sha = commit } }
+        })) };
+
     static string QueuedPayload(string key, string queued = Queued) => $"{{\"content\":\"{key}\",\"server\":\"dev\",\"commit\":\"{queued}\",\"queued\":\"{queued}\"}}";
 
     static void BuildsQueued(FakeGate gate, string key, string commit = Queued, string how = "BUILT") =>
@@ -373,7 +380,147 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
         await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, id, "in_progress,success");
-        Assert.Equal(ContentBuild.QueueTag("dev", KeyA), (string)Assert.Single(gh.DraftList)["tag_name"]!);
+        var draft = Assert.Single(gh.DraftList);
+        Assert.Equal(ContentBuild.QueueTag("dev", KeyA), (string)draft["tag_name"]!);
+        Assert.Equal(Queued, Assert.Single(gh.DraftTargets));
+        using var record = JsonDocument.Parse(gh.Uploaded[(long)draft["id"]!][ContentBuild.RecordName]);
+        Assert.Equal(earlier, record.RootElement.GetProperty("commit").GetString());
+    }
+
+    // #10693. The gate held this group when it built the files. By the
+    // time the agent can post its draft the group may have left the queue.
+    [Fact]
+    public async Task AReleasedQueueGroupLeavesEveryDraftAlone()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        var partial = gh.AddDraft(ContentBuild.QueueTag("dev", KeyA), DateTimeOffset.UtcNow, ContentBuild.ZipName);
+        gh.DraftAnswer = HttpStatusCode.Forbidden;
+        gh.QueueRefs = () =>
+        {
+            Assert.Equal(1, gh.DraftListsRead);
+            Assert.Single(gate.Asked);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new[] {
+                new { @ref = "refs/heads/gh-readonly-queue/main/pr-1", @object = new { type = "commit", sha = Queued[..39] + "4" } },
+                new { @ref = "refs/heads/gh-readonly-queue/main-old/pr-2", @object = new { type = "commit", sha = Queued } },
+                new { @ref = "refs/heads/gh-readonly-queue/main/pr-3", @object = new { type = "commit", sha = BuiltFrom } }
+            })) };
+        };
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,inactive");
+        Assert.Contains("queue let go of 3333333", (string)gh.Last(id)!["description"]!);
+        Assert.Same(partial, Assert.Single(gh.DraftList));
+        Assert.Empty(gh.DraftTargets);
+        Assert.False(Directory.Exists(Path.Combine(HomeOf(a), "work", "content-" + id)));
+        Assert.True(File.Exists(Path.Combine(env.Root, "queue-dev", KeyA, "build.json")));
+    }
+
+    [Fact]
+    public async Task AQueueGroupCanLeaveWhileTheAgentTakesDownAPartialDraft()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        gh.AddDraft(ContentBuild.QueueTag("dev", KeyA), DateTimeOffset.UtcNow, ContentBuild.ZipName);
+        gh.QueueRefs = () => gh.DraftList.Count != 0 ? QueueHead(Queued)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") };
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,inactive");
+        Assert.Empty(gh.DraftList);
+        Assert.Empty(gh.DraftTargets);
+    }
+
+    [Theory]
+    [InlineData("gone", "inactive")]
+    [InlineData("held", "error")]
+    [InlineData("unreadable", "error")]
+    [InlineData("malformed", "error")]
+    public async Task AForbiddenQueueDraftIsInactiveOnlyIfTheGroupJustLeft(string after, string state)
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        gh.DraftAnswer = HttpStatusCode.Forbidden;
+        int reads = 0;
+        gh.QueueRefs = () =>
+        {
+            reads++;
+            if (gh.DraftTargets.Count == 0 || after == "held") return QueueHead(Queued);
+            if (after == "unreadable") return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(after == "gone" ? "[]" : "[{}]") };
+        };
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress," + state);
+        Assert.Equal(2, reads);
+        Assert.Equal(Queued, Assert.Single(gh.DraftTargets));
+        Assert.Empty(gh.DraftList);
+        Assert.Contains(state == "inactive" ? "queue let go of 3333333" : "HTTP 403: draft refused", (string)gh.Last(id)!["description"]!);
+        Assert.Contains("HTTP 403: draft refused", File.ReadAllText(Path.Combine(HomeOf(a), "logs", $"deploy-{id}.log")));
+    }
+
+    sealed class ExpiringToken : ITokenSource
+    {
+        public bool RefuseRefresh;
+        public Task<string> TokenAsync(CancellationToken ct)
+        {
+            if (!RefuseRefresh) return Task.FromResult("t");
+            RefuseRefresh = false;
+            throw new GitHubException("POST", "/app/installations/1/access_tokens", 403, "refresh refused");
+        }
+    }
+
+    [Fact]
+    public async Task AForbiddenTokenRefreshBeforePostingAQueueDraftStaysAnError()
+    {
+        var token = new ExpiringToken();
+        var (a, gh, gate, env) = MakeContent(tokens: token);
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        int reads = 0;
+        gh.QueueRefs = () =>
+        {
+            if (++reads > 1) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") };
+            token.RefuseRefresh = true;
+            return QueueHead(Queued);
+        };
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,error");
+        Assert.Equal(1, reads);
+        Assert.Empty(gh.DraftTargets);
+        Assert.Contains("HTTP 403: refresh refused", File.ReadAllText(Path.Combine(HomeOf(a), "logs", $"deploy-{id}.log")));
+    }
+
+    [Theory]
+    [InlineData("read", 403)]
+    [InlineData("malformed", 200)]
+    [InlineData("draft", 422)]
+    [InlineData("upload", 403)]
+    public async Task OtherQueueUploadFailuresStayErrors(string at, int status)
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        int reads = 0;
+        gh.QueueRefs = () =>
+        {
+            reads++;
+            if (at == "malformed") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[{}]") };
+            return at == "read" ? new HttpResponseMessage((HttpStatusCode)status) : QueueHead(Queued);
+        };
+        if (at == "draft") gh.DraftAnswer = (HttpStatusCode)status;
+        if (at == "upload") gh.UploadAnswer = (HttpStatusCode)status;
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,error");
+        Assert.Equal(1, reads);
+        Assert.Contains(at == "malformed" ? "invalid merge queue head" : $"HTTP {status}",
+            File.ReadAllText(Path.Combine(HomeOf(a), "logs", $"deploy-{id}.log")));
+        if (at is "read" or "malformed") Assert.Empty(gh.DraftTargets);
     }
 
     // #10713: five asks for merge groups the queue had let go were answered
@@ -397,13 +544,15 @@ public sealed partial class AgentTests
         Assert.Contains("no longer holds 666666666666", (string)gh.Last(first)!["description"]!);
         HasContentStates(gh, held, "in_progress,success");
         Assert.Equal([$"Build-Content -Server dev -Queued {Queued}"], gate.Asked);
-        Assert.Equal(1, gh.QueueReads);
+        // One read for all three asks, and the one built checks again before
+        // its draft goes up (#10693).
+        Assert.Equal(2, gh.QueueReads);
 
         // Answered once: the next pass reads neither again, and asks GitHub
         // for the queue only when an unanswered queued ask is left.
         await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, first, "inactive");
-        Assert.Equal(1, gh.QueueReads);
+        Assert.Equal(2, gh.QueueReads);
     }
 
     // An ask for main's build never waits on the queue's list.
@@ -458,6 +607,7 @@ public sealed partial class AgentTests
     public async Task AHotfixIsBuiltByItsCommitAndPutOnADraftOfItsOwn(string how, string from)
     {
         var (a, gh, gate, env) = MakeContent();
+        gh.QueueRefs = null; // No queue read for a hotfix.
         KeepBuild(env, KeyA, commit: from, root: "hotfix-dev");
         BuildsHotfix(gate, KeyA, how, from);
         var id = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));

@@ -1202,7 +1202,8 @@ async function adminRoleOnly() {
     staffLine(w, '/unpk #2003 made by mistake');
     yes('with a slot free, /unpk from an admin in the game brings the character back and says so',
         await until(() => w.to(1001).some((t) => t === 'Hrefna is no longer dead for good and can be played again from a free slot, ' +
-          'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.')));
+          'back where it was before the Soul Cairn, with what is left of its pack and every claim nobody has made since. ' +
+          'The PK stays on the record with your reason beside it.')));
     let pkRow = readData('pk.json', {})['2003'];
     yes('pk.json keeps the PK as it was and adds the undo: who, which account, from where, when and why',
         pkRow.why === 'fell at the siege of Whiterun' && pkRow.by === 'Aela' && pkRow.undone &&

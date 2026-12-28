@@ -107,6 +107,9 @@ Soul Cairn as the place for PKs"). At the menu it holds no slot and
 says it is dead for good; picking it goes to the Soul Cairn. If it was
 in the world when it died, it is taken there at once.
 
+- What it carried stays where it fell, in a knapsack anybody can open, and
+  its home, storage and farm are free at once
+  ([Property](property.md#when-its-holder-dies-for-good)).
 - It arrives at the start of the Soul Cairn, where its wandering souls
   are. A death there wakes there, and so does a death that happened
   while it was away.
@@ -120,7 +123,8 @@ in the world when it died, it is taken there at once.
 - No door from Tamriel leads to the Soul Cairn, and nobody stands in it
   but the dead and whoever staff bring (#7474).
 - An admin's /unpk brings it back to the living, where it was taken
-  from, and puts it back in a free slot.
+  from, and puts it back in a free slot, with what is left in the knapsack
+  and every claim nobody else has made since.
 
 ## What a kill is worth
 
