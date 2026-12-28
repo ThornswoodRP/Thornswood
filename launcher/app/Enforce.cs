@@ -1,3 +1,4 @@
+using Microsoft.Win32.SafeHandles;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -70,15 +71,9 @@ namespace Thornswood
 
         static string P(string name) { return Path.Combine(Paths.Game, "Data\\SKSE\\Plugins\\" + name); }
 
-        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
-        private static partial IntPtr CreateFileW(string name, uint access, uint share, IntPtr sec,
-                                         uint disposition, uint flags, IntPtr template);
         [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool GetFileInformationByHandle(IntPtr file, out BY_HANDLE_FILE_INFORMATION info);
-        [LibraryImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool CloseHandle(IntPtr h);
+        private static partial bool GetFileInformationByHandle(SafeFileHandle file, out BY_HANDLE_FILE_INFORMATION info);
 
         [StructLayout(LayoutKind.Sequential)]
         struct BY_HANDLE_FILE_INFORMATION
@@ -88,18 +83,24 @@ namespace Thornswood
             public uint IndexHigh, IndexLow;
         }
 
-        /// <summary>How many names this file has. One is a file of our own; more is a hard link.</summary>
-        static int Names(string file)
+        static bool Shared(SafeFileHandle handle)
         {
-            IntPtr h = CreateFileW(file, 0x80000000, 7, IntPtr.Zero, 3, 0x80, IntPtr.Zero);
-            if (h == IntPtr.Zero || h.ToInt64() == -1) return 1;
-            try
-            {
-                BY_HANDLE_FILE_INFORMATION info;
-                if (!GetFileInformationByHandle(h, out info)) return 1;
-                return (int)info.Links;
-            }
-            finally { CloseHandle(h); }
+            if (!GetFileInformationByHandle(handle, out var info))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            if (info.Links == 0) throw new IOException("Cannot tell whether this settings file is shared.");
+            return info.Links > 1;
+        }
+
+        // A deployment could have changed the name since MakeItOurs.
+        // Check the handle we will actually write through before truncating it.
+        static void WritePrivate(string file, List<string> lines, bool existing)
+        {
+            using var stream = new FileStream(file, existing ? FileMode.Open : FileMode.CreateNew,
+                                              FileAccess.Write, FileShare.Read);
+            if (Shared(stream.SafeFileHandle)) throw new IOException("This settings file is still shared.");
+            stream.SetLength(0);
+            using var writer = new StreamWriter(stream);
+            foreach (string line in lines) writer.WriteLine(line);
         }
 
         /// <summary>
@@ -124,22 +125,20 @@ namespace Thornswood
         /// them, so this is the belt rather than the braces, and it is cheap:
         /// one handle, and nothing to do in the normal case.
         ///
-        /// Breaking the link is a copy aside, a delete and a rename, so what
-        /// is left is a file with one name and the same contents, and nobody
-        /// else's file moves.
+        /// A failed check or swap must reach Set or SetOrAdd. Continuing
+        /// with the old name could write directly into another game (#10795).
         /// </summary>
         static void MakeItOurs(string file)
         {
-            try
+            using (var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                if (!File.Exists(file) || Names(file) <= 1) return;
-                // One rename over the shared name, never a delete first (#2599).
-                OwnGame.SwapCopyIn(file, file + ".mine");
-                Said.Add("A setting this build writes was the same file as another launcher's copy of " +
-                         Path.GetFileName(file) + ". It has its own copy now, so nothing outside " +
-                         Paths.Game + " is written.");
+                if (!Shared(handle)) return;
             }
-            catch (Exception ex) { Swallow.Note("Enforce.MakeItOurs, " + file, ex); }
+            // One rename over the shared name, never a delete first (#2599).
+            OwnGame.SwapCopyIn(file, file + ".mine");
+            Said.Add("A setting this build writes was the same file as another launcher's copy of " +
+                     Path.GetFileName(file) + ". It has its own copy now, so nothing outside " +
+                     Paths.Game + " is written.");
         }
 
         static List<Rule> Rules()
@@ -234,7 +233,8 @@ namespace Thornswood
                 }
 
                 var lines = new List<string>();
-                if (File.Exists(file)) { MakeItOurs(file); lines.AddRange(File.ReadAllLines(file)); }
+                bool existing = File.Exists(file);
+                if (existing) { MakeItOurs(file); lines.AddRange(File.ReadAllLines(file)); }
 
                 // Find the section header; insert right after it, or append a
                 // new section when the file has none.
@@ -252,7 +252,7 @@ namespace Thornswood
                     lines.Insert(at + 1, key + sep + value);
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllLines(file, lines.ToArray());
+                WritePrivate(file, lines, existing);
                 return true;
             }
             catch (Exception ex) { Swallow.Note("Enforce.SetOrAdd, " + file, ex); }
@@ -284,7 +284,7 @@ namespace Thornswood
                     if (string.Equals(m.Groups[2].Value, value, StringComparison.OrdinalIgnoreCase)) return false;
 
                     lines[i] = key + sep + value;
-                    File.WriteAllLines(file, lines.ToArray());
+                    WritePrivate(file, lines, true);
                     return true;
                 }
             }
