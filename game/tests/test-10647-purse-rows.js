@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
@@ -31,11 +32,11 @@ function yes(what, cond) {
 const a = gm.indexOf('// ==== thornswood purse ===='), b = gm.indexOf('// ==== end thornswood purse ====');
 yes('the purse block is in the built gamemode', a >= 0 && b > a);
 const props = {};
-const mp = {
+const mp = standInEngine({
   makeProperty: function () {},
   get: function (id, k) { return (props[id] || {})[k]; },
   set: function (id, k, v) { (props[id] = props[id] || {})[k] = JSON.parse(JSON.stringify(v)); }
-};
+});
 const ctx = { mp: mp, console: { log: function () {} }, Date: Date, Map: Map, Number: Number, String: String, Array: Array, JSON: JSON, Math: Math };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
