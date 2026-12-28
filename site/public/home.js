@@ -1040,17 +1040,13 @@ function drawNews(d) {
   out += '<div id="newsAll">';
   if (!(d.news || []).length) out += '<p>No release notes are available yet.</p>';
   (d.news || []).forEach(function (n) {
-    /* An entry whose details were written as one line came through as a
-       string, .map threw on it, and because the catch below sits on the same
-       chain as this render, the page said it could not load when it had
-       loaded fine. Take a list or a line. */
-    var det = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
+    /* Without the helper the lines are one plain list. */
+    var pictures = window.ThornswoodNewsPictures, det = [].concat(n.details || []);
     out += '<article class="rel"><div class="when">' + esc(newsDay(n.date, true)) + '</div><div>' +
            '<h2>' + esc(n.title || '') + '</h2>' +
            (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
-           (det.length ? '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-           (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.list(n.images)
-             : (n.images || []).map(function (i) { return '<p>' + esc(i.alt) + '</p>'; }).join('')) + '</div></article>';
+           (pictures ? pictures.lines(n) + pictures.list(n.images)
+             : '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (n.images || []).map(function (i) { return '<p>' + esc(i.alt) + '</p>'; }).join('')) + '</div></article>';
   });
   show(out + '</div>');
 }

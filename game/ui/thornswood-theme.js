@@ -255,6 +255,18 @@
     return out.join('\n');
   }
 
+  /*
+    WHAT THE ARROW IS ON, AND WHAT IS PRESSED (#10431). One rule for every
+    button of every menu: brighter under the arrow, darker while the mouse is
+    down, so a press is seen the moment it is made and nobody presses twice to
+    be sure. A panel's own rule for the same thing is by its id and wins.
+    Nothing moves and nothing fades, so it costs one small redraw.
+  */
+  var BUTTONS = ':is([id^="ts-"],#thornswood-wheel) :is(button,[role="button"],.btn2,.bin):not(:disabled,[aria-disabled="true"])';
+  // A gold button is light already.
+  var TOUCH = [':hover{filter:brightness(1.35)}', ':is(.main,.primary):hover{filter:brightness(1.08)}', ':hover:hover:active{filter:brightness(.8)}']
+    .map(function (r) { return BUTTONS + r; }).join('\n');
+
   var style = null, now = clean({});
   function set(raw) {
     now = clean(raw);
@@ -263,15 +275,16 @@
       style.id = 'ts-theme';
       document.head.appendChild(style);
     }
-    style.textContent = sheet(now);
+    style.textContent = sheet(now) + '\n' + TOUCH;
     if (window.thornswoodScale) window.thornswoodScale.fitAll();
   }
 
   /*
     THE SHARED CONTROLS, under one root: buttons, fields, tables, cards, tags,
     the list at the side of a page. The words on a button that is on are the
-    theme's --acc-ink, on its accent. No size under 12 pixels, no :hover and no
-    transitions: the game's page is drawn every frame.
+    theme's --acc-ink, on its accent. No size under 12 pixels. The look
+    of a button under the arrow is TOUCH, above, for every menu at once, and
+    there are no transitions.
   */
   function size(more) { return 'max(12px,calc(var(--size) + ' + more + 'px))'; }
   function css(root) {

@@ -370,6 +370,11 @@ if (NEEDS_SRC && HURT_SRC && P) {
     r.H.bleedTick();
     yes('the bleed is the engine\'s own DamageActorValue on Health, 2', r.damage.length === 1 &&
       r.damage[0].fn === 'DamageActorValue' && r.damage[0].args[0] === 'Health' && r.damage[0].args[1] === 2);
+    const old = r.rec(me); old.wounds[0].at -= 30000; r.H.write(me, old);
+    r.damage.length = 0; r.H.bleedTick();
+    yes('untended for 30 seconds it slows to 1 by itself', r.damage.length === 1 && r.damage[0].args[1] === 1 &&
+      r.H.bleedRate(r.rec(me)) === 1 && r.rec(me).show[0] === 'Bleeding, slowed');
+    r.H.staff(me, ['clear'], 'staff'); r.H.staff(me, ['cut'], 'staff');
     const rec = r.rec(me); rec.wounds[0].cloth = true; r.H.write(me, rec);
     yes('torn cloth slows it to 1', r.H.bleedRate(r.rec(me)) === 1 && r.rec(me).show[0] === 'Bleeding, slowed');
     r.set(me, 'dead', true);

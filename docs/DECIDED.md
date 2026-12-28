@@ -12,6 +12,7 @@ link, and the old line goes.
 ## Contents
 
 - [The world is run by people](#the-world-is-run-by-people)
+- [Combat](#combat)
 - [Items and coin](#items-and-coin)
 - [Dungeons](#dungeons)
 - [Buttons, not commands](#buttons-not-commands)
@@ -185,6 +186,75 @@ link, and the old line goes.
   bleeding and heals nothing else (docs/systems/death.md). 23 Dec 2026,
   Patrick's answer on the report page,
   [#6482](https://github.com/ThornswoodRP/Thornswood/issues/6482).
+
+## Combat
+
+[Combat](systems/combat.md) has the numbers.
+
+- **Worn armour counts about three times as much for a person** as Skyrim's
+  own numbers say, and still stops 80% at the most. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A hit does the same to a person as to an enemy.** 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Each kind of weapon has one strength.** A sword hits critically more
+  often, a mace or a warhammer ignores a quarter of the armour, an axe leaves
+  enemies bleeding, and a dagger stays the sneak attack's weapon. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Only a strong hit leaves you bleeding**, one that takes a fifth of your
+  health, and a cut nobody sees to slows by itself after 30 seconds. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A bash staggers anything up to a bear, and a power attack does one time in
+  three**, on people too. Giants, mammoths, dragons and bosses only stagger
+  from Break and Wreck. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A block raised at the last moment is a perfect block**, for every
+  profession, with a shield or a weapon: it stops everything, costs no stamina
+  and staggers a normal enemy. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An ordinary swing takes a little stamina**, and with none left you still
+  swing, for half. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no dodge.** You block, step back or stagger them. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An enemy a Bulwark hits stays on them** for a few seconds, whoever else
+  hits it. Enemies only, never people. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Helping in a kill counts.** Whoever hit it, or whose block it hit, in the
+  last minute shares it, both halves of the Warrior alike. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Enemies fight by tier.** Plain swings and now and then a shield at tier 1
+  and in the open world, power attacks at 2 and 3, bashes from 4 up. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Giants and mammoths throw you down, bears and a troll's heavy swing
+  stagger you**, unless you block or use Plant. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An enemy that is attacked brings those who can hear it**, never a whole
+  camp. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Enemies who are losing run. Nobody kneels or gives up.** 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An enemy that can't reach you gets out of sight** until it can. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **You can lose an enemy.** Out of its sight for a while, it searches where
+  it last saw you and then goes back. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Enemies leave somebody who is down alone.** 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no button to give up in a fight.** Emotes and words do that. 27
+  Dec 2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no friendly fight or duel.** Fights are real. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A last blow by a person's fist knocks out.** You lie still for 30 seconds
+  and get up by yourself, with no temple and no question for staff. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Whoever leaves in the middle of a fight with a person stays for a
+  minute**, a crash too, and staff can read who left and from which fight. 27
+  Dec 2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **People in your own party are hurt in full.** Watch where you swing. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no page of fights for staff.** People can send a recording of
+  their own. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
 
 ## Items and coin
 
@@ -920,6 +990,21 @@ Patrick's answers on his report page. Staff can change the numbers later.
   picture of the real thing in its release note, and the Release note check
   asks for it. 23 Dec 2026, Patrick in the project chat,
   [#10144](https://github.com/ThornswoodRP/Thornswood/issues/10144).
+- **The news tells each change once**: never twice in a post, in a later post
+  or in other words. 27 Dec 2026, Patrick in the project chat, [#10489](https://github.com/ThornswoodRP/Thornswood/issues/10489). And how,
+  his answers of the same day on the report page:
+  - A post with several changes has a title that names their areas, the most
+    changes first, three at most. A post with one change keeps its headline.
+  - The lines stand under a heading for each area, the same in Discord, the
+    launcher and the site.
+  - Main's post in Discord gives the number of changes in each area, and the
+    file with it has every one.
+  - News has one entry for each Main update, dated the day it reached Main.
+  - The repair of a fault only Dev ever had stays out of Main's news.
+  - What only staff can use is told in #staff-news alone.
+  - A feature that comes in parts is told once, when people can use it.
+  - Changes to the website and Discord get one post a day, in the evening, and
+    none on a day without any.
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).
@@ -1755,6 +1840,17 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **When Falkreath falls, everybody loses their property and storage there,
+  and nothing there can be claimed until it is over.** Each owner gets a
+  notice that says to speak with staff to reclaim what they had and lists the
+  items that were in their storage, and their free property and storage claims
+  come back to them. It is the same in every city an event takes, every
+  time. (q-10494-falk-3-homes, q-10494-falk-9-cities) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **When a character dies for good, what they carried stays where they fell,
+  and their home is free at once,** with everything in it for whoever comes
+  first. (q-10494-falk-8-belongings) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 
 ## Kept, after being asked
 

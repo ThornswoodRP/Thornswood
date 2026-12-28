@@ -168,6 +168,10 @@ A season changes the odds of the sky. Winter is not all snow. Winter
 cools a quarter faster under the sky, and a harvest gives a quarter
 more in summer and a quarter less in winter.
 
+[Combat](systems/combat.md). What a hit takes, what each kind of weapon is
+good at, the stamina of a swing, a perfect block, and what knocks you off
+your feet.
+
 [Injury](systems/injury.md). Cuts, breaks, burns, bites, and going down
 before a death. Lasting harm is part of this, not a separate switch.
 
@@ -194,6 +198,10 @@ Worn gear loses 1% a hit. At 0%, a worn piece can break.
 [Spoilage](systems/spoilage.md). Raw food keeps a real week, a dish
 two, salted or smoked food never. A pack spoils only while its owner
 is online. A cook salts or smokes raw meat and fish on a panel.
+
+[Crafting balance](systems/crafting-balance.md). Every race, company
+and faction piece set beside the crafted goods of its kind, by what it
+takes and its stats, with each outlier changed or explained.
 
 [Cut items](systems/cut-items.md). What leaves the open book, and the
 references kept so a row can come back. The recipe file is not

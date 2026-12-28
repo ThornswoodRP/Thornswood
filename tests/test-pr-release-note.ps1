@@ -171,6 +171,9 @@ try {
         $r = Run-Pictures $good '99999'
         Yes 'the check stops a changed page with no picture' ($r.Code -eq 1 -and $r.Out -match 'its note has no picture')
         $r = Run-Pictures $withPicture '99999'
+        Yes '  and one that names no news area (#10489)' ($r.Code -eq 1 -and $r.Out -match 'there is no "News area:" line')
+        $withPicture += "`n`nNews area: Menus"
+        $r = Run-Pictures $withPicture '99999'
         Yes '  and passes it with one the tree has' ($r.Code -eq 0)
         $r = Run-Pictures $withPicture.Replace('news-office', 'news-gone') '99999'
         Yes '  and stops one the tree lacks' ($r.Code -eq 1 -and $r.Out -match 'news-gone\.webp is not in site/public')
@@ -185,9 +188,10 @@ try {
     function Join-Notes([string[]]$bodies) { [Thornswood.ReleaseNotes.PrNote]::Join($bodies) }
     $j = Join-Notes @($b1, $b3, $b2)
     $jl = @($j -split "`n")
-    Yes 'the first note''s headline is the title' ($jl[0] -eq 'The forge shows the price before you pay')
-    Yes 'a later note''s headline is a "- " line' ($jl -contains '- Hunters can skin rabbits again')
+    Yes 'two notes get a title of their own, no note''s headline' ($jl[0] -eq 'Changes to the game')
+    Yes '  and a heading, and each note''s own line, with no headline as a line (#10489)' (($jl[1..3] -join '|') -eq '### Other|- The forge window lists each metal a piece takes and how much.|- Skinning a rabbit gives its pelt and meat.')
     Yes 'none is left out' ($jl.Count -eq 4)
+    Yes 'one note keeps its headline as the title' ((Join-Notes @($b3, $b2)) -eq "Hunters can skin rabbits again`n### Other`n- Skinning a rabbit gives its pelt and meat.")
     Yes 'the joined note passes the Ship rules' (@([Thornswood.ReleaseNotes.NoteRules]::AllProblems($j)).Count -eq 0)
     $j2 = Join-Notes @($b1, $b1.Replace('The forge shows the price before you pay', 'Prices show at every forge now'))
     Yes 'a line already there is not written twice' (@($j2 -split "`n" | Where-Object { $_ -like '- The forge window*' }).Count -eq 1)
@@ -203,7 +207,7 @@ try {
         return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (@($out) -join "`n"); Note = $(if (Test-Path $o) { [IO.File]::ReadAllText($o) } else { '' }) }
     }
     $r = Run-Collect @(@{ number = 1; title = 'a'; body = $b1; author = 'x' }, @{ number = 2; title = 'b'; body = $b2; author = 'x' }, @{ number = 3; title = 'c'; body = 'no line'; author = 'dependabot[bot]' })
-    Yes 'Collect writes the joined note and ends 0' ($r.Code -eq 0 -and $r.Note -match '^The forge shows the price' -and $r.Note -match '- Hunters can skin rabbits again')
+    Yes 'Collect writes the joined note and ends 0' ($r.Code -eq 0 -and $r.Note -match '^Changes to the game' -and $r.Note -match '- The forge window' -and $r.Note -match '- Skinning a rabbit')
     $r = Run-Collect @(@{ number = 1; title = 'a'; body = $b1; author = 'x' }, @{ number = 7; title = 'Old change'; body = 'no line here'; author = 'x' })
     Yes 'Collect ends 2 and names a merged pull request with no line' ($r.Code -eq 2 -and $r.Out -match '#7 Old change' -and -not $r.Note)
     $r = Run-Collect @(@{ number = 1; title = 'a'; body = $b3; author = 'x' })
@@ -214,7 +218,7 @@ try {
     # posted in #news by the bot and kept out of the build's.
     $r = Run-Collect @(@{ number = 1; title = 'a'; body = $b1; author = 'x'; files = @('launcher/app/Forge.cs') },
                        @{ number = 5; title = 'Discord'; body = $b2; author = 'x'; files = @('bot/bot_rules_gate.py', 'site/data/site/privacy.md', 'docs/systems/discord.md', 'tests/test-x.js') })
-    Yes 'a pull request that changed only the bot and the site is left out of the build note, and said to be a Main Server change' ($r.Code -eq 0 -and $r.Note -match '^The forge shows the price' -and $r.Note -notmatch 'Hunters' -and $r.Out -match 'main server.*#5 Discord')
+    Yes 'a pull request that changed only the bot and the site is left out of the build note, and said to be a Main Server change' ($r.Code -eq 0 -and $r.Note -match "^The forge shows the price[^\n]*\n### Launcher" -and $r.Note -notmatch 'Hunters' -and $r.Out -match 'main server.*#5 Discord')
     $r = Run-Collect @(@{ number = 5; title = 'Discord'; body = $b2; author = 'x'; files = @('bot/bot.py') })
     Yes 'Collect ends 3 when every change is a Main Server change, so the build gets the quiet note' ($r.Code -eq 3)
     $r = Run-Collect @(@{ number = 6; title = 'Both'; body = $b2; author = 'x'; files = @('bot/bot.py', 'game/gamemode/forge.ts') })
@@ -252,10 +256,14 @@ try {
     Yes 'the template has an empty Release note line to fill in' ($template -match '(?m)^Release note: ?\r?$')
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/pr-body.yml'))
     Yes 'the template says a picture goes in the note, and what to write without one' ($template -match 'https://thornswood\.net/news-' -and $template -match 'No picture:' -and $template -match 'News-Picture\.py')
+    Yes 'the template asks for the news area, and says when it is staff alone, Dev alone or no note yet' ($template -match '(?m)^News area: ?\r?$' -and $template -match '"Staff only"' -and $template -match '"Dev only"' -and $template -match 'cannot use it yet' -and $template -match 'Not a repeat:')
+    $flat = $template -replace '\s+', ' '
+    Yes '  and names every area there is' (-not @([Thornswood.ReleaseNotes.NewsArea]::All | Where-Object { $flat -cnotmatch ('\b' + $_ + '\b') }).Count)
+    Yes 'the workflow compares the note with what people were told, once it is right, on an open pull request alone' ($wf -match "COMPARE: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.state == 'open' && github\.head_ref != 'engine-pin/next' \}\}" -and $wf -match 'node tools/ReleaseNotes/told\.js \$told' -and $wf -match '@with --told \$told')
     Yes 'the workflow gives the check the changed files and the pictures of the tree' ($wf.Contains('--root'', $env:GITHUB_WORKSPACE, ''--number'', $num') -and $wf -match '(?m)^\s+/site/public/news-\*\s*$')
     Yes 'the workflow runs on an edited body' ($wf -match 'types: \[[^\]]*\bedited\b')
     Yes 'the workflow passes the body through the environment, not into the script' ($wf -match 'PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}' -and $wf -notmatch 'run:[^\n]*github\.event\.pull_request\.body')
-    Yes 'the workflow runs thornswood-notes from the locked packages with a read-only token' ($wf -match 'thornswood-notes\.dll''\) @with' -and $wf -match 'dotnet restore tools/ReleaseNotes --locked-mode' -and $wf -match 'contents: read' -and $wf -notmatch '(?m)^\s+[a-z-]+: write\s*$')
+    Yes 'the workflow runs thornswood-notes from the locked packages with a read-only token' ($wf -match 'notes/thornswood-notes\.dll''' -and $wf -match 'dotnet \$notes @with' -and $wf -match 'dotnet restore tools/ReleaseNotes --locked-mode' -and $wf -match 'contents: read' -and $wf -notmatch '(?m)^\s+[a-z-]+: write\s*$')
     # The queue landed #5364 with this check red on 1 Nov 2026, and every
     # merge release after it stopped at its notes: the check is required on
     # main and runs on the queue's merge too.
