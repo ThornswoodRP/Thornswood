@@ -102,6 +102,9 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+          # A share of the gate has no engine source either, and what is
+          # measured here has to run as it ran there.
+          submodules: false
       # Main's own copy of the script that runs the harnesses goes outside the
       # checkout, since the commit measured can be older than it.
       - name: Go to the commit of main asked for
