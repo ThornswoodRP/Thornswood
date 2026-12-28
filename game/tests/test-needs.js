@@ -53,6 +53,9 @@ function rig(startAt) {
   const g = {};
   const gone = {};
   const named = {};
+  // The bands' lines go out to a profile, marked for whoever hid the bars (#10760).
+  const bands = [];
+  g.__thornswoodToProfile = function (pid, line, channel) { bands.push({ pid: pid, line: line, channel: channel }); };
   // Whether two people are together is social's together() since #7348
   // (#5046), which the bard's rest bonus asks; this rig runs the needs block
   // alone. Every cell here is an interior, where together() is the same
@@ -68,6 +71,7 @@ function rig(startAt) {
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number).filter(function (id) { return !gone[id]; }); }
+      if (key === 'profileId') { return 7; }
       if (key === 'worldOrCellDesc') { return (store[id] && store[id].cell) || 'cell:X.esm'; }
       return store[id] ? store[id].v : undefined;
     },
@@ -92,6 +96,7 @@ function rig(startAt) {
   api.leave = function (id) { gone[id] = true; named.needsTick(); };
   api.back = function (id) { delete gone[id]; };
   api.said = said;
+  api.bands = bands;
   api.cellOf = function (id, c) { if (!store[id]) { store[id] = {}; } store[id].cell = c; };
   api.seed = function (id) { Fake.set(id, 'x', api.fresh()); };
   return api;
@@ -321,6 +326,19 @@ if (block !== null && smoke) {
     const after = r2.settle(ME).rest;
     yes('S9 twenty swings is something anybody would notice',
         (before - after) > 20 && (before - after) < 45);
+  }
+
+  // S9b: a band is said once, marked, and never as an ordinary chat line (#10760).
+  {
+    const r = rig();
+    r.seed(ME);
+    for (let i = 0; i < 120; i++) { r.worked(ME); }
+    const said = r.bands.map(function (b) { return b.line; });
+    yes('S9b work that tires somebody says each step of it once (' + said.join(' ') + ')',
+        said.join(' ') === 'You are tiring. You are tired. You are exhausted.');
+    yes('S9b and marks it for whoever hid the bars',
+        r.bands.every(function (b) { return b.pid === 7 && b.channel === 'needs'; }));
+    yes('S9b and puts none of it in the ordinary chat or the log', r.said.length === 0);
   }
 
   // S10: nothing here can kill anybody.
