@@ -34,7 +34,29 @@ const t = standIn.checks(), yes = t.yes;
 const w = standIn.world({ name: 'tree-branches' });
 const who = w.person(0xff009823, { profileId: 9823, name: 'Brenna' });
 yes('the whole gamemode loads', w.boot());
-if (!w.loaded()) { t.done(w); return; }
+if (!w.loaded()) { 
+// ---- H -----------------------------------------------------------------
+// Alteration (#9823): a point is a twentieth more of the time an Alteration
+// spell that holds holds. The engine fork gives your own machine the number
+// (setCastDurationSchool) and the skill perks block answers every cast with
+// it (test-1385-perks.js holds that half).
+r = P.spendPoint(plain, 'alteration');
+yes('H Alteration is for somebody who holds the school', !r.ok && /holds the Alteration school/.test(r.why), r.why);
+let alt = withPoints(P.pickProfession(P.fresh(), 'mage', ['alteration', 'destruction']).state, 6);
+yes('H no point in Alteration is its spells\' own time', P.spellLengthOf(alt) === 1);
+r = P.spendPoint(alt, 'alteration');
+yes('H a mage who holds Alteration puts a point in it', r.ok && r.state.tree.alteration === 1, r.why);
+for (let i = 0; i < 4; i++) alt = P.spendPoint(alt, 'alteration').state;
+yes('H four in Alteration is 1.2 times as long', alt.tree.alteration === 4 && Math.abs(P.spellLengthOf(alt) - 1.2) < 1e-9,
+  String(P.spellLengthOf(alt)));
+const charSrc = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'character.ts'), 'utf8');
+const frontSrc = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'thornswood-front.js'), 'utf8');
+yes('H the panel view sends spellLength and the front plugin gives it to Alteration (18)',
+  /spellLength: P\.spellLengthOf \? P\.spellLengthOf\(s\) : 1/.test(charSrc) &&
+  /view\.spellLength/.test(frontSrc) && /sp\.setCastDurationSchool\(0x14, ALTERATION, spellLength\)/.test(frontSrc) &&
+  /const ALTERATION = 18;/.test(frontSrc));
+
+t.done(w); return; }
 w.arrive(who);
 w.run(5000);
 const box = w.box(), P = box.__thornswoodProgression, C = box.__thornswoodCharacter;
@@ -111,7 +133,7 @@ yes('C Backstab needs Sneak attacks first', !r.ok && /Sneak attacks first/.test(
 const stabber = P.buyUnlock(plain, 'sneak');
 r = stabber.ok ? P.spendPoint(stabber.state, 'backstab') : stabber;
 yes('C with Sneak attacks bought, a point goes in Backstab', r.ok && r.state.tree.backstab === 1, r.why);
-for (const k of ['dualwield', 'mounted', 'alteration']) {
+for (const k of ['dualwield', 'mounted']) {
   const from = k === 'dualwield' && dual.ok ? dual.state : plain;
   r = P.spendPoint(from, k);
   yes('C ' + k + ' takes no point yet and says why', !r.ok && /not (set|in the game|count)/.test(r.why), r.why);
@@ -183,5 +205,27 @@ yes('G the tree draws Conjuration with its points and nothing it waits for',
 const summonsSrc = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'summons.ts'), 'utf8');
 yes('G summons.ts makes the summon for the caster\'s summonLengthOf',
   /P\.summonLengthOf\(C\.stateOf\(casterId\)\)/.test(summonsSrc) && /summon\.seconds \* lengthOf\(casterId\)/.test(summonsSrc));
+
+
+// ---- H -----------------------------------------------------------------
+// Alteration (#9823): a point is a twentieth more of the time an Alteration
+// spell that holds holds. The engine fork gives your own machine the number
+// (setCastDurationSchool) and the skill perks block answers every cast with
+// it (test-1385-perks.js holds that half).
+r = P.spendPoint(plain, 'alteration');
+yes('H Alteration is for somebody who holds the school', !r.ok && /holds the Alteration school/.test(r.why), r.why);
+let alt = withPoints(P.pickProfession(P.fresh(), 'mage', ['alteration', 'destruction']).state, 6);
+yes('H no point in Alteration is its spells\' own time', P.spellLengthOf(alt) === 1);
+r = P.spendPoint(alt, 'alteration');
+yes('H a mage who holds Alteration puts a point in it', r.ok && r.state.tree.alteration === 1, r.why);
+for (let i = 0; i < 4; i++) alt = P.spendPoint(alt, 'alteration').state;
+yes('H four in Alteration is 1.2 times as long', alt.tree.alteration === 4 && Math.abs(P.spellLengthOf(alt) - 1.2) < 1e-9,
+  String(P.spellLengthOf(alt)));
+const charSrc = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'character.ts'), 'utf8');
+const frontSrc = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'thornswood-front.js'), 'utf8');
+yes('H the panel view sends spellLength and the front plugin gives it to Alteration (18)',
+  /spellLength: P\.spellLengthOf \? P\.spellLengthOf\(s\) : 1/.test(charSrc) &&
+  /view\.spellLength/.test(frontSrc) && /sp\.setCastDurationSchool\(0x14, ALTERATION, spellLength\)/.test(frontSrc) &&
+  /const ALTERATION = 18;/.test(frontSrc));
 
 t.done(w);

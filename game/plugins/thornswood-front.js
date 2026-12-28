@@ -13014,6 +13014,8 @@
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
   let overchargeKept = null;        // what the client's cast count was last told, null until a view has said
+  let spellLength = 1;              // the view's spellLength: how long your Alteration spells hold (#9823)
+  let spellLengthKept = null;       // what the client was last told, null until a view has said
 
   /* Overcharge's other half: every fifth cast that holds, twice as long. */
   const OVERCHARGE = { every: 5, longer: 2 };
@@ -13025,6 +13027,9 @@
     if (!v || typeof v !== 'object') { return; }
     const view = (v.panel && typeof v.panel === 'object') ? v.panel : v;
     if (!Array.isArray(view.perks)) { return; }
+    const length = Number(view.spellLength);
+    const lengthNow = (isFinite(length) && length > 0) ? length : 1;
+    if (lengthNow !== spellLength) { spellLength = lengthNow; perksDirty = true; }
     const held = {};
     for (let i = 0; i < view.perks.length; i++) {
       const k = view.perks[i];
@@ -13121,6 +13126,29 @@
     }
   }
 
+  /* ALTERATION'S LENGTH (#9823). A point in Alteration makes your
+     Alteration spells that hold (one you cast and let go, with an effect
+     that lasts a time) hold a twentieth longer. Your own machine gives each
+     cast's effects their time, so the engine fork holds the number for your
+     character and school (setCastDurationSchool; 18 is Alteration's actor
+     value), on top of Overcharge's, and the cast says so to the server,
+     which answers everybody else's machine with the same (lengthOf in the
+     skill perks block). Told only when it changes; null at load, so a
+     reloaded plugin sets it whatever an earlier copy left. */
+  const ALTERATION = 18;
+  function spellLengthNow() {
+    if (spellLengthKept === spellLength) { return; }
+    spellLengthKept = spellLength;
+    try {
+      sp.setCastDurationSchool(0x14, ALTERATION, spellLength);
+      log('perks: your Alteration spells that hold hold ' + spellLength + ' times their own time');
+    } catch (e) {
+      /* Said once and not retried: the next view that changes the length
+         comes through here again. */
+      log('perks: could not set how long your Alteration spells hold:', e);
+    }
+  }
+
   // A hook script (#9057): it runs on the game's own thread and knows only
   // what update and the view put in hooksStorage.
   try {
@@ -13145,6 +13173,7 @@
       perkSettingsNow();
       packMuleNow();
       overchargeNow();
+      spellLengthNow();
     }
     if (perksHeld.unshakeable) {
       let pc = null;
