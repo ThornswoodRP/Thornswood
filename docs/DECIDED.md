@@ -1840,6 +1840,17 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **When Falkreath falls, everybody loses their property and storage there,
+  and nothing there can be claimed until it is over.** Each owner gets a
+  notice that says to speak with staff to reclaim what they had and lists the
+  items that were in their storage, and their free property and storage claims
+  come back to them. It is the same in every city an event takes, every
+  time. (q-10494-falk-3-homes, q-10494-falk-9-cities) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **When a character dies for good, what they carried stays where they fell,
+  and their home is free at once,** with everything in it for whoever comes
+  first. (q-10494-falk-8-belongings) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 
 ## Kept, after being asked
 
