@@ -15,6 +15,17 @@
 # the call never reaches GitHub. Bramble's merges go through tw-git, which
 # refuses the same words (TWHermesAgents #262).
 #
+# A second call is held too (#10632): turning auto-merge on. A session
+# that pushes and asks for auto-merge in the same breath can reach GitHub
+# before GitHub has taken in the push. On 22 Dec 2026 (9830, push at
+# 15:06:29 UTC, queued at 15:06:32) and on 28 Dec (10487, push at 05:37:39,
+# queued at 05:37:42) the queue took the pull request at the commit before
+# the push, whose checks were green, and no check a push starts (Build check,
+# Pull request body, Test tasks) ever ran on the new commit, so it dropped
+# out of the line hours later. When the asking came later (10487's next push
+# at 10:50:19, auto-merge at 10:50:42) every check ran. So that call goes
+# out only once the head commit has a run its push started.
+#
 # WHAT IT DOES. Every gh command goes through to the real gh unchanged, except
 # a gh api call that is not a GET (an -X/--method, or a field, which makes it a
 # POST) to repos/<owner>/<name>/pulls/<N>/merge: that one first has
@@ -23,6 +34,12 @@
 # a pull request. {owner} and {repo} are read from GH_REPO or this folder's
 # origin, as gh reads them; a merge call it cannot name the repository of is
 # stopped too, since nothing merges unread.
+# And a gh api call that is neither a GET nor a DELETE to
+# repos/<owner>/<name>/pulls/<N>/ccr/auto_merge, which turns auto-merge on:
+# that one first reads the pull request's head commit and the workflow runs a
+# pull_request event started on it, and stops with exit 1 when there are none
+# yet, saying to ask again once they have begun. A DELETE, which turns
+# auto-merge off, goes straight through.
 #
 # HOW IT IS FOUND. scripts/dev/Setup-CloudSession.sh, the cloud session's
 # SessionStart hook, puts this folder first on PATH through CLAUDE_ENV_FILE,
@@ -69,8 +86,14 @@ fi
 path="${endpoint#https://api.github.com/}"
 path="${path#/}"
 path="${path%%\?*}"
-if [ "$(printf '%s' "$method" | tr '[:lower:]' '[:upper:]')" = GET ] \
-   || ! [[ "$path" =~ ^repos/([^/]+)/([^/]+)/pulls/([0-9]+)/merge/?$ ]]; then
+upper="$(printf '%s' "$method" | tr '[:lower:]' '[:upper:]')"
+kind=''
+if [[ "$path" =~ ^repos/([^/]+)/([^/]+)/pulls/([0-9]+)/merge/?$ ]]; then
+  kind=merge
+elif [[ "$path" =~ ^repos/([^/]+)/([^/]+)/pulls/([0-9]+)/ccr/auto_merge/?$ ]]; then
+  kind=auto-merge
+fi
+if [ -z "$kind" ] || [ "$upper" = GET ] || { [ "$kind" = auto-merge ] && [ "$upper" = DELETE ]; }; then
   exec "$real" "$@"
 fi
 owner="${BASH_REMATCH[1]}"
@@ -83,7 +106,7 @@ if [ "$owner" = '{owner}' ] || [ "$name" = '{repo}' ]; then
     from="$(printf '%s' "$url" | sed -nE 's#^.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed -E 's#\.git$##')"
   fi
   if [ -z "$from" ]; then
-    echo "gh: this merge call names {owner}/{repo} and no repository could be read for it here, so it was not sent; name the repository (Thornswood-Ops #446)" >&2
+    echo "gh: this $kind call names {owner}/{repo} and no repository could be read for it here, so it was not sent; name the repository (Thornswood-Ops #446)" >&2
     exit 1
   fi
   [ "$owner" = '{owner}' ] && owner="${from%%/*}"
@@ -91,8 +114,31 @@ if [ "$owner" = '{owner}' ] || [ "$name" = '{repo}' ]; then
 fi
 python="$(command -v python3 || true)"
 if [ -z "$python" ]; then
-  echo "gh: no python3 here to read the closing words of $owner/$name#$number with, so the merge was not sent (Thornswood-Ops #446)" >&2
+  echo "gh: no python3 here to read $owner/$name#$number with, so the $kind call was not sent (Thornswood-Ops #446)" >&2
   exit 1
+fi
+if [ "$kind" = auto-merge ]; then
+  # One field of the JSON gh printed, by a dotted name.
+  field() {
+    "$python" -I -c 'import json, sys
+v = json.load(sys.stdin)
+for k in sys.argv[1].split("."):
+    v = v[k]
+print(v)' "$1"
+  }
+  if ! head="$("$real" api "repos/$owner/$name/pulls/$number" | field head.sha)" || [ -z "$head" ]; then
+    echo "gh: the head commit of $owner/$name#$number could not be read, so auto-merge was not turned on (#10632)" >&2
+    exit 1
+  fi
+  if ! runs="$("$real" api "repos/$owner/$name/actions/runs?head_sha=$head&event=pull_request&per_page=1" | field total_count)"; then
+    echo "gh: the runs of $owner/$name#$number at ${head:0:12} could not be read, so auto-merge was not turned on (#10632)" >&2
+    exit 1
+  fi
+  if [ "$runs" = 0 ]; then
+    echo "gh: auto-merge was not turned on for $owner/$name#$number: no check its last push starts has begun on ${head:0:12} yet, and the merge queue would take the commit before that push. Ask again once they have (#10632)." >&2
+    exit 1
+  fi
+  exec "$real" "$@"
 fi
 if ! out="$("$python" -I "$repo_root/bot/closing_words.py" --repo "$owner/$name" --pr "$number" --gh "$real" 2>&1)"; then
   printf '%s\n' "$out" >&2
