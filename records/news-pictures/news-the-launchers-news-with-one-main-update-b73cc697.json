@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-launchers-news-with-one-main-update-b73cc697.webp",
+  "sha256": "b73cc697ee75cbb4b87ee491b86c37ab6b57dd9aed512bcb0fa9d4b7db032a45",
+  "what": "The launcher's News, with one Main update under its headings",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "A window of Thornswood's own launcher or installer.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

@@ -73,11 +73,9 @@ function publicPageBody(route) {
     if (feed.launcher) body += '<p>Launcher <b>' + escAttr(feed.launcher) + '</b> is current.</p>';
     body += '<div id="newsAll">';
     for (const n of news) {
-      const details = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
       body += '<article class="rel"><div class="when">' + escAttr(n.date || '') + '</div><div><h2>' +
         escAttr(n.title || '') + '</h2>' + (n.body ? '<p>' + escAttr(n.body) + '</p>' : '') +
-        (details.length ? '<ul>' + details.map(d => '<li>' + escAttr(d) + '</li>').join('') + '</ul>' : '') +
-        newsPictures.list(n.images) + '</div></article>';
+        newsPictures.lines(n) + newsPictures.list(n.images) + '</div></article>';
     }
     if (!news.length) body += '<p>No release notes are available yet.</p>';
     body += '</div>';

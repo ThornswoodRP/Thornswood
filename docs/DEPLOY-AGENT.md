@@ -683,9 +683,13 @@ SYSTEM, Administrators and the bot's account read. The bot
 the dev server runs in #staff-news, a main release in #updates (#news until
 28 Nov 2026), each by its id. A build only the site or the bot runs is
 neither server's news; its site and bot changes are said in #updates as Main
-Server changes. A post has the notes of every build since the one that server
-ran before, so a build dev refused is in the next dev post, and notes too
-long for a post go with it as a text file. One deployed over a day ago is
+Server changes, one post a day in the evening. A dev post has the notes of
+every build since the one that server ran before, so a build dev refused is in
+the next one, and notes too long for a post go with it as a text file. Main's
+post is the update's one note, the Release `main-news-1.3.<n>` that
+main-news.yml writes once Main runs the build (#10489), and the bot waits for
+it: the number of changes in each area, with every one in the file. What only
+staff can use goes to #staff-news instead. One deployed over a day ago is
 written down without a post. A rollback by tag is not news and leaves none.
 
 ## Restart notices
