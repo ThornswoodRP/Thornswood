@@ -70,7 +70,7 @@ function liftThrough(from, anchor, to) {
   return c < 0 ? null : src.slice(a, c + to.length);
 }
 
-// The eighteen events with a fixed name: eleven read out of
+// The events with a fixed name: eleven read out of
 // skymp5-server/cpp/server_guest_lib/gamemode_events on 24 September,
 // onSpellCast, which skymp #86 added for Overcharge (#2848), onDying,
 // which skymp #101 added to ask before a death (#1626), onCraftWork, which
@@ -79,10 +79,11 @@ function liftThrough(from, anchor, to) {
 // (#2262), onPickUpItem, which fork #271 added to say what a pickup
 // gave (#6272), and onEffectPlacedActor and onEffectBanish, which fork #450
 // added to say what a magic effect's script placed (#9889) and which summoned
-// creature a Banish landed on (#9919). onCraftWork and onEquipItemAttempt came with the pin at
+// creature a Banish landed on (#9919), and onLockOpened, which the fork added
+// to say who opened a lock and how (#9062). onCraftWork and onEquipItemAttempt came with the pin at
 // c5e01b53 (#4896).
 const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
-                'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
+                'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
 // onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
@@ -330,7 +331,7 @@ if (getNames === null) {
     if (lit) { literal.push(lit[1]); } else { runtime.push(g); }
   });
   literal.sort();
-  yes('the sixteen fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
+  yes('the fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
       JSON.stringify(literal) === JSON.stringify(EVENTS.slice().sort()));
 
   // The two families whose name is built when they fire, each checked by what

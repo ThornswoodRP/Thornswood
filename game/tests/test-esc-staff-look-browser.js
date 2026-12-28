@@ -40,7 +40,7 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   window.skyrimPlatform = {sendMessage: function () {}};
   sources.forEach(function (url) { (0, eval)(readText(url)); });
   window.thornswoodNet = {say: function (line) { lines.push(line); return true; }};
-  var D = made(Date.now()), menu = window.thornswoodMenu;
+  var madeAt = Date.now(), D = made(madeAt), menu = window.thornswoodMenu;
   function copy(x) { return JSON.parse(JSON.stringify(x)); }
   function world(kind, more) {
     var d = {profile: 2155, tab: kind, allowed: true, admin: true, server: 'main', at: Math.random()};
@@ -97,6 +97,30 @@ const expression = C.readText + ';(' + (async function (sources, made) {
     ['npcs', 'patrols', 'economy', 'dungeons'].forEach(function (kind) { if (tab === 'staff-' + kind) world(kind); });
   }
   function go(tab) { menu.openTab(tab); answer(tab); }
+
+  // Open Dungeons before the other pages start their clocks. Advance the
+  // fixture clock and run the page's own interval callback, without waiting
+  // for the browser to schedule a tick or drawing the row a second time.
+  var realNow = Date.now, nativeInterval = window.setInterval;
+  var elapsed = 9000, ticks = [];
+  Date.now = function () { return madeAt + elapsed; };
+  window.setInterval = function (fn, ms) {
+    if (ms === 1000) ticks.push(fn);
+    return nativeInterval.apply(window, arguments);
+  };
+  try {
+    go('staff-dungeons');
+    var camp = all('tr').find(function (r) { return r.cells[0].textContent === 'Halted Stream Camp'; });
+    var clock = camp && camp.querySelector('.clock');
+    var start = clock && clock.textContent;
+    elapsed += 1000;
+    ticks.forEach(function (tick) { tick(); });
+    var next = clock && clock.textContent;
+    yes('a cooldown counts down', start === '1:26' && next === '1:25', start + ' to ' + next);
+  } finally {
+    Date.now = realNow;
+    window.setInterval = nativeInterval;
+  }
 
   // ------------------------------------------------------------------- A --
   function look(name) {
@@ -180,7 +204,6 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   // The dungeons people walk into (#9570)
   go('staff-dungeons');
   yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4open, until cleared34/.test(text()), text().slice(0, 300));
-  yes('a cooldown counts down', /Halted Stream CampWhiterun2cooldown 1:3\d/.test(text()));
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
   sends('an empty one goes on its cooldown at once', '/staffworld dungeons cooldown ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Start the cooldown'); });
   silent('one with people inside says how many first', /Press again: 3 inside/, function () { inRow('Bleak Falls Barrow', 'Start the cooldown'); });

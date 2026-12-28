@@ -333,8 +333,44 @@ tryChange('the server gains ModCrimeGold', function () {
 tryChange('the server gains a function that has nothing to do with a bounty', function () {
   put(ACTOR_CLASS, ACTOR.replace('"IsDead"', '"IsSneaking"'));
 }, null);
+tryChange('the server gains a property, whose name has a space in it', function () {
+  put(ACTOR_CLASS, ACTOR.replace('"IsDead"', '"get Value"'));
+}, null);
 tryChange('the server registers a function under a name kept elsewhere', function () {
   put(ACTOR_CLASS, ACTOR.replace('"IsDead"', 'kName'));
+}, 'stops');
+// A script class that registers a run of functions in a loop over their names,
+// the way PapyrusActor.cpp does for the CritStage properties (issue #10250).
+const LOOP = [
+  '  int stage = 0;',
+  '  for (const auto name :',
+  '       { "get CritStage_None", "get CritStage_GooStart",',
+  '         "get CritStage_GooEnd" }) {',
+  '    vm.RegisterFunction(GetName(), name, FunctionType::Method,',
+  '                        [stage](VarValue, const std::vector<VarValue>&) {',
+  '                          return VarValue(stage);',
+  '                        });',
+  '    ++stage;',
+  '  }',
+  ''].join('\n');
+function withLoop(loop) { return ACTOR.replace('  AddStatic(', function () { return loop + '  AddStatic('; }); }
+tryChange('the server registers functions in a loop over names written out in it', function () {
+  put(ACTOR_CLASS, withLoop(LOOP));
+}, null);
+tryChange('a loop over names registers ModCrimeGold', function () {
+  put(ACTOR_CLASS, withLoop(LOOP.replace('get CritStage_GooStart', 'ModCrimeGold')));
+}, 'server.bountyNatives');
+tryChange('a script class registers ModCrimeGold by its written name', function () {
+  put(ACTOR_CLASS, withLoop('  vm.RegisterFunction(GetName(), "ModCrimeGold", FunctionType::Method, f);\n'));
+}, 'server.bountyNatives');
+tryChange('a loop over names kept elsewhere', function () {
+  put(ACTOR_CLASS, withLoop(LOOP.replace(/\{ "get[^}]*\}/, 'kStageNames')));
+}, 'stops');
+tryChange('a loop with one name this cannot read', function () {
+  put(ACTOR_CLASS, withLoop(LOOP.replace('"get CritStage_GooStart"', 'kGooStart')));
+}, 'stops');
+tryChange('a function registered after the loop its name came from', function () {
+  put(ACTOR_CLASS, withLoop(LOOP + '  vm.RegisterFunction(GetName(), name, FunctionType::Method, f);\n'));
 }, 'stops');
 tryChange('the exterior rule is turned off', function () {
   put(L.FILES.worldState, 'struct WorldState {\n  bool disableVanillaScriptsInExterior = false;\n};\n');

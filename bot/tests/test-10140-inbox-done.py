@@ -11,8 +11,6 @@ them read new.
      and a deleted thread is closed.
   P  the same for a problem's issue, asking GitHub about each issue once.
   S  what goes to the site: the address, the key, 500 at a time.
-  O  the rows from before are sorted once, by the thread made just before
-     each, or by the staff record when Discord has it no more.
 
 Discord, GitHub and the site are stand-ins. Never connects to anything.
 """
@@ -168,54 +166,7 @@ yes('to the inbox, with the key in the header',
     all(r.full_url.endswith('/api/inbox/follow') and r.get_header('X-thornswood-key') == 'the-door-key'
         for r in seen))
 
-print('\nO. the rows from before:')
-
-
-def old(rid, minutes, **more):
-    at = (NOON + minutes * MINUTE).timestamp() * 1000 + 2000
-    return dict({'id': rid, 'kind': 'ticket', 'ticket': 'help', 'state': 'new', 'at': at,
-                 'from': 'the Discord bot'}, **more)
-
-
-gone = discord.utils.time_snowflake(NOON + 60 * MINUTE)
-rows = [old('open', 0), old('shut', 1), old('gone', 60), old('lost', 300),
-        old('role', 0, ticket='member'), old('new', 0, thread=''),
-        old('report', 0, **{'from': 'the launcher'})]
-yes('open and closed by their thread, gone by the staff record, one with neither stays new',
-    bot.old_row_changes(rows, {opened.id: False, shut.id: True}, {gone, shut.id}) == [
-        {'id': 'open', 'thread': str(opened.id), 'open': True},
-        {'id': 'shut', 'thread': str(shut.id), 'open': False},
-        {'id': 'gone', 'thread': '', 'open': False},
-        {'id': 'lost', 'thread': '', 'open': True},
-        {'id': 'role', 'open': False}])
-
-
-class Channel:
-    def __init__(self, name, threads=(), said=()):
-        self.name, self.threads, self.said = name, threads, said
-
-    async def archived_threads(self, private, limit):
-        for t in self.threads:
-            yield t
-
-    async def history(self, limit):
-        for author, text in self.said:
-            yield NS(author=NS(id=author), content=text)
-
-
-guild = Guild()
-guild.text_channels = [
-    Channel('general', [thread(archived=NOON)], [(1, 'Closed: https://discord.com/channels/1/2')]),
-    Channel('tickets', [shut, thread(NOON + 7 * MINUTE, archived=NOON, locked=True, owner=9)]),
-    Channel('ticket-log', (), [(1, 'Closed: **I need help**. By Aela.\nhttps://discord.com/channels/1/%d' % gone),
-                               (9, 'Closed: https://discord.com/channels/1/3'),
-                               (1, 'Not locked: https://discord.com/channels/1/4')])]
-threads, closed_ids = asyncio.run(bot.read_tickets(guild, 1))
-yes('only the bot\'s own tickets and its own Closed lines are read',
-    threads == {opened.id: False, shut.id: True} and closed_ids == {gone})
-
-for name in ('watch_inbox', 'sort_old_inbox'):
-    yes('%s starts with the bot' % name, 'asyncio.create_task(%s())' % name in harness_bot.source())
+yes('watch_inbox starts with the bot', 'asyncio.create_task(watch_inbox())' in harness_bot.source())
 
 print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
 sys.exit(1 if FAIL else 0)

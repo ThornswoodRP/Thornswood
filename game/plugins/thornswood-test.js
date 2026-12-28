@@ -571,6 +571,7 @@ function faceActor(desc, name, out, up) {
   try { sp.Game.forceFirstPerson(); } catch (e) { log('could not go to first person:', e); }
   pc.setPosition(sx, sy, az + 10);
   facedActor = ac.getFormID() >>> 0;
+  healthSeen.length = 0; // Each approach needs its own baseline, even for the same actor.
   faceMove = { sx: sx, sy: sy, sz: az + 10, heading: Math.atan2(ax - sx, ay - sy) * 180 / Math.PI, stood: '',
                actor: facedActor, up: above,
                note: 'before ' + refName(ac) + ', ' + d + ' units off, it was ' + Math.round(len) + ' units off, health ' +
@@ -1680,7 +1681,8 @@ sp.on('tick', function () {
         const on = seen.filter(function (h) { return facedActor && h.target === facedActor; });
         const mine = healthSeen.filter(function (h) { return h.id === facedActor; });
         const before = mine.filter(function (h) { return h.t < prevAt; }).pop() || null;
-        const after = mine.length ? mine[mine.length - 1] : null;
+        // A lost reference after the click is missing evidence, not zero damage.
+        const after = mine.filter(function (h) { return h.t >= stepAt && h.t > prevAt; }).pop() || null;
         const hp = function (h) { return h ? { hp: Math.round(h.hp * 10) / 10, pct: Math.round(h.pct * 1000) / 10, dead: h.dead } : null; };
         const say = function (h) { return h ? Math.round(h.hp * 10) / 10 + (h.dead ? ' (dead)' : '') : 'unread'; };
         write({ t: 'watch', what: 'hit', did: on.length > 0, value: seen.length, onTarget: on.length, target: hex(facedActor),

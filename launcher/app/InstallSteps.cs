@@ -172,7 +172,14 @@ namespace Thornswood
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
         public int Bad, Later;
 
-        /// <summary>The checks at the end that failed, by the names their [MISS] lines give (#5274).</summary>
+        /// <summary>
+        /// Every check at the end by its name in Checks, and whether what it
+        /// looks for is in place. The window's Installed page is drawn from
+        /// these, never out of the lines the steps say.
+        /// </summary>
+        public readonly List<KeyValuePair<string, bool>> Results = new List<KeyValuePair<string, bool>>();
+
+        /// <summary>The checks at the end that failed, by their names in Checks (#5274).</summary>
         public readonly List<string> Missed = new List<string>();
 
         /// <summary>
@@ -1217,6 +1224,8 @@ namespace Thornswood
             Bad = 0;
             Later = 0;
             Missed.Clear();
+            Results.Clear();
+            Results.AddRange(checks);
             foreach (KeyValuePair<string, bool> c in checks)
             {
                 if (c.Value) Say(CheckWords(c.Key, Check.Found));

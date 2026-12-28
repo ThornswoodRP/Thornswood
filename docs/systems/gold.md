@@ -16,10 +16,9 @@ leaves.
 
 Every character is handed 40 gold, once, the first time they are in
 the world. That is enough for a meal and a bed on the first evening.
-It is not a wage, and it is not paid again on a later login. An
-account is paid for as many characters as it has character slots, and
-a forgotten character still counts, so forgetting one and making the
-next does not pay again.
+Logging back in does not pay again. Forgotten or deleted characters
+do not count against a new character. Remaking characters for gold is
+against the rules.
 
 The record is the base game's gold, form `0xF`.
 
