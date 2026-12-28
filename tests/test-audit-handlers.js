@@ -160,6 +160,12 @@ yes('every one is an event the fork actually raises, so none of them is a handle
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
+// The injury system registers inside its own scope. The top-level list
+// above deliberately excludes nested wrappers around other handlers.
+const fallHandlers = src.match(/^[ \t]*mp\.onFallDamage\s*=(?!=).*$/gm) || [];
+yes('the engine fall has a single guarded handler in the injury system',
+    fallHandlers.length === 1 && EVENTS.includes('onFallDamage') &&
+    fallHandlers[0].trim().startsWith("mp.onFallDamage = guard('onFallDamage', function"));
 yes('onTakeItem is registered', registered.some(function (h) { return h.name === 'onTakeItem'; }));
 yes('onDropItem is registered', registered.some(function (h) { return h.name === 'onDropItem'; }));
 yes('and each event is registered once, so a later line cannot quietly replace an earlier one',

@@ -6,9 +6,9 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 const w = standIn.world({ name: '8899-fall-leg' });
-const people = ['Edda', 'Thora', 'Inga', 'Erik', 'Olaf', 'Tora', 'Tove', 'Rune', 'Runa'].map((name, i) =>
+const people = ['Edda', 'Thora', 'Inga', 'Erik', 'Olaf', 'Tora', 'Tove', 'Rune', 'Runa', 'Kari'].map((name, i) =>
   w.person(0xff008900 + i, { profileId: 860 + i, name }));
-const [small, half, lethal, other, protectedActor, invalid, treated, full, boosted] = people;
+const [small, half, lethal, other, protectedActor, invalid, treated, full, boosted, low] = people;
 const npc = w.person(0xff008999, { profileId: 0 });
 yes('the gamemode loads', w.boot());
 if (w.loaded()) {
@@ -56,6 +56,10 @@ if (w.loaded()) {
   fall(lethal, 0.5);
   yes('a lethal fall counts the full half before the downed health floor',
     broken(lethal) && record(lethal).down && w.health(lethal) === hurt.DOWN.keep);
+  w.hurtBy(low, 60);
+  fall(low, 0.4);
+  yes('a lethal fall taking only the last 40 percent downs without a fracture',
+    !wounds(low).length && record(low).down && w.health(low) === hurt.DOWN.keep);
   w.hurtBy(other, 100);
   w.fire('onFallDamage', [other, 1]);
   yes('an unrelated down and a late receipt cannot add a fracture', record(other).down && !wounds(other).length);
