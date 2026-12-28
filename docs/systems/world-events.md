@@ -82,6 +82,11 @@ from `game/data/building-holds.json`:
   two buttons at the top. Each switch is in the staff log.
 - Switched on, every member of its groups stands at its point, and its
   buildings cannot be claimed or granted.
+- While a city is held, the houses in it are locked (Patrick, 28 December
+  2026), and no pick opens them. The halls the event's enemies stand in, the
+  city's gates and the dungeons under it stay open. Anybody inside a locked
+  house walks out through its door, and it stays locked behind them. Each door
+  is as it was before once the city is free.
 - A held city's own people die when it is taken: its traders, its carriage
   driver and its town animals leave the world. Freeing the city does not bring
   them back; people take the city over (Patrick, 21 December). An admin can

@@ -49,7 +49,7 @@
       K.line(el('span', 'dim', K.number(on) + ' of ' + K.number(v.rows.length) + ' on'), null,
         d.admin && v.rows.length ? K.twice('Switch every event on', losing ? 'Press again: every one stands, and ' + K.number(losing) + (losing === 1 ? ' claim is lost' : ' claims are lost') : 'Press again: every one stands', function () { me.send('all', [v.revision, true]); }, 'primary') : '',
         d.admin && v.rows.length ? K.twice('Switch every event off', 'Press again: every one goes', function () { me.send('all', [v.revision, false]); }) : ''),
-      el('div', 'dim', 'While an event is on, its enemies stand and what it holds cannot be claimed. Switching it off takes its enemies out of the world and opens what it held.'),
+      el('div', 'dim', 'While an event is on, its enemies stand, what it holds cannot be claimed, and the houses of a city it holds are locked. Switching it off takes its enemies out of the world and opens what it held.'),
       v.rows.length ? K.table(['Event', 'Now', 'Enemies', 'Holds', 'Its people', ''], v.rows.map(function (r) {
         return [K.line(el('b', '', window.thornswoodTheme.title(r.name)), el('span', 'dim', r.about)), r.on ? el('span', 'ok', since(r.since)) : el('span', 'dim', 'Off'),
           enemies(r), holds(r), people(r), buttons(r, v, d, me)];

@@ -1346,6 +1346,9 @@ function world(opts) {
         }
         // MpObjectReference::SetDisplayName keeps the name on the change form, and every listener is told.
         case 'SetDisplayName': row.displayName = String(args[0]); saw(id, 'set', 'displayName', String(args[0])); return undefined;
+        // MpObjectReference::GetLockLevel and SetLockLevel: one level for both halves of a load door.
+        case 'GetLockLevel': return Number(row.lockLevel) || 0;
+        case 'SetLockLevel': row.lockLevel = Number(args[0]); if (row.teleport && store.has(row.teleport.door >>> 0)) { store.get(row.teleport.door >>> 0).lockLevel = row.lockLevel; } return undefined;
         case 'Disable': row.isDisabled = true; return undefined;
         case 'Enable': row.isDisabled = false; return undefined;
         case 'Delete': store.delete(id); return undefined;

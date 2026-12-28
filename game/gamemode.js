@@ -40016,6 +40016,65 @@ module.exports = {
   }
 
   /*
+    THE HOUSES OF A CITY AN EVENT HOLDS ARE SHUT (#10494). Patrick, 28 Dec
+    2026: "go ahead and lock the doors, start the events over the places make
+    them all unclaimble". The world events block asks shutPlan, as such an
+    event goes on, which doors that is: the ways in of every building there
+    that somebody could claim, but for those the event itself uses (open) and
+    the city's own gates. It keeps the answer, and has turnShut turn them and
+    openShut put each back as it was once the city is free.
+
+    A door shut so takes a key nobody has (REQUIRES_KEY), because a lock that
+    can be picked opens the house for everybody. Each row keeps what the door
+    was before: { door, far, level, locked, latched }.
+
+    NOBODY IS SHUT IN. The far half of every door shut, by its record, is
+    latched: whoever is inside goes out through it. That is each door's own far half,
+    where latchWaysOut takes the ways out of one building, because a door
+    between two rooms of a hall is a way in to both. And a door that stands
+    in a room that stays open and is not the event's (a dungeon under the
+    city) is left as it is, since it may be the only way out of there.
+  */
+  var REQUIRES_KEY = 255;
+  function shutPlan(spec) {
+    var look = g.__thornswoodLookups, rows = [];
+    if (!look || !look.farHalf) { throw new Error('the door records are not read on this server'); }
+    var houses = spec.buildings.filter(function (b) { return spec.open.indexOf(b) < 0 && !isCityEntrance(b) && !nobodysPlace(b); });
+    var from = spec.grounds.concat(spec.open, houses);
+    houses.forEach(function (b) {
+      waysIn(b).forEach(function (d) {
+        try {
+          var id = idOf(d);
+          if (from.indexOf(String(mp.get(id, 'worldOrCellDesc') || '')) < 0) { return; }
+          var far = look.farHalf(d);
+          rows.push({ door: d, far: far, locked: mp.get(id, 'isLocked') === true, latched: !!far && mp.get(idOf(far), 'lockLatch') === true,
+                      level: Number(mp.callPapyrusFunction('method', 'ObjectReference', 'GetLockLevel', { type: 'form', desc: d }, [])) || 0 });
+        } catch (e) { plog('could not read the door', d, 'of', nameOf(b) + ', so it stays as it is:', e); }
+      });
+    });
+    return rows;
+  }
+  /* Shuts them. Doing it again changes nothing, so a stop halfway is made good at the next start. */
+  function turnShut(rows) {
+    rows.forEach(function (r) {
+      try {
+        if (r.far) { mp.set(idOf(r.far), 'lockLatch', true); }
+      } catch (e) { plog('could not latch', r.far + ', so', r.door, 'stays open:', e); return; }
+      // A lock the game itself put there is shut already, and stays the game's.
+      if (setLockLevel(r.door, REQUIRES_KEY) && !r.locked) { turnLock(r.door, true); }
+    });
+  }
+  /* Puts them back. Answers the rows that would not, for the caller to keep. */
+  function openShut(rows) {
+    return rows.filter(function (r) {
+      var back = setLockLevel(r.door, r.level) && (r.locked || turnLock(r.door, false));
+      try { if (r.far && !r.latched) { mp.set(idOf(r.far), 'lockLatch', false); } }
+      catch (e) { plog('could not take the latch off', r.far + ':', e); back = false; }
+      return !back;
+    });
+  }
+
+  /*
     A CLAIM THAT ENDS UNLOCKS ITS DOORS (the lapse, giving it up, an eviction
     and a character's release): its holder's lock goes with the claim.
   */
@@ -50728,7 +50787,7 @@ module.exports = {
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
     deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
-    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside,
+    eventTakes: eventTakes, finishTaking: finishTaking, heldInside: heldInside, shutPlan: shutPlan, turnShut: turnShut, openShut: openShut,
     // A group's coffer. See A GROUP'S COFFER.
     officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
     courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
@@ -79334,6 +79393,12 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
+  /* The other half of a load door, by its plugin form, or '' for a door that leads nowhere else. */
+  function farHalf(doorDesc) {
+    var through = teleportOf(idOf(doorDesc));
+    return through ? String(mp.getDescFromId(through.to)) : '';
+  }
+
   function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
 
   /*
@@ -81494,7 +81559,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt };
+                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt, farHalf: farHalf };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
@@ -124146,7 +124211,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   admin switches it on and off on the Events tab of Staff World; each switch
   is in the staff log. The state is private/world-events.json, written whole,
   so a restart keeps it: { version, revision, events: { <id>: { on, run,
-  since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
+  since, peopleGone, shut } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
   A RUN PEOPLE CLEARED IS A STORY BEAT (#9737). When the last member of a
@@ -124169,6 +124234,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   once. A member the policy meets from a run that is over, or of an event
   that is off, is discarded the same way, so nothing of an old run stands
   after a restart.
+
+  A HELD CITY'S HOUSES ARE LOCKED (Patrick, 28 Dec 2026). While an event
+  holds a city, the doors of its buildings are shut, but for those the event
+  stands somebody in, the dungeons under it and the city's own gates. The
+  property block turns them and says which (THE HOUSES OF A CITY AN EVENT
+  HOLDS ARE SHUT); shut in the state is its list, kept from before the first
+  door is turned until the last is back as it was.
 
   A HELD CITY'S OWN PEOPLE DIED (Patrick, 21 Dec, on q-uprising-people:
   "They died dude, this is RP, players will than take over the city"). An
@@ -124267,7 +124339,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
       if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 0 || !doc.events || typeof doc.events !== 'object' || Array.isArray(doc.events) ||
           !doc.slots || typeof doc.slots !== 'object' || Array.isArray(doc.slots) || !Array.isArray(doc.dead)) return null;
-      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
+      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.shut === undefined || Array.isArray(e.shut) && e.shut.every(function (r) { return r && DESC.test(r.door) && (r.far === '' || DESC.test(r.far)) && typeof r.locked === 'boolean' && typeof r.latched === 'boolean' && Number.isInteger(r.level); })) && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
       var okSlots = Object.keys(doc.slots).every(function (k) { return parseKey(k) && typeof doc.slots[k] === 'string' && HEX.test(doc.slots[k]); });
       if (!okEvents || !okSlots || !doc.dead.every(function (k) { return typeof k === 'string' && parseKey(k); })) return null;
       return doc;
@@ -124427,6 +124499,34 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     });
   }
 
+  /*
+    The doors of held cities as they should be now: shut while the event is on,
+    each as it was before once it is off. The list is on disk before a door is
+    turned and until the last one is back, so a stop in between is made good at
+    the next start, and an event that was on before its doors were shut gets
+    them shut there too.
+  */
+  function setDoors() {
+    var property = g.__thornswoodProperty;
+    data.events.forEach(function (ev) {
+      var row = state.events[ev.id], next;
+      if (!row || !ev.locks.holds.length || !row.on && !row.shut) return;
+      if (!property || !property.shutPlan) { wlog('claims are not running on this server, so no door of', ev.id, 'was turned'); return; }
+      try {
+        if (row.on && !row.shut) {
+          next = JSON.parse(JSON.stringify(state));
+          next.events[ev.id].shut = property.shutPlan({ buildings: ev.locks.buildings, open: ev.groups.map(function (gr) { return gr.world; }), grounds: ev.town.worlds.concat(Object.keys(ev.town.squares)) });
+          if (!commit(next)) return;
+        }
+        if (row.on) { property.turnShut(state.events[ev.id].shut); return; }
+        var left = property.openShut(row.shut);
+        next = JSON.parse(JSON.stringify(state));
+        if (left.length) next.events[ev.id].shut = left; else delete next.events[ev.id].shut;
+        commit(next);
+      } catch (e) { wlog(ev.id + ': its doors could not be turned:', e && e.message); }
+    });
+  }
+
   // At start and on a gamemode reload, once, with no timer.
   function startUp() {
     if (!state || !data) return;
@@ -124435,6 +124535,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     if (counts.made || counts.gone || JSON.stringify(next) !== JSON.stringify(state)) commit(next);
     wlog(data.events.filter(function (e) { return isOn(e.id); }).length + ' of ' + data.events.length + ' event(s) on;', counts.made, 'stood up,', counts.gone, 'taken down');
     takeHomes();
+    setDoors();
   }
 
   /*
@@ -124463,12 +124564,14 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       // A held city's people die when it is taken, and stay dead when it is freed.
       next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now(),
         peopleGone: !!ev.town && (on || !!(was && was.peopleGone)) };
+      if (was && was.shut) next.events[id].shut = was.shut;
       if (!on) next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
     });
     if (!commit(next)) return false;
     var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
     commit(filled);
     if (on) takeHomes();
+    setDoors();
     wlog(ids.join(', '), on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down,', counts.people, 'of their people changed');
     return true;
   }
