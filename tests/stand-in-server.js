@@ -1302,6 +1302,7 @@ function world(opts) {
     // #9823): ScampServer::StaggerNpc, StandStill and DamageActor, which
     // hurts as `by`'s doing and answers whether there was anybody to hurt.
     staggerNpc: function (id) { const row = store.get(id >>> 0); if (!row || row.isDead || row.profileId > 0) { return false; } saw(id >>> 0, 'stagger', '', true); return true; },
+    setEnabled: function (id, on) { const row = store.get(id >>> 0); if (row) { row.isDisabled = !on; } saw(id >>> 0, 'enabled', '', !!on); },
     standStill: function (id) { saw(id >>> 0, 'stand still', '', true); },
     damageActor: function (id, points, by) {
       const row = store.get(id >>> 0);
