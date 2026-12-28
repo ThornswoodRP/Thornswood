@@ -89,3 +89,4 @@ wrongParent.leveledBases = {...wrongParent.leveledBases,[target.ref]:'1:Skyrim.e
 assert.throws(()=>create(wrongParent),/kill source disagrees/i,'unrelated authored list parent is refused');
 console.log('PASS accepted historical kill target survives materialization, completes and rejects replay');
 console.log('PASS a job goes on when its place gets a tier, and is refused when who or where changes');
+console.log('2 passed, 0 failed');

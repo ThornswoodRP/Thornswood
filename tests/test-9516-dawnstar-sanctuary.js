@@ -34,3 +34,4 @@ for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(man
   assert.deepEqual([...refs].sort(), ['19517:Skyrim.esm', '1951a:Skyrim.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count them');
+console.log('3 passed, 0 failed');

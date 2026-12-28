@@ -251,3 +251,4 @@ const refused=dance(); refused.graph(true); refused.emit('update'); refused.reje
 for(let i=0;i<8;i++)refused.emit('update');
 assert.equal(plays(refused),2,'a rejected second dance ends the loop');
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');
+console.log('1 passed, 0 failed');

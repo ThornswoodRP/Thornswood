@@ -1,4 +1,5 @@
 'use strict';
+const count = require('../../tests/count-lines');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const standInEngine = require('../../tests/stand-in-engine');
 const root=path.join(__dirname,'..','..'),read=name=>JSON.parse(fs.readFileSync(path.join(root,'game/data',name+'.json'),'utf8'));
@@ -149,3 +150,4 @@ console.log('PASS production bundled installer enforces all six role tables for 
   assert.equal(reads,1);assert.equal(writers,0,'native role lookup revocation stops before any private writer construction');
 }
 console.log('PASS production startup revokes role preparation before opening the ledger');
+count.end();

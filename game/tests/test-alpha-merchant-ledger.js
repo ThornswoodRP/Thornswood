@@ -102,3 +102,4 @@ fresh.begin(offer);assert.equal(JSON.parse(fixture.live()).sequence,2,'new debit
 fixture.save();fresh.tick();assert.equal(JSON.parse(fixture.live()).sequence,3);
 fixture.save();fresh.tick();assert.equal(fixture.states.get(1).pending,null);fresh.shutdown();
 console.log('PASS discarded alpha intent cannot replay and new trades retain native receipt ordering');
+console.log('2 passed, 0 failed');

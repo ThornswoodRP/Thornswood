@@ -35,3 +35,4 @@ const sites = JSON.parse(fs.readFileSync(path.join(root, 'game/data/guild-sites.
 assert.equal(sites.sites.length, 10);
 assert.equal(page.includes('| no hold |'), false);
 console.log('PASS 60 trader places and the native transfer gate');
+console.log('1 passed, 0 failed');

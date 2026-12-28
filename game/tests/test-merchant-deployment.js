@@ -41,3 +41,4 @@ try {
   fs.rmSync(temp, { recursive: true, force: true });
 }
 console.log('PASS isolated native hot reload and merchant activation delivery');
+console.log('1 passed, 0 failed');

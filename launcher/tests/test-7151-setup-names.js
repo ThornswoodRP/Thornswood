@@ -10,10 +10,10 @@ const names = new Map([...place.matchAll(/const string (SetupName|LauncherName) 
 const copy = source => source.replace(/\{(?:InstallPlace\.)?(SetupName|LauncherName)\}/g,
   (token, name) => names.get(name) ?? token);
 const title = window.match(/const string Title_ = ([^;]+);/)?.[1];
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(name, ok) {
   console.log((ok ? 'PASS  ' : 'FAIL  ') + name);
-  if (!ok) failed++;
+  if (ok) passed++; else failed++;
 }
 yes('the setup title and saved log use Thornswood Setup',
   title === 'InstallPlace.SetupName' && names.get('SetupName') === 'Thornswood Setup' && window.includes('Log(InstallLog.Header(InstallPlace.SetupName, '));
@@ -31,4 +31,5 @@ yes('the close and downgrade directions name the installed program Thornswood',
   copy(steps).includes('Next, in Thornswood:') && copy(steps).includes('Opening Thornswood now.'));
 yes('the missing Steam copy direction names the program to reopen',
   copy(place).includes('then open Thornswood again.') && place.includes('then open {LauncherName} again.'));
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

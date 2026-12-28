@@ -27,8 +27,8 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-let failed = 0;
-function yes(what, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failed++; }
+let passed = 0, failed = 0;
+function yes(what, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (ok) passed++; else failed++; }
 
 // build-pr's timeout-minutes in the fork's thornswood-pr-windows.yml.
 const BUILD_PR_MINUTES = 135;
@@ -67,5 +67,5 @@ yes('the ruleset says why it has a queue (#8224)', JSON.stringify(set || {}).inc
 const readme = fs.readFileSync(path.join(root, 'engine', 'README.md'), 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
 yes('engine/README.md says a fork pull request lands through the merge queue', readme.includes("It lands through the branch's merge queue (#8224)"));
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

@@ -134,3 +134,4 @@ for(const merchant of source.roster.filter(row=>row.bookHold==='whiterun'))for(c
 for(const kind of ['classes','professions'])for(const key of Object.keys(progression.__thornswoodProgression.TABLE[kind]))
  assert.ok(all.filter(row=>row.gate[kind==='classes'?'classKey':'profession']===key).length>=2,'Two offers for '+kind+'/'+key);
 console.log('PASS 232 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');
+console.log('1 passed, 0 failed');

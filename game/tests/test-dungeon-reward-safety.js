@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const block=source.slice(source.indexOf('// ==== thornswood dungeon loot ===='),source.indexOf('// ==== end thornswood dungeon loot ===='));
+let passes = 0;
 for (const channel of ['main', 'dev', undefined]) {
 let ledger={version:1,entries:{}},clock=1000000000000,brokenSave=false,brokenPay=false,payments=0;
 const storage={load:()=>JSON.parse(JSON.stringify(ledger)),save:next=>{
@@ -51,6 +52,6 @@ service=reload();assert.equal(pay(service,1,2),null);assert.equal(payments,2,'Mo
 ledger.entries['runs:1']={kind:'runs',actor:1,runs:[{place:'p1:skyrim.esm',at:clock-60*60000,last:clock-60*60000,chests:['2:Skyrim.esm']}]};
 service=reload();assert.ok(pay(service,1,2));assert.equal(payments,3,'A sound run record loads and the chest pays');
 assert.equal(ledger.entries['runs:1'].runs.length,2,'and that chest is the character\'s second run, kept with the reservation');
-console.log('PASS durable dungeon reward reservation, reload, uncertain writes and reach checks');
+passes++; console.log('PASS durable dungeon reward reservation, reload, uncertain writes and reach checks');
 }
-console.log('1 passed, 0 failed');
+console.log(passes + ' passed, 0 failed');

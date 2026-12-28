@@ -36,3 +36,4 @@ duplicate.cisternPassage.enabled.push('gate');
 assert.equal(doorReferenceOverrides(duplicate).size, expected.length);
 assert(!doorReferenceOverrides({ other: { enabled: ['bad'] } }).has('bad'));
 console.log('PASS five actual floor-helper controls retain exact reference accounting');
+console.log('2 passed, 0 failed');
