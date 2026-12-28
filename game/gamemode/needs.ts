@@ -594,9 +594,9 @@
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first

@@ -136,10 +136,10 @@ longer, which the server sets, since it makes every summon and sends it away
 when its time is up. A point in Alteration makes an Alteration spell that
 holds (one cast and let go, with an effect that lasts a time) hold a
 twentieth longer: your own game gives its effects the longer time, and the
-server tells everybody else's the same. Eleven of the eighteen perks are in
-the game, all nine of Combat's, Locksmith and Assassin. The other seven are
-on the page and marked as not in the game yet; a filled skill does not count
-its perk held until it is. #9823 tracks them.
+server tells everybody else's the same. Twelve of the eighteen perks are in
+the game, all nine of Combat's, Locksmith, Light Fingers and Assassin. The
+other six are on the page and marked as not in the game yet; a filled skill
+does not count its perk held until it is. #9823 tracks them.
 
 | Perk | Exactly what it does |
 | --- | --- |
@@ -153,6 +153,7 @@ its perk held until it is. #9823 tracks them.
 | Iron Fist | Every power attack with bare hands staggers, not one in three. A block still stops that, and so does anything too big to stagger |
 | Charge | A blow with a weapon in your hand while your horse runs throws a person down and staggers an enemy, unless it is blocked |
 | Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
+| Light Fingers | The window you pickpocket somebody in also shows the rings and necklaces they are wearing, and you can take one. Not a circlet, not a Daedric ring, and not off somebody who is down |
 | Assassin | A sneak attack with a dagger deals triple the game's own, so nine times a plain hit (Patrick, 22 December 2026) |
 
 A point in Dual wield is both hands swinging a twentieth faster while each

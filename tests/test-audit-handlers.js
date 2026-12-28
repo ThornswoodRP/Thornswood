@@ -84,8 +84,8 @@ function liftThrough(from, anchor, to) {
 // ask what a hit takes before it is taken (#10527, #10530), and onSpellHealed,
 // onSpellHold and onWardHit, which it added to say what a spell healed, how long
 // one holds and what a ward stopped (#10541, #10534, #10535), and
-// onWeaponPoisoned, which it added to say who poisoned a weapon (#10529). onCraftWork and onEquipItemAttempt came with the pin at
-// c5e01b53 (#4896).
+// onWeaponPoisoned, which it added to say a poison went on a weapon (#10529).
+// onCraftWork and onEquipItemAttempt came with the pin at c5e01b53 (#4896).
 const EVENTS = ['onActivate', 'onBlow', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
                 'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
                 'onSpellHealed', 'onSpellHold', 'onTakeItem', 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt', 'onWardHit',
