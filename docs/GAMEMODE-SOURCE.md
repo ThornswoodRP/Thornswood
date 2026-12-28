@@ -23,7 +23,7 @@ still say something.
 - [Debugging](#debugging)
 - [Stages (each one issue and one pull request)](#stages-each-one-issue-and-one-pull-request)
 - [Doing nothing, and stopping part way](#doing-nothing-and-stopping-part-way)
-- [Where it stands (1 Nov 2026)](#where-it-stands-1-nov-2026)
+- [Where it stands (28 Dec 2026)](#where-it-stands-28-dec-2026)
 
 ## What the file is today
 
