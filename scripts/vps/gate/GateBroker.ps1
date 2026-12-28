@@ -43,6 +43,12 @@
        verb that writes some (Get-Logs, Rebuild-ContentTables), and its exit
        code.
 
+  HANDOVER (#5178). A ping names the copies loaded when the broker started.
+  When an update replaces them, finish the current read and close both
+  listeners before answering. Other callers already in line for the same
+  plain Update-Gate share its result. Each still checks the new broker's
+  files before asking for its own verb. A pinned request cannot join.
+
   TURNS (#6242). The pipe above runs one verb at a time, in the order its
   callers came. It takes every caller as it comes, whatever runs: a lane of
   this process (-Lane accept) listens on it at all times and puts each
@@ -154,7 +160,7 @@ $LaneTag = if ($Lane -eq 'read') { ' read' } else { '' }
 # callers it has taken and not yet answered (Owed, under TurnLock), the same
 # three for the read lane (ReadHolds, ReadLine, ReadOwed), how many trials
 # stand behind a release's build (Behind), and one lock for gate.log.
-if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); Behind = 0; ReadHolds = ''; ReadOwed = 0; ReadLine = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
+if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Draining = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); Behind = 0; ReadHolds = ''; ReadOwed = 0; ReadLine = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
 # One change to Owed (or ReadOwed), under its lock; returns what it was before.
 function Step-Owed([int]$By, [string]$Key = 'Owed') {
     [Threading.Monitor]::Enter($Shared.TurnLock)
@@ -521,6 +527,27 @@ function Read-RequestLine([string]$First) {
     try { return $Utf8.GetString([Convert]::FromBase64String($Matches[1])) } catch { return $null }
 }
 
+# Stop accepting connections before an updater can send its follow-up ping.
+# The read worker can already be inside a long read. Finish it before the
+# caller starts its 20-second connect to the new broker. A worker in the
+# middle of taking a caller puts it in line before returning.
+function Stop-GateListeners {
+    # A read already in progress can take minutes. Keep both listeners
+    # available to take callers until that read ends, then close them.
+    $Shared.Draining = $true
+    Log 'BROKER finishing the current read before handover'
+    $stopped = $readRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromMinutes(20))
+    if (-not $stopped) { Log 'ERROR the read lane was still busy after 20 minutes' }
+    $Shared.Stop = $true
+    foreach ($listener in $acceptRun, $readAcceptRun) {
+        if (-not $listener.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) {
+            Log 'ERROR a gate listener did not stop within 30 seconds'
+            $stopped = $false
+        }
+    }
+    return $stopped
+}
+
 # One caller's turn: $Turn is its pipe, whether it waited, and the read of
 # its request, begun as it came in line. Sets $Turn.Behind when it is a
 # trial that steps behind a release's content build.
@@ -538,6 +565,14 @@ function Invoke-Request($Turn) {
     if ($Waited) {
         Send '| its turn has come'
         if ($script:Gone) { Log 'GONE a caller went away while it waited its turn; nothing was run for it'; return }
+    }
+    # A pipe can close between connecting and sending LINE. A reader which
+    # never supplies that one line must not hold up a handover indefinitely.
+    if (-not $Turn.Read.Wait(20000)) {
+        Log 'REFUSED no request arrived in 20 seconds'
+        # There need not be a reader to drain the pipe.
+        $Pipe.Disconnect()
+        return
     }
     $line = Read-RequestLine $Turn.Read.GetAwaiter().GetResult()
     if ($null -eq $line) { Send '@REFUSED the request was not one LINE.'; Send '@END 64'; Log 'REFUSED a request that was not one LINE'; return }
@@ -558,7 +593,7 @@ function Invoke-Request($Turn) {
         Send ('| GATE READY, installed from ' + $Cfg.commit + ', main at ' + $main + ', runs the verbs of main''s scripts/vps/gate/verbs.json')
         # The copies it runs from, so Box-Run.ps1 can tell whether main's gate
         # has moved past them (GateRules.ps1, Get-ThornswoodGateFileLine).
-        Send ('| GATE FILES ' + (Get-ThornswoodGateFileLine $Root))
+        Send ('| GATE FILES ' + $Shared.StartedOn)
         # What holds the lane that runs one verb at a time, so a caller that
         # finds it busy knows what for and since when (#6231).
         $holds = [string]$Shared.Holds
@@ -657,6 +692,17 @@ function Invoke-Request($Turn) {
         # A name is one word on the line, so a space in it becomes an underscore.
         else { foreach ($f in $all) { Send-File $f.FullName ($f.FullName.Substring($outDir.Length + 1).Replace('\', '/').Replace(' ', '_')) } }
     }
+    if ($Lane -eq 'change' -and $req.Verb -ceq 'Update-Gate' -and
+        (Get-ThornswoodGateFileLine $Root) -cne $StartedOn) {
+        if (-not (Stop-GateListeners)) {
+            Send '@REFUSED the previous gate could not finish handing over its pipes'
+            $code = 65
+        } elseif ($line -ceq 'Update-Gate') {
+            # Only the unpinned, parameterless request can have identical
+            # callers. A failed update must never give another caller success.
+            $script:SharedUpdate = [pscustomobject]@{ Id = $id; Code = $code; Commit = $commit }
+        }
+    }
     Send ('@END ' + $code)
     Log ('END ' + $id + ' ' + $code + ' main ' + $commit + ' ' + [int]((Get-Date) - $started).TotalSeconds + 's' + $(if ($script:Gone) { ', the caller went away before the end' } else { '' }))
 
@@ -712,6 +758,7 @@ if ($Lane -eq 'accept' -or $Lane -eq 'readaccept') {
             $read = (New-Object IO.StreamReader($came, $Utf8, $false, 4096, $true)).ReadLineAsync()
             $InLine.Add([pscustomobject]@{ Pipe = $came; Waited = $busy; Read = $read; Behind = $false })
             $came = $null
+            if ($Shared.Draining) { Log 'BROKER queued a caller during handover' }
         }
     }
     catch {
@@ -747,9 +794,10 @@ if ($Lane -eq 'accept' -or $Lane -eq 'readaccept') {
 # hands over (below).
 if ($Lane -eq 'read') {
     Log 'BROKER read lane started'
-    while (-not $Shared.Stop) {
+    while (-not $Shared.Draining) {
         $turn = $null
         if (-not $Shared.ReadLine.TryTake([ref]$turn, 1000)) { continue }
+        if ($Shared.Draining) { $Shared.ReadLine.Add($turn); break }
         $pipe = $turn.Pipe
         try { Invoke-Request $turn }
         catch { Log ('ERROR read lane: ' + $_.Exception.Message) }
@@ -770,6 +818,8 @@ Log ('BROKER started, installed from ' + $Cfg.commit)
 # opens the pipe no more, so no caller reaches the old code after that
 # answer; Update-Gate's one-time task starts the task again on the new files.
 $StartedOn = Get-ThornswoodGateFileLine $Root
+$Shared.StartedOn = $StartedOn
+$script:SharedUpdate = $null
 # The read lane, in a runspace of this process: the type of the pipe is made
 # here first, once, and the lane runs this file with -Lane read.
 if (-not ('ThornswoodGate.Pipe' -as [type])) { Add-Type -TypeDefinition $GatePipeCode }
@@ -838,19 +888,39 @@ while ($true) {
         }
         $Shared.Behind = $Trials.Count
     }
+    $onDisk = Get-ThornswoodGateFileLine $Root
+    if ($Shared.Stop -or $onDisk -cne $StartedOn) { Log ('BROKER handing over: its files on disk are now ' + $onDisk); break }
     # A read lane that ended on its own leaves the callers its lane takes
     # waiting for ever, so the broker ends and its task starts it again.
     if ($readRun.IsCompleted) { Log ('ERROR the read lane ended: ' + (Why-Ended $readLane)); $exit = 1; break }
-    $onDisk = Get-ThornswoodGateFileLine $Root
-    if ($onDisk -cne $StartedOn) { Log ('BROKER handing over: its files on disk are now ' + $onDisk); break }
 }
 # The lanes open their pipes no more: the one that takes callers stops, and
 # the read lane ends its read, if it runs one; then the process ends, and
 # Update-Gate's task (or the task's own restart) starts the broker again.
-$Shared.Stop = $true
-if (-not $acceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 'the lane that takes callers had not stopped 30 seconds after the hand over, so it ends with the broker' }
-if (-not $readAcceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 'the read lane''s lane that takes callers had not stopped 30 seconds after the hand over, so it ends with the broker' }
-# Callers still in line were never started. The files that would have
+if (-not $Shared.Stop) { [void](Stop-GateListeners) }
+
+# The other plain Update-Gate requests that arrived during the change
+# have no work of their own left. They may be waiting on either pipe.
+function Complete-GateWaiter($Waiting, $Output) {
+    # Gate.ps1 writes LINE before waiting for an answer. A connection
+    # without a request may have nobody reading the pipe at all.
+    if ($Waiting.Read.Status -ne 'RanToCompletion' -or $null -eq $Waiting.Read.Result) {
+        Log 'REFUSED no complete request at handover'
+        return $true
+    }
+    if (-not $script:SharedUpdate -or
+        (Read-RequestLine $Waiting.Read.Result) -cne 'Update-Gate') { return $false }
+    $update = $script:SharedUpdate
+    $Output.WriteLine('| shared Update-Gate run ' + $update.Id)
+    $Output.WriteLine('| main at ' + $update.Commit)
+    $Output.WriteLine('@END ' + $update.Code)
+    $Output.Flush()
+    $Waiting.Pipe.WaitForPipeDrain()
+    Log ('JOIN Update-Gate ' + $update.Id + ' ' + $update.Code)
+    return $true
+}
+
+# Other callers still in line were never started. The files that would have
 # answered them are gone from disk, so nothing old runs for them: each is
 # told so and asks the new broker, which Gate.ps1's connect reaches. So are
 # the trials behind a release's build.
@@ -861,6 +931,7 @@ while ($Shared.Line.TryTake([ref]$left)) {
     try {
         $w = New-Object IO.StreamWriter($p, $Utf8, 4096, $true)
         $w.NewLine = "`n"
+        if (Complete-GateWaiter $left $w) { $p.Dispose(); continue }
         $w.WriteLine('@REFUSED the gate stopped before this verb''s turn came: ' + $(if ($exit) { 'the lane that takes callers ended, and the task starts the gate again' } else { 'its own files changed (Update-Gate), and the gate starts again on them' }) + '. Nothing was run; ask again.')
         $w.WriteLine('@END 65')
         $w.Flush()
@@ -869,7 +940,6 @@ while ($Shared.Line.TryTake([ref]$left)) {
     } catch { Log ('REFUSED a caller in line: the gate stopped before its turn came, and the caller could not be told so: ' + $_.Exception.Message) }
     $p.Dispose()
 }
-if (-not $readRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromMinutes(20))) { Log 'the read lane still ran a read 20 minutes after the hand over, so it ends with the broker' }
 # The same for callers in line for the read lane.
 $left = $null
 while ($Shared.ReadLine.TryTake([ref]$left)) {
@@ -877,6 +947,7 @@ while ($Shared.ReadLine.TryTake([ref]$left)) {
     try {
         $w = New-Object IO.StreamWriter($p, $Utf8, 4096, $true)
         $w.NewLine = "`n"
+        if (Complete-GateWaiter $left $w) { $p.Dispose(); continue }
         $w.WriteLine('@REFUSED the gate stopped before this line''s turn on the read lane came. Nothing was run; ask again.')
         $w.WriteLine('@END 65')
         $w.Flush()

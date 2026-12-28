@@ -752,7 +752,9 @@ Yes 'a ping says what the lane that runs one verb at a time runs, which that lan
     $brokerCode.Contains("Send ('| GATE RUNS '") -and $brokerCode.Contains("if (`$Lane -eq 'change') { `$Shared.Holds = `$holding }") -and $brokerCode.Contains("`$Shared.Holds = ''"))
 Yes 'both lanes write gate.log under one lock' ($brokerCode.Contains('[Threading.Monitor]::Enter($Shared.LogLock)') -and $brokerCode.Contains('[Threading.Monitor]::Exit($Shared.LogLock)'))
 Yes 'at a hand over the read lane opens its pipe no more and ends its read before the broker ends' (
-    $brokerCode.IndexOf('$Shared.Stop = $true') -gt $brokerCode.IndexOf("Log ('BROKER handing over") -and
+    $brokerCode.Contains('$Shared.Stop = $true') -and $brokerCode.Contains('foreach ($listener in $acceptRun, $readAcceptRun)') -and
+    $brokerCode.IndexOf('if (-not (Stop-GateListeners))') -gt 0 -and
+    $brokerCode.IndexOf('if (-not (Stop-GateListeners))') -lt $brokerCode.IndexOf("Send ('@END ' + `$code)") -and
     $brokerCode.Contains('while (-not $Shared.Stop)') -and $brokerCode.Contains('$readRun.AsyncWaitHandle.WaitOne('))
 
 # ---- 6. the installer ----------------------------------------------------------
@@ -1008,7 +1010,7 @@ Remove-Item -LiteralPath (Join-Path $fdir 'crlf/Gate.ps1')
 Yes '  and a missing one is none' ((Get-ThornswoodGateFileLine (Join-Path $fdir 'crlf')) -match '^Gate\.ps1=none ')
 Remove-Item -LiteralPath $fdir -Recurse -Force
 $gb = Text 'scripts/vps/gate/GateBroker.ps1'
-Yes 'the broker''s ping prints the line for the copies it runs from' ($gb.Contains("Send ('| GATE FILES ' + (Get-ThornswoodGateFileLine `$Root))") -and $gb.IndexOf('GATE FILES') -lt $gb.IndexOf("Log ('PING'"))
+Yes 'the broker''s ping prints the line for the copies it runs from' ($gb.Contains('$Shared.StartedOn = $StartedOn') -and $gb.Contains("Send ('| GATE FILES ' + `$Shared.StartedOn)") -and $gb.IndexOf('GATE FILES') -lt $gb.IndexOf("Log ('PING'"))
 $pi = $br.IndexOf("Invoke-GateLine 'ping'"); $ui = $br.IndexOf("Invoke-GateLine 'Update-Gate'"); $li = $br.IndexOf('Invoke-GateLine $Line')
 Yes 'Box-Run pings, then sends Update-Gate when the copies are not main''s, then the verb' ($pi -gt 0 -and $ui -gt $pi -and $li -gt $ui -and
     $br.Contains("Get-ThornswoodGateFileLine (Join-Path `$Here 'gate')") -and $br.Contains('if ($have -ne $want)'))
