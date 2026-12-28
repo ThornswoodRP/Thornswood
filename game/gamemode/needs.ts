@@ -54,7 +54,9 @@
     Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
     drink of clean water did nothing because the meters were paused there
     since #7954). Dev keeps them paused by default; either server's
-    thornswoodPauseSurvival setting overrides the default.
+    thornswoodPauseSurvival setting overrides the default, and what staff
+    chose on Staff, Rules, Needs overrides both (setPaused, from the server
+    menu's own settings file, #10731).
   */
   var SURVIVAL_PAUSED = false;
   try {
@@ -4465,6 +4467,28 @@
     } catch (e) { }
   }
 
+  /*
+    THE PAUSE, SWITCHED WHILE THE SERVER RUNS (#10731). The server menu settles
+    everybody in the world first, so the time up to now is banked under the old
+    answer, then calls setPaused, then pauseSaid for each of them: their record
+    says which it is, so the clocks start from now and the bar draws it. A
+    record written while paused and read after counts from its next settle, the
+    same as over a restart (projectNeeds).
+  */
+  function setPaused(on) {
+    if (SURVIVAL_PAUSED === !!on) { return; }
+    SURVIVAL_PAUSED = !!on;
+    nlog('hunger, thirst and rest', SURVIVAL_PAUSED ? 'are paused' : 'count again');
+  }
+  function pauseSaid(actorId) {
+    var n = read(actorId);
+    if (!n || n.survivalPaused === SURVIVAL_PAUSED) { return; }
+    n.survivalPaused = SURVIVAL_PAUSED;
+    // read() drops this one, and without it the bars come up during creation.
+    if (inCreation(actorId)) { n.creating = true; }
+    write(actorId, n);
+  }
+
   function crossed(actorId, was, n) {
     var say = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
@@ -5487,6 +5511,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
+    paused: function () { return SURVIVAL_PAUSED; }, setPaused: setPaused, pauseSaid: pauseSaid,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }
