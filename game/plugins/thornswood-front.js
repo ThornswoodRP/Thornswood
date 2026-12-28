@@ -1121,7 +1121,6 @@
   }
   setMenuPhase(0);
   let menuAt = 0;
-  const loadedAt = Date.now();
   let menuFgAt = 0;
   let menuFgWas = null;
   // Back at the choice after being moved out for being idle (#1142):
@@ -1397,8 +1396,9 @@
       shows it when ShowAtStart is off.
     */
     if (menuPhase === 0) {
-      // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
-      if (now - loadedAt < 100) { return; }
+      // The plugin can start with a world already up. Its first update
+      // may follow this tick, so do not open the selector over that world.
+      if (!menuAgain && globalThis.__thornswoodInWorld) { setMenuPhase(9); return; }
       if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
       try {
         sp.browser.setVisible(true);
@@ -1409,6 +1409,10 @@
         return;
       }
       setMenuPhase(1); menuAt = now; menuAsked = 0;
+      // The page can already be on screen. Give it focus and its first
+      // answer together, on the first tick that can take a pick (#7763).
+      T.claimFocus('select', true);
+      menuWatch(now, true);
       log('menu: showing the page and asking where it is');
       return;
     }
@@ -1478,6 +1482,9 @@
     if (has === 'select') {
       try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
       setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
+      // A script sent before OnLoadEnd is silently dropped. This reply
+      // proves the page can receive one, even if its own ready word was lost.
+      menuWatch(menuAt, true);
       log('menu: the page is ours and the choice is up');
       return;
     }
@@ -2454,14 +2461,13 @@
     sp.win32.foregroundWindow does, and the pulse already asks it every five
     seconds once the world is up. So it is asked once a second here and the
     answer is handed to the page, which swallows every key while the game is
-    behind something else. A client with no win32 is never told and the page
-    keeps what it did before. Once a second and not four times, because this
-    is a Windows call and the page starts out swallowing keys anyway: the only
-    thing a slower answer costs is a moment before the keys of somebody really
-    at the game start working.
+    behind something else. The first answer also tells the page the front
+    can take a click (#7763). At the opening handshake, answer even if
+    Windows could not be asked, without granting the keyboard. After that
+    ask once a second, not on every tick.
   */
-  function menuWatch(now) {
-    if (now - menuFgAt > 1000) {
+  function menuWatch(now, opening) {
+    if (opening || now - menuFgAt > 1000) {
       menuFgAt = now;
       let fg = null;
       try {
@@ -2469,13 +2475,13 @@
           fg = sp.win32.foregroundWindow();
         }
       } catch (e) { fg = null; }
-      if (fg) {
-        const here = !!fg.isGame;
+      if (fg || opening) {
+        const here = !!(fg && fg.isGame);
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.keys(' +
              (here ? 'true' : 'false') + ');}catch(e){}');
         // Said when it changes and never on the repeats, so the log shows
         // when somebody left the game and came back and nothing else.
-        if (menuFgWas !== here) {
+        if (fg && menuFgWas !== here) {
           menuFgWas = here;
           log('menu: the keys are going to', here ? 'the game' : ('another window (' + (fg.exe || fg.title || 'unnamed') + '), so the choice page ignores them'));
         }
@@ -11994,6 +12000,8 @@
     // silence watch above; the alive beats are not written down, the rest are.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
+      // The page mounted after our first tick or reloaded while choosing.
+      if (choiceUp() && what.indexOf('select:ready ') === 0) { menuWatch(menuBeatAt, true); }
       // Their turn in line, and a minute to press Join now: the taskbar
       // button flashes until the game is in front.
       if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
