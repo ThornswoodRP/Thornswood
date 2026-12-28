@@ -22,8 +22,9 @@
 // request go with its check failed. Main's queue groups by ALLGREEN, so a
 // held pull request ahead in the queue does not land on a later one's pass:
 // it needs its own check to pass. It reads the state when that last job
-// runs, so a pull request held between that read and the queue's merge, a
-// few seconds, still lands.
+// runs, so a pull request held between that read and the queue's merge, under
+// a minute, still lands. The build's first job runs it too, so one that is
+// already held when it enters is refused before the rest of its build starts.
 //
 // Once it is ready for review, or its auto-merge is on again, it can go back
 // in the queue: Auto-Merge.js puts it on again after its next push, as it

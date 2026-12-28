@@ -68,10 +68,10 @@
   function percent(v) {
     return (typeof v === 'number' && Number.isFinite(v)) ? Math.round(v * 100) : null;
   }
-  function placeOf(desc) {
+  function placeOf(desc, pos) {
     var f = g.__thornswoodPlaceName;
     var name = '';
-    try { name = typeof f === 'function' ? String(f(desc) || '') : ''; } catch (e) { name = ''; }
+    try { name = typeof f === 'function' ? String(f(desc, pos) || '') : ''; } catch (e) { name = ''; }
     return name || String(desc || '');
   }
   /* The name off the appearance, which is a whole document the engine
@@ -106,7 +106,7 @@
       try { silenced = staff && staff.silencedFor ? Number(staff.silencedFor(pid)) || 0 : 0; } catch (e) { silenced = 0; }
       out.push({
         pid: pid, name: nameOf(actor, now), actor: (actor >>> 0).toString(16), account: account,
-        place: placeOf(desc), cell: desc, health: percent(vitals.health),
+        place: placeOf(desc, read(actor, 'pos')), cell: desc, health: percent(vitals.health),
         silenced: silenced, frozen: !!(staff && staff.state && staff.state.frozen && staff.state.frozen[pid])
       });
     }
@@ -158,7 +158,7 @@
     var ap = read(actor, 'appearance') || {};
     return { ok: true, said: '', look: {
       pid: pid, name: String(ap.name || ''), actor: (actor >>> 0).toString(16),
-      place: placeOf(desc), cell: desc,
+      place: placeOf(desc, pos), cell: desc,
       pos: Array.isArray(pos) ? pos.map(function (n) { return Math.round(Number(n) || 0); }) : [],
       health: percent(vitals.health), magicka: percent(vitals.magicka), stamina: percent(vitals.stamina),
       food: Number(needs.food), drink: Number(needs.drink), rest: Number(needs.rest), temp: Number(needs.temp),

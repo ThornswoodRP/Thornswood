@@ -459,6 +459,19 @@ $BODY_EXTRAS = [ordered]@{
     'DLC1TrollFrostRaceArmored' = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
     'ChickenRace'               = @(@{ Item = 'HawkFeathers'; Count = 1; Rank = '' })
 }
+#
+# BODIES THAT ARE NOT ANIMALS (#5038). Two recipes ask for a Werewolf Pelt, and
+# no body gave one: a werewolf's race does not carry ANIMAL_KEYWORD, so it was
+# in no row. Patrick, 27 Dec 2026 (dec_jZf48-EYtx2aomUpbTUjxQ): an expert
+# Hunter takes it off a dead werewolf. So an NPC every body of which is a race
+# named here is a row of its own at this rank, giving this item and nothing
+# else, unless it is a ghost nothing can strike or a spell takes it away. Keyed
+# by the race's editor id; the item is its own id. The rank is the decision's,
+# not a reading of the price. A race or an item named here that the load order
+# does not have, or a race that is an animal's already, fails the run.
+$WORKED_RACES = [ordered]@{
+    'WerewolfBeastRace' = @{ Item = 'fe6a9:Skyrim.esm'; Count = 1; Rank = 'expert' }
+}
 # LVLF, the flags byte on a levelled list
 $LVLF_EACH_IN_COUNT = 0x02   # roll a sublist entry once for each of its count
 $LVLF_USE_ALL       = 0x04   # hand over every entry, not one of them
@@ -1785,6 +1798,60 @@ if ($remainsLeftOut.Count -gt 0) {
     Note ("{0} more leave {1} and never lie as a body (Is Ghost or Summonable): {2}" -f $remainsLeftOut.Count, $GHOST_DEATH_ITEM, (($remainsLeftOut | Sort-Object -Unique) -join ', '))
 }
 if ($RANK_ORDER -notcontains $SPIRIT_REMAINS_RANK) { Bad ("SPIRIT_REMAINS_RANK is {0}, which is not one of {1}" -f $SPIRIT_REMAINS_RANK, ($RANK_ORDER -join ', ')) }
+
+# THE BODIES THAT ARE NOT ANIMALS (WORKED_RACES at the top, #5038).
+foreach ($r in $WORKED_RACES.Keys) {
+    $w = $WORKED_RACES[$r]
+    $hit = @($races.Keys | Where-Object { [string]$races[$_].Edid -ceq $r })
+    if ($hit.Count -ne 1) { Bad ("{0} is named in WORKED_RACES and {1} RACE records in this build carry that editor id, not one" -f $r, $hit.Count); continue }
+    $raceDesc = [string]$hit[0]
+    if ($animalRaces.ContainsKey($raceDesc)) { Bad ("{0} is named in WORKED_RACES and is an animal's race, which has its rows already" -f $r); continue }
+    if (-not $items.ContainsKey([string]$w.Item)) { Bad ("{0} is named in WORKED_RACES for {1} and is no item in this build" -f $w.Item, $r); continue }
+    if ($RANK_ORDER -notcontains [string]$w.Rank) { Bad ("{0} in WORKED_RACES asks for the rank {1}, which is not one of {2}" -f $r, $w.Rank, ($RANK_ORDER -join ', ')); continue }
+    $it = $items[[string]$w.Item]
+    $workedGives = @([pscustomobject]@{ Desc = [string]$w.Item; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$w.Count; Chance = 100 })
+    $worked = 0
+    $workedLeftOut = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($d in $npcs.Keys) {
+        if ($table.Contains($d) -or $animals.Contains($d)) { continue }
+        $pairs = @((Traits-Of ([string]$d) 0).Pairs.Values)
+        if ($pairs.Count -eq 0) { continue }
+        if (@($pairs | Where-Object { [string]$_.Race -ne $raceDesc }).Count -gt 0) { continue }
+        $n = $npcs[$d]
+        if ((([uint32]$n.Flags -band $GHOST_BIT) -ne 0) -or
+            (All-Leaves ([string]$d) $USE_BASE_DATA_BIT { param($l) ([uint32]$npcs[$l].Flags -band $SUMMONABLE_BIT) -ne 0 })) {
+            $workedLeftOut.Add([string]$n.Edid)
+            continue
+        }
+        $name = [string](Name-Of ([string]$d) 0)
+        if (-not $name) { $name = [string]$races[$raceDesc].Full }
+        $table[$d] = [pscustomobject]@{
+            Name  = $name
+            Rank  = [string]$w.Rank
+            Yield = (Yield-For ([string]$w.Rank))
+            Gives = $workedGives
+        }
+        $detail[$d] = [ordered]@{
+            editorId   = $n.Edid
+            name       = $name
+            nameFrom   = 'the record, its template chain, or its race record (#5038)'
+            plugin     = ([string]$d).Substring(([string]$d).IndexOf(':') + 1)
+            definedIn  = $n.SeenIn
+            race       = $r
+            deathItem  = ''
+            deathEdid  = ''
+            bestValue  = 0
+            rank       = [string]$w.Rank
+            couldAlsoBe = ''
+            readFrom   = 'not an animal: every body its traits chain can be is a ' + $r + ', which WORKED_RACES gives a Hunter'
+        }
+        $worked++
+    }
+    Ok ("{0} {1} bodies are worked at {2} and give {3} (WORKED_RACES)" -f $worked, $r, $w.Rank, $it.Full)
+    if ($workedLeftOut.Count -gt 0) {
+        Note ("{0} more are a {1} and never lie as a body (Is Ghost or Summonable): {2}" -f $workedLeftOut.Count, $r, (($workedLeftOut | Sort-Object -Unique) -join ', '))
+    }
+}
 
 Ok ("{0} animals in the table, {1} left out and listed" -f $table.Count, $skipped.Count)
 Note ("{0} of them also give a part no death item holds (BODY_EXTRAS)" -f $extrasGiven)
