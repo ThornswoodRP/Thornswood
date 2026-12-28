@@ -24,7 +24,7 @@
       }))));
   }
 
-  K.css('#ts-menu .big.count{font-size:20px}#ts-menu .big.count .dim{font:max(12px,calc(var(--size) + 1px)) var(--font)}#ts-menu .bright{color:var(--bright)}#ts-menu .nobreak{white-space:nowrap}#ts-menu .steps td:first-child,#ts-menu .steps td:nth-child(2){width:1%}');
+  K.css('#ts-menu .big.count{font-size:calc(var(--size,15px) + 6px)}#ts-menu .big.count .dim{font:max(12px,calc(var(--size) + 1px)) var(--font)}#ts-menu .bright{color:var(--bright)}#ts-menu .nobreak{white-space:nowrap}#ts-menu .steps td:first-child,#ts-menu .steps td:nth-child(2){width:1%}');
   K.page({
     name: 'first steps', views: {'from:start': view},
     drawnFrom: function (t) { return t.source === 'start' ? {data: S.character.firstSteps} : null; }

@@ -61,7 +61,7 @@ module.exports = function (now) {
     },
     view: {
       at: now, session: 'made-up', revision: 4, error: '', said: '', ok: true,
-      tabs: [{key: 'gameplay', label: 'XP', ready: true}, {key: 'player-base', label: 'Player base', ready: true, via: 'playerBase'}, {key: 'combat-rules', label: 'Combat rules', ready: true, via: 'combatRules'},
+      tabs: [{key: 'gameplay', label: 'XP', ready: true}, {key: 'player-base', label:'Base stats', ready: true, via: 'playerBase'}, {key: 'combat-rules', label: 'Combat rules', ready: true, via: 'combatRules'},
         {key: 'fee-rules', label: 'Fares and fees', ready: true, via: 'fees'}, {key: 'roles', label: 'Roles', ready: true, via: 'roles'}, {key: 'server-health', label: 'Server health', ready: true, via: 'health'}],
       pages: {gameplay: {fields: [f('xp.advanced', 'Novice to Advanced', 'pieces of work', 100, 100, 'To the next rank', true, true), f('xp.expert', 'Advanced to Expert', 'pieces of work', 250, 250, 'To the next rank', true, true),
         f('party', 'In a party', '%', 10, 10, 'Bonuses', true), f('master', 'Taught by a Master', '%', 25, 20, 'Bonuses', true), f('vein', 'A vein mined out', 'pieces', 20, 20, 'Work that counts', true, true), f('herb', 'A herb picked', 'pieces', 1, 1, 'Work that counts', true, true)]}},

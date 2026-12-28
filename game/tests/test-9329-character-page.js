@@ -76,6 +76,8 @@ const page = async function (sources, small, frontRule) {
   if (small) {
     menu.setPortrait(41, true);
     const spacer = document.createElement('div');
+    // The row is never taller than the page has room for, so it is held to a height here to have a page that scrolls.
+    root.querySelector('.cols.character').style.cssText = 'flex:none;height:280px';
     spacer.style.height = '600px'; body.appendChild(spacer);
     const before = box(), told = holes().length;
     body.scrollTop = 120;

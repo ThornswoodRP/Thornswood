@@ -49,6 +49,7 @@
 
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 780) + '\n' + [
+    '#' + ID + '>.panel{min-width:min(calc(var(--size)*48),calc(var(--sw,100vw) - 72px))}',
     '#' + ID + ' .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}',
     '#' + ID + ' td .meter{width:60px}',
     '#' + ID + ' tr.spoiled td{color:var(--faint)}',

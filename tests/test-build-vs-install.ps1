@@ -179,7 +179,7 @@ try {
     foreach ($n in 'RecordShape.ps1', 'Read-JsonFile.ps1', 'Where.ps1', 'Get-ScratchDir.ps1') { Copy-Item -LiteralPath (Join-Path $realRepo ('scripts\release\' + $n)) -Destination (Join-Path $fakeRepo 'scripts\release') -Force }
     $haveInstall = Test-Path -LiteralPath (Join-Path $realRepo 'scripts\release\Install-Launcher.ps1')
     if ($haveInstall) { Copy-Item -LiteralPath (Join-Path $realRepo 'scripts\release\Install-Launcher.ps1') -Destination (Join-Path $fakeRepo 'scripts\release') }
-    foreach ($f in 'app.ico', 'app-dev.ico', 'logo.png', 'logo-dev.png', 'logo-192.png', 'launcher-header.jpg', 'launcher-header.mp4', 'Thornswood.ini') {
+    foreach ($f in 'app.ico', 'app-dev.ico', 'logo.png', 'logo-dev.png', 'logo-192.png', 'launcher-banner.jpg', 'launcher-banner.webp', 'Thornswood.ini') {
         $from = Join-Path $realRepo ('launcher\' + $f)
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination (Join-Path $fakeRepo 'launcher') }
     }

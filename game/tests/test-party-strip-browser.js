@@ -25,7 +25,7 @@ const C = require('../../tests/chrome-audio');
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 const page = (n) => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + n + '.js'));
-const files = ['party'].map(page);
+const files = ['theme', 'party'].map(page);
 const voice = page('voice');
 
 const expression = C.readText + ';(' + (async function (files, voice) {
@@ -85,10 +85,11 @@ const expression = C.readText + ';(' + (async function (files, voice) {
   feed({ offers: [o] });
   yes('B1 the card has the seconds, a full bar and both keys', left() === '45 s' && bar() === '100%' && /Accept.*Page up.*Refuse.*Page down/.test(card().textContent), [left(), bar(), card().textContent]);
   yes('E2 no words under 12 pixels on the card', small().length === 0, small());
+  const warning = () => { const e = ask.appendChild(doc.createElement('i')); e.style.color = 'var(--bad)'; const c = colour(e); e.remove(); return c; };
   now += 22500; await wait(300);
   yes('B2 half way', left() === '23 s' && bar() === '50%' && !card().classList.contains('last'), [left(), bar()]);
   now += 14000; await wait(300);
-  yes('B3 the last ten seconds change colour', left() === '9 s' && colour(ask.querySelector('[data-clock]')) === 'rgb(217, 162, 122)', [left(), colour(ask.querySelector('[data-clock]'))]);
+  yes('B3 the last ten seconds change colour', left() === '9 s' && colour(ask.querySelector('[data-clock]')) === warning(), [left(), colour(ask.querySelector('[data-clock]'))]);
   now += 8500; feed({ offers: [] });
   yes('B4 unanswered to the end, it says so', ask.textContent === 'Request ran out', ask.textContent);
   await wait(3100);

@@ -24,7 +24,8 @@
 
   THE CONTRACT
     window.thornswoodKit = {
-      css(id, width)      the stylesheet for the panel whose root is #id
+      css(id, width)      the stylesheet for the panel whose root is #id, that wide
+                          at 16:9 and wider on a wider screen (thornswood-scale.js)
       frame(id, title)    the box: head, body (.pb.body), foot and two closes.
                           The parts it fills are #id-title, -sub, -extra,
                           -body, -count, -acts, and both closes are [data-shut]
@@ -49,12 +50,13 @@
   if (window.thornswoodKit) { return; }
 
   var VARS = {
-    veil: 'rgba(0,0,0,.6)', win: 'linear-gradient(180deg,rgba(24,21,16,.97),rgba(11,10,8,.97)) rgba(24,21,16,.97)',
+    veil: 'rgba(0,0,0,.3)', over: 'rgba(0,0,0,.55)', size: '15px', round: '5px', win: 'linear-gradient(180deg,rgba(24,21,16,.97),rgba(11,10,8,.97)) rgba(24,21,16,.97)',
     sheet: '#15120d', card: 'rgba(0,0,0,.22)', field: 'rgba(0,0,0,.35)', list: '#17140f',
     text: '#d9cfb4', bright: '#f6e9c8', muted: 'rgba(217,207,180,.8)', dim: 'rgba(217,207,180,.7)',
     faint: 'rgba(217,207,180,.64)', acc: '#e9d19b', acc2: '#b8944f', accline: 'rgba(198,170,109,.55)',
-    accsoft: 'rgba(201,162,75,.14)', btn: 'rgba(198,170,109,.08)', btnover: 'rgba(198,170,109,.16)',
-    main: 'linear-gradient(180deg,var(--acc),var(--acc2)) var(--acc2)', mainline: 'var(--acc2)', 'acc-ink': '#1b1408',
+    accsoft: 'rgba(201,162,75,.14)', btn: 'rgba(198,170,109,.08)', btnline: 'var(--accline)', btnbad: 'transparent', btnover: 'rgba(198,170,109,.16)',
+    main: 'linear-gradient(180deg,var(--main1),var(--main2)) var(--main2)', main1: 'var(--acc)', main2: 'var(--acc2)', mainline: 'var(--acc2)', 'main-ink': '#1b1408', 'acc-ink': '#1b1408',
+    tile: 'var(--card)', tileline: 'var(--line2)', rowline: 'var(--line)',
     line: 'rgba(198,170,109,.22)', line2: 'rgba(198,170,109,.12)', track: 'rgba(127,127,127,.25)',
     fill: 'linear-gradient(90deg,var(--acc2),var(--acc))', fillgood: 'linear-gradient(90deg,#6f9a63,#9fcf92)',
     fillbad: 'linear-gradient(90deg,#a0462c,#e9a27a)', ok: '#9fcf92', bad: '#e9a27a', blue: '#8fb2de',
@@ -62,29 +64,32 @@
     head: 'Georgia,"Palatino Linotype",serif', font: '"Segoe UI",Tahoma,sans-serif'
   };
 
+  /* The size of words somebody picked, and so much over or under it: never under 12. */
+  function SIZE(more) { return 'max(12px,calc(var(--size) + ' + more + 'px))'; }
+
   /* Every rule, without its panel: css() puts #id before each selector. */
   var RULES = [
     ['*', 'box-sizing:border-box;min-width:0'],
     ['[hidden]', 'display:none!important'],
-    ['.panel', 'position:relative;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);display:flex;flex-direction:column;overflow:hidden;' +
-      'background:var(--win);border:1px solid var(--accline);border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.65)'],
+    ['.panel', 'position:relative;max-width:calc(var(--sw,100vw) - 72px);max-height:calc(var(--sh,100vh) - 72px);display:flex;flex-direction:column;' +
+      'background:var(--win);border-radius:calc(var(--round) + 4px);box-shadow:0 30px 90px rgba(0,0,0,.65)'],
     // The box takes the keyboard when what held it is gone. It is not a control, so it has no ring.
     ['.panel:focus', 'outline:none'],
     ['.ph', 'display:flex;align-items:center;gap:12px;min-height:57px;padding:10px 62px 10px 18px;border-bottom:1px solid var(--line);flex:none'],
-    ['h2', 'margin:0;font:400 20px/1.3 var(--head);letter-spacing:.03em;color:var(--bright)'],
-    ['h3', 'margin:0 0 6px;padding:2px 0 6px;font:400 15px/1.4 var(--head);color:var(--acc);border-bottom:1px solid var(--line2)'],
-    ['.sub', 'color:var(--dim);font-size:12.5px'],
+    ['h2', 'margin:0;font:400 calc(var(--size) + 6px)/1.3 var(--head);letter-spacing:.03em;color:var(--bright)'],
+    ['h3', 'margin:0 0 6px;padding:2px 0 6px;font:400 calc(var(--size) + 1px)/1.4 var(--head);color:var(--acc);border-bottom:1px solid var(--line2)'],
+    ['.sub', 'color:var(--dim);font-size:' + SIZE(-0.5)],
     ['.sp', 'flex:1'],
     ['.pb', 'padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px;flex:1 1 auto;min-height:0'],
     ['.pb>*', 'flex:none'],
     ['.pf', 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);flex:none'],
-    ['button', 'font:12.5px/18px var(--font);letter-spacing:0;text-transform:none;cursor:pointer;color:var(--bright)'],
+    ['button', 'font:' + SIZE(-0.5) + '/1.45 var(--font);letter-spacing:0;text-transform:none;cursor:pointer;color:var(--bright)'],
     ['.btn', 'display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 13px;' +
-      'border:1px solid var(--accline);border-radius:5px;background:var(--btn);white-space:nowrap'],
+      'border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);white-space:nowrap'],
     ['.btn:hover', 'background:var(--btnover)'],
-    ['.btn.main', 'background:var(--main);color:var(--acc-ink);border-color:var(--mainline);font-weight:600'],
-    ['.btn.bad', 'color:var(--bad);border-color:var(--badline);background:transparent'],
-    ['.btn.small', 'min-height:25px;padding:0 9px;font-size:12px'],
+    ['.btn.main', 'background:var(--main);color:var(--main-ink);border-color:var(--mainline);font-weight:600'],
+    ['.btn.bad', 'color:var(--bad);border-color:var(--badline);background:var(--btnbad)'],
+    ['.btn.small', 'min-height:25px;padding:0 9px;font-size:' + SIZE(-1)],
     ['.btn.on', 'background:var(--accsoft);border-color:var(--acc);color:var(--acc)'],
     ['button:disabled', 'opacity:.55;cursor:default'],
     ['.x', 'width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);position:absolute;top:13px;right:18px'],
@@ -92,15 +97,15 @@
     ['.tabs button', 'padding:5px 14px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim)'],
     ['.tabs button.on', 'background:var(--accsoft);border-color:var(--accline);color:var(--bright)'],
     ['table', 'width:100%;border-collapse:collapse;font:inherit;color:inherit'],
-    ['th', 'font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:left;' +
+    ['th', 'font-size:max(12px,calc(var(--size,15px) - 2px));font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:left;' +
       'padding:0 8px 6px;border-bottom:1px solid var(--line)'],
     ['td', 'padding:7px 8px;border-bottom:1px solid var(--line2);vertical-align:middle;text-align:left;overflow-wrap:anywhere'],
     ['th.r', 'text-align:right'],
     ['td.r', 'text-align:right'],
     ['td.nw', 'white-space:nowrap'],
     ['tr.pick td', 'background:var(--accsoft)'],
-    ['.in', 'height:30px;border:1px solid var(--line);border-radius:5px;background-color:var(--field);color:var(--bright);' +
-      'padding:0 9px;font:13px var(--font)'],
+    ['.in', 'height:30px;border:1px solid var(--line);border-radius:var(--round);background-color:var(--field);color:var(--bright);' +
+      'padding:0 9px;font:' + SIZE(0) + ' var(--font)'],
     ['textarea.in', 'height:auto;min-height:80px;padding:8px;width:100%;resize:vertical;line-height:1.5'],
     ['select.in option', 'background:var(--list);color:var(--bright)'],
     ['.in.num', 'width:64px;text-align:right'],
@@ -111,17 +116,17 @@
     ['.cols', 'display:flex;gap:18px;align-items:flex-start'],
     ['.cols>*', 'flex:1'],
     ['.stack', 'display:flex;flex-direction:column;gap:12px'],
-    ['.card', 'border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px'],
+    ['.card', 'border:1px solid var(--line2);background:var(--card);border-radius:var(--round);padding:12px 14px;display:flex;flex-direction:column;gap:8px'],
     ['.kv', 'display:grid;grid-template-columns:120px 1fr;gap:6px 12px'],
     ['.kv b', 'font-weight:400;color:var(--dim)'],
     ['.dim', 'color:var(--dim)'], ['.faint', 'color:var(--faint)'], ['.ok', 'color:var(--ok)'],
     ['.bad', 'color:var(--bad)'], ['.acc', 'color:var(--acc)'], ['.bright', 'color:var(--bright)'],
     ['.nums', 'font-variant-numeric:tabular-nums'],
-    ['.tag', 'display:inline-block;font-size:12px;line-height:18px;padding:1px 8px;border-radius:999px;background:var(--btn);color:var(--text);white-space:nowrap'],
+    ['.tag', 'display:inline-block;font-size:max(12px,calc(var(--size,15px) - 2px));line-height:18px;padding:1px 8px;border-radius:999px;background:var(--btn);color:var(--text);white-space:nowrap'],
     ['.tag.bad', 'background:var(--badsoft);color:var(--bad)'],
     ['.tag.ok', 'color:var(--ok)'],
-    ['.lbl', 'font-size:12px;font-weight:600;color:var(--faint);letter-spacing:.08em;text-transform:uppercase'],
-    ['.big', 'font:20px/1.3 var(--head);color:var(--bright)'],
+    ['.lbl', 'font-size:max(12px,calc(var(--size,15px) - 2px));font-weight:600;color:var(--faint);letter-spacing:.08em;text-transform:uppercase'],
+    ['.big', 'font:calc(var(--size,15px) + 6px)/1.3 var(--head);color:var(--bright)'],
     ['.big.ok', 'color:var(--ok)'], ['.big.bad', 'color:var(--bad)'],
     ['.err', 'border:1px solid var(--badline);background:var(--badsoft);color:var(--bad);border-radius:6px;padding:8px 12px'],
     ['.said', 'border:1px solid var(--line);background:var(--card);color:var(--bright);border-radius:6px;padding:8px 12px'],
@@ -129,9 +134,9 @@
     ['.meter i', 'display:block;height:100%;background:var(--fill)'],
     ['.meter i.lo', 'background:var(--fillbad)'], ['.meter i.hi', 'background:var(--fillgood)'],
     // A page laid over the panel, inside it: .over holds one .sheet.
-    ['.over', 'position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:18px;background:var(--veil)'],
+    ['.over', 'position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:18px;border-radius:inherit;background:var(--over)'],
     ['.sheet', 'display:flex;flex-direction:column;gap:12px;width:560px;max-width:100%;max-height:100%;overflow:auto;padding:16px 18px;' +
-      'background:var(--sheet);border:1px solid var(--accline);border-radius:10px'],
+      'background:var(--sheet);border:1px solid var(--accline);border-radius:calc(var(--round) + 4px)'],
     ['::-webkit-scrollbar', 'width:10px;height:10px'],
     ['::-webkit-scrollbar-track', 'background:rgba(0,0,0,.25)'],
     ['::-webkit-scrollbar-thumb', 'background:var(--accline);border:2px solid transparent;background-clip:padding-box;border-radius:6px'],
@@ -141,10 +146,10 @@
   function css(id, width) {
     var at = '#' + id;
     var out = [at + '{' + Object.keys(VARS).map(function (k) { return '--' + k + ':' + VARS[k]; }).join(';') +
-      ';position:fixed;inset:0;z-index:2147483000;display:none;color-scheme:dark;background:var(--veil);color:var(--text);font:13px/1.5 var(--font);text-align:left}',
-      at + '.on{display:grid;place-items:center}'];
+      ';position:fixed;inset:0;z-index:2147483000;display:none;color-scheme:dark;background:var(--veil);color:var(--text);font:var(--size)/1.5 var(--font);text-align:left}',
+      at + '.on{display:grid;place-items:center;place-content:center}'];
     RULES.forEach(function (r) { out.push(at + ' ' + r[0] + '{' + r[1] + '}'); });
-    if (width) { out.push(at + ' .panel{width:' + width + 'px}'); }
+    if (width) { out.push(at + ' .panel{width:calc(' + width + 'px*var(--wide,1)*var(--big,1));height:calc((var(--sh,100vh) - 72px)*var(--tall,1))}'); }
     return out.join('\n');
   }
 

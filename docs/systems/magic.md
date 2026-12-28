@@ -58,6 +58,14 @@ spell one rank below is still required.
 A spell learned is 5 work in its school. Casting the spell afterwards
 is not work and is not a rank.
 
+## Frost
+
+Whoever frost strikes is slowed by a third, for as long as the spell
+says, 1 to 5 seconds. A second hit begins the time again and slows no
+further. It holds for everybody, a person or an enemy, and for a spell,
+a frost weapon and a trap alike. Somebody who resists frost entirely is
+not slowed.
+
 ## A semester
 
 A semester is 24 hours of real time.
