@@ -32,9 +32,10 @@ people's attackStart plays 1HM_AttackRight with a sword in the right hand
 (iRightHandType 1) and 2HM_AttackRightNPC with a greatsword (5), each with
 walking and running forms of the same timing, and an attack within the
 combo window of the one before plays its left-handed follow-up. A server
-NPC's swing is a first swing by a third person NPC, not sneaking, with
-nothing in its left hand (NPC_VALUES), for what is in its right hand
-(HANDS). So the graph is walked from its root with those values: a selector
+NPC's swing is a first swing by a third person NPC, not sneaking
+(NPC_VALUES), for what is in its right hand (HANDS) and nothing in its left,
+unless the weapon takes both hands: the game then sets iLeftHandType to that
+weapon as well (hand_values). So the graph is walked from its root with those values: a selector
 or a state machine's start state bound to one of them takes that child or
 state, any other state machine may be in any of its states. The attack's
 transitions are those of the machines the walk reaches (from a state the
@@ -88,13 +89,22 @@ ATTACK_EVENT = re.compile(r'^(?!attackwin)(attack|bash)[a-z0-9_]*start', re.IGNO
 TO_NESTED = 0x2000
 DISABLED = 0x20
 # How the game's graph sees a server NPC swinging: third person, not the
-# player, not sneaking, not a beast race, nothing in its left hand.
+# player, not sneaking, not a beast race, and nothing in its left hand until
+# hand_values puts a weapon that takes both there.
 NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0}
 # iRightHandType, as the game sets it for what is in the right hand. The
 # engine's weapon kinds (WEAP DNAM) are the same numbers up to the bow and
 # the staff; its crossbow (9) is the game's 12.
 HANDS = {0: 'fists', 1: 'sword', 2: 'dagger', 3: 'waraxe', 4: 'mace', 5: 'greatsword', 6: 'battleaxe',
          7: 'bow', 8: 'staff', 12: 'crossbow'}
+# The weapons held in both hands. The game notes a worn item under each hand
+# its equip slot (WEAP ETYP) contains, and sets iLeftHandType and
+# iRightHandType from the two, so one of these is in both (Actor's graph
+# variables, SkyrimSE.exe 1.6.1170). Every greatsword, battleaxe, bow and
+# crossbow of the game's masters has the slot BothHands; no staff has. The
+# people's bash picks its clip by iLeftHandType, so read with nothing there an
+# archer's bash was the one-handed 0.27 s, not the bow's 0.83 s (#10192).
+BOTH_HANDS = {5, 6, 7, 12}
 WEAPON_SPEED = 'weaponSpeedMult'
 # Hit frames of the forms of one attack (standing, walking, running) agree
 # to within a frame at 30 frames a second.
@@ -554,13 +564,17 @@ def swing(played, clips):
             'clips': sorted({n for n, _s, _t in swings})}
 
 
+def hand_values(hand):
+    """The graph's variables for a server NPC holding hand (HANDS)."""
+    return dict(NPC_VALUES, iRightHandType=hand, iLeftHandType=hand if hand in BOTH_HANDS else 0)
+
+
 def swings(project, root, event, clips):
     """{hand: swing(...) or a reason} of the event for each hand in
     HANDS, as a server NPC swings it."""
     out = {}
     for hand in HANDS:
-        values = dict(NPC_VALUES, iRightHandType=hand)
-        out[hand] = swing(first_swing(project, root, event, values), clips)
+        out[hand] = swing(first_swing(project, root, event, hand_values(hand)), clips)
     return out
 
 

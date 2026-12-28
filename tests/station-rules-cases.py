@@ -130,11 +130,25 @@ class FakeWorld(object):
         return str(k)
 
 
+def forge_yard(*strips):
+    """The yard and its north-south roads are flat. Two triangles per strip
+    cover the same ground as the old 50-unit squares. Keep the strips in
+    west-to-east order: a point on a shared edge meets the west strip first,
+    as it did on the grid. Site.ground checks every triangle at each turn."""
+    verts = [-1400, -1400, 0.0, -1400, 1400, 0.0]
+    tris = []
+    for right, road in strips:
+        i = len(verts) // 3 - 2
+        verts.extend([right, -1400, 0.0, right, 1400, 0.0])
+        flag = wb.PREFERRED if road else 0
+        tris.extend([(i, i + 2, i + 3, flag), (i, i + 3, i + 1, flag)])
+    return wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+
+
 # ------------------------------------------------------------- the bench --
 forge = {'pos': [0.0, 0.0, 0.0], 'rot': [0.0, 0.0, 0.0], 'world': 'W', 'interior': False}
 # A road runs north and south through x -300 to -100 of the forge.
-verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: -300 <= cx <= -100)
-site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+site = forge_yard((-300, False), (-100, True), (1400, False))
 
 ok, z, lo, hi, why = site.check(-200.0, 300.0, 0.0)
 yes('W1 a bench on the road is refused, and says why', not ok and 'preferred path' in why, why)
@@ -154,8 +168,7 @@ yes('W4 a bench wanted on clear ground stands there, with nothing moved',
 
 # Whiterun's: every spot within the search's reach of the forge is road, and
 # so is the wanted one, just beyond it. The ground past x -800 is clear.
-verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: cx > -800)
-site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+site = forge_yard((-800, False), (1400, True))
 got = wb.spot(site, forge, 0.0, {'offset': [-668, -23], 'turn': 0})
 yes('W5 a bench wanted on a road beyond the forge\'s 640 units stands at the clear spot nearest the one it wants',
     got[0] is not None and 'preferred path' in got[-1] and math.hypot(got[0][0] + 668, got[0][1] + 23) <= 300,
@@ -166,8 +179,7 @@ yes('W6 what is solid and the navmesh are read as far as any site\'s search reac
 
 # Falkreath's: the ground within the search's reach of the wanted spot is all
 # road, and the yard on the other side of the forge is clear.
-verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: cx < 250)
-site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+site = forge_yard((250, True), (1400, False))
 got = wb.spot(site, forge, 0.0, {'offset': [-380, 80], 'turn': 0})
 yes('W7 a bench with clear ground only on the forge\'s other side stands there, by the forge',
     got[0] is not None and math.hypot(got[0][0] + 380, got[0][1] - 80) > wb.SEARCH

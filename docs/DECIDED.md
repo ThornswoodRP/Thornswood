@@ -178,6 +178,12 @@ link, and the old line goes.
 
 ## Items and coin
 
+- **Every character gets 40 gold once.** Forgotten and deleted characters
+  never count against a new one. Remaking characters for gold is against
+  the rules. Patrick, 23 Dec 2026,
+  [#10370](https://github.com/ThornswoodRP/Thornswood/issues/10370),
+  replacing the account limits in #4670 and #8982.
+
 - **An item has no gold price.** What it sells for is the price a person
   posts. Nothing is balanced against an item's gold worth. docs/GAME-SYSTEMS.md
   (Work) and docs/systems/professions.md; re-cost against gold dropped
@@ -1238,6 +1244,10 @@ issue where the card did.
   record still exists, and deletes each one whose record is already gone.**
   (dec_imjwBIMBoc1w7JwvFph14A) 26 Nov 2026,
   [#7025](https://github.com/ThornswoodRP/Thornswood/issues/7025#issuecomment-7205034500).
+- **The bot's index of the laws takes the one pinned slot in the laws forum;
+  the post pinned there before is not deleted.** (dec_nHss1o3OFQCQz_BkrqYJcw)
+  25 Dec 2026,
+  [#10329](https://github.com/ThornswoodRP/Thornswood/issues/10329#issuecomment-8128873194).
 
 ### Test tasks and testing
 

@@ -74,6 +74,25 @@ w=world();{
 }
 assert.throws(()=>createKillContracts({mp:w.mp,population:{keep:[]},identity:()=>null}),/source/i);
 {
+  // #10367: its dungeon away until its turn, the work is taken all the same and waits; a kill counts once it is back.
+  w=world();const off=new Set(),id=w.ids.get('86a88:Skyrim.esm'),state=w.states.get(id);
+  const svc=createKillContracts({mp:w.mp,population:compact,raceOf:n=>w.states.get(n).race,identity:n=>n===1?'human-session':null,away:n=>off.has(n)});
+  state.isDisabled=true;
+  assert.equal(svc.available('wolf'),false,'one that is off for good offers no work');
+  assert.equal(svc.take(held(),'wolf').why,'unavailable');
+  off.add(id);
+  assert.equal(svc.available('wolf'),true);assert.equal(svc.away('wolf'),true);assert.equal(svc.away('giant'),false);
+  for(const fallen of [false,true]) {
+    // Beaten before its dungeon went, it comes back in its next life, and only that one counts.
+    state.isDisabled=true;state.isDead=fallen;off.add(id);
+    const b=held();assert.ok(svc.take(b,'wolf').ok);
+    state.isDead=true;assert.equal(svc.credit(b,1,id).ok,false,'nothing is beaten while it is away');
+    state.isDisabled=false;state.isDead=false;off.delete(id);if(fallen)state.lifeGeneration++;
+    assert.equal(svc.away('wolf'),false);
+    state.isDead=true;assert.ok(svc.credit(b,1,id).ok);assert.equal(svc.ready(b,'wolf'),true);
+  }
+}
+{
   w=world();const b=held();w.svc.take(b,'camp');const id=w.ids.get('50533:Skyrim.esm');
   w.states.get(id).isDead=true;w.svc.credit(b,1,id);
   delete b.killHistory;b.expected.killHistory={};

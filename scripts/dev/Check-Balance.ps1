@@ -129,9 +129,9 @@ function Ladder($what, $map, $who, $notIn = $null) {
     $by = @{}
     foreach ($r in $RANKS) { $by[$r] = 0 }
     $n = 0
-    foreach ($k in $map.PSObject.Properties.Name) {
-        if ($refused.ContainsKey($k)) { continue }
-        $row = $map.$k
+    foreach ($entry in $map.PSObject.Properties) {
+        if ($refused.ContainsKey($entry.Name)) { continue }
+        $row = $entry.Value
         $rank = [string]$row.rank
         if (-not $rank) { continue }
         if ($by.ContainsKey($rank)) { $by[$rank]++ } else { $by[$rank] = 1 }
@@ -202,8 +202,10 @@ if ($recipes) {
     # The same rows again, kept rather than counted, because the standability
     # check below has to look at what each one asks for and a count cannot.
     $rowsOf = @{}
-    foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-        $row = $recipes.recipes.$k
+    # Read the row while we have it. Looking it up again by name makes
+    # PowerShell bind a different member for each of nearly 5,000 recipes (#6088).
+    foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+        $row = $recipe.Value
         # A recipe the server is never asked about cannot be gated, so it is not
         # part of any ladder and counting it would flatter every half that has
         # a lot of tempering in it. The Platewright is the one this matters to:
@@ -469,8 +471,8 @@ if ($recipes) {
     $farWhy = [ordered]@{ kept = 0; unproduced = 0; seasoned = 0; station = 0; 'way in' = 0; nobody = 0 }
     $farNobody = @()
     $perHalf = @{}
-    foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-        $row = $recipes.recipes.$k
+    foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+        $row = $recipe.Value
         if ($row.PSObject.Properties.Name -contains 'fires' -and -not $row.fires) { continue }
         $half = [string]$row.owner + '/' + [string]$row.half
         if (-not $perHalf.ContainsKey($half)) {
@@ -507,7 +509,7 @@ if ($recipes) {
             if ($gap -lt 0) { $which = 'below' }
             $far += ('{0}: {1} is ranked {2} and its dearest input, {3}, is {4} work for a {5}. {6} rung(s) {7} what it costs.' -f `
                      $half, [string]$row.name, [string]$row.rank, $dearest, $ir, [string]$row.inputRankWho, [Math]::Abs($gap), $which)
-            $why = FarReason $row $gap $k
+            $why = FarReason $row $gap $recipe.Name
             $farWhy[$why] += 1
             if ($why -eq 'nobody') { $farNobody += $far[$far.Count - 1] }
         }
@@ -589,8 +591,8 @@ if ($recipes) {
     $classes = @{}
     $supplyOf = @{}
     $profOf = @{}
-    foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-        $row = $recipes.recipes.$k
+    foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+        $row = $recipe.Value
         $half = [string]$row.owner + '/' + [string]$row.half
         $prof = [string]$row.owner
         if (-not $supplyOf.ContainsKey($half)) { $supplyOf[$half] = @{} }
@@ -733,8 +735,8 @@ if ($recipes) {
     $cross = @{}
     $crossSaid = New-Object 'System.Collections.Generic.List[string]'
     $crossRows = 0
-    foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-        $row = $recipes.recipes.$k
+    foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+        $row = $recipe.Value
         if ($row.PSObject.Properties.Name -contains 'fires' -and -not $row.fires) { continue }
         $at = [array]::IndexOf($RANKS, [string]$row.rank)
         if ($at -lt 0) { continue }
@@ -787,8 +789,8 @@ if ($recipes) {
     $entries = 0
     $supplied = 0
     $loose = @{}
-    foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-        foreach ($it in $recipes.recipes.$k.inputItems) {
+    foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+        foreach ($it in $recipe.Value.inputItems) {
             $entries++
             if ($it.PSObject.Properties.Name -contains 'suppliedBy' -and $it.suppliedBy) { $supplied++; continue }
             $nm = [string]$it.name

@@ -26,8 +26,7 @@ same panel. What waiting means is further down.
 
 The same pages, under You in the Esc menu, are where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make
-at the rank you have reached. A new character gets forty gold once (as many characters
-as your account has slots), and the clothes they stand in: what else you carry, you earn, make, buy or are given.
+at the rank you have reached. A new character gets forty gold once, and the clothes they stand in: what else you carry, you earn, make, buy or are given.
 
 ## Professions
 

@@ -7,6 +7,5 @@
   "saleGonePercent": 10,
   "saleCutFrom": 10,
   "charter": "company",
-  "freightPerLoad": 0,
-  "freightTo": "ledger"
+  "freightPerLoad": 0
 }
