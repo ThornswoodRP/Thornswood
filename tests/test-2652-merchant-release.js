@@ -33,7 +33,8 @@
        a commission waiting on them in debit is cleared with its promise;
        what is left still reads as promises
     B  a trader holding something of theirs while somebody else's trade
-       waits there stops the part with nothing written, said
+       waits there stops the part with nothing written, even when only
+       the previous commission book still names them (#5042)
     F  a save that fails writes nothing, revokes the service, and the part
        waits for the next start (through the release block)
     L  the release block's log line is counts, never an id
@@ -153,7 +154,10 @@ function open(dir, opt) {
   // listed characters' forms are gone (#5036), and a get for one would throw.
   box.mp = standInEngine({
     hasForm: function () { return false; },
-    get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); }
+    get: function (id, k) {
+      if (id === 0 && k === 'onlinePlayers') return [];
+      throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist");
+    }
   });
   box.globalThis = box;
   vm.createContext(box);
@@ -177,7 +181,8 @@ function open(dir, opt) {
       mirror.set(id, JSON.parse(JSON.stringify(v)));
     }
   });
-  const data = { keep: REF.slice(0, 3).map(function (r) { return [r, BASE, null, null, null, null, 'trader']; }), merchantHistory: REF.map(function (r) { return [r, BASE]; }) };
+  const active = opt.allActive ? REF : REF.slice(0, 3);
+  const data = { keep: active.map(function (r) { return [r, BASE, null, null, null, null, 'trader']; }), merchantHistory: REF.map(function (r) { return [r, BASE]; }) };
   const purses = box.createNpcMerchantPurses(api, data, storage);
   return { box: box, purses: purses, logged: logged, mirror: mirror };
 }
@@ -187,6 +192,14 @@ function whoOf(profiles, actors) {
 const fileOf = (dir) => path.join(dir, 'private', 'merchant-ledger.json');
 const readFile = (dir) => JSON.parse(fs.readFileSync(fileOf(dir), 'utf8'));
 const coin = (doc) => Object.keys(doc.entries).map(function (r) { return [r, doc.entries[r].purse, JSON.stringify(doc.entries[r].stock)]; });
+
+// Every part but the merchants' done, from the gamemode's own list of parts (#9567).
+function queueMerchants(dir, profiles, actors) {
+  const parts = JSON.parse(releaseSrc.match(/var PARTS = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  const done = Object.fromEntries(parts.filter(k => k !== 'merchants').map(k => [k, 1]));
+  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ privDir: 'private', dataDir: 'data' }));
+  fs.writeFileSync(path.join(dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles, actors, done }));
+}
 
 try {
   // ============================================================ one release
@@ -335,13 +348,91 @@ try {
   yes('B3 the service goes on, so trading can settle that trade', b1.purses.pendingRecords().length === 4);
   b1.purses.shutdown();
 
+  // #5042. Paying one person's commission prunes another's expired cooldown.
+  // While the credit waits for its receipt, only the previous book names
+  // the deleted character. Build that credit through the real settlement.
+  const { createSettlement } = require('../game/merchant-settlement');
+  for (const id of [9, 6]) {
+    const dir = path.join(scratch, 'credit-' + id), ref = id + ':Skyrim.esm';
+    const trader = id === 9 ? 'active' : 'retired';
+    const worker = human(AY, PY), gone = human(A1, P1), job = 'q-iron-1';
+    const terms = { hash: 'a'.repeat(64), item: { baseId: 4096, name: 'Iron Ore' }, count: 1, unit: 3 };
+    const at = NOW - COMMISSIONS.WAIT - 3;
+    const work = COMMISSIONS.reserve(undefined, worker, job, terms, at);
+    const old = COMMISSIONS.reserve(work.next, gone, job, terms, at + 1);
+    const before = COMMISSIONS.finish(old.next, gone, job, old.token, at + 2).next;
+    const after = COMMISSIONS.finish(before, worker, job, work.token, NOW).next;
+    const key = COMMISSIONS.key(gone, job);
+    const doc = { version: 2, entries: Object.fromEntries(REF.map(r => [r, entry(r, { stock: [] })])) };
+    doc.entries[ref].commissions = before;
+    fs.mkdirSync(path.join(dir, 'private'), { recursive: true });
+    fs.writeFileSync(fileOf(dir), JSON.stringify({ ...doc, sha256: sum(doc) }));
+    fs.writeFileSync(path.join(dir, 'private', 'merchant-ledger.initialized'), '1');
+
+    let inventory = { entries: [{ baseId: 4096, count: 1 }] }, receipt = 'null', saved = 'null';
+    const transfer = {
+      available: () => true, validate: () => true, resolve: () => AY, identity: () => worker,
+      inventory: () => inventory, receipt: () => receipt, saved: () => saved,
+      cas(actor, expected, prior, replacement, sequence, profile) {
+        if (actor !== AY || profile !== PY || prior !== receipt || JSON.stringify(inventory) !== JSON.stringify(expected)) return false;
+        inventory = replacement;
+        receipt = JSON.stringify({ actor: worker.desc, profile, sequence });
+        return true;
+      }
+    };
+    const settle = purses => createSettlement({ purses, transfer, world: 'dev:test-ledger', now: () => NOW });
+    const live = open(dir, { allActive: true }), started = settle(live.purses);
+    const offer = started.begin({ merchantId: id, humanId: AY, profileId: PY, kind: 'commission',
+      previous: live.purses.read(id), expected: inventory, debit: { entries: [] }, credit: [{ baseId: 15, count: 3 }],
+      next: { purse: 300, stock: [{ baseId: 4096, count: 1, name: 'Iron Ore' }], supply: {}, commissions: after } });
+    saved = receipt;
+    started.tick();
+    const stale = live.mirror.get(id);
+    yes('B4 ' + trader + ' credit keeps the expired cooldown only in the previous book', offer.accepted &&
+      stale.pending.phase === 'credit' && stale.pending.previous.commissions.cool[key] && !stale.commissions.cool[key]);
+    started.shutdown();
+    live.purses.shutdown();
+
+    // A restart can retire a trader with a credit still to settle.
+    queueMerchants(dir, id === 9 ? [] : [P1], id === 9 ? [A1] : []);
+    const next = open(dir, { copies: [[id, stale]] }), taken = path.join(dir, 'private', 'deleted-characters.taken.json');
+    const was = process.cwd();
+    try {
+      process.chdir(dir);
+      const credit = fs.readFileSync(fileOf(dir), 'utf8');
+      vm.runInContext(releaseSrc, next.box, { filename: 'gamemode.js (release)' });
+      next.box.__thornswoodRelease('merchants', next.purses.release);
+      next.box.__thornswoodReleaseList();
+      yes('B5 ' + trader + ' credit holds the deletion open without changing the trade or the copy',
+        next.logged.some(line => line.startsWith('release: merchants stopped: 1 trader(s) holding something of theirs')) &&
+        fs.existsSync(taken) && !JSON.parse(fs.readFileSync(taken, 'utf8')).done.merchants &&
+        fs.readFileSync(fileOf(dir), 'utf8') === credit && next.mirror.get(id) === stale);
+      saved = receipt;
+      const recovered = settle(next.purses);
+      recovered.tick();
+      const settled = fs.readFileSync(fileOf(dir), 'utf8'), record = JSON.parse(settled).entries[ref];
+      yes('B6 ' + trader + ' credit settles once with its terms intact', record.pending === null &&
+        inventory.entries.length === 1 && inventory.entries[0].baseId === 15 && inventory.entries[0].count === 3);
+      // A native save can lag behind the ledger. A retired trader never prepares again.
+      next.mirror.set(id, stale);
+      next.box.__thornswoodReleaseList();
+      yes('B7 ' + trader + ' stale credit is replaced from the settled ledger and the list clears',
+        !fs.existsSync(taken) && next.logged.includes('release: merchants: copies 1') &&
+        JSON.stringify(next.mirror.get(id)) === JSON.stringify(record) && !record.commissions.cool[key] &&
+        fs.readFileSync(fileOf(dir), 'utf8') === settled);
+      const clean = next.mirror.get(id);
+      const repeated = next.purses.release(whoOf([P1], [A1]));
+      yes('B8 ' + trader + ' settled credit needs no further writes', repeated.saved &&
+        repeated.counts.copies === 0 && next.mirror.get(id) === clean && fs.readFileSync(fileOf(dir), 'utf8') === settled);
+      recovered.shutdown();
+      next.purses.shutdown();
+    } finally { process.chdir(was); }
+  }
+
   // ============================================================ F, through the release block
   const dir2 = path.join(scratch, 'fails');
   seed(path.join(dir2, 'private'));
-  fs.writeFileSync(path.join(dir2, 'server-settings.json'), JSON.stringify({ privDir: 'private', dataDir: 'data' }));
-  fs.writeFileSync(path.join(dir2, 'private', 'deleted-characters.json'),
-    // Every part but the merchants' done, from the gamemode's own list of parts (#9567).
-    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'game', 'gamemode', 'release-of-deleted-characters.ts'), 'utf8').match(/var PARTS = (\[[^\]]*\])/)[1].replace(/'/g, '"')).filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
+  queueMerchants(dir2, [P1], [A1, A2]);
   const was = process.cwd();
   process.chdir(dir2);
   let f1, f2;
