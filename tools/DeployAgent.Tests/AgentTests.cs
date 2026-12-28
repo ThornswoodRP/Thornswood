@@ -541,8 +541,10 @@ sealed class FakeControl(FakeServer s) : IServerControl
     /// file named, and how many ends (Stop) came before it.</summary>
     public readonly List<(int Pid, string File, int StopsBefore)> SavedStops = new();
     public List<int> UdpHolders(int port) => s.Running ? [4242] : [];
+    public Action? BeforeSavedStop { get; set; }
     public string AskSavedStop(int pid, string stopFile, TimeSpan within)
     {
+        BeforeSavedStop?.Invoke();
         SavedStops.Add((pid, stopFile, Stops));
         s.Running = false;
         return $"pid {pid} wrote every save and stopped";

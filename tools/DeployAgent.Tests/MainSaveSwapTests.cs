@@ -48,6 +48,67 @@ public sealed partial class AgentTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainKeepsRunningWhenTheInitialWatchdogHoldCannotBeWritten(bool blockedWrite)
+    {
+        var gate = new FakeGate();
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        var settings = s.Read(ServerOrder.Settings);
+        if (blockedWrite)
+        {
+            // A failed replacement must not clear someone else's hold.
+            Assert.True(Hold.Set(srv.Env.Watch, srv.Env.Task, "maintenance", "test", 15, _ => { }));
+            Directory.CreateDirectory(Hold9605(srv) + ".agent-new");
+        }
+        else srv.Env.Watch = Path.Combine(Temp(), "missing");
+
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains("watchdog hold", (string?)gh.Last(id)!["description"]);
+        Assert.Empty(gate.Asked);
+        var control = (FakeControl)srv.Control;
+        Assert.Empty(control.SavedStops);
+        Assert.Equal(0, control.Stops);
+        Assert.Equal(0, control.Starts);
+        Assert.True(s.Running);
+        Assert.Equal(settings, s.Read(ServerOrder.Settings));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.Empty(Directory.GetDirectories(s.Root, ".prev-*"));
+        Assert.Empty(Directory.GetDirectories(s.Root, ".agent-stage-*"));
+        Assert.False(Noted(s));
+        if (blockedWrite) Assert.Equal(15L, HeldMinutes(srv));
+        Assert.Equal(RestartNotice.Off, RestartNotice.Read(srv.Env.Store, "main")?.State);
+        using var request = JsonDocument.Parse(s.Read(Path.Combine("data", "restart.json")));
+        Assert.True(request.RootElement.GetProperty("cancel").GetBoolean());
+    }
+
+    [Fact]
+    public async Task MainRestoresTheOldBuildWhenTheHoldCannotBeExtendedBeforeTheGate()
+    {
+        var gate = new FakeGate();
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        var settings = s.Read(ServerOrder.Settings);
+        var control = (FakeControl)srv.Control;
+        control.BeforeSavedStop = () =>
+        {
+            Assert.Equal(30L, HeldMinutes(srv));
+            Directory.CreateDirectory(Hold9605(srv) + ".agent-new");
+        };
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Contains("watchdog hold", (string?)gh.Last(id)!["description"]);
+        Assert.Empty(gate.Asked);
+        Assert.Single(control.SavedStops);
+        Assert.Equal(1, control.Starts);
+        Assert.True(s.Running);
+        Assert.Equal(settings, s.Read(ServerOrder.Settings));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.False(File.Exists(Hold9605(srv)));
+        Assert.False(Noted(s));
+    }
+
     [Fact]
     public async Task MainHasAWholeWatchdogHoldWhenAskingWaitingAndStarting()
     {
@@ -134,14 +195,17 @@ public sealed partial class AgentTests
         Assert.True(File.Exists(Hold9605(srv)));
     }
 
-    [Fact]
-    public async Task MainReportsAnUnconfirmedHoldWhenTheLastRenewalFails()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainReportsAnUnconfirmedHoldWhenTheLastRenewalFails(bool timeout)
     {
         Server? server = null;
         var gate = new MainGate(log =>
         {
             log($"  gate: gate run {SaveRun}: {MainSwap}");
             server!.Env.Watch = Path.Combine(Temp(), "missing");
+            if (timeout) return Task.FromResult(new GateRun(-1, ["the gate ended it: it ran past its 10 minutes"]));
             return Task.FromResult(new GateRun(65, [], Ended: false));
         });
         var (a, gh, s, srv, id) = MainSaveSwap(gate);
@@ -164,7 +228,6 @@ public sealed partial class AgentTests
     [InlineData("refused")]
     [InlineData("ended")]
     [InlineData("no receipt")]
-    [InlineData("no hold")]
     public async Task MainCanRestoreWhenTheGateNeverTookTheSwapOrHasAnswered(string how)
     {
         var gate = new FakeGate();
@@ -172,15 +235,12 @@ public sealed partial class AgentTests
         {
             "refused" => new GateRun(65, ["busy"], Taken: false),
             "ended" => new GateRun(65, ["STOP the swap was refused"]),
-            "no receipt" => new GateRun(0, []),
-            _ => new GateRun(0, ["SWAP DONE on main"]),
+            _ => new GateRun(0, []),
         };
         var (a, gh, s, srv, id) = MainSaveSwap(gate);
-        if (how == "no hold") srv.Env.Watch = Path.Combine(Temp(), "missing");
         await a.Pass("main", default);
         HasStates(gh, s, id, "in_progress,failure");
-        if (how == "no hold") Assert.Empty(gate.Asked);
-        else Assert.Single(gate.Asked, MainSwap);
+        Assert.Single(gate.Asked, MainSwap);
         Assert.True(s.Running);
         Assert.Equal(1, ((FakeControl)srv.Control).Starts);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
