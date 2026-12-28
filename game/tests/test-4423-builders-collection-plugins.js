@@ -21,6 +21,7 @@
        builder stops before it reads anything else and names that plugin;
     2. with the record naming exactly the load order, it does not stop on
        the collection.
+    3. only a named drop at the same collection revision permits an omission.
 
   Everything it writes is in its own temp folder.
 */
@@ -39,7 +40,7 @@ function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++
 
 function python(args, env) {
   for (const exe of ['python', 'py', 'python3']) {
-    const p = spawnSync(exe, args, { encoding: 'utf8', env: env, maxBuffer: 1 << 26 });
+    const p = spawnSync(exe, args, { encoding: 'utf8', env: env, maxBuffer: 1 << 26, windowsHide: true });
     if (!p.error) { return p; }
   }
   return null;
@@ -67,7 +68,36 @@ try {
   const withExtra = record('with-extra.json', rows.concat([{ name: EXTRA, size: stub.length, sha256: sha }]));
   const exact = record('exact.json', rows);
 
+  // #10781. Build against the actual recorded order without loading any
+  // game files. Give the reader the recorded digests, then change just one.
+  const probe = [
+    'import importlib.util,json,sys,types',
+    "spec=importlib.util.spec_from_file_location('wb',sys.argv[1])",
+    'wb=importlib.util.module_from_spec(spec)',
+    'spec.loader.exec_module(wb)',
+    "rows={p['name'].lower():p for p in json.load(open(sys.argv[2],encoding='utf-8-sig'))['plugins']}",
+    "names=json.load(open(sys.argv[3],encoding='utf-8-sig'))['loadOrder']",
+    'ours=wb.OURS + wb.AFTER',
+    "loaded=[types.SimpleNamespace(**rows[n.lower()]) for n in names if n not in ours]",
+    "print(wb.collection_stop(loaded,ours,'Data') or 'MATCH')",
+    "loaded[0].sha256='0'*64",
+    "print(wb.collection_stop(loaded,ours,'Data') or 'MATCH')",
+  ].join('\n');
+  const records = path.join(ROOT, 'records');
+  const actual = path.join(records, 'collection-plugins.json');
+  const proof = python(['-B', '-c', probe, path.join(DEV, BUILDERS[0]), actual,
+    path.join(records, 'load-order.json')], Object.assign({}, process.env, { THORNSWOOD_COLLECTION_PLUGINS: actual }));
+  const lines = proof && proof.stdout.trim().split(/\r?\n/);
+  yes('the recorded server order uses the active plugins for this revision', proof && proof.status === 0 && lines[0] === 'MATCH');
+  if (!lines || lines[0] !== 'MATCH') console.log(proof ? proof.stdout + proof.stderr : 'no Python');
+  yes('changed bytes still stop the build', lines && /^STOP\..*collection's bytes/.test(lines[1]));
+
+  const dropPath = path.join(T, 'collection-dropped.json');
+  function drops(name, revision = 99, collection = '7essxf') {
+    fs.writeFileSync(dropPath, JSON.stringify({ version: 1, collection, revision, dropped: [{ name, why: 'retired' }] }));
+  }
   for (const b of BUILDERS) {
+    if (fs.existsSync(dropPath)) fs.unlinkSync(dropPath);
     const tool = path.join(DEV, b);
     const out = (env) => {
       const r = python([tool, '--data', data, '--check'], Object.assign({}, process.env, env));
@@ -80,6 +110,26 @@ try {
     const c = out({ THORNSWOOD_COLLECTION_PLUGINS: exact, THORNSWOOD_DATA: data });
     yes(b + ': the load order the record names exactly does not stop it on the collection',
         !/the collection's bytes|the collection installs/.test(c.said));
+    const read = () => out({ THORNSWOOD_COLLECTION_PLUGINS: withExtra, THORNSWOOD_DATA: data });
+    drops(EXTRA.toUpperCase());
+    const allowed = read();
+    yes(b + ': a named drop for this revision is the same build as the exact list',
+      c.code === allowed.code && c.said === allowed.said && !/Traceback/.test(allowed.said));
+    if (b !== BUILDERS[0]) continue;
+    drops(EXTRA, 98);
+    yes('an earlier revision cannot excuse an omission', read().said.includes(EXTRA));
+    drops(EXTRA, 99, 'another');
+    yes('another collection cannot excuse an omission', read().said.includes(EXTRA));
+    drops('Different.esp');
+    yes('a different drop cannot excuse an omission', read().said.includes(EXTRA));
+    drops(rows[0].name);
+    const retained = out({ THORNSWOOD_COLLECTION_PLUGINS: exact, THORNSWOOD_DATA: data });
+    yes('a dropped plugin still in the build is named', retained.code !== 0 &&
+      retained.said.split(/\r?\n/).some(l => /^STOP\..*dropped/.test(l) && l.includes(rows[0].name)));
+    fs.writeFileSync(dropPath, '{');
+    const malformed = read();
+    yes('a malformed drop record stops by name', malformed.code !== 0 &&
+      malformed.said.includes('collection-dropped.json') && !/Traceback/.test(malformed.said));
   }
 } finally {
   fs.rmSync(T, { recursive: true, force: true });
