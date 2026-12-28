@@ -414,6 +414,23 @@
         "Install": "switch"
       }
     },
+    "Read-WatchLog": {
+      "script": "scripts/vps/Watch-Services.ps1",
+      "reads": [
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/vps-say-staff.ps1"
+      ],
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": ["-NoPause"],
+      "params": {
+        "Lines": "^([1-9][0-9]{0,3}|1[0-9]{4}|20000)$"
+      }
+    },
     "Watch-Load": {
       "script": "scripts/vps/Watch-Load.ps1",
       "reads": [
