@@ -1880,12 +1880,6 @@ issue where the card did.
   come back to them. It is the same in every city an event takes, every
   time. (q-10494-falk-3-homes, q-10494-falk-9-cities) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
-- **While an event holds a city, its houses are locked and nothing there can
-  be claimed.** Patrick: "go ahead and lock the doors, start the events over
-  the places make them all unclaimble". The halls the event uses, the city's
-  gates and the dungeons under it stay open, and anybody inside a locked house
-  can walk out. (#10494) 28 Dec 2026,
-  [docs/systems/world-events.md](systems/world-events.md).
 - **When a character dies for good, what they carried stays where they fell,
   and their home is free at once,** with everything in it for whoever comes
   first. (q-10494-falk-8-belongings) 27 Dec 2026,

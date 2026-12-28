@@ -22,7 +22,7 @@
   admin switches it on and off on the Events tab of Staff World; each switch
   is in the staff log. The state is private/world-events.json, written whole,
   so a restart keeps it: { version, revision, events: { <id>: { on, run,
-  since, peopleGone, shut } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
+  since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
   It names nobody.
 
   A RUN PEOPLE CLEARED IS A STORY BEAT (#9737). When the last member of a
@@ -45,13 +45,6 @@
   once. A member the policy meets from a run that is over, or of an event
   that is off, is discarded the same way, so nothing of an old run stands
   after a restart.
-
-  A HELD CITY'S HOUSES ARE LOCKED (Patrick, 28 Dec 2026). While an event
-  holds a city, the doors of its buildings are shut, but for those the event
-  stands somebody in, the dungeons under it and the city's own gates. The
-  property block turns them and says which (THE HOUSES OF A CITY AN EVENT
-  HOLDS ARE SHUT); shut in the state is its list, kept from before the first
-  door is turned until the last is back as it was.
 
   A HELD CITY'S OWN PEOPLE DIED (Patrick, 21 Dec, on q-uprising-people:
   "They died dude, this is RP, players will than take over the city"). An
@@ -150,7 +143,7 @@
       var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
       if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 0 || !doc.events || typeof doc.events !== 'object' || Array.isArray(doc.events) ||
           !doc.slots || typeof doc.slots !== 'object' || Array.isArray(doc.slots) || !Array.isArray(doc.dead)) return null;
-      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.shut === undefined || Array.isArray(e.shut) && e.shut.every(function (r) { return r && DESC.test(r.door) && (r.far === '' || DESC.test(r.far)) && typeof r.locked === 'boolean' && typeof r.latched === 'boolean' && Number.isInteger(r.level); })) && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
+      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
       var okSlots = Object.keys(doc.slots).every(function (k) { return parseKey(k) && typeof doc.slots[k] === 'string' && HEX.test(doc.slots[k]); });
       if (!okEvents || !okSlots || !doc.dead.every(function (k) { return typeof k === 'string' && parseKey(k); })) return null;
       return doc;
@@ -310,34 +303,6 @@
     });
   }
 
-  /*
-    The doors of held cities as they should be now: shut while the event is on,
-    each as it was before once it is off. The list is on disk before a door is
-    turned and until the last one is back, so a stop in between is made good at
-    the next start, and an event that was on before its doors were shut gets
-    them shut there too.
-  */
-  function setDoors() {
-    var property = g.__thornswoodProperty;
-    data.events.forEach(function (ev) {
-      var row = state.events[ev.id], next;
-      if (!row || !ev.locks.holds.length || !row.on && !row.shut) return;
-      if (!property || !property.shutPlan) { wlog('claims are not running on this server, so no door of', ev.id, 'was turned'); return; }
-      try {
-        if (row.on && !row.shut) {
-          next = JSON.parse(JSON.stringify(state));
-          next.events[ev.id].shut = property.shutPlan({ buildings: ev.locks.buildings, open: ev.groups.map(function (gr) { return gr.world; }), grounds: ev.town.worlds.concat(Object.keys(ev.town.squares)) });
-          if (!commit(next)) return;
-        }
-        if (row.on) { property.turnShut(state.events[ev.id].shut); return; }
-        var left = property.openShut(row.shut);
-        next = JSON.parse(JSON.stringify(state));
-        if (left.length) next.events[ev.id].shut = left; else delete next.events[ev.id].shut;
-        commit(next);
-      } catch (e) { wlog(ev.id + ': its doors could not be turned:', e && e.message); }
-    });
-  }
-
   // At start and on a gamemode reload, once, with no timer.
   function startUp() {
     if (!state || !data) return;
@@ -346,7 +311,6 @@
     if (counts.made || counts.gone || JSON.stringify(next) !== JSON.stringify(state)) commit(next);
     wlog(data.events.filter(function (e) { return isOn(e.id); }).length + ' of ' + data.events.length + ' event(s) on;', counts.made, 'stood up,', counts.gone, 'taken down');
     takeHomes();
-    setDoors();
   }
 
   /*
@@ -375,14 +339,12 @@
       // A held city's people die when it is taken, and stay dead when it is freed.
       next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now(),
         peopleGone: !!ev.town && (on || !!(was && was.peopleGone)) };
-      if (was && was.shut) next.events[id].shut = was.shut;
       if (!on) next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
     });
     if (!commit(next)) return false;
     var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
     commit(filled);
     if (on) takeHomes();
-    setDoors();
     wlog(ids.join(', '), on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down,', counts.people, 'of their people changed');
     return true;
   }

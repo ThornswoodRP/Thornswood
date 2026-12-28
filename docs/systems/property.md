@@ -205,8 +205,7 @@ however it was got: claimed, granted by a Steward, or a faction's.
 - A notice waits in your Inbox, in the world or not. It says what you lost,
   lists every item that was in your storage there, and says to speak with
   staff to get it back.
-- Nobody can claim a building, storage or a farm there until it is over, and
-  its houses are locked. Anybody inside one can walk out.
+- Nobody can claim a building, storage or a farm there until it is over.
 
 Staff give it back on Claims, under Staff, People: Lost lists what each
 person had there. The things goes to their pack, or waits for them until
