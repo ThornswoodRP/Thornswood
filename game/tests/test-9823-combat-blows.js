@@ -35,7 +35,7 @@ const SWORD = 0x100, AXE = 0x101, BOW = 0x102, FISTS = 0x1f4, FIREBOLT = 0x103;
 
 function rig() {
   const w = { now: 1700000000000, chance: 0.99, props: {}, race: {}, half: {}, boss: {}, holds: {},
-              staggers: [], pushed: [], told: [], bled: [], held: [], blowDamage: null, gone: false };
+              staggers: [], pushed: [], told: [], bled: [], held: [], stood: [], out: [], staff: [], blowDamage: null, gone: false };
   const props = (id) => w.props[id] || (w.props[id] = {});
   [ME, OTHER, FRIEND].forEach((id, i) => { Object.assign(props(id), { profileId: 7 + i, isDead: false, isOnline: true, percentages: { health: 1, magicka: 1, stamina: 1 } }); w.race[id] = 'NordRace'; });
   Object.assign(props(FOE), { profileId: -1, isDead: false }); w.race[FOE] = 'NordRace';
@@ -44,6 +44,7 @@ function rig() {
     set: (id, k, v) => { if (k === 'blowDamage') { w.blowDamage = v; } else { props(id)[k] = v; } },
     getDescFromId: (id) => id.toString(16),
     staggerNpc: (id) => { w.staggers.push(id); return true; },
+    standStill: (id) => { w.stood.push(id); }, setEnabled: (id, on) => { w.out.push([id, on]); },
     damageActor: (id, points, by) => { w.bled.push([id, points, by]); return !w.gone; },
     callPapyrusFunction: (kind, cls, fn, self, args) => {
       if (fn === 'SendAnimationEvent') { w.staggers.push(parseInt(args[0].desc, 16)); }
@@ -58,6 +59,8 @@ function rig() {
     guard: (n, f) => f, log: (...a) => { w.told.push(['LOG', a.join(' ')]); },
     notify: (id, line) => w.told.push([id, line]), say() {}, raceEdidOf: (id) => w.race[id] || '',
     __thornswoodProgression: { TABLE: {} },
+    __thornswoodPassHeld: (pid) => pid === w.passHeld,
+    __thornswoodStaff: { record: (...a) => w.staff.push(a) }, __thornswoodPlaceName: () => 'Whiterun',
     __thornswoodCharacter: { stateOf: (id) => ({ prof: 'warrior', half: w.half[id] || 'berserker' }) },
     __thornswoodPerks: { kindOf: (id) => id === BOW ? 'bow' : 'melee', animOf: (id) => ({ [FISTS]: 0, [SWORD]: 1, [AXE]: 6, [BOW]: 7 })[id] ?? -1, holds: (id, k) => !!w.holds[id + k], fired() {} },
     __thornswoodHurt: { weaponKind: (id) => id === AXE ? 'axe' : 'blade', limbsOf: () => ({}), read: () => ({}) },
@@ -66,7 +69,7 @@ function rig() {
   };
   vm.createContext(box);
   vm.runInContext(TABLE + '\n' + MANEUVERS + '\n' + BLOWS, box);
-  w.B = box.__thornswoodBlows; w.M = box.__thornswoodManeuvers;
+  w.B = box.__thornswoodBlows; w.leaving = box.__thornswoodSpawn.leaving; w.M = box.__thornswoodManeuvers;
   // One blow; answers what lands.
   w.strike = (target, by, source, o) => {
     const info = Object.assign({ damage: 10, stopped: 0, health: 100, stamina: 100, power: false, bash: false, sneak: false, blocked: false, perfect: false, spell: false }, o);
@@ -225,6 +228,40 @@ function rig() {
   yes('a werewolf\'s claws are no fists', w.B.byFists(OTHER, ME) === false);
   w.race[FOE] = 'NordRace'; w.strike(FRIEND, FOE, FISTS, {});
   yes('nor is a bandit\'s fist a brawl between people', w.B.byFists(FRIEND, FOE) === false && w.B.fightOf(FRIEND) === null);
+  yes('nothing threw', w.logs().length === 0, w.logs());
+}
+
+// ------------------------------------------ left in the middle of a fight --
+{
+  const w = rig();
+  w.props[ME].appearance = { name: 'Ada' }; w.props[OTHER].appearance = { name: 'Bjorn' };
+  yes('leaving with no fight is leaving', w.leaving(ME) === false && w.B.staying().length === 0);
+  w.strike(ME, FOE, SWORD, {});
+  yes('a fight with an enemy does not count', w.leaving(ME) === false);
+  w.strike(ME, OTHER, SWORD, {}); w.later(30001);
+  yes('nor does one half a minute old', w.leaving(ME) === false && w.staff.length === 0);
+  w.strike(ME, OTHER, SWORD, {}); w.later(12000);
+  w.passHeld = 7;
+  yes('nor does a session that never showed its join pass', w.leaving(ME) === false);
+  w.passHeld = 0;
+  yes('in one with a person the character stays, and stands still', w.leaving(ME) === true && String(w.stood) === String([ME]));
+  w.props[ME].isOnline = false;
+  yes('and is one of those standing there with nobody behind them', String(w.B.staying()) === String([ME]));
+  yes('staff read who left, from which fight, where and when', JSON.stringify(w.staff) ===
+    JSON.stringify([['leftfight', 7, 'Ada', 8, 'Bjorn', 'at Whiterun, 12 seconds after the last blow', 0]]), w.staff);
+  yes('who struck is in the fight as well', w.leaving(OTHER) === true);
+  w.props[ME].isOnline = false; w.props[OTHER].isOnline = false;
+  w.later(59000); w.B.tick();
+  yes('59 seconds later both still stand there', w.out.length === 0);
+  yes('and can be hurt', w.strike(ME, FRIEND, SWORD, {}) === 10);
+  w.props[OTHER].isOnline = true;
+  w.later(1000); w.B.tick();
+  yes('after a minute who is not back is taken out, and who is back is left alone', JSON.stringify(w.out) === JSON.stringify([[ME, false]]) &&
+    w.B.staying().length === 0, w.out);
+  w.later(5000); w.B.tick();
+  yes('once', w.out.length === 1);
+  w.strike(ME, OTHER, SWORD, {}); w.props[ME].isDead = true;
+  yes('the dead do not stay', w.leaving(ME) === false);
   yes('nothing threw', w.logs().length === 0, w.logs());
 }
 

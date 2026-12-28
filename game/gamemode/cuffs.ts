@@ -114,6 +114,10 @@
   function cuffsId() { return idOf(CUFFS_DESC); }
   function read(id, key) { try { return mp.get(id, key); } catch (e) { return null; } }
   function pidOf(id) { return Number(read(id, 'profileId')) || 0; }
+  /* Whoever left in the middle of a fight and still stands here (#9823). */
+  function staying() { return g.__thornswoodBlows ? g.__thornswoodBlows.staying() : []; }
+  function stays(id) { return staying().indexOf(id) !== -1; }
+
   /*
     Somebody still waiting on their join pass (#410), or with no profile on
     them yet, has no character this server may act on: the number they are
@@ -125,6 +129,9 @@
   function waiting(id) {
     var pid = pidOf(id);
     if (!(pid > 0)) { return true; }
+    // Their pass went with their session; it was shown when they left (leaving,
+    // combat-blows.ts), and the character still stands here.
+    if (stays(id)) { return false; }
     var h = g.__thornswoodPassHeld;
     try { return typeof h === 'function' && !!h(pid); } catch (e) { return true; }
   }
@@ -209,6 +216,7 @@
     var fx = Math.sin(ang), fy = Math.cos(ang);
     var on = [];
     try { on = mp.get(0, 'onlinePlayers') || []; } catch (e) { on = []; }
+    on = on.concat(staying());
     var best = 0, bestD = REACH * REACH;
     for (var i = 0; i < on.length; i++) {
       var id = on[i];

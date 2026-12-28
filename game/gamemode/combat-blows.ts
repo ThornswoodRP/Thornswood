@@ -51,7 +51,9 @@
     axeShare: 0.03,       // of the blow, each second an axe's wound bleeds
     axeSeconds: 5,
     helpMs: 60000,        // how long a blow counts as part of a kill
-    fistMs: 1000          // the last blow, and the fall it caused
+    fistMs: 1000,         // the last blow, and the fall it caused
+    fightMs: 30000,       // how long after a blow with a person leaving is leaving a fight
+    stayMs: 60000         // how long a character stays whose owner left one
   };
   var FISTS = 0x1f4;
 
@@ -61,6 +63,7 @@
   if (!ST.helped) { ST.helped = {}; }   // enemy -> { person: when }
   if (!ST.last) { ST.last = {}; }       // person -> { by, fists, at }, the last blow on them
   if (!ST.fights) { ST.fights = {}; }   // person -> { with, at }, the last blow with a person
+  if (!ST.stays) { ST.stays = {}; }     // person whose owner left a fight -> until when they stay
   if (!ST.told) { ST.told = {}; }       // person -> when they were told they are tired
 
   function now() { return Date.now(); }
@@ -258,6 +261,7 @@
     forget(ST.last, function (r) { return t - r.at > RULES.helpMs; });
     forget(ST.fights, function (r) { return t - r.at > RULES.helpMs; });
     forget(ST.told, function (at) { return t - at > RULES.tiredLineMs; });
+    Object.keys(ST.stays).forEach(function (id) { goesOut(Number(id), t); });
     forget(ST.helped, function (all) {
       forget(all, function (at) { return t - at > RULES.helpMs; });
       return !Object.keys(all).length;
@@ -275,12 +279,67 @@
   /* The person somebody last traded blows with, and when: { with, at } or null. */
   function fightOf(person) { return ST.fights[person] || null; }
 
+  /*
+    LEFT IN THE MIDDLE OF A FIGHT WITH A PERSON (Patrick's C on log-out): the
+    character stays where it stands for a minute, and can be hurt, searched
+    and cuffed like anybody. A game that was closed and a game that crashed
+    look the same from here, so both are treated the same, and coming back in
+    that minute is being back in it. Staff read in the staff log who left and
+    from which fight. Fights with enemies don't count.
+
+    The engine asks leaving() when a connection ends (spawn.ts in the fork)
+    and leaves the character in the world when this answers true. From then
+    on it is this block's to take out: goesOut, once its minute is up. A
+    character that stayed into a restart is taken out by the engine's own
+    load, which puts nobody in the world who has no owner there.
+  */
+  function nameOf(id) {
+    var look = read(id, 'appearance');
+    return (look && look.name) ? String(look.name) : 'somebody';
+  }
+  function leaving(actorId) {
+    var fight = fightOf(actorId);
+    var t = now();
+    if (!fight || t - fight.at > RULES.fightMs || read(actorId, 'isDead') !== false) { return false; }
+    // A session that never showed its join pass is nobody yet.
+    if (g.__thornswoodPassHeld && g.__thornswoodPassHeld(Number(read(actorId, 'profileId')))) { return false; }
+    ST.stays[actorId] = t + RULES.stayMs;
+    mp.standStill(actorId);
+    var staff = g.__thornswoodStaff;
+    var where = g.__thornswoodPlaceName;
+    if (staff && staff.record) {
+      staff.record('leftfight', Number(read(actorId, 'profileId')) || 0, nameOf(actorId),
+                   Number(read(fight.with, 'profileId')) || 0, nameOf(fight.with),
+                   'at ' + (where ? where(read(actorId, 'worldOrCellDesc'), read(actorId, 'pos')) || 'somewhere unknown' : 'somewhere unknown') +
+                   ', ' + Math.round((t - fight.at) / 1000) + ' seconds after the last blow', 0);
+    }
+    blog(hex(actorId), 'left in a fight with', hex(fight.with) + ', and stays for', RULES.stayMs / 1000, 'seconds');
+    return true;
+  }
+  function goesOut(id, t) {
+    if (read(id, 'isOnline')) {
+      delete ST.stays[id];
+      blog(hex(id), 'is back in their fight');
+      return;
+    }
+    if (t < ST.stays[id]) { return; }
+    delete ST.stays[id];
+    mp.setEnabled(id, false);
+    blog(hex(id), 'did not come back, and is out of the world');
+  }
+  /* Those who stay now, for whoever asks who is standing there (the cuffs). */
+  function staying() {
+    return Object.keys(ST.stays).map(Number).filter(function (id) { return !read(id, 'isOnline'); });
+  }
+  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
+  g.__thornswoodSpawn.leaving = guard('leaving', leaving);
+
   if (g.__thornswoodBlowTimer) { clearInterval(g.__thornswoodBlowTimer); }
   g.__thornswoodBlowTimer = setInterval(guard('blowTick', tick), 1000);
 
   g.__thornswoodBlows = {
     RULES: RULES, blow: blow, stagger: stagger, throwDown: throwDown, helpersOf: helpersOf,
-    byFists: byFists, fightOf: fightOf, tooBig: tooBig, tick: tick, state: ST
+    byFists: byFists, fightOf: fightOf, staying: staying, tooBig: tooBig, tick: tick, state: ST
   };
   blog('ready');
 })();

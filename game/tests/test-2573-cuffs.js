@@ -235,6 +235,20 @@ if (C && typeof C.used === 'function') {
     yes('...and in Riften, the Whiterun guard who cuffed them frees them too', C3.takeOff(g1, pr) === true && !C3.cuffedBy(pr));
   }
 
+  // Somebody whose owner left in the middle of a fight still stands there (#9823).
+  {
+    const r4 = rig(), C4 = r4.C;
+    const g4 = r4.person(0xff000021, 31, 'whiterunCell:T.esm'), gone = r4.person(0xff000022, 32, 'whiterunCell:T.esm');
+    r4.guards[31] = ['whiterun']; r4.addItem(g4, C_, 1); r4.face(g4, gone);
+    r4.people[gone].npc = true;   // not online
+    r4.g.__thornswoodBlows = { staying: function () { return []; } };
+    yes('somebody not online is not in front of anybody', C4.facing(g4) === 0);
+    r4.g.__thornswoodBlows.staying = function () { return [gone]; };
+    // Their session took their join pass with it.
+    r4.g.__thornswoodPassHeld = function (pid) { return pid === 32; };
+    yes('somebody who left in a fight and still stands there is cuffed like anybody', C4.used(g4) === true && !!C4.cuffedBy(gone));
+  }
+
   // Place rules.
   r.addItem(G2, C_, 1);
   r.people[P].place = 'riftenCell:T.esm'; r.people[G2].place = 'riftenCell:T.esm';
