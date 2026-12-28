@@ -371,6 +371,17 @@ try {
     yes('  nor one whose run did not list its SKIP lines', h['test-g.js'].linux === false && /did not say which SKIP lines/.test(h['test-g.js'].why));
     yes('  nor one in only one of the runs', h['test-h.js'].linux === false && /did not run on Linux/.test(h['test-h.js'].why) && h['test-i.js'].linux === false && /did not run on Windows/.test(h['test-i.js'].why));
     yes('  and it counts them and names the commit', p.format === 1 && p.commit === 'c'.repeat(40) && p.linux === 2 && p.windows === 7);
+    // #10718: a verdict is about the file it was measured on.
+    const was = new Map([['tests/test-a.js', '100644 1'], ['tests/test-b.ps1', '100644 2'], ['tests/test-c.ps1', '100644 3']]);
+    const same = A.heldPlatforms(p, was, was);
+    yes('  every verdict stands for a tree with the same harness files', same.changed.length === 0 && same.platforms.linux === 2 && same.platforms.harnesses['test-a.js'].linux === true);
+    const edited = A.heldPlatforms(p, was, new Map([...was, ['tests/test-a.js', '100644 9'], ['tests/test-b.ps1', '100644 9']]));
+    yes('  one whose own file changed goes to Windows, and the others keep theirs', edited.changed.join(' ') === 'test-a.js' && edited.platforms.harnesses['test-a.js'].linux === false &&
+        /its file is not the one its Linux run was measured on/.test(edited.platforms.harnesses['test-a.js'].why) && edited.platforms.harnesses['test-c.ps1'].linux === true && edited.platforms.linux === 1 && edited.platforms.windows === 8);
+    yes('  one that stays on Windows anyway keeps its own reason', edited.platforms.harnesses['test-b.ps1'].why === h['test-b.ps1'].why);
+    yes('  and one whose file the measured tree does not hold has no verdict', A.heldPlatforms(p, new Map(), was).platforms.linux === 0);
+    const product = { commit: 'c'.repeat(40), harnesses: { 'game/tests/test-x.js': { linux: true } } };
+    yes('  a harness in a product\'s tests folder is found by its own path', A.heldPlatforms(product, new Map([['game/tests/test-x.js', '100644 1']]), new Map([['game/tests/test-x.js', '100644 1']])).platforms.linux === 1);
     const noCount = [end('test-a.js', 0, [], undefined)];
     fs.writeFileSync(lf, noCount.join('\n') + '\n');
     yes('  a run from before the passing lines were counted keeps it on Windows', A.platforms(wf, lf, '').harnesses['test-a.js'].linux === false);

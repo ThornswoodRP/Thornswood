@@ -1548,6 +1548,12 @@ issue where the card did.
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
   [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
+- **Morthal keeps its smithy when JK's Skyrim goes: Thornswood places
+  Skyrim's own anvil and forge where JK's stood, so Morthal keeps its
+  woodworking bench, charcoal kiln, water bucket and Scrimshaw.** 27 Dec
+  2026, Patrick's page answer A on q-9569-morthal-forge,
+  [#9569](https://github.com/ThornswoodRP/Thornswood/issues/9569).
+
 - **The belt loops that float beside the left hip on Immersive Weapons'
   weapons are fixed by the launcher on each person's own copy, without asking
   the mod's author first; none of the mod's files are handed out.**
