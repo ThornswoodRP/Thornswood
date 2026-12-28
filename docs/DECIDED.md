@@ -313,6 +313,9 @@ link, and the old line goes.
 - **A few dungeons are made for stealth and escape, where some enemies patrol
   rather than attack at once.** 6 Dec 2026,
   [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100).
+- **A few tier 3 dungeons are for one person, short and led by a quest.** 6 Dec
+  2026, [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100),
+  [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
 - **A character gets three tier 1 runs in a dungeon.** It counts for the
   character, not the person. After that its chests pay that character nothing
   at tier 1. 6 and 13 Dec 2026,

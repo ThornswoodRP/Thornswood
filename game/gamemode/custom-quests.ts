@@ -164,8 +164,8 @@
       place, the tier and the room whose end chest the character must open
       while holding the work (dungeon-quests.ts). The end chest from tier 2 up
       waits for the room's boss (#8105), so opening it is beating the place.
-      after names the work that must be finished first: its tier's door
-      refuses until it is, and the work is not offered before it.
+      after names the work that must be finished first: the work is not
+      offered before it, and at tier 4 the door refuses until it is.
     */
     {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
       gate:{open:true}, who:'Open to anyone',
@@ -198,7 +198,30 @@
       gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
       role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
       check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
+    /*
+      THE STOLEN DEAD OF WHITERUN HOLD. Patrick's design, 6 Dec 2026: a few
+      special tier 3 dungeons for lone wolves, short and led by a quest. Three
+      small places, each for one person at a time at tier 3 (solo in
+      dungeon-tiers.json, dungeon-entry.ts), and one story told in three
+      jobs, each offered once the one before it is finished. The door asks
+      for none of them.
+    */
+    {id:'q-stolen-dead-cave', kind:'lesson', name:'The light in Broken Fang Cave',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Broken Fang Cave, tier 3, alone', gold:60,
+      check:'Three graves by the road stand open, and a hunter at the Bannered Mare saw a light in Broken Fang Cave. Whoever is in there watches the road and hides from a crowd, but one person can slip in. Go in alone at tier 3, beat the necromancer and open the end chest to see what was taken. Return to Hulda in Whiterun.',
+      delve:{place:'Broken Fang Cave', tier:3, room:'152b1:Skyrim.esm'}},
+    {id:'q-stolen-dead-pass', kind:'lesson', name:'The teacher in Brittleshin Pass',
+      gate:{open:true}, who:'Open to anyone who has finished The light in Broken Fang Cave',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Brittleshin Pass, tier 3, alone', gold:60,
+      check:'The chest in the cave held letters and no bodies. The necromancer was a pupil, and sent the dead on to a teacher in Brittleshin Pass. The teacher knows the pupil is gone and has set a watch, so go alone again. Go in at tier 3, beat the teacher and open the end chest to learn who wanted the dead. Return to Hulda in Whiterun.',
+      delve:{place:'Brittleshin Pass', tier:3, room:'81dec:Skyrim.esm', after:'q-stolen-dead-cave'}},
+    {id:'q-stolen-dead-bluff', kind:'lesson', name:'The bargain at Serpent’s Bluff',
+      gate:{open:true}, who:'Open to anyone who has finished The teacher in Brittleshin Pass',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Serpent’s Bluff Redoubt, tier 3, alone', gold:90,
+      check:'The teacher sold the dead to a hagraven at Serpent’s Bluff Redoubt, for spells no school teaches. Their ghosts walk her halls now. She counts the footsteps at her door and flees from more than one. Go in alone at tier 3, beat the hagraven and open the end chest so the dead can rest. Return to Hulda in Whiterun.',
+      delve:{place:'Serpent\'s Bluff Redoubt', tier:3, room:'151fa:Skyrim.esm', after:'q-stolen-dead-pass'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};

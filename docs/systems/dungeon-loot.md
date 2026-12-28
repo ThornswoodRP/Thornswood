@@ -263,6 +263,22 @@ somebody at the door who is not in your party does not count. This holds at ever
 December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
 recommends, and anybody may go in (Patrick, 7 December, #8107).
 
+## Places made for one person
+
+Three small dungeons of Whiterun hold are made for one person at tier 3
+(Patrick, 6 December 2026: a few special tier 3 dungeons for lone wolves,
+short and led by a quest): Broken Fang Cave, Brittleshin Pass and Serpent's
+Bluff Redoubt. Their other tiers are as anywhere.
+
+At tier 3 there you go in alone. The leader of a party goes in without it,
+and the door is shut to everybody else until you are out. If your connection
+goes while you are inside, the place is kept for you for five minutes. If you
+come back later than that, you are still where you were, and somebody else
+may be in there too.
+
+The three tell one story, in work Hulda of the Bannered Mare gives
+([Guild work](quests.md)). Anybody may go in without the work.
+
 ## Places made for stealth
 
 A few dungeons are made for stealth and escape (Patrick, 6 December 2026):

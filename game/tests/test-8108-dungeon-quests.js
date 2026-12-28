@@ -59,7 +59,8 @@ function jobsOf(src) {
   return a < 0 || b < 0 ? [] : new Function('return [' + src.slice(a, b) + '];')();
 }
 const ALL = jobsOf(SOURCE);
-const JOBS = ALL.filter(j => !j.claw);
+const LONE = ALL.filter(j => /^q-stolen-dead-/.test(j.id));
+const JOBS = ALL.filter(j => !j.claw && LONE.indexOf(j) < 0);
 const CLAWS = ALL.filter(j => !!j.claw);
 yes('the custom quests block holds the two barrow jobs, each a lesson with a delve',
   JOBS.length === 2 && JOBS.every(j => j.kind === 'lesson' && j.delve && j.delve.place === 'Bleak Falls Barrow'));
@@ -86,6 +87,17 @@ function box(jobs) {
   };
   new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
   return { g, props, said, logs, open, finished, Q: g.__thornswoodDungeonQuests };
+}
+
+{
+  const Q = box(LONE).Q, rows = Q.rows();
+  const place = j => TIERS.places.find(p => p.name === j.delve.place);
+  yes('the three jobs for one person are each bound to the end chest\'s room of a tier 3 made for one person, one after the other',
+    LONE.length === 3 && LONE.every((j, i) => j.delve.tier === 3 && place(j).solo.join() === '3' && Q.bound(j.id) &&
+      rows[j.id].room === place(j).copies[3].cells[place(j).cells[0]].toLowerCase() && (j.delve.after || '') === (i ? LONE[i - 1].id : '')));
+  yes('and their doors ask for no earlier work: that is tier 4\'s', LONE.every(j => Q.doorRefusal(B, j.delve.place, 3) === ''));
+  const cook = JSON.parse(read('game/data/merchant-roster.json')).merchants.find(m => m.reference === '1a66e:Skyrim.esm');
+  yes('they are the Whiterun Cook\'s', cook.role === 'Cook' && cook.hold === 'Whiterun' && LONE.every(j => j.merchantRef === cook.reference && j.role === 'Cook'));
 }
 
 // ===================================================================== A
@@ -137,7 +149,7 @@ function box(jobs) {
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',
-    ask > 0 && ask < ENTRY.indexOf('var need = GROUP_MIN[pickedTier] || 0;') && ask < ENTRY.indexOf('var done = enter(id);'));
+    ask > 0 && ask < ENTRY.indexOf('var need = GROUP_MIN[pickedTier] || 0;') && ask < ENTRY.indexOf('done = enter(id);'));
   yes('B: the block loads after the custom quests block it reads',
     gm.indexOf('// ==== thornswood dungeon quests ====') > gm.indexOf('// ==== end thornswood custom quests ===='));
 }

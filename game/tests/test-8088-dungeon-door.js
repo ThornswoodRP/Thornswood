@@ -117,7 +117,7 @@ function world(extra) {
     getIdFromDesc: function (d) { W.reads++; return REFS[d] ? REFS[d].id : 0; },
     getDescFromId: function (id) { return byId[id] || ('ff' + Number(id).toString(16) + ':Skyrim.esm'); },
     get: function (id, what) {
-      if (id === 0 && what === 'onlinePlayers') { return Object.keys(actors).map(Number); }
+      if (id === 0 && what === 'onlinePlayers') { return W.online || Object.keys(actors).map(Number); }
       const a = actors[id];
       if (a) {
         if (what === 'profileId') { return a.profileId; }
@@ -454,6 +454,40 @@ if (block) {
       W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
+}
+
+// ===================================================================== G2. a tier for one person
+if (block) {
+  MINE_PLACE.solo = [3];
+  const W = world(), api = W.api;
+  const last = function (id) { return W.views(id)[W.views(id).length - 1].v; };
+  const door = function (id, x) { W.actors[id].cell = WORLD; W.actors[id].pos = [x, 0, 0]; api.pressed(id, 0xd6, DOOR_MINE); };
+  const pick = function (id, pid) { api.command(['/dungeon', 'tier', '3'], id, pid, function () { }); };
+  const enter = function (id, pid) { const out = []; W.sets.length = 0; api.command(['/dungeon', 'enter'], id, pid, function (p, line) { out.push(p + ' ' + line); }); return out; };
+  door(ME, -2970); door(FRIEND, -2960); pick(ME, 100);
+  yes('G11 the panel says it is for one person, and asks nobody to be ready',
+    /^It is made for one person\./.test(last(ME).group) && last(ME).partyCount === 0 && last(FRIEND).canReady === false);
+  const told = enter(ME, 100);
+  yes('G12 the leader goes in without the party, and the member at the door sees it on the panel',
+    W.actors[ME].cell === MINE3 && W.actors[FRIEND].cell === WORLD && told.length === 0 && last(FRIEND).tier === 3);
+  yes('G13 the member cannot follow', last(FRIEND).canEnter === false && last(FRIEND).note === "Your party's leader is in there alone. Only one person goes in at a time." &&
+    /^101 Somebody is in there on their own\./.test(enter(FRIEND, 101)[0]) && W.actors[FRIEND].cell === WORLD);
+  door(OTHER, -2950); pick(OTHER, 103);
+  yes('G14 nor can anybody else, and staff see it; the other tiers are open',
+    last(OTHER).offered[2].locked && !last(OTHER).offered[1].locked && enter(OTHER, 103).length === 1 && W.actors[OTHER].cell === WORLD && api.refused()[0].pid === 103);
+  // Their connection goes: the place is kept for them, then is anybody's.
+  const now = Date.now, at = Date.now();
+  api.wentOut(ME);
+  const online = Object.keys(W.actors).map(Number).filter(function (id) { return id !== ME; });
+  W.online = online;
+  door(OTHER, -2950); pick(OTHER, 103);
+  yes('G15 somebody whose connection went keeps the place', last(OTHER).offered[2].locked === true);
+  try {
+    Date.now = function () { return at + 6 * 60000; };
+    door(OTHER, -2950); pick(OTHER, 103);
+    yes('G16 for five minutes', !last(OTHER).offered[2].locked && enter(OTHER, 103).length === 0 && W.actors[OTHER].cell === MINE3);
+  } finally { Date.now = now; }
+  delete MINE_PLACE.solo;
 }
 
 // ===================================================================== H. a built dungeon over a place with copies

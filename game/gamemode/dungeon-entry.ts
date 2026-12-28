@@ -74,6 +74,13 @@
 // The rule is read again on every press, so a panel left open from before a
 // change of leader goes only as the party now stands.
 //
+// FOR ONE PERSON. Patrick's design, 6 Dec 2026: a few special tier 3
+// dungeons for lone wolves, with a short line of work. A place's solo names
+// the tiers (dungeon-tiers.json). One person goes in there at a time: the
+// leader of a party goes in without it, and the door is shut to everybody
+// else until whoever is inside is out. Somebody who lost their connection in
+// there keeps the place for ALONE_MS, as a dungeon waits for them.
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send the /dungeon lines listed above command below.
@@ -96,6 +103,10 @@
     3: 'It is best with 2 to 4 people.',
     4: 'It needs 3 or more people from your party going in together.'
   };
+  var SOLO_WORDS = 'It is made for one person. You go in alone, and nobody else goes in until you are out.';
+  var SOLO_TAKEN = 'Somebody is in there on their own. One person goes in at a time.';
+  var SOLO_LEADER = 'Your party\'s leader is in there alone. Only one person goes in at a time.';
+  var ALONE_MS = 5 * 60000;
   // A few steps from the door: where a party gathers before going in.
   var GROUP_REACH = 800;
   var TOP_TIER = 5;
@@ -243,6 +254,31 @@
     // A worldspace only that tier gets into: Morokei's chamber (#9540).
     Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
+  }
+
+  /*
+    A tier for one person: whether this one is, and whether somebody else has
+    it now, or had it when their connection went (cutOff: actor to when).
+  */
+  if (!state.cutOff) state.cutOff = {};
+  function solo(place, tier) { return !!place && (place.solo || []).indexOf(Number(tier)) >= 0; }
+  function soloTaken(place, tier, actorId) {
+    if (!solo(place, tier)) return false;
+    var rooms = roomsOfTier(place, tier), online = [], now = Date.now();
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    var gone = Object.keys(state.cutOff).map(Number).filter(function (id) {
+      if (now - state.cutOff[id] < ALONE_MS && online.indexOf(id) < 0) return true;
+      delete state.cutOff[id];
+      return false;
+    });
+    return online.concat(gone).some(function (id) { return id !== actorId && !!rooms[cellOfActor(id)]; });
+  }
+  /* Somebody left the game (character-creation.ts, the offline pass). Kept only for one who was in a place for one person. */
+  function wentOut(actorId) {
+    var cell = cellOfActor(actorId), l = loot();
+    ((l && l.TIER_PLACES) || []).forEach(function (place) {
+      (place.solo || []).forEach(function (t) { if (roomsOfTier(place, t)[cell]) state.cutOff[actorId] = Date.now(); });
+    });
   }
 
   /*
@@ -497,8 +533,8 @@
     var shown = member && rule.follow ? rule.follow : member && rule.leaderAsk ? rule.leaderAsk.tier : tier;
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
-    if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
     var place = found && (!engine || engine.copies) ? found.place : null;
+    if (member) note = note || (!rule.follow ? WAITING : solo(place, rule.follow) ? SOLO_LEADER : followLine(rule.follow));
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
     var members = partyAtDoor(actorId, ask);
@@ -513,6 +549,7 @@
       if (t === 1 && engine && l && l.canEnterManaged && !l.canEnterManaged(actorId, cell, engine.runId)) {
         return 'No tier 1 runs left.';
       }
+      if (soloTaken(place, t, actorId)) return 'Somebody is in there.';
       return '';
     }
     var selectedReason = refusal(tier);
@@ -524,9 +561,9 @@
       }), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemyKinds: foesLine(place, tier),
       runsLeft: limit, note: note || selectedReason || '',
-      group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
-      partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
-      canPick: !member, canReady: member && !rule.follow,
+      group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
+      partyCount: rule && !solo(place, tier) ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
+      canPick: !member, canReady: member && !rule.follow && !solo(place, tier),
       canEnter: !selectedReason && (!member || !!rule.follow)
     };
     if (tier === TOP_TIER && !engine) {
@@ -739,7 +776,8 @@
       var value = state.asked[them];
       if (!value || value.door !== leadAsk.door) return;
       if (near(them, leadAsk.door)) { show(them, view(value.building, them, '')); return; }
-      toProfile(Number(pid), 'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
+      toProfile(Number(pid), leadAsk.alone ? 'Your party\'s leader went into ' + name + ', ' + TIER_WORD[leadAsk.tier] + ', alone.' :
+        'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
     });
   }
 
@@ -812,6 +850,17 @@
           return true;
         }
       }
+      // A tier for one person takes the one who pressed Enter, and nobody while somebody is inside.
+      var lone = !!(way && solo(way.place, pickedTier));
+      if (lone) {
+        if (soloTaken(way.place, pickedTier, actorId)) {
+          turnedAway(actorId, ask, pickedTier, SOLO_TAKEN);
+          toProfile(profileId, SOLO_TAKEN);
+          show(actorId, view(ask.building, actorId, SOLO_TAKEN));
+          return true;
+        }
+        group = [actorId];
+      }
       var need = GROUP_MIN[pickedTier] || 0;
       if (need && !member && group.length < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
@@ -837,7 +886,7 @@
           }
         }
       }
-      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier } : null;
+      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier, alone: lone } : null;
       group.forEach(function (id) {
         var at = state.asked[id], done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
@@ -860,7 +909,7 @@
     pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     refused: function () { return state.refused.slice(); },
-    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
+    wentOut: wentOut, GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
 // ==== end thornswood dungeon entry ====

@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -565,6 +565,7 @@ const STAFF_DATA = {
     {
       "name": "Serpent's Bluff Redoubt",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "192c4:Skyrim.esm",
       "tiers": [
         1,
@@ -1685,6 +1686,7 @@ const STAFF_DATA = {
     {
       "name": "Broken Fang Cave",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "1914d:Skyrim.esm",
       "tiers": [
         1,
@@ -1766,6 +1768,7 @@ const STAFF_DATA = {
     {
       "name": "Brittleshin Pass",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "19197:Skyrim.esm",
       "tiers": [
         1,
@@ -11034,6 +11037,13 @@ function chargenTick() {
         if (cuffsGone && cuffsGone.wentOut) { cuffsGone.wentOut(id); }
       } catch (e) {
         log('logout', id.toString(16), 'could not clear what the cuffs knew of them:', e);
+      }
+      // A dungeon made for one person waits for them a while (dungeon-entry.ts, wentOut).
+      try {
+        const doorOf = globalThis.__thornswoodDungeonEntry;
+        if (doorOf && doorOf.wentOut) { doorOf.wentOut(id); }
+      } catch (e) {
+        log('logout', id.toString(16), 'could not say so to the dungeon door:', e);
       }
     }
   }
@@ -49484,6 +49494,13 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // The rule is read again on every press, so a panel left open from before a
 // change of leader goes only as the party now stands.
 //
+// FOR ONE PERSON. Patrick's design, 6 Dec 2026: a few special tier 3
+// dungeons for lone wolves, with a short line of work. A place's solo names
+// the tiers (dungeon-tiers.json). One person goes in there at a time: the
+// leader of a party goes in without it, and the door is shut to everybody
+// else until whoever is inside is out. Somebody who lost their connection in
+// there keeps the place for ALONE_MS, as a dungeon waits for them.
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send the /dungeon lines listed above command below.
@@ -49506,6 +49523,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     3: 'It is best with 2 to 4 people.',
     4: 'It needs 3 or more people from your party going in together.'
   };
+  var SOLO_WORDS = 'It is made for one person. You go in alone, and nobody else goes in until you are out.';
+  var SOLO_TAKEN = 'Somebody is in there on their own. One person goes in at a time.';
+  var SOLO_LEADER = 'Your party\'s leader is in there alone. Only one person goes in at a time.';
+  var ALONE_MS = 5 * 60000;
   // A few steps from the door: where a party gathers before going in.
   var GROUP_REACH = 800;
   var TOP_TIER = 5;
@@ -49653,6 +49674,31 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     // A worldspace only that tier gets into: Morokei's chamber (#9540).
     Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
+  }
+
+  /*
+    A tier for one person: whether this one is, and whether somebody else has
+    it now, or had it when their connection went (cutOff: actor to when).
+  */
+  if (!state.cutOff) state.cutOff = {};
+  function solo(place, tier) { return !!place && (place.solo || []).indexOf(Number(tier)) >= 0; }
+  function soloTaken(place, tier, actorId) {
+    if (!solo(place, tier)) return false;
+    var rooms = roomsOfTier(place, tier), online = [], now = Date.now();
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    var gone = Object.keys(state.cutOff).map(Number).filter(function (id) {
+      if (now - state.cutOff[id] < ALONE_MS && online.indexOf(id) < 0) return true;
+      delete state.cutOff[id];
+      return false;
+    });
+    return online.concat(gone).some(function (id) { return id !== actorId && !!rooms[cellOfActor(id)]; });
+  }
+  /* Somebody left the game (character-creation.ts, the offline pass). Kept only for one who was in a place for one person. */
+  function wentOut(actorId) {
+    var cell = cellOfActor(actorId), l = loot();
+    ((l && l.TIER_PLACES) || []).forEach(function (place) {
+      (place.solo || []).forEach(function (t) { if (roomsOfTier(place, t)[cell]) state.cutOff[actorId] = Date.now(); });
+    });
   }
 
   /*
@@ -49907,8 +49953,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var shown = member && rule.follow ? rule.follow : member && rule.leaderAsk ? rule.leaderAsk.tier : tier;
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
-    if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
     var place = found && (!engine || engine.copies) ? found.place : null;
+    if (member) note = note || (!rule.follow ? WAITING : solo(place, rule.follow) ? SOLO_LEADER : followLine(rule.follow));
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
     var members = partyAtDoor(actorId, ask);
@@ -49923,6 +49969,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       if (t === 1 && engine && l && l.canEnterManaged && !l.canEnterManaged(actorId, cell, engine.runId)) {
         return 'No tier 1 runs left.';
       }
+      if (soloTaken(place, t, actorId)) return 'Somebody is in there.';
       return '';
     }
     var selectedReason = refusal(tier);
@@ -49934,9 +49981,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       }), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemyKinds: foesLine(place, tier),
       runsLeft: limit, note: note || selectedReason || '',
-      group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
-      partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
-      canPick: !member, canReady: member && !rule.follow,
+      group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
+      partyCount: rule && !solo(place, tier) ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
+      canPick: !member, canReady: member && !rule.follow && !solo(place, tier),
       canEnter: !selectedReason && (!member || !!rule.follow)
     };
     if (tier === TOP_TIER && !engine) {
@@ -50149,7 +50196,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var value = state.asked[them];
       if (!value || value.door !== leadAsk.door) return;
       if (near(them, leadAsk.door)) { show(them, view(value.building, them, '')); return; }
-      toProfile(Number(pid), 'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
+      toProfile(Number(pid), leadAsk.alone ? 'Your party\'s leader went into ' + name + ', ' + TIER_WORD[leadAsk.tier] + ', alone.' :
+        'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
     });
   }
 
@@ -50222,6 +50270,17 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
           return true;
         }
       }
+      // A tier for one person takes the one who pressed Enter, and nobody while somebody is inside.
+      var lone = !!(way && solo(way.place, pickedTier));
+      if (lone) {
+        if (soloTaken(way.place, pickedTier, actorId)) {
+          turnedAway(actorId, ask, pickedTier, SOLO_TAKEN);
+          toProfile(profileId, SOLO_TAKEN);
+          show(actorId, view(ask.building, actorId, SOLO_TAKEN));
+          return true;
+        }
+        group = [actorId];
+      }
       var need = GROUP_MIN[pickedTier] || 0;
       if (need && !member && group.length < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
@@ -50247,7 +50306,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
           }
         }
       }
-      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier } : null;
+      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier, alone: lone } : null;
       group.forEach(function (id) {
         var at = state.asked[id], done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
@@ -50270,7 +50329,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     refused: function () { return state.refused.slice(); },
-    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
+    wentOut: wentOut, GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
 // ==== end thornswood dungeon entry ====
@@ -112008,8 +112067,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       place, the tier and the room whose end chest the character must open
       while holding the work (dungeon-quests.ts). The end chest from tier 2 up
       waits for the room's boss (#8105), so opening it is beating the place.
-      after names the work that must be finished first: its tier's door
-      refuses until it is, and the work is not offered before it.
+      after names the work that must be finished first: the work is not
+      offered before it, and at tier 4 the door refuses until it is.
     */
     {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
       gate:{open:true}, who:'Open to anyone',
@@ -112042,7 +112101,30 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
       role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
       check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
+    /*
+      THE STOLEN DEAD OF WHITERUN HOLD. Patrick's design, 6 Dec 2026: a few
+      special tier 3 dungeons for lone wolves, short and led by a quest. Three
+      small places, each for one person at a time at tier 3 (solo in
+      dungeon-tiers.json, dungeon-entry.ts), and one story told in three
+      jobs, each offered once the one before it is finished. The door asks
+      for none of them.
+    */
+    {id:'q-stolen-dead-cave', kind:'lesson', name:'The light in Broken Fang Cave',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Broken Fang Cave, tier 3, alone', gold:60,
+      check:'Three graves by the road stand open, and a hunter at the Bannered Mare saw a light in Broken Fang Cave. Whoever is in there watches the road and hides from a crowd, but one person can slip in. Go in alone at tier 3, beat the necromancer and open the end chest to see what was taken. Return to Hulda in Whiterun.',
+      delve:{place:'Broken Fang Cave', tier:3, room:'152b1:Skyrim.esm'}},
+    {id:'q-stolen-dead-pass', kind:'lesson', name:'The teacher in Brittleshin Pass',
+      gate:{open:true}, who:'Open to anyone who has finished The light in Broken Fang Cave',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Brittleshin Pass, tier 3, alone', gold:60,
+      check:'The chest in the cave held letters and no bodies. The necromancer was a pupil, and sent the dead on to a teacher in Brittleshin Pass. The teacher knows the pupil is gone and has set a watch, so go alone again. Go in at tier 3, beat the teacher and open the end chest to learn who wanted the dead. Return to Hulda in Whiterun.',
+      delve:{place:'Brittleshin Pass', tier:3, room:'81dec:Skyrim.esm', after:'q-stolen-dead-cave'}},
+    {id:'q-stolen-dead-bluff', kind:'lesson', name:'The bargain at Serpent’s Bluff',
+      gate:{open:true}, who:'Open to anyone who has finished The teacher in Brittleshin Pass',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Serpent’s Bluff Redoubt, tier 3, alone', gold:90,
+      check:'The teacher sold the dead to a hagraven at Serpent’s Bluff Redoubt, for spells no school teaches. Their ghosts walk her halls now. She counts the footsteps at her door and flees from more than one. Go in alone at tier 3, beat the hagraven and open the end chest so the dead can rest. Return to Hulda in Whiterun.',
+      delve:{place:'Serpent\'s Bluff Redoubt', tier:3, room:'151fa:Skyrim.esm', after:'q-stolen-dead-pass'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -113672,10 +113754,11 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     custom quests block counts them on the held work as each death is noted
     (noteKill there), and asks slainIn for the victim's room only when the
     killer holds such work.
-  - THE DOOR. A delve with after (work that must be finished first) shuts its
-    tier at the place's door until the account has finished that work
-    (doorRefusal, asked by the dungeon entry block's Enter), and says who to
-    ask. The earlier quest is the way in.
+  - THE DOOR. A delve with after (work that must be finished first) is not
+    offered before that work, and at tier 4 its tier stays shut at the
+    place's door until the account has finished it (doorRefusal, asked by the
+    dungeon entry block's Enter), which says who to ask. The earlier quest is
+    the way in. Tier 3 has no such lock: anybody may go in without the work.
 
   Progress is kept on the character (DELVE_PROPERTY), like the quests
   themselves, so it goes with a deleted character and needs nothing else to
@@ -113820,7 +113903,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     for (var id in ROWS) {
       if (!Object.prototype.hasOwnProperty.call(ROWS, id)) { continue; }
       var row = ROWS[id];
-      if (!row.after || row.place !== placeName || row.tier !== Number(tier)) { continue; }
+      if (!row.after || row.tier < 4 || row.place !== placeName || row.tier !== Number(tier)) { continue; }
       var finished = false;
       try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
       if (!finished) {
