@@ -29,7 +29,8 @@
       and every hit names the file, the line and the rule;
     - nothing that is allowed is reported (multiplayer, playtest, getPlayer,
       an en dash, the certificate's name, a gavin/ branch, a repository link),
-      nor anything in lore\, docs\archive\ or a code file;
+      nor anything in lore\, docs\archive\, the engine submodule or a code
+      file, while engine/README.md beside the submodule is read;
     - an allowance covers exactly its line; one that matches nothing, names a
       rule that is not there or is missing a part is itself a hit;
     - in a checkout, only the files git tracks are read;
@@ -162,6 +163,9 @@ try {
     Put $tmp 'site/data/site/c.md' @('A server in alpha.', 'Still a Closed Playtest here.', 'An alpha playtester, and a playtest.', 'A closed-playtest one.')
     Put $tmp 'installer/README.md' @('# Setup', 'Decided by Djinn on 28 Sep.', 'Decided on 28 Sep.')
     Put $tmp 'docs/NEW.md' @('FIXME later.')
+    # The engine's own read me is read; only the submodule is left out.
+    Put $tmp 'engine/README.md' @('# Engine', ('Build' + $em + 'it.'))
+    Put $tmp 'engine/skymp/README.md' @(('Upstream' + $em + 'as it is.'))
     # Not read: in-world writing, dated snapshots, and code.
     Put $tmp 'lore/tale.md' @(('The player' + $em + 'a hero.'))
     Put $tmp 'docs/archive/old.md' @(('Old' + $em + 'as it was.'))
@@ -187,6 +191,7 @@ try {
         'site/data/site/c.md:2:open-alpha', 'site/data/site/c.md:4:open-alpha',
         'installer/README.md:2:names-person',
         'docs/NEW.md:1:placeholder',
+        'engine/README.md:2:em-dash',
         'scripts/dev/Check-Words.allow.txt:3:allow', 'scripts/dev/Check-Words.allow.txt:4:allow', 'scripts/dev/Check-Words.allow.txt:5:allow'
     ) | Sort-Object
 
@@ -210,6 +215,7 @@ try {
     Yes 'a file with a byte order mark is read through it' ($s.Hits -contains 'launcher/app/MainWindow.axaml:2:em-dash')
     Yes 'any Markdown file is read, not only named ones (docs/NEW.md)' ($s.Hits -contains 'docs/NEW.md:1:placeholder')
     Yes 'a public page other than home is read (site index.html)' ($s.Hits -contains 'site/public/index.html:1:banned-word')
+    Yes 'engine/README.md is read, and the engine submodule is not' (($s.Hits -contains 'engine/README.md:2:em-dash') -and (@($s.Hits | Where-Object { $_ -like 'engine/skymp/*' }).Count -eq 0))
     Yes 'lore, the archive and code files are not read' (@($s.Hits | Where-Object { $_ -like 'lore/*' -or $_ -like 'docs/archive/*' -or $_ -like 'game/*' }).Count -eq 0)
     Yes 'a name is a hit in a component README and README.md, and not on other pages (SECURITY.md:6)' (($s.Hits -contains 'installer/README.md:2:names-person') -and ($s.Hits -contains 'README.md:8:names-person') -and ($s.Hits -notcontains 'SECURITY.md:6:names-person'))
     Yes 'closed playtest is a hit in any case, space or hyphen, an alpha playtester is not (#428)' (($s.Hits -contains 'site/data/site/c.md:2:open-alpha') -and ($s.Hits -contains 'site/data/site/c.md:4:open-alpha') -and ($s.Hits -notcontains 'site/data/site/c.md:3:open-alpha'))
@@ -236,6 +242,7 @@ try {
     Put $tmp 'site/data/site/c.md' @('A server in alpha, open by application.')
     Put $tmp 'installer/README.md' @('# Setup', 'Decided on 28 Sep.')
     Put $tmp 'docs/NEW.md' @('Written.')
+    Put $tmp 'engine/README.md' @('# Engine', 'Build it.')
     Put $tmp 'scripts/dev/Check-Words.allow.txt' @('# seeded allowances', 'CONTRIBUTING.md | banned-word | the rule names its word | Never "player".')
     $c2 = Invoke-Check $self $tmp
     foreach ($h in $c2.Hits) { Write-Host ("      " + $h) }
