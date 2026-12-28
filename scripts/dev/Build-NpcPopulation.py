@@ -107,14 +107,14 @@ Bear|Betty Netch|Blackblood Marauder|Blood Horker|Bloodstarved Fledgling|Boneman
 Bristleback|Bull Netch|Burnt Spriggan|Cave Bear|Cave Troll|Chaurus|Chaurus Hunter Fledgling|
 Chaurus Reaper|Chicken|Corrupted Shade|Corsair|Cow|Cultist|Dark Brotherhood Assassin|
 Death Hound|Deer|Dog|Dragon|Dragon Cultist|Dragon Priest|Draugr|Draugr Overlord|
-Draugr Thrall|Draugr Wight|Dwarven Centurion|Dwarven Centurion Master|Dwarven Sphere|
+Draugr Thrall|Draugr Wight|Dwarven Ballista|Dwarven Centurion|Dwarven Centurion Master|Dwarven Sphere|
 Dwarven Sphere Guardian|Dwarven Spider|Dwarven Spider Worker|Elk|Falmer|Falmer Skulker|
 Falmer Warmonger|Feral Vampire|Flame Atronach|Flame Cloaked Spider|Forsworn|
 Forsworn Briarheart|Forsworn Shaman|Fox|Frost Cloaked Spider|Frost Giant|Frost Troll|
 Frostbite Spider|Gargoyle|Ghost|Giant|Giant Frostbite Spider|Goat|Hagraven|Horker|
 Horse|Husky|Ice Wolf|Ice Wraith|Jumping Flame Spider|Jumping Frost Spider|
 Jumping Poisonous Spider|Jumping Shock Spider|Kamal Snow Demon|Keeper|Lurker|Mammoth|
-Master Vampire|Mistman|Mounted Riekling|Mudcrab|Netch Calf|Orc Hunter|Pirate|
+Master Vampire|Mistman|Morag Tong Assassin|Mounted Riekling|Mudcrab|Netch Calf|Oil Spider|Orc Hunter|Pirate|
 Pirate Captain|Pirate Mage|Pit Wolf|Poacher|Poisonous Cloaked Spider|Rabbit|Reaver|
 Reaver Lord|Reaver Outlaw|Reaver Plunderer|Restless Draugr|Riekling|Riekling Hunter|
 Riekling Rider|Sabre Cat|Seeker|Shock Cloaked Spider|Skeever|Skeleton|Slaughterfish|
@@ -367,7 +367,16 @@ def transport_title(edid, factions):
     return 'Ferry Operator' if ferry else 'Coach Driver'
 
 
-def classify(context, ref, actor):
+def classify(context, ref, actor, head=None):
+    """What stands at one placed actor, and whether it is kept. head: the base
+    the plugins place, where actor's is a creature its leveled list draws
+    (pick_draw). The draw gives the spot its looks and its fighting. One of our
+    own people stays ours whoever it draws, and in a room of a tier, where the
+    tier table says who stands, its side stays the head's too, as
+    Thornswood-Last.esp builds it (#10508: every Thalmor Justiciar of ours was
+    cut, because the soldier it draws is one of Skyrim's own, and the Temple of
+    Miraak's cultists, because only the head is in a faction that fights
+    people)."""
     base = actor.get('base')
     habitat, location = habitat_at(context, actor)
     trait = context.npc.get(context.through(base, C.USE_TRAITS), {})
@@ -407,7 +416,10 @@ def classify(context, ref, actor):
         return decide('cut', False, 'No valid NPC base')
     facts = context.factions_of(base)
     members = {context.fact_edid.get(f, f): f for f, rank in facts.items() if rank >= 0}
-    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in members)
+    sides = set(members)
+    if head and {str(actor.get(k) or '').lower() for k in ('cell', 'world')} & getattr(context, 'tier_rooms', frozenset()):
+        sides |= {context.fact_edid.get(f, f) for f, rank in context.factions_of(head).items() if rank >= 0}
+    hostile_identity = any(ENEMY_FACTIONS.search(e) for e in sides)
     role, because = context.role(base)
     # Arena spectators and generic hunting encounters are not guild shops.
     vendors = [e for e in because if e not in {'LSDspectateurs', 'WEServicesHunterFaction',
@@ -426,11 +438,12 @@ def classify(context, ref, actor):
         return decide('cut', False, 'Bethesda town guard; law belongs to people')
     # Skyrim's own patrols, not the Justiciars the designer's lists stand in a
     # dungeon, which are people of our own (Dawnstar Sanctuary, #9584).
-    if base_edid not in own_people() and context.name_of(base) in {'Thalmor Justiciar', 'Thalmor Soldier', 'Thalmor Wizard'}:
+    own = base_edid in own_people() or (context.npc.get(head) or {}).get('edid') in own_people()
+    if not own and context.name_of(base) in {'Thalmor Justiciar', 'Thalmor Soldier', 'Thalmor Wizard'}:
         return decide('cut', False, 'Old Thalmor actor; remnant patrols are not placed here')
     if race == 'ManakinRace' or not race:
         return decide('cut', False, 'Display actor or unresolved race')
-    if context.unique(base) or not generic_name(context, base):
+    if not own and (context.unique(base) or not generic_name(context, base)):
         return decide('cut', False, 'Specially named animal or enemy is cut')
     animal = species in DOMESTIC | PREDATORS | {'deer', 'rabbit', 'fox', 'horker', 'mammoth',
                 'slaughterfish', 'mudcrab', 'skeever', 'netch', 'spider', 'troll', 'chaurus'}
@@ -500,8 +513,8 @@ def dungeon_ways_in(path=DUNGEON_TIERS):
 
 
 def dungeon_boss_kinds(path=DUNGEON_TIERS):
-    """{room, lower case: species} for every room of a tier whose boss row in
-    the dungeon tier table names a species (#8854).
+    """{room, lower case: (species, the row's bases)} for every room of a tier
+    whose boss row in the dungeon tier table names a species (#8854).
 
     WHY. A boss row names its stand-in by a base the door panel names in words
     ("a draugr lord"), and that base can be a leveled list that draws other
@@ -529,7 +542,7 @@ def dungeon_boss_kinds(path=DUNGEON_TIERS):
                     raise ValueError('%s gives tier %s a boss but has no copy at that tier' % (place['name'], tier))
                 cells = list(copy_['cells'].values())
             for cell in cells:
-                kinds[cell.lower()] = species
+                kinds[cell.lower()] = species, {row['base'], row.get('ambush')}
     return kinds
 
 
@@ -537,14 +550,18 @@ def tier_boss_target(context, ref, actor, boss_kinds):
     """(role, species) a tier's standing boss has to draw, or None for any
     other placed actor.
 
+    Whoever else stands there on the boss's own list is held to it too
+    (#10508): the draugr lord before Forelhost's last door is on that list,
+    and drew a dragon priest in a tier whose door names none.
+
     Only a boss that stands is held to its row (#10060). Skyrim marks two
     actors as the boss of Folgunthur's and Geirmund's last rooms: the named
     one, and a stand-in that is off while he is there, by its enable parent
     in the first and its own flag in the second. Nothing may be drawn for an
     actor that is off, so asking the stand-in for a draugr stopped every
     content build."""
-    species = boss_kinds.get(str(actor.get('cell') or '').lower())
-    if not species or not actor.get('boss') or actor.get('deleted') or context.off(ref):
+    species, bases = boss_kinds.get(str(actor.get('cell') or '').lower(), (None, ()))
+    if not species or not (actor.get('boss') or actor.get('base') in bases) or actor.get('deleted') or context.off(ref):
         return None
     return 'enemy', species
 
@@ -575,6 +592,7 @@ def tier_rooms_are_dungeons(context, rooms, locations=None):
     (#10368). Only another underground habitat stands: a cave stays a cave.
 
     locations is {room: its place's location} out of the table."""
+    context.tier_rooms = frozenset(rooms)
     for cell, row in context.cells.items():
         room = (cell if row.get('interior') else row.get('world') or '').lower()
         if room in rooms and habitat_at(context, {'cell': cell, 'world': row.get('world')})[0] not in DUNGEON_HABITATS:
@@ -679,7 +697,7 @@ def pick_draw(context, ref, actor, target_kind=None, what='Published quest targe
     head['listBase'] = actor.get('base')
     fitting, reasons = [], set()
     for creature in draws:
-        policy = classify(context, ref, dict(actor, base=creature))
+        policy = classify(context, ref, dict(actor, base=creature), head=actor.get('base'))
         if policy['keep'] and (target_kind is None or (policy['role'], policy['species']) == target_kind):
             fitting.append((creature, policy))
         reasons.add(policy['reason'])

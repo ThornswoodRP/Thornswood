@@ -914,9 +914,11 @@ class WhatAPlaceIsGiven(unittest.TestCase):
             place = places[name]
             for r in things:
                 for tier in r['tiers']:
-                    if r.get('stands') == 'boss':
+                    if r.get('stands') in ('boss', 'with'):
                         self.assertIn(str(tier), place.get('bosses') or {}, r['key'])
-                    elif 'stands' in r:
+                    if r.get('stands') == 'with':
+                        self.assertTrue(place['bosses'][str(tier)].get('with'), r['key'])
+                    elif r.get('stands') not in (None, 'boss'):
                         self.assertTrue((place.get('enemies') or {}).get(str(tier)) or
                                         (place.get('joins') or {}).get(str(tier)), r['key'])
 
@@ -1346,6 +1348,25 @@ class ThePeopleOfItsOwn(unittest.TestCase):
         t['places'][0]['bosses']['3']['with'] = [{'base': '641:Skyrim.esm'}]
         cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
         self.assertEqual([cast.stands('boss', n, 'it') for n in (0, 1, 2)], [0x642, 0x641, 0x642])
+
+    def test_whoever_stands_beside_skyrims_own_boss_is_the_rows_second(self):
+        # #10508: the door of Halldir's Cairn says a wispmother and Halldir's
+        # ghost lead tier 4. Skyrim placed the ghost, so nothing placed her.
+        t = cast_table()
+        t['places'][0]['bosses']['3']['with'] = [{'base': '641:Skyrim.esm'}]
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        row = {'key': 'with-1', 'room': '100:Skyrim.esm', 'pos': [1.0, 2.0, 3.0], 'turn': 0, 'tiers': [3], 'stands': 'with'}
+        with mock.patch.object(DC, 'added_id', lambda *a: 0x5000001):
+            (_, _, _, _, data), = DC.added_things(t['places'][0], [row], 3, cast, fid_of)
+        self.assertIn(b'NAME' + struct.pack('<HI', 4, 0x641), data)
+        self.assertIn(struct.pack('<I', DC.BOSS_TYPE), data)
+        places = DC.load_added()['places']
+        for place in DC.load()['places']:
+            for tier, boss in (place.get('bosses') or {}).items():
+                rows = [r for r in places.get(place['name'], {}).get('things', []) if int(tier) in r['tiers']]
+                ours, beside = (sum(r.get('stands') == k for r in rows) for k in ('boss', 'with'))
+                with self.subTest(place=place['name'], tier=tier):
+                    self.assertEqual(ours or 1 + beside, 1 + len(boss.get('with', [])))
 
     def test_an_actor_a_place_keeps_is_in_no_tier_swapped(self):
         t = cast_table()

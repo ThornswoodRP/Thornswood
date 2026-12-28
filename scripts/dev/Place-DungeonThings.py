@@ -527,11 +527,13 @@ def place_things(p, table, theme, have):
                 break
         else:
             raise ValueError('%s has no wall its end chest fits against' % place['name'])
-    if bosses and not p.boss_at and beside and not any(r.get('stands') == 'boss' for r in have):
-        # A boss row may name others that stand beside the first.
+    # A boss row may name others that stand beside the first, whether Skyrim or this places that one.
+    side = {t: 1 + len(place['bosses'][str(t)].get('with', [])) for t in bosses}
+    stands = 'with' if p.boss_at else 'boss'
+    beside = beside or p.boss_at
+    if beside and not any(r.get('stands') == stands for r in have):
         room, chest_at = beside
-        side = {t: 1 + len(place['bosses'][str(t)].get('with', [])) for t in bosses}
-        for n in range(max(side.values())):
+        for n in range(1 if p.boss_at else 0, max(side.values(), default=0)):
             name = slug + ' boss' + (' %d' % n if n else '')
             # Before its chest, and in front of the alcove where the chest has one to itself (Korvanjund).
             at = next((at for at in (spot_for_enemy(p, room, chest_at, name, taken, clear, wide)
@@ -539,7 +541,7 @@ def place_things(p, table, theme, have):
             if not at:
                 raise ValueError('%s has no room for its bosses beside its end chest' % place['name'])
             row('boss', room, at, facing(at, p.landings[room] or [chest_at]),
-                [t for t in bosses if n < side[t]], stands='boss')
+                [t for t in bosses if n < side[t]], stands=stands)
 
     # Ordinary chests, spread over the chambers before the end.
     lacks = CHESTS - p.pays - sum(1 for r in out if r.get('chest'))

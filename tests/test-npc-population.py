@@ -763,6 +763,15 @@ class PopulationTests(unittest.TestCase):
         self.classify("bear", "wild", True)
         self.classify("chief", "bandit", True)
 
+    def test_the_kinds_of_the_six_areas_are_no_persons(self):
+        # #10508: Ashfallow Citadel's, Fahlbtharz' and Nchardak's own enemies.
+        for name in ("Morag Tong Assassin", "Dwarven Ballista", "Oil Spider"):
+            with self.subTest(name=name):
+                self.setUp()
+                self.catalogue.base("kind", "DLC2LvlKind", "NordRace", ["BanditFaction"])
+                self.catalogue.tables[b"NPC_"][self.catalogue.bases["kind"]]["name"] = name
+                self.classify("kind", "dungeon", True)
+
     def test_old_thalmor_titles_are_cut_without_a_unique_flag(self):
         for name in ("Thalmor Justiciar", "Thalmor Soldier", "Thalmor Wizard"):
             with self.subTest(name=name):
@@ -888,6 +897,33 @@ class PopulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Published quest target"):
             self.population.pick_draw(context, ref, actor, ("animal", "goat"))
 
+    def test_one_of_our_own_people_stays_ours_whoever_it_draws(self):
+        # #10508: a Justiciar draws its looks from Skyrim's soldiers, whom the
+        # catalogue cuts, so not one of ours stood in any dungeon.
+        own = "ThornswoodThalmorJusticiarMelee1H"
+        self.catalogue.base("soldier", "EncThalmor01Melee1HM", "NordRace", ["BanditFaction"])
+        self.catalogue.tables[b"NPC_"][self.catalogue.bases["soldier"]]["name"] = "Thalmor Soldier"
+        for edid, kept in ((own, True), ("LvlThalmorMelee1H", False)):
+            with self.subTest(head=edid):
+                self.leveled("guard", edid, ["soldier"], 0x955)
+                self.assertEqual(self.pick("guard", "dungeon")[0]["keep"], kept)
+
+    def test_a_tiers_people_fight_for_the_side_of_whom_the_table_names(self):
+        # #10508: a cultist the Temple of Miraak's spots draw is in no faction
+        # that fights people; the head its spot names is.
+        self.catalogue.base("draw", "DLC2EncCultist03NordM", "NordRace")
+        self.catalogue.tables[b"NPC_"][self.catalogue.bases["draw"]]["name"] = "Cultist"
+        self.leveled("cultist", "DLC2LvlCultist", ["draw"], 0x956)
+        head = self.catalogue.tables[b"NPC_"][self.catalogue.bases["cultist"]]
+        self.catalogue.base("bandit-side", "BanditSide", "NordRace", ["BanditFaction"])
+        head["factions"] = self.catalogue.tables[b"NPC_"][self.catalogue.bases["bandit-side"]]["factions"]
+        ref, actor = self.catalogue.placement("cultist", "dungeon", 0x3700)
+        context = CAST.Cast(self.catalogue.tables)
+        self.assertFalse(self.population.pick_draw(context, ref, actor)[0]["keep"])
+        context.habitat_annotations = {}
+        self.population.tier_rooms_are_dungeons(context, {actor["cell"].lower(): 3})
+        self.assertTrue(self.population.pick_draw(context, ref, actor)[0]["keep"])
+
     def test_a_tier_boss_draws_only_the_species_its_row_names(self):
         # #8854: LCharDraugrBoss ends in a list that draws dragon priests, so a
         # boss the door calls a draugr lord could stand as a dragon priest.
@@ -920,7 +956,7 @@ class PopulationTests(unittest.TestCase):
         self.race("DraugrRace", 0x2e4)
         self.catalogue.base("draugrlord", "EncDraugr05Boss1H", "DraugrRace")
         self.leveled("boss", "LvlDraugrBossMale", ["draugrlord"], 0x953)
-        kinds = {self.catalogue.cells["dungeon"].lower(): "draugr"}
+        kinds = {self.catalogue.cells["dungeon"].lower(): ("draugr", {self.catalogue.bases["boss"], None})}
         placed = {}
         for name, index in (("named", 0x3600), ("parented", 0x3601), ("flagged", 0x3602)):
             placed[name] = self.catalogue.placement("boss", "dungeon", index)
@@ -939,7 +975,10 @@ class PopulationTests(unittest.TestCase):
                 self.assertFalse(policy["keep"])
                 self.assertEqual(policy["reason"], "Deleted or initially switched off")
         placed["named"][1]["boss"] = False
-        self.assertIsNone(target("named"), "an actor Skyrim does not mark as the boss draws as it did")
+        self.assertEqual(target("named"), ("enemy", "draugr"), "whoever else is on the boss's own list is held to it")
+        self.leveled("other", "LvlDraugrMelee", ["draugrlord"], 0x954)
+        placed["named"][1]["base"] = self.catalogue.bases["other"]
+        self.assertIsNone(target("named"), "anybody on another list draws as before")
 
     def test_the_tier_table_names_the_draugr_lords_species_in_every_room_they_lead(self):
         table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
@@ -952,7 +991,8 @@ class PopulationTests(unittest.TestCase):
                 self.assertEqual(row.get("species"), "draugr", place["name"])
                 cells = place["cells"] if int(tier) == place["tiers"][0] else place["copies"][tier]["cells"].values()
                 for cell in cells:
-                    self.assertEqual(kinds.get(cell.lower()), "draugr", (place["name"], tier, cell))
+                    self.assertEqual(kinds.get(cell.lower()), ("draugr", {row["base"], row.get("ambush")}),
+                                     (place["name"], tier, cell))
                     led += 1
         self.assertGreater(led, 0)
 

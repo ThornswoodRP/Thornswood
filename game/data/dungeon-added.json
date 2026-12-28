@@ -668,7 +668,8 @@
       {"key": "halldir-s-cairn-enemy-23", "room": "15265:Skyrim.esm", "pos": [-831.4, -254.5, -906.6], "turn": 2.49, "tiers": [4], "stands": "melee2h"},
       {"key": "halldir-s-cairn-enemy-24", "room": "15265:Skyrim.esm", "pos": [868.9, 697.9, -535.6], "turn": 307.65, "tiers": [4], "stands": "missile"},
       {"key": "halldir-s-cairn-enemy-25", "room": "15265:Skyrim.esm", "pos": [1544.5, -1779.9, 225.1], "turn": 328.46, "tiers": [4], "stands": "melee1h"},
-      {"key": "halldir-s-cairn-enemy-26", "room": "15265:Skyrim.esm", "pos": [1539.4, 1959.6, -676.7], "turn": 269.4, "tiers": [4], "stands": "melee2h"}
+      {"key": "halldir-s-cairn-enemy-26", "room": "15265:Skyrim.esm", "pos": [1539.4, 1959.6, -676.7], "turn": 269.4, "tiers": [4], "stands": "melee2h"},
+      {"key": "halldir-s-cairn-boss-1", "room": "15265:Skyrim.esm", "pos": [-244.6, -304.4, 630.1], "turn": 347.63, "tiers": [4], "stands": "with"}
     ]},
     "Halted Stream Camp": {"things": [
       {"key": "halted-stream-camp-chest-1", "room": "43fab:Skyrim.esm", "pos": [-622.1, 1077.2, 133.3], "turn": 10.94, "tiers": [2], "chest": "chest", "base": "3ac21:Skyrim.esm"},

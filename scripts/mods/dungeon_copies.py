@@ -367,7 +367,7 @@ def added_rows(table, added, fid_of):
                 raise ValueError('%s stands in tiers %r, not tiers it offers' % (what, r['tiers']))
             if len(r['pos']) != 3 or not all(isinstance(v, (int, float)) and abs(v) < 1e6 for v in r['pos'] + [r['turn']]):
                 raise ValueError('%s stands nowhere' % what)
-            if ('stands' in r) == ('chest' in r) or r.get('stands', 'boss') not in ROLES + ('boss',) or \
+            if ('stands' in r) == ('chest' in r) or r.get('stands', 'boss') not in ROLES + ('boss', 'with') or \
                     r.get('chest', 'end') not in ('end', 'chest') or ('chest' in r) != bool(r.get('base')):
                 raise ValueError('%s is neither an enemy of a role nor a chest with its base' % what)
         out[name] = rows
@@ -379,7 +379,7 @@ def added_things(place, rows, tier, cast, fid_of, cell_at=lambda room, pos: room
     data)]. cell_at(room, pos) is the cell of a worldspace room (Walked.cell_at)."""
     out, turn, bosses = [], -1, 0
     for r in rows:
-        if 'stands' in r and r['stands'] != 'boss':
+        if r.get('stands') in ROLES:
             turn += 1  # counted in every tier, so a row's kind does not hang on the others' tiers
         if tier not in r['tiers']:
             continue
@@ -392,8 +392,11 @@ def added_things(place, rows, tier, cast, fid_of, cell_at=lambda room, pos: room
             pairs, flags = cast.adjust(b'REFR', 0, pairs, what)
             out.append((cell_at(fid_of(r['room']), r['pos']), added_id(place, r, tier), b'REFR', flags, pack(pairs)))
             continue
-        pairs = [(b'NAME', struct.pack('<I', cast.stands(r['stands'], bosses if r['stands'] == 'boss' else turn, what))), at]
-        if r['stands'] == 'boss':
+        boss = r['stands'] not in ROLES
+        # 'with': beside the boss Skyrim placed, whom the boss row's own base is (Halldir's Cairn, #10508).
+        nth = bosses + (r['stands'] == 'with') if boss else turn
+        pairs = [(b'NAME', struct.pack('<I', cast.stands('boss' if boss else r['stands'], nth, what))), at]
+        if boss:
             bosses += 1
             pairs = marked(pairs, BOSS_TYPE)
         out.append((cell_at(fid_of(r['room']), r['pos']), added_id(place, r, tier), b'ACHR', 0, pack(pairs)))
