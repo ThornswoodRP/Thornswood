@@ -230,6 +230,8 @@ if (social && trade && commands) {
         !sera.friend && !sera.muted && !sera.textOff && !sera.nameOff);
     yes('N1 nobody near is named before they are a friend',
         (v.near || []).length === 2 && v.near.every(function (r) { return r.name === 'Stranger'; }));
+    yes('N1 knowsProfile, for a person kept by profile only, is no before they are friends and yes for yourself (#10653)',
+        w.soc.knowsProfile(A, 102) === false && w.soc.knowsProfile(A, 101) === true && w.soc.knowsProfile(A, 0) === false);
 
     // Add friend sends what Y sends, and Accept on the prompt answers it.
     w.send(A, '/friend ' + hexB);
@@ -244,6 +246,11 @@ if (social && trade && commands) {
     const after = w.soc.view(A).near.filter(function (r) { return r.id === hexB; })[0] || {};
     yes('N2 and the row says friend, so the panel drops Add friend', after.friend === true);
     yes('N2 and says their name now', after.name === 'Sera');
+    yes('N2 knowsProfile says yes once they are friends, both ways (#10653)',
+        w.soc.knowsProfile(A, 102) === true && w.soc.knowsProfile(B, 101) === true && w.soc.knowsProfile(A, 103) === false);
+    w.g.__thornswoodDisguise = { worn: function (pid) { return pid === 102; } };
+    yes('N2 and no again while that friend wears a disguise (#10549)', w.soc.knowsProfile(A, 102) === false);
+    delete w.g.__thornswoodDisguise;
 
     // Refuse.
     w.send(A, '/friend ' + hexC);

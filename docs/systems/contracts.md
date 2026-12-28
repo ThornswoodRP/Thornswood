@@ -22,6 +22,11 @@ signed contract was decided on 22 Oct: the people who signed it, and staff.
 - **What signing does.** It keeps the contract with both names, the words,
   and when each of you signed. Nothing else happens: no gold or goods move,
   and there is no fee.
+- **Names.** A contract shows each person the other's name only once they
+  are friends, the way the rest of the game does. Until then the other is
+  Stranger, in the chat lines and under Contracts, so writing somebody a
+  contract never tells you who they are. The contract still keeps both
+  real names, and staff see them.
 - **Who reads it.** The two people who signed, under Contracts in the Esc menu. Staff
   see every signed contract on their own Contracts page, under Staff.
   Nobody else is ever sent one.

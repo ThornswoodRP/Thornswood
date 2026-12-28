@@ -97787,7 +97787,8 @@ module.exports = {
     on another character is still the friend the list names. You always know
     your own. Everybody else is Stranger, in every place this gamemode tells
     one person another's name: the look prompt, the P panel, the party list
-    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    and its map markers, an offer, a trade, a contract (knowsProfile,
+    below, #10653), and the chat (knownOf, below,
     goes to the voice service). A friend request is the one offer that says the
     asker's real name (offer, below), because it is them introducing
     themselves. The name over a head is the engine's: knownTick hands it
@@ -97814,6 +97815,19 @@ module.exports = {
   function sees(s, pid) {
     var disguise = g.__thornswoodDisguise;
     return !!s.friends[pid] && !(disguise && disguise.worn(pid));
+  }
+
+  /*
+    knowsName for a person kept only by profile, who may be offline: a
+    contract's other signer (#10653). Themselves, or a friend not in a
+    disguise.
+  */
+  function knowsProfile(viewerActor, pid) {
+    var want = Number(pid) || 0;
+    if (!viewerActor || !want) { return false; }
+    if (profileOf(viewerActor) === want) { return true; }
+    var s = read(viewerActor);
+    return !!(s && sees(s, want));
   }
 
   function nameSeenBy(viewerActor, otherActor) {
@@ -99891,7 +99905,7 @@ module.exports = {
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh, placeWords: placeWords,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
-    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    STRANGER: STRANGER, knowsName: knowsName, knowsProfile: knowsProfile, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
@@ -100349,6 +100363,30 @@ module.exports = {
     return t.slice(at + 2).replace(/\\n/g, '\n').trim();
   }
 
+  /*
+    The name one signer is shown for the other. A contract keeps both real
+    names, for the log, staff and the two signers once they are friends; to
+    a stranger the other is Stranger, as on a trade or an apprenticeship
+    (#7476), so writing somebody a contract never tells you who they are
+    (#10653). Staff see real names, as on their tools. A person who is not
+    online is sent nothing, so they are a stranger here.
+  */
+  function knows(viewerPid, otherPid) {
+    var me = Number(viewerPid) || 0;
+    if (!me) { return false; }
+    // A deleted character's side reads "somebody" (releaseDeleted) for everybody.
+    if (me === Number(otherPid) || !Number(otherPid) || isStaff(me)) { return true; }
+    var soc = social();
+    var actor = soc && soc.actorForProfile ? soc.actorForProfile(me) : 0;
+    return !!(actor && soc.knowsProfile && soc.knowsProfile(actor, Number(otherPid)));
+  }
+  function nameFor(viewerPid, otherPid, written) {
+    return knows(viewerPid, otherPid) ? written : 'Stranger';
+  }
+  function inLine(viewerPid, otherPid, written, first) {
+    return knows(viewerPid, otherPid) ? written : (first ? 'A stranger' : 'a stranger');
+  }
+
   function offer(a) {
     var soc = social();
     var want = String(a.parts[2] || '').trim();
@@ -100381,10 +100419,10 @@ module.exports = {
     book.offers.push(c);
     save();
     clog(c.fromName, '(profile ' + c.from + ') wrote contract', c.n, 'with', c.toName, '(profile ' + c.to + ')');
-    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
+    a.toProfile(theirPid, inLine(c.to, c.from, c.fromName, true) + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
                 'and sign or refuse it there.');
     redraw(them);
-    return 'You signed the contract and gave it to ' + c.toName + '. It is kept once they sign it too.';
+    return 'You signed the contract and gave it to ' + inLine(c.from, c.to, c.toName, false) + '. It is kept once they sign it too.';
   }
 
   function answer(a, verb) {
@@ -100397,23 +100435,23 @@ module.exports = {
       book.offers.splice(at, 1);
       save();
       clog(c.fromName, 'took back contract', c.n, 'with', c.toName);
-      a.toProfile(c.to, c.fromName + ' took back the contract they wrote you.');
-      return 'You took the contract back. ' + c.toName + ' never signed it, so it is not in the ledger.';
+      a.toProfile(c.to, inLine(c.to, c.from, c.fromName, true) + ' took back the contract they wrote you.');
+      return 'You took the contract back. ' + inLine(me, c.to, c.toName, true) + ' never signed it, so it is not in the ledger.';
     }
     if (Number(c.to) !== me) { return 'That contract is not written to you.'; }
     book.offers.splice(at, 1);
     if (verb === 'refuse') {
       save();
       clog(c.toName, 'refused contract', c.n, 'from', c.fromName);
-      a.toProfile(c.from, c.toName + ' refused the contract you wrote them.');
-      return 'You refused the contract from ' + c.fromName + '. It is not in the ledger.';
+      a.toProfile(c.from, inLine(c.from, c.to, c.toName, true) + ' refused the contract you wrote them.');
+      return 'You refused the contract from ' + inLine(me, c.from, c.fromName, false) + '. It is not in the ledger.';
     }
     c.signedAt = Date.now();
     book.signed.push(c);
     save();
     clog(c.toName, 'signed contract', c.n, 'from', c.fromName);
-    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
-    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
+    a.toProfile(c.from, inLine(c.from, c.to, c.toName, true) + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
+    return 'You signed the contract with ' + inLine(me, c.from, c.fromName, false) + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
   }
 
   function mark(a) {
@@ -100446,7 +100484,9 @@ module.exports = {
   }
 
   function row(c, me, number) {
-    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
+    // A signer's own row names the other as they know them; staff rows keep both (#10653).
+    var r = { n: c.n, from: me ? nameFor(me, c.from, c.fromName) : c.fromName, to: me ? nameFor(me, c.to, c.toName) : c.toName,
+              terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
     if (c.signedAt) {
       r.signedAt = c.signedAt;
       if (me) {
