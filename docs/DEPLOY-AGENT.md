@@ -204,7 +204,8 @@ promoted or older than main. A deploy by tag asks the App for
    so the reload the old gamemode.js starts reads the old tables, and the
    old gamemode has to load again. The Deployment says **failure** and that
    the previous gamemode is back. If even that does not take, it says
-   **error**, and dev needs `Deploy-DevGamemode.ps1 -PutBack`.
+   **error**, and the agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 7. On success the agent writes the deploy record
    (`thornswood-deploy.json`, the same shape the deploy scripts write), and
    the Deployment says **success**. A success marks the Deployment before it
@@ -305,8 +306,9 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
 7. If any of that fails: the stop again, the new files out, the old ones in,
    the old server started and asked the same way. The Deployment says
    **failure** and that the previous server build is back and answering. If
-   even that does not take it says **error**, keeps `.prev-<stamp>`, and dev
-   needs `Publish-Server -PutBack`.
+   even that does not take it says **error**, keeps `.prev-<stamp>`, and the
+   agent finishes it later
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 8. The hold is taken away on every way out, and the notice is moved on to
    "back" (the server answers, on the new build or the old one put back) or
    "down" (it does not), which the bot posts as well.
@@ -319,6 +321,36 @@ When several Deployments are waiting, only the newest is applied, and the
 older ones are marked inactive. The newest is the state dev should be in, and
 putting in the ones before it first would only put in what is about to be
 replaced.
+
+### A swap that did not end
+
+Before a reload or a server build swap moves its first file on dev, the agent
+writes `.agent-swap.json` in the server's folder: each file and folder it is
+about to replace, whether it was there before, and which `.prev-<stamp>`
+holds the old one. It removes that note once the server answers on one whole
+set of files, the new one or the old one. A note still there means a put-back
+that failed or an agent that ended part way (#9605).
+
+The agent finishes from it as it starts, and before the next Release is
+tried or goes in: the server stopped, every old file back in its place, and
+the old server started and asked the same way. The folder itself says how far
+the swap got, so this can be cut short and run again. While it cannot be
+finished, the next Deployment says **error** and why, and nothing goes in. A
+`.prev-` or `.undone-` folder with a later stamp means somebody put files in
+by hand since, and then the note is dropped and those files stay.
+
+The one-time swap of items in the saves (step 5) is the gate's run and goes
+on when the agent ends, so the note also says that it was asked for, until
+the gate has answered. With no answer, nothing is put back and the server
+stays stopped, the watchdog held back for up to two hours, until the gate's
+own record (`C:\Thornswood-Gate\log\gate.log`) says that run has ended or
+never began. When the record does not say, the next Deployment says so.
+If it never will, because the gate itself ended during the run, a put-back by
+hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
+way out: the agent then drops the note and leaves those files as they are.
+
+The live server gets no note: finishing restarts the server, and there that
+is Patrick's to say.
 
 ## The bot pass before each dev Deployment
 

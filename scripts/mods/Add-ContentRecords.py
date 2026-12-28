@@ -512,6 +512,7 @@ KINDS = (
     ('LIGH', 'lights'),
     ('OTFT', None),
     ('NPC_', None),
+    ('PERK', None),
 )
 # What stands in a cell, in no group of its own: the coach drivers are the only
 # people the plugin places by a name of Thornswood's. DUNGEON is the dungeon

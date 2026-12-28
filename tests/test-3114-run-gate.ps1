@@ -358,6 +358,77 @@ exit 0
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
     $onWin = @(if ($p) { foreach ($x in @($p.shares)) { foreach ($n in @($x)) { [string]$n } } }) | Sort-Object
     Yes ('  so the next pull request that reaches it runs it on Windows too (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and [int]$p.linux.of -eq 0 -and ($onWin -join ' ') -eq 'test-a.js test-c.js')
+
+    # #10734: a verdict does not cover the helpers a harness loads, so a
+    # Linux share holds a harness that loads a changed one to the SKIP lines
+    # its measured run said. The real Nightly-Harnesses.ps1 runs here, on a
+    # tree where test-a.js loads tests/Helper.js and test-b.js does not.
+    $null = GitOk -C $sr reset -q --hard $base
+    $helper = Join-Path $sr 'tests/Helper.js'
+    Set-Content -LiteralPath $helper -Value "console.log('PASS  the driver ran'); console.log('SKIP  no game here');"
+    Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "require('./Helper.js');"
+    $null = GitOk -C $sr add -A
+    $null = GitOk -C $sr commit -q -m 'a harness that loads a helper'
+    $hbase = ((GitOk -C $sr rev-parse HEAD) -join '').Trim()
+    $hm = Join-Path $scratch 'helper-map'
+    $null = New-Item -ItemType Directory -Path $hm
+    $htraces = Join-Path $scratch 'helper.traces.jsonl.gz'
+    [IO.File]::WriteAllBytes($htraces, (Gzip ($traces.Replace('"a.txt":"read"', '"a.txt":"read","tests/Helper.js":"read"'))))
+    $null = & node (Join-Path $dev 'Affected-Harnesses.js') build $htraces (Join-Path $hm ($key + '.map.json')) $hbase
+    $null = & node (Join-Path $dev 'Affected-Harnesses.js') tree HEAD (Join-Path $hm ($key + '.tree.gz'))
+    Set-Content -LiteralPath (Join-Path $hm 'latest.json') -Value ('{"key":"' + $key + '","commit":"' + $hbase + '","read":"2026-10-22T14:00:00Z","harnesses":3}')
+    # What both runs of the night said, compared by the real command.
+    $starts = Join-Path $scratch 'helper-starts.jsonl'
+    [IO.File]::WriteAllLines($starts, [string[]]@(
+        '{"name":"test-a.js","code":0,"secs":1,"skipped":true,"skips":["SKIP  no game here"],"passes":1}',
+        '{"name":"test-b.js","code":0,"secs":1,"skipped":false,"skips":[],"passes":0}'))
+    $hplat = Join-Path $hm ($key + '.platforms.json')
+    $null = & node (Join-Path $dev 'Affected-Harnesses.js') platforms $starts $starts $hplat $hbase
+    $env:STUB_MAP = $hm
+    $realRunner = 'Nightly-Harnesses.ps1', 'Harness-Files.ps1', 'FailSaid.ps1'
+    $idle = Join-Path $scratch 'idle-stat.txt'
+    Set-Content -LiteralPath $idle -Value 'cpu  0 0 0 100 0 0 0 0 0 0'
+    # Commits one new Helper.js on that tree, picks, and runs the Linux share.
+    function Invoke-HelperChange([string]$text) {
+        $null = GitOk -C $sr reset -q --hard $hbase
+        Set-Content -LiteralPath $helper -Value $text
+        $null = GitOk -C $sr commit -q -am 'change only the helper'
+        $picked = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '1')
+        $ran = $null
+        if ($picked.Plan -and [int]($picked.Plan | ConvertFrom-Json).linux.of -eq 1) {
+            foreach ($f in $realRunner) { Copy-Item -LiteralPath (Join-Path $repo "scripts/dev/$f") -Destination $dev -Force }
+            # The runner reads how busy the machine is from /proc/stat, which
+            # a sandbox may not have; a fixed reading says it is idle.
+            $nh = Join-Path $dev 'Nightly-Harnesses.ps1'
+            [IO.File]::WriteAllText($nh, [IO.File]::ReadAllText($nh).Replace("'/proc/stat'", "'" + $idle + "'"))
+            $ran = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux') -plan $picked.Plan
+        }
+        [pscustomobject]@{ Pick = $picked; Share = $ran }
+    }
+    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); console.log('SKIP  no game here');"
+    Yes 'a SKIP that a changed helper adds on Linux is not counted as a pass (#10734)' ($h.Share -and $h.Share.Code -eq 1 -and $h.Share.Text -match '(?m)^1 harness\(es\) failed: test-a\.js')
+    Yes '  and the share names the line its measured run did not say' ($h.Share -and $h.Share.Text -match 'test-a\.js::harness said on Linux what its measured run did not: SKIP  the driver needs Windows')
+    Yes ('  the plan marks the one that loads the helper, and says only the lines it has (' + $h.Pick.Plan + ')') ($h.Pick.Plan -match '"held":\["10"\],"skips":\{"test-a\.js":\["SKIP  no game here"\]\}')
+    # One that said no SKIP when measured has no lines in the plan, and is
+    # held all the same.
+    $quietPlan = $h.Pick.Plan.Replace('"test-a.js":["SKIP  no game here"]', '')
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux') -plan $quietPlan
+    Yes '  one whose measured run said no SKIP is held to none' ($r.Code -eq 1 -and $r.Text -match 'measured run did not: SKIP  the driver needs Windows; SKIP  no game here')
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux') -plan $h.Pick.Plan.Replace('"held":["10"]', '"held":["1"]')
+    Yes '  and a plan whose marks do not fit the share stops it' ($r.Code -eq 1 -and $r.Text -match 'marks 1 harnesses of this share, and it has 2' -and $r.Text -notmatch '(?m)^--- test-')
+    $h = Invoke-HelperChange "console.log('PASS  the driver ran, another way'); console.log('SKIP  no game here');"
+    Yes '  a helper change that adds none passes on Linux, with the SKIP the map measured' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Text -match '(?m)^--- test-a\.js ' -and $h.Share.Text -match 'every harness passed')
+    # A platforms file from before the lines were kept has nothing to hold it to.
+    $old = [IO.File]::ReadAllText($hplat) | ConvertFrom-Json
+    foreach ($v in $old.harnesses.PSObject.Properties) { $v.Value.PSObject.Properties.Remove('skips') }
+    [IO.File]::WriteAllText($hplat, ($old | ConvertTo-Json -Depth 5))
+    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows');"
+    $p = $null; if ($h.Pick.Plan) { $p = $h.Pick.Plan | ConvertFrom-Json }
+    $onLin = @(if ($p) { foreach ($x in @($p.linux.shares)) { foreach ($n in @($x)) { [string]$n } } })
+    Yes ('  with no measured lines to hold it to, the one that loads the helper runs on Windows and the other stays (' + $h.Pick.Plan + ')') ($p -and ($onLin -join ' ') -eq 'test-b.js')
+    $null = GitOk -C $sr reset -q --hard $base
+    foreach ($f in 'Harness-Files.ps1', 'FailSaid.ps1') { Remove-Item -LiteralPath (Join-Path $dev $f) -ErrorAction SilentlyContinue }
+
     $env:STUB_MAP = $plat
     $null = GitOk -C $sr reset -q --hard $changedA
 
