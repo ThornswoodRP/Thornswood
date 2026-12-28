@@ -2,7 +2,7 @@
 learned-spells-cases.py (run by tests/test-10542-learned-spells.js)
 
 #10542. A familiar went after a minute and cost more magicka than a new mage
-has. scripts/mods/Build-LastPlugin.py (item 15) makes every summons, raised
+has. scripts/mods/Build-LastPlugin.py (item 16) makes every summons, raised
 dead and bound weapon a tome teaches last three minutes, and no Novice spell
 cost over 50. This runs its steps over made-up plugins:
 

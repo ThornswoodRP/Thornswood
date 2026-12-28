@@ -4,7 +4,7 @@
 
   #10542. Patrick, 27 December 2026: summons, raised dead and bound weapons
   last 3 minutes, and no Novice spell costs more than half of a new mage's
-  magicka. scripts/mods/Build-LastPlugin.py (item 15) sets both on the
+  magicka. scripts/mods/Build-LastPlugin.py (item 16) sets both on the
   spells a tome teaches.
 
   This runs tests/learned-spells-cases.py, which holds the plugin step to
