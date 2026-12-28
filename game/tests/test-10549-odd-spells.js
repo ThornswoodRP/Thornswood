@@ -179,7 +179,7 @@ w.dice(null);
 // Somebody has the body open in Skyrim's own window (#10249) as the spell empties it.
 w.moveTo(OSRIC, CAVE, w.row(bodies[4]).pos);
 w.activate(bodies[4], OSRIC);
-const win = w.idOf(Object.values(w.readPrivate('dungeon-rewards-ledger.json').entries).filter(function (e) { return e.kind === 'body' && w.hasOpen(w.idOf(e.window), OSRIC); })[0].window);
+const win = w.opened(OSRIC);
 const seen = w.sees(win, OSRIC);
 yes('D7 a summoned creature\'s kill is its caster\'s', /out of one body\.$/.test(cast(MAEL, GREED)));
 yes('D7 and whoever had that body open is refused what the spell took', seen.length > 0 && seen.every(function (e) {

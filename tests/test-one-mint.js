@@ -572,17 +572,21 @@ for (const at of Object.keys(WRITERS)) {
   // of the carcass panel at a time, each step one write (carcassPart, #9215).
   // A warrior who destroys a Dwemer machine takes its plates as scrap, in one
   // write (warriorSpoilsFor, #8415).
-  yes('atomic item bundles are limited to harvests, the fish trap, a destroyed machine\'s scrap and starter supplies, and one hand-over of a Fisher\'s catch',
-      callers.join(',') === 'character/command,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
+  yes('atomic item bundles are limited to the bodies Gonar\'s Greed empties, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies, and one hand-over of a Fisher\'s catch',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
       (code.match(/\bgive: addItemsAtomic\b/g) || []).length === 1);
   // A dungeon chest's or a body's gold leaves its container only after the ledger has
   // counted it out (#10249): the engine moves something shown only when onTake lets it, onTake asks
   // the hook first, and the hook is reserve, which refuses what is not left and saves.
   const reserved = bodyOf('dungeon loot/reserve') || '', shown = bodyOf('pack window/onTake') || '';
-  yes('a dungeon reward\'s gold is counted down in the ledger, and saved, before the engine may move it',
-      /want -= Math\.min\(want, keptLeft\.gold\);/.test(reserved) && /if \(want\) return \{ ok: false,/.test(reserved) &&
-      reserved.indexOf('storage.save') > reserved.indexOf('if (want)') && reserved.indexOf('return { ok: true') > reserved.indexOf('storage.save') &&
+  // Gonar's Greed (#10549) hands a body's goods over itself, by the same count first.
+  const greedy = bodyOf('dungeon loot/greed') || '';
+  yes('a dungeon reward\'s gold is counted down in the ledger, and saved, before the engine or Gonar\'s Greed may move it',
+      /want -= Math\.min\(want, keptLeft\.gold\);/.test(reserved) && /if \(short\) return \{ ok: false,/.test(reserved) &&
+      reserved.indexOf('storage.save') > reserved.indexOf('if (short)') && reserved.indexOf('return { ok: true') > reserved.indexOf('storage.save') &&
       /return done\.ok \? undefined : false;/.test(bodyOf('dungeon loot/shownFor') || '') &&
+      /done = reserve\(casterId, look, goodsIn\(left\)\);\s*if \(!done\.ok\) \{ wrong = done\.line; return; \}\s*if \(!give\(casterId, left\)\)/.test(greedy) &&
+      (code.match(/(?<!function )\bgive\(casterId, left\)/g) || []).length === 1 &&
       /return hooks \? hooks\.take\(entry, count\) : refuse\(actorId\);/.test(shown) &&
       /var MOST_GOLD = PILES\[TOP_TIER\]\.end\.gold\[1\];/.test(code));
 }

@@ -1891,6 +1891,8 @@ function world(opts) {
   /* Who holds this bench, or the one who has this container open; 0 for nobody. w.hasOpen asks about one person. */
   w.holds = function (ref) { return occupant.get(ref >>> 0) || Array.from(openers.get(ref >>> 0) || [])[0] || 0; };
   w.hasOpen = function (ref, actorId) { return hasOpen(ref >>> 0, actorId >>> 0); };
+  /* The container this person has open, a body's window say, or undefined. */
+  w.opened = function (actorId) { return Array.from(openers.keys()).filter(function (id) { return hasOpen(id, actorId >>> 0); })[0]; };
   /* What this person sees in this container: what it holds, and what it shows them. */
   w.sees = function (ref, actorId) { return copy((store.get(ref >>> 0).inventory || {}).entries || []).concat(copy(shownTo(ref >>> 0, actorId >>> 0))); };
   /*
@@ -1987,7 +1989,7 @@ function world(opts) {
   */
   w.loot = function (ref, actorId) {
     w.activate(ref, actorId);
-    const held = Array.from(openers.keys()).filter(function (id) { return hasOpen(id, actorId >>> 0); })[0];
+    const held = w.opened(actorId);
     if (!held) { return { opened: 0, took: [] }; }
     const took = w.sees(held, actorId).map(function (e) {
       return Object.assign(e, { moved: w.take(held, actorId, e.baseId, e.count, e.name).moved });
