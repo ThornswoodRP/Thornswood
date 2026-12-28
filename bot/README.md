@@ -33,6 +33,11 @@ and nobody pastes them. `-Record` writes the plan as the
 record and asks Discord nothing: once, when there is no record and `-Audit`
 says the live server is the plan. It never writes over a record.
 
+`-Pictures` puts up the server's icon, banner and invite background and the
+bot's own picture from this folder, and does nothing else. It prints the
+address of each picture that was up first. `scripts/dev/Build-Logo.py` makes
+the four files.
+
 Until 26 Nov 2026 every run made the live server the whole plan, because
 nothing said what the last one had applied, so a run for one change undid
 every hand edit: that morning's run put 48 channels and categories back in
@@ -976,8 +981,12 @@ deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
 release the dev server runs in #staff-news (`dev-channel.txt`), a main release
 in #updates (`news-channel.txt`, by id; the channel was called news until 28
-Nov 2026). Each post covers every build since the one that server ran before,
-and notes too long for it go with it as a text file. What follows is how a Ship posts, which still holds
+Nov 2026). A dev post covers every build since the one that server ran before,
+and notes too long for it go with it as a text file. A main post is the
+update's own note (`main-news-1.3.<n>`, #10489): the number of changes in each
+area, and every one of them in the file with it. What only staff can use is
+said in #staff-news alone, and the day's changes to the website and Discord
+are one post at 6 PM. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
 The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside

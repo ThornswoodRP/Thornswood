@@ -32,6 +32,9 @@ The names could not be read just now.
 
 ## Thornswood's own work
 
+**The logo and the banners** were drawn for Thornswood by
+[@zahara_savanna](https://www.instagram.com/zahara_savanna/) on Instagram.
+
 Thornswood's own code (the launcher, the installer, the overlays, the
 gamemode, the code behind this site, the bot and the voice service) is under
 the MIT licence. Its own lore, art, music and game content are under
@@ -63,10 +66,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`f6ba44d8`](https://github.com/ThornswoodRP/skymp/tree/f6ba44d8c3b2d2a67bc61afa72348d5d6b7c081c).
+[`655f48cd`](https://github.com/ThornswoodRP/skymp/tree/655f48cd58159e892505cecac7ff7d057852a572).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...f6ba44d8)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...655f48cd)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 

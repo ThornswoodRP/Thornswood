@@ -95,7 +95,9 @@ const ENGINE = {
   kick: nothing,
   sendCustomPacket: nothing,
   setKnownNames: nothing,
+  setMemberRobes: nothing,
   setNamesKnownOnly: nothing,
+  setOwnRobes: nothing,
 
   // what is sent, kept to be read
   clearPacketHistory: nothing,
@@ -160,6 +162,8 @@ const ENGINE = {
   playNpcIdle: nothing,
   prepareNpcLoad: none,
   serverNpcAttack: no,
+  // ThornswoodRP/skymp (Thornswood #10192): 0, no shot.
+  serverNpcShoot: function () { return 0; },
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
   setNpcCombatStats: nothing,

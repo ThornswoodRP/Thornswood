@@ -11,6 +11,11 @@
 // still charged) on every faction that tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
 // the factions and every script out of the load order.
 //
+// The game never asks those flags about trespass or murder (#10415), so the
+// bounty itself is off in the engine: the fork's NoBountyPatch.h, which its
+// own misc/tests/no_bounty_patch_test.cpp runs. The flags still decide which
+// crimes are reported at all.
+//
 // This holds together:
 //   - the load order itself, when this machine has one: the script is run
 //     against it and must read exactly what game\data\crime-factions.json

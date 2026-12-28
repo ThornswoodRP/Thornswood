@@ -308,18 +308,29 @@
   function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
 
   /*
+    Whether staff shut its dungeon down (dungeon-rest.ts). It takes no slot
+    then: an open one gives its slot to the next in the line, and one that
+    waits is passed over. Opened again, it is open beside the others, and the
+    next clear opens nothing while there are ten without it.
+  */
+  function shutDown(name) {
+    var rest = g.__thornswoodDungeonRest;
+    return !!(rest && rest.isShut && Object.keys(PLACES[name].rooms).some(function (room) { return rest.isShut(room); }));
+  }
+
+  /*
     Opens the next places in the line into the free slots of next, at now.
     Answers the names it opened.
   */
   function fillOpen(next, now) {
     var open = 0, i;
     for (i = 0; i < LINE.length; i++) {
-      if (next.opened[LINE[i]] && !next.cleared[LINE[i]]) { open++; }
+      if (next.opened[LINE[i]] && !next.cleared[LINE[i]] && !shutDown(LINE[i])) { open++; }
     }
     var added = [];
     for (i = 0; i < LINE.length && open < LEGEND_OPEN; i++) {
       var name = LINE[i];
-      if (next.opened[name] || next.cleared[name]) { continue; }
+      if (next.opened[name] || next.cleared[name] || shutDown(name)) { continue; }
       next.opened[name] = { at: now };
       next.timeline.push({ at: now, what: 'opened', place: name, hold: PLACES[name].hold });
       added.push(name);
@@ -341,6 +352,15 @@
   function openedLine(names) {
     return names.map(function (n) { return n + (PLACES[n].hold ? ' in ' + PLACES[n].hold : ''); })
       .join(', ') + (names.length === 1 ? ' has' : ' have') + ' opened as ' + (names.length === 1 ? 'a Legend.' : 'Legends.');
+  }
+
+  /* Staff shut a dungeon down (dungeon-rest.ts): the slots that frees go to the next in the line. */
+  function fillSlots() {
+    if (!readable) { return; }
+    var next = JSON.parse(JSON.stringify(record)), opened = fillOpen(next, Date.now());
+    if (!opened.length || !writeRecord(next)) { return; }
+    tellEveryone('Word spreads: ' + openedLine(opened));
+    llog('opened', opened.join(', '), 'for one that is shut down');
   }
 
   // At load: the open slots the line can fill are filled, and the timeline
@@ -405,41 +425,38 @@
 
   // ------------------------------------------------------------ the clear --
   /*
-    The catalogue's fighters in the legend places, by their ids, worked out
-    once at load: room -> [id], and id -> place. A death that is not one of
-    them is answered from this alone, so the dozens of deaths a minute
-    anywhere else cost the engine nothing (the tick cost holds a death to its
-    reads and sets). A fighter whose reference the server cannot place is
-    left out, and the log says how many.
+    The catalogue's fighters in the legend places, by their ids: room -> [id],
+    and id -> place. Worked out once, at the first death: the catalogue is
+    made further down the file than this block (npc-population-data.ts), so
+    at load there is none yet to read. A death that is not one of them is
+    answered from this alone, so the dozens of deaths a minute anywhere else
+    cost the engine nothing (the tick cost holds a death to its reads and
+    sets). A fighter whose reference the server cannot place is left out, and
+    the log says how many.
   */
-  var FIGHTERS = {};
-  var FIGHTER_PLACE = {};
-  (function () {
-    var data = null;
-    try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
-    if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
-    var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
-    var unplaced = 0, firstWhy = '';
-    for (var i = 0; i < keep.length; i++) {
-      var row = keep[i];
-      if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
+  var fighters = null;
+  function catalogue() {
+    if (fighters) { return fighters; }
+    var out = { inRoom: {}, place: {} }, unplaced = 0, firstWhy = '';
+    NPC_POPULATION_DATA.keep.forEach(function (row) {
       var room = String(row[2] || '').toLowerCase();
-      if (!ROOM_PLACE[room]) { continue; }
+      if (!FIGHTS[row[6]] || !ROOM_PLACE[room]) { return; }
       var id = 0;
       try { id = Number(mp.getIdFromDesc(String(row[0]))) || 0; }
-      catch (e2) { id = 0; firstWhy = firstWhy || String((e2 && e2.message) || e2); }
-      if (!id) { unplaced++; continue; }
-      (FIGHTERS[room] = FIGHTERS[room] || []).push(id);
-      FIGHTER_PLACE[id] = ROOM_PLACE[room];
-    }
+      catch (e2) { firstWhy = firstWhy || String((e2 && e2.message) || e2); }
+      if (!id) { unplaced++; return; }
+      (out.inRoom[room] = out.inRoom[room] || []).push(id);
+      out.place[id] = ROOM_PLACE[room];
+    });
     if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
-  })();
+    return fighters = out;
+  }
 
   /* True while anything that fights is on its feet in the place's rooms. */
   function anyStanding(place, downNow) {
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
-      var ids = FIGHTERS[room] || [];
+      var ids = catalogue().inRoom[room] || [];
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i], state = null;
         if (id === downNow) { continue; }
@@ -550,7 +567,7 @@
   function onDeath(actorId) {
     if (!actorId || !readable) { return ''; }
     // Only a catalogue fighter of a legend place clears it; a person never is one.
-    var place = FIGHTER_PLACE[actorId];
+    var place = catalogue().place[actorId];
     // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
     if (!place || !isOpen(place)) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
@@ -677,7 +694,7 @@
   }
 
   g.__thornswoodLegends = {
-    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf,
+    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, fillSlots: fillSlots,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },

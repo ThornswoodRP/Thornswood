@@ -46,9 +46,8 @@
     K.show(
       list(o.toHold).map(function (t) {
         return K.sheet(String(t.role || t.office), t.by ? 'held by ' + t.by + ', another of your characters' : 'held by none of your characters yet', [
-          el('div', 'desc', 'An office is one character\u2019s. Hold it here and it is this one\u2019s.'),
           K.line(K.press('Hold it here', function () {
-            K.ask('Hold ' + t.role + ' with this character?', t.by ? t.by + ' gives it up.' : 'Your other characters stay ordinary.', 'Hold it here', function () {
+            K.ask('Hold ' + t.role + ' with this character?', t.by ? t.by + ' gives it up.' : '', 'Hold it here', function () {
               K.officeSay('/office hold ' + t.office + ' ' + t.hold);
             });
           }, 'primary'))]);

@@ -109,7 +109,7 @@ compiled in with it are other people's, each under its own section below. Of
 the resources `launcher\app\Thornswood.csproj` embeds in the launcher,
 everything is Thornswood's own: `logo.png`, `logo-192.png`, `logo-dev.png`,
 `launcher-banner.jpg`, `launcher-banner.webp` (the full Play backdrop,
-an animated WebP made from `site/public/banner.mp4`), `app.ico`,
+as a still and as an animated WebP), `app.ico`,
 `app-dev.ico`, `Thornswood.ini`, `client-build.json`, `words-build.json`, the
 record of the files the voice as words engine is downloaded as ("The voice as
 words engine, downloaded by the launcher", below), `skyrim-files.json`, the list of
@@ -120,10 +120,11 @@ build shows in place of `logo.png` (Art.cs) and `app-dev.ico` is the icon its
 shortcuts carry in place of `app.ico` (Icons.cs); both are drawn for
 Thornswood, the same as the two they stand in for. The install window
 (`launcher\app\InstallWindow.cs`, #4824) is the launcher's own, with its
-emblem. Djinn made the emblems, the icons, the header strip and
-its video for Thornswood, and the rest of Thornswood's art too (the site's
-pictures, the main menu backdrop's picture, the start screen's scrolls and
-the Discord pictures), under the contributor terms in `LICENSE` (Patrick,
+emblem. [@zahara_savanna](https://www.instagram.com/zahara_savanna/),
+Thornswood's Lead Content Creator, drew the logo and the
+three banners (`launcher\art`, #10483), and `scripts\dev\Build-Logo.py` makes
+the emblems, the icons, the backdrops and the Discord pictures from them.
+Djinn made the rest of Thornswood's art, under the contributor terms in `LICENSE` (Patrick,
 15 Oct 2026, #2177). `records\asset-provenance.json` has each file.
 
 ## .NET, Avalonia, SkiaSharp and Velopack, inside the launcher
@@ -455,10 +456,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `f6ba44d8` (in full, `f6ba44d8c3b2d2a67bc61afa72348d5d6b7c081c`). That
+commit `655f48cd` (in full, `655f48cd58159e892505cecac7ff7d057852a572`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...f6ba44d8.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...655f48cd.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -737,7 +738,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,681,151 bytes, from commit
-`f6ba44d8`, the commit the client record names.
+`655f48cd`, the commit the client record names.
 Its build.js is 2,449,706
 bytes, sha256
 `4da90ec689e008613cbf6822404ab44d10d76fca4acabdb30843f32058453c2c`, and every
@@ -1625,15 +1626,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `f6ba44d8c3b2d2a67bc61afa72348d5d6b7c081c` on the public fork. The
+  name `655f48cd58159e892505cecac7ff7d057852a572` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...f6ba44d8. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...655f48cd. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `a868d18f4a64a77c2703fdedc273a6dd7cba273abed80fcf8da9d7b8b5bcbbaa`, built
-  2026-12-27T20:19:27Z. This is the recorded next release, not a deployment
+  is `fad5f5fa3f598e2bdf5f7e167cdc45839ee24e3a6b7bf98b037c495436ad0374`, built
+  2026-12-28T09:25:49Z. This is the recorded next release, not a deployment
   claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1711,7 +1712,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/f6ba44d8c3b2d2a67bc61afa72348d5d6b7c081c
+https://github.com/ThornswoodRP/skymp/tree/655f48cd58159e892505cecac7ff7d057852a572
 
 For the engine Main runs until then:
 

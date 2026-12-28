@@ -55,6 +55,8 @@
       they went in; failing that, the capital of the hold the cell is in
       (holdOfCell and DATA.capitals, the same answer the death respawn
       reads); failing that, Whiterun's, the death respawn's own fallback.
+  A town a world event holds is left out (heldTown, #10494), so nobody is put
+  among its occupiers.
 
   Nothing here is kept on disk. A restart forgets the trail and the 5 minutes,
   which only ever lets somebody use it sooner, once.
@@ -344,16 +346,20 @@
 
   function nearestTemple(spot) {
     var best = null, bestD = Infinity;
+    // No spot, or none on its map: the fallback, or the nearest to it while
+    // its town is held.
+    var home = templeByKey(FALLBACK);
+    if (!spot && heldTown(FALLBACK)) { spot = { frame: home.frame, x: home.door[0], y: home.door[1] }; }
     if (spot) {
       for (var i = 0; i < TEMPLES.length; i++) {
         var t = TEMPLES[i];
-        if (t.frame !== spot.frame) { continue; }
+        if (t.frame !== spot.frame || heldTown(t.key)) { continue; }
         var dx = t.door[0] - spot.x, dy = t.door[1] - spot.y;
         var d = dx * dx + dy * dy;
         if (d < bestD) { bestD = d; best = t; }
       }
     }
-    return best || templeByKey(FALLBACK);
+    return best || home;
   }
 
   // ------------------------------------------------------------- record --

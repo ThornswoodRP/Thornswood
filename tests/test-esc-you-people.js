@@ -120,13 +120,13 @@ function yes(what, ok, saw) {
 
   const inbox = m.reader(() => m.doc.querySelector('.menu-inbox-box'));
   const handed = (open) => {
-    const c = require('./fixtures/esc-character')(Date.now());
+    const c = Object.assign(require('./fixtures/esc-character')(Date.now()), { contracts: null, property: [] });
     c.party.letters = { list: [{ id: 'rift:3:9', from: 'Selene Varo', by: 'Ulf', at: Date.now(), parcel: '2 leather' }, { id: 'rift:2:5', from: 'Maven', by: '', at: Date.now(), parcel: '' }], open: open };
     m.feed(c);
   };
   handed(null);
   m.open('inbox');
-  yes('C  the inbox lists the letters somebody was handed, under the requests', has(inbox.text(), ['Requests', 'LettersSelene VaroToday', 'brought by Ulf', 'with 2 leather', 'MavenToday']), inbox.text());
+  yes('C  the inbox lists the letters somebody was handed, under the requests', has(inbox.text(), ['Requests', 'A letter from Selene Varo', 'brought by Ulf \u00b7 with 2 leather', 'A letter from Maven', 'Today']), inbox.text());
   inbox.press('Read');
   yes('C  Read asks for the words of that one', last() === '/board letter rift:3:9', last());
   handed({ id: 'rift:3:9', text: 'Meet me at the docks.' });
@@ -138,19 +138,27 @@ function yes(what, ok, saw) {
   inbox.press('Press again to delete');
   yes('C  and then says which', last() === '/board forget rift:3:9', last());
 
+  m.feed(require('./fixtures/esc-character')(Date.now()));
+  yes('C  what is about to be lost and what waits for a name are lines of their own', has(inbox.text(), ['Honeyside lapses in', 'unless you go in', 'Contract no. 4 from Torvald Grey-Mane waits for your name']), inbox.text());
+  inbox.press('Claims');
+  yes('C  and the button opens the page it is settled on', m.text().indexOf('Keep up') >= 0, m.text());
+  m.open('inbox');
+
   // A notice the server left (Patrick, 23 Dec: the settled starting points) waits in the inbox until read.
   {
-    const c = require('./fixtures/esc-character')(Date.now());
+    const c = Object.assign(require('./fixtures/esc-character')(Date.now()), { contracts: null, property: [] });
     c.party.letters = { list: [], open: null };
     c.notices = [{ id: 'starting-points', at: Date.now(), title: 'Your skill points', text: 'You have 5 skill points to spend on the Skill tree: Esc, then You, then Skill tree.' }];
     m.feed(c);
     const badge = m.doc.querySelector('.menu-badge');
     yes('C  an unread notice counts on the inbox button beside the two requests', !!badge && badge.textContent === '3', badge && badge.textContent);
-    yes('C  and shows in the inbox with its words', has(inbox.text(), ['Notices', 'Your skill points', 'You have 5 skill points to spend']), inbox.text());
+    yes('C  and shows in the inbox with its words', has(inbox.text(), ['Your skill points', 'You have 5 skill points to spend']), inbox.text());
     inbox.press('Mark read');
     yes('C  Mark read tells the server which', last() === '/pick notice starting-points', last());
+    inbox.press('Mark all read');
+    yes('C  and Mark all read says all of them', last() === '/pick notice all', last());
     c.notices = []; m.feed(c);
-    yes('C  and once read it is gone', !/Notices/.test(inbox.text()) && badge.textContent === '2', inbox.text() + ' ' + badge.textContent);
+    yes('C  and once read it is gone', !/Your skill points|Mark all read/.test(inbox.text()) && badge.textContent === '2', inbox.text() + ' ' + badge.textContent);
   }
   m.show('skill-tree', { fishingLevel: 2, unlocks: [
     { id: 'fisher_1', name: 'Apprentice Angler', lets: 'Fish at a fishing spot', cost: 1, owned: true, given: true, available: true, needs: [], reason: '', blocked: '' },

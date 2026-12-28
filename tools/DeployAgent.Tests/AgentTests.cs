@@ -49,8 +49,6 @@ sealed class FakeGitHub : HttpMessageHandler
     public byte[]? AnyRecord = AgentTests.DefaultRecord;
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
-    public readonly Dictionary<string, Dictionary<string, string>> OrderFiles = new();
-    public readonly List<string> OrderReads = new();
     public readonly List<string> Compared = new();
     /// <summary>The commit a compare says the two stand on.</summary>
     public string? MergeBase { get; set; }
@@ -253,14 +251,6 @@ sealed class FakeGitHub : HttpMessageHandler
                     return Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
                 Downloaded.Add(Names[aid]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[aid]) };
-            }
-            if (p == "/repos/O/R/contents/records" && r.Method == HttpMethod.Get)
-            {
-                var revision = q["ref"]!;
-                OrderReads.Add(revision);
-                return OrderFiles.TryGetValue(revision, out var records)
-                    ? Json(HttpStatusCode.OK, JsonSerializer.Serialize(records.Select(f => new { path = f.Key, sha = f.Value, type = "file" })))
-                    : Json(HttpStatusCode.NotFound, "{}");
             }
             const string cn = "/repos/O/R/contents/";
             if (r.Method == HttpMethod.Get && p.StartsWith(cn))
@@ -1942,43 +1932,33 @@ public sealed partial class AgentTests : IDisposable
         Assert.False(File.Exists(state2));
     }
 
-    // ---- after a dev Deployment: the load order and the parity check -------------
+    // ---- after a dev Deployment: the parity check ---------------------------------
 
-    const string Before = "fedcba9876543210fedcba9876543210fedcba98";
     const string Review1 = "REVIEW  firewall Thornswood Dev UDP: expected allow 7787, found missing";
     const string Review2 = "REVIEW  service Thornswood Voice: expected running on 10.1.2.3, found stopped";
 
-    (Agent a, FakeGitHub gh, FakeServer s, Config cfg, FakeGate gate) MakeAfter(string? movedTo)
+    (Agent a, FakeGitHub gh, FakeServer s, FakeGate gate) MakeAfter()
     {
-        var (a, gh, s, _, cfg) = Make();
+        var (a, gh, s, _, _) = Make();
         var gate = new FakeGate();
         a.Gate = gate;
         a.IssuesGh = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("issues"), new HttpClient(gh));
-        if (movedTo != null)
-        {
-            Directory.CreateDirectory(Path.Combine(cfg.Home, "state"));
-            File.WriteAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json"), $"{{\"Commit\":\"{movedTo}\",\"Moved\":\"then\"}}");
-        }
         GamemodeRelease(gh, "build-1", "// new gamemode\n");
-        return (a, gh, s, cfg, gate);
+        return (a, gh, s, gate);
     }
 
-    static string MovedTo(Config cfg) =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json")))!["Commit"]!.GetValue<string>();
-
+    // The order and every plugin go in with the Release (#9605), so the gate
+    // is asked for the parity check and nothing else.
     [Fact]
-    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndListsEveryParityRowOnOneIssue()
+    public async Task ADevDeploymentAsksTheGateOnlyForTheParityCheckAndListsEveryRowOnOneIssue()
     {
-        var (a, gh, s, cfg, gate) = MakeAfter(null);
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
+        var (a, gh, s, gate) = MakeAfter();
         gate.Answers["Check-ProdParity"] = new GateRun(0, ["main at " + Commit, Review1, Review2, "40 rows, 2 to review"]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        Assert.EndsWith("load order moved", (string)gh.Last(id)!["description"]!);
-        Assert.Equal([Agent.LoadOrderLineAt(Commit), "Check-ProdParity"], gate.Asked);
+        Assert.Equal(["Check-ProdParity"], gate.Asked);
         Assert.Empty(gh.Compared);
-        Assert.Equal(Commit, MovedTo(cfg));
         var filed = Assert.Single(gh.Issues);
         Assert.Equal(Agent.ParityTitle, (string)filed["title"]!);
         var text = (string)filed["body"]!;
@@ -1993,7 +1973,7 @@ public sealed partial class AgentTests : IDisposable
     [Fact]
     public async Task TheParityIssueFollowsTheRowsAndClosesWithItsOutputWhenNoneIsLeft()
     {
-        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        var (a, gh, s, gate) = MakeAfter();
         // Another parity issue is not this one's to touch.
         gh.Issues.Add(new JsonObject { ["number"] = 7, ["title"] = "Parity: something a person filed", ["body"] = "x", ["state"] = "open", ["labels"] = new JsonArray("parity") });
         async Task<string> Deploy(params string[] rows)
@@ -2026,105 +2006,9 @@ public sealed partial class AgentTests : IDisposable
     }
 
     [Fact]
-    public async Task ADeploymentThatChangesNothingTheOrderIsMadeFromLeavesItAlone()
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        // Our own plugins are the Release's (#6175), not the order's.
-        gh.Changed = ["game/gamemode.js", "docs/GAMEMODE.md", "game/content/Thornswood-Content.esp", "game/data/last-plugin.recipe"];
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,success");
-        Assert.Equal([Before + "..." + Commit], gh.Compared);
-        Assert.Equal(["Check-ProdParity"], gate.Asked);
-        Assert.Equal(Commit, MovedTo(cfg));
-        Assert.Empty(gh.Issues);
-    }
-
-    [Theory]
-    [InlineData("same", false)]
-    [InlineData("changed", true)]
-    [InlineData("missing", true)]
-    [InlineData("unreadable", true)]
-    public async Task AFullComparePageChecksTheFourOrderFilesBeforeTakingTheGate(string scenario, bool move)
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = Enumerable.Range(0, 300).Select(i => $"docs/{i}.md").ToList();
-        gh.OrderFiles[Before] = Agent.LoadOrderPaths.ToDictionary(f => f, _ => Before);
-        gh.OrderFiles[Commit] = new(gh.OrderFiles[Before]);
-        gh.OrderFiles[Commit]["records/other.json"] = Commit;
-        if (scenario == "changed") gh.OrderFiles[Commit]["records/load-order.json"] = Commit;
-        if (scenario == "missing") gh.OrderFiles[Commit].Remove("records/collection-dropped.json");
-        if (scenario == "unreadable") gh.OrderFiles.Remove(Commit);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,success");
-        Assert.Equal([Before, Commit], gh.OrderReads);
-        Assert.Equal(move, gate.Asked.Contains(Agent.LoadOrderLineAt(Commit)));
-        Assert.Equal(Commit, MovedTo(cfg));
-    }
-
-    [Theory]
-    [InlineData("records/collection-plugins.json")]
-    [InlineData("records/load-order.json")]
-    [InlineData("records/collection.json")]
-    [InlineData(null)]
-    public async Task ARecordChangeMovesTheOrderAndAMoveThatFailsFailsTheDeploymentAndIsTriedByTheNext(string? changed)
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = changed == null ? null : ["game/gamemode.js", changed];
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(1, ["main at " + Commit, "the store is not whole and Nexus did not answer"]);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,failure");
-        Assert.Contains("the plugins are not", (string)gh.Last(id)!["description"]!);
-        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-        Assert.StartsWith("the plugins are not in", (string)gh.Last(id)!["description"]!);
-        Assert.Equal([Agent.LoadOrderLineAt(Commit)], gate.Asked);
-        // Not moved, so the next Deployment compares from the last move again.
-        Assert.Equal(Before, MovedTo(cfg));
-    }
-
-    [Fact]
-    public void TheLoadOrderStepSendsOnlyTheOrderFromTheDeploymentsCommit()
-    {
-        // #6166: the step ran main as it was and sent main's gamemode and
-        // committed tables over the Release's. It now names the order only,
-        // and the commit it must be.
-        Assert.Contains(" -OrderOnly", Agent.LoadOrderLine);
-        Assert.Equal(Agent.LoadOrderLine + " -At " + Commit, Agent.LoadOrderLineAt(Commit));
-    }
-
-    [Fact]
-    public async Task WhenTheGateRanMainPastTheReleaseTheOrderIsKeptAsTheReleasesCommit()
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = ["records/collection-plugins.json"];
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["main at " + Before.Replace('f', 'e'), "the dev server runs the new order"]);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,success");
-        Assert.Equal(Commit, MovedTo(cfg));
-        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-    }
-
-    [Fact]
-    public async Task WhenMainMovedTheOrderPastTheReleaseNothingIsMovedAndTheNextDeploymentMovesIt()
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = ["records/collection-plugins.json"];
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(3, ["NOT THIS COMMIT'S ORDER: main's records/collection-plugins.json is not 0123456's"]);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,failure");
-        Assert.StartsWith("the plugins are not this Release's", (string)gh.Last(id)!["description"]!);
-        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-        Assert.Equal(Before, MovedTo(cfg));
-    }
-
-    [Fact]
     public async Task ParityRowsThatCannotBeFiledLeaveTheDeploymentASuccess()
     {
-        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        var (a, gh, s, gate) = MakeAfter();
         gh.IssueAnswer = HttpStatusCode.Forbidden;
         gate.Answers["Check-ProdParity"] = new GateRun(0, [Review1]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
@@ -2138,7 +2022,7 @@ public sealed partial class AgentTests : IDisposable
     [Fact]
     public async Task AParityCheckThatFailsFilesNothing()
     {
-        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        var (a, gh, s, gate) = MakeAfter();
         gate.Answers["Check-ProdParity"] = new GateRun(1, ["collecting from the VPS failed; nothing compared", Review1]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);

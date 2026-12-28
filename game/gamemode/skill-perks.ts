@@ -562,25 +562,73 @@
     var id = Number(spellId) || 0;
     if (!by || !id || !personOf(by)) { return 1; }
     if (takesHealth(id)) { castHurts(by, id); return 1; }
-    if (!heldOf(by, now()).overcharge || !holdsLonger(id)) { return 1; }
+    if (!holdsLonger(id)) { return 1; }
+    var school = lengthOf(by, id);
+    if (!heldOf(by, now()).overcharge) { return school; }
     var longer = PERKS.overcharge.longer;
+    /* What the caster's machine gave it is its school's length, times
+       Overcharge's when it counted this the fifth (setCastDurationSchool and
+       setCastDurationEvery multiply). It asked for Overcharge when it gave
+       more than halfway from the one to the other: the two are the only
+       answers it can give, and a float sent over the wire is never exactly
+       the product worked out here. */
+    var askedLonger = Number(asked) > school * (1 + longer) / 2;
     var n = (ST.holding[by] || 0) + 1;
     if (n >= PERKS.overcharge.inEvery) {
-      if (Number(asked) === longer) {
+      if (askedLonger) {
         ST.holding[by] = 0;
         fired(by, 'overcharge', '(' + hex(id) + ' holds ' + longer + ' times as long)');
         tell(by, 'Overcharge: that spell holds twice as long.');
-        return longer;
+        return longer * school;
       }
       ST.holding[by] = n - 1;
-      return 1;
+      return school;
     }
-    if (Number(asked) > 1) {
+    if (askedLonger) {
       plog('Overcharge: the cast of', hex(id), 'by', hex(by), 'asked for', asked, 'times as long at',
            n, 'of', PERKS.overcharge.inEvery + ', so it holds its own time for everybody else');
     }
     ST.holding[by] = n;
-    return 1;
+    return school;
+  }
+
+  /*
+    A SPELL'S SCHOOL (#9823), the way the engine fork's
+    CastDurationsGame::School reads it on the caster's machine: the one skill
+    every effect of the spell is of, MGEF DATA at 0x0C, as its actor value
+    (18 is Alteration). Effects of different skills, or of none, are no
+    school, so both sides give such a spell nothing more.
+  */
+  var schoolCache = {};
+  function schoolOf(id) {
+    if (!id) { return 0; }
+    if (has(schoolCache, id)) { return schoolCache[id]; }
+    var r = lookup(id);
+    var school = 0;
+    var fields = (r && r.record && r.record.fields) || [];
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (!f || String(f.type) !== 'EFID') { continue; }
+      var data = fieldOf(lookup(globalOf(r, u32(f.data, 0))), 'DATA');
+      var skill = u32(data, 0x0c);
+      if (!skill || skill === 0xffffffff || (school && school !== skill)) { school = 0; break; }
+      school = skill;
+    }
+    schoolCache[id] = school;
+    return school;
+  }
+
+  /*
+    How many times its usual time a cast that holds by this character holds
+    for its school (#9823): a point in Alteration is a twentieth more of an
+    Alteration spell's time (progression's spellLengthOf). The front plugin
+    gives the caster's own machine the same number (setCastDurationSchool).
+  */
+  var ALTERATION = 18;
+  function lengthOf(by, id) {
+    if (schoolOf(id) !== ALTERATION || !P.spellLengthOf) { return 1; }
+    var n = Number(P.spellLengthOf(stateOf(by))) || 1;
+    return n > 0 ? n : 1;
   }
 
   /*
@@ -1024,7 +1072,7 @@
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects, armourOf: armourOf,
-    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, state: ST
+    lethalExtra: lethalExtra, readyAt: readyAt, fired: fired, cast: cast, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
@@ -1045,5 +1093,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   // A summoning cast makes its creature on the server (summons.ts, #9538).
   var sm = globalThis.__thornswoodSummons;
   if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
+  // Alter Body and Gonar's Greed are the server's (#10549).
+  try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
+  try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
 });
 

@@ -6,9 +6,10 @@
 // #5187, #5801: the site writes its own News page. Until 11 Nov 2026 it read
 // the main feed's news file, which only a Ship writes, and releases stopped
 // going through a Ship on 2 Nov, so the page stayed on that day's Ship while
-// main moved on. Now the page is the notes of the build Releases at or before
-// the one main runs (the Release of main's setup program), read the way the
-// launcher's News tab reads them (launcher\app\ReleaseNews.cs).
+// main moved on. Since #10489 the page is the note of each Main update
+// (main-news-1.3.<n>, New-MainNews.ps1), and below the first of them the notes
+// of the build Releases from before, read the way the launcher's News tab
+// reads them (launcher\app\ReleaseNews.cs).
 //
 // The "news from the Release" block is lifted out of the site by its markers
 // and run against a temp folder standing in for the site's data, with the
@@ -16,7 +17,11 @@
 //   - a Release's body is a note as NoteOf reads it: first line the title,
 //     "- " lines the details, other lines the text; empty or the old
 //     nothing line is the quiet note;
-//   - only published "Release <tag>" build Releases at or before main's go,
+//   - its lines are in groups under their headings, and what only staff have
+//     is left out;
+//   - one entry for each Main update, each found by the build the one before
+//     it names, a hotfix's and one after it too, and no build it brought;
+//   - below them only published "Release <tag>" build Releases at or before main's go,
 //     newest first by build number, date tags before 1.3.x, at most twelve;
 //   - the launcher number is main's: main-build-1.3.20 is 1.3.20, and a date
 //     tag reads as its date number;
@@ -118,17 +123,29 @@ async function main() {
   news = t.api.newsOf(list, 'build-1.3.26');
   yes('a quiet Release is on the page as the quiet note: every release is news', news[0].title === 'Clearer install guide on the site' &&
       news[1].title === t.api.NEWS_QUIET);
-  // A hotfix (#9810) is the build main ran plus one fix, beside main's own.
-  const hot = list.concat([rel('build-1.3.27', 'The wolf is back', '2026-11-12T00:00:00Z', 'Hotfix build-1.3.27 on build-1.3.20'),
-    rel('build-1.3.29', 'The door opens', '2026-11-12T01:00:00Z', 'Hotfix build-1.3.29 on build-1.3.27'),
-    rel('build-1.3.28', 'A later build', '2026-11-12T00:30:00Z')]);
-  yes('while main is on a hotfix, its note is first and the build it stands on follows, none numbered between',
-      JSON.stringify(t.api.newsOf(hot, 'build-1.3.27').map((x) => x.title).slice(0, 3)) === JSON.stringify(['The wolf is back',
-        'The launcher knows which collection revision the server runs', 'Ten']));
-  yes('a hotfix on a hotfix has both notes', JSON.stringify(t.api.newsOf(hot, 'build-1.3.29').map((x) => x.title).slice(0, 3)) ===
-      JSON.stringify(['The door opens', 'The wolf is back', 'The launcher knows which collection revision the server runs']));
-  yes('the next build of main\'s own lists main\'s builds alone', JSON.stringify(t.api.newsOf(hot, 'build-1.3.28').map((x) => x.title).slice(0, 2)) ===
-      JSON.stringify(['A later build', 'Clearer install guide on the site']));
+  // ---- 2b. one entry for each Main update (#10489) -----------------------
+  const update = (n, after, body, at) => rel('main-news-1.3.' + n, body, at, 'Main build-1.3.' + n + ' after build-1.3.' + after);
+  const titles = (l, on) => t.api.newsOf(l, on).map((x) => x.title).join('|');
+  const old = 'The launcher knows which collection revision the server runs|Ten|Front page stays still|Sharper eyes|The character choice';
+  const updates = list.concat([rel('build-1.3.30', 'A build of the second update', '2026-11-13T00:00:00Z'),
+    rel('build-1.3.40', 'On dev only', '2026-11-15T00:00:00Z'),
+    update(26, 20, 'Launcher, trade and magic\n### Trade\n- A stall keeps its price.\n### Launcher\n- One.\n- Two.\n### Staff only\n- Staff can fly.\n- ![Staff](https://thornswood.net/news-staff.png)', '2026-11-12T01:00:00Z'),
+    rel('build-1.3.27', 'The wolf is back', '2026-11-12T00:00:00Z', 'Hotfix build-1.3.27 on build-1.3.26'),
+    update(27, 26, 'The wolf is back\n### Creatures\n- It howls.', '2026-11-12T02:00:00Z'),
+    update(30, 27, 'Various bug fixes and improvements\n### Staff only\n- Staff see more.', '2026-11-14T00:00:00Z')]);
+  yes('one entry for each Main update, a hotfix and the one after it too, then the builds from before the first note',
+      titles(updates, 'build-1.3.30') === t.api.NEWS_QUIET + '|The wolf is back|Launcher, trade and magic|' + old);
+  yes('  with none of the builds they brought and nothing of dev\'s', !/Clearer install|second update|On dev/.test(titles(updates, 'build-1.3.30')));
+  yes('  dated the day it reached Main', t.api.newsOf(updates, 'build-1.3.30')[2].date === '11-11-2026 6:00 PM');
+  yes('while an update\'s note is not written yet the page starts at the newest there is',
+      titles(updates.filter((r) => r.tag !== 'main-news-1.3.30'), 'build-1.3.30') === 'The wolf is back|Launcher, trade and magic|' + old);
+  yes('Main put back on an earlier build shows that update and before', titles(updates, 'build-1.3.26') === 'Launcher, trade and magic|' + old);
+  yes('updates that name each other end', t.api.newsOf([update(26, 27, 'A', ''), update(27, 26, 'B', '')], 'build-1.3.26').length === 2);
+  const grouped = t.api.newsOf(updates, 'build-1.3.26')[0];
+  yes('a note\'s lines are in groups under their headings', JSON.stringify(grouped.groups) ===
+      JSON.stringify([{ area: 'Trade', details: ['A stall keeps its price.'] }, { area: 'Launcher', details: ['One.', 'Two.'] }]));
+  yes('  what only staff have is not on the page, its picture neither', !/fly|Staff/.test(JSON.stringify(grouped)) && !grouped.images);
+  yes('  and one area alone needs no heading', !t.api.newsOf(updates, 'build-1.3.27')[0].groups);
   const many = Array.from({ length: 20 }, (_, i) => rel('build-1.3.' + i, 'Note ' + i, '2026-11-10T00:00:00Z'));
   news = t.api.newsOf(many, 'build-1.3.19');
   yes('at most twelve, the newest', t.api.NEWS_KEEP === 12 && news.length === 12 && news[0].title === 'Note 19' && news[11].title === 'Note 8');

@@ -10,8 +10,9 @@
   WHAT IT DOES. Since defaults to the newest release/dev/* tag. It asks GitHub
   for the commits between Since and Until on main, takes each squash merge's
   pull request number from the "(#N)" its subject ends with, reads that pull
-  request's body, and joins the notes in merge order with PrNote.Join
-  (tools\ReleaseNotes\NoteRules.cs). The joined note is checked with the same rules Ship.ps1
+  request's body, and joins the notes with PrNote.Join
+  (tools\ReleaseNotes\NoteRules.cs): each line once, under the heading of its
+  "News area:", and a title that names the areas (#10489). The joined note is checked with the same rules Ship.ps1
   holds a note to before it is printed or written to OutFile.
 
   WHAT IT SAYS. Exit 0: the note is printed (and written to OutFile), ready
@@ -25,7 +26,7 @@
   MAIN SERVER CHANGES. A pull request that changed only what goes live on the
   merge, the Discord bot and the site (main-server-paths.json beside this),
   is not in the build: its note is left out here, and the bot posts it in
-  #news as a Main Server change (Patrick, 12 Nov 2026). Its files are read
+  #updates as a Main Server change, once a day (Patrick, 12 Nov 2026). Its files are read
   from GitHub.
 
   PullsFile (for tests\test-pr-release-note.ps1) reads the pull requests from
@@ -127,15 +128,18 @@ try {
 
 $missing = @()
 $bodies = @()
+$changed = New-Object System.Collections.Generic.List[string[]]
 foreach ($p in $pulls) {
     $n = [Thornswood.ReleaseNotes.PrNote]::Read([string]$p.body)
     $label = "#$($p.number) $($p.title)"
     if ($p.author -eq 'dependabot[bot]') { Write-Host "  none (Dependabot): $label"; continue }
     if (-not $n.Found) { $missing += $label; continue }
     if ($n.None) { Write-Host "  none: $label"; continue }
-    if (Test-MainServerChange (Get-PullFiles $p)) { Write-Host "  main server, posted in #news by the bot: $label"; continue }
+    $its = [string[]]@(Get-PullFiles $p)
+    if (Test-MainServerChange $its) { Write-Host "  main server, posted in #news by the bot: $label"; continue }
     Write-Host "  note: $label"
     $bodies += [string]$p.body
+    $changed.Add($its)
 }
 
 if ($missing.Count) {
@@ -144,7 +148,7 @@ if ($missing.Count) {
     exit 2
 }
 
-$note = [Thornswood.ReleaseNotes.PrNote]::Join([string[]]$bodies)
+$note = [Thornswood.ReleaseNotes.PrNote]::Join([string[]]$bodies, $changed)
 if (-not $note) { Write-Host 'NONE  every change since says none or is a Main Server change: nothing in the build people would notice.'; exit 3 }
 
 $problems = @([Thornswood.ReleaseNotes.NoteRules]::AllProblems($note))
