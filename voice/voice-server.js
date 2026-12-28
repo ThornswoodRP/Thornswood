@@ -3118,7 +3118,11 @@ if (TURN_MODE === 'MISCONFIGURED') {
 
 // The public STUN that has always been here. Kept as the floor so that a box
 // with nothing configured behaves exactly as it does today.
-const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
+// THORNSWOOD_STUN_URL names other STUN servers instead, comma separated
+// (#10572): a harness names its own on 127.0.0.1, so a launcher it runs asks
+// no server outside this machine for its address.
+const STUN_URLS = String(process.env.THORNSWOOD_STUN_URL || '').split(',').map((s) => s.trim()).filter(Boolean);
+const STUN = (STUN_URLS.length ? STUN_URLS : ['stun:stun.l.google.com:19302']).map((u) => ({ urls: u }));
 
 function iceServers() {
   const list = STUN.slice();

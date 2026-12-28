@@ -243,11 +243,26 @@
     return out;
   }
 
-  /* What people call the place: the building's name, read out of its cell. */
-  function placeName(building) {
-    var table = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
-    var name = Object.prototype.hasOwnProperty.call(table, building) ? String(table[building] || '') : '';
-    return name || 'This place';
+  /*
+    What people call the place: the building's name, read out of its cell, or
+    where the game gives the cell none, what the roster block calls it, less
+    its hold. A room is asked for in any case: the tier tables keep it in
+    small letters, and the engine finds a plugin only by its name as written,
+    so it is asked with the door table's own spelling. Asked with the small
+    letters, 107 of 150 dungeons had no name on the staff's page.
+  */
+  var namesByRoom = null;
+  function nameOf(room) {
+    if (!namesByRoom) {
+      namesByRoom = {};
+      var names = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {}, doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
+      Object.keys(names).forEach(function (b) { namesByRoom[lower(b)] = String(names[b] || ''); });
+      Object.keys(doors).forEach(function (d) {
+        var b = String(doors[d]), said = g.__thornswoodPlaceName;
+        if (!namesByRoom[lower(b)] && tierOfCell(b) && said) namesByRoom[lower(b)] = String(said(b) || '').replace(/, [^,]+$/, '');
+      });
+    }
+    return namesByRoom[lower(room)] || '';
   }
 
   function listed(words) {
@@ -367,6 +382,12 @@
     return 'Only the people of ' + eitherWords(names) + ' go in: whichever clears it takes it as its base.';
   }
   var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
+  /* A Legend that rests between two clears (#9577): shut, and when it opens. */
+  function restingLine(legend) {
+    var hours = Math.max(1, Math.ceil((legend.until - Date.now()) / 3600000));
+    return 'It was cleared on the ' + legend.date + ' and is shut while it fills again, for about ' +
+      hours + (hours === 1 ? ' hour' : ' hours') + ' more. It can be cleared ' + legend.left + '.';
+  }
   /* The Legend a door asked at leads into: its table place, or its room's. */
   function sealedName(ask) {
     var way = wayInOf(ask.desc);
@@ -380,17 +401,22 @@
 
   /*
     A LEGEND'S STANDING (#8112, legends.ts), for a tier 5 at this door: a
-    place that waits in the line is sealed and lets nobody in; a cleared one
+    place that waits in the line is sealed and lets nobody in; one that rests
+    between two clears lets nobody in until it has filled (#9577); a cleared one
     is entered as before and says it was cleared; a faction's Legend lets in
     only its factions' people (#8110). Changes the view in place.
   */
   function standingOn(out, legend) {
     if (!legend) return;
-    if (legend.state === 'cleared' || legend.state === 'waiting') out.enemyKinds = '';
+    if (legend.state === 'cleared' || legend.state === 'waiting' || legend.state === 'resting') out.enemyKinds = '';
     if (legend.state === 'waiting') {
       out.access = SEALED;
       out.canEnter = false;
       out.status = 'This place is sealed';
+    } else if (legend.state === 'resting') {
+      out.access = restingLine(legend);
+      out.canEnter = false;
+      out.status = 'This place is resting';
     } else if (legend.state === 'cleared') {
       out.access = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
         (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
@@ -401,7 +427,10 @@
       out.status = 'This place is for its factions';
     } else if (legend.factions && legend.factions.length) {
       out.access = 'Whichever of ' + eitherWords(legend.factions) +
-        ' clears it takes it as its base.';
+        (legend.left ? ' clears it last takes it as its base.' : ' clears it takes it as its base.');
+    }
+    if (legend.state === 'open' && legend.left && out.canEnter) {
+      out.access = (out.access ? out.access + ' ' : '') + 'It can be cleared ' + legend.left + '.';
     }
   }
 
@@ -476,7 +505,7 @@
     }
     var selectedReason = refusal(tier);
     var out = {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier,
+      open: true, name: found ? String(found.place.name) : nameOf(building), tier: tier,
       offered: (member ? choices.filter(function (t) { return t === tier; }) : choices).map(function (t) {
         var reason = t === tier ? selectedReason : refusal(t);
         return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
@@ -552,7 +581,9 @@
     if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
-    if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
+    // So is a built one, when every tier it has is closed.
+    if (dungeonState && (dungeonState.copies ? dungeonState.offered.length > 0 && dungeonState.offered.every(function (t) { return coolingDown(dungeonState, t); })
+      : dungeonState.status === 'cooldown')) { return ''; }
     // A resting dungeon is a plain cave: its door opens as any door does (#9570).
     var resting = g.__thornswoodDungeonRest;
     if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
@@ -560,7 +591,7 @@
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
-    dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
+    dlog(Number(actorId).toString(16), 'asked at the door into', nameOf(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
 
@@ -627,7 +658,7 @@
     }
     var stuck = g.__thornswoodStuck;
     if (stuck && stuck.resetTrail) stuck.resetTrail(actorId);
-    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building), 'at tier', tier, '(' + room + ')');
+    dlog(Number(actorId).toString(16), 'went into', nameOf(ask.building), 'at tier', tier, '(' + room + ')');
     return { line: '', close: true };
   }
 
@@ -650,6 +681,7 @@
     if (tier === TOP_TIER && !at.engine) {
       var legend = legendOf(sealedName(ask), actorId);
       if (legend.state === 'waiting') return { line: SEALED, close: true };
+      if (legend.state === 'resting') return { line: restingLine(legend), close: true };
       if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
         return { line: factionOnly(legend.factions), close: true };
       }
@@ -666,7 +698,7 @@
     } finally {
       entering = null;
     }
-    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
+    dlog(Number(actorId).toString(16), 'went into', nameOf(ask.building));
     return { line: '', close: true };
   }
 
@@ -686,7 +718,7 @@
   function tellParty(party, went, leadAsk, toProfile) {
     var soc = g.__thornswoodSocial;
     var found = wayInOf(leadAsk.desc);
-    var name = found ? String(found.place.name) : placeName(leadAsk.building);
+    var name = found ? String(found.place.name) : nameOf(leadAsk.building);
     (party.members || []).forEach(function (pid) {
       var them = soc && soc.actorForProfile ? soc.actorForProfile(Number(pid)) : 0;
       if (!them || went.indexOf(them) >= 0) return;
@@ -807,7 +839,7 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };

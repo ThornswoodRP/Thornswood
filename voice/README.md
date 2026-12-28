@@ -243,6 +243,7 @@ key also leaves only STUN, logs one warning at startup, and reports
 | Setting | Default | What it controls |
 | --- | --- | --- |
 | `THORNSWOOD_TURN_TTL` | 3600 seconds | Lifetime of credentials generated with the shared key. |
+| `THORNSWOOD_STUN_URL` | `stun:stun.l.google.com:19302` | The STUN servers listed first, comma separated. The harnesses name their own on this machine. |
 
 `Install-Voice.ps1 -TurnUrl` sets the address. `test-turn-key.js` and
 `test-ice.js` cover the relay choices. `test-5519-turn-expiry.js` checks the

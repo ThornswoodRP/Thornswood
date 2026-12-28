@@ -959,14 +959,14 @@
         "## What changed\n\nA harness.\n\nRelease note: none\n",
         "release NOTE:   The forge shows the price before you pay  \r\n- The forge window lists each metal a piece takes.\r\n-  And a second line that is long.\r\nnot a detail"
       ],
-      "note": "The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much.\n- The forge window lists each metal a piece takes.\n-  And a second line that is long."
+      "note": "Changes to the game\n### Other\n- The forge window lists each metal a piece takes and how much.\n- The forge window lists each metal a piece takes.\n-  And a second line that is long."
     },
     {
       "bodies": [
         "<!--\nRelease note: none\n-->\nRelease note: Hunters can skin rabbits again\n- Skinning a rabbit gives its pelt and meat.",
         "## What changed\n\nThe forge reads its prices from the table.\n\nRelease note: The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much.\n\nRefs #4242"
       ],
-      "note": "Hunters can skin rabbits again\n- Skinning a rabbit gives its pelt and meat.\n- The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much."
+      "note": "Changes to the game\n### Other\n- Skinning a rabbit gives its pelt and meat.\n- The forge window lists each metal a piece takes and how much."
     },
     {
       "bodies": [
@@ -980,7 +980,7 @@
         "## What changed\n\nThe forge reads its prices from the table.\n\nRelease note: The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much.\n\nRefs #4242",
         "## What changed\n\nThe forge reads its prices from the table.\n\nRelease note: The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much.\n\nRefs #4242"
       ],
-      "note": "The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much."
+      "note": "The forge shows the price before you pay\n### Other\n- The forge window lists each metal a piece takes and how much."
     },
     {
       "bodies": [
@@ -989,7 +989,7 @@
         "## What changed\n\nThe forge reads its prices from the table.\n\nRelease note: The forge shows the price before you pay\n- The forge window lists each metal a piece takes and how much.\n\nRefs #4242",
         "release NOTE:   The forge shows the price before you pay  \r\n- The forge window lists each metal a piece takes.\r\n-  And a second line that is long.\r\nnot a detail"
       ],
-      "note": "The forge shows the price before you pay\n- The forge window lists each metal a piece takes.\n-  And a second line that is long.\n- Hunters can skin rabbits again\n- Skinning a rabbit gives its pelt and meat.\n- The forge window lists each metal a piece takes and how much."
+      "note": "Changes to the game\n### Other\n- The forge window lists each metal a piece takes.\n-  And a second line that is long.\n- Skinning a rabbit gives its pelt and meat.\n- The forge window lists each metal a piece takes and how much."
     }
   ]
 }

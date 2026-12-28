@@ -17,9 +17,11 @@
        somebody, a theme that does not fit, turning on before the walk or
        with somebody inside, the admin lines for a builder, and a failed
        write that changes nothing.
-    V  the walk: standing on each point and beside each chest checks it,
-       the proof is written, and the world's own enemies near a point are
-       listed to be switched off.
+    V  the walk: the builder's own game is asked about each point and chest
+       they come near, with the size of the monster that waits there; a
+       point with no room is left out and the panel says why; the proof is
+       written, and the world's own enemies near a point are listed to be
+       switched off (#10574).
     S  spawning: somebody coming in starts a run, the chests are emptied and
        marked, the server places the pool's creatures two a tick with the
        dungeon's tier and its markers, up to the alive cap.
@@ -31,13 +33,14 @@
        cooldown with nobody inside the run ends and the chests are emptied.
     T  the tier copies (#8100): a dungeon over a place of the tier table runs
        each tier in its own rooms, the copy's for a higher one, at once.
+    O  closed and opened by staff (#10484), and one they shut down.
     P  persistence: a restart reads the file back, a live enemy becomes a
        suspended one and its body is taken away, a dead one counts as
        defeated; a file that does not read turns the block off and is kept.
     E  the engine natives: used when the fork has them, stubbed otherwise.
     W  the wiring: build order, /dungeons in the command router and the
        chat words, the chest press before spoils, the front's overlay list,
-       cap and focus lines, the ui README, no custom packets.
+       cap and focus lines, the ui README, no custom packets but the walk's.
     U  the page: the panel and the zone title in game/ui/thornswood-dungeons.js.
 
     node game/tests/test-mechanics-dungeons.js
@@ -87,6 +90,9 @@ function rig(files, world, extra) {
   world = world || { props: {}, placed: 0 };
   extra = extra || {};
   const props = world.props;
+  // The builder's game: every challenge a walk sent it, answered at once with
+  // room for all, unless a check holds the answer back and gives its own.
+  const game = { asked: [], hold: false };
   const told = [], placed = [], destroyed = [], tiers = [], combat = [], rewards = [];
   const box = { console: { log: function () {} }, Math: Math, JSON: JSON, Date: Date, Map: Map, Set: Set };
   box.globalThis = box;
@@ -165,7 +171,18 @@ function rig(files, world, extra) {
     },
     destroyActor: (id) => { destroyed.push(id); delete props[id + ':type']; },
     setNpcDifficultyTier: (id, t) => tiers.push({ id, t }),
-    getNpcAIState: () => ({})
+    getNpcAIState: () => ({}),
+    getUserByActor: (id) => (id >>> 0) - 0xff000000 + 100,
+    getUserActor: (user) => 0xff000000 + user - 100,
+    isConnected: () => true,
+    sendCustomPacket: (user, json) => {
+      const c = JSON.parse(json);
+      game.asked.push({ user, c });
+      if (!game.hold) {
+        r.answer(c.probes.map((x) => x.kind === 'chest' ? { id: x.id, status: 'valid', reason: 'reachable_chest' }
+          : { id: x.id, status: 'valid', reason: 'checked', groundZ: x.pos[2] }));
+      }
+    }
   }, { without: ['getPersistenceCapabilities'].concat(extra.reward ? [] : ['configureDungeonReward'], extra.combat ? [] : ['setNpcCombatStats']) });
   if (extra.reward) { box.mp.configureDungeonReward = (id, cmd) => rewards.push({ id, cmd: JSON.parse(cmd) }); }
   if (extra.combat) { box.mp.setNpcCombatStats = (id, s) => combat.push({ id, s: JSON.parse(s) }); }
@@ -186,7 +203,14 @@ function rig(files, world, extra) {
   vm.createContext(box);
   vm.runInContext(BLOCK, box);
   const D = box.__thornswoodDungeons;
-  const r = { box, files, world, props, told, placed, destroyed, tiers, combat, rewards, D };
+  const r = { box, files, world, props, told, placed, destroyed, tiers, combat, rewards, D, game };
+  /* What dungeonValidationService sends back for the last challenge. */
+  r.answer = (results, more) => {
+    const last = game.asked[game.asked.length - 1];
+    const say = Object.assign({ token: last.c.token, results: results }, more || {});
+    const user = say.user || last.user; delete say.user;
+    box.__thornswoodCustomPackets.ownerPanelDungeonProbeResult(user, 'ownerPanelDungeonProbeResult', say);
+  };
   r.say = (pid, line) => D.command(line.split(/\s+/), ACTOR[pid], pid, box.__thornswoodToProfile);
   r.view = (pid) => props[ACTOR[pid] + ':thornswoodDungeons'];
   r.zone = (pid) => props[ACTOR[pid] + ':thornswoodDungeonZone'];
@@ -316,20 +340,41 @@ if (r && r.D) {
 
   // ------------------------------------------------------------ V: the walk
   {
+    r.game.hold = true;
     r.say(BUILDER, '/dungeons validate ' + id + ' ' + r.def(id).revision);
     yes('V1 the walk starts', D.walks.has(BUILDER) && r.view(BUILDER).detail.walk.status === 'checking' && r.view(BUILDER).detail.walk.total === 3);
     r.at(BUILDER, CAVE, [10, 20, 4]);
     D.tick(now += 1000);
-    yes('V2 standing on the first point checks it, and nothing out of reach', D.walks.get(BUILDER).progress().checked === 1);
-    r.at(BUILDER, CAVE, [790, 0, 6]);
+    const size = (n) => D.MONSTERS[r.def(id).slots[n].monsterKey];
+    const c = r.game.asked[0].c, said = () => D.walks.get(BUILDER).progress();
+    yes('V2 the builder\'s own game is asked about the points and the chest near them, and nothing counts before it answers',
+      r.game.asked.length === 1 && r.game.asked[0].user === 103 && c.customPacketType === 'dungeonProbeChallenge' && c.cellId === 0x1a2b3 &&
+      c.probes.map((x) => x.id).join() === 'slot:p1,slot:p2,chest:c0001:Skyrim.esm' && c.probes[2].referenceId === CHEST && said().checked === 0);
+    yes('V2a each point is asked with the size of the monster that waits there',
+      [0, 1].every((n) => c.probes[n].radius === size(n).radius && c.probes[n].height === size(n).height && size(n).height > 0));
     D.tick(now += 1000);
-    r.at(BUILDER, CAVE, [700, 0, 6]);
+    yes('V2b one question at a time', r.game.asked.length === 1);
+    const all = [{ id: 'slot:p1', status: 'valid', reason: 'checked', groundZ: 4 },
+      { id: 'slot:p2', status: 'unloaded', reason: 'cell_not_loaded' }, { id: 'chest:c0001:Skyrim.esm', status: 'valid', reason: 'reachable_chest' }];
+    r.answer(all, { token: 'walk-old-1' });
+    r.answer(all, { user: 104 });
+    yes('V2c an answer to another question, or from somebody else\'s game, counts for nothing', said().checked === 0);
+    r.answer(all);
+    yes('V2d the answers count, and a point not loaded is still to check', said().accepted === 2 && said().remaining.join() === 'slot:p2');
     D.tick(now += 1000);
+    const still = r.game.asked.length;
+    r.at(BUILDER, CAVE, [500, 0, 6]);
+    D.tick(now += 1000);
+    yes('V2e a point not loaded is asked again once the builder has moved, not from the same spot', still === 1 && r.game.asked.length === 2 &&
+      r.game.asked[1].c.probes.map((x) => x.id).join() === 'slot:p2' && r.game.asked[1].c.token !== c.token);
+    r.answer([{ id: 'slot:p2', status: 'valid', reason: 'checked', groundZ: 6 }]);
+    D.tick(now += 1000);
+    r.game.hold = false;
     const d = r.def(id);
-    yes('V3 standing on the boss point and near the chest finishes the walk and writes the proof',
+    yes('V3 the last answer finishes the walk and writes the proof',
       d.verified && d.validation && d.validation.version === 2 && d.validation.checkedBy === BUILDER && d.validation.acceptedSlots === 2 &&
-      d.validation.acceptedChests === 1 && d.validation.layoutHash === D.layoutHash(d) && d.validation.geometry === 'walked');
-    yes('V4 a point takes the floor the builder stood on', d.slots[0].pos[2] === 4 && d.slots[1].pos[2] === 6);
+      d.validation.acceptedChests === 1 && d.validation.excluded === 0 && d.validation.layoutHash === D.layoutHash(d) && d.validation.geometry === 'probe');
+    yes('V4 a point takes the floor the game found under it', d.slots[0].pos[2] === 4 && d.slots[1].pos[2] === 6);
     yes('V5 the world\'s own enemy near a point is listed to be switched off, and the builder is not',
       d.replacementActors.length === 1 && d.replacementActors[0].id === 'abcde:Skyrim.esm' && d.nativeActors.length === 1);
     yes('V6 the walk records the load order it was walked on', !!d.manifestHash);
@@ -340,6 +385,48 @@ if (r && r.D) {
     yes('V8 with everybody out the builder turns it on', r.def(id).enabled && /is on/.test(r.view(BUILDER).said) && r.doc().definitions[0].enabled);
     r.say(BUILDER, '/dungeons point ' + id + ' ' + r.def(id).revision + ' normal');
     yes('V9 its layout cannot change while it is on', /Turn the dungeon off/.test(r.view(BUILDER).said));
+  }
+
+  // ------------------------------------------------------------ V: a walk that finds no room
+  {
+    // Two enemies and the boss, and a chest; the builder's game gives answer.
+    const walked = (answer, more) => {
+      const w = rig();
+      w.at(BUILDER, CAVE, [0, 0, 0]);
+      w.say(BUILDER, '/dungeons create cave Low Cellar');
+      const wid = w.view(BUILDER).detail.id;
+      [[0, 0, 0], [400, 0, 0], [800, 0, 0]].forEach((pos, n) => {
+        w.at(BUILDER, CAVE, pos);
+        w.say(BUILDER, '/dungeons point ' + wid + ' ' + w.def(wid).revision + (n === 2 ? ' boss' : ' normal'));
+      });
+      w.say(BUILDER, '/dungeons chest ' + wid + ' ' + w.def(wid).revision);
+      w.D.pressed(ACTOR[BUILDER], CHEST);
+      w.game.hold = true;
+      w.say(BUILDER, '/dungeons validate ' + wid + ' ' + w.def(wid).revision);
+      const before = w.def(wid).slots;
+      let t = Date.now();
+      w.D.tick(t += 1000);
+      w.answer(w.game.asked[0].c.probes.map((x) => Object.assign({ id: x.id, status: 'valid', reason: 'checked', groundZ: x.pos[2] }, answer(x) || {})), more);
+      w.D.tick(t += 1000);
+      return { w, before, d: w.def(wid), walk: w.view(BUILDER).detail.walk };
+    };
+    const low = walked((x) => x.id === 'slot:p2' ? { status: 'blocked', reason: 'insufficient_headroom', groundZ: undefined } : null);
+    yes('V10 a point with no headroom is left out of the dungeon, and the rest is walked', low.d.verified && low.d.validation.excluded === 1 &&
+      low.d.slots.map((s) => s.id).join() === 'p1,p3');
+    const name = low.w.D.MONSTERS[low.before[1].monsterKey].name;
+    yes('V11 the panel names the point and says why', /1 has no room and is left out/.test(low.walk.message) && low.walk.noRoom.length === 1 &&
+      low.walk.noRoom[0].what === 'p2 (' + name + ')' && low.walk.noRoom[0].why === 'the ceiling is too low for it');
+    const page = makePage();
+    page.run('dungeons', read('game/ui/thornswood-dungeons.js'));
+    page.win.thornswoodDungeons.setData(low.w.view(BUILDER));
+    yes('V12 the page shows it', page.doc.querySelectorAll('.warn').some((n) => /Left out: p2 \(.+\), because the ceiling is too low for it\./.test(n.textContent || '')));
+    const far = walked((x) => x.id === 'slot:p1' ? { groundZ: 5000 } : null);
+    yes('V13 a floor further off than the check looks is no floor', far.d.slots.map((s) => s.id).join() === 'p2,p3' && far.walk.noRoom[0].why === 'there is no level floor under it');
+    const none = walked((x) => x.kind === 'chest' ? { status: 'blocked', reason: 'no_clear_chest_approach' } : null);
+    yes('V14 with no chest anybody can reach the walk fails, says why, and nothing is written', !none.d.verified && none.d.chests.length === 1 &&
+      none.walk.status === 'failed' && /No enemy point or chest is left/.test(none.walk.message) && none.walk.noRoom[0].why === 'there is no room to stand beside it');
+    const old = walked(() => null, { results: [], error: 'Error: Dungeon geometry support is missing or outdated.' });
+    yes('V15 a game that cannot check stops the walk and says so', !old.d.verified && old.walk.status === 'failed' && /could not check the points: .*missing or outdated/.test(old.walk.message));
   }
 
   // ------------------------------------------------------------ S, Z, K: a run
@@ -552,6 +639,47 @@ if (r && r.D) {
     back.D.shutdown();
   }
 
+  // ------------------------------------------------------------ O: closed and opened by staff
+  // Patrick, 27 Dec 2026: a dungeon made with the builder is openable and closable too (dungeon-rest.ts asks this).
+  {
+    const doc = JSON.parse(r.files[FILE]);
+    doc.runs = [];
+    doc.definitions.forEach((d) => { if (d.id === id) { d.enabled = true; d.offeredTiers = [1]; } });
+    // A chest is filled nine times in ten, by the run's own id, and this is about a reward that is there.
+    doc.content.lootTiers.forEach((t) => { t.chest.fillChance = 1; });
+    const o = rig({ [FILE]: JSON.stringify(doc) }, { props: {}, placed: 0 });
+    const S = o.D, line = () => S.staffBuilt().find((b) => b.id === id);
+    o.at(OTHER, CAVE, [0, 0, 0]);
+    S.tick(now += 1000); S.tick(now += 1000); S.tick(now += 1000);
+    Object.keys(o.run(id).slots).forEach((k) => { o.props[o.run(id).slots[k].actorId + ':isDead'] = true; });
+    S.tick(now += 1000);
+    yes('O1 cleared with its reward not taken, it is open yet', o.run(id).grants.length === 1 && o.run(id).grants[0].opened && !line().closed);
+    const kept = JSON.stringify(o.run(id)), status = o.run(id).status;
+    o.box.failWrite = true;
+    let why = '';
+    try { S.staffClose(id, now); } catch (e) { why = String(e.message || e); }
+    o.box.failWrite = false;
+    yes('O2 a write that fails closes nothing', /disk full/.test(why) && JSON.stringify(o.run(id)) === kept);
+    const ends = S.staffClose(id, now);
+    yes('O3 closed: on its own cooldown, the reward taken back and its chest shut', status === 'cooldown' || o.run(id).status === 'cooldown' && ends === o.run(id).cooldownEndsAt &&
+      ends >= now + 1000 * o.def(id).cooldownMinSeconds && ends <= now + 1000 * o.def(id).cooldownMaxSeconds && line().closed && o.run(id).grants.length === 0 &&
+      o.props[CHEST + ':' + S.REWARD_MARK].ready === false && S.pressed(ACTOR[OTHER], CHEST) === 'held');
+    S.staffOpen(id, now);
+    S.tick(now += 1000); S.tick(now += 1000);
+    yes('O4 opened with somebody inside: a new run, and the cooldown behind it', !line().closed && o.run(id).status === 'active' && o.run(id).startedAt === now);
+    let off = true;
+    o.box.__thornswoodDungeonRest = { builtShut: (d, rooms) => off && d === id && rooms.join() === CAVE.toLowerCase(), builtOpened: () => {} };
+    S.staffClose(id, now);
+    S.tick(now += 24 * 3600 * 1000);
+    o.at(OTHER, OUTSIDE, [0, 0, 0]);
+    S.tick(now += 1000);
+    yes('O5 shut down, no cooldown ends', o.run(id).status === 'cooldown' && line().closed && line().until === 0 && S.entryState(CAVE).shut === true && !S.selectEntryTier(CAVE, 1));
+    off = false;
+    S.tick(now += 1000);
+    yes('O6 and it ends once it is not', !o.run(id) && !line().closed && S.entryState(CAVE).status === 'ready');
+    o.D.shutdown();
+  }
+
   // ------------------------------------------------------------ admins, and E: the engine natives
   {
     const r5 = rig({}, { props: {}, placed: 0 }, { reward: true, combat: true });
@@ -587,7 +715,7 @@ if (r && r.D) {
     yes('E1 with the fork\'s reward native the chest is prepared through it, not by the gamemode',
       r5.rewards.some((x) => x.id === CHEST2 && x.cmd.operation === 'prepare') && r5.props[CHEST2 + ':' + r5.D.REWARD_MARK] === undefined);
     yes('E2 with the fork\'s combat native a spawn gets its stats', r5.combat.length === 1 && r5.combat[0].s.healthMultiplier === 1);
-    yes('E3 the block says which natives it has', r5.D.ENGINE.reward() && r5.D.ENGINE.combat() && !r5.D.ENGINE.fences() && !r5.D.ENGINE.geometry());
+    yes('E3 the block says which natives it has', r5.D.ENGINE.reward() && r5.D.ENGINE.combat() && !r5.D.ENGINE.fences());
     yes('E4 without them it says so too', !r.D.ENGINE.reward() && !r.D.ENGINE.combat());
     r5.say(STAFF, '/dungeons teleport ' + did);
     yes('E5 staff go straight to a dungeon\'s first point', r5.props[ACTOR[STAFF] + ':locationalData'].cellOrWorldDesc === CAVE);
@@ -626,7 +754,9 @@ if (r && r.D) {
     /'thornswood-dungeons\.js'[,\]]/.test(front) && /^\s*const OVERLAYS = \[[^\]]*'thornswood-dungeons\.js'/m.test(front) &&
     /'dungeons:opened'\) \{ T\.claimFocus\('dungeons', true\)/.test(front) && /'dungeons:closed'\) \{ T\.claimFocus\('dungeons', false\)/.test(front));
   yes('W7 the ui README lists the page', /`thornswood-dungeons\.js`/.test(read('game/ui/README.md')));
-  yes('W8 no custom packets: owner-only properties to the page', !!BLOCK && !/customPacket|sendCustomPacket/.test(BLOCK) &&
+  yes('W8 the walk\'s question and answer are the only custom packets: owner-only properties to the page', !!BLOCK &&
+    (BLOCK.match(/sendCustomPacket\(/g) || []).length === 1 && (BLOCK.match(/customPacketType: '(\w+)'/g) || []).join() === "customPacketType: 'dungeonProbeChallenge'" &&
+    (BLOCK.match(/packets\.(\w+) = /g) || []).join() === 'packets.ownerPanelDungeonProbeResult = ' &&
     /window\.thornswoodDungeons\./.test(BLOCK) && /isVisibleByNeighbors: false/.test(BLOCK));
   yes('W9 the commands list has the /dungeons row', /`\/dungeons`/.test(read('docs/systems/commands.md')));
 }

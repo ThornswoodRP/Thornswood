@@ -296,6 +296,11 @@ function registers(dir) {
     // Gold owed into a pack and not yet in it (#4258), theirs and somebody else's.
     owing: { [P1]: [{ id: 'owed-1', entries: [{ baseId: GOLD, count: 10 }], line: '' }],
              [PY]: [{ id: 'owed-2', entries: [{ baseId: GOLD, count: 4 }], line: '' }] },
+    // What they had in a city that fell (#10494), theirs and somebody else's.
+    lost: { seq: 2, falls: { 'held-falkreath': '0123456789abcdef' }, rows: [
+      { n: 1, event: 'held-falkreath', name: 'Falkreath', at: NOW, by: P1, who: 'Mine', kind: 'farm', id: String(P1), label: 'a farm', claim: { cell: '3c:Skyrim.esm' }, chests: [], told: true, ended: true },
+      { n: 2, event: 'held-falkreath', name: 'Falkreath', at: NOW, by: PY, who: 'Yours', kind: 'farm', id: String(PY), label: 'a farm', claim: { cell: '3c:Skyrim.esm' }, chests: [], told: true, ended: true }
+    ] },
     // The holders' word (#2680, #4786): a pick of their door, a pick they were
     // in with somebody else, a deed one of their characters presented, and
     // a word that is nothing of theirs.
@@ -340,12 +345,12 @@ function registers(dir) {
     ]
   });
   const dungeon = { version: 1, entries: {
-    '1a2b3:Skyrim.esm': { at: NOW, actor: A1, tier: 1, gold: 9, items: [] },
-    '1a2b4:Skyrim.esm': { at: NOW, actor: AY, tier: 2, gold: 20, items: [] },
+    '1a2b3:Skyrim.esm': { at: NOW, actor: A1, tier: 1, gold: 9, items: [], cell: '1382e:skyrim.esm' },
+    '1a2b4:Skyrim.esm': { at: NOW, actor: AY, tier: 2, gold: 20, items: [], cell: '151fb:skyrim.esm' },
     '1a2b5:Skyrim.esm': { kind: 'body', at: NOW, taken: false, gold: 3, items: [], camp: false },
     // Tier 1 runs (#8103): theirs and yours.
-    ['runs:' + A1.toString(16)]: { kind: 'runs', actor: A1, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW, chests: ['1a2b3:Skyrim.esm'] }] },
-    ['runs:' + AY.toString(16)]: { kind: 'runs', actor: AY, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW, chests: [] }] }
+    ['runs:' + A1.toString(16)]: { kind: 'runs', actor: A1, runs: [{ place: '1382e:skyrim.esm', at: NOW, over: false }] },
+    ['runs:' + AY.toString(16)]: { kind: 'runs', actor: AY, runs: [{ place: '1382e:skyrim.esm', at: NOW, over: false }] }
   } };
   fs.writeFileSync(path.join(P, 'dungeon-rewards-ledger.json'), JSON.stringify({ version: dungeon.version, entries: dungeon.entries, sha256: checksum(dungeon) }));
   fs.writeFileSync(path.join(P, 'dungeon-rewards-ledger.initialized'), '1');
@@ -679,6 +684,8 @@ try {
   yes('P18 rent they still owed on a place they no longer held goes; somebody else\'s stays (#3893)',
       JSON.stringify(prop.arrears) === JSON.stringify({ 'b2:Skyrim.esm': [{ by: PY, name: 'Yours', owed: 5, at: NOW }] }));
 
+  yes('P19 what they had in a city that fell goes; somebody else\'s stays (#10494)', prop.lost.rows.length === 1 && prop.lost.rows[0].by === PY && prop.lost.seq === 2);
+
   // ---- B
   const was = JSON.parse(before['property.json']);
   const heldBefore = was.notices.whiterun.reduce(function (s, n) { return s + held(n); }, 0);
@@ -801,7 +808,7 @@ try {
   // ---- L
   const all = run.logged.join('\n');
   yes('L1 the log says counts: property ' + (L[2] || '').replace('release: property: ', ''),
-      /^release: property: claims 1, masterKeys 1, offices 2, posts 2, handedBack 1, owed 1, lines 5, box 1, boxRecord 2, guests 2, owing 1, arrears 1, words 3, cells 2$/.test(L[2] || ''));
+      /^release: property: claims 1, masterKeys 1, offices 2, posts 2, handedBack 1, owed 1, lines 5, box 1, boxRecord 2, guests 2, owing 1, arrears 1, words 3, cells 2, lost 1$/.test(L[2] || ''));
   yes('L2 and never a name, a profile id or a form id of theirs, in any line of this start',
       !/Mine|Also mine|my words/.test(all) &&
       [P1, P2, A1, A2].every(function (n) { return !new RegExp('\\b(' + n + '|' + n.toString(16) + ')\\b', 'i').test(all); }));

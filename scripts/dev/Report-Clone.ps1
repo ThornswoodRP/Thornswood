@@ -20,7 +20,8 @@
   such local branch, in both clones. Pull requests land through the merge
   queue after their session has ended, so nobody else is there to do it,
   and on 13 Dec 2026 289 such worktrees had filled One's drive. A worktree
-  with changes is kept and named. -OutFile removes nothing.
+  with changes, or one git cannot read (#10393), is kept and named.
+  -OutFile removes nothing.
 
   WHY THIS EXISTS. The 25 Oct 2026 weekly review listed "One's worktrees and
   stashes" under "Could not read": a cloud thread cannot reach One, and the
@@ -47,6 +48,8 @@
     branch gone         a worktree or local branch whose branch GitHub no
                         longer has: its pull request merged or closed, so it goes
     changes left        a worktree with changes nobody committed
+    not readable        a worktree git cannot read, which the morning run
+                        keeps, finished or not
     folder unowned      a folder in worktrees\ that no worktree owns
     old report          the report is more than two days old, so One has
                         not sent one since; said first
@@ -237,7 +240,7 @@ function Read-ReportFromLog([string[]]$Lines) {
 # when it is read.
 function Find-CloneDrift($report, [DateTime]$now) {
     $out = [ordered]@{}
-    foreach ($k in 'old report', 'clone on a branch', 'stash', 'branch gone', 'changes left', 'folder unowned') { $out[$k] = New-Object System.Collections.Generic.List[string] }
+    foreach ($k in 'old report', 'clone on a branch', 'stash', 'branch gone', 'changes left', 'not readable', 'folder unowned') { $out[$k] = New-Object System.Collections.Generic.List[string] }
     # pwsh's ConvertFrom-Json hands an ISO time back as a DateTime already.
     $made = if ($report.made_at -is [DateTime]) { $report.made_at.ToUniversalTime() } else { [DateTime]::Parse([string]$report.made_at, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal) }
     $age = $now.ToUniversalTime() - $made
@@ -253,6 +256,7 @@ function Find-CloneDrift($report, [DateTime]$now) {
             if (-not $w) { continue }
             if ($w.branch -and $gone.ContainsKey([string]$w.branch)) { $out['branch gone'].Add(('{0}: worktree {1} on {2}' -f $c.path, $w.path, $w.branch)) }
             if ([int]$w.dirty -gt 0) { $out['changes left'].Add(('{0}: {1} changed file(s), last changed {2}' -f $w.path, $w.dirty, $w.changed_at)) }
+            if ([int]$w.dirty -lt 0) { $out['not readable'].Add(('{0}: git status fails in it, last changed {1}' -f $w.path, $w.changed_at)) }
         }
         foreach ($u in @($c.unowned_worktree_folders)) { if ($u) { $out['folder unowned'].Add(('{0}: worktrees\{1}, last changed {2}' -f $c.path, $u.name, $u.changed_at)) } }
     }
@@ -345,7 +349,10 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
             # Its folder is gone already: prune takes the entry away.
             continue
         }
-        $dirty = @(Invoke-Git $t.path @('status', '--porcelain') | Where-Object { $_ }).Count
+        # What git cannot read is not known to be finished: it stays, named,
+        # and the rest and the report go on (#10393).
+        try { $dirty = @(Invoke-Git $t.path @('status', '--porcelain') | Where-Object { $_ }).Count }
+        catch { $kept[$b] = $true; $refused.Add(('{0}: git could not read it, kept: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
         if ($dirty) { $kept[$b] = $true; $refused.Add(('{0}: {1} changed file(s), kept' -f (Get-ShownPath $root $t.path), $dirty)); continue }
         $gitDir = @(Invoke-Git $t.path @('rev-parse', '--absolute-git-dir'))[0]
         $last = @('HEAD', 'index' | ForEach-Object { Join-Path $gitDir $_ } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc }) + @((Get-Item -LiteralPath $t.path).LastWriteTimeUtc) | Sort-Object | Select-Object -Last 1
