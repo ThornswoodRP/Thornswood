@@ -58,6 +58,9 @@
       Invoke-NexusGraph query [variables] one request to the v2 GraphQL API
       Edit-NexusCollection id fields      a collection's own category, summary
                                           and description, which a publish needs
+      Get-NexusPageChanges summary description info
+                                          which of the two a collection's page
+                                          takes from the revision going out
       Get-NexusArchiveFacts path          size and md5 of a local archive
       Send-NexusUpload facts said seconds onNexus carryOn
                                           the whole upload: create, send,
@@ -298,6 +301,23 @@ function Edit-NexusCollection([string]$CollectionId, $Fields, [string]$What = ''
   if (-not $body.Count) { throw 'Nothing to set on the collection.' }
   if (-not $What) { $What = 'Setting the ' + (@($body.Keys) -join ', ') + ' of collection ' + $CollectionId }
   [void](Invoke-NexusApi 'PATCH' ('/v3/collections/' + $CollectionId) ($body | ConvertTo-Json -Compress) $What)
+}
+
+# What a collection's own page has to be given so it says what the revision
+# going out says (#4234): the summary and the description of the revision's
+# collection.json, $Info, each only when the page's differs. The page shows the
+# collection's own text, which publishing a revision does not change. Line ends
+# and space at the two ends are not a difference. Text the revision does not
+# carry is left out, so the page keeps its own.
+function Get-NexusPageChanges([string]$Summary, [string]$Description, $Info) {
+  $has = @{ summary = $Summary; description = $Description }
+  $changes = [ordered]@{}
+  foreach ($k in @('summary', 'description')) {
+    $t = [string](Get-NexusField $Info $k)
+    if (-not $t.Trim()) { continue }
+    if ($t.Replace("`r`n", "`n").Trim() -cne ([string]$has[$k]).Replace("`r`n", "`n").Trim()) { $changes[$k] = $t }
+  }
+  return $changes
 }
 
 # ------------------------------------------------------------ the archive ---
