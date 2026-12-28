@@ -98,6 +98,7 @@ function game() {
     connected: true,
     choice: false,
     gone: 0,
+    hudPages: 0,
     logs: [],
     placeReports: [],
     fireDistance: 125,
@@ -118,17 +119,18 @@ function game() {
   };
   const choiceUp = function () { return g.choice; };
   const menuGone = function () { g.gone++; g.choice = false; };
+  const hudPageUp = function () { g.hudPages++; };
   const log = function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); };
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return g.clock; } };
-  const fn = new Function('sp', 'globalThis', 'gameMenuOpen', 'choiceUp', 'menuGone', 'log', 'guard', 'Date', 'PROFILE', 'tellServer', 'fireDistance',
+  const fn = new Function('sp', 'globalThis', 'gameMenuOpen', 'choiceUp', 'menuGone', 'hudPageUp', 'log', 'guard', 'Date', 'PROFILE', 'tellServer', 'fireDistance',
     'let menuPhase = 0;\nconst chooseAtMenu = true;\nlet relogAt = 0;\n' + require('../../tests/fixtures/menu-phase.js') + 'let loadedOutOfWorld = 0;\n' +
     'let placeAt = 0, placeFireAt = 0, placeSaid = "", placeFire = -1, placeBeat = 0, fireFlame = -1;\n' +
     'const FIRE_INSIDE = 90, PLACE_FAST = 250, PLACE_SLOW = 1000, PLACE_LIVE = 100, PLACE_BEAT = 30000;\n' +
     'const say = () => {};\n' + ground + '\n' + onLoad + '\n' + came + '\n' + onPlace +
     '\nreturn { frame: cameBack, menuPhase: function () { return menuPhase; },' +
     ' relog: function (at) { relogAt = at; } };');
-  g.api = fn(sp, g.world, gameMenuOpen, choiceUp, menuGone, log, guard, clockDate, 7,
+  g.api = fn(sp, g.world, gameMenuOpen, choiceUp, menuGone, hudPageUp, log, guard, clockDate, 7,
     line => g.placeReports.push(line), () => g.fireDistance);
   g.samplePlace = () => {
     g.clock += 1000;
@@ -196,6 +198,7 @@ if (came && onLoad && onPlace) {
     yes('R2 THE BUG: back in the world, it is marked as back',
         arrived && g.world.__thornswoodInWorld === true);
     yes('R2 the menu stands down', g.api.menuPhase() === 9);
+    yes('R2 the bars are drawn again, once (#10721)', g.hudPages === 1);
     yes('R2 and says so in the log', g.logs.join('\n').indexOf('back in the world as profile 7') !== -1);
     yes('R2 a choice already closed by the pick is left alone', g.gone === 0);
     yes('R2 once, not every frame after', !g.frames(50) && g.logs.length === 1);
