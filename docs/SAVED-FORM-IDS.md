@@ -147,6 +147,7 @@ load order.
 | `thornswoodSky` | season.ts | descriptor (the weather), since #6245; the season file keeps the descriptor only | order |
 | `thornswoodResourceStock` | shared-resource-stock.ts | no form id | state |
 | `thornswoodPerks` | skill-perks.ts | no form id | state |
+| `castsQuietly` | skill-perks.ts | no form id (true while Quiet Casting is held) | view |
 | `thornswoodNear` | social.ts | server-made ids (people near) | view, session |
 | `thornswoodSocial` | social.ts | no form id | state |
 | `thornswoodSocialCommands` | social.ts | no form id | view, session |
