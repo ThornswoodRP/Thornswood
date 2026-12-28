@@ -56,8 +56,10 @@
   roll is one rename and no reader holding an older file can stop it.
 
   THE CLOCK (#4948). Every child line starts with this writer's UTC receipt
-  time, "[2026-11-01T08:25:00.000Z]". The engine's original event text stays
-  after it, including any local timestamp. Receipt time is when this process
+  time, "[2026-11-01T08:25:00.000Z]". The engine starts its lines with a local
+  time of its own, "[2026-11-01 01:25:00.000] ", which is left out (#10742): it
+  was the same moment a second time, on every line, and says less in the hour
+  that comes twice. The rest of the line stays as it was written. Receipt time is when this process
   receives the complete line or reaches the end of its pipe. Split pipe
   chunks get one prefix per line. Each pipe is framed independently and lines
   are written in the order they finish. A line over the log's size limit is
@@ -107,6 +109,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BYTES = 4 * 1024 * 1024;
 // Leave room for a bracketed UTC prefix, its space and a terminating newline.
 const CHILD_LINE_BYTES = MAX_BYTES - 28;
+// The engine's own local clock, at the start of a line of its log.
+const ENGINE_CLOCK = /^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?\] /;
 const SWEEP_MS = 60 * 60 * 1000;
 const HEAD_BYTES = 64 * 1024;
 const STAMP = /^\[?(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/;
@@ -653,9 +657,14 @@ async function run(o) {
     if (!rolled) state.day = wasDay;
     for (const l of lines.concat(sweep(log, now, o.days), ageAlsos(o, now))) say(l);
   }
-  function writeChildLine(parts, complete) {
+  // starts: this is the start of the child's line, not a later piece of one
+  // over the size limit.
+  function writeChildLine(parts, complete, starts) {
     const now = Date.now();
-    const line = [Buffer.from('[' + stampOf(new Date(now)) + '] '), ...parts];
+    let text = Buffer.concat(parts);
+    const clock = starts ? ENGINE_CLOCK.exec(text.toString('latin1', 0, 40)) : null;
+    if (clock) text = text.subarray(clock[0].length);
+    const line = [Buffer.from('[' + stampOf(new Date(now)) + '] '), text];
     if (!complete) line.push(Buffer.from('\n'));
     const buf = Buffer.concat(line);
     if (due(now) || (now >= state.rollAfter && state.bytes > 0 && state.bytes + buf.length > MAX_BYTES)) roll(now);
@@ -665,7 +674,7 @@ async function run(o) {
   // Use one bounded buffer per pipe, so an stderr line cannot be appended to
   // a stdout fragment before that line finishes. --stamp remains accepted.
   function childPipe(stream) {
-    let parts = [], bytes = 0;
+    let parts = [], bytes = 0, starts = true;
     function flush(complete, ended = false) {
       let carry = null;
       if (bytes && !complete && !ended) {
@@ -682,7 +691,7 @@ async function run(o) {
           bytes = start;
         }
       }
-      if (bytes) writeChildLine(parts, complete);
+      if (bytes) { writeChildLine(parts, complete, starts); starts = complete; }
       parts = carry ? [carry] : [];
       bytes = carry ? carry.length : 0;
     }

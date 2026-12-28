@@ -1622,15 +1622,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       step(id,a.mode==='ambient' ? UNSEEN_EVERY : SEEN_STEP);moves++;background++;
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
-    if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
-        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending; '+
-        'background work continues without connections');
-      const merchantStatus=population && population.merchantStats && population.merchantStats();
-      if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
-        ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
-      moved=0;background=0;attacks=0;shots=0;lastReport=now();
-    }
+    if(now()-lastReport>=60000) {checkPurses();lastReport=now();}
+  }
+  // Looked at once a minute, and said only when it stops being well, differs
+  // from what was last said, or is well again (#10742).
+  let pursesSaid='';
+  function checkPurses() {
+    const p=population && population.merchantStats && population.merchantStats();
+    if(!p) return;
+    const native=!!(globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady());
+    const well=native && p.verified===p.catalogue;
+    const line='NPC merchant purses: '+p.verified+'/'+p.catalogue+' verified; '+p.initialized+' first-time purses; '+(native ? 'native transfer present' : 'native transfer absent');
+    if(well ? pursesSaid : line!==pursesSaid) report(line);
+    pursesSaid=well ? '' : line;
+  }
+  // The NPCs' part of the server's own line (small-helpers.ts): how they
+  // stand now, and what they did since it was last asked for.
+  function activity() {
+    const line=owned.size+' owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground, '+
+      moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending';
+    moved=0;background=0;attacks=0;shots=0;
+    return line;
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -1747,7 +1759,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return true;
   }
-  return {stop,start,enroll,forget,handover,hostileTo,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,follow,activity,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),cell:a.cell,arrivals:a.arrivals||0,
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,

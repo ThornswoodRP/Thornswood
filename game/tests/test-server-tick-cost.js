@@ -680,6 +680,7 @@ if (beat) {
   const m = /slowOne (\d+)ms\/10 worst ([\d.]+)ms/.exec(line);
   yes('and the costliest handlers: slowOne took 50 ms over 10 runs, worst 5',
       !!m && Number(m[1]) === 50 && Number(m[2]) === 5);
+  yes('and how the server\'s own NPCs stand, at its end (#10742)', /; NPCs: \d+ owned, \d+ active, /.test(line) || !sandbox.__thornswoodNpcRuntime);
   const handler = vm.runInContext("guard('answers', function (a) { return a * 2; })", sandbox);
   yes('guard still hands back what the handler returns', handler(21) === 42);
   const thrower = vm.runInContext("guard('throws', function () { throw new Error('x'); })", sandbox);

@@ -262,6 +262,10 @@ function fixture(options = {}) {
     vm.runInContext(source.slice(policyBegin,policyEnd),context);
     population=context.createNpcPopulation(api,options.populationData,['Skyrim.esm'],null,{run:'run-now'});
   }
+  if(options.purses) {
+    population={...population,configure:() => null,merchantStats:() => options.purses};
+    context.__thornswoodMerchantTrade={nativeReady:() => true};
+  }
   // How often each of the runtime's tasks reads the clock (#3181): a read
   // per NPC it looks at, so it counts how many a pass looks at.
   const reads = new Map();
@@ -298,7 +302,7 @@ function fixture(options = {}) {
     },
     time:() => time, status:() => plain(runtime.getStatus()), reads, ran,
     advance, stop, disconnect(id) { online = online.filter(other => other !== id); },
-    forget(id) { runtime.forget(id); }};
+    forget(id) { runtime.forget(id); }, activity:() => runtime.activity()};
 }
 
 let failed = 0, passed = 0;
@@ -327,7 +331,7 @@ test('A seated NPC is put on its seat once and never walked', () => {
   assert.equal(seated[0].speed, 0);
   assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
   assert.ok(f.moved.has(2), 'the one without a seat still walks');
-  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
+  assert.match(f.activity(), / 1 seated,/, 'the server\'s line counts it');
   f.stop();
 });
 // #4641: a guild trader keeps shop hours on the server's game clock, the UTC
@@ -1379,7 +1383,9 @@ test('An NPC nobody can see that only wanders is stepped once every 15 seconds, 
     assert.ok(Math.min(...g) >= 15000, id + ' is stepped at most once every 15 seconds: ' + Math.min(...g) + ' ms');
     assert.ok(later.some(m => m.id === id && m.speed > 0), id + ' still walks');
   }
-  assert.ok(f.logs.some(l => /background steps/.test(l)), 'The minute report counts the background steps');
+  assert.match(f.activity(), / [1-9]\d* background steps/, 'The server\'s line counts the background steps');
+  assert.match(f.activity(), / 0 background steps/, 'since it was last asked for');
+  assert.ok(!f.logs.some(l => /background steps/.test(l)), 'and no line of its own is written (#10742)');
   f.stop();
 });
 test('An NPC somebody can see is stepped as often as before', () => {
@@ -1461,19 +1467,17 @@ test('The mesh, search, prepare and near tasks sleep while they have nothing to 
     assert.equal(runs()[name], before[name], name + ' sleeps again once its work is done');
   f.stop();
 });
-test('The background task runs only when an NPC or the minute report is due', () => {
+test('The background task runs only when an NPC or the minute\'s look at the purses is due', () => {
   // #7738: backgroundTick ran every 20 ms whatever was due, 3,000 times a
   // minute with every NPC stationary and nobody near.
   const background = f => f.ran.get('backgroundTick') || 0;
-  const minute = f => f.logs.filter(line => line.startsWith('Shared NPC activity')).length;
   // Three NPCs with no navigation: all stationary, none ever due.
   const still = fixture({count:3, meshes:new Map()});
   still.advance(30000);
   assert.equal(still.status().unavailable, 3, 'The whole cast is stationary');
-  let runs = background(still), reports = minute(still);
+  let runs = background(still);
   still.advance(180000);
-  assert.ok(background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
-  assert.equal(minute(still) - reports, 3, 'and the minute report still comes every minute');
+  assert.ok(background(still) - runs >= 3 && background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
   still.stop();
   // Three wandering NPCs nobody can see: a turn each every 15 seconds.
   const walking = fixture({count:3});
@@ -1485,6 +1489,24 @@ test('The background task runs only when an NPC or the minute report is due', ()
   assert.ok(background(walking) - runs <= 3 * 4 + 2, 'One run per turn due, about 13 a minute: ' + (background(walking) - runs));
   for (const id of [1, 2, 3]) assert.ok(walking.moves.slice(from).some(m => m.id === id), 'NPC ' + id + ' still walks');
   walking.stop();
+});
+test('The merchant purses are said when they are not well, and once when they are again (#10742)', () => {
+  const purses = {verified:2, catalogue:2, initialized:0};
+  const f = fixture({ids:[1], purses});
+  const said = () => f.logs.filter(l => l.startsWith('NPC merchant purses'));
+  f.advance(180000);
+  assert.equal(said().length, 0, 'All verified: nothing is said');
+  purses.verified = 1;
+  f.advance(300000);
+  assert.deepEqual(said(), ['NPC merchant purses: 1/2 verified; 0 first-time purses; native transfer present'], 'One is not: said once');
+  purses.verified = 0;
+  f.advance(120000);
+  assert.equal(said().length, 2, 'Worse: said again');
+  purses.verified = 2;
+  f.advance(300000);
+  assert.equal(said().length, 3, 'Well again: said once');
+  assert.match(said()[2], /2\/2 verified/);
+  f.stop();
 });
 test('A fight nobody can see keeps its pace: the less frequent steps are for wandering only', () => {
   const f = fixture({count:2, npc:{1:{aggression:3, pos:[100,100,0]}, 2:{aggression:0, pos:[150,150,0]}}});
