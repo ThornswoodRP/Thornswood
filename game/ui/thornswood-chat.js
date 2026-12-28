@@ -60,6 +60,7 @@
 
   // One bounded close report. The service's existing peer number correlates
   // it with the other end; never include a token, endpoint or message body.
+  var missedConsoleReports = 0, missedSessionReports = 0;
   function heartbeatSummary(socket, reason, ev) {
     var s = socket && socket.heartbeat;
     if (!s || s.reported) return;
@@ -73,11 +74,17 @@
         txMessages:s.txMessages, txAgeMs:Math.round(now-s.written),
         bufferedBytes:Number(socket.bufferedAmount)||0, closeCode:Number(ev && ev.code)||0,
         clean:!!(ev && ev.wasClean) });
-    } catch (e) { return; } // A disposed socket may no longer expose its counters.
+    } catch (e) {
+      // A disposed socket may no longer expose its counters.
+      missedConsoleReports++;
+      missedSessionReports++;
+      return;
+    }
     // The front log travels with the session. Either sink may already
     // have closed when the socket ends. Neither may prevent a reconnect.
-    try { console.log(line); } catch (e) { }
-    try { window.skyrimPlatform.sendMessage('thornswood-front', line); } catch (e) { }
+    try { console.log(line); } catch (e) { missedConsoleReports++; }
+    try { window.skyrimPlatform.sendMessage('thornswood-front', line); }
+    catch (e) { missedSessionReports++; }
   }
   function sendFrame(socket, obj) {
     socket.send(JSON.stringify(obj));
@@ -890,7 +897,8 @@
 
     state: function () {
       return { host: HOST, port: PORT, joined: joined,
-               ready: ws ? ws.readyState : -1, queued: queue.length };
+               ready: ws ? ws.readyState : -1, queued: queue.length,
+               missedConsoleReports: missedConsoleReports, missedSessionReports: missedSessionReports };
     },
 
     /* P's Voice as words switches, from the P view (#7845). */

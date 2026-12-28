@@ -58,6 +58,9 @@ for(const [sink,noConsole,noFront] of [['console',true,false],['front',false,tru
     assert.equal(p.sockets[1].token,'after-log-failed');
     assert.equal(p.logs.filter(l=>l.startsWith('[chat] heartbeat ')).length,noConsole?0:1);
     assert.equal(p.reports.length,noFront?0:1);
+    const status = p.window.thornswoodNet.state();
+    assert.equal(status.missedConsoleReports,Number(noConsole));
+    assert.equal(status.missedSessionReports,Number(noFront));
   });
 }
 check('an unavailable socket counter cannot prevent the next connection', () => {
@@ -65,6 +68,8 @@ check('an unavailable socket counter cannot prevent the next connection', () => 
   Object.defineProperty(socket,'bufferedAmount',{get(){throw Error('socket disposed');}});
   p.advance(76000);
   assert.equal(socket.readyState,2);
+  assert.equal(p.window.thornswoodNet.state().missedConsoleReports,1);
+  assert.equal(p.window.thornswoodNet.state().missedSessionReports,1);
   assert.deepEqual(p.asks,['token? 7']);
   p.window.thornswoodNet.setToken('next-connection');
   assert.equal(p.sockets[1].token,'next-connection');
