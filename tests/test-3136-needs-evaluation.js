@@ -62,6 +62,10 @@ function rig() {
   const types = {};
   types[ALE] = 'ALCH'; types[BREAD] = 'ALCH'; types[ROOT] = 'INGR';
   const Fake = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock, as
+    // an engine whose staff never set the hour runs it on UTC (#10645);
+    // the stand-in's own reads the machine's clock, night after 8 PM UTC.
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     lookupEspmRecordById: function (id) {
