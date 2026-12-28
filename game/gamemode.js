@@ -33939,6 +33939,9 @@ log('gamemode loaded:',
     social    their profile on every other character's friends, muted,
               textOff and namesOff, and every journal share with them (the
               social block, #7835)
+    contracts offers they wrote or were written, their contract numbers,
+              and them off every signed contract the other signer keeps
+              (the contracts block, #10504)
     restraints target profile's active freeze/silence; actor-only resets keep
               them. Explicit wipe IDs clear only freeze/pending anchors, once,
               leaving timed silences. The same private book keeps receipts.
@@ -34057,7 +34060,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'gifts', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -51946,6 +51949,8 @@ module.exports = {
     });
     return changed;
   }
+  // What world-events.ts names a member's body (bodyOf).
+  var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
   var active=true,storage=null,ledger=null;
   try {
     var cfgDungeon=mp.getServerSettings();
@@ -51979,7 +51984,8 @@ module.exports = {
             !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
           continue;
         }
-        if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
+        // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey).
+        if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) && !(EVENT_BODY.test(key) && saved && saved.kind==='body')) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
             !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
@@ -53796,8 +53802,17 @@ module.exports = {
     return 'You take ' + body + ' off the body.';
   }
 
-  function bodyKey(actorId) {
+  // What a world event says of its member's body, or null: its key and its tier.
+  function eventMember(actorId) {
+    var events = g.__thornswoodWorldEvents;
+    return events && events.bodyOf ? events.bodyOf(actorId) : null;
+  }
+
+  function bodyKey(actorId, member) {
     var reference = '';
+    if (member === undefined) member = eventMember(actorId);
+    // A world event's member has no place in a plugin: its slot names it (#10494).
+    if (member) return member.key;
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -53811,13 +53826,14 @@ module.exports = {
     try {
       if (Number(mp.get(actorId, 'profileId')) > 0) return;
     } catch (e2) { return; }
-    var reference = bodyKey(actorId);
+    var member = eventMember(actorId);
+    var reference = bodyKey(actorId, member);
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
-    var dungeonTier = tierOf(deathCell);
+    var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
     var body = {
@@ -53831,7 +53847,7 @@ module.exports = {
     }
     ledger.entries[reference] = body;
     var killer = killerId ? killerProfile(killerId) : 0;
-    if (killer) killedBy.set(reference, killer);
+    if (killer) killedBy.set(reference, { by: killer, body: actorId });
   }
 
   function onStand(actorId) {
@@ -53930,10 +53946,11 @@ module.exports = {
     var gold = 0, items = [], bodies = 0, spent = false, wrong = '';
     Array.from(killedBy.entries()).forEach(function (row) {
       var reference = row[0], prior = ledger.entries[reference];
-      if (ours.indexOf(row[1]) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
-      var refrId = 0, state = null, at = null;
+      if (ours.indexOf(row[1].by) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
+      // The body itself, since a world event's member is kept by its slot and has no place in a plugin to look up.
+      var refrId = row[1].body, state = null, at = null;
       try {
-        refrId = Number(mp.getIdFromDesc(reference)) || 0;
+        if (bodyKey(refrId) !== reference) return;
         state = mp.getNpcAIState(refrId);
         at = mp.get(refrId, 'locationalData');
       } catch (e) { return; } // a body the world no longer has
@@ -56770,10 +56787,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         point a section, joined to the one before it, so the spawn order
         and the "nearby sections" prefetch read the walk).
     validation.ts                    the session, its 15-minute limit, its
-        progress and the layout proof hash, ported. The geometry probe is
-        the engine work below; until then a point counts as checked when
-        the builder stands on it again during the walk, which is ground a
-        body reached.
+        progress and the layout proof hash, ported. Each point and chest
+        near the builder is put to the game in a dungeonProbeChallenge, six
+        at a time, and the game's dungeonValidationService (the fork's
+        client) answers for it in ownerPanelDungeonProbeResult: an enemy
+        point has room when Skyrim Platform's checkDungeonGeometry finds
+        floor, support and headroom for the monster that waits there
+        (MONSTERS' sizes), and a chest when somebody can stand at one of
+        its sides. A point with no room is left out of the dungeon and the
+        panel says why. These two packets are the only ones the block uses:
+        the panel and the zone title go to the page as owner-only
+        properties.
     vanilla.ts                       ported: placed enemies of the world
         near a point, found on the walk, are switched off while the dungeon
         runs and back on when it stops, each with a marker saying whose.
@@ -56809,8 +56833,6 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     mp.getPersistenceCapabilities and durable fences: not in the fork; the
         file and the changeforms are written apart, and every reward step
         is idempotent by its marker so a restart between them repeats it.
-    sp.checkDungeonGeometry    Skyrim Platform's floor and ceiling probe
-        (DungeonGeometryApi). Until then the walked check above.
 
   The lines (sent by the panel, never typed, except /dungeons alone, which
   opens it):
@@ -56850,8 +56872,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var MAX_POINTS = 64;          // a built dungeon's enemy points
   var MAX_CHESTS = 24;
   var POINT_RADIUS = 512;       // a point's section
-  var WALK_REACH = 160;         // standing on a point again, on the walk
-  var CHEST_REACH = 300;
+  var PROBE_REACH = 3072;       // a point this near the builder is put to the game
+  var MOVED = 256;              // how far they go before a point not loaded is asked again
   var PROBE_BATCH = 6;
   var VALIDATION_MS = 15 * 60 * 1000;
   var DEFAULT_MAX_ALIVE = 24;
@@ -56868,18 +56890,27 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     skeleton_swordsman have no separate records there, so the undead pool
     takes Draugr, Restless Draugr and Skeleton; draugr_boss is the Draugr
     Overlord.
+
+    radius and height are the room each one takes up, in game units: the BBX
+    box of its skeleton.nif, which the game sizes a creature by, as
+    scripts/dev/List-ModelNodes.py prints it (read 28 Dec 2026 from the game
+    with the mod collection in it). radius is the longer of the box's two
+    half sides, since a creature turns; both are times the race's height and
+    rounded up. A record that is a list has the biggest of what it gives:
+    the large frostbite spider (1.2 times), a draugr woman, a dragon priest
+    for the Overlord's height.
   */
   var MONSTERS = {
-    frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 64 },
-    skeever: { name: 'Skeever', base: '23ab7:Skyrim.esm', family: 'beast', radius: 48 },
-    troll: { name: 'Troll', base: '23aba:Skyrim.esm', family: 'beast', radius: 80 },
-    draugr: { name: 'Draugr', base: '567c8:Skyrim.esm', family: 'undead', radius: 48 },
-    restless_draugr: { name: 'Restless Draugr', base: '1e7ac:Skyrim.esm', family: 'undead', radius: 48 },
-    skeleton: { name: 'Skeleton', base: 'bccc7:Skyrim.esm', family: 'undead', radius: 48 },
-    draugr_boss: { name: 'Draugr Overlord', base: 'b7988:Skyrim.esm', family: 'undead', radius: 56 },
-    dwarven_spider: { name: 'Dwarven Spider', base: '10ee4d:Skyrim.esm', family: 'dwemer', radius: 48 },
-    dwarven_sphere: { name: 'Dwarven Sphere', base: '10ee51:Skyrim.esm', family: 'dwemer', radius: 64 },
-    dwarven_centurion: { name: 'Dwarven Centurion', base: '10fce7:Skyrim.esm', family: 'dwemer', radius: 128 }
+    frostbite_spider: { name: 'Frostbite Spider', base: '41fb5:Skyrim.esm', family: 'beast', radius: 98, height: 129 },
+    skeever: { name: 'Skeever', base: '23ab7:Skyrim.esm', family: 'beast', radius: 63, height: 57 },
+    troll: { name: 'Troll', base: '23aba:Skyrim.esm', family: 'beast', radius: 40, height: 128 },
+    draugr: { name: 'Draugr', base: '567c8:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    restless_draugr: { name: 'Restless Draugr', base: '1e7ac:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    skeleton: { name: 'Skeleton', base: 'bccc7:Skyrim.esm', family: 'undead', radius: 35, height: 146 },
+    draugr_boss: { name: 'Draugr Overlord', base: 'b7988:Skyrim.esm', family: 'undead', radius: 35, height: 150 },
+    dwarven_spider: { name: 'Dwarven Spider', base: '10ee4d:Skyrim.esm', family: 'dwemer', radius: 45, height: 60 },
+    dwarven_sphere: { name: 'Dwarven Sphere', base: '10ee51:Skyrim.esm', family: 'dwemer', radius: 40, height: 128 },
+    dwarven_centurion: { name: 'Dwarven Centurion', base: '10fce7:Skyrim.esm', family: 'dwemer', radius: 64, height: 224 }
   };
   var DEFAULT_POOLS = {
     dwemer: ['dwarven_spider', 'dwarven_sphere', 'dwarven_centurion'],
@@ -56909,8 +56940,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var ENGINE = {
     reward: function () { return hasNative('configureDungeonReward'); },
     combat: function () { return hasNative('setNpcCombatStats'); },
-    fences: function () { return hasNative('getPersistenceCapabilities'); },
-    geometry: function () { return false; } // sp.checkDungeonGeometry is a client native; see the header
+    fences: function () { return hasNative('getPersistenceCapabilities'); }
+    // sp.checkDungeonGeometry is a client native, so it is not in this list:
+    // a game without it says so in its answer, which stops the walk.
   };
 
   if (g.__thornswoodDungeons && g.__thornswoodDungeons.shutdown) { try { g.__thornswoodDungeons.shutdown(); } catch (e) { try { log('[dungeons] the last load did not stop cleanly:', e); } catch (eLog) { /* no log to say it in */ } } }
@@ -57880,32 +57912,105 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   // ------------------------------------------------------------ the walk (validation.ts) --
   var walks = g.__thornswoodDungeonWalks || new Map();
   g.__thornswoodDungeonWalks = walks;
+  /* Why the game refused a point or a chest (checkDungeonGeometry and the
+     client's dungeonValidationService), in the panel's words. */
+  var NO_ROOM = {
+    no_stable_ground: 'there is no level floor under it',
+    insufficient_ground_support: 'the floor is not wide enough for it',
+    insufficient_headroom: 'the ceiling is too low for it',
+    blocked_body_space: 'a wall or a thing is in its way',
+    owned_or_quest_chest: 'it belongs to somebody, or to a quest',
+    no_clear_chest_approach: 'there is no room to stand beside it',
+    chest_gone: 'it is not in the world any more'
+  };
+  var GROUND_REACH = 64;        // checkDungeonGeometry looks this far up and down for the floor
   function Walk(pid, actorId, d, now) {
     this.pid = pid; this.actorId = actorId; this.definition = clone(d); this.startedAt = now;
-    this.tasks = []; this.results = {}; this.status = 'checking';
-    this.message = 'Walk through the dungeon: stand on each enemy point and beside each chest. It is checked as you go.';
+    this.tasks = []; this.results = {}; this.rejected = {}; this.status = 'checking';
+    this.message = 'Walk through the dungeon. The game checks each enemy point and chest as you come near it.';
     if (d.enabled || !d.slots.length || !d.chests.length) { throw new Error('A walk needs a dungeon that is off, with enemy points and a chest'); }
     var self = this;
-    d.slots.forEach(function (s) { self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos }); });
-    d.chests.forEach(function (c) { self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos }); });
+    // The monster of a point is settled when its pool is (applyPool), and a
+    // new pool needs a new walk, so each point needs the room of its own.
+    d.slots.forEach(function (s) {
+      var m = MONSTERS[s.monsterKey];
+      self.tasks.push({ id: 'slot:' + s.id, kind: 'slot', cell: s.cell, pos: s.pos, radius: m.radius, height: m.height, what: s.id + ' (' + m.name + ')' });
+    });
+    // A chest's own size is not asked about: the client checks for a person beside it.
+    d.chests.forEach(function (c) {
+      self.tasks.push({ id: 'chest:' + c.id, kind: 'chest', cell: c.cell, pos: c.pos, radius: 32, height: 128, ref: idOfDesc(c.id), what: 'Chest ' + c.id });
+    });
     this.actors = {};
+    // The challenge the game has not answered yet, and where the builder
+    // stood when a point came back not loaded: it is asked again once they
+    // have moved, not over and over from the same spot.
+    this.asked = null; this.seq = 0; this.unloadedAt = {};
   }
+  Walk.prototype.done = function (id) { return own(this.results, id) || own(this.rejected, id); };
+  Walk.prototype.settle = function () {
+    var self = this;
+    if (this.tasks.some(function (t) { return !self.done(t.id); })) { return; }
+    var left = Object.keys(this.rejected).length;
+    this.status = 'complete';
+    this.message = left ? 'The walk is done. ' + left + (left === 1 ? ' has no room and is' : ' have no room and are') + ' left out. Leave the dungeon, then turn it on.'
+      : 'The walk is done. Leave the dungeon, then turn it on.';
+  };
+  /* The game's answer to the challenge in flight (ownerPanelDungeonProbeResult). */
+  Walk.prototype.answer = function (token, results, error) {
+    var asked = this.asked;
+    if (this.status !== 'checking' || !asked || token !== asked.token) { return; }
+    this.asked = null;
+    if (error) { this.fail('The game could not check the points: ' + String(error).slice(0, 200)); return; }
+    var self = this;
+    results.forEach(function (r) {
+      if (!r || typeof r.id !== 'string' || asked.ids.indexOf(r.id) < 0 || self.done(r.id)) { return; }
+      var task = self.tasks.filter(function (t) { return t.id === r.id; })[0];
+      var reason = text(r.reason, 80) ? r.reason : 'blocked';
+      if (r.status === 'valid' && task.kind === 'chest') {
+        self.results[r.id] = { status: 'valid', reason: reason };
+      } else if (r.status === 'valid' && typeof r.groundZ === 'number' && Math.abs(r.groundZ - task.pos[2]) <= GROUND_REACH) {
+        self.results[r.id] = { status: 'valid', reason: reason, groundZ: r.groundZ };
+      } else if (r.status === 'valid') {
+        // A floor the check could not have found is no floor.
+        self.rejected[r.id] = 'no_stable_ground';
+      } else if (r.status === 'blocked') {
+        self.rejected[r.id] = reason;
+      } else if (r.status === 'unloaded') {
+        self.unloadedAt[r.id] = { cell: asked.cell, pos: asked.pos };
+      }
+    });
+    this.settle();
+  };
   Walk.prototype.cancel = function (msg) { this.status = 'cancelled'; this.message = msg || 'The walk stopped.'; };
   Walk.prototype.fail = function (msg) { this.status = 'failed'; this.message = msg; };
-  /* One step: whatever is within reach of where the builder stands now. */
+  /* One step: the points near where the builder stands now go to the game,
+     one challenge at a time. */
   Walk.prototype.step = function (cell, pos, now) {
     if (this.status !== 'checking') { return; }
     if (now - this.startedAt > VALIDATION_MS) { this.fail('The walk took longer than 15 minutes. Start it again to check what is left.'); return; }
-    var self = this, n = 0;
-    this.tasks.forEach(function (t) {
-      if (own(self.results, t.id) || t.cell !== cell || n >= PROBE_BATCH) { return; }
-      var dx = t.pos[0] - pos[0], dy = t.pos[1] - pos[1], dz = Math.abs(t.pos[2] - pos[2]);
-      var reach = t.kind === 'slot' ? WALK_REACH : CHEST_REACH;
-      if (dx * dx + dy * dy <= reach * reach && dz <= 128) {
-        self.results[t.id] = { status: 'valid', reason: t.kind === 'slot' ? 'stood_on' : 'reached_chest', groundZ: t.kind === 'slot' ? pos[2] : undefined };
-        n++;
+    var self = this;
+    if (!this.asked) {
+      var probes = [], ids = [];
+      this.tasks.forEach(function (t) {
+        if (self.done(t.id) || t.cell !== cell || probes.length >= PROBE_BATCH) { return; }
+        var dx = t.pos[0] - pos[0], dy = t.pos[1] - pos[1];
+        if (dx * dx + dy * dy > PROBE_REACH * PROBE_REACH) { return; }
+        var was = self.unloadedAt[t.id];
+        if (was && was.cell === cell && dist2(was.pos, pos) < MOVED * MOVED) { return; }
+        if (t.kind === 'chest' && !t.ref) { self.rejected[t.id] = 'chest_gone'; return; }
+        var p = { id: t.id, kind: t.kind, cell: t.cell, pos: t.pos.slice(), radius: t.radius, height: t.height };
+        if (t.kind === 'chest') { p.referenceId = t.ref; }
+        probes.push(p); ids.push(t.id);
+      });
+      var cellId = idOfDesc(cell);
+      if (probes.length && cellId > 0) {
+        this.asked = { token: 'walk-' + this.startedAt.toString(36) + '-' + (++this.seq), cell: cell, pos: pos.slice(), ids: ids };
+        if (!askGame(this.actorId, { customPacketType: 'dungeonProbeChallenge', token: this.asked.token, cellId: cellId, probes: probes })) {
+          this.fail('The game could not be asked to check the points. Start the walk again.');
+          return;
+        }
       }
-    });
+    }
     // The world's own enemies near a point, found while walking (vanilla.ts).
     try {
       var near = mp.getNeighborsByPosition(cell, pos) || [];
@@ -57923,17 +58028,18 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         if (a.id) { self.actors[id] = a; }
       }
     } catch (e4) { /* no neighbours to read: nothing of the world's is switched off */ }
-    if (Object.keys(this.results).length === this.tasks.length) {
-      this.status = 'complete';
-      this.message = 'The walk is done. Leave the dungeon, then turn it on.';
-    }
+    this.settle();
   };
   Walk.prototype.progress = function () {
     var self = this;
-    var checked = Object.keys(this.results).length;
-    return { status: this.status, checked: checked, total: this.tasks.length, accepted: checked, rejected: 0,
-      remainingCells: uniq(this.tasks.filter(function (t) { return !own(self.results, t.id); }).map(function (t) { return t.cell; })).slice(0, 32),
-      remaining: this.tasks.filter(function (t) { return !own(self.results, t.id); }).slice(0, 12).map(function (t) { return t.id; }),
+    var accepted = Object.keys(this.results).length, rejected = Object.keys(this.rejected).length;
+    var left = this.tasks.filter(function (t) { return !self.done(t.id); });
+    return { status: this.status, checked: accepted + rejected, total: this.tasks.length, accepted: accepted, rejected: rejected,
+      remainingCells: uniq(left.map(function (t) { return t.cell; })).slice(0, 32),
+      remaining: left.slice(0, 12).map(function (t) { return t.id; }),
+      noRoom: this.tasks.filter(function (t) { return own(self.rejected, t.id); }).map(function (t) {
+        return { what: t.what, why: own(NO_ROOM, self.rejected[t.id]) ? NO_ROOM[self.rejected[t.id]] : 'the game refused it: ' + self.rejected[t.id] };
+      }),
       message: this.message };
   };
   Walk.prototype.finish = function (now) {
@@ -57949,7 +58055,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     next.verified = true; next.enabled = false; next.revision++;
     next.warnings = next.warnings.filter(function (w) { return w !== 'native_geometry_validation_required'; });
     next.validation = { version: 2, sourceHash: next.sourceHash, layoutHash: layoutHash(next), checkedAt: now, checkedBy: this.pid,
-      acceptedSlots: next.slots.length, acceptedChests: next.chests.length, excluded: 0, geometry: ENGINE.geometry() ? 'probe' : 'walked' };
+      acceptedSlots: next.slots.length, acceptedChests: next.chests.length, excluded: Object.keys(this.rejected).length, geometry: 'probe' };
     validateDefinition(next);
     return next;
   };
@@ -58344,6 +58450,28 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return w;
     });
   }
+  /* A walk's challenge goes to the builder's own game, whose
+     dungeonValidationService answers it with ownerPanelDungeonProbeResult. */
+  function askGame(actorId, packet) {
+    try {
+      var userId = mp.getUserByActor(actorId);
+      if (typeof userId !== 'number' || !mp.isConnected(userId)) { return false; }
+      mp.sendCustomPacket(userId, JSON.stringify(packet));
+      return true;
+    } catch (e) {
+      dlog('could not ask the game of', actorId, 'to check a walk:', String(e && e.message || e));
+      return false;
+    }
+  }
+  var packets = g.__thornswoodCustomPackets = g.__thornswoodCustomPackets || {};
+  packets.ownerPanelDungeonProbeResult = function (userId, type, content) {
+    var actorId = 0;
+    try { actorId = mp.getUserActor(userId) || 0; } catch (e) { actorId = 0; }
+    var w = actorId ? walks.get(profileOf(actorId)) : null;
+    if (!w || w.actorId !== actorId || !content || typeof content.token !== 'string') { return; }
+    w.answer(content.token, Array.isArray(content.results) ? content.results.slice(0, PROBE_BATCH) : [],
+      typeof content.error === 'string' ? content.error : '');
+  };
   function pumpWalks(now) {
     walks.forEach(function (w, pid) {
       var actorId = 0;
@@ -58666,7 +58794,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       monsterChoices: Object.keys(MONSTERS).filter(function (k) { return monsterAllowed(k, 'dwarven_ruin'); })
         .map(function (k) { return { key: k, name: MONSTERS[k].name, dwarvenOnly: !monsterAllowed(k, 'cave') }; }),
       settings: Object.keys(SETTINGS).map(function (k) { var s = SETTINGS[k]; return { key: k, label: s.label, min: s.min, max: s.max, integer: s.integer }; }),
-      engine: { reward: ENGINE.reward(), combat: ENGINE.combat(), geometry: ENGINE.geometry() },
+      engine: { reward: ENGINE.reward(), combat: ENGINE.combat() },
       max: { own: MAX_OWN, points: MAX_POINTS, chests: MAX_CHESTS } };
   }
   function showTo(actorId, pid, said, ok) {
@@ -58884,7 +59012,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   };
   dlog('ready:', engine.definitions.size, 'dungeons,', engine.enabledCount, 'on,', engine.runs.size, 'runs' +
        (store.error ? '; off: ' + store.error : '') +
-       '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
+       '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences());
 })();
 // ==== end thornswood dungeons ====
 // ==== thornswood dragon claws ====
@@ -65151,10 +65279,10 @@ return module.exports;
   try {
     mp.makeProperty(PLAYER_BASE_PROPERTY, {
       isVisibleByOwner: true, isVisibleByNeighbors: false,
-      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Base stats update failed: "+e);}})();',
       updateNeighbor: ''
     });
-  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+  } catch (e) { console.log('[thornswood character] base stats property registration:', e); }
 
   function refreshPlayerBase(actorId) {
     if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
@@ -65165,7 +65293,7 @@ return module.exports;
       if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
       return true;
     } catch (e) {
-      clog('could not send player base to', actorId.toString(16), e);
+      clog('could not send base stats to', actorId.toString(16), e);
       return false;
     }
   }
@@ -67712,10 +67840,11 @@ return module.exports;
         return true;
       }
       if (what === 'notice') {
-        // Read in the Inbox: the notice goes.
-        var noticeId = String(parts[2] || '');
-        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
-          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+        // Read in the Inbox: the notice goes, or with 'all' every one of them.
+        var noticeId = String(parts[2] || ''), kept = noticeId === 'all' ? [] :
+          (Array.isArray(s.notices) ? s.notices : []).filter(function (n) { return n && n.id !== noticeId; });
+        if (Array.isArray(s.notices) && kept.length < s.notices.length) {
+          s.notices = kept;
           writeState(actorId, s, true);
         }
         return true;
@@ -70043,7 +70172,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
-      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+      } catch (e) { mlog('could not read base stats', actorId.toString(16), e); }
     }
     var raceId = 0, baseId = 0;
     try {
@@ -98231,8 +98360,9 @@ module.exports = {
     };
   })();
 
-  function save() {
-    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, numbers:book.numbers, offers: book.offers, signed: book.signed }, null, 1),
+  function save(doc) {
+    doc = doc || book;
+    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: doc.next, numbers:doc.numbers, offers: doc.offers, signed: doc.signed }, null, 1),
                contractsRead);
   }
 
@@ -98250,6 +98380,68 @@ module.exports = {
     var n=Number(book.numbers[pid])||0;
 
     book.numbers[pid]=n+1;return n+1;
+  }
+
+  /*
+    A DELETED CHARACTER'S CONTRACTS GO (#10504). The ledger names each
+    signer by profile, so this block asks for its part of the release
+    (release-of-deleted-characters.ts) once the ledger is read, before
+    anybody's K reads it:
+      - an offer they wrote, or one written to them, goes, the way a refusal
+        or a taking back takes one away: nobody can sign it now, and the
+        writer's five are not held by it;
+      - a signed contract they were in stays for the other signer and staff,
+        with them off it, as the drop box's record keeps its lines: their
+        profile 0, their name 'somebody' and their kept or broken mark gone.
+        One whose other signer is gone too goes, since nobody reads it;
+      - their own contract numbers go.
+    The next ledger is written whole first, and the block takes it only once
+    the write took: a write that did not take leaves the part for the next
+    turn, where it finds the same.
+  */
+  function releaseDeleted(who) {
+    var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+    var nobody = function (pid) { return !(Number(pid) > 0) || gone(pid); };
+    var counts = { offers: 0, signed: 0, ended: 0, numbers: 0 };
+    var told = {};
+    var offers = book.offers.filter(function (c) {
+      if (!gone(c.from) && !gone(c.to)) { return true; }
+      counts.offers++;
+      told[gone(c.from) ? c.to : c.from] = true;
+      return false;
+    });
+    var signed = [];
+    book.signed.forEach(function (c) {
+      var f = gone(c.from), t = gone(c.to);
+      if (!f && !t) { signed.push(c); return; }
+      if (nobody(c.from) && nobody(c.to)) { counts.ended++; return; }
+      var k = JSON.parse(JSON.stringify(c));
+      var pid = f ? Number(c.from) : Number(c.to);
+      if (f) { k.from = 0; k.fromName = 'somebody'; } else { k.to = 0; k.toName = 'somebody'; }
+      if (k.marks) { delete k.marks[pid]; }
+      told[f ? c.to : c.from] = true;
+      counts.signed++;
+      signed.push(k);
+    });
+    var numbers = {};
+    for (var n in book.numbers) {
+      if (!own(book.numbers, n)) { continue; }
+      if (gone(n)) { counts.numbers++; } else { numbers[n] = book.numbers[n]; }
+    }
+    if (!counts.offers && !counts.signed && !counts.ended && !counts.numbers) { return { saved: true, counts: counts }; }
+    var next = { next: book.next, numbers: numbers, offers: offers, signed: signed };
+    try { save(next); }
+    catch (e) { clog('the ledger could not be written while letting go of deleted characters:', (e && e.code) || e); return { saved: false }; }
+    book.numbers = numbers; book.offers = offers; book.signed = signed;
+    // Somebody still here who had one with them sees it go from K.
+    var soc = social();
+    for (var p in told) {
+      if (!own(told, p) || !(Number(p) > 0) || gone(p)) { continue; }
+      var actor = 0;
+      try { actor = soc && soc.actorForProfile ? Number(soc.actorForProfile(Number(p))) || 0 : 0; } catch (e2) { actor = 0; }
+      if (actor) { redraw(actor); }
+    }
+    return { saved: true, counts: counts };
   }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
@@ -98460,6 +98652,8 @@ module.exports = {
     return book.offers.concat(book.signed).map(function (c) { return Object.assign(row(c, 0, 0), { fromPid: Number(c.from), toPid: Number(c.to) }); })
       .sort(function (a, b) { return (b.signedAt || b.at) - (a.signedAt || a.at); });
   }
+
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('contracts', releaseDeleted); }
 
   g.__thornswoodContracts = {
     command: command, staffRows: staffRows, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
@@ -105596,7 +105790,7 @@ module.exports = {
   dlog('ready');
 })();
 // ==== end thornswood staff down ====
-// ==== thornswood staff player base rules ====
+// ==== thornswood staff base stats rules ====
 (function () {
   'use strict';
   var g = globalThis;
@@ -105611,7 +105805,7 @@ module.exports = {
   var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'player-base-rules.json');
   var state = {version:1, revision:0, rows:[]};
   var error = '', initialized = false;
-  function log(text, cause) { console.log('[player base rules] ' + text, String(cause || '')); }
+  function log(text, cause) { console.log('[base stats rules] ' + text, String(cause || '')); }
   function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
   function object(obj) { return !!obj && typeof obj === 'object' && !Array.isArray(obj); }
   function nativeReady() {
@@ -105647,12 +105841,12 @@ module.exports = {
       catch (e) { if (e.code !== 'ENOENT') throw e; saved = state; }
       var known = new Set(catalog().races.map(r => r.desc));
       if (!object(saved) || saved.version !== 1 || !Number.isSafeInteger(saved.revision) || saved.revision < 0 || !validRows(saved.rows, known)) {
-        throw Error('Invalid player base revision or descriptor');
+        throw Error('Invalid base stats revision or descriptor');
       }
       mp.setPlayerBaseOverrides(saved.rows);
       state = saved;
     } catch (e) {
-      error = 'Player base settings could not be loaded. Saving is disabled.';
+      error = 'Base stats could not be loaded. Saving is disabled.';
       log(error, e);
     }
   }
@@ -105673,15 +105867,15 @@ module.exports = {
       global: data.global, races: data.races.map(r => ({desc:r.desc, name:r.editorId || r.desc, original:r.original,value:r.value,overrides:r.overrides})) };
   }
   function save(pid, me, revision, edits) {
-    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Player base access is unavailable.'};
+    if (!allowed(pid) || !nativeReady()) return {ok:false, why:'Base stats are unavailable.'};
     initialize();
     if (error) return {ok:false, why:error};
     if (revision !== state.revision) return {ok:false, why:'Settings changed. Refresh before saving.'};
     var known = new Set(catalog().races.map(r => r.desc));
-    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid player base changes.'};
+    if (!Array.isArray(edits) || !edits.length || edits.length > 500) return {ok:false, why:'Invalid base stats changes.'};
     var next = copy(state), rows = new Map(next.rows.map(r => [r.desc,r.value])), seen = new Set(), changes = [];
     for (var edit of edits) {
-      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid player base change.'};
+      if (!Array.isArray(edit) || edit.length !== 3) return {ok:false, why:'Invalid base stats change.'};
       var [desc,key,value] = edit, field = activeFields().find(f => f[0] === key), id = JSON.stringify([desc,key]);
       if ((desc !== '*' && !known.has(desc)) || !field || seen.has(id) ||
           (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < field[2] || value > field[3]))) {
@@ -105706,7 +105900,7 @@ module.exports = {
     catch (e) {
       log('Settings write failed', e);
       try { mp.setPlayerBaseOverrides(state.rows); }
-      catch (rollback) { error = 'Player base rollback failed. Saving is disabled.'; log(error, rollback); }
+      catch (rollback) { error = 'Putting the base stats back failed. Saving is disabled.'; log(error, rollback); }
       return {ok:false, why:error || 'The server could not save the settings.'};
     }
     state = next;
@@ -105721,7 +105915,7 @@ module.exports = {
   initialize();
   g.__thornswoodPlayerBaseRules = {view:view,save:save,allowed:allowed};
 })();
-// ==== end thornswood staff player base rules ====
+// ==== end thornswood staff base stats rules ====
 // ==== realm combat rules ====
 (function () {
   'use strict';
@@ -106473,7 +106667,7 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     var rolesPage=policy&&policy.view(pid);
     var baseRules=g.__thornswoodPlayerBaseRules, playerBase=baseRules&&baseRules.view(pid);
-    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Player base',ready:true,via:'playerBase'}]);
+    if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Base stats',ready:true,via:'playerBase'}]);
     var combatRules=g.__thornswoodCombatRules&&g.__thornswoodCombatRules.view(pid);
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
@@ -106545,11 +106739,11 @@ module.exports = {
     var policy=g.__thornswoodStaffPermissions;
     if(verb==='playerbase') {
       var base=g.__thornswoodPlayerBaseRules, reply;
-      if(!base||!base.allowed(pid)){show(actorId,pid,'Player base access ended.',false);return true;}
+      if(!base||!base.allowed(pid)){show(actorId,pid,'You can no longer change base stats.',false);return true;}
       try {
         if(words.length!==3)throw Error('Invalid edit');
         reply=base.save(pid,me,Number(words[1]),JSON.parse(decodeURIComponent(words[2])));
-      }catch(e){reply={ok:false,why:'Invalid player base changes.'};}
+      }catch(e){reply={ok:false,why:'Those base stats are not numbers the server takes.'};}
       show(actorId,pid,reply.ok?'Saved.':reply.why,reply.ok);
       if(reply.ok)showStaff(actorId);
       return true;
@@ -107759,7 +107953,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     }
     for(const line of lines) {
       const {key,body,hash}=JSON.parse(line);
-      if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+      // A world event's enemy is named by its slot (#10494).
+      if(!/^([0-9a-f]{1,8}:[^:]+\.es[mpl]|event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7])$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
          hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
       if(body===null) delete doc.entries[key];
       else doc.entries[key]=body;
@@ -108622,7 +108817,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     no longer has, or made from another record than its slot's is 'discard',
     taken out of the world. With no readable table nothing is decided: it
     stays switched off and nothing is deleted. row[5] is the time its body
-    lies before mp.onRespawn takes it away for the rest of the run.
+    lies before mp.onRespawn takes it away for the rest of the run. One event's
+    members are one side (#10494): the runtime never has one of them start a
+    fight with another, whose factions in the game know nothing of the event.
   */
   function eventRule(id,mark,base,call) {
     const table=options && typeof options.events==='function' ? options.events() : null;
@@ -108637,6 +108834,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
     if(holder!==undefined && holder!==id) return 'discard';
     return {cell:resolve(group.world,call),patrol:key,bucket,
+      side:'event:'+ev.id,
       row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
         ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
   }
@@ -108785,6 +108983,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    if(rule.side) policy.side=rule.side;
     // A summon follows its caster by the pets' own route (#8109), and is not
     // docile: it fights what fights its caster (#9538).
     if(rule.summon) {policy.summon={caster:rule.summon};policy.follow=rule.summon;}
@@ -110324,6 +110523,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
           if(other.policy && other.policy.docile) continue;
+          // One world event's members are one side (#10494): the ghosts who
+          // stand among its skeletons and draugr are bandits to the game.
+          if(other.policy && a.policy && a.policy.side && a.policy.side===other.policy.side) continue;
           const d=distance(other.pos,a.pos);
           // A summon is fought as its caster is (#9538): it has no side of
           // its own, so whoever would fight its caster fights it.
@@ -122109,6 +122311,10 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
   one switch for each city or one for everything): setAll switches every
   event on or off in one press, beside each event's own switch.
 
+  A MEMBER'S BODY has a key of its own (bodyOf), its slot's, so what is on it
+  is rolled at the event's tier and searched like any body in the world
+  (dungeon-loot.ts, #10494).
+
   WHAT IT NEVER DOES. With the data or the state file unreadable it stands
   nobody up, takes nobody down, writes nothing and locks nothing, and the
   Events tab says why. It sets no timer. It tells nobody what to do.
@@ -122274,6 +122480,8 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
       mp.set(ref, 'locationalData', { cellOrWorldDesc: gr.world, pos: gr.points[slot].slice(), rot: [0, 0, 0] });
       // Before admission, so the population reads it (eventRule).
       mp.set(ref, MARK, { event: ev.id, group: gr.id, slot: slot, run: state.events[ev.id].run });
+      // A new member has nothing of the last one's body in its slot.
+      if (g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.onStand) g.__thornswoodDungeonLoot.onStand(ref);
       if (!population.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
       if (runtime && typeof runtime.enroll === 'function') runtime.enroll(ref);
       return ref;
@@ -122414,6 +122622,17 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     wlog(id + ': cleared;', r && r.ok ? 'the server proposes the next war stage for staff to confirm' : 'nothing proposed: ' + (r && r.why));
   }
 
+  // What the loot block asks of a body, a member's of the run that is on: its
+  // key and its tier, or null.
+  function bodyOf(actorId) {
+    var mark = null;
+    // Asked of every body in the world, so nothing is read while no event is on.
+    if (!state || !Object.keys(state.events).some(isOn)) return null;
+    try { mark = mp.get(actorId, MARK); } catch (e) { return null; }
+    var ev = mark && typeof mark === 'object' && state && isOn(mark.event) && state.events[mark.event].run === mark.run ? eventOf(mark.event) : null;
+    return ev ? { key: 'event:' + slotKey(ev.id, mark.group, mark.slot), tier: ev.tier } : null;
+  }
+
   // The event that keeps a building from being claimed, or null.
   function lockOf(building) {
     if (!data || !state) return null;
@@ -122448,7 +122667,7 @@ mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
     };
   }
 
-  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, bodyOf: bodyOf, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
   try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
 })();
 // ==== end thornswood world events ====

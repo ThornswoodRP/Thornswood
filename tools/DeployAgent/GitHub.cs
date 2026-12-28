@@ -169,40 +169,6 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     public Task<Release> ReleaseById(long id, CancellationToken ct) =>
         Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/{id}", null, ct);
 
-    /// <summary>The paths a compare of two commits names, or null when GitHub
-    /// says it cut the list short (300 files) or knows no such commit, so the
-    /// caller treats every path as changed.</summary>
-    public async Task<List<string>?> ChangedPaths(string from, string to, CancellationToken ct)
-    {
-        Compare c;
-        try { c = await Call<Compare>(HttpMethod.Get, $"{RepoPath}/compare/{Uri.EscapeDataString(from)}...{Uri.EscapeDataString(to)}", null, ct); }
-        catch (GitHubException e) when (e.Status is 404 or 422) { return null; }
-        if (c.Files == null || c.Files.Count >= 300) return null;
-        return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
-    }
-
-    sealed class RecordFile
-    {
-        [JsonPropertyName("type")] public string? Type { get; set; }
-        [JsonPropertyName("path")] public string? Path { get; set; }
-        [JsonPropertyName("sha")] public string? Sha { get; set; }
-    }
-
-    /// <summary>Read the blob ids at a pinned commit in a single request.
-    /// A missing, repeated or unreadable input cannot prove equality.</summary>
-    public async Task<Dictionary<string, string>> RecordBlobs(string commit, CancellationToken ct)
-    {
-        var files = await Call<List<RecordFile>>(HttpMethod.Get,
-            $"{RepoPath}/contents/records?ref={Uri.EscapeDataString(commit)}", null, ct);
-        var blobs = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            if (file.Type != "file" || file.Path == null || file.Sha is not { Length: 40 }) continue;
-            if (!blobs.TryAdd(file.Path, file.Sha)) return [];
-        }
-        return blobs;
-    }
-
     /// <summary>The newest commit two commits both stand on, or null when
     /// GitHub knows no such commit or they share none.</summary>
     public async Task<string?> MergeBase(string a, string b, CancellationToken ct)
@@ -228,15 +194,9 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     sealed class Compare
     {
-        [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; }
         [JsonPropertyName("merge_base_commit")] public CompareCommit? Base { get; set; }
     }
     sealed class CompareCommit { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
-    sealed class CompareFile
-    {
-        [JsonPropertyName("filename")] public string Name { get; set; } = "";
-        [JsonPropertyName("previous_filename")] public string? Previous { get; set; }
-    }
 
     /// <summary>The open issues that carry a label.</summary>
     public Task<List<Issue>> OpenIssues(string label, CancellationToken ct) =>

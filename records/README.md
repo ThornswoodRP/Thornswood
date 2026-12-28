@@ -386,7 +386,9 @@ named. Names only: no secret or token is in any of them.
   (production paths, groups), the crash dump folder it may only write, the
   age limit for files left in its temp folder, and differences agreed as
   intentional. `scripts\vps\Check-RunnerIsolation.ps1` compares the runners
-  against it (issue #2161).
+  against it (issue #2161). It also names the only workflows that may run on
+  `pull_request_target` and the limits each keeps to, which
+  `tests\test-1306-pr-workflow.js` reads too (#5111).
 - `pr-build-runners.json`: which runners take the pull request build's
   fallback, on the box and on One (#4010, #3860).
   `scripts\deploy\Set-BuildRunners.ps1` makes GitHub's runner labels match

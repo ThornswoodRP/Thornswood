@@ -85,6 +85,18 @@ const legendOnly = function (r) { return r.tiers.every(function (n) { return n =
 for (let m = 0; m < 60 && R().staffRows().finding; m++) { w.run(MIN); }
 w.run(5 * MIN);
 
+/* What the builder's own game says to a walk that asks it about points and chests: there is room for each (#10574). */
+let heard = 0;
+function gameAnswers() {
+  const asked = w.did.slice(heard).filter(function (s) { return s[1] === BOB && s[2] === 'packet' && /dungeonProbeChallenge/.test(s[4]); });
+  heard = w.did.length;
+  asked.forEach(function (s) {
+    const c = JSON.parse(s[4]);
+    w.box().__thornswoodCustomPackets.ownerPanelDungeonProbeResult(w.box().mp.getUserByActor(BOB), 'ownerPanelDungeonProbeResult', { token: c.token,
+      results: c.probes.map(function (p) { return p.kind === 'chest' ? { id: p.id, status: 'valid', reason: 'reachable_chest' } : { id: p.id, status: 'valid', reason: 'checked', groundZ: p.pos[2] }; }) });
+  });
+}
+
 /* A dungeon as somebody builds one: a point, a chest, the walk, and on. */
 function build(name, cell, chest) {
   const said = function () { return (w.row(BOB).thornswoodDungeonPanel || {}).said; };
@@ -97,7 +109,7 @@ function build(name, cell, chest) {
   w.say(BOB, '/dungeons chest ' + id + ' ' + def().revision);
   D().pressed(BOB, chest);
   w.say(BOB, '/dungeons validate ' + id + ' ' + def().revision);
-  for (let i = 0; i < 8 && !def().verified; i++) { w.run(SEC); }
+  for (let i = 0; i < 8 && !def().verified; i++) { w.run(SEC); gameAnswers(); }
   out(BOB);
   w.say(BOB, '/dungeons enable ' + id + ' ' + def().revision);
   if (!def().enabled) { console.log('      ' + name + ': ' + said()); }
