@@ -471,7 +471,7 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 
 # What the plugin holds, a row for each type of record: the type, and the words
 # the header's description (SNAM, #400, #2993) has for it, or None where another
-# type's words say it already (a keyword, an effect) or it only stands in the
+# type's words say it already (a keyword, an effect, a dungeon's own people) or it only stands in the
 # world. The rows are in the order the plugin's groups stand in (GROUP_ORDER).
 # Types that share words name them once. A record of a type with no row stops
 # the tool. The rows past CLFM are types no record has yet, here so that the
@@ -510,6 +510,8 @@ KINDS = (
     ('CONT', 'containers'),
     ('STAT', 'scenery'),
     ('LIGH', 'lights'),
+    ('OTFT', None),
+    ('NPC_', None),
 )
 # What stands in a cell, in no group of its own: the coach drivers are the only
 # people the plugin places by a name of Thornswood's. DUNGEON is the dungeon
@@ -2863,6 +2865,7 @@ def placement(fid, base, pos, angle, edid=None):
 
 VILLAGE_DRIVERS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                                 'game', 'data', 'village-drivers.json'))
+QUEST_GIVERS = os.path.join(os.path.dirname(VILLAGE_DRIVERS), 'quest-givers.json')
 
 
 # A closed common passenger cabin per ferry line. All geometry uses Skyrim
@@ -3085,6 +3088,22 @@ def village_drivers():
     return rows
 
 
+def quest_givers():
+    """The people of game/data/quest-givers.json (#9578): who stands somewhere to
+    give a quest and trades nothing."""
+    with open(QUEST_GIVERS, encoding='utf-8') as f:
+        rows = json.load(f)['givers']
+    import dungeon_copies
+    people = dungeon_copies.load_people()['people']
+    for key, row in rows.items():
+        if (row['person'] not in people or people[row['person']]['name'] != row['name'] or
+                own_id(key) != local_fid(row['ref'], PLUGIN_MASTERS, PLUGIN) or
+                own_id(row['person']) != local_fid(row['base'], PLUGIN_MASTERS, PLUGIN) or
+                len(row['pos']) != 3 or not all(math.isfinite(x) for x in row['pos']) or not math.isfinite(row['angle'])):
+            raise ValueError('Invalid quest giver: ' + key)
+    return rows
+
+
 def tier_copies_end():
     """The first object id past the dungeon tier copies (dungeon_copies.plan)."""
     import dungeon_copies
@@ -3124,6 +3143,9 @@ def claimed_ids():
     out += [(fid(row['ref']), 'site ' + name) for name, row in sites.items() if row.get('standBy') != 'server']
     out += [(fid(row['ref']), 'quest site ' + name) for name, row in quest_content()['sites'].items()]
     out += [(fid(row['ref']), 'driver ' + row['key']) for row in village_drivers()]
+    out += [(fid(row['ref']), key) for key, row in quest_givers().items()]
+    import dungeon_copies
+    out += dungeon_copies.added_claims()
     cells, refs = ferry_cabins(PLUGIN_MASTERS)
     out += [(r.fid, r.editor_id()) for r in cells]
     out += [(ref.fid, ref.editor_id()) for ref, _ in refs.values()]
@@ -3973,6 +3995,15 @@ def main():
         actor = placement(fid, base, row['pos'], row['angle'], 'ThornswoodCoach' + row['key'].split(':')[1].title())
         actor.tag = b'ACHR'
         want[fid], want_cell[fid], want_world[fid] = actor, cell, 0x3c
+    giver_rows = quest_givers()
+    for key, row in giver_rows.items():
+        fid = local_fid(row['ref'], plugin_masters, PLUGIN)
+        if fid in want or fid in record_ids:
+            raise ValueError('Quest giver would reuse a content identity: ' + key)
+        actor = placement(fid, local_fid(row['base'], plugin_masters, PLUGIN), row['pos'], row['angle'], key)
+        actor.tag = b'ACHR'
+        want[fid], want_cell[fid] = actor, local_fid(row['cell'], plugin_masters, PLUGIN)
+        want_world[fid] = local_fid(row['world'], plugin_masters, PLUGIN)
     ferry_cells, ferry_refs = ferry_cabins(plugin_masters)
     ferry_cells.append(cellar_cell)
     ferry_refs.update(cellar_refs)
@@ -4015,11 +4046,11 @@ def main():
             need.add((b'WRLD', want_world[f]))
     copies = bethesdas_world_records(args.masters, plugin_masters, sorted(need))
 
-    for row in driver_rows:
+    for key, row in [(r['key'], r) for r in driver_rows] + list(giver_rows.items()):
         cell = local_fid(row['cell'], plugin_masters, PLUGIN)
         data = dict(subrecords(copies[(b'CELL', cell)][1]))
         if len(data.get(b'XCLC', b'')) < 8 or struct.unpack_from('<ii', data[b'XCLC']) != tuple(math.floor(x / 4096) for x in row['pos'][:2]):
-            raise ValueError("Village driver's marker crosses its measured cell: " + row['key'])
+            raise ValueError("A placed person's spot crosses its measured cell: " + key)
 
     # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
     # past its lowest, with what stands in it, and the rooms of the places as
@@ -4223,6 +4254,7 @@ def main():
     print('  %d placements: %s' % (len(want), ', '.join('%d %s' % (kinds.get(b, 0), n)
                                                          for b, n in sorted(STATION_NAMES.items()))))
     print('  %d village coach driver placements' % len(driver_rows))
+    print('  %d people who give a quest and trade nothing' % len(giver_rows))
     print('  %d rooms of its own (the ferry cabins and the creation cellar), %d placements in them, '
           '%d creation cellar doors' % (len(ferry_cells), len(ferry_refs), len(cellar_doors)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))

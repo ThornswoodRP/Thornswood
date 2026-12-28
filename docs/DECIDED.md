@@ -1851,6 +1851,12 @@ issue where the card did.
   and their home is free at once,** with everything in it for whoever comes
   first. (q-10494-falk-8-belongings) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The broken oath, White River Watch's quest, is given by a lieutenant of
+  the Skyrim Army who stands on the road outside it, as the designer wrote
+  it. That is an exception to the 6 Dec rule that dungeon quests come from
+  the Merchant's Guild traders and no new kind of NPC is added, for this
+  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
+  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
 
 ## Kept, after being asked
 
