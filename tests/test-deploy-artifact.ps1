@@ -308,6 +308,20 @@ try {
     Yes '  and the folder it was built in is gone' (@(Get-ChildItem -LiteralPath $gmOut -Force -Filter '.gamemode-*').Count -eq 0)
     $ga2 = New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm2')
     Yes '  built twice: one sha256' ($ga -and $ga2.Sha256 -eq $ga.Sha256)
+    # A previous deploy can leave the unpacked file behind for reuse (#5348).
+    # Its path and length say nothing about its contents.
+    $gmCached = Join-Path $ga.Folder 'game/gamemode.js'
+    $bad = $want.Replace('= 1;', '= 9;')
+    Put $gmCached $bad
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir $gmOut }
+    Yes '  same-size damage to the unpacked gamemode refuses reuse before stamping' (
+        $bad -cne $want -and $why -match 'gamemode.js.*sha256' -and [IO.File]::ReadAllText($gmCached) -ceq $bad)
+    Put $gmCached $want
+    Put (Join-Path $gmSrc 'scripts/dev/gamemode-source.js') '// local change'
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir $gmOut }
+    Yes '  a builder change also refuses an artifact without an explicit -AlsoSends' (
+        $why -match 'scripts/dev/gamemode-source.js')
+    Remove-Item -LiteralPath (Join-Path $gmSrc 'scripts/dev/gamemode-source.js')
 
     Put (Join-Path $gmSrc 'game\gamemode\body.ts') "const n: number = 2;`nconsole.log(n);`n"
     $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm3') }

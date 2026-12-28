@@ -495,11 +495,9 @@ if (-not $PutBack -and -not $ShipFollows) {
   }
   Write-Host "  $Note" -ForegroundColor DarkGray
 }
-$Gamemode = Join-Path $Here '..\..\game\gamemode.js'
-if (-not (Test-Path -LiteralPath $Gamemode)) { throw "There is no gamemode at $Gamemode" }
 
 # What goes up is the gamemode artifact (issue #459, Artifact.ps1):
-# game\gamemode.js as the commit holds it, in one zip named by commit and hash,
+# game\gamemode.js built from the commit, in one zip named by commit and hash,
 # checked here and only then sent to the box's store. From here $Gamemode is
 # the artifact's copy, so the check, the stamp and the send are all of what
 # the zip holds.

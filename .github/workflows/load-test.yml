@@ -6,7 +6,7 @@
 # Each job lays out a server on a fresh windows-2022 runner from the server
 # build records\server-build.json names (the fork's own build of the pin, the
 # one the build Release carries, every file held to the record), this
-# checkout's gamemode.js, the newest content build's tables and
+# checkout's gamemode source parts, the newest content build's tables and
 # Thornswood-Content.esp (#5191), and the five masters the fork's build
 # downloads, held to the same sha256 (scripts\bot\New-LoadServer.js;
 # THIRD-PARTY.md says where they come from, and they go with the runner). Then
@@ -96,7 +96,7 @@ jobs:
     # gamemode's load; three times that is the limit.
     timeout-minutes: 45
     steps:
-      # As the fork's build does: the gamemode's bytes as committed.
+      # Use the committed source parts without any newline conversions.
       - name: Check out as committed, LF
         shell: pwsh
         run: git config --global core.autocrlf false

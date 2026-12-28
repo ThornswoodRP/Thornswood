@@ -631,10 +631,8 @@ if ($FromStore -and $DistGiven) {
 }
 if ($PutBack) { Invoke-PutBack }
 
-# game\gamemode.js is the source. The build output has a copy of it that cmake
-# writes during configure, and that copy is stale the moment the source is
-# edited without a reconfigure. Deploying the stale one is how a change gets
-# written, committed, shipped, and then quietly not happen.
+# Build the gamemode from the commit's parts. A copy from an earlier
+# configure can be stale even when the server executable is current.
 # The same prerequisite as Deploy-Gamemode, and the same message, because a
 # machine without the fork built hits this one first if it skips that step.
 # Unlike that script this one DOES reach the VPS, so it stops before anything
@@ -666,7 +664,7 @@ if (-not $noBuild -and -not (Test-Path -LiteralPath $Dist)) {
 }
 
 # And it goes up as the gamemode artifact (issue #459, Artifact.ps1):
-# game\gamemode.js as the commit holds it, in one zip named by commit and hash,
+# game\gamemode.js built from the commit, in one zip named by commit and hash,
 # sent to the box's store before the stage. The copy in the build is made the
 # artifact's whenever the two differ, by hash and not by size as it was, since
 # an edit that kept the size used to stay behind.

@@ -382,13 +382,9 @@ runs:
         New-Item -ItemType Directory -Force -Path $out | Out-Null
         # Both merge and hotfix releases use this checkout's builder on
         # HEAD's source blobs. The tables travel separately in their own zip.
-        $builders = 'scripts/dev/Build-Gamemode.js', 'scripts/dev/gamemode-source.js'
-        $artifact = New-ThornswoodArtifact -Component gamemode -RepoDir . -Paths 'game/gamemode.js' -AlsoSends $builders -OutDir $out
+        $artifact = New-ThornswoodArtifact -Component gamemode -RepoDir . -Paths 'game/gamemode.js' -OutDir $out
         if ($artifact.Commit -cne $env:RELEASE_SHA) { throw "Gamemode built from $($artifact.Commit), expected RELEASE_SHA $env:RELEASE_SHA." }
         $gm = Join-Path $artifact.Folder 'game/gamemode.js'
-        if ((Get-FileHash -LiteralPath $gm -Algorithm SHA256).Hash -ne $artifact.Record.files[0].sha256) {
-          throw 'The unpacked gamemode differs from the sha256 in its artifact record.'
-        }
         $stamp = Join-Path $out 'thornswood-build.json'
         $s = Save-ThornswoodBuildStamp -Gamemode $gm -Channel dev -RepoDir . -Path $stamp -Artifact $artifact
         Write-Host (Format-ThornswoodBuildStamp $s)

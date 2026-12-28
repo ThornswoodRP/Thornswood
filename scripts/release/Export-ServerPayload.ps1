@@ -80,7 +80,7 @@ Write-Host ('every server file is the recorded build of ' + ([string]$rec.source
 # files were held above. The build stamp may be missing, from a build
 # Deploy-Gamemode.ps1 never wrote one into, and that is said.
 if (-not (Test-Path -LiteralPath (Join-Path $Dist 'gamemode.js'))) {
-    throw "there is no gamemode.js in $Dist, so the server would start with no gamemode. Publish-Server.ps1 copies game\gamemode.js into the build; Export-ServerPayload.ps1 by itself needs it there first. Nothing was packed."
+    throw "there is no gamemode.js in $Dist, so the server would start with no gamemode. Publish-Server.ps1 builds it from the committed parts and copies it here. Export-ServerPayload.ps1 by itself needs it there first. Nothing was packed."
 }
 # Its tables (#5191) are the gamemode-tables folder beside it, which the
 # gamemode reads as it loads; a load without them stops, so a build with none
