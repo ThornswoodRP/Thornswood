@@ -90,10 +90,11 @@ foreach ($t in $theirs) {
 # The licence is prose with the list in it. A plugin's name there is what
 # stands between a separator and .esp, .esm or .esl. A separator is a colon, a
 # comma, or the "and" after a name. A note in brackets after a name is taken
-# out first, since it can hold commas of its own. Whole names are compared, so Embers XD.esp is not found inside the name of its patch. Until
-# #10524 this looked for each source anywhere in the entry: McmRecorder.esp
-# stayed on the list after it left the collection, and Improved Eyes
-# Skyrim.esp was missing from it, since another field speaks of that plugin.
+# out first, since it can hold commas of its own. Whole names are compared, so
+# Embers XD.esp is not found inside the name of its patch. Until #10524 this
+# looked for each source anywhere in the entry: McmRecorder.esp stayed on the
+# list after it left the collection, and Improved Eyes Skyrim.esp was missing
+# from it unseen, since another field speaks of that plugin.
 function Get-Listed([string]$licence) {
     $list = [regex]::Replace($licence, '(?<=\.es[pml])\s\([^()]*\)', '', 'IgnoreCase')
     foreach ($m in [regex]::Matches($list, '(?:^|[:,]\s|(?<=\.es[pml])\sand\s)\s*([^,:]*?\.es[pml])\b', 'IgnoreCase')) { $m.Groups[1].Value }
