@@ -624,7 +624,10 @@ Velopack package carries them. The signed game-files.json names each under
 in Profile\locked-files.txt (LockedList, which ShipRoot builds with Sync.cs);
 and Play fetches whatever is missing or changed (Discord.LockedFile, POST
 /api/play/locked), checks each against its sha256, and does not start the game
-while any is still missing.
+while any is still missing. Scan counts them apart from the package's files, as
+the Locked card, and Fix fetches them by the same `LockedFiles.Fetch` (#10587).
+When it cannot, the card gives the reason word for word and the Fix button
+stays, because the site may have the file the next time.
 
 **GeneratedHere and GeneratedBuild** (GeneratedHere.cs, GeneratedBuild.cs,
 Generated.cs, CoveredBodies.cs, #1247, #4571). The behavior files Pandora
@@ -635,9 +638,10 @@ building, we do it"); since 15 Dec they come from thornswood.net, not the
 package (LockedFiles, above). From 27 Oct 2026 (#3715) until then every launcher
 built them before Play. No launcher builds them now: GeneratedHere only asks
 CoveredBodies whether a body in the folder is nude or cannot be read, which
-stops Play (step 18a) and shows on Scan as the Generated card, whose Fix puts
-the release's files back from the installed package (#405); a locked body
-that is not its sha256 is fetched again at the next Play, before this check. GeneratedBuild
+stops Play (step 18a) and shows on Scan as the Generated card (#405). Fix is
+offered there only when the release names a covered body that is not in the
+folder, and fetches it as a locked file (#10587); a locked body that is not its
+sha256 is fetched again at the next Play, before this check. GeneratedBuild
 is the build, run by `scripts\mods\Build-Generated.ps1` (which compiles it
 with Generated.cs and CoveredBodies.cs through `Generated.ps1`) from Ship:
 Pandora from a copy in `Profile\OwnGame\build-generated` with its own
@@ -1130,7 +1134,7 @@ cleared at once.
 | 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the address the server's name looks up to now (`Reach.Lookup`, off the window's thread, #8908) with the name beside it, the port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
-| 18a | `ShellPlay.cs:441 GeneratedHere.Problem` | Off the window's thread, awaited. Reads the six bodies in the folder; one that is nude or cannot be read stops Play with a message box saying why and that Fix puts Thornswood's own files back (#405). The behavior files, bodies and outfits come with the release, built on the machine that ships (14 Dec 2026); nothing is built here. | nothing |
+| 18a | `ShellPlay.cs:441 GeneratedHere.Problem` | Off the window's thread, awaited. Reads the six bodies in the folder; one that is nude or cannot be read stops Play with a message box saying why and what will put it right (#405, #10587). The behavior files, bodies and outfits come with the release, built on the machine that ships (14 Dec 2026); nothing is built here. | nothing |
 | 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `SkyMp.Up`, off the window's thread, looks the server's name up and connects to the resources port at the address it gave (`Reach.Look`, #8908). A server elsewhere that does not answer is said in a box that says whether the name did not look up or the address did not answer, with Try again; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
 | 20 | `ShellPlay.cs:462 Keep.Restore` | Last thing before the game that can still say no, so nothing is left parked by a refusal. Our Data\Platform files back from `Profile\Keep`; other servers' plugins parked. | changed files in `Game\Data\Platform`; `Profile\Parked\*` and `parked.txt` |
 | 21 | `ShellPlay.cs:463 Keep.LeaveNote` | The note that says this session is ours. The plugins idle without it. | `Game\Data\Platform\thornswood-session.txt` |

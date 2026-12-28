@@ -40,19 +40,18 @@
 
   var css = [
     '#ts-afk{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;',
-    'background:rgba(0,0,0,.55);font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;',
+    'background:var(--over);font-family:var(--font);color:var(--text);',
     'user-select:none;pointer-events:auto}',
     '#ts-afk.gone{display:none}',
-    '#ts-afk .box{width:560px;max-width:92vw;padding:30px 36px 28px;text-align:center;background:rgba(9,8,6,.96);',
-    'border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px;',
+    '#ts-afk .box{position:relative;box-sizing:border-box;width:560px;max-width:92vw;padding:30px 36px 28px;text-align:center;border-radius:12px;background:var(--win);',
     'box-shadow:0 30px 90px rgba(0,0,0,.8)}',
-    '#ts-afk .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:#c6aa6d;margin-bottom:10px}',
-    '#ts-afk .title{font-size:36px;color:#f6e9c8;line-height:1.1}',
-    '#ts-afk .left{font-size:18px;color:#e9d19b;margin:16px 0 0}',
+    '#ts-afk .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:var(--acc);margin-bottom:10px}',
+    '#ts-afk .title{font-family:var(--head);font-size:36px;color:var(--bright);line-height:1.1}',
+    '#ts-afk .left{font-size:18px;color:var(--acc);margin:16px 0 0}',
     '#ts-afk .ring{display:block;width:96px;height:96px;margin:18px auto 0}',
-    '#ts-afk .ring-track{fill:none;stroke:rgba(198,170,109,.2);stroke-width:3}',
-    '#ts-afk .ring-value{fill:none;stroke:#e9d19b;stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .2s linear}',
-    '#ts-afk .ring-number{fill:#f6e9c8;font-size:12px}',
+    '#ts-afk .ring-track{fill:none;stroke:var(--line);stroke-width:3}',
+    '#ts-afk .ring-value{fill:none;stroke:var(--acc);stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .2s linear}',
+    '#ts-afk .ring-number{fill:var(--bright);font-size:12px}',
     '#ts-afk .bell{display:inline-block;margin-left:8px;font-size:18px;letter-spacing:0}',
     '#ts-afk .bell.ringing{animation:ts-afk-bell .5s ease-in-out 4}',
     '@keyframes ts-afk-bell{25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}',
@@ -61,11 +60,12 @@
     '#ts-afk-idle.gone{display:none}',
     '#ts-afk .spoken{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;',
     'clip:rect(0,0,0,0);white-space:nowrap;border:0}',
-    '#ts-afk .here{margin-top:22px;border:1px solid rgba(198,170,109,.6);padding:12px 30px;font-size:18px;',
-    'letter-spacing:.2em;text-transform:uppercase;color:#f6e9c8;background:rgba(198,170,109,.14);font-family:inherit;cursor:pointer}',
-    '#ts-afk .here:hover,#ts-afk .here:focus-visible{background:rgba(198,170,109,.3);outline:2px solid #e9d19b;outline-offset:2px}',
+    '#ts-afk .here{margin-top:22px;border:1px solid var(--btnline);border-radius:6px;padding:9px 26px;font-size:18px;',
+    'color:var(--bright);background:var(--btn);font-family:inherit;cursor:pointer}',
+    '#ts-afk .here:hover,#ts-afk .here:focus-visible{background:var(--btnover);outline:2px solid var(--acc);outline-offset:2px}',
     '@media(prefers-reduced-motion:reduce){#ts-afk .bell.ringing{animation:none}#ts-afk .ring-value{transition:none}}'
-  ].join('');
+  // The box is no .panel, so its pixels are the panels' (thornswood-scale.js).
+  ].join('').replace(/([\d.]+)px/g, 'calc($1*var(--hud))');
 
   function mount() {
     if (root) { return; }
@@ -172,6 +172,10 @@
     until = Date.now() + duration * 1000;
     announced = null;
     root.className = '';
+    if (window.thornswoodThorns) {
+      var hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud')) || 1;
+      window.thornswoodThorns.put(root.querySelector('.box'), { size: 0.45 * hud });
+    }
     elHere.focus();
     elBell.className = 'bell ringing';
     chime();

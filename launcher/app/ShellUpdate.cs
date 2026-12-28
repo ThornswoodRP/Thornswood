@@ -236,7 +236,7 @@ namespace Thornswood
 
         /// <summary>
         /// The card above Play and the Play button from what is known now
-        /// (pendingLauncher). <paramref name="sayUpToDate"/> says "Up to date."
+        /// (pendingLauncher). <paramref name="sayUpToDate"/> says it is
         /// in the log when nothing is waiting, for Check now.
         /// </summary>
         static void ShowUpdate(bool sayUpToDate)
@@ -278,8 +278,11 @@ namespace Thornswood
                 InstallShown(false);
                 updatePending = false;
                 DrawStatus();
-                SayUpdateState("Up to date, " + Updater.Version);
-                if (sayUpToDate) Log("Up to date.");
+                // The channel too (#10475): on 24 Dec 2026 Main and Dev were both
+                // on 1.3.288, and "Up to date" on Main read as Dev's answer.
+                string on = cfg.IsDev ? "Dev" : "Main";
+                SayUpdateState("Up to date with " + on + ", " + Updater.Version);
+                if (sayUpToDate) Log("Up to date with " + on + ": " + Updater.Version + " is its newest launcher.");
                 return;
             }
             updatePending = true;

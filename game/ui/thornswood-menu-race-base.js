@@ -3,7 +3,7 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Staff, Rules, Player base: the health, magicka and the rest a character has
+  Staff, Rules, Base stats: the health, magicka and the rest a character has
   before anything is added, for every race or for one.
 */
 (function () {
