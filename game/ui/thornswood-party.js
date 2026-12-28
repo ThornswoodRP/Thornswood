@@ -770,6 +770,8 @@
     if (kind === 'friend') { return 'wants to be friends.'; }
     if (kind === 'party') { return 'is asking you to join their party.'; }
     if (kind === 'apprentice') { return 'offers to take you on as an apprentice.'; }
+    if (kind === 'college') { return 'invites you into the College of Winterhold.'; }
+    if (kind === 'teach') { return 'offers to teach you ' + (about || 'a spell') + '. It costs you a spell point.'; }
     // A hair dye (#2675): nothing is used and nothing written until Accept.
     if (kind === 'dye') { return 'offers to dye your hair with ' + (about || 'a hair dye') + '.'; }
     // A group book invite, "the business The Bee" (#1591). Accept joins it.

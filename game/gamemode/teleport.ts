@@ -1958,6 +1958,20 @@
           var tookOn = chAp.acceptApprentice(actorId, themActor, o);
           toProfile(profileId, tookOn.learner);
           if (tookOn.master) { say(themActor, tookOn.master); }
+        } else if (o.kind === 'college') {
+          /* The Archmage asked this person into the College (#10546). */
+          var coYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCollegeOffice;
+          if (!coYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var joinedCollege = coYes.accept(mine, o.from, soc.nameOfPerson(actorId));
+          toProfile(profileId, joinedCollege.text);
+          if (joinedCollege.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined the College.'); }
+        } else if (o.kind === 'teach') {
+          /* A mage offered to teach this person a spell (#10541). */
+          var moYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMagicForOthers;
+          if (!moYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var lesson = moYes.accept(actorId, themActor, o);
+          toProfile(profileId, lesson.learner);
+          if (lesson.teacher) { say(themActor, lesson.teacher); }
         }
         soc.push(actorId);
         if (themActor) { soc.push(themActor); }

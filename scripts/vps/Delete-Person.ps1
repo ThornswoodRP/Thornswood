@@ -118,7 +118,8 @@
   dungeon chest's reservation in dungeon-rewards-ledger.json; a faction or
   business book's members, chat and owner in books.json; their notes and
   their name in a coffer's history in office.json; a seat, a rank and
-  a shift in a hold's court in courts.json; a line or a hand
+  a shift in a hold's court in courts.json; membership of the College and a
+  Master Wizard's place in college.json; a line or a hand
   out on the trade ships' manifest in trade-cargo.json (#511); a market
   stall they keep, and what is laid out on it, in market-stalls.json
   (#3160); a line, a hand out or a journey on the trade carts' manifest in

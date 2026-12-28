@@ -83,7 +83,7 @@ yes('B2 the ladder is the gamemode\'s workPerRank (' + JSON.stringify(G.ladder.p
 yes('B2 the rest a piece costs, the craft floor, the party bonus, the study work and the tool uses are the gamemode\'s',
     G.ladder.rest.novice === 1.5 && G.ladder.rest.master === 0.6 && new RegExp('var CRAFT_REST = ' + G.ladder.craftRest + ';').test(gm) &&
     new RegExp('partyBonus: ' + (G.ladder.party / 100) + ',').test(gm) &&
-    new RegExp('study: \\{ perSpell: ' + G.ladder.perSpell + ', perRank: ' + G.ladder.perRank + ' \\}').test(gm) &&
+    new RegExp('study: \\{ perSpell: ' + G.ladder.perSpell + ', perRank: ' + G.ladder.perRank + ', ').test(gm) &&
     new RegExp('\\nconst TOOL_USES = ' + G.ladder.toolUses + ';').test(gm));
 
 const ACCESS = JSON.parse(/const BENCH_ACCESS = (\{.*\});/.exec(gm)[1]);

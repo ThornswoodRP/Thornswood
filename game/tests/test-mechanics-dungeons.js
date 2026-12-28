@@ -383,7 +383,14 @@ if (r && r.D) {
     yes('K3 a kill counts', r.run(id).slots[Object.keys(r.run(id).slots).find((k) => r.run(id).slots[k].actorId === spawned[0].actorId)].status === 'defeated');
     yes('Z4 and the zone title moves to 1 of 2', r.zone(OTHER).payload.defeated === 1 && r.zone(OTHER).sequence > seq);
     r.props[spawned[1].actorId + ':isDead'] = true;
+    // What a mage cast there is work at the clear (#10541): asked for once, with who is inside.
+    const down = [];
+    yes('K3b the run is what a cast in its room is noted against', D.runIn(CAVE) === 'run ' + run.id && D.runIn('1:Nowhere.esp') === '');
+    r.box.__thornswoodMagicForOthers = { down: (tier, name, inside) => down.push([tier, name, inside.join()]) };
     D.tick(now += 1000);
+    D.tick(now);
+    yes('K3c its clear is told to the magic block once', JSON.stringify(down) === JSON.stringify([['run ' + run.id, 'Frost Hollow', String(ACTOR[OTHER])]]) && D.runIn(CAVE) === '');
+    delete r.box.__thornswoodMagicForOthers;
     const rewarded = r.run(id);
     yes('K4 the last kill opens each reward once; an unlooted chest delays cooldown',
       ['reward_pending','cooldown'].includes(rewarded.status) && rewarded.grants.length === 1 && rewarded.grants[0].applied && rewarded.grants[0].opened &&

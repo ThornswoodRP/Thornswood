@@ -180,7 +180,21 @@ w.moveTo(BOB, ROOM, [10, 0, 0]);
 w.run(30000);
 
 // ----------------------------------------------------------------- F --
-enemies.forEach(function (e) { if (!w.row(e.id).isDead) { w.die(e.id, BOB, null); } });
+// What a mage inside cast there is work once the last of them falls (#10541).
+const CHAR = w.box().__thornswoodCharacter, RULES = w.box().__thornswoodProgression;
+CHAR.writeState(BOB, RULES.pickProfession(RULES.fresh(), 'mage', ['destruction', 'illusion']).state);
+const castFlames = function () { w.box().mp.onSpellCast(BOB, w.idOf('12fcd:Skyrim.esm'), 1); };
+const workIn = function (school) { return Number((CHAR.stateOf(BOB).work || {})[school]) || 0; };
+castFlames();
+const standing = enemies.filter(function (e) { return !w.row(e.id).isDead; });
+standing.slice(1).forEach(function (e) { w.die(e.id, BOB, null); });
+yes('F0a casting there, with one draugr still standing, is not work yet', workIn('destruction') === 0);
+w.die(standing[0].id, BOB, null);
+yes('F0b the last one down: 3 work in the school cast in, and none in the other', workIn('destruction') === 3 && workIn('illusion') === 0);
+castFlames();
+w.row(standing[0].id).isDead = false;
+w.die(standing[0].id, BOB, null);
+yes('F0c one raised and beaten again there counts for nothing more', workIn('destruction') === 3);
 yes('F1 every draugr dead and the end chest not opened: still active', state().active === true);
 const f2 = open(END, BOB);
 yes('F2 the end chest pays', f2.gold > 0);

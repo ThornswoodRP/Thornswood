@@ -229,8 +229,10 @@ A master mage does not receive this title with the rank. Study in the
 halls does not require it. Holding the doors does. See
 [Magic and the College](magic.md).
 
-Not in the server as a title. The perk is the profession, and it is
-the third school plus the right to teach.
+In the server, whoever holds the Hall of the Elements is the Archmage.
+Their page under Office in the Esc menu names up to five Master
+Wizards and the College's members (issue 10546). The perk is the
+profession, and it is the third school plus the right to teach.
 
 ## What a hold sets
 
@@ -295,4 +297,4 @@ the chat. Captain of anything but a guard, and priest, are the public rules and
 no command. A guard's cells are in the server (#502): the cells guards
 turned are `private\law.json`, and the jails are `game\data\jails.json`,
 read out of the load order by `scripts\dev\Build-JailTable.py`.
-Ambassador and Archmage of the College are this plan and no command.
+Ambassador is this plan and no command.

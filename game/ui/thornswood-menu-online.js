@@ -46,6 +46,7 @@
       if (front && front.id === near.id && front.halves && front.halves.length) {
         list.push(K.press('Take on as apprentice', function () { K.choose('skill-apprentice'); }));
       }
+      if ((near.teach || []).length) list.push(K.press('Teach a spell', function () { K.openCollege(); }));
       if (near.cart) more.push(['Raid cart', function () { net('/cart raid ' + near.id); }]);
       (v.dyes || []).forEach(function (d) {
         more.push([v.dyes.length === 1 ? 'Dye hair' : 'Dye: ' + d.name, function () { net('/hairdye offer ' + near.id + ' ' + d.id); }]);

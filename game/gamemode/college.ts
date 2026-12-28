@@ -229,6 +229,8 @@
       hours: L.semesterHours,
       halls: HALL_LIST.slice(),
       schools: schools,
+      // Percent off each school's spells by the rank held in it (#10540).
+      cheaper: schools.reduce(function (o, k) { o[k] = P.cheaperOf(s, k); return o; }, {}),
       taken: s.semesters || []
     };
   }
@@ -535,10 +537,11 @@
   }
 
   /** What the strain and withered put on the client's map now, or null.
-      before is the map so far, which withered takes its share of. */
+      before is the map so far: withered takes its share of it, and a rise
+      in price is a share of the price it already holds (#10540). */
   function effects(actorId, at, before) {
     var t = at || now();
-    var strained = strainEffects(actorId, t);
+    var strained = strainEffects(actorId, t, before);
     var withered = witheredEffects(actorId, t, before);
     if (!strained) { return withered; }
     if (!withered) { return strained; }
@@ -546,7 +549,7 @@
     return strained;
   }
 
-  function strainEffects(actorId, t) {
+  function strainEffects(actorId, t, before) {
     var rec = own(strain, actorId) ? strain[actorId] : null;
     if (!rec) { return null; }
     // A refusal that has run its 20 seconds ends the window with it.
@@ -554,7 +557,10 @@
       return rec.until > t ? { RestorationMod: -STRAIN.shut, staminaRateMult: STRAIN.weary, healRateMult: STRAIN.weary } : null;
     }
     if (rec.n > 0 && t < rec.start + STRAIN.window * 1000) {
-      return { RestorationMod: -Math.round((Math.pow(1 + STRAIN.rise, rec.n) - 1) * 10000) / 100 };
+      // What a restoration spell costs this person now, as a share of its own
+      // price: a rank and Efficiency take percents off it.
+      var price = Math.max(0, 1 - (Number(before && before.RestorationMod) || 0) / 100);
+      return { RestorationMod: -Math.round((Math.pow(1 + STRAIN.rise, rec.n) - 1) * price * 10000) / 100 };
     }
     return null;
   }
@@ -784,7 +790,7 @@
   g.__thornswoodCollege = {
     HALLS: HALLS, DESK_BASE: DESK_BASE, STRAIN: STRAIN, REANIMATE: REANIMATE,
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
-    hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
+    hallOf: hallOf, study: study, taken: taken, deskActivated: deskActivated, view: view,
     traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
     traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
