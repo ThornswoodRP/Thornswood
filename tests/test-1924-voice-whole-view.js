@@ -346,10 +346,19 @@ function partTwo() {
     box.window = box;
     vm.createContext(box);
     vm.runInContext(CHAT_SRC, box, { filename: 'thornswood-chat.js' });
-    const ws = made[0];
+    let ws = made[0];
     ws.readyState = 1;
     ws.onopen();
-    return { n: box.thornswoodNet, ws: ws, say: (m) => ws.onmessage({ data: JSON.stringify(m) }) };
+    return {
+      n: box.thornswoodNet, get ws() { return ws; },
+      say: (m) => ws.onmessage({ data: JSON.stringify(m) }),
+      reconnect() {
+        // The service welcomes a socket once. A new peer needs a new socket.
+        ws.close(); ws.onclose();
+        box.thornswoodNet.setToken('v2.7.2.x');
+        ws = made[1]; ws.readyState = 1; ws.onopen();
+      }
+    };
   }
   const row = (x) => ({ pos: [x, 0, 0], angleZ: 0, cell: CELL, actor: 1, talk: 0, mode: 'local' });
   const c = chatAlone();
@@ -387,6 +396,7 @@ function partTwo() {
   d.say({ t: 'peers', peers: [{ peer: 20, profileId: 7 }], iceServers: [] });
   d.say({ t: 'pos', at: 1, who: { 7: row(0) } });
   d.say({ t: 'hush', profileId: 7, on: true });
+  d.reconnect();
   d.say({ t: 'welcome', peer: 21, profileId: 7 });
   d.say({ t: 'peers', peers: [{ peer: 21, profileId: 7 }], iceServers: [] });
   const got2 = [];

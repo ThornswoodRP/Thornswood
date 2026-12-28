@@ -179,8 +179,8 @@ function server() {
 
   const mp = standInEngine({
     get: function (id, key) {
-      reads.push(key);
       const r = REFS[id];
+      reads.push(key === 'type' && !r ? 'type of the presser' : key);
       if (key === 'baseDesc') { if (!r) { throw new Error('no such reference'); } return r.base; }
       if (key === 'pos') { if (!r) { throw new Error('no such reference'); } return r.pos.slice(); }
       if (key === 'type') { return r ? 'MpObjectReference' : 'MpActor'; }
