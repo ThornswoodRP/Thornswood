@@ -79,8 +79,10 @@ if ($Look) {
 
 # The change, only inside a Deployment's stop: nothing on the game port, and
 # the new settings in, which load none of the from plugins and forget each.
-$held = @()
-try { $held = @(Get-NetUDPEndpoint -LocalPort $port -ErrorAction Stop) } catch { $held = @() }
+# A filtered lookup also errors when there is no listener. List the ports
+# first, so a failed lookup cannot be mistaken for a stopped server.
+try { $held = @(Get-NetUDPEndpoint -ErrorAction Stop | Where-Object { $_.LocalPort -eq $port }) }
+catch { Write-Output ('STOP could not check the ' + $Server + ' game port ' + $port + '. Nothing was changed.'); exit 1 }
 if ($held.Count) { Write-Output ('STOP something holds the ' + $Server + ' server''s game port ' + $port + ', so the server runs; the swap runs only while a Deployment has it stopped. Nothing was changed.'); exit 1 }
 $loads = @($config.loadOrder | ForEach-Object { if ($_ -is [string]) { Split-Path -Leaf $_ } else { Split-Path -Leaf ([string]$_.path) } })
 $forgets = @($config.forgetPlugins | ForEach-Object { [string]$_ })

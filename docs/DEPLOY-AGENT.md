@@ -296,8 +296,11 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    of that plugin for an item of one kept, #9569), the saves are swapped
    here, with the server stopped and the new settings in: the gate's
    `Swap-ForgottenForms` rewrites every such item in the world and the
-   gamemode's registers, count for count. This step goes away once Dev and
-   Main have converted revision 7's Glacier Water. If the gate refuses the
+   gamemode's registers, count for count. Before a Main save conversion the
+   agent must secure the watchdog hold or it leaves Main running unchanged.
+   The conversion itself refuses to write if it cannot list the UDP ports or
+   finds the game port occupied. This step goes away once Dev and Main have
+   converted revision 7's Glacier Water. If the gate refuses the
    request or confirms the run failed, the old files go back (step 7).
    Without a final answer, the server stays stopped
    ([A swap that did not end](#a-swap-that-did-not-end)).
