@@ -239,8 +239,9 @@ and which of them the Last plugin's recipe reads.
 5. the record that layout makes, read from each plugin's own header, is held
    to the merged record. Where they part the draft is discarded and the run
    stops, naming each difference;
-6. only then is the draft published, and the rebuild on the new revision is
-   put on the board.
+6. the publisher saves the draft's own `collection.json` and checks its
+   hash, revision and file IDs against the layout. Once the record files
+   are ready it publishes the draft, uploads the files and checks the board.
 
 To see what a merge would do without writing anything to Nexus, run the
 workflow by hand with "whatif" left on.
@@ -283,8 +284,13 @@ That pull request merges on Patrick's Main card. It changes
 `records/collection.json`, so its merge publishes a change the record already
 holds past the new revision, and the pull request says when there is one.
 
-The Last plugin is built again on the box, which has the
-base game files. Then a dev release names the new revision.
+The records merge starts the content build on the box, including the Last
+plugin. The Dev release names the revision once the build passes.
+
+If the board check fails after the upload, the publish summary says so.
+The scheduled **Collection revision check** retries it. To retry sooner,
+run `collection-revision.yml` on `main`. The records pull request can
+still open while the board check waits.
 
 On a tester's machine, the launcher's collection card opens Vortex straight
 at that revision through Nexus's own link, when Vortex is what answers
@@ -295,5 +301,3 @@ the card comes down by itself and Scan and Fix run (#5200).
 
 - Switching a plugin's light flag, or switching a plugin off: the draft is
   not made from these, so the merge discards a draft that would need them.
-- The box rebuild of the Last plugin is not started by the publish yet. The
-  rebuild issue it files says what to run.

@@ -11,9 +11,9 @@
 # WHAT IT DOES. scripts/release/Publish-CollectionRecord.ps1 says it in full:
 # the change against the published revision, one draft with all of it, the
 # draft laid out and held to the record (discarded where they part), then
-# published. Then Check-CollectionRevisions.ps1 -Issue puts the rebuild on the
-# board at once, as its hourly run would (collection-revision.yml), and the
-# files the records follow from are kept as the run's artifact.
+# published. The files for the records pull request are kept before calling
+# the board. A board error is reported separately. The hourly revision check
+# retries it without drafting or publishing another revision.
 #
 # THE KEY. NEXUS_API_KEY of the "desk" environment, which only main may use,
 # as in nexus-run.yml. It is in the environment of the one step that needs it.
@@ -105,8 +105,22 @@ jobs:
           & (Join-Path $env:GITHUB_WORKSPACE 'scripts/release/Publish-CollectionRecord.ps1') @a
           exit $LASTEXITCODE
 
-      - name: Put the rebuild on the board
+      # The records workflow reads only a green run's artifact. Keep it
+      # before checking the board. Plugins stay on the runner.
+      - name: Keep what the records follow from
         if: success() && steps.publish.outputs.published != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: collection-record
+          path: ${{ runner.temp }}/collection-record
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Put the rebuild on the board
+        id: board
+        if: success() && steps.publish.outputs.published != ''
+        continue-on-error: true
+        timeout-minutes: 5
         shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,13 +129,12 @@ jobs:
           & .\scripts\release\Check-CollectionRevisions.ps1 -Issue
           exit $LASTEXITCODE
 
-      # Names, hashes and file ids only: the plugins themselves are other
-      # authors' files and never leave the runner.
-      - name: Keep what the records follow from
-        if: success() && steps.publish.outputs.published != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: collection-record
-          path: ${{ runner.temp }}/collection-record
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: Report a failed board check
+        if: steps.board.outcome == 'failure'
+        shell: pwsh
+        env:
+          REVISION: ${{ steps.publish.outputs.published }}
+        run: |
+          $message = "Published revision $env:REVISION and saved its records. The board check failed. See 'Put the rebuild on the board' for the error. Collection revision check retries hourly. To retry now, run collection-revision.yml on main."
+          Write-Host "::error::$message"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $message
