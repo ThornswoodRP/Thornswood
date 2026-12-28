@@ -41,22 +41,32 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
 names the place and says it is active. It shows the tier, out of five,
-and what that tier means: how much tougher its enemies are, and how much
-gold its chests hold and how soon they fill again. It says how many other
-people are inside now, and how many of them are in your party. Nobody is
-named. Enter goes in through that door. Turn back, or Escape, leaves the
-door shut.
+which kinds of enemy may stand there, and how many tier 1 runs you have
+left. What is in the chests and who is inside are not told (#9535). Enter
+goes in through that door. Turn back, or Escape, leaves the door shut.
 
-The tier is the one on the table below, so the panel and the chests say
-the same thing. The enemies there have that tier too:
+The tier is the one on the table below, and the enemies there go by it:
 
-| Tier | Enemy health | Enemy damage |
-| --- | --- | --- |
-| 1 | as Skyrim made them | as Skyrim made them |
-| 2 | a quarter more | a tenth more |
-| 3 | half again | a fifth more |
-| 4 | twice | about a third more |
-| 5 | two and a half times | half again |
+| Tier | Most enemies | Bandits | A boss | Enemy damage |
+| --- | --- | --- | --- | --- |
+| 1 | 1 to 3 hits | 2 to 4 | about 10 | as Skyrim made them |
+| 2 | 2 to 4 hits | 3 to 5 | about 20 | a tenth more |
+| 3 | 3 to 5 hits | 4 to 6 | about 30 | a fifth more |
+| 4 | 4 to 6 hits | 5 to 8 | about 40 | about a third more |
+| 5 | 5 to 8 hits | 6 to 10 | about 50 | half again |
+
+Skeletons and skeevers fall in 1 hit at every tier. The hits are those of
+an iron weapon, a woodcutting axe or a pickaxe in the hands of a new
+character on an enemy with no armour; for a boss, of an iron sword. An
+enemy's health is set to make it so (#8615), in place of the health Skyrim
+gives it: `health` of `enemies` in `game/data/dungeon-tiers.json`, by kind
+and tier, read when the gamemode loads. The designer's tables name
+skeletons, draugr and bandits; Patrick settled on 22 December 2026 that
+every other kind goes by the same steps, and how many hits a boss takes.
+Giants, Dwarven centurions, dragon priests and skeletal dragons count as
+bosses where Skyrim does not mark them. The dead and the people of a quest
+keep their own health, and so do the enemies of a built dungeon, which its
+builder sets.
 
 ## Active and resting
 

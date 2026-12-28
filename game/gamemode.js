@@ -248,6 +248,16 @@ const STAFF_DATA = {
         "magic": "9192c:Skyrim.esm"
       }
     },
+    "health": {
+      "about": "The whole health of an enemy, by kind and tier (#8615), so it takes a set number of hits. It takes the place of the record's health and the tier's multiplier. One landed blow on an enemy with no armour takes about 4 from a woodcutting axe or a pickaxe, 5.6 from an iron sword, 6.5 from an iron war axe, 7.3 from an iron mace and 3 from fists, by somebody with no weapon perk at the server's difficulty. The designer's tables (Patrick's answer A on q-dungeon-03-hits-to-kill, 13 Dec 2026): skeletons 1 hit from anything; draugr 2 to 4 hits at tier 2, 3 to 5 at tier 3, 4 to 6 at tier 4; bandits 4 to 6 at tier 3, 5 to 8 at tier 4. Patrick, 22 Dec 2026, A on q-8615-other-enemies: every kind the tables do not name goes by the same steps, so skeevers fall in 1 hit, every other kind (other) goes by the draugr's numbers with 1 to 3 hits at tier 1, and bandits stand one step above at every tier. Tier 5 takes the same step again: 5 to 8, bandits 6 to 10. The same day, B on q-8615-boss-hits: a boss (boss) takes 20 iron sword hits at tier 2, 30 at tier 3, 40 at tier 4 and 50 at tier 5; tier 1 goes by the same step, 10. lords matches the kinds that stand as a boss where Skyrim does not mark one, and a skeletal dragon (dragon) has a boss's health for the same reason.",
+      "lords": "giant|centurion|dragonpriest",
+      "skeleton": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2 },
+      "skeever": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2 },
+      "other": { "1": 10, "2": 15, "3": 18, "4": 23, "5": 30 },
+      "bandit": { "1": 15, "2": 18, "3": 23, "4": 30, "5": 38 },
+      "dragon": { "1": 56, "2": 112, "3": 169, "4": 225, "5": 282 },
+      "boss": { "1": 56, "2": 112, "3": 169, "4": 225, "5": 282 }
+    },
     "endChestLock": {
       "about": "The lock on the end chest of each tier (Patrick's answer A on q-dungeon-04-lock, 13 Dec 2026: \"a lockpick for the final chest\" from tier 2): Skyrim's lock levels, Novice 1, Apprentice 25, Adept 50, Expert 75. Tier 1 is 0, no lock: the template's tier 1 wins by opening the final chest, so a lock Skyrim puts on it comes off.",
       "1": 0,
@@ -107261,6 +107271,46 @@ function createWorldNpcRulesStore(api,settings,fs,path,log) {
       catch(error){log('World NPC rules could not be saved: '+error);return false;}}
   };
 }
+/*
+  HOW MANY HITS AN ENEMY TAKES (#8615). Skyrim's leveled lists hold draugr of
+  50 to 710 health for one spot, so on the tier's multiplier alone the same
+  room was 4 swings or 57. Patrick took the designer's tables on 13 Dec 2026,
+  and on 22 Dec 2026 their steps for every other kind and for the bosses: an
+  enemy of a tier takes a set number of hits from an iron weapon. The table
+  health of enemies in game/data/dungeon-tiers.json holds the whole health
+  that makes it so, by kind and tier, and the engine gives it in place of the
+  record's and the tier's (mp.setNpcCombatStats). The kind is read from the
+  base's editor id by the same patterns the content build casts the tiers
+  with, and a kind with no row of its own takes the row other. A boss (row 11,
+  flag 4) takes the row boss, as does a kind lords matches. Only the dead and
+  the people of a quest keep the health they had.
+
+  dungeonEnemyHealth(enemies) checks the table and answers
+  of(row, editorId): the health, or null.
+*/
+function dungeonEnemyHealth(enemies) {
+  const table=enemies && enemies.health;
+  const kinds=Object.keys(enemies && enemies.kinds || {}).map(kind=>[kind,new RegExp(enemies.kinds[kind],'i')]);
+  if(!table || !kinds.length || typeof enemies.people!=='string' || !table.other || !table.boss || typeof table.lords!=='string')
+    throw new Error('dungeon-tiers.json needs people, kinds and health with lords, other and boss in enemies');
+  const people=new RegExp(enemies.people,'i'),lords=new RegExp(table.lords,'i');
+  const rows=Object.keys(table).filter(name=>name!=='about' && name!=='lords');
+  for(const kind of rows) {
+    if(kind!=='other' && kind!=='boss' && !kinds.some(([name])=>name===kind))
+      throw new Error('dungeon-tiers.json gives health to '+kind+', which is not one of its kinds');
+    if(Object.keys(table[kind]).sort().join()!=='1,2,3,4,5')
+      throw new Error('dungeon-tiers.json must give '+kind+' a health for tiers 1 to 5 and no other');
+    for(const tier of Object.keys(table[kind]))
+      if(!Number.isFinite(table[kind][tier]) || table[kind][tier]<1 || table[kind][tier]>100000)
+        throw new Error('dungeon-tiers.json gives '+kind+' a health for tier '+tier+' that is not 1 to 100000');
+  }
+  return {of(row,editorId) {
+    if(row[6]!=='enemy' || !row[8] || !editorId || people.test(editorId)) return null;
+    const found=kinds.find(([,pattern])=>pattern.test(editorId));
+    const kind=(row[11] & 4) || !found && lords.test(editorId) ? 'boss' : found && rows.includes(found[0]) ? found[0] : 'other';
+    return table[kind][row[8]];
+  }};
+}
 // How far a stray waiting to be tamed wanders from its den (#8109).
 const PET_LEASH=384;
 function createNpcPopulation(api,data,plugins,merchants,options) {
@@ -107642,12 +107692,24 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(rule.patrol) patrolSlots.set(rule.patrol,id);
     return policy;
   }
+  const editorIds=new Map();
+  function editorIdOf(base,call) {
+    if(!editorIds.has(base)) {
+      const found=call('lookupEspmRecordById',base);
+      editorIds.set(base,found && found.record && found.record.editorId || '');
+    }
+    return editorIds.get(base);
+  }
   function afterOwnership(id,owner) {
     return whileCurrent(owner,undefined,(call,current)=>{
       if(!committed || closed) return;
       const entry=configured.get(id);
       if(entry && !kindOf(entry.rule) && api.setNpcDifficultyTier &&
           !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,entry.rule.row[8]||0);
+      if(entry && !kindOf(entry.rule) && options && options.health && !entry.rule.commanded && !entry.rule.patrol) {
+        const own=entry.rule.row[8] ? options.health.of(entry.rule.row,editorIdOf(entry.rule.base,call)) : null;
+        call('setNpcCombatStats',id,own===null ? null : JSON.stringify({health:own}));
+      }
       if(entry && kindOf(entry.rule))applyWorldRules(id,entry.rule,call);
       if(closed) return;
       if(entry && merchants) merchants.prepare(id,current);
@@ -115622,7 +115684,9 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(patrolSettings)
+    // A changed health table reaches the enemies already standing (#8615).
+    .update(JSON.stringify(globalThis.__thornswoodDungeonLoot.TIER_ENEMIES)).digest('hex');
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -115722,6 +115786,8 @@ try {
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
       key,carry:carried ? populationCarry : null,log,
+      // #8615: the health that makes a dungeon's enemies take the tables' hits.
+      health:dungeonEnemyHealth(globalThis.__thornswoodDungeonLoot.TIER_ENEMIES),
       staffSettings:cfgNpc});
     current();
     // #8986, #9000, #9553. The engine swings a server NPC only by the attack

@@ -10,6 +10,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
   let active=true,stopped=false,cuts=0,started=0,populationCalls=0;
   const merchant={prepare(){if(!active)throw new Error('unavailable');return 250;},shutdown(){active=false;}};
   const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){},setAttackTimings(){}}),ATTACK_TIMINGS:{},
+    __thornswoodDungeonLoot:{TIER_ENEMIES:null},dungeonEnemyHealth:()=>null,
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
       merchantRoster:{version:1,worldMode:'alpha'}},
     createPrivateMerchantLedger:()=>({}),createNpcMerchantPurses:()=>merchant,
@@ -48,6 +49,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
 {
   let references;
   const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){},setAttackTimings(){}}),ATTACK_TIMINGS:{},
+    __thornswoodDungeonLoot:{TIER_ENEMIES:null},dungeonEnemyHealth:()=>null,
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['2:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
       merchantHistory:[['1:Skyrim.esm','a:Skyrim.esm'],['2:Skyrim.esm','a:Skyrim.esm']]},
     createPrivateMerchantLedger(fs,path,settings,refs){references=refs;return {};},
@@ -70,6 +72,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
   const merchants=[],trades=[],populations=[],runtimes=[];let checks=0,replaced=false;
   const logs=[];
   const ctx={mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){},setAttackTimings(){}}),ATTACK_TIMINGS:{},
+    __thornswoodDungeonLoot:{TIER_ENEMIES:null},dungeonEnemyHealth:()=>null,
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
       merchantRoster:{version:1,worldMode:'alpha'}},createPrivateMerchantLedger:()=>({}),
     createNpcMerchantPurses(){const service={alive:true,shutdown(){this.alive=false;}};merchants.push(service);return service;},
