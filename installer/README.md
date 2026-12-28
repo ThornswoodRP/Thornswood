@@ -140,6 +140,7 @@ These name an install file or this read me without testing the install.
 - `test-4115-collection-revision-link.ps1`: names this read me in a comment.
 - `test-4415-clean-install-run.js`: names InstallWindow.cs and InstallAgreements.cs to say what the clean install list follows; it reads only that list.
 - `test-5197-real-client.js`: reads InstallPlace.cs for the record that says where the launcher is installed, so the real game run finds it; it tests that run, not the install.
+- `test-9863-dev-install-made.ps1`: reads InstallPlace.cs for the room the launcher asks for, which the separate Dev install for that run needs too; it tests that install's own script, not setup.
 - `launcher/tests/test-4329-accessible-names.ps1`: names InstallWindow.cs to say the setup window's names are read by `test-4693-setup-reader.ps1`.
 - `test-check-words.ps1`: writes a stand-in `installer/README.md` in its own scratch folder and never reads this one.
 - `test-3682-github-front.js`: names InstallWindow.cs to say where the install's log is written; it checks only that the crash form names that log.

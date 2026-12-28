@@ -34,9 +34,13 @@ sealed class FakeAppControl(string root) : IAppControl
         return new StopResult(["stopped it"], Stuck ? ["pid 42 was ended and had not exited after 30 seconds"] : []);
     }
 
+    /// <summary>Called as the app is started, before it answers.</summary>
+    public Action? OnStart { get; set; }
+
     public void Start(EnvConfig e)
     {
         Starts++;
+        OnStart?.Invoke();
         Up = true;
         if (e.Kind == AppKinds.Voice)
         {
@@ -211,6 +215,26 @@ public sealed class AppTests : IDisposable
         Assert.True(stillHeld);
         States(r, id, "in_progress,success");
         Assert.Equal("// site v2", Read(r.Root, "server.js"));
+    }
+
+    // #10700: the agent is told to stop as the app it swapped in starts.
+    [Theory]
+    [InlineData("// site v2", "success", "// site v2")]
+    [InlineData("// BROKEN", "failure", "// site v1")]
+    public async Task AStopWhileANewSiteStartsStillEndsTheSwapAndAnswersItsDeployment(string next, string state, string runs)
+    {
+        var r = Make(AppKinds.Site);
+        Put(r.Root, SiteNow);
+        AppRelease(r.Gh, "build-1", "site", Zip(new() { ["server.js"] = next, ["public/home.css"] = "body{}" }));
+        var id = r.Gh.AddDeployment("Site", Commit, "{\"release\":\"build-1\",\"part\":\"site\"}");
+        using var stop = new CancellationTokenSource();
+        r.Control.OnStart = stop.Cancel;
+        await r.Agent.Pass(AppKinds.Site, stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        States(r, id, "in_progress," + state);
+        Assert.Equal(runs, Read(r.Root, "server.js"));
+        Assert.True(r.Control.Up);
+        Assert.Empty(Directory.GetFiles(Path.Combine(r.Cfg.Home, "state"), "working*.json"));
     }
 
     [Fact]
