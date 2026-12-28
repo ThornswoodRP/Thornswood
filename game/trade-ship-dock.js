@@ -43,6 +43,12 @@
   back your own where you loaded it, is not a charter. With no company rule
   running, nobody charters, and the panel says why.
 
+  FREIGHT (Patrick, 22 Dec 2026, #4627). A load into a hold pays the company's
+  freight from the loader, and a sail pays it from the charterer once for each
+  load aboard; the gold leaves the server. The view says what each costs
+  (freight, and each route's freight); the trade ships block of gamemode.js
+  takes it out of the pack.
+
   TAKING (Patrick, 22 Oct 2026, 12:28 AM, #511: A). Anyone who opens a docked
   hold sees what is aboard and can take from it. The manifest writes it as
   taken, with their character, and staff see it in their panel (takenOf).
@@ -372,6 +378,7 @@ function staffView(cargo, reg, draft, crate, names) {
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
     now       the time
+    freight   the Trading Company's freight on one load, in gold (#4627)
   Everything aboard a docked hold is shown to whoever opened it, because
   anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
@@ -382,6 +389,7 @@ function dockView(input) {
   if (!port) { return { open: false }; }
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
+  var freight = Number.isSafeInteger(input.freight) && input.freight > 0 ? input.freight : 0;
   var itemName = input.itemName || function () { return 'Goods'; };
   var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
@@ -423,7 +431,7 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length, freight: freight * lines.length };
       }) : []
     });
   });
@@ -432,6 +440,7 @@ function dockView(input) {
     port: { key: port.key, name: port.name },
     holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
+    freight: freight,
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],

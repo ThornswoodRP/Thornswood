@@ -140,7 +140,7 @@ function world(name, file, register, crates, ships) {
     __thornswoodIsAdmin: function () { return false; },
     __thornswoodIsCompany: function (pid) { return pid === X.profile; },
     __thornswoodToProfile: function () { },
-    __thornswoodCompany: { terms: function () { return { charter: 'company' }; }, mayCharter: function (who) { return who.company === true; } },
+    __thornswoodCompany: { terms: function () { return { charter: 'company' }; }, mayCharter: function (who) { return who.company === true; }, freightFor: function () { return 0; } },
     mp: standInEngine({
       // The engine's pack entry converter (#6245): this fake keeps no load order.
       ...PACK_IDS,

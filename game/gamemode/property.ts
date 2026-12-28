@@ -269,8 +269,9 @@
     try {
       var decoded = packIds(mp, [entry], 'in', 'property register')[0];
       if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       var complete = PACK_ID_KEYS.every(function (key) {
-        return entry[key] === undefined || decoded[key] !== undefined;
+        return key === 'owner' || entry[key] === undefined || decoded[key] !== undefined;
       });
       return complete ? decoded : null;
     } catch (e) { /* A missing plugin means this entry stays in the register. */ }
@@ -851,6 +852,24 @@
   var JAIL_KEY = table('JAIL_KEY');
   var JAIL_ROAD = table('JAIL_ROAD');
 
+  /*
+    A LOOSE GRATE IS THE CELL'S SECOND WAY OUT (#10363). Two cells have one: a
+    grate the game lets a prisoner crawl out through, and it is a door like
+    any other. A gate locked beside an open grate held nobody (Patrick, 23
+    Dec 2026), so a guard's lock turns both, whichever of the two they are
+    at. Each grate, and the gate of the cell it is in, measured from where
+    the plugins place them in all ten jails. The other grates there are not in
+    a cell: 37b19:Dragonborn.esm is further down the Bulwark's tunnel, and
+    ab46a and e8217:Skyrim.esm are the one between Riften's guards and the
+    Ratway.
+  */
+  var CELL_GRATE = {
+    'a577d:Skyrim.esm': 'a7618:Skyrim.esm',        // Dragonsreach Dungeon
+    '337d2:Dragonborn.esm': '19b09:Dragonborn.esm' // The Bulwark Jail
+  };
+  /* How hard a guard's cell lock is to open: Apprentice, which a lockpick and both of Ondusi's spells open (#10364). */
+  var CELL_LOCK_LEVEL = 25;
+
   function lawPath() {
     var path = require('path');
     return path.join(path.dirname(registerPath()), 'law.json');
@@ -1137,7 +1156,7 @@
     // A cell a guard locked, which nobody has picked open since (#9062).
     for (var d in law.cells) {
       if (Object.prototype.hasOwnProperty.call(law.cells, d) && law.cells[d] === true && JAIL_DOOR[d] === hold &&
-          lockedNow(d)) {
+          cellShut(d)) {
         return JAIL_NAME[hold];
       }
     }
@@ -1147,6 +1166,21 @@
   /** Whether a cell door is locked, for everybody: the server's lock (#9062). */
   function cellLocked(doorDesc) {
     return lockedNow(String(doorDesc || ''));
+  }
+
+  /** The gate of the cell this door is in: a grate's own gate, or the door itself. */
+  function gateOf(doorDesc) {
+    var d = String(doorDesc || '');
+    return Object.prototype.hasOwnProperty.call(CELL_GRATE, d) ? CELL_GRATE[d] : d;
+  }
+  /** Every door out of the cell this door is in: its gate first, then its grate. */
+  function cellDoors(doorDesc) {
+    var gate = gateOf(doorDesc);
+    return [gate].concat(Object.keys(CELL_GRATE).filter(function (d) { return CELL_GRATE[d] === gate; }));
+  }
+  /** Whether the whole cell is locked. One door of it picked open, and it is not. */
+  function cellShut(doorDesc) {
+    return cellDoors(doorDesc).every(cellLocked);
   }
 
   /** The cell door a key press names, by the form id the crosshair gives, or null. */
@@ -1163,7 +1197,8 @@
     while the cell door is the door they just opened or are looking at, the
     way a house is locked at its door: /lock or /unlock with the door's id,
     which nobody is told to type. Only a guard of the jail's hold. It turns
-    the server's lock, for everybody (#9062).
+    the server's lock, for everybody (#9062), on every door out of that cell
+    (CELL_GRATE). The register keeps the cell by its gate.
   */
   function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
@@ -1184,20 +1219,21 @@
         : 'A cell is a guard\'s to lock.');
       return true;
     }
-    if (cellLocked(doorDesc) === !!on) {
+    var ways = cellDoors(doorDesc), gate = ways[0];
+    if (ways.every(function (d) { return cellLocked(d) === !!on; })) {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    if (!turnLock(doorDesc, on)) {
-      toProfile(profileId, 'The cell\'s lock did not turn, so nothing changed. Ask staff to check it.');
+    if (!ways.map(function (d) { return (!on || setLockLevel(d, CELL_LOCK_LEVEL)) && turnLock(d, on); }).every(Boolean)) {
+      toProfile(profileId, 'The cell\'s lock did not turn. Ask staff to check it.');
       return true;
     }
-    law.cells[doorDesc] = !!on;
+    law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[doorDesc] = Date.now(); law.cellBy[doorDesc] = { pid: Number(profileId), name: personName(actorId) };
-      var shut = shutIn(doorDesc, actorId);
-      if (shut) { law.cellIn[doorDesc] = shut; } else { delete law.cellIn[doorDesc]; }
-    } else { delete law.cellTimes[doorDesc]; delete law.cellBy[doorDesc]; delete law.cellIn[doorDesc]; }
+      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      var shut = shutIn(gate, actorId);
+      if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
+    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
     // record of which cells a guard locked, and when. Said as it is, not
     // turned back: saveLaw logs why it could not write.
@@ -1206,7 +1242,7 @@
     }
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
-         'cell door', doorDesc, 'in', JAIL_NAME[hold]);
+         'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
     toProfile(profileId, on
       ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
       : 'You unlock the cell. It opens for anybody now.');
@@ -1253,7 +1289,7 @@
   function nearestCell(actorId, hold) {
     var best = '', bestD = Infinity;
     for (var d in JAIL_DOOR) {
-      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold || gateOf(d) !== d) { continue; }
       var far = distanceTo(actorId, idOf(d));
       if (far >= 0 && far < bestD) { bestD = far; best = d; }
     }
@@ -1272,9 +1308,11 @@
   }
   /* Who the cell is shut on, as it is locked, or null when the door's place could not be read. */
   function shutIn(doorDesc, guardActor) {
-    var at = throughDoor(idOf(doorDesc), guardActor);
+    // A grate is inside its cell, wherever the guard stands.
+    var grate = cellDoors(doorDesc)[1];
+    var at = throughDoor(idOf(doorDesc), grate ? idOf(grate) : guardActor);
     if (!at || !at.deep) { return null; }
-    var side = at.deep > 0 ? -1 : 1;
+    var side = (at.deep > 0) === !!grate ? 1 : -1;
     return { side: side, people: peopleBehind(doorDesc, side) };
   }
   /* Who is in a locked cell now: whoever is behind its door, and whoever left the world from in there. */
@@ -2489,6 +2527,17 @@
       return true;
     } catch (e) {
       plog('could not', on ? 'lock' : 'unlock', desc + ':', e);
+      return false;
+    }
+  }
+
+  /* How hard one door's lock is to open, in the game's own levels. Answers whether the server took it. */
+  function setLockLevel(desc, level) {
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'SetLockLevel', { type: 'form', desc: desc }, [level]);
+      return true;
+    } catch (e) {
+      plog('could not set the lock level of', desc + ':', e);
       return false;
     }
   }
@@ -10838,11 +10887,6 @@
     var had = holdHere(office, hold, profileId, name);
     pushAll();
     officeRedraw(actorId, had ? had.pid : 0);
-    // A guard now: their Prisoner's Cuffs, if they have none (#2573).
-    var cuffsOffice = g.__thornswoodCuffs;
-    if (office === 'guard' && cuffsOffice && cuffsOffice.guardOffice) {
-      try { cuffsOffice.guardOffice(actorId); } catch (e) { plog('law: the cuffs issue for', name, 'failed:', e); }
-    }
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
     toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
@@ -11517,6 +11561,46 @@
   }
 
   /*
+    WHOSE WHAT LIES HERE IS (#9080). Patrick, 13 Dec 2026: "sometimes Items
+    are listed wrongly as stolen or not listed as stolen". The engine marks
+    an item stolen when it is taken from somebody, and asks the reference
+    whose it is (fork MpObjectReference::OwnerOfThis): who the gamemode says,
+    else the owner the plugins write on the reference or its room. The
+    plugins know nothing of claims, so a held house's own chests were its
+    old NPC owner's, and taking from them stole from somebody who is not
+    there. This says who it is: the holder of storage claimed at the chest,
+    else the holder of the building the reference is in, as the character
+    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    plugins' owner stands. A press on a container or an item asks it, and
+    onActivate writes the answer on the reference before anything is taken
+    (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
+    anybody else who takes it steals it from them. What a person dropped is
+    theirs wherever it lies: the engine asks that before this.
+
+    A group's coffer is 0, nobody's own: its members put in and take out by
+    their role, so neither the house's holder nor whoever put a thing in is
+    robbed by one of them. Somebody the group does not let at its storage is
+    a thief there, and the office block says so (robbed).
+  */
+  function characterOf(profileId) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId) || 0) || []; } catch (e) { actors = []; }
+    return actors.length ? (Number(actors[0]) >>> 0) || null : null;
+  }
+
+  function ownerOfPlace(refrId) {
+    var desc = containerDesc(refrId);
+    if (desc && cofferOf(desc)) { return 0; }
+    var held = desc && Object.prototype.hasOwnProperty.call(storage, desc) ? storageHolder(desc) : null;
+    if (!held) {
+      var cell = '';
+      try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      held = cell ? holderOf(cell) : null;
+    }
+    return held ? characterOf(held.by) : null;
+  }
+
+  /*
     GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
     asks twice and sends /giveup property <building>, /giveup farm or
     /giveup storage <container>. Only what this character holds is theirs
@@ -12119,9 +12203,9 @@
                  carts: permitted('world') && !!(g.__thornswoodTradeCarts && g.__thornswoodTradeCarts.command) };
     var guardHolds=o.guard.concat(o.jarl).filter(function(h,i,all){return all.indexOf(h)===i;});
     if(guardHolds.length)view.jails=guardHolds.map(function(h){
-      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
+      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
-      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellLocked(d);
+      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
         return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
@@ -12468,7 +12552,7 @@
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
-    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.

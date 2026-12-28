@@ -5842,9 +5842,11 @@ function clientHexOfDesc() {
   Coming in, what came from a plugin in forgetPlugins is dropped, and so is
   whatever holds it, up to the nearest list: a stock row goes from the
   stock, a line from the stall. A plugin neither loaded nor forgotten throws,
-  naming where. The engine's notes go to the server log.
+  naming where. The engine's notes go to the server log. A stolen item's
+  owner (#9080) is an id the engine keeps too; one from a forgotten plugin
+  is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }
@@ -11102,13 +11104,12 @@ function chargenTick() {
         log('login', actorId.toString(16), 'could not say the profession:', e);
       }
 
-      // A guard is issued their Prisoner's Cuffs as they arrive, and a new
-      // session looks at their pair afresh (#2573, cameIn()).
+      // A new session looks at a pair of cuffs they wear afresh (#2573, cameIn()).
       try {
         const cuffsHere = globalThis.__thornswoodCuffs;
         if (cuffsHere && cuffsHere.cameIn) { cuffsHere.cameIn(actorId); }
       } catch (e) {
-        log('login', actorId.toString(16), 'could not issue the cuffs:', e);
+        log('login', actorId.toString(16), 'could not start the cuffs afresh for them:', e);
       }
 
       /*
@@ -14700,6 +14701,17 @@ function kindIsContainer(baseDesc) {
   try { return sp.kindOf(idOf(baseDesc)) === 'CONT'; } catch (e) { return false; }
 }
 
+/*
+  What can be owned and taken (#9080): a container, and an item lying in the
+  world, by its record. A person, an NPC, a door or a plant is not.
+*/
+var OWNED_KINDS = ['CONT', 'ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'LIGH', 'MISC', 'SCRL', 'SLGM', 'WEAP'];
+function ownedKind(baseDesc) {
+  var sp = globalThis.__thornswoodSpoils;
+  if (!sp || !sp.kindOf) { return false; }
+  try { return OWNED_KINDS.indexOf(sp.kindOf(idOf(baseDesc))) >= 0; } catch (e) { return false; }
+}
+
 mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if([0x33fa6,0x846ea,0x846eb].includes(refrId)) {
     if(!casterRefrId)return false;
@@ -14981,6 +14993,19 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       notify(casterRefrId, storageNo);
       say(casterRefrId, storageNo);
       return false;
+    }
+  }
+  /*
+    WHOSE WHAT IS TAKEN HERE IS (#9080). A claimed chest, and every chest
+    and item in a held building, is its holder's (the property block's
+    ownerOfPlace), written on the reference before the engine gives or opens
+    anything, so what is taken is marked stolen exactly when it is not the
+    taker's. null is no claim, and the plugins' owner stands again.
+  */
+  if (prop && prop.ownerOfPlace && ownedKind(baseDesc)) {
+    const owner = prop.ownerOfPlace(refrId);
+    if (mp.get(refrId, 'owner') !== owner) {
+      mp.set(refrId, 'owner', owner);
     }
   }
   /*
@@ -15921,7 +15946,6 @@ const FISHING_TUNING = {
   castMs: 3000,
   biteMinMs: 3000,
   biteMaxMs: 8000,
-  prepareMs: 15000,
   playMs: 60000
 };
 // The staff Fishing page (server-menu.ts) sets these for the next cast.
@@ -16198,9 +16222,12 @@ function createFishing(env) {
         '        sp.Game[hold ? "disablePlayerControls" : "enablePlayerControls"](f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], 0);',
         '      }',
         '    }',
-        '    if (!v || typeof v !== "object") { return; }',
-        '    if (st.thornswoodFishingAt === v.at) { return; }',
+        '    if (!v || typeof v !== "object") {',
+        '      if (!st.thornswoodFishingOpen) { return; }',
+        '      v = { open: false };',
+        '    } else if (st.thornswoodFishingAt === v.at) { return; }',
         '    st.thornswoodFishingAt = v.at;',
+        '    st.thornswoodFishingOpen = !!v.open;',
         '    var T = globalThis.Thornswood;',
         '    if (T && T.fishingView) { T.fishingView(v); }',
         '    var src = "(function(){try{" +',
@@ -16282,14 +16309,17 @@ function createFishing(env) {
     const token = (++serial).toString(16) + between(0x100000, 0xffffff).toString(16);
     const game = {
       seed: between(1, 0x7ffffffe), rare: rare,
-      barSize: env.skill(actorId, 'fisher_6') ? 0.31 : env.skill(actorId, 'fisher_3') ? 0.23 : 0.17,
+      barSize: env.skill(actorId, 'fisher_6') ? 0.34 : env.skill(actorId, 'fisher_3') ? 0.26 : 0.20,
       speed: (rare ? 1.5 : 1) * (env.skill(actorId, 'fisher_6') ? 0.8 : 1),
       treasure: chance(env.skill(actorId, 'fisher_7') ? T.chestPerkChance : T.chestChance)
         ? { position: between(15, 85) / 100, appearTick: between(50, 100) } : null
     };
     last[actorId] = ref;
-    casts[actorId] = { ref: ref, token: token, game: game, fish: fish, phase: 'preparing', since: env.now(), timer: null };
-    arm(actorId, T.prepareMs, function () { close(actorId); });
+    // Standing the rod and loading its model are part of the wait for a bite.
+    const since = env.now();
+    const biteAt = since + T.castMs + between(T.biteMinMs, T.biteMaxMs);
+    casts[actorId] = { ref: ref, token: token, game: game, fish: fish, phase: 'preparing', since: since, biteAt: biteAt, timer: null };
+    arm(actorId, T.castMs + T.biteMaxMs, function () { close(actorId); });
     show(actorId, { open: true, stage: 'waiting', token: token, rod: FISHING_ROD_FX[covers] || FISHING_ROD_FX[0], placed: ref >= MADE });
     return '';
   }
@@ -16298,7 +16328,7 @@ function createFishing(env) {
   function castOut(actorId, cast) {
     if (cast.phase !== 'preparing') return;
     cast.phase = 'waiting';
-    arm(actorId, T.castMs + between(T.biteMinMs, T.biteMaxMs), function () {
+    arm(actorId, Math.max(0, cast.biteAt - env.now()), function () {
       if (!able(actorId, cast.ref)) { close(actorId); return; }
       cast.phase = 'playing';
       cast.since = env.now();
@@ -20888,20 +20918,14 @@ log('gamemode loaded:',
       }
       var accounts = {};
       var ownerFacts = {};
-      // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, and account -> its character slots, for the starting
-      // purse, paid to as many of the account's characters as it has slots
-      // (#4670, #8982).
+      // Include forgotten profiles when looking up account relationships.
       var kin = {};
-      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
-          var many = Number(person.slots);
-          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
             if (pp) {
@@ -20936,7 +20960,7 @@ log('gamemode loaded:',
         }
       }
       var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
-      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -21166,18 +21190,6 @@ log('gamemode loaded:',
       if (l.devIds && l.devIds[all[i]]) staff = true;
     }
     return staff ? 'staff' : '';
-  };
-  /*
-    How many character slots the account a profile is on has (#8982), as the
-    site counts them from its roles, or null when the list names no account
-    or no count for it.
-  */
-  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
-    var l = load();
-    var n = Number(profileId) || 0;
-    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
-    var many = l.slots[l.accounts[n]];
-    return many > 0 ? many : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
@@ -22106,7 +22118,8 @@ log('gamemode loaded:',
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
   picked up off the ground, dropped, and put into a container (cuffs.ts's
-  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()), and
+  every theft of anything, from whom (theft(), #9080). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -22349,6 +22362,39 @@ log('gamemode loaded:',
   }
 
   /*
+    A THEFT (#9080). The engine works out whose an item is when it is taken
+    and keeps the stolen mark on it (fork MpObjectReference::OwnerOfTaken),
+    and says who it was taken from: onTakeItem's 5th argument and
+    onPickUpItem's 6th, 0 when it is no theft. Every theft is a row, of
+    anything, so staff can see who took what from whom. how is 'take' (out
+    of sourceRefrId, a container or a body) or 'pickup' (off the ground).
+    owner is a character's id (a person, then named by profile, name and
+    account) or an NPC or faction of the load order (named by its record).
+    group is the name of the group whose coffer it came out of, which has no
+    owner's id.
+    Not flagged: a theft is a thing that happens in the world, and staff
+    search for it; gold handed over is flagged by gold() as before.
+  */
+  function theft(how, actorId, baseId, count, sourceRefrId, owner, group) {
+    var n = Math.floor(Number(count) || 0);
+    var o = Number(owner) || 0;
+    if (!(n > 0) || (!o && !group) || (how !== 'take' && how !== 'pickup')) { return null; }
+    var from = o ? person(o) : { pid: 0, name: String(group), account: '' };
+    if (!from) { from = { pid: 0, name: descOf(o) || ('0x' + o.toString(16)), account: '' }; }
+    var src = Number(sourceRefrId) || 0;
+    var body = how === 'take' ? person(src) : null;   // a body is a person's
+    var base = '';
+    if (how === 'take' && !body) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = how === 'pickup' ? 'the ground'
+      : body ? 'the body of ' + (body.name || 'somebody')
+      : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
+    var isGold = (Number(baseId) || 0) === GOLD;
+    return add({ kind: 'theft', from: from, to: person(actorId), gold: isGold ? n : 0,
+                 things: isGold ? [] : [{ n: '', desc: descOf(baseId), c: n }],
+                 source: source, where: cellOf(actorId), flagged: false });
+  }
+
+  /*
     Gold or a thing an admin took back out of a character (#6271, the take
     back block), so a search of the person shows it beside what it undid.
     Gold is told by the base id the take back resolved, as every other row
@@ -22448,7 +22494,7 @@ log('gamemode loaded:',
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, theft: theft, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();
@@ -22485,7 +22531,8 @@ log('gamemode loaded:',
   var KINDS = {
     'box-gold': 'Drop box', 'box-left': 'Drop box', fare: 'Fare', post: 'Notice board', letter: 'Letter', haul: 'Haul',
     parcel: 'Parcel', 'parcel-hand': 'Parcel', owed: 'Paid to you', upkeep: 'Upkeep',
-    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture'
+    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture',
+    'ship-load': 'Freight', 'ship-sail': 'Freight'
   };
 
   function goldOf(actorId) {
@@ -23489,23 +23536,8 @@ log('gamemode loaded:',
     return 0;
   }
 
-  /*
-    A session this pass let in just now, that was held before it: the blocks
-    that wait for that moment are told here, once, and the launcher's later
-    passes for the same session tell nobody. Only the cuffs wait on it, so a
-    guard who arrived still waiting on their pass is issued their pair now
-    (#2573, passShown()).
-  */
-  function letIn(profileId) {
-    var cuffs = g.__thornswoodCuffs;
-    if (!cuffs || !cuffs.passShown) { return; }
-    try { cuffs.passShown(profileId); }
-    catch (e) { console.log('[thornswood] join pass: the cuffs issue for profile ' + profileId + ' failed: ' + e); }
-  }
-
   /* One "/joinpass <pass>" from the relay, sent under profileId. */
   function take(profileId, raw, now) {
-    var heldBefore = held(profileId, now);
     var r = readPass(raw, passKey(now), now, serverName());
     if (r.ok && r.p !== profileId) { r = { why: 'a pass for profile ' + r.p, p: r.p }; }
     // The character may be on a new connection the sweep has not seen yet
@@ -23538,7 +23570,6 @@ log('gamemode loaded:',
       console.log('[thornswood] join pass for profile ' + profileId + ', launcher ' + r.v);
     }
     seen.passes[profileId] = { at: now, x: r.x, v: r.v, d: r.d, i: r.i, id: r.id, s: r.s };
-    if (heldBefore && !held(profileId, now)) { letIn(profileId); }
     return r;
   }
 
@@ -29065,8 +29096,7 @@ log('gamemode loaded:',
   the first turn after they leave.
 
   The part "saves" goes last, here: the roster's row and the take counts
-  (the books part takes when they last left), the starting purse mark
-  (deleted-purse-marks.json), then each character's record is deleted
+  (the books part takes when they last left), then each character's record is deleted
   (ObjectReference.Delete, which leaves the record holding only its form id
   and the deletion mark, the engine's #9567) and the character taken out of
   the world (destroyActor), after every other part has read the world with
@@ -29263,26 +29293,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
   }
   /*
-    Whether the world holds a form at this id now, from the engine's own
-    answer (#5036). mp.get reaches WorldState::GetFormAt, which throws
-    exactly "Form with id 0x<id> doesn't exist" for an id it does not hold,
-    and "Form with id 0x<id> is not <type> (actually it is <type>)" for one
-    it holds as another kind of form; ScampServer::Get passes either on
-    word for word. Those two are answers. Any other throw is not one: it is
-    thrown on, so the list is not read this start rather than an id being
-    taken for nobody's.
+    Whether the world holds a form of any kind at this id now (#5036), as
+    the engine says it (hasForm), with no error in the server's log for an
+    id nobody holds (#10195). A throw is no answer: it is thrown on, so the
+    list is not read this start rather than an id being taken for nobody's.
   */
-  function formHeld(n) {
-    var gone = "Form with id 0x" + n.toString(16) + " doesn't exist";
-    var other = 'Form with id 0x' + n.toString(16) + ' is not ';
-    try { mp.get(n, 'profileId'); return true; }
-    catch (e) {
-      var said = String((e && e.message) || e);
-      if (said === gone) { return false; }
-      if (said.indexOf(other) === 0) { return true; }
-      throw e;
-    }
-  }
+  function formHeld(n) { return mp.hasForm(n); }
 
   // The list's shape, field by field. A profile that is not a whole number
   // above 0, an actor that is not a runtime form id (isFormId), or a done mark
@@ -29442,23 +29458,17 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     it: it is let go on the first turn after they leave. A part whose block
     is not running, or whose write did not take, leaves the profile on the
     queue, said once, and only the parts not yet done run on a later turn.
-    Starting purses: a character that had one is marked in
-    deleted-purse-marks.json before it goes, as server-log.js did, so its
-    account is not paid again (the spoils block).
-
     The log says counts and nothing else: never a name, a profile or a form
     id.
   */
   /*
     The part 'saves' for some profiles, last: the roster's row, the take
-    counts, the starting purse mark, then each character's record deleted
+    counts, then each character's record deleted
     and the character out of the world. Answers null when all of it is done,
     or what it waits on. Each step that took is kept in done, so a later turn
     runs only the rest.
   */
   function charactersGo(pids, done) {
-    var spoils = g.__thornswoodSpoils;
-    var purseProperty = spoils && spoils.PURSE_PROPERTY;
     var waiting = [];
     var actorsOf = {};
     for (var i = 0; i < pids.length; i++) {
@@ -29481,17 +29491,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       }
     });
     if (waiting.length) { return waiting.join(', '); }
-    // Its purse mark, then the characters themselves, last: every part
-    // before this reads the world as it is, the characters still in it.
-    var paid = [];
-    if (purseProperty) {
-      pids.forEach(function (pid) {
-        actorsOf[pid].forEach(function (a) { try { if (mp.get(a, purseProperty) && paid.indexOf(pid) < 0) { paid.push(pid); } } catch (e) { /* no mark */ } });
-      });
-    }
-    if (paid.length) {
-      if (!spoils || typeof spoils.purseGone !== 'function' || !spoils.purseGone(paid)) { return 'the starting purse mark'; }
-    }
+    // Remove characters last so each earlier step can still read them.
     var gone = 0;
     for (var j = 0; j < pids.length; j++) {
       var actors = actorsOf[pids[j]];
@@ -31696,9 +31696,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
   Patrick, 18 Oct 2026 (#2695): staff change the company's terms on an
   in-game staff panel where staff confirm a proposal; the Trading Company
-  role charters a ship hold by default; there is no freight fee by default,
-  with a ledger fee as a setting; and the haul fee stays apart from the
-  notice board's job fee.
+  role charters a ship hold by default; there is no freight fee by default;
+  and the haul fee stays apart from the notice board's job fee. The freight
+  is a staff setting, and on 22 Dec 2026 (#4627) Patrick put it at three
+  points, its gold leaving the server: see FREIGHT in game/trading-company.js.
 
   THE TERMS are game/data/trading-company.json, and the arithmetic that reads
   them is game/trading-company.js (its own header says what each term is).
@@ -31724,14 +31725,16 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     haulFee()        gold a haul costs to post, on top of its pay
     stampHaul(n)     a copy of haul n with the cut it was posted under on it
     haulCut(n)       the company's cut of haul n's pay, by its stamp
-    saleCuts(price)  a sale out of the world: worker, gone and seller
+    saleCuts(price)  a sale out of the world: worker, gone (its freight in
+                     it) and seller, or why the seller's share cannot pay
+                     the freight
     mayCharter(who)  game/trading-company.js mayCharter(who, terms) over the
                      terms in force (#511, #2700 builds on it)
-    freightFor()     { gold, to } for one load into a ship hold
+    freightFor()     the freight on one load, in gold
   The property block posts and pays hauls by these, the trade block splits a
   sale by them, and the trade ship dock asks mayCharter before every load
-  and sail (#2700). Nothing calls freightFor yet, so no freight is charged
-  on a load.
+  and sail (#2700) and takes freightFor from the loader on a load, and from
+  the charterer for each load aboard on a sail (#4627).
 
   THE STAFF CARD ON THE OFFICE PAGE OF K, the same way as #2685's world
   card: the server proposes, staff confirm, and nothing is typed. Staff see
@@ -31758,7 +31761,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   // ==== TRADING_COMPANY ====
   /* Built by scripts\dev\Build-TradingCompanyGamemode.js out of game\data\trading-company.json
      and game\trading-company.js. Do not hand edit: change those two and run it again. */
-  var COMPANY_TERMS = {"v":1,"haulFee":30,"haulCutPercent":10,"haulCutFrom":10,"saleWorkerPercent":10,"saleGonePercent":10,"saleCutFrom":10,"charter":"company","freightPerLoad":0,"freightTo":"ledger"};
+  var COMPANY_TERMS = {"v":1,"haulFee":30,"haulCutPercent":10,"haulCutFrom":10,"saleWorkerPercent":10,"saleGonePercent":10,"saleCutFrom":10,"charter":"company","freightPerLoad":0};
   var LIB = (function () {
   var module = { exports: {} };
 'use strict';
@@ -31773,9 +31776,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   globalThis.__thornswoodCompany (game/gamemode/company-terms.ts): the property
   block posts and pays hauls by it, the trade block splits sales out of the
   world by it, and the trade ship dock asks mayCharter before every load and
-  sail (#2700). Nothing calls freightFor yet, so no freight is charged on a
-  load. The design and Patrick's questions are on #512
-  (issuecomment-6245906394).
+  sail (#2700) and charges freightFor on both. The design and Patrick's
+  questions are on #512 (issuecomment-6245906394).
 
   THE TERMS are one object, kept in game/data/trading-company.json:
 
@@ -31786,8 +31788,16 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     saleGonePercent    on a sale out of the world, the percent that leaves the server
     saleCutFrom        a price under this takes neither cut
     charter            who may charter a trade ship hold (#511): 'company', 'anyone' or 'staff'
-    freightPerLoad     gold one load into a ship hold costs; 0 is no freight
-    freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
+    freightPerLoad     the freight on one load, in gold; 0 is no freight
+
+  FREIGHT (Patrick, 22 Dec 2026, #4627, dec_fUqqvE_DRcuNrvpqZzrMVQ). One
+  load's freight is charged at three points, each time from the person named:
+  on a sale out of the world, from the seller's share (saleCuts); on each load
+  put into a ship's hold, from the loader; and when a ship sails, from its
+  charterer, once for each load aboard (the trade ship dock, through
+  freightFor). The gold leaves the server, a coin sink (22 Oct, #512), so it
+  is nobody's income. A sale whose seller's share is less than the freight is
+  refused, never cut to fit: saleCuts says why.
 
   The file's numbers are today's numbers in gamemode.js, and
   game/tests/test-512-trading-company.js fails the day the two differ.
@@ -31812,9 +31822,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 */
 
 var KEYS = ['v', 'haulFee', 'haulCutPercent', 'haulCutFrom', 'saleWorkerPercent', 'saleGonePercent',
-            'saleCutFrom', 'charter', 'freightPerLoad', 'freightTo'];
+            'saleCutFrom', 'charter', 'freightPerLoad'];
 var CHARTER = ['company', 'anyone', 'staff'];
-var FREIGHT_TO = ['ledger', 'gone'];
 var MAX_GOLD = 100000;
 
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -31847,7 +31856,6 @@ function checkTerms(t) {
     why.push('The two sale cuts come to more than the price.');
   }
   if (CHARTER.indexOf(t.charter) < 0) { why.push('charter must be one of ' + CHARTER.join(', ') + '.'); }
-  if (FREIGHT_TO.indexOf(t.freightTo) < 0) { why.push('freightTo must be one of ' + FREIGHT_TO.join(', ') + '.'); }
   return why;
 }
 
@@ -31887,13 +31895,22 @@ function haulCut(haul, terms) {
   return p < c.from ? 0 : Math.floor(p * c.percent / 100);
 }
 
-/** A sale out of the world: the worker's cut, the cut that leaves, and the seller's rest. */
+/*
+  A sale out of the world: the worker's cut, the gold that leaves, and the
+  seller's rest. gone is the sale's cut that leaves plus its freight (freight,
+  taken from the seller's share); a price under saleCutFrom takes no cut, and
+  still its freight. When the seller's share is less than the freight there
+  is no sale: why says so, and the other numbers are left out.
+*/
 function saleCuts(price, terms) {
   must(terms);
-  var p = whole(price);
-  if (p < terms.saleCutFrom) { return { price: p, worker: 0, gone: 0, seller: p }; }
-  var w = Math.floor(p * terms.saleWorkerPercent / 100), g = Math.floor(p * terms.saleGonePercent / 100);
-  return { price: p, worker: w, gone: g, seller: p - w - g };
+  var p = whole(price), f = terms.freightPerLoad;
+  var w = p < terms.saleCutFrom ? 0 : Math.floor(p * terms.saleWorkerPercent / 100);
+  var g = p < terms.saleCutFrom ? 0 : Math.floor(p * terms.saleGonePercent / 100);
+  if (p - w - g < f) {
+    return { price: p, freight: f, why: 'The company\'s freight on a sale out of Skyrim is ' + f + ' gold, more than the seller\'s share of ' + (p - w - g) + ' at this price.' };
+  }
+  return { price: p, worker: w, gone: g + f, seller: p - w - g - f };
 }
 
 /*
@@ -31910,10 +31927,10 @@ function mayCharter(who, terms) {
   return w.company === true || w.staff === true;
 }
 
-/** What one load into a ship hold costs, and where the gold goes. */
+/** The freight on one load, in gold. It leaves the server. */
 function freightFor(terms) {
   must(terms);
-  return { gold: terms.freightPerLoad, to: terms.freightTo };
+  return terms.freightPerLoad;
 }
 
 /*
@@ -31951,7 +31968,7 @@ function adoptTerms(state, proposal, at) {
 }
 
 module.exports = {
-  KEYS: KEYS, CHARTER: CHARTER, FREIGHT_TO: FREIGHT_TO,
+  KEYS: KEYS, CHARTER: CHARTER,
   checkTerms: checkTerms, loadTerms: loadTerms, stampHaul: stampHaul, cutOf: cutOf, haulCut: haulCut,
   saleCuts: saleCuts, mayCharter: mayCharter, freightFor: freightFor,
   proposeTerms: proposeTerms, adoptTerms: adoptTerms
@@ -31972,8 +31989,7 @@ module.exports = {
     { key: 'saleGonePercent', label: 'The part of a sale that leaves Skyrim', kind: 'percent' },
     { key: 'saleCutFrom', label: 'No sale cuts on a price under', kind: 'gold' },
     { key: 'charter', label: 'Who charters a ship hold', kind: 'choice', choices: LIB.CHARTER },
-    { key: 'freightPerLoad', label: 'Freight for one load into a ship hold (0 is none)', kind: 'gold' },
-    { key: 'freightTo', label: 'Where freight goes', kind: 'choice', choices: LIB.FREIGHT_TO }
+    { key: 'freightPerLoad', label: 'Freight per load: on a sale out of Skyrim, a load into a ship hold, and each load aboard a ship that sails (0 is none)', kind: 'gold' }
   ];
 
   function clog() {
@@ -32588,8 +32604,9 @@ module.exports = {
     try {
       var decoded = packIds(mp, [entry], 'in', 'property register')[0];
       if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       var complete = PACK_ID_KEYS.every(function (key) {
-        return entry[key] === undefined || decoded[key] !== undefined;
+        return key === 'owner' || entry[key] === undefined || decoded[key] !== undefined;
       });
       return complete ? decoded : null;
     } catch (e) { /* A missing plugin means this entry stays in the register. */ }
@@ -33170,6 +33187,24 @@ module.exports = {
   var JAIL_KEY = table('JAIL_KEY');
   var JAIL_ROAD = table('JAIL_ROAD');
 
+  /*
+    A LOOSE GRATE IS THE CELL'S SECOND WAY OUT (#10363). Two cells have one: a
+    grate the game lets a prisoner crawl out through, and it is a door like
+    any other. A gate locked beside an open grate held nobody (Patrick, 23
+    Dec 2026), so a guard's lock turns both, whichever of the two they are
+    at. Each grate, and the gate of the cell it is in, measured from where
+    the plugins place them in all ten jails. The other grates there are not in
+    a cell: 37b19:Dragonborn.esm is further down the Bulwark's tunnel, and
+    ab46a and e8217:Skyrim.esm are the one between Riften's guards and the
+    Ratway.
+  */
+  var CELL_GRATE = {
+    'a577d:Skyrim.esm': 'a7618:Skyrim.esm',        // Dragonsreach Dungeon
+    '337d2:Dragonborn.esm': '19b09:Dragonborn.esm' // The Bulwark Jail
+  };
+  /* How hard a guard's cell lock is to open: Apprentice, which a lockpick and both of Ondusi's spells open (#10364). */
+  var CELL_LOCK_LEVEL = 25;
+
   function lawPath() {
     var path = require('path');
     return path.join(path.dirname(registerPath()), 'law.json');
@@ -33456,7 +33491,7 @@ module.exports = {
     // A cell a guard locked, which nobody has picked open since (#9062).
     for (var d in law.cells) {
       if (Object.prototype.hasOwnProperty.call(law.cells, d) && law.cells[d] === true && JAIL_DOOR[d] === hold &&
-          lockedNow(d)) {
+          cellShut(d)) {
         return JAIL_NAME[hold];
       }
     }
@@ -33466,6 +33501,21 @@ module.exports = {
   /** Whether a cell door is locked, for everybody: the server's lock (#9062). */
   function cellLocked(doorDesc) {
     return lockedNow(String(doorDesc || ''));
+  }
+
+  /** The gate of the cell this door is in: a grate's own gate, or the door itself. */
+  function gateOf(doorDesc) {
+    var d = String(doorDesc || '');
+    return Object.prototype.hasOwnProperty.call(CELL_GRATE, d) ? CELL_GRATE[d] : d;
+  }
+  /** Every door out of the cell this door is in: its gate first, then its grate. */
+  function cellDoors(doorDesc) {
+    var gate = gateOf(doorDesc);
+    return [gate].concat(Object.keys(CELL_GRATE).filter(function (d) { return CELL_GRATE[d] === gate; }));
+  }
+  /** Whether the whole cell is locked. One door of it picked open, and it is not. */
+  function cellShut(doorDesc) {
+    return cellDoors(doorDesc).every(cellLocked);
   }
 
   /** The cell door a key press names, by the form id the crosshair gives, or null. */
@@ -33482,7 +33532,8 @@ module.exports = {
     while the cell door is the door they just opened or are looking at, the
     way a house is locked at its door: /lock or /unlock with the door's id,
     which nobody is told to type. Only a guard of the jail's hold. It turns
-    the server's lock, for everybody (#9062).
+    the server's lock, for everybody (#9062), on every door out of that cell
+    (CELL_GRATE). The register keeps the cell by its gate.
   */
   function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
@@ -33503,20 +33554,21 @@ module.exports = {
         : 'A cell is a guard\'s to lock.');
       return true;
     }
-    if (cellLocked(doorDesc) === !!on) {
+    var ways = cellDoors(doorDesc), gate = ways[0];
+    if (ways.every(function (d) { return cellLocked(d) === !!on; })) {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    if (!turnLock(doorDesc, on)) {
-      toProfile(profileId, 'The cell\'s lock did not turn, so nothing changed. Ask staff to check it.');
+    if (!ways.map(function (d) { return (!on || setLockLevel(d, CELL_LOCK_LEVEL)) && turnLock(d, on); }).every(Boolean)) {
+      toProfile(profileId, 'The cell\'s lock did not turn. Ask staff to check it.');
       return true;
     }
-    law.cells[doorDesc] = !!on;
+    law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[doorDesc] = Date.now(); law.cellBy[doorDesc] = { pid: Number(profileId), name: personName(actorId) };
-      var shut = shutIn(doorDesc, actorId);
-      if (shut) { law.cellIn[doorDesc] = shut; } else { delete law.cellIn[doorDesc]; }
-    } else { delete law.cellTimes[doorDesc]; delete law.cellBy[doorDesc]; delete law.cellIn[doorDesc]; }
+      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      var shut = shutIn(gate, actorId);
+      if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
+    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
     // record of which cells a guard locked, and when. Said as it is, not
     // turned back: saveLaw logs why it could not write.
@@ -33525,7 +33577,7 @@ module.exports = {
     }
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
-         'cell door', doorDesc, 'in', JAIL_NAME[hold]);
+         'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
     toProfile(profileId, on
       ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
       : 'You unlock the cell. It opens for anybody now.');
@@ -33572,7 +33624,7 @@ module.exports = {
   function nearestCell(actorId, hold) {
     var best = '', bestD = Infinity;
     for (var d in JAIL_DOOR) {
-      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d) || JAIL_DOOR[d] !== hold || gateOf(d) !== d) { continue; }
       var far = distanceTo(actorId, idOf(d));
       if (far >= 0 && far < bestD) { bestD = far; best = d; }
     }
@@ -33591,9 +33643,11 @@ module.exports = {
   }
   /* Who the cell is shut on, as it is locked, or null when the door's place could not be read. */
   function shutIn(doorDesc, guardActor) {
-    var at = throughDoor(idOf(doorDesc), guardActor);
+    // A grate is inside its cell, wherever the guard stands.
+    var grate = cellDoors(doorDesc)[1];
+    var at = throughDoor(idOf(doorDesc), grate ? idOf(grate) : guardActor);
     if (!at || !at.deep) { return null; }
-    var side = at.deep > 0 ? -1 : 1;
+    var side = (at.deep > 0) === !!grate ? 1 : -1;
     return { side: side, people: peopleBehind(doorDesc, side) };
   }
   /* Who is in a locked cell now: whoever is behind its door, and whoever left the world from in there. */
@@ -34808,6 +34862,17 @@ module.exports = {
       return true;
     } catch (e) {
       plog('could not', on ? 'lock' : 'unlock', desc + ':', e);
+      return false;
+    }
+  }
+
+  /* How hard one door's lock is to open, in the game's own levels. Answers whether the server took it. */
+  function setLockLevel(desc, level) {
+    try {
+      mp.callPapyrusFunction('method', 'ObjectReference', 'SetLockLevel', { type: 'form', desc: desc }, [level]);
+      return true;
+    } catch (e) {
+      plog('could not set the lock level of', desc + ':', e);
       return false;
     }
   }
@@ -43157,11 +43222,6 @@ module.exports = {
     var had = holdHere(office, hold, profileId, name);
     pushAll();
     officeRedraw(actorId, had ? had.pid : 0);
-    // A guard now: their Prisoner's Cuffs, if they have none (#2573).
-    var cuffsOffice = g.__thornswoodCuffs;
-    if (office === 'guard' && cuffsOffice && cuffsOffice.guardOffice) {
-      try { cuffsOffice.guardOffice(actorId); } catch (e) { plog('law: the cuffs issue for', name, 'failed:', e); }
-    }
     plog('law:', name, '(profile ' + profileId + ') holds', role, 'for their account' +
          (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
     toProfile(profileId, 'This character holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '. ' +
@@ -43836,6 +43896,46 @@ module.exports = {
   }
 
   /*
+    WHOSE WHAT LIES HERE IS (#9080). Patrick, 13 Dec 2026: "sometimes Items
+    are listed wrongly as stolen or not listed as stolen". The engine marks
+    an item stolen when it is taken from somebody, and asks the reference
+    whose it is (fork MpObjectReference::OwnerOfThis): who the gamemode says,
+    else the owner the plugins write on the reference or its room. The
+    plugins know nothing of claims, so a held house's own chests were its
+    old NPC owner's, and taking from them stole from somebody who is not
+    there. This says who it is: the holder of storage claimed at the chest,
+    else the holder of the building the reference is in, as the character
+    who holds it (mp.getActorsByProfileId). null is no claim here, and the
+    plugins' owner stands. A press on a container or an item asks it, and
+    onActivate writes the answer on the reference before anything is taken
+    (mp.set(refrId, 'owner', ...)), so the holder takes their own freely and
+    anybody else who takes it steals it from them. What a person dropped is
+    theirs wherever it lies: the engine asks that before this.
+
+    A group's coffer is 0, nobody's own: its members put in and take out by
+    their role, so neither the house's holder nor whoever put a thing in is
+    robbed by one of them. Somebody the group does not let at its storage is
+    a thief there, and the office block says so (robbed).
+  */
+  function characterOf(profileId) {
+    var actors = [];
+    try { actors = mp.getActorsByProfileId(Number(profileId) || 0) || []; } catch (e) { actors = []; }
+    return actors.length ? (Number(actors[0]) >>> 0) || null : null;
+  }
+
+  function ownerOfPlace(refrId) {
+    var desc = containerDesc(refrId);
+    if (desc && cofferOf(desc)) { return 0; }
+    var held = desc && Object.prototype.hasOwnProperty.call(storage, desc) ? storageHolder(desc) : null;
+    if (!held) {
+      var cell = '';
+      try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      held = cell ? holderOf(cell) : null;
+    }
+    return held ? characterOf(held.by) : null;
+  }
+
+  /*
     GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
     asks twice and sends /giveup property <building>, /giveup farm or
     /giveup storage <container>. Only what this character holds is theirs
@@ -44438,9 +44538,9 @@ module.exports = {
                  carts: permitted('world') && !!(g.__thornswoodTradeCarts && g.__thornswoodTradeCarts.command) };
     var guardHolds=o.guard.concat(o.jarl).filter(function(h,i,all){return all.indexOf(h)===i;});
     if(guardHolds.length)view.jails=guardHolds.map(function(h){
-      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
+      var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
-      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellLocked(d);
+      return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
         return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
@@ -44787,7 +44887,7 @@ module.exports = {
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
-    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.
@@ -46691,137 +46791,14 @@ module.exports = {
     evening and not enough to live on, so the job Patrick means to add later is
     still the thing that pays.
 
-    ONE PURSE PER CHARACTER SLOT ON EACH SERVER, and the mark is on the
-    character rather than in a file. Somebody who logs in twice is not
-    somebody who starts twice, and the purse would otherwise be an income of
-    forty gold a session, which is exactly the tap this whole block exists to
-    close.
-
-    THE ACCOUNT'S SLOTS, NOT THE CHARACTER (#4670, #8982). Forget takes a
-    character off the list and frees its slot, but the character still stands
-    in the world with its forty gold, and the one made in the slot next is
-    new. With the mark read on the one character, forgetting and remaking
-    paid forty each time and the gold piled up for whoever kept it. #4670
-    made it once per account, and on 13 Dec a tester's second character
-    started with nothing. Patrick, 13 Dec (answer B on q-8982-starting-gold):
-    every new character gets forty, but only while the account has had fewer
-    paid characters than it has slots, so a forgotten slot's gold is not paid
-    again. So before paying, this counts the marks on every character the
-    account has on this server, the forgotten ones too, as the site's door
-    list names them (__thornswoodAccountProfiles in the door block), against
-    the account's slots as the site counts them from its roles
-    (__thornswoodAccountSlots). A profile the list names no account or no
-    slots for is not paid at all, since there is no telling who else is
-    theirs. A character the site leaves off the list (deleted, or dead for
-    good) is not read, so the one after it starts with forty.
+    The saved mark belongs to this character alone (#10370). A character
+    previously refused under the slot cap has no mark and gets paid once.
   */
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
-  // Permanent deletion removes the character's saved purse mark. The
-  // offline release worker keeps paid profile numbers, without names or
-  // other character data, so retiring/remaking cannot mint the purse again.
-  var removedPurses;
-  function removedPurseMarks() {
-    if (removedPurses !== undefined) return removedPurses;
-    try {
-      var fs = require('fs'), path = require('path');
-      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
-      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
-      var marks = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) return null;
-      removedPurses = new Set(marks);
-    } catch (e) {
-      if (e && e.code === 'ENOENT') removedPurses = new Set();
-      else return null;
-    }
-    return removedPurses;
-  }
-  /*
-    A character deleted from the character choice while this server runs
-    (#9567, the release block's releaseNow) had a purse: its profile goes
-    into the marks before the character goes, so the account is not paid
-    again for that slot. True once the marks on disk hold every one.
-  */
-  function purseGone(pids) {
-    try {
-      var fs = require('fs'), path = require('path');
-      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
-      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
-      var marks = [];
-      try { marks = JSON.parse(fs.readFileSync(file, 'utf8')); }
-      catch (e) { if (!(e && e.code === 'ENOENT')) { slog('the deleted purse marks could not be read:', e); return false; } }
-      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) {
-        slog('the deleted purse marks are not a list of profiles, so no mark was added');
-        return false;
-      }
-      var all = new Set(marks);
-      pids.forEach(function (n) { all.add(n); });
-      var text = JSON.stringify(Array.from(all));
-      if (typeof mp !== 'undefined' && mp && typeof mp.writeFileWhole === 'function') { mp.writeFileWhole(file, text); }
-      else { fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
-      removedPurses = all;
-      return true;
-    } catch (e) {
-      slog('a deleted purse mark could not be written:', e);
-      return false;
-    }
-  }
-
-  // Whether the account's purses are all paid: paid true with how many of
-  // its characters had one against its slots, false while one is left, or
-  // null when that cannot be told, which is treated as yes. why says which.
-  function accountPaid(actorId) {
-    var pid = 0;
-    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return { paid: null, why: 'its profile could not be read' }; }
-    var kinOf = g.__thornswoodAccountProfiles;
-    var slotsOf = g.__thornswoodAccountSlots;
-    if (pid <= 0) { return { paid: null, why: 'it has no profile' }; }
-    if (typeof kinOf !== 'function' || typeof slotsOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') {
-      return { paid: null, why: 'the door list is not loaded' };
-    }
-    var kin = null;
-    try { kin = kinOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for profile ' + pid }; }
-    if (!Array.isArray(kin)) { return { paid: null, why: 'the door list names no account for profile ' + pid }; }
-    var slots = null;
-    try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
-    if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
-    var had = [];
-    var removed = removedPurseMarks();
-    if (!removed) return { paid: null, why: 'the deleted purse marks could not be read' };
-    for (var k = 0; k < kin.length; k++) {
-      var actors = null;
-      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
-      if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
-      if (!actors.length && removed.has(Number(kin[k]))) had.push(String(kin[k]));
-      for (var a = 0; a < actors.length; a++) {
-        if (actors[a] === actorId) { continue; }
-        try {
-          if (mp.get(actors[a], PURSE_PROPERTY)) { had.push((actors[a] >>> 0).toString(16)); }
-        } catch (e) { return { paid: null, why: 'the mark on ' + (actors[a] >>> 0).toString(16) + ' could not be read' }; }
-      }
-    }
-    if (had.length >= slots) {
-      return { paid: true, why: 'the account has ' + slots + ' slot(s) and ' + had.length + ' of its characters had one (' + had.join(', ') + ')' };
-    }
-    return { paid: false, why: '' };
-  }
-
-  /*
-    WHY A CHARACTER GOT NO PURSE IS SAID, ONCE (#8982). On 13 Dec three new
-    characters on Main were never paid, and the log could not say whether
-    the account's purses were spent or the account could not be told, which
-    are a rule and a fault. Said once per character and server
-    run, because purse() runs for everybody online every tick.
-  */
-  var purseRefusalSaid = Object.create(null);
-
-  // A read-only account eligibility preview for character creation.
-  function startingPurse(actorId) {
-    try {
-      if (mp.get(actorId, PURSE_PROPERTY)) return PURSE;
-      return accountPaid(actorId).paid === false ? PURSE : 0;
-    } catch (e) { return 0; }
+  function startingPurse() {
+    return PURSE;
   }
 
   function purse(actorId) {
@@ -46830,16 +46807,6 @@ module.exports = {
     } catch (e) {
       // Cannot tell whether they have had it, so do not hand it over. Saying no
       // costs somebody forty gold once; saying yes hands it out every tick.
-      return false;
-    }
-    // The same reasoning for the account: every slot's purse paid, or no
-    // telling, hands nothing.
-    var account = accountPaid(actorId);
-    if (account.paid !== false) {
-      if (!purseRefusalSaid[actorId]) {
-        purseRefusalSaid[actorId] = true;
-        slog((actorId >>> 0).toString(16), 'was not handed a starting purse:', account.why);
-      }
       return false;
     }
     var goldId = GOLD;
@@ -46855,19 +46822,16 @@ module.exports = {
       }
     }
     if (!found) { entries.push({ baseId: goldId, count: PURSE }); }
-    if (g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Starting purse', ''); }
+    // Save the mark first so a failed mark write cannot mint gold every tick.
+    try { mp.set(actorId, PURSE_PROPERTY, Date.now()); }
+    catch (e) { return false; }
     try {
+      if (g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Starting purse', ''); }
       mp.set(actorId, 'inventory', { entries: entries });
     } catch (e) {
+      try { mp.set(actorId, PURSE_PROPERTY, 0); }
+      catch (err) { slog('could not clear the starting purse mark for', actorId.toString(16), err); }
       return false;
-    }
-    try {
-      mp.set(actorId, PURSE_PROPERTY, Date.now());
-    } catch (e) {
-      // The coin is in the pack and the mark is not written, so this runs again
-      // next tick and hands over another forty. That is the one direction that
-      // is not harmless, so it is said out loud rather than swallowed.
-      slog('handed', actorId.toString(16), 'their purse and could not mark it:', e);
     }
     slog(actorId.toString(16), 'was handed a starting purse of', PURSE);
     return true;
@@ -46875,7 +46839,7 @@ module.exports = {
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY, purseGone: purseGone,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');
@@ -55892,6 +55856,12 @@ const module = { exports: {} };
   back your own where you loaded it, is not a charter. With no company rule
   running, nobody charters, and the panel says why.
 
+  FREIGHT (Patrick, 22 Dec 2026, #4627). A load into a hold pays the company's
+  freight from the loader, and a sail pays it from the charterer once for each
+  load aboard; the gold leaves the server. The view says what each costs
+  (freight, and each route's freight); the trade ships block of gamemode.js
+  takes it out of the pack.
+
   TAKING (Patrick, 22 Oct 2026, 12:28 AM, #511: A). Anyone who opens a docked
   hold sees what is aboard and can take from it. The manifest writes it as
   taken, with their character, and staff see it in their panel (takenOf).
@@ -56221,6 +56191,7 @@ function staffView(cargo, reg, draft, crate, names) {
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
     now       the time
+    freight   the Trading Company's freight on one load, in gold (#4627)
   Everything aboard a docked hold is shown to whoever opened it, because
   anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
@@ -56231,6 +56202,7 @@ function dockView(input) {
   if (!port) { return { open: false }; }
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
+  var freight = Number.isSafeInteger(input.freight) && input.freight > 0 ? input.freight : 0;
   var itemName = input.itemName || function () { return 'Goods'; };
   var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
@@ -56272,7 +56244,7 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length, freight: freight * lines.length };
       }) : []
     });
   });
@@ -56281,6 +56253,7 @@ function dockView(input) {
     port: { key: port.key, name: port.name },
     holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
+    freight: freight,
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],
@@ -56683,8 +56656,29 @@ return module.exports;
     try { loadPacks.settle(); } catch (e) { slog('settling loads:', (e && e.message) || e); }
   }, 1000);
 
-  /* n of that stack out of a pack list, every other field kept: { entries, taken } or the refusal. */
-  function loadCut(base, mark, n) {
+  /*
+    fee gold out of one stack of a pack list, in place: '' or the refusal.
+    The gold is in no row's taken, so it goes nowhere: freight leaves the
+    server (Patrick, 22 Dec 2026, #4627).
+  */
+  function feeOut(entries, fee) {
+    if (!fee) { return ''; }
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && TRADE_DOCK.isCoin(e.baseId) && (Number(e.count) || 0) >= fee) {
+        e.count -= fee;
+        if (e.count <= 0) { entries.splice(i, 1); }
+        return '';
+      }
+    }
+    return 'The freight is ' + fee + ' gold, and you do not carry that much. Nothing was taken.';
+  }
+  /*
+    n of that stack out of a pack list, every other field kept, and fee gold
+    of freight with it in the same pack write: { entries, taken } or the
+    refusal. taken is the stack alone.
+  */
+  function loadCut(base, mark, n, fee) {
     return function (entries) {
       var at = stackAt(entries, mark, n);
       if (at < 0) { return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was taken.' : 'You do not carry that many.'; }
@@ -56693,19 +56687,32 @@ return module.exports;
       piece.count = n;
       entries[at].count -= n;
       if (entries[at].count <= 0) { entries.splice(at, 1); }
+      var short = feeOut(entries, fee);
+      if (short) { return short; }
       return { entries: entries, taken: [piece] };
+    };
+  }
+  /* fee gold of freight out of a pack list, and nothing else: { entries, taken } or the refusal. */
+  function freightCut(fee) {
+    return function (entries) {
+      var short = feeOut(entries, fee);
+      return short || { entries: entries, taken: [] };
     };
   }
   /*
     A load out of a pack, for kind ('ship-load' or 'cart-load') onto hold:
     { why } when nothing was taken, or { line }. Coin and quest items are
-    refused before the pack is read.
+    refused before the pack is read. fee is the freight in gold, taken in the
+    same pack write (a ship's load, #4627); a cart's load has none.
   */
-  function loadOut(kind, actorId, hold, base, mark, n, by, forWho) {
+  function loadOut(kind, actorId, hold, base, mark, n, by, forWho, fee) {
     if (questItemBlocked(base)) { return { why: 'Quest items stay with their assigned work.' }; }
     if (TRADE_DOCK.isCoin(base)) { return { why: 'Coin is not cargo.' }; }
     if (!Object.prototype.hasOwnProperty.call(loadLanders, kind)) { return { why: 'Loading is not running on this server. Nothing was taken.' }; }
-    var r = loadPacks.begin(actorId, loadCut(base, mark, n), kind, { hold: hold, by: by, for: forWho });
+    var due = Number.isSafeInteger(fee) && fee > 0 ? fee : 0;
+    var data = { hold: hold, by: by, for: forWho };
+    if (due) { data.freight = due; }
+    var r = loadPacks.begin(actorId, loadCut(base, mark, n, due), kind, data);
     if (r.why) { return r; }
     return { line: r.line || 'It goes aboard once your pack is saved, in a moment.' };
   }
@@ -56718,8 +56725,10 @@ return module.exports;
   var unavailableLoads = new Set();
   /* What a lander does with a load that landed: put it aboard under its marker's receipt, once. */
   function landAboard(row, landed, receipts, load) {
+    var freight = row.data && Number.isSafeInteger(row.data.freight) && row.data.freight > 0 ? row.data.freight : 0;
     if (!landed) {
-      return 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
+      return freight ? 'Your pack was not saved without the goods and the freight, so both are still in your pack and nothing went aboard.'
+        : 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
     }
     var r = 'pack:' + row.marker;
     if (receipts() && receipts()[r] === true) { return ''; }
@@ -56729,8 +56738,9 @@ return module.exports;
       piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
       // The inventory decoder can keep a base item while dropping its
       // poison or enchantment. A paid debit must keep the whole stack.
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       if (!piece || PACK_ID_KEYS.some(function (k) {
-        return row.taken[0][k] !== undefined && piece[k] === undefined;
+        return k !== 'owner' && row.taken[0][k] !== undefined && piece[k] === undefined;
       })) {
         throw new Error('the complete item in the debit is unavailable in this load order');
       }
@@ -56744,7 +56754,7 @@ return module.exports;
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.';
+    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.' + (freight ? ' The freight was ' + freight + ' gold.' : '');
   }
 
   g.__thornswoodCargoHands = {
@@ -56775,6 +56785,50 @@ return module.exports;
     loadLanders['ship-load'] = function (row, landed) {
       return landAboard(row, landed, function () { return reg.state.receipts; }, act('load'));
     };
+
+    /*
+      A SAIL THAT PAYS FREIGHT (#4627): the charterer pays the freight for
+      each load aboard when the ship sails. The freight comes out of the pack
+      through packFirst like a load, and the ship leaves once the engine says
+      the pack was saved without it; a pack that was not keeps its gold, and
+      the ship stays. While the sail waits nothing is loaded onto that ship
+      and it is not sailed again. A voyage that cannot be made by then (staff
+      took the route away) keeps the paid row, said once, and the ship sails
+      as soon as there is a route again. A ship already at sea on that voyage
+      since the sail was asked is this sail, landed before its row could be
+      crossed off.
+    */
+    var sailsHeld = new Set();
+    loadLanders['ship-sail'] = function (row, landed) {
+      var d = row.data || {};
+      if (!landed) { return 'Your pack was not saved without the freight, so it is still in your pack and the ship did not sail.'; }
+      var h = reg.state.holds[d.hold];
+      if (h && h.sailing && h.sailing.to === d.to && h.sailing.at >= row.at) { return ''; }
+      try {
+        if (!h || h.sailing) { throw new Error('the ship is not docked'); }
+        var t = TRADE_DOCK.voyage(reg.routes, h.port, d.to, Date.now());
+        act('depart')(d.hold, d.to, t.at, t.arriveAt);
+      } catch (e) {
+        if (!sailsHeld.has(row.marker)) {
+          sailsHeld.add(row.marker);
+          slog('a sail whose freight is paid could not leave', d.hold + ':', (e && e.message) || e);
+        }
+        return null;
+      }
+      sailsHeld.delete(row.marker);
+      return 'The ship has sailed. The freight was ' + d.freight + ' gold for ' + d.loads + ' load(s) aboard.';
+    };
+
+    /* The freight on one load in gold, or -1 when the company's terms cannot say (#4627). */
+    function freight() {
+      var c = g.__thornswoodCompany;
+      if (!c || typeof c.freightFor !== 'function') { return -1; }
+      try {
+        var f = c.freightFor();
+        return Number.isSafeInteger(f) && f >= 0 ? f : -1;
+      } catch (e) { return -1; }
+    }
+    var NO_FREIGHT = 'The Trading Company\'s freight could not be read, so nobody can load or sail a ship until staff put its terms right.';
 
     /*
       THE DOCK, THE STAFF PANEL AND THE CLOCK (#2700). game\trade-ship-dock.js
@@ -56872,7 +56926,8 @@ return module.exports;
       var me = partyOf(actorId);
       var v = TRADE_DOCK.dockView({
         reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: hook('__thornswoodIsStaff', profileId),
-        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now()
+        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now(),
+        freight: freight()
       });
       v.note = said || '';
       return push(actorId, v);
@@ -57013,11 +57068,22 @@ return module.exports;
       if (!h || h.sailing || h.port !== port) { throw new Error('That ship is not at this dock.'); }
       var c = charter(profileId);
       if (!c.may) { throw new Error(c.why); }
+      if (loadsWaiting('ship-sail', w.hold)) { throw new Error('The ship sails as soon as its freight is paid, in a moment.'); }
+      var fee = freight();
+      if (fee < 0) { throw new Error(NO_FREIGHT); }
       if (w.verb === 'sail') {
         if (loadsWaiting('ship-load', w.hold)) { throw new Error('Something is still being loaded. It sails once that is aboard.'); }
         var t = TRADE_DOCK.voyage(reg.routes, port, w.to, Date.now());
-        act('depart')(w.hold, w.to, t.at, t.arriveAt);
-        return 'The ship has sailed.';
+        // The charterer pays the freight for each load aboard (#4627).
+        var loads = reg.ships.aboard(reg.state, w.hold).length;
+        if (!fee || !loads) {
+          act('depart')(w.hold, w.to, t.at, t.arriveAt);
+          return 'The ship has sailed.';
+        }
+        var paid = loadPacks.begin(actorId, freightCut(fee * loads), 'ship-sail',
+                                   { hold: w.hold, to: w.to, loads: loads, freight: fee * loads });
+        if (paid.why) { throw new Error(paid.why); }
+        return paid.line || 'The ship sails once your pack is saved without the freight, in a moment.';
       }
       // load: coin, a full hold and the recipient are refused before the pack is touched.
       if (TRADE_DOCK.isCoin(w.base)) { throw new Error('Coin is not cargo.'); }
@@ -57026,7 +57092,7 @@ return module.exports;
       people(actorId).forEach(function (p) { if (p.actor === w.forActor) { to = { actor: p.actor, profile: p.profile }; } });
       if (!to) { throw new Error('Who it is for has to be here, in the world.'); }
       if (loadsWaiting('ship-load', w.hold) + reg.ships.used(reg.state, w.hold) >= reg.ships.MAX_LINES) { throw new Error('The hold is full.'); }
-      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to);
+      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to, fee);
       if (took.why) { throw new Error(took.why); }
       return took.line;
     }
@@ -70128,6 +70194,18 @@ function thornswoodOffice(env) {
     else { note(key, 'Gold missing', '', 0, -count); }
     refresh(key);
   }
+  /*
+    A member at an unlocked coffer may take goods. refuseTake has already
+    refused gold if their role lacks Gold. After a break-in, check the right
+    for the item taken: Storage never grants Gold or the other way round.
+  */
+  function robbed(refrId, actorId, baseId) {
+    var key = chestKey(refrId);
+    if (!key) { return ''; }
+    var pid = env.pidOf(actorId);
+    if (inGroup(key, pid) && !forced[rowOf(key).coffer.desc]) { return ''; }
+    return can(key, pid, Number(baseId) === GOLD ? 'Gold' : 'Storage') ? '' : nameOf(key);
+  }
   function lockOpened(refrId, how) {
     var key = chestKey(refrId);
     if (key && String(how) === 'lockpick') { forced[rowOf(key).coffer.desc] = true; }
@@ -70478,7 +70556,7 @@ function thornswoodOffice(env) {
 
   return {
     provide: provide, nameOf: nameOf, command: command, sayTo: sayTo, view: view, refresh: refresh, forget: forget, release: release,
-    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, robbed: robbed, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }
@@ -71381,6 +71459,10 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // so deliberately NOT in PLAYER_WORDS. See the injury and
                // disease block.
                '/treat',
+               // Take the cuffs off (#10365): sent by the look prompt's key
+               // on a cuffed person, never typed, and so deliberately NOT in
+               // PLAYER_WORDS. See takeOff in the cuffs block.
+               '/uncuff',
                // Furniture in a held building (#2679): sent by the inventory
                // key, the crosshair keys and the furniture panel, never typed,
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
@@ -72019,6 +72101,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  // Every door into each building, by the building's interior cell (#4935).
+  var doorsOfBuilding = {};
   var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
@@ -72070,6 +72154,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     try {
       var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
+      // Every door, not the first few: Hjerim's first six all stand inside it,
+      // so a cap left it no street door to find (#4935).
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
@@ -72083,8 +72169,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         if (REALMS.some(function (r) { return r.desc === building; })) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
-        if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
+        byBuilding[building].push(door);
       }
+      doorsOfBuilding = byBuilding;
 
       /*
         A site issued after the frozen set goes by its name and its code, as
@@ -72134,13 +72221,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           }
         }
         if (namedDoors[key]) { continue; }
-        namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+        namedDoors[key] = { name: shown, plain: base, building: b, doors: byBuilding[b] };
       }
       // People call the Temple Bleak Falls Barrow, the name the demo room
       // above holds, so that name leads to the Temple's doors (#8558).
       if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
         namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
-                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
+                                             building: BLEAK_FALLS_TEMPLE, doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -72430,11 +72517,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that has a spot in front
-    of it wins, with an OUTSIDE door preferred over an inside one. A door in
-    a plugin that is not in this load order simply answers 0 from idOf and
-    is skipped, which is how this stays correct when the collection changes
-    without anybody maintaining a second list.
+    Every door into the building is tried, and a door that stands on the
+    street wins. A door in a plugin that is not in this load order simply
+    answers 0 from idOf and is skipped, which is how this stays correct when
+    the collection changes without anybody maintaining a second list.
+
+    NEVER INSIDE A BUILDING THEY MAY NOT PASS INTO (#4935). A lock only works
+    at the doors, so landing inside a locked house is walking past its lock.
+    So, in this order:
+      - a door into it that stands on the street;
+      - else, for a room reached only from inside another building (the
+        Bannered Mare Cellar), that building's street door, followed up as
+        far as it goes, where they can walk in through the doors;
+      - else a door inside, and only when the property block says this
+        person may pass that building's doors (mayPass); with no property
+        block running no door is locked, so nothing is walked past.
+    Nothing else: no street door and a lock they do not hold answers why.
 
     WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
     door's position. A door reference's position is the middle of its mesh,
@@ -72503,20 +72601,60 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
-  function namedPlace(key) {
+  function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
+
+  /*
+    A street door into building, or into a building it is reached from, or
+    null. A door with no spot to stand on (none) still tells which building
+    it opens onto, so the walk outward goes through it.
+  */
+  function streetDoorOf(building, seen) {
+    if (!building || seen[building]) { return null; }
+    seen[building] = true;
+    var doors = doorsOfBuilding[building] || [];
+    var around = [];
+    for (var i = 0; i < doors.length; i++) {
+      var at = doorAt(doors[i]);
+      if (!at) { continue; }
+      if (!isBuilding(at.desc)) {
+        if (!at.none) { return { at: at, via: building }; }
+        continue;
+      }
+      if (at.desc !== building && around.indexOf(at.desc) === -1) { around.push(at.desc); }
+    }
+    for (var j = 0; j < around.length; j++) {
+      var out = streetDoorOf(around[j], seen);
+      if (out) { return out; }
+    }
+    return null;
+  }
+
+  function mayPassInto(actorId, profileId, building) {
+    var prop = g.__thornswoodProperty;
+    if (!prop || typeof prop.mayPass !== 'function') { return true; }
+    try { return prop.mayPass(actorId, Number(profileId) || 0, building) === true; } catch (e) { return false; }
+  }
+
+  function namedPlace(key, actorId, profileId) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null, noSpot = false;
+    var street = streetDoorOf(entry.building, {});
+    if (street) {
+      var found = street.at;
+      found.town = street.via === entry.building ? entry.name
+        : entry.name + ', at the door of ' + String(BUILDING_NAME[street.via]);
+      return found;
+    }
+    var locked = false, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
       var at = doorAt(entry.doors[i]);
       if (!at) { continue; }
       if (at.none) { noSpot = true; continue; }
+      if (!mayPassInto(actorId, profileId, at.desc)) { locked = true; continue; }
       at.town = entry.name;
-      // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
-      if (!inside) { inside = at; }
+      return at;
     }
-    if (inside) { return inside; }
+    if (locked) { return { why: entry.name + ' has no door to the street the server can find, and it is locked to you.' }; }
     return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
                            'no spot in front of one to stand on.' } : null;
   }
@@ -72529,7 +72667,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     the article. Several matches are listed rather than guessed between:
     sending somebody to the wrong Hall of the Dead is worse than asking.
   */
-  function findPlace(want) {
+  function findPlace(want, actorId, profileId) {
     want = String(want || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
     // The exterior is Serpent's Bluff Redoubt, while its destination doors
     // are indexed under the interior name Serpent's Bluff Ruins.
@@ -72540,7 +72678,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
-      var exact = namedPlace(want);
+      var exact = namedPlace(want, actorId, profileId);
       if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
@@ -72563,7 +72701,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
-      var one = namedPlace(hits[0].key);
+      var one = namedPlace(hits[0].key, actorId, profileId);
       if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
@@ -74010,7 +74148,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                   'Part of the name is enough.');
         return;
       }
-      var found = findPlace(wanted);
+      var found = findPlace(wanted, actorId, profileId);
       if (!found.where) {
         toProfile(profileId, found.why);
         return;
@@ -74354,6 +74492,16 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!tending || !tending.panel) { toProfile(profileId, 'Tending wounds is not running on this server.'); return; }
       var tended = tending.panel(actorId, parts.slice(1));
       if (tended) { toProfile(profileId, tended); }
+      return;
+    }
+
+    // Take the cuffs off, from the look prompt's key on a cuffed person
+    // (#10365). The work and every check are in the cuffs block.
+    if (word === '/uncuff') {
+      if (!needCharacter()) { return; }
+      var cuffsOff = g.__thornswoodCuffs;
+      if (!cuffsOff || !cuffsOff.takeOff) { toProfile(profileId, 'The cuffs are not working on this server.'); return; }
+      cuffsOff.takeOff(actorId, parseInt(String(parts[1] || ''), 16) || 0);
       return;
     }
 
@@ -75348,25 +75496,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
-  FREEING. A guard facing the cuffed person puts a pair on the same way: the
-  cuffs come off the prisoner, the idle ends, fighting comes back, and the
-  prisoner's pair goes into that guard's pack. WHICH guard: any guard of any
-  hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a hold, the
-  hold that cuffed them or the one they stand in; being a guard is the whole
-  of it. Anybody else is told that any guard of any hold can take them off,
-  and the prisoner is told the same as the cuffs go on.
+  FREEING. The look prompt on a cuffed person has Take the cuffs off, for a
+  guard only (LOOK_ACTIONS in the front plugin, cf on the near list from
+  canFree()), and its key asks takeOff(): the cuffs come off the prisoner,
+  the idle ends and fighting comes back. It takes no pair, since the pair is
+  a made thing that putting it on uses up (#10365). WHICH guard: any guard
+  of any hold (Patrick, 17 Oct 2026 on #2573). Freeing is not tied to a
+  hold, the hold that cuffed them or the one they stand in; being a guard is
+  the whole of it, and the prisoner is told so as the cuffs go on. A pair
+  put on facing somebody already in cuffs does nothing and stays in the pack.
 
-  WHERE A GUARD'S CUFFS COME FROM. A guard of any hold who carries no cuffs
-  and is not cuffed is issued one pair, at most once a real day per
-  character, at the three moments that can make somebody such a guard in the
-  world, and at no other time: they arrive (the per-session hook in the
-  chargen tick, cameIn()), their join pass is shown (passShown(), for
-  somebody who arrived still waiting on it), and they take a guard office on
-  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
-  nothing changes in between. Cuffing moves the pair to the prisoner and
-  freeing gives it back, so the issue only covers a pair that went away, and
-  a guard whose pair went away is issued the next one when they next arrive
-  a day or more later.
+  WHERE CUFFS COME FROM (#10365, Patrick, 23 Dec 2026: "a crafted item, not
+  infinite and used up upon each use, and not given a free pair when you
+  become a guard"). A smith forges them (scripts/mods/content_records/
+  prisoner_cuffs.py) and a guard gets them from one. Each use is one pair:
+  it goes from the guard's pack onto the prisoner's wrists, and is gone when
+  a guard takes the cuffs off. Nothing here makes a pair.
 
   THE CLIENT SCRIPTS ACT ONCE, ON A CHANGE. updateOwner and updateNeighbor
   run every frame (see SWING_PROPERTY). What the prisoner's game is told to
@@ -75392,8 +75537,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var g = globalThis;
   var CUFFS_DESC = '10e039:Skyrim.esm';
   var CUFF_PROPERTY = 'thornswoodCuffed';
-  var ISSUED_PROPERTY = 'thornswoodCuffsIssued';
-  var ISSUE_EVERY_MS = 24 * 3600 * 1000;
   var USE_PROPERTY = 'thornswoodCuffsUsed';
   // Arm's reach, in game units (about 2.8 m), and in front: within 60 degrees
   // either side of the way the guard faces.
@@ -75402,6 +75545,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var stamp = 0;
   // actorId -> whether their pair was worn at the last look this session.
   var wornWas = {};
+  /*
+    actorId -> whether they are in cuffs, for the near list, which asks about
+    every pair of people near each other each pass. Their record is read once
+    a session and followed by write(), the only thing that changes it.
+  */
+  var boundNow = {};
 
   function clog() {
     var a = Array.prototype.slice.call(arguments);
@@ -75415,7 +75564,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     Somebody still waiting on their join pass (#410), or with no profile on
     them yet, has no character this server may act on: the number they are
     in the world under is one their client picked. Nothing they do counts
-    yet, so they cuff nobody, free nobody and are issued nothing, and on
+    yet, so they cuff nobody and free nobody, and on
     onEquipItemAttempt (which guard() does not hold back, it is not in its
     ACTS_AS list) the cuffs give no answer at all rather than a refusal.
   */
@@ -75469,6 +75618,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     delete wornWas[id];
     // The pair by its plugin, never the raw id (#6245).
     mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: CUFFS_DESC });
+    boundNow[id] = !!bound;
   }
 
   /*
@@ -75486,6 +75636,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     17 Oct): no hold rule at all.
   */
   function mayFree(guardPid) { return guardHolds(guardPid).length > 0; }
+
+  /* How far apart two places are, squared; Infinity in two cells or with no place. */
+  function distance2(a, b) {
+    if (!a || !b || !a.pos || !b.pos || !a.cellOrWorldDesc || a.cellOrWorldDesc !== b.cellOrWorldDesc) { return Infinity; }
+    var dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], dz = b.pos[2] - a.pos[2];
+    return dx * dx + dy * dy + dz * dz;
+  }
 
   /*
     The person actorId faces within arm's reach in the same cell, the nearest
@@ -75505,10 +75662,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       // still waiting is answered by used(), not looked past.
       if (id === actorId) { continue; }
       var l = read(id, 'locationalData');
-      if (!l || !l.pos || l.cellOrWorldDesc !== me.cellOrWorldDesc) { continue; }
-      var dx = l.pos[0] - me.pos[0], dy = l.pos[1] - me.pos[1], dz = l.pos[2] - me.pos[2];
-      var d = dx * dx + dy * dy + dz * dz;
+      var d = distance2(me, l);
       if (d > bestD) { continue; }
+      var dx = l.pos[0] - me.pos[0], dy = l.pos[1] - me.pos[1];
       var flat = Math.sqrt(dx * dx + dy * dy);
       if (flat > 1 && (dx * fx + dy * fy) / flat < FRONT_COS) { continue; }
       best = id; bestD = d;
@@ -75533,24 +75689,43 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     addItem(targetId, CUFFS_DESC, 1);
     write(targetId, true, hold);
     tell(casterId, 'You put the cuffs on them in the name of ' + town(hold) +
-                   '. Facing them, put on a pair again to take the cuffs off.');
+                   ', and the pair is used up. To free them, look at them and use Take the cuffs off.');
     tell(targetId, 'A guard of ' + town(hold) + ' puts you in cuffs. Any guard of any hold can take them off.');
     clog(hex(casterId), '(profile ' + cp + ') cuffed', hex(targetId), '(profile ' + tp + ') for', hold);
     return true;
   }
 
-  function free(casterId, cp, targetId, tp, on) {
-    if (!mayFree(cp)) {
-      tell(casterId, 'They are in the cuffs of ' + town(on.hold) + '. Any guard of any hold can take them off, and you are not a guard.');
-      return true;
+  /* May actorId take the cuffs off targetId? What the look prompt offers it on. */
+  function canFree(actorId, targetId) {
+    if (boundNow[targetId] === undefined) { boundNow[targetId] = !!cuffedBy(targetId); }
+    return boundNow[targetId] && !cuffedBy(actorId) && mayFree(pidOf(actorId));
+  }
+
+  /*
+    Take the cuffs off, on the look prompt: actorId's key on targetId. Every
+    rule is asked again here. The pair is used up: it leaves the prisoner's
+    pack and nobody gets it. Answers whether they were freed.
+  */
+  function takeOff(actorId, targetId) {
+    if (!targetId || targetId === actorId || waiting(actorId) || waiting(targetId)) { return false; }
+    var on = cuffedBy(targetId);
+    if (!on) { tell(actorId, 'They are not in cuffs.'); return false; }
+    if (cuffedBy(actorId)) { tell(actorId, 'Your hands are cuffed.'); return false; }
+    var cp = pidOf(actorId);
+    if (!mayFree(cp)) { tell(actorId, notAGuard(on)); return false; }
+    if (!(distance2(read(actorId, 'locationalData'), read(targetId, 'locationalData')) <= REACH * REACH)) {
+      tell(actorId, 'Stand within arm\'s reach to take the cuffs off.');
+      return false;
     }
-    var back = takeItemById(targetId, cuffsId(), 1);
-    if (back) { addItem(casterId, CUFFS_DESC, 1); }
+    takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(casterId, 'You take the cuffs off. ' + (back ? 'Their pair is in your pack.' : ''));
+    tell(actorId, 'You take the cuffs off.');
     tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
-    clog(hex(casterId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + tp + ') from the cuffs of', on.hold);
+    clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
+  }
+  function notAGuard(on) {
+    return 'They are in the cuffs of ' + town(on.hold) + '. Any guard of any hold can take them off, and you are not a guard.';
   }
 
   /*
@@ -75565,7 +75740,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var targetId = facing(actorId);
     if (!targetId) {
       if (guardHolds(cp).length) {
-        tell(actorId, 'Face the person you mean to cuff or free, within arm\'s reach, and put the cuffs on again.');
+        tell(actorId, 'Face the person you mean to cuff, within arm\'s reach, and put the cuffs on again.');
         return true;
       }
       return false;
@@ -75573,11 +75748,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     // The person in front still waiting on their pass, or with no profile on
     // them yet, has no state of their own loaded: a cuffed record written now
     // would land on a profile that is not yet theirs. Nothing happens, no
-    // cuff, no free and no refusal; the pair stays on the wearer as clothing.
+    // cuff and no refusal; the pair stays on the wearer as clothing.
     if (waiting(targetId)) { return false; }
     var tp = pidOf(targetId);
     var on = cuffedBy(targetId);
-    return on ? free(actorId, cp, targetId, tp, on) : bind(actorId, cp, targetId, tp);
+    if (!on) { return bind(actorId, cp, targetId, tp); }
+    tell(actorId, mayFree(cp) ? 'They are in cuffs already. To free them, look at them and use Take the cuffs off.' : notAGuard(on));
+    return true;
   }
 
   function isWeapon(baseId) {
@@ -75638,56 +75815,19 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     return false;
   }
 
-  /* One pair for a guard who has none, at most once a real day. */
-  function issue(actorId) {
-    if (waiting(actorId)) { return false; }
-    var pid = pidOf(actorId);
-    var holds = guardHolds(pid);
-    if (!holds.length || cuffedBy(actorId) || carried(actorId) > 0) { return false; }
-    var last = Number(read(actorId, ISSUED_PROPERTY)) || 0;
-    if (Date.now() - last < ISSUE_EVERY_MS) { return false; }
-    if (!addItem(actorId, CUFFS_DESC, 1)) { return false; }
-    try { mp.set(actorId, ISSUED_PROPERTY, Date.now()); } catch (e) { clog('could not write the issue of', hex(actorId) + ':', e); }
-    tell(actorId, 'As Guard of ' + town(holds[0]) + ' you are issued a pair of Prisoner\'s Cuffs. ' +
-                  'Facing somebody within arm\'s reach, put the cuffs on from your pack to cuff them, and again to free them.');
-    clog('issued a pair of cuffs to', hex(actorId), '(profile ' + pid + ')');
-    return true;
-  }
-
   /*
-    THE PER-SESSION HOOK (the chargen tick's first sight of somebody, #1642).
-    A new session starts with no look at their pair yet, and a guard who is
-    not still waiting on their pass is issued theirs now; one who is waiting
-    is issued it when the pass is shown (passShown).
+    THE PER-SESSION HOOK (the chargen tick's first sight of somebody, #1642):
+    a new session starts with no look at their pair or their record yet.
   */
   function cameIn(actorId) {
     delete wornWas[actorId];
-    if (waiting(actorId)) { return false; }
-    return issue(actorId);
+    delete boundNow[actorId];
   }
   /* Gone from the world (the same tick's offline pass): nothing kept on them. */
   function wentOut(actorId) {
     delete wornWas[actorId];
+    delete boundNow[actorId];
   }
-  /*
-    Their join pass was shown (the dispatcher's /joinpass, on the change from
-    held to shown only, so the launcher's later passes do nothing here).
-  */
-  function passShown(pid) {
-    pid = Number(pid) || 0;
-    if (!pid) { return false; }
-    var on = [];
-    try { on = mp.get(0, 'onlinePlayers') || []; } catch (e) { clog('could not list who is online for the pass of profile', pid + ':', e); return false; }
-    for (var i = 0; i < on.length; i++) {
-      if (pidOf(on[i]) === pid) { return issue(on[i]); }
-    }
-    return false;
-  }
-  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
-  function guardOffice(actorId) {
-    return issue(actorId);
-  }
-
   /*
     The lines every client script starts with: step(what, f) runs one thing
     the game is asked to do, and one that throws is written to the game's
@@ -75817,14 +75957,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   } catch (e) {
     clog('the', USE_PROPERTY, 'property was made already, so its script is the last load\'s until a restart:', e);
   }
-  try {
-    mp.makeProperty(ISSUED_PROPERTY, {
-      isVisibleByOwner: false, isVisibleByNeighbors: false,
-      updateOwner: '', updateNeighbor: ''
-    });
-  } catch (e) {
-    clog('the', ISSUED_PROPERTY, 'property was made already (a reload):', e);
-  }
 
   /*
     ONE ENGINE EVENT, MORE THAN ONE GATE. A cuffed person's weapon, and a
@@ -75869,10 +76001,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   g.__thornswoodCuffs = {
     used: used, facing: facing, mayEquip: mayEquip, equipped: equipped, mayFree: mayFree,
     useScript: useScript, USE_PROPERTY: USE_PROPERTY, equipBefore: equipBefore, REACH: REACH,
-    mayLetGo: mayLetGo, issue: issue, cameIn: cameIn, wentOut: wentOut, passShown: passShown,
-    guardOffice: guardOffice, cuffedBy: cuffedBy,
+    mayLetGo: mayLetGo, cameIn: cameIn, wentOut: wentOut, cuffedBy: cuffedBy,
+    canFree: canFree, takeOff: takeOff,
     bindingHold: bindingHold, ownerScript: ownerScript, neighborScript: neighborScript,
-    CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY, ISSUE_EVERY_MS: ISSUE_EVERY_MS
+    CUFFS_DESC: CUFFS_DESC, CUFF_PROPERTY: CUFF_PROPERTY
   };
 })();
 // ==== end thornswood cuffs ====
@@ -75950,13 +76082,13 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
   undefined and true let it through, false refuses it (except in the Papyrus
   family, where it refuses nothing), and a throw is logged and lets it
   through. So a handler with no opinion returns nothing at all.
-  Fifteen events have a fixed name, and they come first. Two families build
+  Some events have a fixed name, and they come first. Two families build
   their name when they fire: the Papyrus family, onPapyrusEvent:<Name>, which
   is the one that hears hits and spells and has its own heading below, and
   custom events, whose name is whatever the client sent (CUSTOM EVENTS AND
   PACKETS).
 
-  THE FIFTEEN WITH A FIXED NAME.
+  THE ONES WITH A FIXED NAME.
 
     onActivate    Pressing E on anything. mp.onActivate refuses on named paths
                   only: a bench that is not theirs, a locked door whose client
@@ -76014,6 +76146,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   EffectBanishEvent, #9919): the creature, who cast it and
                   the effect. It cannot refuse; mp.onEffectBanish in the
                   summons block sends the creature away.
+    onLockOpened  A lock the server keeps, opened by its key, a lockpick or a
+                  spell (fork LockOpenedEvent, #9062), once it is open for
+                  everybody: the thing, who opened it, and "key", "lockpick"
+                  or "spell". It cannot refuse; mp.onLockOpened in the
+                  property block hears it.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -76077,7 +76214,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the sixteen above are fired, under
+  PapyrusEventEvent and fires it the way the ones above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -76120,6 +76257,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     OnInit, OnCellLoad, OnLoad
                   A reference the first time a person comes near it: (the
                   reference).
+    OnCellAttach  A reference when a person comes near it and nobody was: (the
+                  reference). Sent each time, not the first time only.
+    OnCellDetach  The same reference once the last person near it is gone:
+                  (the reference).
+    OnDying, OnDeath
+                  An actor dying, and then dead
+                  (MpActor::SendDeathToScripts, #9953): (the actor, who did
+                  it or null). mp.onDying and mp.onDeath above are the
+                  gamemode's own events, and neither of these is one of them.
     OnUpdate      A form's registered update coming due: (the form).
     OnContainerChanged
                   A placed item moving from one holder to another, or out of
@@ -76283,7 +76429,37 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
-mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
+/*
+  A THEFT (#9080), said in thornswood.log and the gold and trade log. The
+  engine works out whose an item is when it is taken (fork
+  MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
+  when it is no theft. The item keeps the stolen mark in the taker's pack.
+  A group's coffer has no one owner for the engine to name, so the office
+  block says when it is the group that is robbed.
+*/
+function auditOwner(owner) {
+  var id = Number(owner) || 0;
+  if (auditProfile(id)) { return auditPerson(id); }
+  var desc = '';
+  try { desc = String(mp.getDescFromId(id) || ''); } catch (e) { desc = ''; }
+  return desc || '0x' + id.toString(16);
+}
+
+function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
+  var officeTheft = globalThis.__thornswoodOffice;
+  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId, baseId) : '';
+  if (!(Number(owner) > 0) && !group) { return; }
+  log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
+      'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),
+      'in', auditCell(actorId));
+  var ledgerTheft = globalThis.__thornswoodLedger;
+  if (ledgerTheft && typeof ledgerTheft.theft === 'function') {
+    try { ledgerTheft.theft(how, actorId, baseId, count, sourceRefrId, owner, group); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a theft: ' + String((e && e.message) || e)); }
+  }
+}
+
+mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count, owner) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused take into an allowed one. The engine
     // sends the pack back itself (#4916, #8300).
@@ -76325,6 +76501,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     try { ledgerTake.gold('take', actorId, baseId, count, sourceRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a take: ' + String((e && e.message) || e)); }
   }
+  noteTheft('take', actorId, baseId, count, sourceRefrId, owner);
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
@@ -76372,20 +76549,22 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
   PickUpItemEvent) says what a pickup gave and to whom, once it is in the
   pack: (the reference picked up, who took it, what, how many, the character
-  who dropped it there or 0). onActivate, raised before, has no item or
+  who dropped it there or 0, and who it was stolen from or 0, #9080).
+  onActivate, raised before, has no item or
   count, so until it gold picked up off the ground never reached the gold
   and trade log. It reports and cannot refuse: the items are already given,
   so this never answers false, and a pickup is refused at onActivate. Not in
   guard()'s ACTS_AS for the same reason: a session still waiting on its
   join pass is refused the activation, so it never gets here.
 */
-mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy, owner) {
   // Gold into the gold and trade log (#6270), as a take from the ground.
   var ledgerPick = globalThis.__thornswoodLedger;
   if (ledgerPick && typeof ledgerPick.gold === 'function') {
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  noteTheft('pickup', actorId, baseId, count, refrId, owner);
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
@@ -77043,7 +77222,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     when they are missing, as the engine reads them.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -78280,7 +78461,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     the same extra.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
   function sameStack(a, b) {
     if (!a || !b || a.baseId !== b.baseId) { return false; }
     for (var i = 0; i < EXTRA.length; i++) {
@@ -90244,6 +90427,8 @@ module.exports = {
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
     // in the contracts block.
     var contracts = g.__thornswoodContracts;
+    // And whether it offers a guard "Take the cuffs off" (#10365).
+    var cuffs = g.__thornswoodCuffs;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
@@ -90289,6 +90474,8 @@ module.exports = {
         if (them.care) { w[them.id.toString(16)].t = 1; }
         // dn: they are down, and the prompt offers anybody Open their pack (#9546).
         if (them.down) { w[them.id.toString(16)].dn = 1; }
+        // cf: they are in cuffs, and you are a guard who may take them off (#10365).
+        if (cuffs && cuffs.canFree && cuffs.canFree(me.id, them.id)) { w[them.id.toString(16)].cf = 1; }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }
@@ -93101,6 +93288,17 @@ module.exports = {
     return { price: cuts.price, worker: cuts.worker, gone: cuts.gone, seller: cuts.seller };
   }
 
+  // Why there is no sale at this price: the seller's share cannot pay the
+  // company's freight (#4627), or '' when that is not the reason.
+  function saleShort(t) {
+    var pr = g.__thornswoodProperty;
+    var price = t.sale === t.a ? t.goldA : t.goldB;
+    if (!(price > 0) || !pr || typeof pr.saleCuts !== 'function') { return ''; }
+    var cuts = null;
+    try { cuts = pr.saleCuts(price); } catch (e) { return ''; }
+    return cuts && typeof cuts.why === 'string' ? cuts.why : '';
+  }
+
   function sameSaleCuts(a, b) {
     return !!a && !!b && a.price === b.price && a.worker === b.worker && a.gone === b.gone && a.seller === b.seller;
   }
@@ -93130,7 +93328,7 @@ module.exports = {
         unconfirm(t, cuts); push(t);
         if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return seenBy(actorId, t.sale) + ' has put up no gold for it.'; }
         return cuts ? 'The company payout changed. Read the trade and press Agree again.'
-          : 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.';
+          : (saleShort(t) || 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.');
       }
     }
     if (okOf(t, actorId)) { return 'You have already agreed.'; }
@@ -93258,7 +93456,7 @@ module.exports = {
     var cuts = currentSaleCuts(t);
     if (!cuts || !sameSaleCuts(cuts, t.saleCuts)) {
       unconfirm(t, cuts); push(t);
-      return 'The company payout changed or is unavailable. Read the trade and press Agree again.';
+      return saleShort(t) || 'The company payout changed or is unavailable. Read the trade and press Agree again.';
     }
     var cost = cuts.price - cuts.worker;
     if (!saleById(seller, worker, things, cuts.seller, cost)) {
@@ -93410,7 +93608,9 @@ module.exports = {
     Being worn belongs to whoever wears it, so a piece arrives not worn.
   */
   var EXTRA = ['health', 'enchantmentId', 'maxCharge', 'removeEnchantmentOnUnequip',
-               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount'];
+               'chargePercent', 'name', 'soul', 'poisonId', 'poisonCount',
+               // whose a stolen item is, which the engine stacks apart (#9080)
+               'owner'];
 
   /* One stack to the engine: the same base and extra, worn the same way. */
   function sameStack(a, b) {
@@ -96525,7 +96725,8 @@ module.exports = {
       tell(pid, dp.why || 'Use a single character number for the destination.');
       return true;
     } else {
-      var fp = look.findPlace(lower(a.to));
+      // Never inside a building the person moved may not pass into (#4935).
+      var fp = look.findPlace(lower(a.to), them.actorId, them.pid);
       if (!fp.where) { tell(pid, fp.why); return true; }
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
@@ -102085,19 +102286,15 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   }
   // A trader's own copy, asked of the world. The guild's history names every
   // trader it ever had, and one it no longer places is switched off in the
-  // plugins, so the engine never makes them and says so in its own words
-  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
-  // have no copy to let go: only prepareState and commitState write one, onto
+  // plugins, so the engine never makes them. hasForm says which those are; a
+  // get for one throws, and every throw is an error in the server's log, 197
+  // of them at each deletion until #10195. They have no copy to let go: only
+  // prepareState and commitState write one, onto
   // an active trader in the world, and a trader who comes back is given the
-  // ledger's by prepareState before anybody trades with them (#9884). Any
-  // other refusal is thrown on, and stops the part.
+  // ledger's by prepareState before anybody trades with them (#9884). A
+  // refusal of either call is thrown on, and stops the part.
   function worldCopy(id) {
-    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
-    try {return {inWorld:true,copy:api.get(id,property)};}
-    catch(error) {
-      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
-      throw error;
-    }
+    return api.hasForm(id) ? {inWorld:true,copy:api.get(id,property)} : {inWorld:false,copy:undefined};
   }
   function release(who) {
     return mutate(()=>{

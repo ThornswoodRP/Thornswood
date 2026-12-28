@@ -23,7 +23,8 @@
     5. an older automatic promotion nobody answered is cancelled before the
        new one starts, however far it got and whatever its Deployment says;
        one Patrick approved or rejected, and one somebody started by hand,
-       is not;
+       is not; and what Main runs is found however many Deployments that
+       name no build stand before it (#10106);
     6. a Deployment naming no build-1.3.<n> Release starts nothing;
     7. a read gh refuses stops the step red, starting nothing;
     8. a hotfix's success on a copy of the live server (#9810) starts its
@@ -130,7 +131,12 @@ function Review([string]$state, [string]$environment = 'Main') {
 }
 function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}, [hashtable]$reviews = @{}, $hotfixes = @(), [string]$environment = 'Dev', [string]$after = '', $devDeps = @()) {
     $table = @{}
-    $table["repos/$R/deployments?environment=Main&per_page=30"] = (ConvertTo-Json -InputObject @($mainDeps) -Depth 6 -Compress)
+    # GitHub's pages of a hundred, the last one the first that is not full.
+    for ($i = 0; ; $i++) {
+        $part = @(@($mainDeps) | Select-Object -Skip ($i * 100) -First 100)
+        $table["repos/$R/deployments?environment=Main&per_page=100&page=$($i + 1)"] = (ConvertTo-Json -InputObject $part -Depth 6 -Compress)
+        if ($part.Count -lt 100) { break }
+    }
     $table["repos/$R/deployments?environment=Hotfix&per_page=100"] = (ConvertTo-Json -InputObject @($hotfixes) -Depth 6 -Compress)
     $table["repos/$R/deployments?environment=Dev&per_page=30"] = (ConvertTo-Json -InputObject @($devDeps) -Depth 6 -Compress)
     foreach ($k in $statuses.Keys) {
@@ -171,6 +177,9 @@ try {
     Yes '2. Main runs build-1.3.146 already: nothing is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'Main runs build-1\.3\.146 already')
     $c = Case 'newer' 'build-1.3.146' @((Dep 10 'build-1.3.150')) @{ 10 = 'success' } @()
     Yes '   Main runs a newer build: nothing is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 0)
+    $noise = @(foreach ($n in 1..145) { Dep (1000 + $n) '' })
+    $c = Case 'behind-waits' 'build-1.3.146' ($noise + (Dep 10 'build-1.3.150')) @{ 10 = 'success' } @()
+    Yes '   and so with 145 Deployments that name no build before it (#10106)' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'Main runs build-1\.3\.150 already')
     $c = Case 'failed-main' 'build-1.3.146' @((Dep 12 'build-1.3.150'), (Dep 10 'build-1.3.144')) @{ 12 = 'failure'; 10 = 'success' } @()
     Yes '   a newer Main Deployment that failed is not what Main runs: it is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
 
@@ -240,7 +249,7 @@ try {
 
     $c = Case 'refused' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/actions/workflows/promote-main.yml/runs?per_page=50" = $true }
     Yes '7. the runs cannot be read: the step is red and starts nothing' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'could not be read')
-    $c = Case 'refused-main' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/deployments?environment=Main&per_page=30" = $true }
+    $c = Case 'refused-main' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/deployments?environment=Main&per_page=100&page=1" = $true }
     Yes '   the Main Deployments cannot be read: red, nothing started' ($c.Code -ne 0 -and $c.Writes.Count -eq 0)
 }
 finally {

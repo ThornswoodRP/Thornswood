@@ -144,7 +144,7 @@ try {
         'scripts\release\Where.ps1',
         'scripts\vps\Backup-Server.ps1', 'scripts\vps\Protect-BackupZip.ps1', 'scripts\vps\Fetch-Backups.ps1', 'scripts\vps\Restore-Backup.ps1',
         'scripts\vps\Vps.ps1', 'scripts\vps\Send-Script.ps1', 'scripts\vps\vps.json',
-        'scripts\dev\Clean-Everything.ps1', 'scripts\mods\OnBox.ps1'
+        'scripts\dev\Clean-Everything.ps1', 'scripts\dev\New-WindowlessAction.ps1', 'scripts\mods\OnBox.ps1'
     )
     function New-Scratch([string]$dir, [bool]$worktree) {
         foreach ($rel in $copy) {
@@ -218,7 +218,7 @@ try {
     Yes ('  and gives the task -To "' + $mainBackups + '"') ($taskArgs.Contains('-To "' + $mainBackups + '"'))
     $taskExe = ''
     if (Test-Path -LiteralPath $exeFile) { $taskExe = [IO.File]::ReadAllText($exeFile) }
-    Yes '  and the task runs PowerShell 7 from Program Files' ($taskExe -eq (Join-Path $programs 'PowerShell\7\pwsh.exe'))
+    Yes '  and the task runs PowerShell 7 from Program Files, on a console with no window' ((Split-Path -Leaf $taskExe) -eq 'conhost.exe' -and $taskArgs.StartsWith('--headless "' + (Join-Path $programs 'PowerShell\7\pwsh.exe') + '" '))
     $copied = Join-Path $appdata 'Thornswood\Backups-Fetch\Fetch-Backups.ps1'
     Yes '  and copies the script to its own folder' (Test-Path -LiteralPath $copied)
 
