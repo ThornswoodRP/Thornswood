@@ -50201,8 +50201,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   STAFF see every place found, how it stands and who is inside, in the Esc
   menu under Staff, Content, Dungeons (staff-world.ts), the dungeons they
   built among them. They may close one or open it at once, close or open all of
-  them, and shut one down (Patrick, 27 Dec 2026: "close all, open all, and SHut
-  Down which will cose that one until we reopen it"):
+  them, and shut one or all down (Patrick, 27 Dec 2026: "close all, open all,
+  and SHut Down which will cose that one until we reopen it", "Add a Shut Down
+  all too"):
     CLOSE  it rests as it would by itself, whoever is inside; a built one goes
            on its own cooldown. Close All keeps every place closed for
            rest.restMinutes, also one whose turn had come.
@@ -50211,7 +50212,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     SHUT   closed until staff open that one: no clock, no turn, no Open All and
            no restart opens it, its place among those active goes to another,
            a Legend's too (legends.ts), and no guild work or rumour sends
-           anybody there.
+           anybody there. Shut Down All holds for every dungeon there is and
+           every one that comes, but those staff open one by one, until
+           Reopen All. What was shut down by itself stays so after that.
 
   Its state is private/dungeon-rest.json, written whole on every change and
   every few minutes while a clock runs, so a restart carries on.
@@ -50346,6 +50349,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   var ok = true, places = {}, lastSave = 0;
   // What staff shut down: a place by its key, a built dungeon in no listed place by its id.
   var shut = {};
+  // Shut Down All, while it is on: { open: the keys staff opened since }. null while it is off.
+  var allShut = null;
+  /* Whether one is shut down, by its key: by itself, or with all of them. */
+  function isOff(key) { return shut[key] === true || !!allShut && !allShut.open[key]; }
   // The parts whose end chest has paid while active, by partKey: a death reads nothing unless one has.
   var endPaid = {};
   function validPlace(p) {
@@ -50369,10 +50376,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
       // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
-      if (doc.shut === undefined) doc.shut = [];
-      if (!Array.isArray(doc.shut) || !doc.shut.every(function (k) { return typeof k === 'string' && k; })) throw new Error('its list of what is shut down does not read');
+      if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
+      if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
       doc.shut.forEach(function (k) { shut[k] = true; });
+      if (doc.allShut) { allShut = { open: {} }; doc.allShut.open.forEach(function (k) { allShut.open[k] = true; }); }
     } catch (e2) { ok = false; dlog(privFile(), 'is refused, so dungeons do not rest until it is fixed:', String(e2 && e2.message || e2)); }
   })();
   function save(now) {
@@ -50381,7 +50390,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     try {
       var fs = require('fs'), dir = file.slice(0, file.lastIndexOf('/'));
       if (dir) fs.mkdirSync(dir, { recursive: true });
-      mp.writeFileWhole(file, JSON.stringify({ version: 1, places: places, shut: Object.keys(shut).sort() }));
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, places: places, shut: Object.keys(shut).sort(),
+        allShut: allShut && { open: Object.keys(allShut.open).sort() } }));
       lastSave = now;
     } catch (e) { dlog('could not save', file + ':', String(e)); }
   }
@@ -50564,7 +50574,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function counted(list) {
     var byHold = {};
     list.forEach(function (place) {
-      if (shut[place.key] || onlyLegend(place) || builtRuns(place)) return;
+      if (isOff(place.key) || onlyLegend(place) || builtRuns(place)) return;
       if (!place.words) place.words = wordsOf(place);
       var h = place.words.hold || '';
       (byHold[h] = byHold[h] || []).push(place);
@@ -50589,7 +50599,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var ones = builtOnes();
     list.forEach(function (place) {
       var s = stateOf(place);
-      if (shut[place.key] || builtIn(place, ones).some(function (b) { return b.closed; })) return;
+      if (isOff(place.key) || builtIn(place, ones).some(function (b) { return b.closed; })) return;
       if (!s.active && now >= s.until && empty(place) && (onlyLegend(place) || builtRuns(place))) wake(place, now);
     });
   }
@@ -50610,7 +50620,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var list = foundPlaces();
     list.forEach(function (place) {
       var s = stateOf(place), people = peopleIn(place.rooms, where);
-      if (!place.looked) { place.looked = true; if (!s.active) switchOff(place); }
+      if (!place.looked) {
+        place.looked = true;
+        // Every one is shut down, and this one was not closed yet: new in a release, or the server stopped while they closed.
+        if (s.active && isOff(place.key)) rest(place, now, 'staff shut every one down', 0);
+        else if (!s.active) switchOff(place);
+      }
       if (!s.active) return;
       if (people.length) {
         if (!s.visited || s.lastOut) changed = true;
@@ -50642,6 +50657,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!place) return true;
     if (place.plain) return false;
     var s = places[place.key];
+    if (isOff(place.key)) return false;
     if (!s) return true;
     if (s.active && s.visited && !s.lastOut) {
       var where = whoIsWhere();
@@ -50657,16 +50673,19 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   function isShut(cell) {
     var parts = tierPlaceParts(cell), place = parts ? null : placeFor(cell);
-    return shut[parts ? keyOf(parts) : place ? place.key : ''] === true;
+    return !!(parts || place && !place.plain) && isOff(parts ? keyOf(parts) : place.key);
   }
   function isShutFor(id) { var room = roomOfFighter(id); return !!room && isShut(room); }
   /* The same for a built dungeon, by its id and its rooms: dungeons.ts opens none that is. */
-  function builtShut(id, rooms) { return shut[id] === true || rooms.some(isShut); }
+  function builtShut(id, rooms) {
+    if (shut[id] === true || rooms.some(isShut)) return true;
+    return isOff(id) && !rooms.some(function (c) { var place = placeFor(c); return !!place && !place.plain; });
+  }
   /* A built dungeon's cooldown is over (dungeons.ts): the place it is in, when staff closed that with it, opens in the same moment. */
   function builtOpened(rooms) {
     rooms.forEach(function (c) {
       var place = placeFor(c);
-      if (ok && place && !place.plain && !shut[place.key] && !stateOf(place).active) wake(place, Date.now());
+      if (ok && place && !place.plain && !isOff(place.key) && !stateOf(place).active) wake(place, Date.now());
     });
   }
   /* The room of one that fights, as the catalogue places it, or '' for anybody else. */
@@ -50775,7 +50794,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var now = Date.now(), l = loot(), where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
     var rows = targets().map(function (t) {
-      var place = t.place, name = targetName(t), open = isOpen(t), off = shut[t.key] === true, rooms = {}, until;
+      var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
       if (place) { if (!place.tiers) place.tiers = tiersOf(place); rooms = place.rooms; } else t.built[0].rooms.forEach(function (c) { rooms[c] = true; });
       until = t.built.length ? Math.max.apply(null, t.built.map(function (b) { return b.until; })) : stateOf(place).until;
       return { key: t.key, name: name, hold: place ? place.words.hold : t.built[0].rooms.map(holdOf).filter(Boolean)[0] || '',
@@ -50786,7 +50805,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
     return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
-      runs: l && l.TIER1_RUNS || 0, off: !ok };
+      runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok };
   }
   function targetOf(key) {
     if (!ok) throw new Error('Dungeons do not rest on this server now.');
@@ -50794,11 +50813,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!t) throw new Error('That dungeon is not on the list.');
     return t;
   }
-  /* Closes one, whoever is inside. False when nothing of it could be closed: a built dungeon that lets nobody in as it is. */
-  function close(t, now, why) {
+  /* Closes one, whoever is inside, for ms (a rest when it is not said) or a built one's own cooldown. False when nothing of it could be closed: a built dungeon that lets nobody in as it is. */
+  function close(t, now, why, ms) {
     var d = g.__thornswoodDungeons, ends = 0;
     t.built.forEach(function (b) { ends = Math.max(ends, d.staffClose(b.id, now)); });
-    if (t.place && stateOf(t.place).active) rest(t.place, now, why, ends ? ends - now : undefined);
+    if (t.place && stateOf(t.place).active) rest(t.place, now, why, ends ? ends - now : ms);
     return !t.built.length || ends > 0;
   }
   function open(t, now) {
@@ -50810,13 +50829,14 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function staffTurn(key, opens) {
     var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
     if (opens) {
-      if (isOpen(t) && !shut[key]) throw new Error(name + ' is open already.');
+      if (isOpen(t) && !isOff(key)) throw new Error(name + ' is open already.');
       delete shut[key];
+      if (allShut) allShut.open[key] = true;
       open(t, now);
       save(now);
       return name;
     }
-    if (shut[key]) throw new Error(name + ' is shut down already.');
+    if (isOff(key)) throw new Error(name + ' is shut down already.');
     if (!isOpen(t)) throw new Error(name + ' is on its cooldown already.');
     if (!close(t, now, 'staff closed it')) throw new Error(name + ' lets nobody in as it is. Look at it in the Dungeon Builder.');
     return name;
@@ -50824,7 +50844,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   /* Staff shut one down: closed until staffTurn opens it. */
   function staffShut(key) {
     var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
-    if (shut[key]) throw new Error(name + ' is shut down already.');
+    if (isOff(key)) throw new Error(name + ' is shut down already.');
     if (isOpen(t)) close(t, now, 'staff shut it down');
     shut[key] = true;
     save(now);
@@ -50840,42 +50860,80 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     turns bring the number back, each then at its own point of the clock. The
     places themselves follow, some at a time. Returns what happens, in words.
   */
-  var order = null;
-  function staffAll(opens) {
+  function findAll() {
     if (!ok) throw new Error('Dungeons do not rest on this server now.');
     if (!toFind) toFind = tieredRooms();
     while (toFind.length) placeFor(toFind.pop());
-    var now = Date.now(), all = targets(), off = all.filter(function (t) { return shut[t.key]; }).length;
-    var turn = all.filter(function (t) { return !shut[t.key] && isOpen(t) !== opens; });
+    return targets();
+  }
+  // What is left to do of it, one by one: { key, to: 'open', 'closed' or 'shut' }.
+  var orders = [], working = false;
+  /* A new order for all of them takes the place of the one before it, but what is shut down is closed whatever comes after. */
+  function giveOrder(to, turn) {
+    orders = orders.filter(function (o) { return o.to === 'shut'; }).concat(turn.map(function (t) { return { key: t.key, to: to }; }));
+    if (!working) carryOut();
+  }
+  function staffAll(opens) {
+    var all = findAll(), now = Date.now(), off = all.filter(function (t) { return isOff(t.key); }).length;
+    var turn = all.filter(function (t) { return !isOff(t.key) && isOpen(t) !== opens; });
     if (!turn.length) throw new Error('Every dungeon is ' + (opens ? 'open already' : 'closed already') + (opens && off ? ', apart from ' + off + ' shut down.' : '.'));
     all.forEach(function (t) {
-      if (!t.place || shut[t.key]) return;
+      if (!t.place || isOff(t.key)) return;
       var s = stateOf(t.place);
       if (opens && s.active) { s.held = now + SETTINGS.activeMs; s.left = SETTINGS.activeMs + pointOf(t.place); }
       if (!opens && !s.active) s.until = Math.max(s.until, now + SETTINGS.restMs);
     });
-    order = { opens: opens, keys: turn.map(function (t) { return t.key; }) };
     save(now);
-    carryOut();
+    giveOrder(opens ? 'open' : 'closed', turn);
     var many = turn.length + (turn.length === 1 ? ' dungeon is ' : ' dungeons are ');
     return many + (opens ? 'opening.' : 'closing.') + (opens && off ? ' ' + off + (off === 1 ? ' stays' : ' stay') + ' shut down.' : '') +
       (opens ? ' In ' + SETTINGS.activeMs / 60000 + ' minutes the turns bring it back to ' + SETTINGS.activeAtOnce + '.'
         : ' They open again by their turns, from ' + SETTINGS.restMs / 60000 + ' minutes on.');
   }
+  /*
+    Staff shut every one down, or end that. What was open is closed with no
+    rest to wait for, so once it ends the turns open the number again at once,
+    and a built one opens after its own cooldown. Returns what happens, in words.
+  */
+  function staffShutAll(on) {
+    var all = findAll(), now = Date.now(), alone = all.filter(function (t) { return shut[t.key]; }).length;
+    var stay = alone ? ' ' + alone + (alone === 1 ? ' that was shut down by itself stays' : ' that were shut down by themselves stay') + ' shut down' : '';
+    var l = g.__thornswoodLegends, many = all.length - alone;
+    if (!on) {
+      if (!allShut) throw new Error('Shut Down All is not on.');
+      allShut = null;
+      orders = orders.filter(function (o) { return o.to !== 'shut'; });
+      save(now);
+      if (l && l.fillSlots) l.fillSlots();
+      dlog('staff ended the shut down of every one');
+      return 'Reopened: ' + many + (many === 1 ? ' dungeon takes its' : ' dungeons take their') + ' turns again.' + (stay ? stay + '.' : '');
+    }
+    if (allShut) throw new Error('Every dungeon is shut down already. Reopen All ends that.');
+    if (!many) throw new Error('Every dungeon is shut down already, each by itself.');
+    var turn = all.filter(function (t) { return !shut[t.key] && isOpen(t); });
+    allShut = { open: {} };
+    save(now);
+    dlog('every one is shut down until staff reopen them');
+    giveOrder('shut', turn);
+    return many + (many === 1 ? ' dungeon is' : ' dungeons are') + ' shut down until Reopen All.' + (stay ? stay + ' after that.' : '');
+  }
   function carryOut() {
-    if (!ok || !order) return;
-    var mine = order, now = Date.now(), some = {};
-    mine.keys.splice(0, TURNS_PER_TICK).forEach(function (k) { some[k] = true; });
+    working = false;
+    if (!ok || !orders.length) return;
+    var now = Date.now(), some = {};
+    orders.splice(0, TURNS_PER_TICK).forEach(function (o) { some[o.key] = o.to; });
     targets().forEach(function (t) {
-      if (!some[t.key] || shut[t.key] || isOpen(t) === mine.opens) return;
+      var to = some[t.key];
+      // A built one that is shut down says it is closed before its run is, so that is not asked of it.
+      if (!to || isOff(t.key) !== (to === 'shut') || to !== 'shut' && isOpen(t) === (to === 'open')) return;
       try {
-        if (!mine.opens) { close(t, now, 'staff closed all'); return; }
+        if (to !== 'open') { close(t, now, to === 'shut' ? 'staff shut every one down' : 'staff closed all', to === 'shut' ? 0 : undefined); return; }
         open(t, now);
         if (t.place) stateOf(t.place).left = SETTINGS.activeMs + pointOf(t.place);
-      } catch (e) { dlog('could not', mine.opens ? 'open' : 'close', t.key + ':', String(e && e.message || e)); }
+      } catch (e) { dlog('could not turn', t.key, to + ':', String(e && e.message || e)); }
     });
     save(now);
-    if (mine.keys.length) setTimeout(function () { if (order === mine) carryOut(); }, ORDER_MS); else order = null;
+    if (orders.length) { working = true; setTimeout(carryOut, ORDER_MS); }
   }
 
   if (g.__thornswoodDungeonRestTimer) { try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { dlog('the last load\'s clock did not stop:', String(e)); } }
@@ -50887,8 +50945,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
-    staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll, SETTINGS: SETTINGS, MARK: MARK,
-    shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
+    staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,
+    staffShutAll: staffShutAll, SETTINGS: SETTINGS, MARK: MARK,
+    shutdown: function () { ok = false; orders = []; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
   };
 })();
 // ==== end thornswood dungeon rest ====

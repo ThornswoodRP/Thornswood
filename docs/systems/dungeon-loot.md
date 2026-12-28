@@ -116,6 +116,11 @@ or back, and nobody is moved.
   turns go on. A built one opens again after its own cooldown.
 - **Open All** opens every one that is not shut down, over the 30. After an
   hour the turns bring it back to 30, a few at a time.
+- **Shut Down All** shuts every dungeon there is, and any that is built or
+  added while it is on. It holds over a restart. **Open Now** still opens one
+  of them. **Reopen All** ends it: the turns open 30 again within minutes, and
+  a built one after its own cooldown. One that was shut down by itself stays
+  shut.
 
 ## A pick of tiers
 

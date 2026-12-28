@@ -4,7 +4,8 @@
 
   #10484. Patrick, 27 Dec 2026, on the staff page of every dungeon: "it should
   still be openable and closable. also we need options like close all, open
-  all, and SHut Down which will cose that one until we reopen it."
+  all, and SHut Down which will cose that one until we reopen it." And: "Add a
+  Shut Down all too."
 
   The WHOLE of game/gamemode.js over the stand-in server
   (tests/stand-in-server.js), with the placed cast of the real catalogue and
@@ -30,6 +31,9 @@
     I  Open Now ends a shut down, and only that. What cannot be done is said
        in words.
     J  A file from before there was a shut down reads.
+    L  Shut Down All: every one, built ones too, one turned on after it, and
+       over a restart that comes while they close. Open Now opens one of them.
+       Reopen All ends it, but not for one that was shut down by itself.
     Z  Nothing threw.
 
   Read only, apart from its temp folders, which it removes.
@@ -87,6 +91,7 @@ function build(name, cell, chest) {
   const def = function () { return Array.from(D().engine.definitions.values()).find(function (d) { return d.name === name; }); };
   w.moveTo(BOB, cell, [0, 0, 0]);
   w.say(BOB, '/dungeons create cave ' + name);
+  if (!def()) { throw new Error(name + ' was not made: ' + JSON.stringify(said())); }
   const id = def().id;
   w.say(BOB, '/dungeons point ' + id + ' ' + def().revision + ' normal');
   w.say(BOB, '/dungeons chest ' + id + ' ' + def().revision);
@@ -249,6 +254,49 @@ yes('I5 what is not on the list is refused in words', /not on the list/.test(ref
 w.run(6 * MIN);
 const file = w.readPrivate('dungeon-rest.json');
 yes('J1 the file keeps what is shut down, and one from before it had that list read (0)', JSON.stringify(file.shut) === JSON.stringify([legend.key]));
+
+// ----------------------------------------------------------------- L --
+const tenNow = legends().slice().sort().join();
+w.moveTo(BOB, HOUSE, [0, 0, 0]);
+w.run(5 * SEC);
+const all = rows().length;
+yes('L1 it is off, and Reopen All says so', R().staffRows().allShut === false && /not on/.test(refused(function () { R().staffShutAll(false); })));
+const shutWords = R().staffShutAll(true);
+yes('L2 Shut Down All says what it does (' + shutWords + ')', shutWords === (all - 1) + ' dungeons are shut down until Reopen All. 1 that was shut down by itself stays shut down after that.');
+yes('L3 the list says so at once: every one shut, none with a time to open', R().staffRows().allShut === true && rows().every(function (r) { return r.shut && r.until === 0 && !r.waiting; }));
+yes('L4 and no door asks from that moment', !R().isActive(WATCH) && E().pressed(BOB, DOOR_REF, DOOR) === '');
+yes('L5 pressed again it is refused in words', /shut down already/.test(refused(function () { R().staffShutAll(true); })));
+yes('L6 Open All opens none of them', /apart from \d+ shut down\.$/.test(refused(function () { R().staffAll(true); })));
+w.run(2 * SEC);
+const stillUp = function () { return Object.keys(w.readPrivate('dungeon-rest.json').places).filter(function (k) { return w.readPrivate('dungeon-rest.json').places[k].active; }).length; };
+const midway = stillUp();
+yes('L7 the server restarts with ' + midway + ' not closed yet', midway > 0 && w.restart().loaded);
+w.run(60 * MIN);
+yes('L8 an hour later every one is closed and shut', stillUp() === 0 && rows().length === all && rows().every(function (r) { return r.shut && !r.active; }) && R().staffRows().allShut === true);
+yes('L9 nothing fights in the mine or the watch, and the built one\'s enemy is gone', off(fighters([WATCH, MINE, MINE2])) &&
+    (!run(cellar) || Object.keys(run(cellar).slots).every(function (k) { return !run(cellar).slots[k].actorId; })));
+yes('L10 its work and its rumours send nobody', work().state === 'unavailable' && told('Redbelly Mine') === 0);
+w.arrive(BOB);
+const late = build('The Late Cellar', '165a7:Skyrim.esm', w.ref(w.idOf('3a301:Skyrim.esm'), { base: BASE, cell: '165a7:Skyrim.esm', pos: [50, 0, 0], inventory: { entries: [] } }));
+w.moveTo(BOB, '165a7:Skyrim.esm', [0, 0, 0]);
+w.run(5 * MIN);
+yes('L11 one built and turned on since is shut down with them', row(late).shut && !row(late).active && !run(late));
+out(BOB);
+R().staffTurn(watch, true);
+w.run(5 * SEC);
+yes('L12 Open Now opens one of them, and only that', row(watch).active && !row(watch).shut && R().isActive(WATCH) && rows().filter(function (r) { return !r.shut; }).length === 1);
+yes('L13 and it is over a restart', w.restart().loaded && (w.run(60 * MIN), rows().filter(function (r) { return !r.shut; }).map(function (r) { return r.key; }).join() === watch));
+R().staffTurn(watch, false);
+R().staffShut(watch);
+yes('L14 shut down again by itself', row(watch).shut);
+const back = R().staffShutAll(false);
+yes('L15 Reopen All says what it does (' + back + ')', back === 'Reopened: ' + (all - 1) + ' dungeons take their turns again. 2 that were shut down by themselves stay shut down.');
+yes('L16 the list says so', R().staffRows().allShut === false && rows().filter(function (r) { return r.shut; }).map(function (r) { return r.key; }).sort().join() === [watch, legend.key].sort().join());
+w.run(3 * MIN);
+yes('L17 the turns open the number again within minutes (' + open().length + ')', open().length <= NUMBER && open().length > NUMBER * 0.7);
+yes('L18 the same Legends are open as before, no more (' + legends().length + ')', legends().slice().sort().join() === tenNow);
+w.run(16 * MIN);
+yes('L19 the built ones are open again', row(cellar).active && row(late).active && row(keyOf(MINE)).active);
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
